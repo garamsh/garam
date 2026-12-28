@@ -3379,11 +3379,11 @@ ADRs:
   its wait; amends 0450; accepted, built
 - [0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)
   — garam is the base and Cowork the first service an organization turns
-  on over it; a task is a record of garam's with its own title, text
-  and people, and links pages without opening them; a task's
-  question and a chat's card are two things in one Inbox of one shape;
-  a service tells an event of a number, a kind, whom and a link, and a
-  preview is read by the reader's own right; the old task operations end
-  with the move; the web keeps no screen for tasks or the Inbox;
-  supersedes 0377, and 0379, 0380, 0383, 0398, 0432 and 0450 in part;
-  accepted, not built
+  on over it; a task is a record of garam's with its own title, text,
+  comments and people, and links pages without opening them; a task's
+  question and a chat's card are two things in one Inbox, a list of what
+  came that does not change; a service tells an event of a number, a
+  kind, whom and a link, and a preview is read by the reader's own
+  right; the old task operations end with the move; the web keeps no
+  screen for tasks or the Inbox; supersedes 0377, and 0379, 0380, 0383,
+  0398, 0432 and 0450 in part; accepted, not built

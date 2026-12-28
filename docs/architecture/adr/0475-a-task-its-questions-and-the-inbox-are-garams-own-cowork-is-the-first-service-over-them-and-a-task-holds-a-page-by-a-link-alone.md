@@ -10,18 +10,21 @@
 The owner (sauce) decided on 2026-12-28 that garam is the base, that
 Cowork is the first service on it, that the Inbox has one fixed shape
 like mail with documents attached as links, and that the web keeps no
-screen for a member's daily work. This ADR is the contract: what each
-part is, how `api/openapi.yaml` and `lib/` change, the desktop's
-personal tasks and the bots' tools. How garam-server keeps, seals,
-decides and moves is its ADR 0467. How a screen looks is not decided
-here.
+screen for a member's daily work. That a task has comments and no file,
+that an administrator reads no task they are not in, and that a new
+organization begins with Cowork are the owner's too.
+
+This ADR is the contract: what each part is, how `api/openapi.yaml` and
+`lib/` change, the desktop's personal tasks and the bots' tools. How
+garam-server keeps, seals, decides and moves is its ADR 0467. How a
+screen looks is not decided here.
 
 ## Contents
 - Context
 - Decision
 - What each earlier ADR keeps
 - The order of the work
-- Open questions
+- Left for later
 - Rejected alternatives
 - Consequences
 - Signs the decision was wrong
@@ -82,6 +85,7 @@ here.
    | `origin` | the chat message, mail or link it was made from |
    | links to what a service keeps | 20 |
    | readers added beside its parties | 20 |
+   | comments | 1,000, each 1 byte to 8 KiB |
 
    - **It always has an assignee.** Work with nobody to do it is a line
      in a document. Taking the assignee off therefore goes: a task is
@@ -93,10 +97,14 @@ here.
      it read** and is refused with `task.changed` where another came
      first. Nobody edits a task's text together, and no earlier wording
      is kept: the history says who changed it and when.
-   - **What is said in a task is said by its moves**: a note on any
-     move, up to 2,000 characters, a question and its answer. Whether a
-     task also has comments is open (§Open questions), and nothing here
-     rests on it.
+   - **A comment is a flat list on the task.** Whoever is in the task,
+     person or bot, reads them all and writes them, and nobody else
+     does. Its writer alone changes it, and its writer or whoever asked
+     for the task deletes it. It is on no words and is not resolved. It
+     may mention somebody in the task; a mention of another lets nobody
+     in and is refused with `task.mention`.
+   - **A task has no file.** Files are Cowork's, and a task links the
+     document that holds them.
    - **A task has no task under it.** What hangs together is a document
      that links the tasks.
    - **The maker draws the ID.** The same request sent again answers the
@@ -116,9 +124,9 @@ here.
      6), and `forOwner` stays as it is.
 5. **Who is in a task reads it, and nobody else.** That is its parties,
    whoever is asked in it, the readers added, and the owner of a bot
-   among them. An administrator is in no task by their role. Reading
-   and answering what one is asked need no more; a reader added may not
-   change the task. Every request asks the policy service
+   among them. An administrator is in no task by their role. Reading,
+   commenting and answering what one is asked need no more; a reader
+   added changes nothing else. Every request asks the policy service
    as well: `iam:task.read`, `iam:task.write`, and `iam:task.errand` for
    an errand.
 6. **A task repeats by an automation.** It has no recurrence of its own:
@@ -141,59 +149,86 @@ here.
 
 ### The Inbox
 
-9. **The Inbox is one list of rows of one shape.** A row says that
-   something is there for its reader, and copies none of its words.
+9. **The Inbox is like mail: one list of rows of one shape, and what
+   came does not change.** A row is one thing that happened: a task
+   given, a question, an answer, a return, a finish, a comment, a card,
+   a mail, a request or an event. What happens next is a row of its own.
 
    | Field | Says |
    |---|---|
-   | `id`, `org`, `at` | the row, its organization, when it last changed |
+   | `id`, `org`, `at` | the row, its organization or none, when it came |
    | `kind` | `task`, `question`, `mail`, `request` or `event` |
-   | `link` | what it opens |
-   | `from` | who did the last thing, and their `standing` |
+   | `link`, `what` | what it opens, and the move, question, comment or event it is of |
+   | `from` | who did it, and their `standing` |
    | `title`, `line` | read from what it links as the list is read |
-   | `last` | what happened last: a move, an answer, a change of the text, or an event's kind |
-   | `turn` | `yours`, `theirs`, or none where nobody is waited for |
-   | `ask` | the open question, with its buttons |
+   | `turn` | `yours` where it waits for the reader, else none |
+   | `ask` | the question of the row, with its buttons, while it is open |
+   | `outcome` | how it ended: who answered with what, or that it was taken back |
+   | `reply` | what one line sent from here becomes: an answer, a comment on the task, a reply on the page, or nothing |
    | `preview` | `read`, `hidden`, `off` or `unavailable` (decision 14) |
    | `read`, `done`, `later` | the reader's own marks |
 
    | Kind | One row for each | Its turn |
    |---|---|---|
-   | `task` | task and party, its question in it | the stage's |
+   | `task` | thing another did in a task of the reader's | yours for a task given, returned or answered, while its stage is the reader's |
    | `question` | card a bot asked in a chat | yours while it is open |
    | `mail` | mail to the person | none |
    | `request` | thing to allow or refuse: a held send, a seat, a connector | yours while it is open |
    | `event` | thing a service told | none |
 
-   - A task moves its row up and unread for everybody in it but whoever
-     moved it. So a task has one row however much happens.
+   - **It has no list of comments and no box for them.** A row is
+     answered once, by a button or one line, and is then `done`. A line
+     to a mention is a reply on that page and goes to Cowork's own
+     operation, by the reader's right there. To go on talking one opens
+     the task, the document or the chat.
+   - **Rows of one link are drawn as one**, the newest on top, and the
+     list is paged by link. `take`, `progress`, `wait` and a change of
+     the text make no row: they are the task's to show.
+   - **What another answered first, or took back, has no buttons and
+     says how it ended.** That is the one thing on a row that is not as
+     it came, and it is read from the question.
+   - A row holds no copy of the words. A comment its writer changed or
+     deleted since is drawn as it is now, and says so.
    - `standing` is that of ADR-0377 decision 13. What another wrote is
      drawn as theirs, and a bot is given it quoted under `material`.
 10. **Whose turn it is comes from the thing and not from the row.** No
-    row keeps a turn or a status. The menu's number is the rows that are
-    the reader's turn and not put off, by `Task.Calls` for a task.
-    Unread is counted apart and is not that number.
+    row keeps a turn or a status. The menu's number is the rows, one for
+    a link, that are the reader's turn and neither done nor put off, by
+    `Task.Calls` for a task. Unread is counted apart and is not that
+    number.
 11. **Three marks are the reader's.** `read` is set as the row is
-    opened, and can be taken back. `done` puts a row away and is refused
-    while it is the reader's turn (`inbox.your_turn`): a turn ends by
-    doing it. `later` puts off a turn until a time. A new thing in the
-    row takes `done` and `later` away.
+    opened, and can be taken back. `done` puts a row away, and is
+    refused while a question or a request of it is open
+    (`inbox.your_turn`). A task whose row was put away stays in the list
+    of tasks as the reader's turn. `later` puts a row off until a time.
 12. **A service tells an event with a number, a kind, whom and a link,
     and nothing else.** The kinds are `mentioned`, `replied`, `shared`
     and `gone`, the last taking an earlier one back. It is written in
     the transaction of what it tells, and the base takes it into the
     Inbox once for each number. Who did it and in which words is read
     from the link, by the reader's own right.
+    - **An event may be of no organization**: a comment on the copy of a
+      personal page its owner shared. Its link is then the copy, and who
+      may read it is who the copy is shared with, and its owner.
     - The service asks who may read before it tells, and tells nobody
       else, as ADR-0379 decision 8 has it.
     - An event is for what no task says. A page change makes no row but
       by these four.
 13. **A bot's Inbox is the same list**, read by the bot and its owner.
-    What wakes a bot is still ADR-0450's: its core reads the list and
-    decides by `last` and `from`. A new task, a question, an answer, a
-    return and a finish wake; `progress`, a change of the text and
-    `gone` do not. Mail between bots keeps its own
-    queue, and the bot's place puts it in one list with these.
+    What wakes a bot is still ADR-0450's.
+    - **Its core decides over every row that came since the bot last
+      read, and never by the newest alone**, each by its kind and its
+      `from`. So nothing that came later hides a new task.
+    - A new task, a question, an answer, a return and a finish wake. So
+      does a comment that mentions the bot, or that somebody writes on a
+      task the bot has. `gone` does not.
+    - **A comment of anybody but the owner and the owner's bots is
+      outside words**, and wakes, is held back and marks what comes of
+      it as every such word does (ADR-0450 decisions 2, 10 and 14,
+      ADR-0451 decision 12). Two bots that answer each other's comments
+      meet the limits of ADR-0450 as by mail.
+    - Mail between bots keeps its own queue, and the bot's place puts it
+      in one list with these.
 
 ### Links
 
@@ -241,8 +276,7 @@ here.
       where they are kept is garam-server's to change.
     - A person's own documents on their PC are of no organization, and
       no switch reaches them.
-    - Whether a new organization begins with Cowork on is open: see
-      below.
+    - A new organization begins with Cowork on, as every one there is.
 
 ### Erasing
 
@@ -255,6 +289,11 @@ here.
       their name (ADR-0420 decision 9). Their Inbox is erased.
     - An open task whose assignee is gone goes back to whoever asked for
       it, and one with nobody left in it to the oldest owner.
+    - **A service that does not answer does not move the date.** The
+      base tells an operator and ends the erasing itself, by what the
+      service declared of its own rows (garam-server ADR 0467 decision
+      15). An organization is closed to its members from the moment its
+      erasing begins.
 
 ### An errand
 
@@ -264,7 +303,11 @@ here.
     them, but for these:
     - "The task's page and the pages under it" is **the pages the task
       links and the pages under them**, each only where everybody in the
-      task may read it.
+      task may read it. So is a preview: a link its bot may not read by
+      itself is `hidden` from it, and one it was shown counts as read.
+    - It reaches its own task and no other: no list, no Inbox, and no
+      change of the task's text, people or links. This holds with Cowork
+      off, where the task is all there is to read.
     - **The task counts as something read.** What the bot writes on a
       page wider than the task is asked of its owner first, once for the
       readers they were shown.
@@ -291,19 +334,32 @@ here.
     the keychain is open.
     - The new file is written whole from the page's title, words, record
       and marks, and read back. The page is not changed, keeps its
-      comments, and the task links it. A page in the trash gives none.
-      The words are copied where they fit decision 3, less any question
-      line, and are else left to the link. An ID that has a file is
-      passed over, so a start cut short goes on.
+      comments, and the task links it. The words are copied where they
+      fit decision 3, less any question line, and are else left to the
+      link. A template, a page of a bot's memory and a page in the trash
+      give none.
+    - **A list of the pages that were moved is kept apart from the tasks
+      and outlives them.** It holds each page's ID, version and a digest
+      of what the page held. A page on it is never made a task again for
+      its assignee alone, so a task that was deleted stays deleted. The
+      new version writes the list before each page it changes or makes
+      with an assignee, so what differs from the list is what an older
+      version wrote.
     - **After going back to the version before**, that version shows the
       pages as the tasks they were at the move, and nothing made since.
       The files stay for the next version.
-    - **Coming forward again**, a page whose last move is another than
-      the one that was copied is copied anew where its task did not
-      change since. Where both changed the task stands, and the Inbox
-      says so once with the page's link.
+    - **Coming forward again, only what the older version wrote is
+      looked at**: its due time, title and words leave no move, so the
+      whole page is compared and not its last move. A page not on the
+      list gives a task. One that is on it is copied anew where its task
+      did not change since the move; where both changed, or the task was
+      deleted, the task stands as it is and the Inbox says so once with
+      the page's link.
+    - A page taken out of the trash gives its task then, where it was
+      one before the move.
     - The pages' old records are dropped by the first release that no
-      version still reading them can be gone back to from.
+      version still reading them can be gone back to from, but for a
+      page in the trash, which keeps its own until it is taken out.
 
 ### The API
 
@@ -315,15 +371,18 @@ here.
    | `…/tasks/{task}` | `getTask`, `changeTask`, `deleteTask` |
    | `…/tasks/{task}/moves` | `moveTask`, `listTaskMoves` |
    | `…/tasks/{task}/questions` | `listTaskQuestions`, `answerTaskQuestion`, `withdrawTaskQuestion` |
+   | `…/tasks/{task}/comments` | `listTaskComments`, `commentTask`, `changeTaskComment`, `deleteTaskComment` |
    | `…/tasks/{task}/links`, `…/readers` | `linkTask`, `unlinkTask`, `setTaskReaders` |
    | `…/tasks/{task}/errand` | `giveTaskToMyBot`, `takeTaskFromMyBot` |
    | `/v1/me/tasks`, `/v1/me/inbox` | `listMyTasks`, `listMyInbox`, `markMyInbox` |
    | `/v1/orgs/{org}/bots/{bot}/…` | `listBotTasks`, `listBotInbox`, `markBotInbox` |
-   | `/v1/orgs/{org}/links/preview` | `previewLinks` |
+   | `/v1/orgs/{org}/links/preview`, `/v1/me/links/preview` | `previewLinks`, and `previewMyLinks` for links of no organization |
    | `/v1/orgs/{org}/services` | `listOrgServices`, `setOrgService` |
 
    - The lists under `/v1/me` read each organization alone and say how
-     each went (garam-server ADR 0395 decision 7).
+     each went (garam-server ADR 0395 decision 7), one whose tasks are
+     not moved yet as `unavailable`. An answer lists the rows of no
+     organization beside them.
    - The operations under `/v1/me/errands` stay. What they call the page
      is the task's ID, and `task` stands beside it.
 22. **The old operations end when an organization's tasks are moved, and
@@ -339,14 +398,17 @@ here.
     `readMyCoworkNotices`, `listBotCoworkTasks`,
     `listBotCoworkNotices`, `readBotCoworkNotices` and
     `addCoworkPageActionItem`, whose place `createTask` with the
-    meeting's link takes. This is outside
-    ADR-0327's ninety days of answering, as ADR-0394 was for a
-    registration, and is taken before the first release for that reason.
+    meeting's link takes. This is outside ADR-0327's ninety days of
+    answering, as ADR-0394 was for a registration, and is taken before
+    the first release for that reason. An old list over every
+    organization of the caller answers those not moved yet, a moved one
+    as `unavailable`, and 410 once each of them is moved.
     `listMyOrgMail` is deprecated by ADR-0327's own rule.
 
    | Client | Server | What happens |
    |---|---|---|
    | old desktop | moved | its tasks and notices say to update; chat, Cowork and personal tasks work |
+   | old desktop | moved | an assignee set on a page is kept as the page's value and tells nobody |
    | new desktop | not moved | 404 on the new operations; the Inbox shows the PC's own rows and says garam has yet to update |
    | old cluster connector | moved | the task tools say so, and the rest works |
 
@@ -357,21 +419,23 @@ here.
 
 23. **The new Inbox and task screens are the desktop's and the
     phone's.** The web's screens for tasks and the Inbox are not brought
-    to the new shape: they are taken away before the move. The garam
-    console stays and has the switch of decision 16. `lib/design` keeps
-    the shared parts the desktop mounts. That an organization is managed
-    in the console alone, and not in the desktop, is ADR-0476's.
+    to the new shape: they are taken away on the day of the move, once
+    the same work was seen to be done on the desktop and the phone. The
+    garam console stays and has the switch of decision 16. `lib/design`
+    keeps the shared parts the desktop mounts. That an organization is
+    managed in the console alone, and not in the desktop, is ADR-0476's.
 
 ### A bot's tools
 
-24. **The nine names stay and none is added.** They are served whether
+24. **The nine names stay and one is added.** They are served whether
     Cowork is on or off, on a PC and on a cluster alike.
 
    | Tool | What changes |
    |---|---|
    | `give_task` | makes a task of garam's: `body` within the limit, `links` of pages in place of `parent`, and `id` names a task and never a page; its answer says which links the other cannot read |
-   | `read_task` | answers the text, the moves and the links with their previews, and no page |
+   | `read_task` | answers the text, the moves, the comments and the links with their previews, and no page |
    | `list_tasks`, `take_task`, `update_task`, `ask_about_task`, `answer_task`, `return_task`, `finish_task` | the same, over the task |
+   | `comment_on_task` | new: a comment on a task the bot is in; on a PC it is held where one on a page is |
    | `list_inbox` | answers the rows of decision 9 with the bot's mail |
 
    - **A page is read and changed by Cowork's tools**, which make and
@@ -387,13 +451,13 @@ here.
 | ADR | Changed | Stands |
 |---|---|---|
 | 0377 | all of it is superseded: decisions 1, 7 to 10 and 16 are gone | what decisions 4, 8 and 11 above name: stages, moves, a question's limits and answers, `forOwner`, `material` |
-| 0379 | 8: a notice is an event and a row, and one its reader may not read is listed as `hidden`; 9: a bot finds it in `listBotInbox`; 10: a task is made by `createTask`, and it has no page to reply on | conversations on a page, their places, access and sealing |
+| 0379 | 8: a notice is an event and a row, and one its reader may not read is listed as `hidden`; 9: a bot finds it in `listBotInbox`; 10: a task is made by `createTask`, and what is said on it is a comment of its own | conversations on a page, their places, access and sealing |
 | 0380 | 1: a page's properties and a take-back assign nobody | the rule, its function, now `lib/task`'s, and the 200 moves on a PC |
 | 0383 | 3: the token is for `iam:task.*` | the connector, the tool token, the limits, and that such a bot is an assignee |
 | 0395 | nothing: decision 20 follows it | all |
-| 0398 | 9 and 13: the task is no page, and the errand's reach is decision 18's; 11: the seven days count from the task's end or deletion | the menu, the mark, the pick, runs, engines and the PC |
+| 0398 | 9 and 13: the task is no page, and the errand's reach is decision 18's, with the scopes `iam:task.read` and `iam:task.write` for that one task; 11: the seven days count from the task's end or deletion | the menu, the mark, the pick, runs, engines and the PC |
 | 0432 | 8: a task's question is not drawn as a card, and a card points at none | the card, its kinds, the press, and one record drawn in the chat and the Inbox |
-| 0450 | 10: a restricted task has the task tools and no page, and is not given a link's words; 12 and 14: the mark is on the task, and on a page for a page's | who wakes, limits, waits and the stop switch |
+| 0450 | 10: a restricted task has the task tools and no page, and is not given a link's words; 12 and 14: the mark is on the task and on each comment, and on a page for a page's | who wakes, limits, waits and the stop switch |
 | 0451 | nothing superseded: decision 12's Inbox and task tools also hold back a task's words from who may not wake the bot | all |
 | garam-server 0434 | by garam-server ADR 0467 | |
 
@@ -404,57 +468,42 @@ the owner has yet to see drawn.
 
 | | Where | What | After | Waits |
 |---|---|---|---|---|
-| 1 | garam-server | take away the web's task and Inbox screens, and what Cowork's web pages draw of tasks | the desktop does the same work | no |
+| 1 | garam-server | take away the web's task and Inbox screens, and what Cowork's web pages draw of tasks | the desktop does without them; deployed with 12 | no |
 | 2 | garam | the contract: `lib/task`, the operations, the scopes | this ADR | no |
 | 3 | garam-server | whose table is whose, the tests of it, the sealing package under the base | this ADR | no |
 | 4 | garam-server | services: the switch, the interface, previews | 2, 3 | no |
-| 5 | garam-server | tasks: tables, sealing, permission, routes | 2, 3 | no |
+| 5 | garam-server | tasks and their comments: tables, sealing, permission, routes | 2, 3 | no |
 | 6 | garam-server | errands over tasks | 5 | no |
 | 7 | garam-server | events and the Inbox | 4, 5 | no |
 | 8 | garam-server | erasing by answer | 4, 5, 7 | no |
-| 9 | garam | the desktop's personal tasks and their move | 2 | no |
-| 10 | garam | the bots' tools, on a PC and on a cluster | 2 | no |
+| 9 | garam | the desktop's personal tasks, their move, and the bots' tools on a PC reading the new files | 2 | no |
+| 10 | garam | the bots' tools over an organization's tasks, on a PC and on a cluster | 2 | no |
 | 11 | garam | the desktop's core: tasks, Inbox and errands by the new operations | 2, 9 | no |
-| 12 | garam-server | the move, and 410 on the old operations | 1, 5 to 8 | no |
+| 12 | garam-server | the move, and 410 on the old operations | 5 to 8; deployed with 1, after 19 | no |
 | 13 | garam | the desktop's Inbox and task screens | 11 | yes |
 | 14 | garam | Cowork's screens: tasks of a document, asking to share, no question line | 11 | yes |
 | 15 | garam-server | the switch in the garam console | 4, 12, 13 | yes |
 | 16 | garam | the phone's Inbox and task screens | 2 | yes |
 | 17 | garam-server | drop the old tables; the old routes answer 410 alone | 12, by a release | no |
 | 18 | both | take the old operations and `lib/cowork`'s task files away | 17, and the ninety days | no |
+| 19 | all | see each thing the web's two screens do done on the desktop and on the phone, over a server that was moved, and write down which | 1, 10 to 13 and 16, as they are written | no |
 
-- At once: 1, 2 and 3; then 4, 5, 9 and 10; then 6, 7 and 11.
-- 10, 11 and 13 are released after 12 is deployed, and are held as
-  drafts until then. 12 is not deployed before they are ready, so an old
-  desktop waits for its update and not for our work.
+- At once: 2 and 3; then 4, 5, 9 and 10; then 6, 7 and 11.
+- **19 is a step and not a pull request**, on a server of its own with
+  made-up data. What one of the two cannot do holds 1 and 12 back.
+- 1 and 12 are one deployment, and 10, 11, 13 and 16 are released right
+  after it. They are held as drafts until then, so an old desktop waits
+  for its update and not for our work.
 - 9 keeps the screens there are, over the new files.
 - The database of garam-server takes seven migrations, one each in 4, 5,
   6, 7, 8, 12 and 17, and the hub's one, in 11. Numbers are taken at the
   merge.
 
-## Open questions
+## Left for later
 
-- **Does a new organization begin with Cowork on?** The owner's to say.
-  Recommended: on, as for every organization there is, since documents
-  are what a new organization tries first and the switch deletes
-  nothing. The switch is built to start either way.
-- **May an administrator read a task they are not in?** Decision 5 says
-  no, and the owner may say otherwise. Recommended: no, as for a chat.
-  Somebody in the task adds them, and what is left by one who went goes
-  to the oldest owner.
-- **Does a task have comments?** The owner's to say. Recommended: no,
-  at first. The assignee says how it goes, what it waits on, why it goes
-  back and what it needs to know, by `progress`, `wait`, `return` and
-  `ask`. Whoever asked says what else they want by giving it to the same
-  assignee again with a note or a question, or by `reopen`, and each of
-  these says whose turn it is, which a comment does not. A talk is a
-  chat, and words on a document are its page's comments. Two things are
-  missing without them: a word to the assignee in the middle of the work
-  sets the task back to `planned`, and a reader added can say nothing.
-  With them there would be one table more, four operations, one bot tool
-  and one value of `last`, and no decision above changes. Whether a
-  reply on a Cowork page makes a row is as separate: without `replied`
-  decision 12 has three kinds.
+- **What a task of an organization without Cowork does for a file.** It
+  has none for now, as every task. Whether the base takes files of its
+  own is looked at again once such organizations ask.
 
 ## Rejected alternatives
 
@@ -469,6 +518,13 @@ the owner has yet to see drawn.
   right to the page and be a second copy of sealed words.
 - **Sharing a page by giving the task.** The base would hold a right
   over a service's things, and giving work would open documents.
+- **One row for a task, that moves up as things happen.** What came
+  would change under its reader, and a later change would hide an
+  earlier one from a bot.
+- **Comments read and written in the Inbox.** It would be a second
+  place for a talk that has one.
+- **Files kept by the base.** It would be a second store of files beside
+  Cowork's, with its own limits, for what a linked document does.
 - **An Inbox that asks every service as it is read.** One that is slow
   would hold the list back, and nothing could be marked read.
 - **Copying the page's share list into the task.** Who reads a folder is
@@ -486,6 +542,9 @@ the owner has yet to see drawn.
 - A page that was a task keeps the values it had, its status among them,
   and they say nothing of the task from then on.
 - Someone told of a page they may no longer read sees that there is one.
+- Whoever could not read the page of a task they were named in is not in
+  the task after the move (garam-server ADR 0467 decision 17).
+- An organization without Cowork attaches nothing to a task.
 - A member uses the desktop or a phone for tasks and the Inbox. A PC the
   desktop does not run on has neither.
 - An app from before says to update until it is.
@@ -501,5 +560,6 @@ the owner has yet to see drawn.
 - "Share this document too?" is refused by rights so often that tasks
   arrive without what they need.
 - The base gains a special case for Cowork beside decision 2's lines.
+- People answer a row and then look for where to go on talking.
 - Rows are mostly `hidden` or `unavailable`.
 - Administrators ask to be added to tasks as a habit.

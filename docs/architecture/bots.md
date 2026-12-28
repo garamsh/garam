@@ -341,9 +341,9 @@ How garam-server stores, wakes and judges these is garam-server's
 
   **Decided, not built: the task tools are the base's**
   ([ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)
-  decision 24). The nine names stay. `give_task` makes a task that is no
-  page, with `links` in place of `parent`; `read_task` answers the
-  links' previews and no page; `list_inbox` answers one shape of row
+  decision 24). The nine names stay and `comment_on_task` is
+  added. `give_task` makes a task that is no page, with `links` in place
+  of `parent`; `read_task` answers the comments, the links' previews and no page; `list_inbox` answers one shape of row
   with the bot's mail in it. They take `iam:task.read` and
   `iam:task.write`, and are served where an organization has Cowork off,
   where no Cowork tool is.

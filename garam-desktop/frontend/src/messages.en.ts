@@ -293,6 +293,9 @@ export const en = {
   "profile.devices.signedInOn": "Signed in {date}",
   "profile.devices.askTitle": "Sign out on {name}?",
   "profile.devices.askHere": "You’ll be signed out here.",
+  "profile.devices.askHereRemote":
+    "This PC’s remote-use keys and device list are deleted too, so your phone has to be connected again.",
+  "profile.devices.othersFailed": "Devices not signed out: {count}. {reason}",
   "profile.devices.askElsewhere":
     "It can’t be used again from its next request.",
   "profile.devices.readFailed": "Couldn’t read your devices: {reason}",

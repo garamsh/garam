@@ -10,6 +10,7 @@ export function SignedInDevices({
   signOut,
   revoke,
   changed,
+  remote,
 }: {
   sessions: readonly Session[];
   // Signs this app out.
@@ -17,18 +18,36 @@ export function SignedInDevices({
   revoke: (id: string) => Promise<void>;
   // Called once a sign-in was ended, or one could not be.
   changed: () => void;
+  // This build has remote use, whose keys a sign-out here deletes.
+  remote: boolean;
 }) {
   const t = useT();
   const format = useFormat();
   const day = (at: string) =>
     format.date(at, { month: "long", day: "numeric" });
-  const end = async (ids: string[]) => {
+  const end = async (id: string) => {
     try {
-      for (const id of ids) await revoke(id);
+      await revoke(id);
     } catch (error) {
       throw new Error(message(error, t));
     } finally {
       changed();
+    }
+  };
+  // Each is tried, whatever became of the one before.
+  const endAll = async (ids: string[]) => {
+    const failed: unknown[] = [];
+    for (const id of ids) {
+      await revoke(id).catch((error: unknown) => failed.push(error));
+    }
+    changed();
+    if (failed.length > 0) {
+      throw new Error(
+        t("profile.devices.othersFailed", {
+          count: String(failed.length),
+          reason: message(failed[0], t),
+        }),
+      );
     }
   };
   const devices: Device[] = sessions.map((session) => {
@@ -47,21 +66,19 @@ export function SignedInDevices({
           ? t("profile.devices.usedOn", { date: day(session.usedAt) })
           : t("profile.devices.signedInOn", { date: day(session.createdAt) }),
       askTitle: t("profile.devices.askTitle", { name }),
-      ask: t(
-        session.current
-          ? "profile.devices.askHere"
-          : "profile.devices.askElsewhere",
-      ),
-      signOut: session.current
-        ? async () => signOut()
-        : () => end([session.id]),
+      ask: !session.current
+        ? t("profile.devices.askElsewhere")
+        : remote
+          ? `${t("profile.devices.askHere")} ${t("profile.devices.askHereRemote")}`
+          : t("profile.devices.askHere"),
+      signOut: session.current ? async () => signOut() : () => end(session.id),
     };
   });
   const others = sessions.filter((session) => !session.current);
   return (
     <ProfileDevices
       devices={devices}
-      signOutOthers={() => end(others.map((session) => session.id))}
+      signOutOthers={() => endAll(others.map((session) => session.id))}
     />
   );
 }

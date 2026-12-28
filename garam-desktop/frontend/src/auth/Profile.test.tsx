@@ -225,3 +225,49 @@ test("a list that does not hold this app leaves the screen's sign-out", async ()
 
   expect(signOut).toHaveBeenCalledOnce();
 });
+
+test("a failure to sign one device out does not leave the others signed in, and says how many stayed", async () => {
+  const revokeSession = vi.fn(async (id: string) => {
+    if (id === "laptop") throw new Error("garam refused");
+  });
+  show({
+    sessions: async () => [
+      session("here", { current: true }),
+      session("laptop"),
+      session("web", { browser: true, name: "" }),
+    ],
+    revokeSession,
+  });
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Sign out all other devices" }),
+  );
+  fireEvent.click(
+    within(screen.getByRole("alertdialog")).getByRole("button", {
+      name: "Sign out",
+    }),
+  );
+
+  expect(await screen.findByText(/^Devices not signed out: 1\./)).toBeDefined();
+  expect(revokeSession.mock.calls).toEqual([["laptop"], ["web"]]);
+});
+
+test("a build with remote use says before signing out here that the phone is to be connected again", async () => {
+  for (const built of [true, false]) {
+    show({
+      sessions: async () => [session("here", { current: true })],
+      remote: { built: async () => built } as unknown as Core["remote"],
+    });
+    await act(async () => {});
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Sign out: here" }),
+    );
+
+    expect(
+      within(screen.getByRole("alertdialog")).queryByText(/your phone/) !==
+        null,
+    ).toBe(built);
+    cleanup();
+  }
+});

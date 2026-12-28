@@ -55,6 +55,7 @@ import { Profile } from "../auth/Profile";
 import { Secrets } from "./Secrets";
 import { skillsPort, useSkills, useSkillsEnv } from "../skills/skillsPort";
 import { useRead } from "../lib/useRead";
+import { useRemoteBuilt } from "./useRemoteBuilt";
 import { WorkspaceDefault } from "../bots/WorkspaceDefault";
 
 // A screen of Settings, or "join": joining or making an organization,
@@ -70,16 +71,6 @@ const MINE_SCREENS: SettingsKey[] = [
   "automations",
   "computer",
 ];
-
-// Whether the core has remote use, which only a build made with it
-// says: the call is refused elsewhere.
-export function useRemoteBuilt(core: Core) {
-  const [built, setBuilt] = useState(false);
-  useEffect(() => {
-    void core.remote?.built().then(setBuilt, () => setBuilt(false));
-  }, [core]);
-  return built;
-}
 
 // The organization's screens for the person's role in it: none while the
 // role is being read, so the menu never loses one, and its products alone

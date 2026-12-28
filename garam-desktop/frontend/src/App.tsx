@@ -84,9 +84,9 @@ import { SECTION_WORDS } from "@garam/design/settings/sections";
 import {
   Settings,
   settingsScreens,
-  useRemoteBuilt,
   type SettingsSection,
 } from "./settings/Settings";
+import { useRemoteBuilt } from "./settings/useRemoteBuilt";
 import { ScreenIndicator } from "./bots/ScreenIndicator";
 import { Shell } from "./menu/Shell";
 import { MENU_WORDS, type MenuKey, menuOf, NESTS, YOU } from "./menu/shellMenu";

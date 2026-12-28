@@ -292,7 +292,11 @@ export const ko: Record<Word, string> = {
   "profile.devices.signedInOn": "{date} 로그인",
   "profile.devices.askTitle": "{name}에서 로그아웃할까요?",
   "profile.devices.askHere": "여기서 로그아웃됩니다.",
+  "profile.devices.askHereRemote":
+    "이 PC의 원격 사용 키와 기기 목록도 지워져, 휴대폰은 다시 연결해야 합니다.",
   "profile.devices.askElsewhere": "다음 요청부터 더는 쓸 수 없습니다.",
+  "profile.devices.othersFailed":
+    "기기 {count}곳에서 로그아웃하지 못했습니다. {reason}",
   "profile.devices.readFailed": "기기 목록을 읽지 못했습니다: {reason}",
   "profile.renameFailed": "이름을 변경하지 못했습니다: {reason}",
 

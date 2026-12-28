@@ -1,5 +1,6 @@
 import {
   ArrowLeftIcon,
+  ArrowUpRightIcon,
   BookOpenIcon,
   BotIcon,
   CheckIcon,
@@ -143,6 +144,39 @@ export function SettingsRow({
   );
 }
 
+// The console's mark: a window with its sidebar lines.
+const ConsoleMark = createLucideIcon("console-mark", [
+  ["rect", { width: "18", height: "16", x: "3", y: "4", rx: "2.5", key: "w" }],
+  ["path", { d: "M3 9.5h18M7.5 13.5h4M7.5 16.5h7", key: "lines" }],
+]);
+
+// The row above the settings that opens the organization's console,
+// which lives in the browser: the arrow says it leaves the app.
+export function ConsoleRow({
+  label,
+  className,
+  ...props
+}: ComponentPropsWithRef<"button"> & { label: string }) {
+  return (
+    <button
+      type="button"
+      data-row="console"
+      {...props}
+      className={cn(FOOT_ROW, className)}
+    >
+      <ConsoleMark
+        aria-hidden
+        className="size-4 shrink-0 text-muted-foreground"
+      />
+      <span className="truncate">{label}</span>
+      <ArrowUpRightIcon
+        aria-hidden
+        className="size-3.5 shrink-0 text-muted-foreground"
+      />
+    </button>
+  );
+}
+
 // What takes the menu's place once a screen with a menu of its own is
 // entered, as Cowork and the settings (ADR-0423).
 export interface MenuInside {
@@ -189,7 +223,8 @@ export function SpaceMenu({
   after?: React.ReactNode;
   inside?: MenuInside;
   account: React.ReactNode;
-  // A SettingsRow; absent inside the settings.
+  // A SettingsRow, with a ConsoleRow above it where one is offered;
+  // absent inside the settings.
   settings?: React.ReactNode;
 }) {
   const { t } = useEnv();

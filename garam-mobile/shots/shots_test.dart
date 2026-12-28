@@ -398,6 +398,93 @@ Map<String, Finder> _settingsParts() {
   };
 }
 
+/// Asking for a code (0), the code and the new password (1), or an
+/// account made with Apple or Google (2), or an address with none (3).
+Future<void> _showForgot(
+  WidgetTester tester,
+  Phone phone,
+  int screen, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  final way = phone.platform == TargetPlatform.iOS
+      ? SignInWith.apple
+      : SignInWith.google;
+  await _show(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    session: FakeSession(signedIn: false, email: true, ways: {way})
+      ..codeRefusal = switch (screen) {
+        2 => SignInRefusal.elsewhere,
+        3 => SignInRefusal.accountAbsent,
+        _ => null,
+      }
+      // The drawing's account is Apple's, which Android has no button
+      // for.
+      ..accounts = {SignInWith.apple},
+  );
+  Future<void> press(Finder found) async {
+    await tester.ensureVisible(found);
+    await tester.tap(found);
+    await tester.pumpAndSettle();
+  }
+
+  await press(find.text('비밀번호로 로그인'));
+  await press(find.text('비밀번호를 잊었나요?'));
+  if (screen == 0) return;
+  await tester.enterText(find.byType(TextField), 'sam@example.com');
+  await press(find.byType(WideButton));
+  if (screen == 1) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    return;
+  }
+  await tester.enterText(find.byType(TextField).first, '48291306');
+  await tester.enterText(find.byType(TextField).last, 'a long password here');
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pumpAndSettle();
+  await press(find.byType(WideButton));
+}
+
+Finder _linkOf(String words) =>
+    find.ancestor(of: find.text(words), matching: find.byType(InkWell)).first;
+
+Map<String, Finder> _forgotParts() => {
+  'title': find.text('비밀번호를 잊었나요?').last,
+  'email label': find.text('이메일'),
+  'email field': _fieldAt(0),
+  'button': find.byType(WideButton),
+  'back link': _linkOf('로그인으로 돌아가기'),
+};
+
+Map<String, Finder> _resetParts() => {
+  'title': find.text('비밀번호를 잊었나요?').last,
+  'email': find.text('sam@example.com'),
+  'sent': find.textContaining('코드를 보냈습니다'),
+  'hint': find.textContaining('가입했다면'),
+  'code label': find.text('코드'),
+  'code field': _fieldAt(0),
+  'password label': find.text('새 비밀번호'),
+  'password field': _fieldAt(1),
+  'button': find.byType(WideButton),
+  'again': _linkOf('다시 보내기'),
+  'other': _linkOf('다른 이메일 쓰기'),
+};
+
+Map<String, Finder> _resetElsewhereParts() => {
+  'title': find.text('이미 계정이 있습니다'),
+  'email': find.text('sam@example.com'),
+  'say': find.textContaining('Apple로 만든'),
+  if (find.byType(AppleButton).evaluate().isNotEmpty)
+    'provider': find.byType(AppleButton),
+  if (find.text('로그인으로 돌아가기').evaluate().isNotEmpty)
+    'back link': _linkOf('로그인으로 돌아가기'),
+};
+
 /// The password screen of the drawing: a wrong password just refused.
 Future<void> _showPassword(
   WidgetTester tester,
@@ -1371,6 +1458,22 @@ void main() {
           await _showPassword(tester, phone, theme: theme, textScale: scale);
           expect(tester.takeException(), isNull);
           await _save(tester, '${phone.name}-password-${theme.name}$size');
+          for (final (at, name) in [
+            (0, 'forgot'),
+            (1, 'forgot-code'),
+            (2, 'reset-elsewhere'),
+            (3, 'forgot-absent'),
+          ]) {
+            await _showForgot(
+              tester,
+              phone,
+              at,
+              theme: theme,
+              textScale: scale,
+            );
+            expect(tester.takeException(), isNull);
+            await _save(tester, '${phone.name}-$name-${theme.name}$size');
+          }
           for (final (state, email, refused) in [
             ('register', true, false),
             ('register-username', false, false),
@@ -1836,6 +1939,56 @@ void main() {
               ..['keep'] = find.widgetWithText(WideButton, '계정 유지'),
       );
     }
+    for (final (screen, at, drawings, texts, parts) in [
+      (
+        'forgot',
+        0,
+        [(_iphone, drawing.forgotIos), (_android, drawing.forgotAndroid)],
+        drawing.forgotTexts,
+        _forgotParts,
+      ),
+      (
+        'reset',
+        1,
+        [(_iphone, drawing.resetIos), (_android, drawing.resetAndroid)],
+        drawing.resetTexts,
+        _resetParts,
+      ),
+      (
+        'reset elsewhere',
+        2,
+        [
+          (_iphone, drawing.resetElsewhereIos),
+          (_android, drawing.resetElsewhereAndroid),
+        ],
+        <(String, double, int, int)>[],
+        _resetElsewhereParts,
+      ),
+    ]) {
+      await measure(
+        screen,
+        drawings,
+        texts,
+        (phone) => _showForgot(tester, phone, at, size: framed),
+        parts,
+      );
+    }
+    await measure(
+      'forgot link',
+      [(_iphone, drawing.forgotLinkIos), (_android, drawing.forgotLinkAndroid)],
+      <(String, double, int, int)>[],
+      (phone) async {
+        await _show(
+          tester,
+          phone,
+          size: framed,
+          session: FakeSession(signedIn: false, email: true),
+        );
+        await tester.tap(find.text('비밀번호로 로그인'));
+        await tester.pumpAndSettle();
+      },
+      () => {'button': find.byType(WideButton), 'link': _linkOf('비밀번호를 잊었나요?')},
+    );
     await measure(
       'settings',
       [(_iphone, drawing.settingsIos), (_android, drawing.settingsAndroid)],

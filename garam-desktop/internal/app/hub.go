@@ -321,9 +321,9 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 			barrier, err := wakeBarrier(ctx, bot)
 			return err == nil && barrier == "", err
 		}),
-		// A meeting of the owner's wakes a bot that runs without isolation
-		// too, and no registered one.
-		message.WithMeetings(func(ctx context.Context, bot string) (bool, error) {
+		// A meeting of the owner's and a wait of its own wake a bot that
+		// runs without isolation too, and no registered one.
+		message.WithOwnWakes(func(ctx context.Context, bot string) (bool, error) {
 			barrier, err := wakeBarrier(ctx, bot)
 			if errors.Is(err, errWakeIsolationUnknown) {
 				return true, nil
@@ -428,7 +428,8 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 			secret.WithClock(parts.Now))...)
 	cloud.secrets = secrets
 	automations, err := automationsOf(ctx, db, parts.Automations, participants, messages, runs, parts.Now,
-		automation.WithRegistrations(registeredBots{registered}.Registered))
+		automation.WithRegistrations(registeredBots{registered}.Registered),
+		automation.WithUnisolated(namedUnisolated(parts.Seats)))
 	if err != nil {
 		return Hub{}, err
 	}

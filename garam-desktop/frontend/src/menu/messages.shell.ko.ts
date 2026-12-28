@@ -229,6 +229,10 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "앱에서 만든 자동화만 외부 요청으로 시작할 수 있습니다. 새로 만들어 주세요.",
   "error.automation.webhook_bot":
     "조직에 있는 봇은 쓸 수 없습니다. 다른 봇을 고르세요.",
+  "error.automation.webhook_developer_mode":
+    "개발자 모드가 켜져 있는 동안에는 외부 요청을 받지 않습니다.",
+  "error.automation.webhook_unisolated":
+    "격리를 끈 봇은 쓸 수 없습니다. 다른 봇을 고르세요.",
   "error.automation.not_webhook": "외부 요청으로 시작하는 자동화가 아닙니다.",
   "error.automation.unserved": "지금은 쓸 수 없습니다. 나중에 다시 해 보세요.",
   "error.automation.file":

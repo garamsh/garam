@@ -491,6 +491,8 @@ abstract final class CodeMeasures {
   static const address = TextSpec(size: 16.5, weight: 600, height: 1.5);
   static const sent = TextSpec(size: 16, height: 1.5);
   static const code = TextSpec(size: 21, letterSpacing: 0.14);
+  static const double hintTop = 4;
+  static const hint = TextSpec(size: 14, height: 1.5);
   static const double sayTop = 22;
   static const double secondTop = 10;
 

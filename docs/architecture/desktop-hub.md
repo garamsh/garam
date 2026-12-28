@@ -381,6 +381,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
     owner may begin what waits only for a number that is missing.
   - **What has the form of a secret is covered** in what leaves, with
     the forms `internal/secretform/` knows.
+  - **Decided, not built: no browser is served**
+    ([ADR-0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)),
+    and what the hub does for one goes.
   - **A browser is served where the person turned that on** for this
     list, and judged once garam said that all that waited was given. It
     is given 500 messages in any hour and 2,000 in any 24, and not after
@@ -1174,7 +1177,13 @@ on no PC with one such bot. The bot's Inbox, task and search tools say
 that something waits for its owner in place of another bot's mail and
 task, and of what bears the outside mark among them; a write to such a
 task and what is said on it are refused. No bot is chosen for it yet and
-no request is started. They do not reach what the bot itself
+no request is started. No webhook is made for such a bot, and one there
+is deleted. In developer mode, where the daemon runs every bot so and
+names none, a webhook is refused and kept, and its requests wait until
+the mode is off. A wait of its own wakes it, as a meeting of the owner's
+does. Owner-made GitHub automations are not in ADR 0451 decision 11's
+table: they carry no outside text, and outside events decide only when
+they run. They do not reach what the bot itself
 once answered, which a new conversation of its engine is given again.
 The switch and its screens are not built.
 The daemon says neither when a bot's isolation last changed nor, for the
@@ -1396,6 +1405,19 @@ refuse such a bot when they are built (decision 16).
   to another. The mail limit and the wake chain's limits are the
   owner's settings; the bot-to-bot switch is gone (decision 13,
   ADR-0321, migration 0051).
+- **Decided, not built: a bot reads its organization's people, roles and
+  teams**
+  ([ADR-0478](./adr/0478-a-bot-reads-its-organizations-people-roles-and-teams-only-in-a-turn-its-owner-typed-at-that-pc-and-a-change-takes-the-owners-press.md)).
+  The hub serves two tools to a registered bot whose owner turned it on.
+  It asks at every call that the turn in hand began with words typed in
+  the app at this PC, and not on another device, by the press of a card
+  or by garam, and that no other tool gave the turn outside content. It
+  keeps with each message whether it was typed here. What the tools
+  answer marks the turn as a document of the organization does. Where
+  two have one name the owner chooses on a card. The hub holds the
+  read's token in memory. A PC with a bot that runs without isolation
+  has no such tool, unless the organization allowed that PC. A change to
+  people or teams is to take the owner's press.
 - **Decided, not built: a personal bot manages the PC's other personal
   bots by switches**, rows of `grants` that `internal/permission`
   answers, off at first and set by the owner in the profile's "What this

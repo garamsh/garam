@@ -41,6 +41,7 @@ export const ko: Record<Word, string> = {
   "shell.back": "뒤로",
   "shell.resizeMenu": "메뉴 너비",
   "shell.settings": "설정",
+  "shell.console": "가람 콘솔",
   "shell.menu": "메뉴",
   "shell.switchOrg": "{name}, 조직 바꾸기",
   "shell.search": "찾기",

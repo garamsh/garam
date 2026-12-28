@@ -1,6 +1,9 @@
 # ADR 0370: The Cowork screens live in lib/design and reach their data through one CoworkPort, which the console and the desktop each implement
 
-> Status: accepted
+> Status: accepted;
+> superseded in part by
+> [ADR-0476](./0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)
+> (decision 2: the console implements no `CoworkPort`; not built)
 > Date: 2026-12-21
 
 Drafted for the first bundle of the shared Cowork screens (the editor

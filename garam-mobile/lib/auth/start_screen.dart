@@ -9,6 +9,7 @@ import '../design/theme.dart';
 import '../design/wide_button.dart';
 import '../l10n/app_localizations.dart';
 import 'apple_button.dart';
+import 'forgot_screen.dart';
 import 'password_screen.dart';
 import 'provider_ways.dart';
 import 'refusal_words.dart';
@@ -74,7 +75,19 @@ class _StartScreenState extends State<StartScreen> {
           builder: (_) => PasswordScreen(
             signIn: widget.session.signIn,
             onRegister: _register,
+            onForgot: _offers?.email ?? false ? _forgot : null,
           ),
+        ),
+      ),
+    );
+  }
+
+  void _forgot() {
+    unawaited(
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              ForgotScreen(session: widget.session, ways: _offers!.ways),
         ),
       ),
     );

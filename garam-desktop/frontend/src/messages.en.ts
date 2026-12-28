@@ -40,6 +40,7 @@ export const en = {
   "shell.back": "Back",
   "shell.resizeMenu": "Menu width",
   "shell.settings": "Settings",
+  "shell.console": "garam console",
   "shell.menu": "Menu",
   "shell.switchOrg": "{name}, switch organization",
   "shell.search": "Find",

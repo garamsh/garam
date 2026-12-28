@@ -1,6 +1,9 @@
 # ADR 0272: The desktop and the console show the Store as a shop window, a product, an order and my orders, and an organization's products read from the platform
 
-> Status: accepted
+> Status: accepted; superseded in part by
+> [ADR-0476](./0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)
+> (decisions 1 and 2: the console has no Store; 4: the desktop has no
+> screen of an organization's products; not built)
 > Date: 2026-12-13
 
 Decided for garamsh/garam#2810, to mockup 9, on the API of

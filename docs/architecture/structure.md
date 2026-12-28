@@ -96,13 +96,15 @@ decision, and the same partitioning serves one deployable or many.
     the filter, sort and grouping
     of its views, the roles a share names
     ([ADR-0363](./adr/0363-cowork-pages-are-served-by-a-page-family-of-operations-beside-the-deprecated-node-one-and-lib-cowork-holds-the-kinds-checks-and-view-rules.md)),
-    a task's stages, moves and questions
+    a task's stages, moves and questions, until the old operations go
     ([ADR-0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)),
     and where a comment's words stand in a page's body
     ([ADR-0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md));
-    A task's rules move to `lib/task/`, a module of its own that neither
-    imports `lib/cowork/` nor is imported by it (not built,
-    [ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md));
+  - `lib/task/`, the rules of a task the platform and the desktop app
+    apply: its stages, moves and parties, its questions, comments,
+    errand, origin and limits. It imports neither `lib/cowork/` nor a
+    client, and nothing imports it yet
+    ([ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md));
   - `lib/platform-sdk-go/`, the Go client generated from
     `api/openapi.yaml`, with `lib/platform-sdk-go/machine` generated
     from `api/machine.yaml` for a caller of the machine listener;
@@ -132,7 +134,9 @@ decision, and the same partitioning serves one deployable or many.
   - `lib/design/`, the design package the web pages share, and under
     `src/cowork/` the Cowork screens the console and the desktop
     both mount, reaching their data through one `CoworkPort`
-    ([ADR-0370](./adr/0370-the-cowork-screens-live-in-lib-design-and-reach-their-data-through-one-coworkport-which-the-console-and-the-desktop-each-implement.md)).
+    ([ADR-0370](./adr/0370-the-cowork-screens-live-in-lib-design-and-reach-their-data-through-one-coworkport-which-the-console-and-the-desktop-each-implement.md)). Under
+    [ADR-0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)
+    the console's mount goes, and the desktop's stays.
 - **`packaging/`**, the one install, the `garam` package carrying the
   desktop app and garam-bot's daemon together
   ([ADR-0217](./adr/0217-one-garam-package-carries-the-desktop-app-the-connector-and-the-daemon.md),

@@ -210,8 +210,13 @@ class FakeIssuer {
     } else if (got.path == '/api/v1/auth/providers') {
       response.write(jsonEncode(providers));
     } else if (got.path == '/api/v1/auth/email/code') {
-      response.statusCode = HttpStatus.accepted;
-      response.write(jsonEncode({'flow': 'flow-1'}));
+      if (codeRefused case (final status, final reason)?) {
+        response.statusCode = status;
+        response.write(jsonEncode({'reason': reason}));
+      } else {
+        response.statusCode = HttpStatus.accepted;
+        response.write(jsonEncode({'flow': 'flow-1'}));
+      }
     } else if (got.path == '/api/v1/auth/app/session') {
       if (got.proof['nonce'] == nonce) await before?.call(got);
       _appSession(got, response);
@@ -273,6 +278,9 @@ class FakeIssuer {
 
   /// The status the app's sign-in refuses with, or null to answer tokens.
   (int, String?)? refused;
+
+  /// The status a code is refused with, or null to mail it.
+  (int, String)? codeRefused;
 
   /// What the refusal names as the accounts' ways.
   List<String>? accounts;

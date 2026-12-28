@@ -1040,7 +1040,8 @@ ADRs:
   teams with no role statements, inside a floor no policy lifts: its
   own organization only, and no operation that issues a key, an
   invitation or an operation authority or approves an enrollment; not
-  yet built
+  yet built;
+  superseded in part by 0476 and 0478
 - [0124](./adr/0124-an-operator-is-registered-as-a-pair-in-one-step-and-its-control-service-names-its-manager.md)
   — an Operator is registered as a pair in one step, its cluster
   manager and its control service in one transaction, each keeping its
@@ -2223,7 +2224,8 @@ ADRs:
 - [0272](./adr/0272-the-desktop-and-the-console-show-the-store-as-a-shop-window-a-product-an-order-and-my-orders-and-an-organizations-products-read-from-the-platform.md)
   — the Store is an icon on both rails opening a shop window, a product,
   an order and my orders; the desktop's organization Products screen is
-  the maker's side on the platform API; accepted (#2810)
+  the maker's side on the platform API; accepted (#2810);
+  superseded in part by 0476
 - [0273](./adr/0273-the-desktops-admin-reads-and-decides-an-organizations-bot-requests-access-log-and-invitations-and-its-bots-detail-embeds-the-registered-bots-screen.md)
   — the desktop's Admin gains Requests, Access log and the invitations to
   the organization, read and decided through `AdministrationService`
@@ -2437,7 +2439,8 @@ ADRs:
 - [0308](./adr/0308-a-member-reads-the-mail-an-administrator-sent-to-every-member-in-the-desktop-inbox-as-a-notification-and-in-a-console-screen-under-people.md)
   — a member reads the mail an administrator sent to every member in the
   desktop Inbox, as a notification that only informs, and in a console
-  screen below People; completes 0282; accepted (#2926)
+  screen below People; completes 0282; accepted (#2926);
+  superseded in part by 0476
 - [0285](./adr/0285-the-console-edits-a-canvas-node-with-the-excalidraw-editor-the-desktop-uses-and-saves-it-over-the-version-it-opened.md)
   — the console edits a canvas node with the Excalidraw editor the
   desktop uses, opened in place by Edit canvas and loaded only then,
@@ -2817,7 +2820,8 @@ ADRs:
   data through one `CoworkPort` (pages, blocks, live, views, shares,
   versions) that the console implements over `lib/platform-sdk-ts` and
   the desktop over its Wails bindings; words and identity come in as
-  arguments; pairs with 0363 decision 8; accepted
+  arguments; pairs with 0363 decision 8; accepted;
+  superseded in part by 0476
 - [0371](./adr/0371-a-personal-space-keeps-its-cowork-on-this-pc-as-pages-sealed-under-a-key-in-the-keychain-in-files-named-by-id.md)
   — a personal space keeps its Cowork on this PC as `lib/cowork` pages
   sealed under a key in the keychain, in files named by ID; the old
@@ -3092,7 +3096,8 @@ ADRs:
   work's name leaves a PC, for the bot's owner alone;
   supersedes in part 0398 (decision 6: never in words) and 0413
   (decision 7); superseded in part by 0447 (decision 10); accepted, not
-  built
+  built;
+  superseded in part by 0476
 - [0418](./adr/0418-a-chat-reply-quotes-the-message-it-names-unless-it-says-the-same-words-again-and-the-bot-is-given-the-quote.md)
   — a person's reply quotes the message it names unless it says the
   same words again; the browser API and a cluster bot's turn carry the
@@ -3147,7 +3152,8 @@ ADRs:
 - [0427](./adr/0427-the-settings-are-one-menu-of-the-persons-and-the-organizations-screens-and-the-administration-has-no-menu-of-its-own.md)
   — Settings is the menu entered, holding the person's screens and the
   chosen organization's; a member sees its products alone; no overview;
-  supersedes in part 0269 and 0397; accepted
+  supersedes in part 0269 and 0397; accepted;
+  superseded in part by 0476
 - [0428](./adr/0428-an-automation-may-be-started-by-a-signed-request-from-outside-that-garam-holds-sealed-for-the-pc-and-a-confined-bot-reads-as-material.md)
   — an automation of a personal bot on an API key starts on a schedule
   or on a request signed as GitHub signs; garam-server takes the
@@ -3306,7 +3312,8 @@ ADRs:
   that it protects less than the app; a bot without isolation is told to
   no other device and not to garam; the phone's app lock is on from the
   start; supersedes 0398, 0447 and 0451 in part; superseded in part by
-  0459 and 0468; accepted, not built
+  0459 and 0468; accepted, not built;
+  superseded in part by 0476
 - [0458](./adr/0458-the-phone-app-is-a-flutter-app-in-garam-mobile.md)
   — the phone app is a Flutter app in `garam-mobile/`, for iOS 17 and
   Android 11, as `sh.garam.mobile`; made-up data stays outside `lib/`;
@@ -3387,3 +3394,20 @@ ADRs:
   right; the old task operations end with the move; the web keeps no
   screen for tasks or the Inbox; supersedes 0377, and 0379, 0380, 0383,
   0398, 0432 and 0450 in part; accepted, not built
+- [0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)
+  — of its screens for work the web keeps the console alone, with
+  sign-in, one account screen and the pages for anyone; an
+  organization is managed there alone, and it is offered to whoever
+  has something to do in it; a bot that manages does no more than who
+  asked, and a change takes that person's press; no browser talks with
+  a PC's bots; supersedes 0123, 0272, 0308, 0370, 0417, 0427 and 0457
+  in part, and not 0393 (its Errata); accepted, not built
+- [0478](./adr/0478-a-bot-reads-its-organizations-people-roles-and-teams-only-in-a-turn-its-owner-typed-at-that-pc-and-a-change-takes-the-owners-press.md)
+  — a registered bot of a PC, where its owner turned it on, is given its
+  organization's people, roles and teams, a few rows at a time, only in
+  a turn that began with words the owner typed in the app at that PC; it
+  is guarded as a document the bot reads is, asked for the owner and the
+  bot, recorded and said in the chat; a change to people or teams is
+  proposed from a closed list and pressed; a cluster's bot, a task and a
+  command line come later; settles 0476's decision 8, supersedes 0123 in
+  part; accepted, not built

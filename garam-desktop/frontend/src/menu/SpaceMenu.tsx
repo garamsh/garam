@@ -1,4 +1,5 @@
 import {
+  ConsoleRow,
   type MenuInside,
   type MenuKey,
   type MenuRow,
@@ -38,6 +39,7 @@ export function SpaceMenu({
   account,
   settings,
   settingsCurrent,
+  openConsole,
   entered,
   coworkMore,
 }: {
@@ -73,6 +75,9 @@ export function SpaceMenu({
   // Opens Settings, on the screen given where one asks for attention.
   settings: (section?: "products") => void;
   settingsCurrent: boolean;
+  // Opens the organization's console in the browser; absent for who does
+  // not administer it, or where that is not known.
+  openConsole?: () => void;
   // A screen with a menu of its own, which puts its list in the menu's
   // place.
   entered?: Omit<MenuInside, "content">;
@@ -161,19 +166,26 @@ export function SpaceMenu({
         // Inside the settings the menu is theirs, and holds no way in.
         settings={
           settingsCurrent ? undefined : (
-            <SettingsRow
-              label={t("shell.settings")}
-              attention={
-                signInNeeded
-                  ? t("aiAccounts.settingsNeeded")
-                  : waiting > 0
-                    ? t("store.waitingCount", { count: waiting })
-                    : undefined
-              }
-              onClick={() =>
-                settings(!signInNeeded && waiting > 0 ? "products" : undefined)
-              }
-            />
+            <>
+              {openConsole && (
+                <ConsoleRow label={t("shell.console")} onClick={openConsole} />
+              )}
+              <SettingsRow
+                label={t("shell.settings")}
+                attention={
+                  signInNeeded
+                    ? t("aiAccounts.settingsNeeded")
+                    : waiting > 0
+                      ? t("store.waitingCount", { count: waiting })
+                      : undefined
+                }
+                onClick={() =>
+                  settings(
+                    !signInNeeded && waiting > 0 ? "products" : undefined,
+                  )
+                }
+              />
+            </>
           )
         }
       />

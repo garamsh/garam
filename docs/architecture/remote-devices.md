@@ -1,7 +1,7 @@
 # Remote devices
 
-How an owner talks with the bots of their PC from another PC's app, from
-the phone app and from a browser they approved.
+How an owner talks with the bots of their PC from another PC's app and
+from the phone app.
 
 **Almost nothing here is built, and nothing is in a released app.** What
 a PC does as one of the devices is in `garam-desktop/internal/remote/`
@@ -15,6 +15,12 @@ and, for the browser and for bots without isolation,
 [ADR-0457](./adr/0457-an-approved-browser-talks-with-the-bots-of-the-owners-pc-and-a-bot-without-isolation-is-used-and-known-only-at-its-pc.md).
 Today the bots of a PC are talked to in the app on that PC. How the
 phone app itself is built is [mobile-app.md](./mobile-app.md).
+
+**No browser talks with a PC's bots**
+([ADR-0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)).
+ADR-0457 approved one as a device; no web chat is made now. The
+browser's part of the format, in `lib/remote-ts/`, in the hub and in the
+spec, is still in the tree until it is taken out.
 
 ## Current decisions
 
@@ -49,7 +55,7 @@ phone app itself is built is [mobile-app.md](./mobile-app.md).
   takes by a commit. It reads documents, lists and key documents, signs a
   browser's own, takes a browser through its approval, and seals and
   opens envelopes and their words, which its tests hand to `lib/remote/`
-  to open. No screen uses it.
+  to open. No screen uses it, and none is to.
 - **Words for a PC that is off wait at garam, sealed, for 7 days.** They
   are the owner's chat and start their turn once the PC has read all
   that waited.
@@ -71,16 +77,6 @@ phone app itself is built is [mobile-app.md](./mobile-app.md).
   seconds and never spends the session's refresh token.
 - **The phone's app lock is on from the first start.** A phone without a
   screen lock cannot be approved.
-- **A browser is a device of a weaker kind.** A phone or a PC approves
-  it, after the person chose that it is a browser. It approves nobody,
-  reads only PCs where "Use on the web" is on, and is released after 30
-  days without use, which each host counts, or by a sign-out. A web
-  session that ran out asks for the sign-in alone. Its keys cannot be
-  exported by a script. It is served in small amounts and only while its
-  page is open.
-- **The browser's page has an origin of its own** and loads nothing from
-  outside. Its code still comes from garam's server, so the web does not
-  say that garam cannot read the chats.
 - **A bot without isolation is known at its PC alone.** The host tells
   no device of it, answers a request that names it as one for a bot that
   never was, and withdraws its chats from the devices as isolation is
@@ -95,7 +91,7 @@ phone app itself is built is [mobile-app.md](./mobile-app.md).
 - **The owner's personal bots are reached first,** and no bot with a
   seat in an organization.
 - **A PC with remote use on tells garam no names of its bots' works,**
-  so the web shows "Working" alone.
+  and none is to be sent with it off either (ADR-0476 decision 9).
 - **A viewer asks for what a closed table holds** and nothing else. No
   row carries a login, a secret, a file or a setting.
 
@@ -107,10 +103,10 @@ not trust it with their words. The protocols compared, what garam sees,
 the data missing today and the order of the work are in
 [ADR-0447](./adr/0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md).
 
-A page is given by the server it should be protected from, and no way in
-released browsers closes that. What bounds it, what a hostile page can
-do and what a PC tells garam of a bot are in
-[ADR-0457](./adr/0457-an-approved-browser-talks-with-the-bots-of-the-owners-pc-and-a-bot-without-isolation-is-used-and-known-only-at-its-pc.md).
+What a PC tells garam of a bot is in
+[ADR-0457](./adr/0457-an-approved-browser-talks-with-the-bots-of-the-owners-pc-and-a-bot-without-isolation-is-used-and-known-only-at-its-pc.md),
+and why the browser was dropped in
+[ADR-0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md).
 
 ## Open questions
 

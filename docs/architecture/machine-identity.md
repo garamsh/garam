@@ -246,6 +246,12 @@ listener.
 - **Bots alone.** The mechanism is a machine token with the browser
   audience, resolved to a subject GRN; ADR-0123 admits bots to it,
   and an operator's or a supervisor's token takes no browser audience.
+- **Its policies are no longer enough for a change**
+  ([ADR-0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)
+  decision 8), nor for a read, of what manages an organization. A token
+  that names one read opens it, asked for by the app
+  ([ADR-0478](./adr/0478-a-bot-reads-its-organizations-people-roles-and-teams-only-in-a-turn-its-owner-typed-at-that-pc-and-a-change-takes-the-owners-press.md)
+  decision 9).
 - **Its mint is a credential event of its own kind** (§Credential
   events), with the bot's GRN as subject.
 

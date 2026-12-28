@@ -1,6 +1,9 @@
 # ADR 0308: A member reads the mail an administrator sent to every member, in the desktop Inbox as a notification and in a console screen under People
 
-> Status: accepted
+> Status: accepted;
+> superseded in part by
+> [ADR-0476](./0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)
+> (decision 3: the screen under People goes; not built)
 > Date: 2026-12-14
 
 Drafted for #2926, under #2839. It completes

@@ -86,7 +86,9 @@ picking the chosen one opens its home. A person in no organization has
 the way to join or create one there. An organization's mark is tinted by
 its ID (`orgColor` in `lib/design`), the same wherever it is marked.
 Under them a search field opens the palette Ctrl+K opens; at the foot
-are the row of the settings and the account menu. Between
+are the row of the settings and the account menu, and above them, for
+a person garam answers to be the organization's owner or admin, a row
+that opens its console in the browser. Between
 them is the menu in two groups
 ([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md), `menuOf`
 in `shellMenu.ts`): the person's own, Chat, Inbox, My bots and My
@@ -483,6 +485,11 @@ screens (profile, AI accounts, notifications, look and language,
 connectors and secrets, this computer) and the chosen organization's
 (general, products, members, permissions, access log, connectors)
 ([ADR-0427](./adr/0427-the-settings-are-one-menu-of-the-persons-and-the-organizations-screens-and-the-administration-has-no-menu-of-its-own.md)).
+**Decided, not built: the organization's screens leave the app**
+([ADR-0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)),
+each once the console does the same, the organization's skills and the
+making and changing of teams with them, and "가람 콘솔" is shown to
+whoever has something to do there.
 A member sees the organization's products alone, and a role that was
 not read hides none of them. "Find in settings" goes to a screen or a
 row by name. The screens are named boxes of rows drawn by
@@ -609,6 +616,9 @@ files to save; the maker side states a product's kind and duration and
 hands result files over ([ADR-0275](./adr/0275-an-order-carries-attached-documents-and-result-files-a-product-carries-a-kind-and-a-duration-and-the-store-shows-how-it-is-made-and-whose-turn-an-order-waits-for.md)). The count beside Store is the open
 items on its products' boards, read from the platform; the hub's own
 product and order screens are gone.
+**Decided, not built: the maker's side leaves the app for the console**,
+and the count with it; the Store and a person's orders stay
+([ADR-0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)).
 
 The app opens on Chat where the PC has a bot, in the hub or at the
 daemon. Where it has none, or the bot service is off and the hub holds
@@ -1625,8 +1635,10 @@ account's places and bots are is the platform's.
   host of the owner's other devices, or as one of them
   ([remote-devices.md](./remote-devices.md))
 - [ADR-0457](./adr/0457-an-approved-browser-talks-with-the-bots-of-the-owners-pc-and-a-bot-without-isolation-is-used-and-known-only-at-its-pc.md)
-  — accepted, not built: "Use on the web" in Settings, and a bot without
-  isolation that no other device is told of
+  — accepted, not built: a bot without isolation that no other device
+  is told of; its "Use on the web" is dropped by 0476
+- [ADR-0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)
+  — accepted, not built: no screen manages an organization in the app
 - [0426](./adr/0426-a-web-page-opens-a-seat-request-in-the-desktop-app-by-a-garam-address-that-only-moves-the-screen-and-the-app-is-one-to-a-session-bus.md)
   — a web page opens a seat request by a garam address that only moves
   the screen; the app is one to a session bus; accepted

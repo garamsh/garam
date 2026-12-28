@@ -241,8 +241,8 @@ type Service interface {
 }
 
 type service struct {
-	waking  func(ctx context.Context, bot string) (bool, error)
-	meeting func(ctx context.Context, bot string) (bool, error)
+	waking func(ctx context.Context, bot string) (bool, error)
+	own    func(ctx context.Context, bot string) (bool, error)
 	// deciding holds from a check to the record of what it allowed:
 	// permission.Check reserves neither the one reply nor a place under a
 	// limit, so two sends at once could both pass.

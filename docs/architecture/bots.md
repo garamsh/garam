@@ -49,6 +49,18 @@ How garam-server stores, wakes and judges these is garam-server's
   is held for it until such a person confirms it. For a bot on a cluster
   garam keeps the switches, asks of the owner and the bot, and records
   each change (garam-server ADR-0392); the tools are its connector's.
+- **Decided, not built: a registered bot of a PC reads its
+  organization's people, roles and teams**
+  ([ADR-0478](./adr/0478-a-bot-reads-its-organizations-people-roles-and-teams-only-in-a-turn-its-owner-typed-at-that-pc-and-a-change-takes-the-owners-press.md)).
+  Its owner turns that on for it, off at first. It reads only in a turn
+  that began with words the owner typed in the app at that PC, a few
+  rows at a time, and is guarded from then on as after a document of the
+  organization. garam asks the owner and the bot at each read, records
+  it and draws a line in the chat. Rules, e-mail addresses and access
+  records are the console's alone. A change to people or teams comes
+  later, as a proposal from a closed list that the owner presses. An
+  organization's bot on a cluster, a task and a command line come later
+  too.
 - **Decided, not built: every bot shows which AI runs it and where**
   ([ADR-0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md) decision 19):
   the model, and this PC or an organization's cluster. A cluster's is

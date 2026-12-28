@@ -98,6 +98,17 @@ export interface RowAct {
 
 const PAGE = 50;
 
+// The rows' grounds are opaque, so the pinned column hides what scrolls
+// under it.
+const SHADE =
+  "bg-[color-mix(in_oklab,var(--color-muted)_40%,var(--color-background))]";
+const HOVER =
+  "hover:bg-[color-mix(in_oklab,var(--color-muted)_40%,var(--color-background))]";
+const CHOSEN =
+  "bg-[color-mix(in_oklab,var(--color-primary)_5%,var(--color-background))]";
+// The ⋯ stays in sight where the table is wider than the screen.
+const PINNED = "sticky right-0 z-20 bg-inherit";
+
 type Column = "bot" | "when" | "job" | "state" | "next";
 
 function Filter({
@@ -262,7 +273,7 @@ export function AutomationList({
             setSort({ by: column, down: sort.by === column && !sort.down })
           }
           className={cn(
-            "inline-flex min-h-6 cursor-pointer items-center gap-1 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "inline-flex min-h-6 cursor-pointer items-center gap-1 whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring",
             sort.by === column && "font-semibold text-foreground",
           )}
         >
@@ -372,13 +383,13 @@ export function AutomationList({
           {t("automations.noneFound")}
         </p>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="@container overflow-x-auto">
           <table
             aria-label={t("automations.title")}
-            className="w-full min-w-3xl table-fixed border-y text-sm"
+            className="w-full min-w-xl table-fixed border-y text-sm"
           >
-            <thead className="bg-muted/40 text-muted-foreground">
-              <tr className="h-9 border-b">
+            <thead className="text-muted-foreground">
+              <tr className={cn("h-9 border-b", SHADE)}>
                 <th className="w-8 px-3 text-left">
                   <input
                     type="checkbox"
@@ -403,9 +414,9 @@ export function AutomationList({
                   hideBot ? "w-[26%]" : "w-[20%]",
                 )}
                 {head("job", t("automations.job"))}
-                {head("state", t("automations.state"), "w-34")}
-                {head("next", t("automations.next"), "w-42")}
-                <th className="w-12">
+                {head("state", t("automations.state"), "w-34 @max-3xl:w-28")}
+                {head("next", t("automations.next"), "w-42 @max-3xl:w-32")}
+                <th className={cn("w-12", PINNED)}>
                   <span className="sr-only">{t("automations.edit")}</span>
                 </th>
               </tr>
@@ -425,8 +436,8 @@ export function AutomationList({
                       setMenu(key);
                     }}
                     className={cn(
-                      "relative h-10 cursor-pointer border-b last:border-b-0 hover:bg-muted/40",
-                      chosen.has(key) && "bg-primary/5",
+                      "relative h-10 cursor-pointer border-b bg-background last:border-b-0",
+                      chosen.has(key) ? CHOSEN : HOVER,
                     )}
                   >
                     <td className="px-3">
@@ -482,7 +493,7 @@ export function AutomationList({
                       <StateMark state={row.state} />
                     </td>
                     <td className="truncate px-3">{next.text}</td>
-                    <td className="px-2">
+                    <td className={cn("px-2", PINNED)}>
                       {offered.length > 0 && (
                         <DropdownMenu
                           open={menu === key}

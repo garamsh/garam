@@ -650,6 +650,53 @@ test("a role that could not be read says so and is read again", async () => {
   expect(screen.getByRole("button", { name: "General" })).toBeDefined();
 });
 
+// The menu of a person with this answer for their role in "a/b".
+function inOrganization(organizationRole: () => Promise<string>) {
+  const openLink = vi.fn();
+  render(
+    <App
+      core={{
+        ...coreOf(async () => []),
+        ...organizationsOf([{ id: "a/b", name: "Acme" }], "a/b"),
+        organizationRole,
+        web: async () => "https://garam.example",
+        openLink,
+      }}
+    />,
+  );
+  return openLink;
+}
+
+const consoleRow = { name: "garam console" };
+
+test.each(["owner", "admin"])(
+  "offers the console to an %s and opens it in the browser",
+  async (role) => {
+    const openLink = inOrganization(async () => role);
+
+    fireEvent.click(await screen.findByRole("button", consoleRow));
+
+    await waitFor(() =>
+      expect(openLink).toHaveBeenCalledExactlyOnceWith(
+        "https://garam.example/console/orgs/a%2Fb",
+      ),
+    );
+  },
+);
+
+test.each([
+  ["a member", async () => "member"],
+  ["a person whose role could not be read", async () => Promise.reject()],
+  ["a person garam has not answered for", () => new Promise<string>(() => {})],
+])("offers no console to %s", async (_, organizationRole) => {
+  inOrganization(organizationRole);
+
+  await screen.findByRole("button", { name: "Settings" });
+  await screen.findByRole("button", { name: /Acme/ });
+  await act(async () => {});
+  expect(screen.queryByRole("button", consoleRow)).toBeNull();
+});
+
 test("a garam address opens the Inbox, launched with one or running", async () => {
   const link = { organization: "acme", request: "r1" };
   for (const launched of [true, false]) {

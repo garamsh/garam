@@ -63,6 +63,10 @@ class FakeSession with ChangeNotifier implements DeletionPort {
   /// Whether the last sign-in with a provider came with the age.
   bool? aged;
 
+  /// How many codes were mailed, and which of them was last spent.
+  var mailed = 0;
+  int? spent;
+
   /// The password the last mailed code was used with.
   String? used;
 
@@ -92,7 +96,7 @@ class FakeSession with ChangeNotifier implements DeletionPort {
     asked.add('$demoMarker mail a code to $email');
     await held?.future;
     if (refusal case final why?) throw SignInRefused(why);
-    return _DemoCode(this);
+    return _DemoCode(this, ++mailed);
   }
 
   @override
@@ -185,9 +189,10 @@ class _DemoAccount implements NewAccount {
 }
 
 class _DemoCode implements MailedCode {
-  const _DemoCode(this._session);
+  const _DemoCode(this._session, this._mail);
 
   final FakeSession _session;
+  final int _mail;
 
   @override
   Future<void> use(
@@ -197,13 +202,16 @@ class _DemoCode implements MailedCode {
     bool separate = false,
   }) async {
     _session.used = password;
+    _session.spent = _mail;
     await _session.held?.future;
     final doing = name == null ? 'replacing' : 'naming';
     _session.asked.add(
       '$demoMarker use code $code $doing${separate ? ' separately' : ''}',
     );
     // Another account is made for who asked for one.
-    if (_session.codeRefusal case final why? when !separate) {
+    final made =
+        _session.codeRefusal == SignInRefusal.accountAbsent && name != null;
+    if (_session.codeRefusal case final why? when !separate && !made) {
       throw SignInRefused(why, accounts: _session.accounts);
     }
     _session._open();

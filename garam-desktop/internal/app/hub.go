@@ -525,7 +525,8 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	}
 	served = append(served, bottooldaemon.WithOutside(requests))
 	requests.Fill(outside.Parts{
-		Owners: requestOwners{engines: runs, bots: registeredBots{registered}, errands: errands},
+		Owners: requestOwners{engines: runs, bots: registeredBots{registered}, errands: errands,
+			unisolated: unisolatedBots(parts.Seats)},
 		Place:  outsidedaemon.New(parts.Daemon), Keys: errandKeys{secrets: secrets, usage: usage},
 		Automations: automations, Name: errand.NewName,
 	})

@@ -1408,3 +1408,29 @@ final waysRemoveTexts = <(String, double, int, int)>[
   ('title', 23, 650, _foreground),
   ('line', 15.5, 400, _muted),
 ];
+
+// The task list (phone-tasks of the inbox drawings), drawn for the
+// iPhone alone.
+const tasksIos = <Drawn>[
+  ('header', 0, 47, 500, 64),
+  ('back', 4, 57, 44, 44),
+  ('title', 48, 64.8, null, 28.5),
+  ('segments', 16, 115, 468, 44),
+  ('chosen', 19, 115, 231, 44),
+  ('first row', 0, 167, 500, 68),
+  ('second row', 0, 235, 500, 68),
+  ('face', 16, 177, 48, 48),
+  ('name', 78, 177.1, null, 24.8),
+  ('time', 448.8, 179.8, 35.2, 19.5),
+  ('who', 78, 202.1, null, 21.8),
+  ('stage', 444.4, 202.5, 39.6, 21),
+];
+
+final taskTexts = <(String, double, int, int)>[
+  ('title', 19, 650, _foreground),
+  ('chosen', 15, 600, _foreground),
+  ('name', 16.5, 600, _foreground),
+  ('time', 13, 400, _muted),
+  ('who', 14.5, 400, _muted),
+  ('stage', 14, 600, _foreground),
+];

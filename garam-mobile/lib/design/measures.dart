@@ -167,6 +167,7 @@ abstract final class ComposerMeasures {
 }
 
 abstract final class HomeMeasures {
+  static const double sectionChevron = 18;
   static const double countGap = 9;
   static const count = TextSpec(
     size: 20,
@@ -694,4 +695,25 @@ abstract final class WaysMeasures {
   );
   static const double textTop = 6;
   static const sheetText = TextSpec(size: 15.5, height: 1.5);
+}
+
+/// The task list.
+abstract final class TaskMeasures {
+  static const double side = 16;
+  static const double row = 68;
+  static const double segments = 44;
+  static const double segmentsTop = 4;
+  static const double segmentsBottom = 8;
+  static const double segmentsPad = 3;
+  static const double segmentsRadius = 12;
+  static const double segmentRadius = 9;
+
+  /// How much of the foreground the chosen side is tinted with in the
+  /// dark.
+  static const double raisedTint = 0.16;
+  static const title = TextSpec(size: 19, weight: 650, letterSpacing: -0.01);
+  static const chosen = TextSpec(size: 15, weight: 600, tabular: true);
+  static const other = TextSpec(size: 15, tabular: true);
+  static const stage = TextSpec(size: 14);
+  static const yours = TextSpec(size: 14, weight: 600);
 }

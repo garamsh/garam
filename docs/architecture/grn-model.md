@@ -135,7 +135,11 @@ one bot on a standalone host until garam kept none
 the manifests dropped it with #3081, so a stored
 `iam/supervisor` name is refused as undeclared. `tool`,
 `model-provider` and `workspace` are planned under `iam` (ADR-0189,
-ADR-0180). The owner of `doc` and `secret` is not decided (both
+ADR-0180). `task` is
+planned under `iam` as `grn:<org>/iam/task/<id>`, a task of garam's that
+is no document
+([ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)).
+The owner of `doc` and `secret` is not decided (both
 planned; a `secret` is a reference to a value an external store holds,
 never the value, ADR-0036), so any service name written for them is
 illustrative.

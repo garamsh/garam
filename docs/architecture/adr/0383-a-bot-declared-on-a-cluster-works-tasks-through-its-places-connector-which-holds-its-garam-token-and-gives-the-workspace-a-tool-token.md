@@ -4,7 +4,10 @@
 > [ADR-0386](./0386-every-bot-of-a-connected-cluster-is-served-hub-declared-or-not-and-garam-tells-every-bot-who-it-is.md)
 > (decision 2's "declared as the Bot's controller-mode tool `hub`");
 > decisions 2 and 6 added to by
-> [ADR-0389](./0389-a-bot-on-a-cluster-sends-reads-and-writes-by-the-hub-tools-a-registered-bot-of-a-pc-has-from-one-package-of-bot-api.md)
+> [ADR-0389](./0389-a-bot-on-a-cluster-sends-reads-and-writes-by-the-hub-tools-a-registered-bot-of-a-pc-has-from-one-package-of-bot-api.md);
+> superseded in part by
+> [ADR-0475](./0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)
+> (decision 3: the token is for `iam:task.*`; not built)
 > Date: 2026-12-22
 
 Supersedes

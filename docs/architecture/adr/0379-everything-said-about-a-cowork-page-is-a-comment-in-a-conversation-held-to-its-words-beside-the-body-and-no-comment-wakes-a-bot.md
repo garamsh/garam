@@ -6,7 +6,10 @@
 > whose own stay there); superseded in part by
 > [ADR-0385](./0385-the-personal-cowork-takes-no-writing-while-the-keychain-gives-no-key-and-nothing-of-it-is-held-in-memory-as-if-kept.md)
 > (nothing of the personal Cowork is held in memory where no keychain
-> answers)
+> answers); superseded in part by
+> [ADR-0475](./0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)
+> (decisions 8 to 10: a notice is an event and a row of the Inbox, and
+> a task is no page; not built)
 > Date: 2026-12-22
 
 Drafted for the comment bundle of the first release. sauce confirmed the

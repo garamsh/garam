@@ -2862,7 +2862,7 @@ ADRs:
   so, no task or mention wakes it, and a subscription bot runs nothing
   by itself; supersedes 0281 and 0295 decision 5 in part, amends 0320
   and 0335; added to by 0380; superseded in part by 0383, 0385 and
-  0450; accepted, not built
+  0450; superseded by 0475, not built
 
 - [0378](./adr/0378-a-desktop-inbox-row-says-its-sender-organization-and-reason-in-plain-text-and-carries-no-badge.md)
   — a desktop Inbox row is the title and time over the sender, their
@@ -2889,10 +2889,11 @@ ADRs:
   a mention and a reply tell by a notice that holds no word, and wake no
   bot; a shared personal page's conversations come home before its copy
   is deleted; supersedes 0299, 0363 and 0377 in part; superseded in part
-  by 0382 and 0385; accepted, not built
+  by 0382, 0385 and 0475; accepted, not built
 - [0380](./adr/0380-a-task-that-goes-to-someone-else-takes-back-every-question-still-open-on-it.md)
   — a task whose assignee changes takes back every open question, by one
-  function of `lib/cowork`; adds to 0377; accepted
+  function of `lib/cowork`; adds to 0377; superseded in
+  part by 0475; accepted
 - [0381](./adr/0381-the-two-paths-of-the-desktop-and-its-hub-may-import-one-package-of-bot-api-the-task-tools-which-uses-the-standard-library-alone.md)
   — the desktop's account path and its hub may import
   `bot/api/tasktool`, that package alone, which imports the standard
@@ -2909,7 +2910,7 @@ ADRs:
   its own key, the workspace holding a ten-minute tool token relayed by
   the tool proxy; supersedes 0377 decision 11 in part; added to by
   0389; accepted, the server's rule not built; superseded in part by
-  0386
+  0386 and 0475
 - [0384](./adr/0384-the-deb-attaches-an-apparmor-profile-to-the-desktop-app-that-allows-user-namespaces-and-confines-nothing-else.md)
   — the `.deb` attaches an AppArmor profile to `/usr/bin/garam-desktop`
   that allows user namespaces and confines nothing, so the app's
@@ -3024,7 +3025,7 @@ ADRs:
   read and more only by its owner's press, and stops when it is let go;
   one press is one run; a personal bot belongs to one PC; supersedes
   0362, 0365, 0373 and 0377 in part; accepted, not built, superseded in
-  part by 0417 and 0457
+  part by 0417, 0457 and 0475
 - [0399](./adr/0399-after-launch-a-release-is-v0-1-n-only-the-highest-is-latest-and-the-package-repositories-hold-no-pre-release-above-it.md)
   — a release is `v0.1.N`, before it `v0.1.N-dev.M` or `v0.1.N-rc.M`,
   and every other tag is refused; only the highest `v0.1.N` is latest;
@@ -3175,7 +3176,8 @@ ADRs:
   — a bot asks with one tool and one card of five kinds, in the terms of
   MCP's elicitation; garam looks up what a press does; the press is the
   answer and the bot goes on at once; the chat and the Inbox draw one
-  record; supersedes in part 0377; accepted, not built
+  record; supersedes in part 0377; superseded in
+  part by 0475; accepted, not built
 - [0433](./adr/0433-garams-own-skill-is-one-text-hub-serves-and-says-only-when-to-use-what.md)
   — garam's own skill is one text with the release, one line of it
   always read and the body on demand; it says only when to use what, and is
@@ -3262,7 +3264,7 @@ ADRs:
   a turn that read it, sends is marked; limits, waits and one stop
   switch; a subscription bot is woken too, but by no webhook;
   supersedes 0321 and 0377 in part, amends 0320 and 0446; amended by
-  0451 and 0474; accepted, not built
+  0451 and 0474; superseded in part by 0475; accepted, not built
 - [0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-turns-it-on-at-that-pc-with-the-systems-password-and-this-replaces-developer-mode.md)
   — a personal bot has a setting, isolated or not; the owner alone turns
   isolation off, in the app at that PC and with the system's password,
@@ -3375,3 +3377,13 @@ ADRs:
   — the owner makes an automation that runs once when a pull request or
   a CI run ends; what starts a bot is read as one list; a bot may note
   its wait; amends 0450; accepted, built
+- [0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)
+  — garam is the base and Cowork the first service an organization turns
+  on over it; a task is a record of garam's with its own title, text,
+  comments and people, and links pages without opening them; a task's
+  question and a chat's card are two things in one Inbox, a list of what
+  came that does not change; a service tells an event of a number, a
+  kind, whom and a link, and a preview is read by the reader's own
+  right; the old task operations end with the move; the web keeps no
+  screen for tasks or the Inbox; supersedes 0377, and 0379, 0380, 0383,
+  0398, 0432 and 0450 in part; accepted, not built

@@ -1,7 +1,9 @@
 # ADR 0432: A bot asks in a chat with one card, whose effect is set by what garam checked, and a person's press goes on at once
 
 > Status: accepted, not built; supersedes in part ADR-0377 (decisions 5
-> and 15)
+> and 15); decision 8 superseded in part by
+> [ADR-0475](./0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)
+> (a card points at no task's question)
 > Date: 2026-12-26
 
 ## Contents

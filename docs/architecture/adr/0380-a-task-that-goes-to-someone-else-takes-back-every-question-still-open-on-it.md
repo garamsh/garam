@@ -1,6 +1,9 @@
 # ADR 0380: A task that goes to someone else takes back every question still open on it
 
-> Status: accepted
+> Status: accepted; superseded in part by
+> [ADR-0475](./0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)
+> (decision 1: a page's properties and a take-back assign nobody, and
+> the rule is `lib/task`'s; not built)
 > Date: 2026-12-22
 
 Adds to

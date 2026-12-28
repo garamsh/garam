@@ -1775,6 +1775,13 @@ hub decides is how a bot reaches them:
   a page keeps its latest 200 moves, and a to-do's fields read before
   the node changed are refused as a conflict. `Hub.Tasks` holds the
   service and sends the page a move changes to the screens.
+  **Decided, not built: the personal tasks leave the pages**
+  ([ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)
+  decisions 19 and 20). Each is a file sealed under the same key, kept
+  by a package that imports nothing of the documents. Each page that is
+  a task becomes one once, after the new version is ready, with the
+  page's ID; the page stays as it was and the task links it. A version
+  gone back to shows the tasks as they were at the move.
 - **The tools for messages, contacts, the Cowork, comments and a bot's
   memory are `bot/api/hubtool`'s**, which a cluster's connector serves
   too
@@ -1910,6 +1917,9 @@ hub decides is how a bot reaches them:
   bot looks and at no other time, so none starts a task. A page in the
   trash or deleted, or one the organization no longer lets the bot read,
   tells nothing and its conversations do not open.
+  One list of one shape, from `listBotInbox`, is decided in place of the
+  notices and not built
+  ([ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)).
 
 ## Organizations
 

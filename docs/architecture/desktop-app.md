@@ -397,6 +397,16 @@ person's schedule and to-dos (every one
 of the personal space, and in an organization the ones they attend, are
 assigned or answer for,
 [ADR-0294](./adr/0294-a-schedule-and-a-to-do-are-nodes-with-fixed-fields-a-bot-assigned-a-to-do-records-its-runs-on-it-and-each-cowork-home-lists-the-persons-own.md)).
+**Decided, not built: the Inbox is one list of rows of one shape**
+([ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)).
+The core joins garam's with the PC's own, a task's question is a row
+of its task and a chat's card a row of its own, and the menu counts
+what is the person's turn. A row is what came and does not change: it
+is answered once, by a button or one line, and holds no comments. A task
+has a screen that is no page, with its comments, and its links drawn as
+previews. The desktop and the phone alone have these screens; what they
+look like is not decided.
+
 A space's tasks reach the shared screens through one port of the core's,
 of one shape for both spaces: the personal tasks from this PC's pages, an
 organization's through the public API, each call ended within a bound

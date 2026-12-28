@@ -86,6 +86,11 @@ How garam-server stores, wakes and judges these is garam-server's
   name and its owner on what it wrote. It keeps its role, instructions
   and skills and uses no memory. An organization can refuse this in its
   settings or by a policy.
+  An errand is to go with the task and out of Cowork: it reaches the
+  pages the task links and those under them, and the task's own words
+  count as read
+  ([ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)
+  decision 18, not built).
 - **An organization gives its bots skills**
   ([ADR-0429](./adr/0429-an-organizations-skill-is-a-cowork-page-whose-text-reaches-its-bots-only-as-an-administrator-applied-it-and-a-seats-bot-only-as-its-owner-accepted-it.md)).
   A skill is a Cowork page. An administrator applies a version of its
@@ -333,6 +338,15 @@ How garam-server stores, wakes and judges these is garam-server's
   | Task | `answer_task` | answers a question that is the bot's to answer, by a button or in words |
   | Task | `return_task` | gives one back with the reason |
   | Task | `finish_task` | marks one done |
+
+  **Decided, not built: the task tools are the base's**
+  ([ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)
+  decision 24). The nine names stay and `comment_on_task` is
+  added. `give_task` makes a task that is no page, with `links` in place
+  of `parent`; `read_task` answers the comments, the links' previews and no page; `list_inbox` answers one shape of row
+  with the bot's mail in it. They take `iam:task.read` and
+  `iam:task.write`, and are served where an organization has Cowork off,
+  where no Cowork tool is.
 
   The task tools are `bot/api/tasktool`'s, the same at every place that
   serves them. Each write names the task's last move as the bot read

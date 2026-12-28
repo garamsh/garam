@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -77,6 +78,71 @@ func TestEgressProxy_ReachesNoAddressOfThePCAroundItsLinux(t *testing.T) {
 			assert.ErrorIs(t, err, io.EOF, "the address became one of the PC's network")
 		})
 	}
+}
+
+// What the PC tells may change while a destination is slow to answer.
+func TestEgressProxy_KeepsNoConnectionWhoseAddressBecameThePCsWhileItWasDialled(t *testing.T) {
+	const own, others = `"networks":["93.184.216.34/24"]`, `"networks":["93.184.217.34/24"]`
+	for name, c := range map[string]struct {
+		meanwhile string
+		left      time.Duration
+		kept      bool
+	}{
+		"nothing changes":          {others, 20 * time.Second, true},
+		"the PC joins its network": {own, 20 * time.Second, false},
+		"what was told runs out":   {others, -time.Second, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			file := filepath.Join(t.TempDir(), "pc-addresses")
+			t.Setenv(pcaddress.Variable, file)
+			pctoldtest.Tell(t, file, others, 20*time.Second)
+			var far net.Conn
+			e, err := startEgress(filepath.Join(gatewayDir(t), "s"), newEgressRules(nil, true), slog.New(slog.DiscardHandler), hostnet.Net{
+				LookupIP: func(context.Context, string) ([]netip.Addr, error) { return []netip.Addr{publicAddr}, nil },
+				DialAddr: func(context.Context, netip.AddrPort) (net.Conn, error) {
+					pctoldtest.Tell(t, file, c.meanwhile, c.left)
+					var near net.Conn
+					near, far = net.Pipe()
+					return near, nil
+				},
+			})
+			require.NoError(t, err)
+			t.Cleanup(e.close)
+			conn, err := e.dial(t.Context(), "tcp", "site.test:443")
+			if c.kept {
+				require.NoError(t, err)
+				require.NoError(t, conn.Close())
+				return
+			}
+			require.ErrorIs(t, err, errRefused)
+			_ = far.SetReadDeadline(time.Now().Add(300 * time.Millisecond)) // an error where it is closed
+			_, err = far.Read(make([]byte, 1))
+			assert.ErrorIs(t, err, io.EOF)
+		})
+	}
+}
+
+// The log says once that the PC's addresses became unknown or known, and once of each network that is ignored.
+func TestEgressProxy_LogsWhenThePCsAddressesAreUnknownAndWhichNetworkIsIgnored(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "pc-addresses")
+	t.Setenv(pcaddress.Variable, file)
+	log := &lockedBuffer{}
+	e := &egressProxy{log: slog.New(slog.NewTextHandler(log, nil)), closed: make(chan struct{}), pc: pcaddress.FromEnvironment()}
+	done := make(chan struct{})
+	go func() { defer close(done); e.followPC(10 * time.Millisecond) }()
+	says := func(line string) {
+		t.Helper()
+		require.Eventually(t, func() bool { return strings.Contains(log.String(), line) }, 5*time.Second, 5*time.Millisecond, line)
+	}
+	says("the PC's addresses are not known")
+	time.Sleep(50 * time.Millisecond) // more looks, which say nothing
+	pctoldtest.Tell(t, file, `"networks":["93.184.216.34/1","93.184.216.35/24"]`, 20*time.Second)
+	says("the PC's addresses are known")
+	says("network=93.184.216.34/1")
+	time.Sleep(100 * time.Millisecond)
+	close(e.closed)
+	<-done
+	assert.Equal(t, 3, strings.Count(log.String(), "\n"), log.String())
 }
 
 // The place tells a runner that the PC's addresses are followed, whose own unit may lack the variable: its

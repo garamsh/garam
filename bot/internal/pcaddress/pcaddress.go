@@ -6,8 +6,8 @@
 //
 //	{"until": 1234.5, "wall": 1767225600.5, "networks": ["192.168.0.4/24", "2001:db8::5/64"]}
 //
-// "networks" are the PC's addresses, each with its network's prefix length and, where it had a zone, without
-// it. An IPv4 address is written as one, not mapped into IPv6. An empty list says that the PC has no address, so
+// "networks" are the PC's addresses, each with its network's prefix length and without a
+// zone, in whose place the whole file is refused. An IPv4 address is written as one, not mapped into IPv6. An empty list says that the PC has no address, so
 // whoever cannot tell writes no file.
 package pcaddress
 
@@ -17,7 +17,6 @@ import (
 	"fmt"
 	"net/netip"
 	"slices"
-	"strings"
 
 	"github.com/garamsh/garam/bot/internal/pctold"
 )
@@ -69,9 +68,7 @@ func read(file pctold.File) ([]netip.Prefix, error) {
 	}
 	networks := make([]netip.Prefix, 0, len(*w.Networks))
 	for _, said := range *w.Networks {
-		addr, bits, _ := strings.Cut(said, "/")
-		addr, _, _ = strings.Cut(addr, "%")
-		network, err := netip.ParsePrefix(addr + "/" + bits)
+		network, err := netip.ParsePrefix(said)
 		if err != nil {
 			return nil, err
 		}
@@ -122,12 +119,18 @@ func LeadsInto(networks []netip.Prefix, addr netip.Addr) bool {
 	leads := leadsTo(addr)
 
 	return LeadsTo(networks, addr) || slices.ContainsFunc(networks, func(p netip.Prefix) bool {
-		widest := 8
-		if p.Addr().Is6() {
-			widest = 16
-		}
-		return p.Bits() >= widest && slices.ContainsFunc(leads, p.Contains)
+		return !TooWide(p) && slices.ContainsFunc(leads, p.Contains)
 	})
+}
+
+// TooWide reports whether no network has the prefix length of p, so that LeadsInto takes it for its address alone.
+func TooWide(p netip.Prefix) bool {
+	widest := 8
+	if p.Addr().Is6() {
+		widest = 16
+	}
+
+	return p.Bits() < widest
 }
 
 // leadsTo are the addresses that addr leads to: itself, and the IPv4 address it carries.

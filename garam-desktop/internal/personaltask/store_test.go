@@ -2,6 +2,7 @@ package personaltask_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io/fs"
 	"os"
@@ -91,7 +92,7 @@ func (f *folder) task(t *testing.T, id string) personaltask.Task {
 
 func (f *folder) take(t *testing.T, id string) {
 	t.Helper()
-	_, err := f.Change(t.Context(), id, func(got *personaltask.Task) error {
+	_, err := f.Change(t.Context(), id, 0, func(got *personaltask.Task) error {
 		next, err := got.Rules().Apply(task.MoveTake, "bot", "")
 		got.Status = next.Status
 		return err
@@ -227,11 +228,171 @@ func TestCopy_LeavesTheTaskWhereBothChanged(t *testing.T) {
 	assert.Equal(t, "words", f.task(t, "p1").Text)
 	assert.Equal(t, task.StatusDoing, f.task(t, "p1").Status)
 
+	assert.Empty(t, f.copy(t, p).Diverged, "one change is said once")
+
+	// Written again at the version gone back to once more.
+	later := at.Add(time.Hour)
+	f.Store = personaltask.New(f.vault, func() time.Time { return later })
 	p.Body = "third words"
-	assert.Empty(t, f.copy(t, p).Diverged, "said once")
+	assert.Equal(t, []string{"p1"}, f.copy(t, p).Diverged)
 	diverged, err := f.Diverged(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, map[string]time.Time{"p1": at}, diverged)
+	assert.Equal(t, map[string]time.Time{"p1": later}, diverged)
+}
+
+// A task made again under a deleted one's ID stands at the version the
+// deleted one was copied at, and is not that copy.
+func TestCopy_LeavesATaskMadeAgainUnderADeletedOnesID(t *testing.T) {
+	f := newFolder(t)
+	p := taskPage("p1", "words")
+	f.copy(t, p)
+	require.NoError(t, f.Delete(t.Context(), "p1"))
+	_, err := f.Create(t.Context(), personaltask.Task{ID: "p1", Title: "another", Assignee: "bot"})
+	require.NoError(t, err)
+
+	p.Body = "other words"
+	assert.Equal(t, []string{"p1"}, f.copy(t, p).Diverged)
+	assert.Equal(t, "another", f.task(t, "p1").Title)
+}
+
+func TestCopy_ForgetsADivergenceOnceTheTaskIsCopiedAnew(t *testing.T) {
+	f := newFolder(t)
+	p := taskPage("p1", "words")
+	f.copy(t, p)
+	assigned := p.Task
+	p.Task = task.Task{}
+	assert.Equal(t, []string{"p1"}, f.copy(t, p).Diverged)
+
+	p.Task, p.Body = assigned, "other words"
+	assert.Equal(t, []string{"p1"}, f.copy(t, p).Again)
+	diverged, err := f.Diverged(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, diverged)
+}
+
+func TestCopy_SaysSoOfAPagePutInTheTrashAndKeepsItsTask(t *testing.T) {
+	f := newFolder(t)
+	p := taskPage("p1", "words")
+	f.copy(t, p)
+
+	p.Trashed = true
+	assert.Equal(t, []string{"p1"}, f.copy(t, p).Diverged)
+	assert.Equal(t, "words", f.task(t, "p1").Text)
+	assert.Empty(t, f.copy(t, p).Diverged)
+
+	// Both gone say nothing.
+	require.NoError(t, f.Delete(t.Context(), "p1"))
+	p.Body = "other words"
+	assert.Equal(t, personaltask.Copied{}, f.copy(t, p))
+}
+
+// fullPage holds every field a page's task has.
+func fullPage() personaltask.Page {
+	button, read, done := 0, at.Add(2*time.Minute), at.Add(3*time.Minute)
+	p := taskPage("p1", "words")
+	p.Task = task.Task{Status: task.StatusReview, Assignee: "bot", Accountable: "lead", Next: "owner", RequestedBy: "asker"}
+	p.Due = &personaltask.Due{Start: "2027-01-05T09:00:00+09:00", End: "2027-01-06T09:00:00+09:00"}
+	p.Origin = "chat/m1"
+	p.Record = personaltask.Record{
+		Moves: []personaltask.Move{{
+			ID: "m1", Move: "ask", By: "bot", At: at, Status: task.StatusReview, To: "owner", Note: "which", Question: "q1",
+		}},
+		Questions: []personaltask.Question{{
+			ID: "q1", By: "bot", At: at,
+			Question: personaltask.Asked{Text: "which?", Buttons: []personaltask.Button{
+				{Label: "yes", Kind: task.ButtonPrimary, Note: "go on"},
+			}},
+			Answer: &personaltask.Answer{Button: &button, By: "owner", At: at.Add(time.Minute)},
+		}, {
+			ID: "q2", By: "bot", At: at,
+			Question:    personaltask.Asked{Text: "and this?"},
+			WithdrawnAt: &done,
+			Answer:      &personaltask.Answer{Words: "no", By: "owner", At: done},
+		}},
+		Later:   map[string]time.Time{"owner": at.Add(time.Hour)},
+		Notices: map[string]personaltask.Notice{"owner": {ID: "n1", Kind: "review", By: "bot", At: at, ReadAt: &read}},
+		DoneAt:  &done,
+	}
+	return p
+}
+
+// What is kept on disk is read by every release after this one: neither
+// the names a task goes under nor the digest of a page may move.
+func TestCopy_KeepsEveryFieldUnderTheNamesItHad(t *testing.T) {
+	f := newFolder(t)
+	p := fullPage()
+	f.copy(t, p)
+
+	got := f.task(t, "p1")
+	assert.Equal(t, p.Record, got.Record)
+	assert.Equal(t, p.Due, got.Due)
+	assert.Equal(t, p.Task, got.Rules())
+	data, err := f.vault.Blob("task.p1")
+	require.NoError(t, err)
+	assert.Equal(t, goldenTask, string(data))
+	assert.Equal(t, goldenDigest, got.Source.Digest)
+}
+
+// A later release may change what a field holds, which its format says
+// before the field is read.
+func TestStore_ReadsTheFormatBeforeTheFields(t *testing.T) {
+	f := newFolder(t)
+	require.NoError(t, f.vault.PutBlob("task.p1", []byte(`{"format":2,"id":"p1","title":["now a list"]}`)))
+	_, err := f.Get(t.Context(), "p1")
+	require.ErrorIs(t, err, personaltask.ErrNewer)
+
+	require.NoError(t, f.vault.PutBlob("tasks-moved", []byte(`{"format":2,"pages":[]}`)))
+	_, err = f.Copy(t.Context(), []personaltask.Page{taskPage("p2", "")})
+	require.ErrorIs(t, err, personaltask.ErrNewer)
+}
+
+func TestStore_RefusesAWriteOfWordsReadBeforeTheyWereWritten(t *testing.T) {
+	f := newFolder(t)
+	_, err := f.Create(t.Context(), personaltask.Task{ID: "p1", Title: "one", Assignee: "bot", Status: task.StatusPlanned})
+	require.NoError(t, err)
+	retitle := func(read int, title string) error {
+		_, err := f.Change(t.Context(), "p1", read, func(got *personaltask.Task) error {
+			got.Title = title
+			return nil
+		})
+		return err
+	}
+
+	// A move since refuses nothing.
+	f.take(t, "p1")
+	require.NoError(t, retitle(1, "two"))
+	require.ErrorIs(t, retitle(1, "three"), task.ErrChanged)
+	require.ErrorIs(t, retitle(2, "three"), task.ErrChanged)
+	require.NoError(t, retitle(3, "three"))
+	assert.Equal(t, "three", f.task(t, "p1").Title)
+}
+
+func TestStore_GivesUpOnAHeldLockWhenAsked(t *testing.T) {
+	f := newFolder(t)
+	release, err := f.vault.Lock(t.Context(), "tasks")
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, release()) })
+
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	_, err = f.Create(ctx, personaltask.Task{ID: "p1", Assignee: "bot"})
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+}
+
+// A disk that takes no more leaves what it held.
+func TestStore_KeepsTheTaskWhereAWriteFails(t *testing.T) {
+	f := newFolder(t)
+	_, err := f.Create(t.Context(), personaltask.Task{ID: "p1", Title: "one", Assignee: "bot"})
+	require.NoError(t, err)
+	f.stopAt(taskFile, 1)
+
+	_, err = f.Change(t.Context(), "p1", 0, func(got *personaltask.Task) error {
+		got.Title = "two"
+		return nil
+	})
+	require.Error(t, err)
+	f.open(t)
+	assert.Equal(t, "one", f.task(t, "p1").Title)
 }
 
 func TestCopy_LeavesADeletedTaskDeletedAndSaysSoWhereThePageChanged(t *testing.T) {
@@ -297,10 +458,11 @@ func TestCopy_LeavesATaskThatDoesNotOpen(t *testing.T) {
 	kept, err := os.ReadFile(filepath.Join(f.root, taskFile))
 	require.NoError(t, err)
 	assert.Equal(t, damaged, kept)
-	list, err := f.List(t.Context())
+	list, unopened, err := f.List(t.Context())
 	require.NoError(t, err)
 	require.Len(t, list, 1)
 	assert.Equal(t, "p2", list[0].ID)
+	assert.Equal(t, []string{"p1"}, unopened)
 }
 
 // Two programs over one folder, each with a Vault of its own, lose no
@@ -323,7 +485,7 @@ func TestStore_TwoProgramsWriteAtOnce(t *testing.T) {
 				assert.False(t, twice, "page %s gave a task twice", id)
 			}
 			for range each {
-				_, err := f.Change(t.Context(), "p1", func(got *personaltask.Task) error {
+				_, err := f.Change(t.Context(), "p1", 0, func(got *personaltask.Task) error {
 					got.Text += "."
 					return nil
 				})
@@ -368,7 +530,7 @@ func TestStore_WritesOverNoRecordOfALaterRelease(t *testing.T) {
 	f := newFolder(t)
 	require.NoError(t, f.vault.PutBlob("task.p1", []byte(`{"format":2,"id":"p1"}`)))
 
-	_, err := f.Change(t.Context(), "p1", func(*personaltask.Task) error { return nil })
+	_, err := f.Change(t.Context(), "p1", 0, func(*personaltask.Task) error { return nil })
 	require.ErrorIs(t, err, personaltask.ErrNewer)
 	_, err = f.Create(t.Context(), personaltask.Task{ID: "p1"})
 	require.ErrorIs(t, err, personaltask.ErrNewer)
@@ -387,17 +549,8 @@ func TestStore_TakesNothingWhileTheKeyringIsShut(t *testing.T) {
 	require.ErrorIs(t, err, page.ErrLocked)
 	_, err = f.Get(t.Context(), "p1")
 	require.ErrorIs(t, err, page.ErrLocked)
-	_, err = f.List(t.Context())
+	_, _, err = f.List(t.Context())
 	require.ErrorIs(t, err, page.ErrLocked)
-}
-
-// The digest of a page is kept on disk, so a release that reckons it
-// otherwise would read every page as written again.
-func TestCopy_ReckonsAPagesDigestAsBefore(t *testing.T) {
-	f := newFolder(t)
-	f.copy(t, taskPage("p1", "words"))
-
-	assert.Equal(t, "c818211cc1a38261c99970449877bea140af0de866ed38ab3136bdd0720e0acd", f.task(t, "p1").Source.Digest)
 }
 
 // lossy is a disk that keeps less than it was given.
@@ -416,3 +569,8 @@ func TestCopy_ListsNoPageWhoseTaskReadsBackOtherwise(t *testing.T) {
 	_, err = f.vault.Blob("tasks-moved")
 	require.ErrorIs(t, err, fs.ErrNotExist)
 }
+
+const (
+	goldenTask   = `{"format":1,"id":"p1","title":"write the report","text":"words","status":"review","assignee":"bot","accountable":"lead","next":"owner","requestedBy":"asker","due":{"start":"2027-01-05T09:00:00+09:00","end":"2027-01-06T09:00:00+09:00"},"origin":"chat/m1","links":["page/p1"],"moves":[{"id":"m1","move":"ask","by":"bot","at":"2026-12-28T09:00:00Z","status":"review","to":"owner","note":"which","question":"q1"}],"questions":[{"id":"q1","question":{"text":"which?","buttons":[{"label":"yes","kind":"primary","note":"go on"}]},"by":"bot","at":"2026-12-28T09:00:00Z","answer":{"button":0,"by":"owner","at":"2026-12-28T09:01:00Z"}},{"id":"q2","question":{"text":"and this?"},"by":"bot","at":"2026-12-28T09:00:00Z","withdrawnAt":"2026-12-28T09:03:00Z","answer":{"words":"no","by":"owner","at":"2026-12-28T09:03:00Z"}}],"later":{"owner":"2026-12-28T10:00:00Z"},"notices":{"owner":{"id":"n1","kind":"review","by":"bot","at":"2026-12-28T09:00:00Z","readAt":"2026-12-28T09:02:00Z"}},"doneAt":"2026-12-28T09:03:00Z","version":1,"written":1,"createdAt":"2026-12-28T08:00:00Z","changedAt":"2026-12-28T08:59:00Z","source":{"page":3,"digest":"bcd1d180be5b6ee53577528d5746e40b2eb7977e14bb32932c788dc1f5d9aa7f","version":1}}`
+	goldenDigest = "bcd1d180be5b6ee53577528d5746e40b2eb7977e14bb32932c788dc1f5d9aa7f"
+)

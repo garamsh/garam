@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/lib/errorx"
+	"github.com/garamsh/garam/lib/task"
 )
 
 // Records keeps sealed records by name. page.Vault is it.
@@ -25,8 +26,8 @@ type Records interface {
 	// Blobs answers the names that begin with prefix.
 	Blobs(prefix string) ([]string, error)
 	// Lock holds name against every other holder, in this program or
-	// another, until release is called.
-	Lock(name string) (release func() error, err error)
+	// another, until release is called. It gives up when ctx is done.
+	Lock(ctx context.Context, name string) (release func() error, err error)
 }
 
 const (
@@ -55,33 +56,36 @@ func (s *Store) Get(_ context.Context, id string) (Task, error) {
 	return s.get(id)
 }
 
-// List answers every task, in the order of the IDs. A record that does
-// not open is left out and logged.
-func (s *Store) List(ctx context.Context) ([]Task, error) {
+// List answers every task, in the order of the IDs, and the IDs of
+// those whose record does not open, damaged or written by a later
+// release.
+func (s *Store) List(ctx context.Context) (tasks []Task, unopened []string, err error) {
 	names, err := s.records.Blobs(taskPrefix)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	out := []Task{}
+	tasks = []Task{}
 	for _, name := range names {
-		t, err := s.get(strings.TrimPrefix(name, taskPrefix))
+		id := strings.TrimPrefix(name, taskPrefix)
+		t, err := s.get(id)
 		if errors.Is(err, ErrUnknown) {
 			// Deleted since the names were read.
 			continue
 		}
 		if err != nil {
-			slog.WarnContext(ctx, "a personal task does not open and is left out", "record", name, "error", err)
+			slog.WarnContext(ctx, "a personal task does not open", "record", name, "error", err)
+			unopened = append(unopened, id)
 			continue
 		}
-		out = append(out, t)
+		tasks = append(tasks, t)
 	}
-	return out, nil
+	return tasks, unopened, nil
 }
 
 // Create keeps t as a new task. Where one has its ID already, that one
 // is answered as it stands.
-func (s *Store) Create(_ context.Context, t Task) (kept Task, err error) {
-	release, err := s.records.Lock(lockName)
+func (s *Store) Create(ctx context.Context, t Task) (kept Task, err error) {
+	release, err := s.records.Lock(ctx, lockName)
 	if err != nil {
 		return Task{}, err
 	}
@@ -91,14 +95,17 @@ func (s *Store) Create(_ context.Context, t Task) (kept Task, err error) {
 		return old, err
 	}
 	at := s.now().UTC()
-	t.Version, t.CreatedAt, t.ChangedAt, t.Source = 1, at, at, nil
+	t.Version, t.Written, t.CreatedAt, t.ChangedAt, t.Source = 1, 1, at, at, nil
 	return s.put(t)
 }
 
 // Change runs change on the task id as it stands and keeps what it
-// leaves as its next version. An error of change keeps nothing.
-func (s *Store) Change(_ context.Context, id string, change func(*Task) error) (kept Task, err error) {
-	release, err := s.records.Lock(lockName)
+// leaves as its next version. read is the Version its caller read the
+// task's words at: where the title, text, due date or links were
+// written since, it is task.ErrChanged (ADR-0475 decision 3). A move
+// reads none and passes 0. An error of change keeps nothing.
+func (s *Store) Change(ctx context.Context, id string, read int, change func(*Task) error) (kept Task, err error) {
+	release, err := s.records.Lock(ctx, lockName)
 	if err != nil {
 		return Task{}, err
 	}
@@ -107,19 +114,42 @@ func (s *Store) Change(_ context.Context, id string, change func(*Task) error) (
 	if err != nil {
 		return Task{}, err
 	}
-	version, source := t.Version, t.Source
+	if read != 0 && read < t.Written {
+		return Task{}, task.ErrChanged
+	}
+	version, written, source := t.Version, t.Written, t.Source
+	before, err := wordsOf(t)
+	if err != nil {
+		return Task{}, err
+	}
 	if err := change(&t); err != nil {
 		return Task{}, err
 	}
-	t.ID, t.Version, t.Source, t.ChangedAt = id, version+1, source, s.now().UTC()
+	after, err := wordsOf(t)
+	if err != nil {
+		return Task{}, err
+	}
+	t.ID, t.Version, t.Written, t.Source, t.ChangedAt = id, version+1, written, source, s.now().UTC()
+	if !bytes.Equal(before, after) {
+		t.Written = t.Version
+	}
 	return s.put(t)
+}
+
+// wordsOf is what a writer names the version of.
+func wordsOf(t Task) ([]byte, error) {
+	data, err := json.Marshal([]any{t.Title, t.Text, t.Due, t.Links})
+	if err != nil {
+		return nil, errorx.Wrap(err, "read a task's words")
+	}
+	return data, nil
 }
 
 // Delete removes the task id for good. The page it was copied from, if
 // it was, stays on the list of those moved, so no later move makes it
 // again.
-func (s *Store) Delete(_ context.Context, id string) (err error) {
-	release, err := s.records.Lock(lockName)
+func (s *Store) Delete(ctx context.Context, id string) (err error) {
+	release, err := s.records.Lock(ctx, lockName)
 	if err != nil {
 		return err
 	}
@@ -154,13 +184,26 @@ func (s *Store) get(id string) (Task, error) {
 		return Task{}, err
 	}
 	var t Task
-	if err := json.Unmarshal(data, &t); err != nil {
+	if err := decode(data, &t); err != nil {
 		return Task{}, errorx.Wrap(err, "read a task")
 	}
-	if t.Format > format {
-		return Task{}, ErrNewer
-	}
 	return t, nil
+}
+
+// decode reads a record into out. Its format is read first: a later
+// release may have changed what a field holds, which is ErrNewer and no
+// damage.
+func decode(data []byte, out any) error {
+	var head struct {
+		Format int `json:"format"`
+	}
+	if err := json.Unmarshal(data, &head); err != nil {
+		return err
+	}
+	if head.Format > format {
+		return ErrNewer
+	}
+	return json.Unmarshal(data, out)
 }
 
 // put writes t and reads it back.

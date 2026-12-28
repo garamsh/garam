@@ -574,3 +574,14 @@ the owner has yet to see drawn.
   which no screen and no tool calls. 9b makes new tasks in the new
   files, runs the copy and changes the bots' tools, and is released with
   13, held as a draft until then. The decisions stand.
+- 2026-12-28 — Decision 20's divergence, said once, is once for each
+  time a version gone back to writes the page: the same writing is not
+  said twice.
+- 2026-12-28 — Decision 20 gives no answer for a task's page put in the
+  trash by a version gone back to. The new version deletes no task for
+  it and says it as a divergence.
+- 2026-12-28 — Order 9b carries, besides what the entry above names, the
+  list written before the new version writes a page, in one change with
+  the call of the copy; a task's comments and readers, whose fields are
+  in the file's first format before 9b is released; and the Inbox's
+  notices.

@@ -25,7 +25,10 @@ var (
 		"a newer version of garam wrote this task", nil)
 )
 
-// format is the one this release writes.
+// format is the one this release writes, of a task and of the list of
+// the pages moved. A release that does not know a field drops it as it
+// writes the record again, so once a release has written format 1, a
+// field added to either, or to anything under them, raises it.
 const format = 1
 
 var validID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
@@ -45,8 +48,10 @@ type Task struct {
 	Origin      string      `json:"origin,omitempty"`
 	Links       []string    `json:"links,omitempty"`
 	Record
-	// Version counts the writes of the task, from 1.
+	// Version counts the writes of the task, from 1, and Written is the
+	// one that last wrote the title, text, due date or links.
 	Version   int       `json:"version"`
+	Written   int       `json:"written"`
 	CreatedAt time.Time `json:"createdAt"`
 	ChangedAt time.Time `json:"changedAt"`
 	// Source is set on a task copied from a page.
@@ -91,12 +96,26 @@ type Move struct {
 
 // Question is a question as it was sent and what became of it.
 type Question struct {
-	ID          string        `json:"id"`
-	Question    task.Question `json:"question"`
-	By          string        `json:"by"`
-	At          time.Time     `json:"at"`
-	WithdrawnAt *time.Time    `json:"withdrawnAt,omitempty"`
-	Answer      *Answer       `json:"answer,omitempty"`
+	ID          string     `json:"id"`
+	Question    Asked      `json:"question"`
+	By          string     `json:"by"`
+	At          time.Time  `json:"at"`
+	WithdrawnAt *time.Time `json:"withdrawnAt,omitempty"`
+	Answer      *Answer    `json:"answer,omitempty"`
+}
+
+// Asked is the words and buttons of a question. It is task.Question
+// under the names the disk has, which a rename there leaves as they are.
+type Asked struct {
+	Text    string   `json:"text"`
+	Buttons []Button `json:"buttons,omitempty"`
+}
+
+// Button is an answer a question offers.
+type Button struct {
+	Label string          `json:"label"`
+	Kind  task.ButtonKind `json:"kind"`
+	Note  string          `json:"note,omitempty"`
 }
 
 // Answer is the one answer to a question.

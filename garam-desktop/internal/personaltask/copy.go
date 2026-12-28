@@ -22,8 +22,7 @@ import (
 const movedName = "tasks-moved"
 
 // Page is a page of the personal Cowork that is or was a task, as its
-// keeper holds it. A template, a page of a bot's memory and a page in
-// the trash are none to give.
+// keeper holds it. A template and a page of a bot's memory are none.
 type Page struct {
 	ID    string
 	Title string
@@ -34,6 +33,9 @@ type Page struct {
 	Origin  string
 	Record  Record
 	Version int
+	// Trashed is a page in the trash, which gives no task and leaves one
+	// it gave as it stands.
+	Trashed bool
 
 	CreatedAt time.Time
 	ChangedAt time.Time
@@ -44,7 +46,8 @@ type Copied struct {
 	// Made are the pages that gave a task, and Again those whose task
 	// was copied anew.
 	Made, Again []string
-	// Diverged are those newly left as their task stands.
+	// Diverged are those written again since the last copy and left as
+	// their task stands.
 	Diverged []string
 }
 
@@ -60,7 +63,8 @@ type entry struct {
 	Page   int    `json:"page"`
 	Digest string `json:"digest"`
 	Task   int    `json:"task"`
-	// Diverged is when the page was first left behind its task.
+	// Diverged is when the page was last found written and left behind
+	// its task.
 	Diverged *time.Time `json:"diverged,omitempty"`
 }
 
@@ -83,11 +87,8 @@ func (s *Store) moved() (moved, error) {
 	if err != nil {
 		return moved{}, errorx.Wrap(err, "read the pages that were moved")
 	}
-	if err := json.Unmarshal(data, &out); err != nil {
+	if err := decode(data, &out); err != nil {
 		return moved{}, errorx.Wrap(err, "read the pages that were moved")
-	}
-	if out.Format > format {
-		return moved{}, ErrNewer
 	}
 	if out.Pages == nil {
 		out.Pages = map[string]entry{}
@@ -104,7 +105,8 @@ func (s *Store) putMoved(m moved) error {
 }
 
 // Diverged answers the pages that hold other words than their task,
-// with when each was first left so: what the Inbox says once.
+// with when each was last found written: the Inbox says each such time
+// once.
 func (s *Store) Diverged(_ context.Context) (map[string]time.Time, error) {
 	m, err := s.moved()
 	if err != nil {
@@ -127,13 +129,14 @@ func (s *Store) Diverged(_ context.Context) (map[string]time.Time, error) {
 //   - a page on it that holds what it held is passed over;
 //   - one that holds something else is copied anew where its task did not
 //     change since it was copied;
-//   - where both changed, or the task was deleted, the task stays as it
-//     is and the page is listed as diverged.
+//   - where both changed, the task was deleted, or the page was put in
+//     the trash, the task stays as it is and the page is listed as
+//     diverged, once for each time it is found written.
 //
 // A page whose task does not open is left and answered in the error; the
 // others are copied.
 func (s *Store) Copy(ctx context.Context, pages []Page) (done Copied, err error) {
-	release, err := s.records.Lock(lockName)
+	release, err := s.records.Lock(ctx, lockName)
 	if err != nil {
 		return Copied{}, err
 	}
@@ -173,28 +176,34 @@ func (s *Store) copyPage(list *moved, p Page, done *Copied) error {
 		return err
 	}
 	e, listed := list.Pages[p.ID]
+	// A task made again under a deleted one's ID was copied from nothing,
+	// and may stand at the same version.
+	unchanged := exists && held.Version == e.Task && held.Source != nil && held.Source.Version == held.Version
 	switch {
-	case !listed && (exists || p.Task.Assignee == ""):
+	case !listed && (exists || p.Trashed || p.Task.Assignee == ""):
 		return nil
 	case listed && e.Digest == digest:
 		return nil
-	case listed && (!exists || held.Version != e.Task || p.Task.Assignee == ""):
+	case listed && p.Trashed && !exists:
+		// The task and its page are both gone.
 		e.Page, e.Digest = p.Version, digest
-		if e.Diverged == nil {
-			at := s.now().UTC()
-			e.Diverged = &at
-			done.Diverged = append(done.Diverged, p.ID)
-		}
+		list.Pages[p.ID] = e
+		return s.putMoved(*list)
+	case listed && (!unchanged || p.Trashed || p.Task.Assignee == ""):
+		at := s.now().UTC()
+		e.Page, e.Digest, e.Diverged = p.Version, digest, &at
+		done.Diverged = append(done.Diverged, p.ID)
 		list.Pages[p.ID] = e
 		return s.putMoved(*list)
 	}
 	t := taskFrom(p)
 	t.Version = held.Version + 1
+	t.Written = t.Version
 	t.Source = &Source{Page: p.Version, Digest: digest, Version: t.Version}
 	if _, err := s.put(t); err != nil {
 		return err
 	}
-	list.Pages[p.ID] = entry{Page: p.Version, Digest: digest, Task: t.Version, Diverged: e.Diverged}
+	list.Pages[p.ID] = entry{Page: p.Version, Digest: digest, Task: t.Version}
 	if err := s.putMoved(*list); err != nil {
 		return err
 	}
@@ -207,17 +216,27 @@ func (s *Store) copyPage(list *moved, p Page, done *Copied) error {
 }
 
 // digestOf is the digest of what p holds but for the readers' own marks,
-// which leave the task as it is. A change of what goes into it would
-// read every listed page as written again.
+// which leave the task as it is. A change of what goes into it, or of
+// the names it goes under, would read every listed page as written
+// again.
 func digestOf(p Page) (string, error) {
 	data, err := json.Marshal(struct {
-		Title, Body string
-		Task        task.Task
-		Due         *Due
-		Origin      string
-		Moves       []Move
-		Questions   []Question
-	}{p.Title, p.Body, p.Task, p.Due, p.Origin, p.Record.Moves, p.Record.Questions})
+		Title       string      `json:"title"`
+		Body        string      `json:"body"`
+		Status      task.Status `json:"status"`
+		Assignee    string      `json:"assignee"`
+		Accountable string      `json:"accountable"`
+		Next        string      `json:"next"`
+		RequestedBy string      `json:"requestedBy"`
+		Due         *Due        `json:"due"`
+		Origin      string      `json:"origin"`
+		Moves       []Move      `json:"moves"`
+		Questions   []Question  `json:"questions"`
+		Trashed     bool        `json:"trashed,omitempty"`
+	}{
+		p.Title, p.Body, p.Task.Status, p.Task.Assignee, p.Task.Accountable, p.Task.Next,
+		p.Task.RequestedBy, p.Due, p.Origin, p.Record.Moves, p.Record.Questions, p.Trashed,
+	})
 	if err != nil {
 		return "", errorx.Wrap(err, "digest a page")
 	}

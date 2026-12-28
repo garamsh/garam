@@ -3,6 +3,7 @@ package disk_test
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -22,7 +23,7 @@ func coworkFiles(t *testing.T, dir string) map[string]string {
 	require.NoError(t, err)
 	out := map[string]string{}
 	for _, name := range names {
-		if base := filepath.Base(name); base == "tasks-moved.blob.cw" || filepath.Ext(base[:len(base)-len(".blob.cw")]) != "" {
+		if base := filepath.Base(name); base == "tasks-moved.blob.cw" || strings.HasPrefix(base, "task.") {
 			continue
 		}
 		data, err := os.ReadFile(name)
@@ -41,6 +42,8 @@ func TestTaskSources_AreCopiedAndThePagesStayAsTheyWere(t *testing.T) {
 	trashed, err := s.Give(t.Context(), "owner", document.TaskDraft{Title: "thrown away", Assignee: "bot"})
 	require.NoError(t, err)
 	require.NoError(t, s.store.TrashPage(t.Context(), "owner", trashed.Page))
+	_, err = s.store.AddComment(t.Context(), "owner", given.Page, document.CommentDraft{Body: "a remark"})
+	require.NoError(t, err)
 	_, err = s.store.MakeTaskPage(t.Context(), "owner", "", "", "no task", "", func(*document.TaskPage) error { return nil })
 	require.NoError(t, err)
 
@@ -77,11 +80,19 @@ func TestTaskSources_AreCopiedAndThePagesStayAsTheyWere(t *testing.T) {
 	_, err = tasks.Get(t.Context(), given.Page)
 	require.NoError(t, err)
 
-	// A page taken out of the trash gives its task then.
+	// A task whose page is put in the trash stays, and is said once.
 	require.NoError(t, s.store.RestorePage(t.Context(), "owner", trashed.Page))
 	sources, err = s.store.TaskSources(t.Context())
 	require.NoError(t, err)
 	done, err = tasks.Copy(t.Context(), sources)
 	require.NoError(t, err)
 	assert.Equal(t, []string{trashed.Page}, done.Made)
+	require.NoError(t, s.store.TrashPage(t.Context(), "owner", trashed.Page))
+	sources, err = s.store.TaskSources(t.Context())
+	require.NoError(t, err)
+	done, err = tasks.Copy(t.Context(), sources)
+	require.NoError(t, err)
+	assert.Equal(t, []string{trashed.Page}, done.Diverged)
+	_, err = tasks.Get(t.Context(), trashed.Page)
+	require.NoError(t, err)
 }

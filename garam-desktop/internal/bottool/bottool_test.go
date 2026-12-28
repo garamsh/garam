@@ -37,6 +37,8 @@ type messages struct {
 	markFails error
 	exchanged []message.Mail
 	inbox     []message.Mail
+	// askers are whose words any request is given with.
+	askers []string
 	// read holds what was marked read.
 	read []string
 	// kept guards what calls at once record.
@@ -137,6 +139,10 @@ func (m *messages) AddWait(context.Context, string, string, message.When) (messa
 func (m *messages) Waits(context.Context, string, string) ([]message.Wait, error) { return nil, nil }
 
 func (m *messages) CancelWait(context.Context, string, string, string) error { return nil }
+
+func (m *messages) AskersOf(context.Context, string, string) ([]string, error) {
+	return m.askers, nil
+}
 
 func (m *messages) Woken(context.Context, string, string) (bool, error) {
 	return m.woken, nil

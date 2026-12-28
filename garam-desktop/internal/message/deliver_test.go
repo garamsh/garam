@@ -45,6 +45,8 @@ type hub struct {
 	isolated bool
 	// unwakeable are the bots that neither wake nor are woken.
 	unwakeable map[string]bool
+	// unsandboxed are the bots that run with no sandbox.
+	unsandboxed map[string]bool
 	// unsure has the daemon not say whether bots run isolated.
 	unsure bool
 	// lost drops the answer of that many gives, which the daemon took.
@@ -207,7 +209,7 @@ func (h *hub) start(t *testing.T) {
 			if h.unsure {
 				return false, message.ErrUnreachable
 			}
-			return h.isolated && !h.unwakeable[bot], nil
+			return h.isolated && !h.unwakeable[bot] && !h.unsandboxed[bot], nil
 		}),
 		message.WithKeySpent(func(_ context.Context, bot string) (bool, error) { return h.spent == bot, h.unknown }))
 	all, err := participants.List(t.Context())

@@ -49,7 +49,16 @@ func (s *service) open(ctx context.Context, c Call) (bool, error) {
 
 // mayAsk says whether words of who reach a bot with no sandbox: its
 // owner's and its own.
-func mayAsk(c Call, who string) bool { return who == participant.OwnerID || who == c.Bot }
+// askers are those chosen for the bot whose request what is being read
+// was started for, none where it was not.
+func mayAsk(c Call, askers []string, who string) bool {
+	return who == participant.OwnerID || who == c.Bot || slices.Contains(askers, who)
+}
+
+// askersOf is AskersOf of the request ref for c's bot.
+func (s *service) askersOf(ctx context.Context, c Call, ref string) ([]string, error) {
+	return s.messages.AskersOf(ctx, c.Bot, ref)
+}
 
 // asks says whether p is a task that c's bot, which runs with no sandbox,
 // may be given: one asked for, and last handed on, by who may ask it. A
@@ -58,13 +67,13 @@ func mayAsk(c Call, who string) bool { return who == participant.OwnerID || who 
 // assign, and by a change of its values that names a new assignee. Where
 // the moves read hold no hand-over and there were earlier ones, it cannot
 // be told.
-func asks(c Call, p tasktool.Page) bool {
-	if !mayAsk(c, p.Task.RequestedBy.ID) {
+func asks(c Call, askers []string, p tasktool.Page) bool {
+	if !mayAsk(c, askers, p.Task.RequestedBy.ID) {
 		return false
 	}
 	for _, m := range slices.Backward(p.Moves) {
 		if m.Move == tasktool.MoveAssign || m.Move == moveChange && m.To != nil {
-			return mayAsk(c, m.By.ID)
+			return mayAsk(c, askers, m.By.ID)
 		}
 	}
 	return !p.More
@@ -102,7 +111,14 @@ func (s *service) anothersTask(ctx context.Context, c Call, id string) (bool, er
 	if err != nil {
 		return false, err
 	}
-	anothers := is && !asks(c, page)
+	anothers := false
+	if is {
+		askers, err := s.askersOf(ctx, c, id)
+		if err != nil {
+			return false, err
+		}
+		anothers = !asks(c, askers, page)
+	}
 	if c.seen != nil {
 		c.seen.anothers[id] = anothers
 	}
@@ -133,12 +149,16 @@ func (s *service) shownTask(ctx context.Context, c Call, t tasktool.Task) (taskt
 		t.Title, t.Last.Note = instead, ""
 		return t, nil
 	}
-	return askedLast(c, t), nil
+	askers, err := s.askersOf(ctx, c, t.ID)
+	if err != nil {
+		return tasktool.Task{}, err
+	}
+	return askedLast(c, askers, t), nil
 }
 
 // askedLast is t without a note another wrote with its last move.
-func askedLast(c Call, t tasktool.Task) tasktool.Task {
-	if t.Last.Note != "" && !mayAsk(c, t.Last.By.ID) {
+func askedLast(c Call, askers []string, t tasktool.Task) tasktool.Task {
+	if t.Last.Note != "" && !mayAsk(c, askers, t.Last.By.ID) {
 		t.Last.Note = waiting
 	}
 	return t
@@ -146,30 +166,30 @@ func askedLast(c Call, t tasktool.Task) tasktool.Task {
 
 // askedPage is p, a task that c's bot may be given, without what others
 // wrote into it by its moves and questions.
-func askedPage(c Call, p tasktool.Page) tasktool.Page {
+func askedPage(c Call, askers []string, p tasktool.Page) tasktool.Page {
 	for i, m := range p.Moves {
-		if m.Note != "" && !mayAsk(c, m.By.ID) {
+		if m.Note != "" && !mayAsk(c, askers, m.By.ID) {
 			p.Moves[i].Note = waiting
 		}
 	}
 	for i, q := range p.Questions {
-		if !mayAsk(c, q.By.ID) {
+		if !mayAsk(c, askers, q.By.ID) {
 			p.Questions[i].Text, p.Questions[i].Buttons = waiting, nil
 		}
-		if a := q.Answer; a != nil && !mayAsk(c, a.By.ID) {
+		if a := q.Answer; a != nil && !mayAsk(c, askers, a.By.ID) {
 			answer := *a
 			answer.Label, answer.Words = waiting, ""
 			p.Questions[i].Answer = &answer
 		}
 	}
-	p.Task = askedLast(c, p.Task)
+	p.Task = askedLast(c, askers, p.Task)
 	return p
 }
 
 // askedQuestions is questions of a page as c's bot, which runs with no
 // sandbox, is given them.
-func askedQuestions(c Call, questions []tasktool.Question) []tasktool.Question {
-	return askedPage(c, tasktool.Page{Questions: questions}).Questions
+func askedQuestions(c Call, askers []string, questions []tasktool.Question) []tasktool.Question {
+	return askedPage(c, askers, tasktool.Page{Questions: questions}).Questions
 }
 
 // mayWrite is errWaiting where c's bot is not given the task of id, which

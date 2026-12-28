@@ -37,16 +37,16 @@ func TestAsks_ATaskIsAnothersByWhoAskedAndWhoHandedItOn(t *testing.T) {
 		"the hand-over is unread":   {tasktool.Page{More: true, Moves: []tasktool.Move{note}}, false},
 	} {
 		one.page.Task.RequestedBy = owners
-		assert.Equal(t, one.given, asks(Call{Bot: "noor"}, one.page), name)
+		assert.Equal(t, one.given, asks(Call{Bot: "noor"}, nil, one.page), name)
 	}
-	assert.False(t, asks(Call{Bot: "noor"}, tasktool.Page{Task: tasktool.Task{RequestedBy: mira}}))
+	assert.False(t, asks(Call{Bot: "noor"}, nil, tasktool.Page{Task: tasktool.Task{RequestedBy: mira}}))
 }
 
 // TestAskedPage_AGivenTaskHoldsNoWordsOfAnothers holds that of a task it
 // is given, such a bot reads no note, question or answer of another bot.
 func TestAskedPage_AGivenTaskHoldsNoWordsOfAnothers(t *testing.T) {
 	answer := tasktool.Answer{By: mira, Label: "a label of mira's", Words: "words of mira's"}
-	p := askedPage(Call{Bot: "noor"}, tasktool.Page{
+	p := askedPage(Call{Bot: "noor"}, nil, tasktool.Page{
 		Task:  tasktool.Task{Title: "Ship", Last: tasktool.Move{By: mira, Note: "last of mira's"}},
 		Moves: []tasktool.Move{{By: mira, Note: "a note of mira's"}, {By: owners, Note: "the owner's note"}},
 		Questions: []tasktool.Question{

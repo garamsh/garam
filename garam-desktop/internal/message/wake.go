@@ -420,6 +420,20 @@ func (s *service) mayWake(ctx context.Context, e WakeEvent) (Message, bool, erro
 			return m, false, err
 		}
 		ids = []string{e.Sender, e.Bot}
+		// A bot with no sandbox is woken by another only where its owner
+		// lets that one's requests start by themselves (ADR-0451
+		// decisions 11 and 13), whether that one runs isolated or not.
+		open, err := s.unsandboxed(ctx, e.Bot)
+		if err != nil {
+			return m, false, err
+		}
+		if open {
+			chosen, err := s.startsByItself(ctx, e.Bot, e.Sender)
+			if err != nil || !chosen {
+				return m, false, err
+			}
+			waking = s.wakesItself
+		}
 	}
 	for _, id := range ids {
 		p, err := s.participants.Resolve(ctx, id)
@@ -500,7 +514,28 @@ func (s *service) announce(ctx context.Context, bot string, named []announced) e
 	if len(senders) == 0 {
 		senders = []string{bot}
 	}
+	if err := s.start(ctx, bot, named); err != nil {
+		return err
+	}
 	return s.repository.AddWake(ctx, m, ids, senders)
+}
+
+// start keeps the requests a wake starts a bot with no sandbox on, which
+// are then read out to it (ADR-0451 decision 12).
+func (s *service) start(ctx context.Context, bot string, named []announced) error {
+	var refs []string
+	for _, a := range named {
+		if a.event.Due.IsZero() {
+			refs = append(refs, a.event.Ref)
+		}
+	}
+	if len(refs) == 0 {
+		return nil
+	}
+	if open, err := s.unsandboxed(ctx, bot); err != nil || !open {
+		return err
+	}
+	return s.repository.StartRequests(ctx, bot, refs)
 }
 
 // wakeLine is all a wake says: how many messages and task changes came

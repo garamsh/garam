@@ -221,13 +221,20 @@ func (m messagesAs) Inbox(ctx context.Context) ([]hubtool.Mail, error) {
 	all, err := m.service.messages.Inbox(ctx, m.call.Bot)
 	out := make([]hubtool.Mail, 0, len(all))
 	given, marks := m.gives(), message.Marks(0)
-	open := false
-	if !m.limited && slices.ContainsFunc(all, func(one message.Mail) bool { return notAsked(m.call, one) }) {
+	open, refused := false, make([]bool, len(all))
+	if !m.limited {
+		for i, one := range all {
+			if refused[i], err = m.notAsked(ctx, one); err != nil {
+				return nil, err
+			}
+		}
+	}
+	if slices.Contains(refused, true) {
 		if open, err = m.service.open(ctx, m.call); err != nil {
 			return nil, err
 		}
 	}
-	for _, one := range all {
+	for i, one := range all {
 		// A registered bot's mail is all garam-server's. The list of
 		// another's inbox withholds what is marked, and read_mail gives it.
 		body := one.Body
@@ -235,7 +242,7 @@ func (m messagesAs) Inbox(ctx context.Context) ([]hubtool.Mail, error) {
 		case !given(one):
 			// The answer leaves it out.
 			body = ""
-		case open && notAsked(m.call, one):
+		case open && refused[i]:
 			body = waiting
 		case m.limited:
 			marks |= one.Marks | message.MarkOutside
@@ -264,8 +271,17 @@ func (m messagesAs) Inbox(ctx context.Context) ([]hubtool.Mail, error) {
 
 // notAsked says whether one is mail that a bot with no sandbox is not
 // given. What began away is held by its own rule.
-func notAsked(c Call, one message.Mail) bool {
-	return !one.Marks.Away() && (!mayAsk(c, one.Sender) || one.Marks.Outside())
+func (m messagesAs) notAsked(ctx context.Context, one message.Mail) (bool, error) {
+	switch {
+	case one.Marks.Away():
+		return false, nil
+	case one.Marks.Outside():
+		return true, nil
+	case mayAsk(m.call, nil, one.Sender):
+		return false, nil
+	}
+	askers, err := m.service.askersOf(ctx, m.call, one.ID)
+	return !mayAsk(m.call, askers, one.Sender), err
 }
 
 // withheldMail says whether id is mail that c's bot, which runs with no
@@ -276,8 +292,11 @@ func (m messagesAs) withheldMail(ctx context.Context, id string) (bool, error) {
 		return false, err
 	}
 	i := slices.IndexFunc(all, func(one message.Mail) bool { return one.ID == id })
-	if i < 0 || !notAsked(m.call, all[i]) {
+	if i < 0 {
 		return false, nil
+	}
+	if refused, err := m.notAsked(ctx, all[i]); err != nil || !refused {
+		return false, err
 	}
 	return m.service.open(ctx, m.call)
 }
@@ -534,7 +553,11 @@ func (a coworkAs) Questions(ctx context.Context, id string) ([]tasktool.Question
 			return nil, err
 		}
 		if open {
-			questions = askedQuestions(a.call, questions)
+			askers, err := a.service.askersOf(ctx, a.call, id)
+			if err != nil {
+				return nil, err
+			}
+			questions = askedQuestions(a.call, askers, questions)
 		}
 	}
 	return questions, nil

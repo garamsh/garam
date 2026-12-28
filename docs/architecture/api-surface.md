@@ -1042,7 +1042,7 @@ The browser listener's contract is versioned by its paths
   a task whose assignee changes takes back every open question
   ([ADR-0380](./adr/0380-a-task-that-goes-to-someone-else-takes-back-every-question-still-open-on-it.md)).
 - **These operations are to end, and a task is to be a record of the
-  base.** Decided, not built
+  base.** Specified and not served
   ([ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)).
   `/v1/orgs/{org}/tasks` and what is under it carry a task that is no
   page, `/v1/me/inbox` one list of rows of one shape,
@@ -1051,7 +1051,10 @@ The browser listener's contract is versioned by its paths
   with it off every Cowork operation there answers 403 `service.off`.
   Once an organization's tasks are moved the old operations answer 410
   `app.update_needed` for ninety days and then leave the specification.
-  The decision names each.
+  The decision names each. The new operations are those tagged `task`
+  and `inbox`, and the two on an organization's services; they stand
+  beside the old ones, and garam-server serves none until it pins the
+  revision that carries them.
 - **The seats for members' bots are specified and not served**
   ([ADR-0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md)).
   The operations tagged `seat` make a seat, ask a member or apply for

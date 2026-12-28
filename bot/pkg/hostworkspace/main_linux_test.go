@@ -60,8 +60,6 @@ func TestMain(m *testing.M) {
 			os.Exit(socketCallsAndSandboxed())
 		case "socket-calls":
 			os.Exit(socketCalls())
-		case "io-uring-calls":
-			os.Exit(ioUringCalls())
 		case "key-calls":
 			os.Exit(keyCalls())
 		case "hold-session":

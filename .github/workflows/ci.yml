@@ -138,11 +138,19 @@ jobs:
       # network of its own in a user namespace, which Ubuntu 24.04 refuses
       # an unconfined process by default.
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # garam-desktop's test of the gateway's unit starts one with the
+      # person's user manager, which this account has only once it lingers.
+      # GARAM_DESKTOP_REQUIRE_UNITS below has it fail rather than skip.
+      - run: |
+          sudo loginctl enable-linger "$USER"
+          sudo systemctl start "user@$(id -u).service"
+          echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >>"$GITHUB_ENV"
       # An ordinary pull request takes a Go test's result from the cache
       # dev saved; one that runs the slow checks, and dev, run every test.
       - env:
           MODULES: ${{ matrix.modules }}
           GO_TEST_COUNT: ${{ needs.changes.outputs.full == 'true' && '-count=1' || '' }}
+          GARAM_DESKTOP_REQUIRE_UNITS: "1"
         run: make ci MODULES="$MODULES"
 
   # Builds the packages and installs them, as a check, where the slow checks

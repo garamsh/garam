@@ -31,7 +31,7 @@ const unprivilegedPortStart = "/proc/sys/net/ipv4/ip_unprivileged_port_start"
 // network brings the namespace's loopback up and lets any port be bound in it, neither where
 // --host-network says the namespace is the host's, has no link followed in
 // the folders of --no-links, and replaces the helper with args after "--": the bubblewrap that builds
-// the workspace, which is given the filter that refuses io_uring, and has an empty session keyring of its own
+// the workspace, which is given the filter that refuses io_uring and vsock, and has an empty session keyring of its own
 // and is refused the kernel's key calls by that filter too, unless --key-calls leaves them open.
 func network(args []string) error {
 	var noLinks listFlag

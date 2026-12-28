@@ -11,7 +11,7 @@ import (
 )
 
 // answer is what the filter answers a call of number made as a program of arch.
-func answer(t *testing.T, open bool, arch, number uint32) uint32 {
+func answer(t *testing.T, open bool, arch, number uint32, argument ...uint32) uint32 {
 	t.Helper()
 	raw, err := refusedCalls(open)
 	require.NoError(t, err)
@@ -23,6 +23,9 @@ func answer(t *testing.T, open bool, arch, number uint32) uint32 {
 	data := make([]byte, 64)
 	binary.BigEndian.PutUint32(data[callNumber:], number)
 	binary.BigEndian.PutUint32(data[callArch:], arch)
+	for _, a := range argument {
+		binary.BigEndian.PutUint32(data[callArgument:], a)
+	}
 	got, err := vm.Run(data)
 	require.NoError(t, err)
 
@@ -73,6 +76,32 @@ func TestRefusedCalls_RefusesIOUringThroughEveryABIWhateverIsLeftOpen(t *testing
 	}
 	assert.Equal(t, refused, answer(t, false, unix.AUDIT_ARCH_X86_64, x32Call|425), "x32")
 	assert.Equal(t, uint32(unix.SECCOMP_RET_ALLOW), answer(t, true, unix.AUDIT_ARCH_X86_64, 250), "a key call left open")
+}
+
+func TestRefusedCalls_RefusesAVsockThroughEveryABI(t *testing.T) {
+	const (
+		noFamily = unix.SECCOMP_RET_ERRNO | uint32(unix.EAFNOSUPPORT)
+		allowed  = uint32(unix.SECCOMP_RET_ALLOW)
+	)
+	for name, abi := range map[string]struct{ arch, socket uint32 }{
+		"x86-64": {unix.AUDIT_ARCH_X86_64, 41}, "x32": {unix.AUDIT_ARCH_X86_64, x32Call | 41},
+		"i386": {unix.AUDIT_ARCH_I386, 359}, "arm64": {unix.AUDIT_ARCH_AARCH64, 198}, "arm": {unix.AUDIT_ARCH_ARM, 281},
+	} {
+		t.Run(name, func(t *testing.T) {
+			for _, open := range []bool{false, true} {
+				assert.Equal(t, noFamily, answer(t, open, abi.arch, abi.socket, unix.AF_VSOCK))
+				for _, family := range []uint32{unix.AF_UNIX, unix.AF_INET, unix.AF_INET6, unix.AF_NETLINK} {
+					assert.Equal(t, allowed, answer(t, open, abi.arch, abi.socket, family), "family %d", family)
+				}
+			}
+		})
+	}
+}
+
+func TestRefusedCalls_RefusesEverySocketcall(t *testing.T) {
+	for _, open := range []bool{false, true} {
+		assert.Equal(t, unix.SECCOMP_RET_ERRNO|uint32(unix.EPERM), answer(t, open, unix.AUDIT_ARCH_I386, 102))
+	}
 }
 
 func TestWithoutSessionKeyring_StartsASandboxOnlyWhereThereIsNoneToHave(t *testing.T) {

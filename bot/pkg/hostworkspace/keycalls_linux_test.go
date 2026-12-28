@@ -45,20 +45,20 @@ func ioUringCalls() int {
 	return 0
 }
 
-// TestSandbox_RefusesIOUring holds that a sandbox's command is refused every io_uring call, with the key calls
-// refused and left open.
-func TestSandbox_RefusesIOUring(t *testing.T) {
+// TestSandbox_RefusesIOUringAndVsock holds that a sandbox's command is refused a vsock and every io_uring call,
+// with the key calls refused and left open.
+func TestSandbox_RefusesIOUringAndVsock(t *testing.T) {
 	requireSandbox(t)
 	s, err := NewSandbox(SandboxConfig{HelperArgs: []string{"sandbox-guest"}})
 	require.NoError(t, err)
 	for _, open := range []bool{false, true} {
-		spec := s.sandbox([]string{guestHelperPath, "io-uring-calls"})
+		spec := s.sandbox([]string{guestHelperPath, "socket-calls"})
 		spec.keyCalls = open
 		var out bytes.Buffer
 		code, err := s.bubblewrap.once(context.WithoutCancel(t.Context()), spec, streams{out: &out, err: &out})
 		require.NoError(t, err)
 		require.Zero(t, code, out.String())
-		assert.Equal(t, "setup EPERM\nenter EPERM\nregister EPERM\n", out.String(), "key calls open %t", open)
+		assert.Equal(t, "socket EAFNOSUPPORT\nsetup EPERM\nenter EPERM\nregister EPERM\n", out.String(), "key calls open %t", open)
 	}
 }
 

@@ -13,7 +13,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// socketCalls opens a vsock by each of the two ways there are, and says how each call ended.
+// socketCalls asks for a vsock and makes each io_uring call, and says how each call ended.
 func socketCalls() int {
 	fd, err := unix.Socket(unix.AF_VSOCK, unix.SOCK_STREAM, 0)
 	if err == nil {
@@ -41,10 +41,9 @@ func socketCallsAndSandboxed() int {
 	return exitFailed
 }
 
-// TestRunnerUnit_OpensNoSocketPastItsAddressFamilies holds a process of the package's runner unit, and a
-// sandbox's command under it, to no vsock: not by socket(2), which the unit's address families refuse, and not
-// by io_uring, which would open one with no such call.
-func TestRunnerUnit_OpensNoSocketPastItsAddressFamilies(t *testing.T) {
+// TestRunnerUnit_OpensNoVsockAndTakesNoIOUringCall holds a process of the package's runner unit, and a
+// sandbox's command under it, to no vsock and no io_uring call.
+func TestRunnerUnit_OpensNoVsockAndTakesNoIOUringCall(t *testing.T) {
 	requireUnits(t)
 	self, err := os.Executable()
 	require.NoError(t, err)

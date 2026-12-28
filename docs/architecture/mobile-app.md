@@ -44,8 +44,8 @@ until Cowork is read there.
   before an iPhone's first unlock, a first run deletes nothing. A proof
   refused for its time is made again by the answer's `Date`, and a clock
   that cannot be set right that way is named to the person. A password
-  shown is hidden once the app is not in front, and a keyboard is told to
-  learn neither a password nor what is said to a bot.
+  shown is hidden once the app is not in front, and a keyboard is told
+  to learn neither a password nor what is said to a bot.
 - **No link opens a screen:** Flutter's deep linking is off on both.
 - **The first screen offers what the deployment turned on**, read from
   it each time (`listProviders`). Google is asked through the phone's own
@@ -317,17 +317,17 @@ until Cowork is read there.
   once the phone is connected. An iPhone registers with APNs only once
   allowed, and shows what garam's push says. Firebase's own provider and
   every collection of its are out of the Android manifest, and it is
-  begun only to ask for a token or to delete one, so a phone that was not
-  allowed makes no installation ID and sends Google nothing. garam is
-  told the token and the language of its one sentence, and both go as
+  begun only to ask for a token or to delete one, so a phone that was
+  not allowed makes no installation ID and sends Google nothing. garam
+  is told the token and the language of its one sentence, and both go as
   notifications are turned off, here or in the phone's settings, or
   nobody is signed in. An Android push shows the app's own words,
   whatever it holds: the fields of a `notification` message are taken
   out before Firebase reads them, and Google Play services is told to
-  draw none in the app's place. The Firebase project is read at build time from the
-  file `GARAM_FIREBASE_CONFIG` names, which is never committed, and an
-  Android build without it has no notifications. The team that signs an
-  iPhone build is not committed either.
+  draw none in the app's place. The Firebase project is read at build
+  time from the file `GARAM_FIREBASE_CONFIG` names, which is never
+  committed, and an Android build without it has no notifications. The
+  team that signs an iPhone build is not committed either.
 - **Colours are generated** from `lib/design`'s stylesheet and the
   desktop's primary colour into `lib/design/tokens.g.dart`, and
   `check-gen` keeps it current. Bot characters are copied from

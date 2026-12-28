@@ -360,6 +360,11 @@ until Cowork is read there.
   with remote use.
 - **The icon and the launch screen are drawn in `icon/`**; the two
   systems' resources are made from those files.
+- **Tasks are read through their own port,** `TasksPort` (`lib/tasks/`),
+  since they are garam's and no PC's
+  ([ADR-0475](adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)).
+  A build with no `TasksPort` has no way to the task screen, which is
+  every release until a port that reads them from garam is composed.
 
 ## Rationale
 

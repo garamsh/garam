@@ -50,8 +50,8 @@ func (r *Repository) Use(ctx context.Context) (remote.Use, error) {
 	var u remote.Use
 	var removed int64
 	var by []byte
-	err := r.db.QueryRowContext(ctx, "SELECT is_on, stopped, removed_at, stopped_by, web, agreed_at, claimed FROM remote_use").
-		Scan(&u.On, &u.Stopped, &removed, &by, &u.Web, &u.Agreed, &u.Claimed)
+	err := r.db.QueryRowContext(ctx, "SELECT is_on, stopped, removed_at, stopped_by, claimed FROM remote_use").
+		Scan(&u.On, &u.Stopped, &removed, &by, &u.Claimed)
 	if errors.Is(err, sql.ErrNoRows) {
 		return remote.Use{}, nil
 	}
@@ -168,7 +168,7 @@ func (r *Repository) List(ctx context.Context, folder string, f remote.Followed,
 		if err != nil {
 			return err
 		}
-		if err := follow(ctx, tx, folder, f.Entries, f.Leavings); err != nil {
+		if err := follow(ctx, tx, folder, f.Entries); err != nil {
 			return err
 		}
 		if err := keepDocument(ctx, tx, folder, own); err != nil {
@@ -177,7 +177,7 @@ func (r *Repository) List(ctx context.Context, folder string, f remote.Followed,
 		if _, err := tx.ExecContext(ctx, turnOn); err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, "UPDATE remote_use SET stopped = '', web = 0")
+		_, err = tx.ExecContext(ctx, "UPDATE remote_use SET stopped = ''")
 		return err
 	})
 }
@@ -194,7 +194,7 @@ func (r *Repository) endListed(ctx context.Context, tx *sql.Tx) error {
 // of their receiving keys stay until the keys are deleted, and what they
 // wrote that has not begun will not.
 func dropFollowed(ctx context.Context, tx *sql.Tx) error {
-	for _, table := range []string{"remote_entries", "remote_leavings", "remote_key_documents", "remote_wrote", "remote_peers"} {
+	for _, table := range []string{"remote_entries", "remote_key_documents", "remote_wrote", "remote_peers"} {
 		if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE folder IN (SELECT folder FROM remote_devices WHERE state = ?)", remote.StateEnded); err != nil {
 			return err
 		}
@@ -211,7 +211,7 @@ func dropWaiting(ctx context.Context, tx *sql.Tx) error {
 // End implements remote.Repository.
 func (r *Repository) End(ctx context.Context, folder string, removed time.Time) error {
 	return r.within(ctx, "end a device", func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, "UPDATE remote_use SET is_on = 0, web = 0, stopped = '', removed_at = ? "+
+		_, err := tx.ExecContext(ctx, "UPDATE remote_use SET is_on = 0, stopped = '', removed_at = ? "+
 			"WHERE EXISTS (SELECT 1 FROM remote_devices WHERE folder = ? AND state = ?)", millis(removed), folder, remote.StateListed)
 		if err != nil {
 			return err
@@ -238,17 +238,13 @@ func (r *Repository) Followed(ctx context.Context, folder string) (remote.Follow
 	if err != nil {
 		return remote.Followed{}, err
 	}
-	leavings, err := collect(ctx, r.db, "read the browsers that left", func(scan func(...any) error) (format.Signed, error) {
-		var one format.Signed
-		return one, scan((*[]byte)(&one.Document), (*[]byte)(&one.Signature))
-	}, "SELECT document, signature FROM remote_leavings WHERE folder = ? ORDER BY device", folder)
-	return remote.Followed{Entries: entries, Leavings: leavings}, err
+	return remote.Followed{Entries: entries}, err
 }
 
 // Follow implements remote.Repository.
-func (r *Repository) Follow(ctx context.Context, folder string, added []remote.Entry, leavings []format.Signed, listed []format.Hash) error {
+func (r *Repository) Follow(ctx context.Context, folder string, added []remote.Entry, listed []format.Hash) error {
 	return r.within(ctx, "keep the list of devices", func(tx *sql.Tx) error {
-		if err := follow(ctx, tx, folder, added, leavings); err != nil {
+		if err := follow(ctx, tx, folder, added); err != nil {
 			return err
 		}
 		ids, err := json.Marshal(hexes(listed))
@@ -274,25 +270,12 @@ func (r *Repository) Follow(ctx context.Context, folder string, added []remote.E
 	})
 }
 
-func follow(ctx context.Context, tx *sql.Tx, folder string, added []remote.Entry, leavings []format.Signed) error {
+func follow(ctx context.Context, tx *sql.Tx, folder string, added []remote.Entry) error {
 	for _, e := range added {
 		_, err := tx.ExecContext(ctx, "INSERT INTO remote_entries (folder, sequence, document, signature, told) "+
 			"SELECT ?1, coalesce(max(sequence), 0) + 1, ?2, ?3, ?4 FROM remote_entries WHERE folder = ?1",
 			folder, []byte(e.Document), []byte(e.Signature), flag(e.Told))
 		if err != nil {
-			return err
-		}
-	}
-	if _, err := tx.ExecContext(ctx, "DELETE FROM remote_leavings WHERE folder = ?", folder); err != nil {
-		return err
-	}
-	for _, one := range leavings {
-		var of format.Leaving
-		if err := json.Unmarshal(one.Document, &of); err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, "INSERT INTO remote_leavings (folder, device, document, signature) VALUES (?, ?, ?, ?)",
-			folder, of.Device[:], []byte(one.Document), []byte(one.Signature)); err != nil {
 			return err
 		}
 	}

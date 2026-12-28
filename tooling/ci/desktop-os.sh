@@ -31,10 +31,11 @@ out=packaging/out
 mkdir -p "$out"
 
 # The Keychain waits on a person for as long as they take, so a prompt
-# ends as a failure and not as a job that hangs.
+# ends as a failure and not as a job that hangs. A Windows runner writes
+# to its disk slowly: the database's tests take over two minutes there.
 echo "desktop-os: testing $(echo "$packages" | wc -w | tr -d ' ') packages on $os: $packages"
 # shellcheck disable=SC2086
-go test -count=1 -timeout 3m $packages
+go test -count=1 -timeout 6m $packages
 # Cowork's files are written over one another by a rename.
 go test -count=1 -timeout 3m -run '^TestCoworkFiles' ./internal/app/
 

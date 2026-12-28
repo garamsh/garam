@@ -704,8 +704,8 @@ until test -e /tmp/held; do sleep 0.05; done
 setsid `+guest.ShellPath+` '`+guest.BigName+` touch /tmp/ran' >/dev/null 2>/tmp/said &
 w=$!
 until grep -q "waiting for memory" /tmp/said; do sleep 0.05; done
-kill -KILL -- -$w
-wait $w 2>/dev/null
+{ kill -KILL -- -$w
+wait $w; } 2>/dev/null
 touch /tmp/release
 wait %1
 sleep 1.5

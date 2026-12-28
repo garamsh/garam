@@ -97,14 +97,23 @@ export function InboxDoneLabel({
 // An organization's initial and name. It gives way before what stands
 // beside it, keeping its initial and a few letters. `tint` is the
 // organization's own (`orgColor`), where its ID is known.
-export function OrgBadge({ name, tint }: { name: string; tint?: string }) {
+export function OrgBadge({
+  name,
+  tint,
+  initial,
+}: {
+  name: string;
+  tint?: string;
+  // What the mark draws where not the name's first letter.
+  initial?: string;
+}) {
   return (
     <span className="flex min-w-16 shrink-999 items-center gap-1 text-muted-foreground">
       <span
         aria-hidden
         className={`flex aspect-square min-w-3.5 shrink-0 items-center justify-center rounded-sm px-0.5 text-badge font-semibold uppercase ${tint ?? "bg-foreground/13 text-foreground/90"}`}
       >
-        {[...name][0]}
+        {initial ?? [...name][0]}
       </span>
       <span className="truncate">{name}</span>
     </span>
@@ -202,10 +211,13 @@ export function InboxDetailHead({
   name,
   affiliation,
   as: Name = "span",
+  time,
   children,
 }: {
   avatar: ReactNode;
   name: string;
+  // When what is open came, after the name.
+  time?: string;
   // A heading, where nothing below the head names what is open.
   as?: "h1" | "span";
   affiliation?: ReactNode;
@@ -217,7 +229,14 @@ export function InboxDetailHead({
       {/* The buttons take the next line before the name gets shorter
           than this. */}
       <div className="flex min-w-32 flex-1 flex-col text-xs leading-4.75">
-        <Name className="truncate text-sm font-semibold">{name}</Name>
+        <Name className="truncate text-sm font-semibold">
+          {name}
+          {time && (
+            <time className="ml-2 text-xs font-normal text-muted-foreground">
+              {time}
+            </time>
+          )}
+        </Name>
         {affiliation}
       </div>
       {children && (

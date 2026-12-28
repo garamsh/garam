@@ -200,8 +200,6 @@ func (s *service) connect(ctx context.Context) (held time.Duration, err error) {
 			return s.take(ctx, *e.Moved)
 		case e.Keys:
 			return s.learn(ctx)
-		case e.Leaving != nil:
-			return s.takeLeaving(ctx, *e.Leaving)
 		case e.Envelope != nil:
 			return s.receive(ctx, *e.Envelope, !ready.IsZero())
 		case e.Ended != nil:
@@ -254,7 +252,7 @@ func (s *service) begun(ctx context.Context) (device, error) {
 	defer s.change.Unlock()
 	s.tidy(ctx)
 	// What was not taken garam gives once more.
-	s.deferred, s.settled, s.held = nil, false, nil
+	s.settled, s.held = false, nil
 	clear(s.beyond)
 	clear(s.sent)
 	// Who is on is asked again on the new connection.
@@ -337,17 +335,4 @@ func (s *service) keepTurning(ctx context.Context, hangUp context.CancelCauseFun
 		case <-every.C:
 		}
 	}
-}
-
-func (s *service) takeLeaving(ctx context.Context, leaving format.Signed) error {
-	s.change.Lock()
-	defer s.change.Unlock()
-	d, err := s.active(ctx)
-	if err != nil {
-		return err
-	}
-	if err := s.leave(ctx, &d, leaving); err != nil {
-		s.log.WarnContext(ctx, "a browser's leaving was refused", "err", err)
-	}
-	return nil
 }

@@ -16,6 +16,7 @@ import { Rows } from "../components/rows-loading";
 import { edited } from "../cowork/home/edited";
 import { useIsMobile } from "../hooks/use-mobile";
 import { cn } from "../lib/class-names";
+import { rowPress } from "../lib/row-press";
 import { useRead } from "../skills/env";
 import {
   AlertDialog,
@@ -547,8 +548,9 @@ export function RuleList({
                   {rows.map((rule) => (
                     <tr
                       key={rule.id}
+                      onClick={rowPress(() => show(rule.id))}
                       className={cn(
-                        "relative h-10 border-b last:border-b-0 max-md:flex max-md:h-auto max-md:flex-wrap max-md:items-center max-md:gap-x-2 max-md:py-2.5",
+                        "relative h-10 cursor-pointer border-b last:border-b-0 max-md:flex max-md:h-auto max-md:flex-wrap max-md:items-center max-md:gap-x-2 max-md:py-2.5",
                         chosen.has(rule.id) && "bg-primary/5",
                       )}
                     >
@@ -572,11 +574,10 @@ export function RuleList({
                         )}
                       >
                         <span className="flex items-center gap-2">
-                          {/* The name's press area is the row's. */}
                           <button
                             type="button"
                             onClick={() => show(rule.id)}
-                            className="min-w-0 cursor-pointer truncate text-left font-medium outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+                            className="min-w-0 cursor-pointer truncate rounded-sm text-left font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
                             {rule.name}
                           </button>

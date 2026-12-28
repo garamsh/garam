@@ -34,6 +34,7 @@ import { HubAvatar } from "../components/HubAvatar";
 import type { AutomationRow } from "../core/hub";
 import { useFormat, useT } from "../i18n";
 import { cn } from "@garam/design/lib/class-names";
+import { rowPress } from "@garam/design/lib/row-press";
 import {
   jobWords,
   keyOf,
@@ -418,12 +419,13 @@ export function AutomationList({
                 return (
                   <tr
                     key={key}
+                    onClick={rowPress(() => open(row))}
                     onContextMenu={(event) => {
                       event.preventDefault();
                       setMenu(key);
                     }}
                     className={cn(
-                      "relative h-10 border-b last:border-b-0 hover:bg-muted/40",
+                      "relative h-10 cursor-pointer border-b last:border-b-0 hover:bg-muted/40",
                       chosen.has(key) && "bg-primary/5",
                     )}
                   >
@@ -458,7 +460,7 @@ export function AutomationList({
                           what: when,
                         })}
                         onClick={() => open(row)}
-                        className="flex max-w-full min-w-0 cursor-pointer items-center gap-2 text-left outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+                        className="flex max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <Kind
                           aria-hidden

@@ -55,6 +55,7 @@ import { Profile } from "../auth/Profile";
 import { Secrets } from "./Secrets";
 import { skillsPort, useSkills, useSkillsEnv } from "../skills/skillsPort";
 import { useRead } from "../lib/useRead";
+import { useRemoteBuilt } from "../lib/useRemoteBuilt";
 import { WorkspaceDefault } from "../bots/WorkspaceDefault";
 
 // A screen of Settings, or "join": joining or making an organization,
@@ -70,16 +71,6 @@ const MINE_SCREENS: SettingsKey[] = [
   "automations",
   "computer",
 ];
-
-// Whether the core has remote use, which only a build made with it
-// says: the call is refused elsewhere.
-export function useRemoteBuilt(core: Core) {
-  const [built, setBuilt] = useState(false);
-  useEffect(() => {
-    void core.remote?.built().then(setBuilt, () => setBuilt(false));
-  }, [core]);
-  return built;
-}
 
 // The organization's screens for the person's role in it: none while the
 // role is being read, so the menu never loses one, and its products alone
@@ -154,10 +145,9 @@ export function Settings({
     person?: Person;
     signIn: () => void;
     signOut: () => void;
-    disconnect?: () => void;
-    disconnected?: "revoked" | "unreached";
+    unreached?: boolean;
     rename: (name: string) => Promise<void>;
-    deleteAccount?: () => Promise<void>;
+    openAccount: () => Promise<void>;
   };
   // Called once the core has changed the organizations.
   changed: () => void;
@@ -238,10 +228,8 @@ export function Settings({
         return signedIn;
       case "organizations":
         return !!account.person?.orgs?.length;
-      case "disconnect":
-        return signedIn && !!account.disconnect;
       case "delete-account":
-        return signedIn && !!account.deleteAccount;
+        return signedIn;
       case "developer":
         return developer;
       default:
@@ -362,7 +350,7 @@ function Page({
   const t = useT();
   switch (section) {
     case "profile":
-      return <Profile {...account} />;
+      return <Profile core={core} {...account} />;
     case "ai":
       return (
         <SettingsPage title={t(SECTION_WORDS.ai)}>

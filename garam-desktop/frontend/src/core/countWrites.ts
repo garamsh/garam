@@ -72,6 +72,8 @@ export const NOT_WRITES: Uncounted<Calls> = {
   signedIn: true,
   keyringLocked: true,
   me: true,
+  signInWays: true,
+  sessions: true,
   notifications: true,
   language: true,
   participants: true,

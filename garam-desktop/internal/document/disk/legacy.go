@@ -11,7 +11,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/google/uuid"
@@ -300,7 +299,7 @@ func (s *Store) removeLegacy(nodes []legacyNode) error {
 		}
 		if n.head.Type == document.NodeDrawer {
 			// Only an empty folder goes: what else is in it is not ours.
-			if err := s.unlinkOnce(at); err != nil && !errors.Is(err, syscall.ENOTEMPTY) && !errors.Is(err, syscall.EEXIST) {
+			if err := s.unlinkOnce(at); err != nil && !notEmpty(err) {
 				return errorx.Wrap(err, "remove a drawer of the earlier Cowork")
 			}
 		}

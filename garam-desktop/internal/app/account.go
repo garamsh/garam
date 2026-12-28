@@ -20,6 +20,8 @@ type AccountService struct {
 	// which belong to the account that fetched them.
 	decisions orgpolicy.Service
 	hooks     AccountHooks
+	// unfinished is what a sign-out has yet to delete.
+	unfinished *UnfinishedSignOut
 	// locked reads whether the keyring is locked, showing no prompt.
 	locked func() (bool, error)
 	// list is the organizations kept on this PC, nil where there is none.
@@ -41,19 +43,21 @@ func WithOrganizationList(s *AccountService, list OrganizationList) *AccountServ
 }
 
 // AccountHooks are what the PC does besides the account's own when the
-// person signs in or disconnects this device. Either may be nil.
+// person signs in or out. Either may be nil.
 type AccountHooks struct {
 	// SignedIn runs after each sign-in.
 	SignedIn func(context.Context)
-	// Disconnected drops what the PC holds for the bots from the account,
-	// once this device is disconnected.
-	Disconnected func(context.Context) error
+	// Unbind drops what the PC holds for the bots from the account, once
+	// the person signed out.
+	Unbind func(context.Context) error
 	// Left deletes what the PC keeps for the account alone, once the
-	// person signed out or disconnected this device. A sign-in that ends
-	// by itself leaves it kept.
+	// person signed out. A sign-in that ends by itself leaves it kept.
 	Left func(context.Context) error
 	// Known is told who is signed in each time it is read.
 	Known func(account string) error
+	// Unfinished remembers that a sign-out could not delete all of what
+	// Unbind and Left delete. Nil remembers it until the app ends.
+	Unfinished *UnfinishedSignOut
 	// SignedOut runs when the session ends or another account signs in,
 	// with the decisions of the last one's organizations dropped.
 	SignedOut func()
@@ -73,7 +77,13 @@ func NewAccountService(
 func NewAccountServiceWith(
 	client *account.Client, gate *NotifyGate, speech *Speech, decisions orgpolicy.Service, hooks AccountHooks,
 ) *AccountService {
-	return &AccountService{client: client, gate: gate, speech: speech, decisions: decisions, hooks: hooks}
+	unfinished := hooks.Unfinished
+	if unfinished == nil {
+		unfinished = &UnfinishedSignOut{}
+	}
+	return &AccountService{
+		client: client, gate: gate, speech: speech, decisions: decisions, hooks: hooks, unfinished: unfinished,
+	}
 }
 
 // Notifications reads which desktop notifications the person wants
@@ -123,6 +133,9 @@ func (s *AccountService) StartSignIn(ctx context.Context) (account.SignIn, error
 	if err := s.askKeyring(ctx); err != nil {
 		return account.SignIn{}, err
 	}
+	if err := s.beforeSignIn(ctx); err != nil {
+		return account.SignIn{}, err
+	}
 	return s.client.StartSignIn(ctx)
 }
 
@@ -139,8 +152,16 @@ func FinishSignInAs(ctx context.Context, s *AccountService, person string) error
 }
 
 func (s *AccountService) finishSignIn(ctx context.Context, finish func(context.Context) error) error {
+	if err := s.beforeSignIn(ctx); err != nil {
+		return err
+	}
 	if err := finish(ctx); err != nil {
 		return err
+	}
+	// Whatever an earlier sign-out still owed, what is kept now is this
+	// person's.
+	if err := s.unfinished.set(false); err != nil {
+		slog.WarnContext(ctx, "an unfinished sign-out stays remembered", "err", err)
 	}
 	// Whoever signed in before, their settings are not this person's, nor
 	// are the decisions of the organizations they were in, which a hook
@@ -157,32 +178,52 @@ func (s *AccountService) finishSignIn(ctx context.Context, finish func(context.C
 	return forgotten
 }
 
-// SignOut revokes the session.
-func (s *AccountService) SignOut(ctx context.Context) error {
+// SignedOut is what signing out came to.
+type SignedOut struct {
+	// Revoked says garam ended the session. False says garam was not
+	// reached: the PC is signed out all the same, and garam ends the
+	// session when it lapses.
+	Revoked bool `json:"revoked"`
+}
+
+// SignOut ends the session and deletes it and the device key from the
+// keychain. It fails only where the session is still held, or where the
+// keyring cannot be read and so cannot be said to hold nothing. What
+// else is left to delete does not keep the person signed in: it is done
+// again at the app's start and before the next sign-in.
+func (s *AccountService) SignOut(ctx context.Context) (SignedOut, error) {
 	if err := s.askKeyring(ctx); err != nil {
-		return err
+		return SignedOut{}, err
 	}
-	err := s.client.SignOut(ctx)
+	revoked, err := s.client.SignOut(ctx)
 	forgotten := s.decisions.Forget(ctx, "")
-	// A sign-out that left the session held changed no account.
-	gone := err == nil || !s.client.HasSession(ctx)
+	gone := err == nil || s.ended(ctx)
 	s.signedOut(gone)
 	// The session is gone or going; the settings are not the next
 	// person's.
 	s.gate.Reset()
 	s.speech.Reset()
-	if gone {
-		if err == nil || s.ended(ctx) {
-			forgotten = errors.Join(forgotten, s.left(ctx))
-		}
+	if !gone {
+		return SignedOut{}, errors.Join(err, forgotten)
 	}
-	return errors.Join(err, forgotten)
+	if forgotten != nil {
+		slog.WarnContext(ctx, "the decisions of the account that signed out are not dropped", "err", forgotten)
+	}
+	if cleared := s.clear(context.WithoutCancel(ctx)); cleared != nil {
+		slog.WarnContext(ctx, "what a sign-out left is not deleted yet", "err", cleared)
+	}
+	// Not reaching garam signs the PC out all the same: the answer says
+	// so, and no error.
+	return SignedOut{Revoked: revoked || err == nil}, nil
 }
 
 // ended says whether the session is known to be over, which one in a
-// locked keyring is not. What a person leaves behind is deleted only
-// then: it does not come back.
+// locked or unreadable keyring is not. What a person leaves behind is
+// deleted only then: it does not come back.
 func (s *AccountService) ended(ctx context.Context) bool {
+	if s.client.KeyringReadable() != nil {
+		return false
+	}
 	_, err := s.client.ReadSignedIn(ctx)
 	return err == nil && !s.client.HasSession(ctx)
 }
@@ -207,42 +248,6 @@ func (s *AccountService) signedOut(changed bool) {
 	}
 }
 
-// Disconnected is what disconnecting this device came to.
-type Disconnected struct {
-	// Revoked says garam ended the session. False says garam was not
-	// reached: the device is cut off here, and garam ends the session
-	// when it lapses.
-	Revoked bool `json:"revoked"`
-}
-
-// DisconnectDevice ends this device's session and deletes the session
-// and the device key from the keychain. The person signs in again to
-// use garam from it.
-func (s *AccountService) DisconnectDevice(ctx context.Context) (Disconnected, error) {
-	if err := s.askKeyring(ctx); err != nil {
-		return Disconnected{}, err
-	}
-	revoked, err := s.client.Disconnect(ctx)
-	forgotten := s.decisions.Forget(ctx, "")
-	s.signedOut(true)
-	// The session is gone or going; the settings are not the next
-	// person's.
-	s.gate.Reset()
-	s.speech.Reset()
-	if s.hooks.Disconnected != nil && !s.client.SignedIn(ctx) {
-		forgotten = errors.Join(forgotten, s.hooks.Disconnected(ctx))
-	}
-	if s.ended(ctx) {
-		forgotten = errors.Join(forgotten, s.left(ctx))
-	}
-	if s.client.SignedIn(ctx) {
-		return Disconnected{}, errors.Join(err, forgotten)
-	}
-	// Not reaching garam leaves the device cut off all the same: the
-	// answer says so, and no error.
-	return Disconnected{Revoked: revoked}, forgotten
-}
-
 // Me reads who is signed in.
 func (s *AccountService) Me(ctx context.Context) (account.Person, error) {
 	person, err := s.client.Me(ctx)
@@ -263,6 +268,21 @@ func (s *AccountService) Me(ctx context.Context) (account.Person, error) {
 // kept.
 func (s *AccountService) Rename(ctx context.Context, name string) (string, error) {
 	return s.client.Rename(ctx, name)
+}
+
+// SignInWays reads how the person signs in.
+func (s *AccountService) SignInWays(ctx context.Context) (account.SignInWays, error) {
+	return s.client.SignInWays(ctx)
+}
+
+// Sessions lists the person's sign-ins.
+func (s *AccountService) Sessions(ctx context.Context) ([]account.Session, error) {
+	return s.client.Sessions(ctx)
+}
+
+// RevokeSession signs one of the person's other sessions out.
+func (s *AccountService) RevokeSession(ctx context.Context, id string) error {
+	return s.client.RevokeSession(ctx, id)
 }
 
 // Language reads the language the person chose, as their account keeps

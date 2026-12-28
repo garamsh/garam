@@ -60,7 +60,8 @@ func TestSigningOutDropsEveryDecision(t *testing.T) {
 	client := account.New(session.New(account.App, "http://127.0.0.1:1", t.TempDir()+"/session.json", nil))
 	gate := app.NewNotifyGate(nil, nil)
 
-	require.NoError(t, app.NewAccountService(client, gate, nil, decisions).SignOut(t.Context()))
+	_, err := app.NewAccountService(client, gate, nil, decisions).SignOut(t.Context())
+	require.NoError(t, err)
 
 	assert.Equal(t, []string{""}, decisions.forgot)
 }

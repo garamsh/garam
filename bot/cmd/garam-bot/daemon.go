@@ -20,6 +20,7 @@ import (
 	"github.com/garamsh/garam/bot/internal/daemon"
 	"github.com/garamsh/garam/bot/internal/daemon/accounts"
 	"github.com/garamsh/garam/bot/internal/isolation"
+	"github.com/garamsh/garam/bot/internal/pcaddress"
 	"github.com/garamsh/garam/bot/pkg/containerworkspace"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
@@ -218,6 +219,9 @@ func workspacesOf(ctx context.Context, cfg daemonConfig, place string) (linked [
 	if set != 0 && set != 3 {
 		return nil, nil, "", errors.New("--container-host, --workspace-helper-image and --workspace-image are set together")
 	}
+	if set != 0 && pcaddress.FromEnvironment().Set() {
+		return nil, nil, "", errors.New("--container-host is not for a Linux of garam's own on a PC, whose containers' filter does not know the PC's addresses: its Bots work in the host sandbox")
+	}
 	sandbox, why, err := hostSandboxOf(cfg)
 	if err != nil {
 		return nil, nil, "", err
@@ -314,6 +318,7 @@ func daemonOptions(cfg daemonConfig) (daemon.Options, error) {
 	if containerSet(cfg) == 3 {
 		opts.WorkspaceProviders[containerProvider] = cfg.workspaceImages
 	}
+	opts.OpenRunsNamedLater = true
 	sandbox, _, err := hostSandboxOf(cfg)
 	if err != nil {
 		return daemon.Options{}, err

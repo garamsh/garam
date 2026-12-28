@@ -20,7 +20,6 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/remote"
 	"github.com/garamsh/garam/lib/errorx"
 	format "github.com/garamsh/garam/lib/remote"
-	"github.com/garamsh/garam/lib/session"
 	"github.com/garamsh/garam/lib/session/issuertest"
 )
 
@@ -77,9 +76,7 @@ func newRemote(t *testing.T, answers map[string]remoteAnswer) (account.Remote, *
 	api := &remoteAPI{answers: answers, sent: map[string]string{}}
 	srv := httptest.NewServer(api)
 	t.Cleanup(srv.Close)
-	path, err := account.SessionPath(t.TempDir())
-	require.NoError(t, err)
-	client := account.New(session.New(account.App, srv.URL, path, srv.Client()))
+	client := account.New(newSession(t, srv.URL, srv.Client()))
 	signIn(t, client, srv)
 	return account.Remote{Client: client}, api
 }
@@ -237,9 +234,7 @@ func TestRemote_FollowsTheStream(t *testing.T) {
 func TestRemote_SignsInAgain(t *testing.T) {
 	srv := httptest.NewServer(newFake())
 	t.Cleanup(srv.Close)
-	path, err := account.SessionPath(t.TempDir())
-	require.NoError(t, err)
-	c := account.New(session.New(account.App, srv.URL, path, srv.Client()))
+	c := account.New(newSession(t, srv.URL, srv.Client()))
 	var opened []string
 	r := account.Remote{Client: c, Finish: c.FinishSignInAs, Open: func(page string) error {
 		opened = append(opened, page)
@@ -357,9 +352,7 @@ func TestRemote_LeavesASilentStream(t *testing.T) {
 			<-r.Context().Done()
 		}))
 		t.Cleanup(srv.Close)
-		path, err := account.SessionPath(t.TempDir())
-		require.NoError(t, err)
-		client := account.New(session.New(account.App, srv.URL, path, srv.Client()))
+		client := account.New(newSession(t, srv.URL, srv.Client()))
 		signIn(t, client, srv)
 
 		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)

@@ -71,10 +71,10 @@ func TestBridge_OverAProgramsStandardInputAndOutput(t *testing.T) {
 	assert.Equal(t, "the gateway", read(t, c, err))
 	require.NoError(t, b.Put(t.Context(), bridge.PCAddresses, []byte("{}")))
 	require.FileExists(t, at(bridge.PCAddresses))
+	l.answers(t, "the app")
 	info, err := os.Stat(at("broker"))
 	require.NoError(t, err)
 	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
-	assert.Equal(t, "the app", l.asksBroker(t))
 
 	require.NoError(t, b.Close())
 	require.NoError(t, cmd.Wait(), "it ends with its stream")
@@ -83,13 +83,19 @@ func TestBridge_OverAProgramsStandardInputAndOutput(t *testing.T) {
 // linux is what the program finds in garam's Linux: its sockets and folders.
 type linux struct{ dir, program string }
 
-func newLinux(t *testing.T) linux {
+// newFolder is a folder for sockets: a test's own has a name too long for
+// a socket's path.
+func newFolder(t *testing.T) string {
 	t.Helper()
-	// A test's own folder has a name too long for a socket's path.
 	dir, err := os.MkdirTemp("", "b")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	l := linux{dir: dir}
+	return dir
+}
+
+func newLinux(t *testing.T) linux {
+	t.Helper()
+	l := linux{dir: newFolder(t)}
 	l.program = l.at("garam-linux-bridge")
 	out, err := exec.Command("go", "build", "-o", l.program, ".").CombinedOutput() //nolint:gosec // this package
 	require.NoError(t, err, string(out))
@@ -124,18 +130,28 @@ func (l linux) bridge(t *testing.T, word string) (*bridge.Bridge, *exec.Cmd) {
 	return b, cmd
 }
 
-// asksBroker is what the token broker answers a program of the Linux.
-func (l linux) asksBroker(t *testing.T) string {
-	t.Helper()
-	require.Eventually(t, func() bool {
-		c, err := net.Dial("unix", l.at("broker"))
-		if err == nil {
-			_ = c.Close()
-		}
-		return err == nil
-	}, 20*time.Second, 10*time.Millisecond)
+// ask is what the token broker answers a program of the Linux.
+func (l linux) ask() (string, error) {
 	c, err := net.Dial("unix", l.at("broker"))
-	return read(t, c, err)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = c.Close() }()
+	if err := c.SetDeadline(time.Now().Add(20 * time.Second)); err != nil {
+		return "", err
+	}
+	b, err := io.ReadAll(c)
+	return string(b), err
+}
+
+// answers waits until the token broker of the app that says word answers.
+func (l linux) answers(t *testing.T, word string) {
+	t.Helper()
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		got, err := l.ask()
+		assert.NoError(c, err)
+		assert.Equal(c, word, got)
+	}, 20*time.Second, 10*time.Millisecond)
 }
 
 // The app that follows another may join its bridge before the one of
@@ -143,13 +159,58 @@ func (l linux) asksBroker(t *testing.T) string {
 func TestBridge_OneThatEndsLeavesTheSocketOfALaterOne(t *testing.T) {
 	l := newLinux(t)
 	first, firstCmd := l.bridge(t, "the first app")
-	assert.Equal(t, "the first app", l.asksBroker(t))
+	l.answers(t, "the first app")
 	second, _ := l.bridge(t, "the second app")
 	defer func() { _ = second.Close() }()
-	assert.Eventually(t, func() bool { return l.asksBroker(t) == "the second app" }, 20*time.Second, 10*time.Millisecond)
+	l.answers(t, "the second app")
 	require.NoError(t, first.Close())
 	require.NoError(t, firstCmd.Wait())
-	assert.Equal(t, "the second app", l.asksBroker(t))
+	got, err := l.ask()
+	require.NoError(t, err)
+	assert.Equal(t, "the second app", got)
+}
+
+// A program of the Linux that asks while a later bridge takes the place of
+// one before is answered by either, and never finds no socket.
+func TestListen_LeavesNoTimeWithoutASocket(t *testing.T) {
+	dir := newFolder(t)
+	path := filepath.Join(dir, "broker")
+	place := func() {
+		l, err := listen(t.Context(), path)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = l.Close() })
+		go func() {
+			for c, err := l.Accept(); err == nil; c, err = l.Accept() {
+				_ = c.Close()
+			}
+		}()
+	}
+	place()
+	over, asked := make(chan struct{}), make(chan error, 1)
+	go func() {
+		for {
+			c, err := net.Dial("unix", path)
+			if err != nil {
+				asked <- err
+				return
+			}
+			_ = c.Close()
+			select {
+			case <-over:
+				asked <- nil
+				return
+			default:
+			}
+		}
+	}()
+	for range 300 {
+		place()
+	}
+	close(over)
+	require.NoError(t, <-asked)
+	left, err := os.ReadDir(dir)
+	require.NoError(t, err)
+	assert.Len(t, left, 1, "the socket alone")
 }
 
 // A PC that says nothing more does not hold the program that is told to end.
@@ -188,7 +249,23 @@ func TestBridge_StartsOnlyWithASocketHandedOverAndAFolderOfItsOwn(t *testing.T) 
 
 	require.NoError(t, os.Chmod(l.dir, 0o755)) //nolint:gosec // what is refused
 	_, err = listen(t.Context(), l.at("broker"))
-	require.ErrorContains(t, err, "not this account's alone")
+	require.ErrorContains(t, err, "open to other accounts")
+	for what, folder := range map[string]string{"the PC's addresses": l.dir, "the gateway's lists": l.at("lists")} {
+		require.NoError(t, os.Chmod(folder, 0o770)) //nolint:gosec // what is refused
+		out, err = l.command().CombinedOutput()
+		require.Error(t, err)
+		assert.Contains(t, string(out), "the folder of "+what)
+		assert.Contains(t, string(out), "open to other accounts")
+		require.NoError(t, os.Chmod(folder, 0o755)) //nolint:gosec // no other writes it
+	}
+	out, err = l.command("--lists", l.at("none")).CombinedOutput()
+	require.Error(t, err)
+	assert.Contains(t, string(out), "no such file")
+	command := l.command()
+	command.Stdin = strings.NewReader("")
+	out, err = command.CombinedOutput()
+	require.Error(t, err)
+	assert.Contains(t, string(out), "greet the other side", "the control: both folders are taken")
 	require.NoError(t, os.Chmod(l.dir, 0o700)) //nolint:gosec // the control
 	broker, err := listen(t.Context(), l.at("broker"))
 	require.NoError(t, err)

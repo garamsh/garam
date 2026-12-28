@@ -137,6 +137,11 @@ until Cowork is read there.
   it names shows its description.
 - **A chat says how far the owner's words got** (ADR-0447 §5) until the
   PC has them.
+- **A work is one line under the words that asked for it**: its state,
+  how many steps and how long. A press reads the steps from the PC
+  (`steps.get`), again as they change while the work is in hand, and a
+  step shows what it put out. A work that ended well without a step has
+  no line, and with the PC off the line opens nothing.
 - **A phone that no PC has approved is led to linking once**
   (`lib/devices/`): the camera reads the code a PC or another phone
   shows, the person confirms the device it names, and that one allows it

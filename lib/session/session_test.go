@@ -529,3 +529,42 @@ func TestSession_SaysHowLongAPlatformAskingToWaitAsks(t *testing.T) {
 		assert.Equal(t, c.code, code, "%d %q", c.status, c.after)
 	}
 }
+
+// A refresh that garam does not answer holds the session, which a
+// disconnect with a time limit is not to wait for.
+func TestSession_DisconnectGivesUpARefreshUnderWayWhereItsContextEnds(t *testing.T) {
+	now := time.Now()
+	s, _ := newSession(t, &now)
+	signIn(t, s)
+	asked := make(chan struct{}, 8)
+	s.HTTP = &http.Client{Transport: hanging{asked: asked}}
+	s.RenewLimit = 20 * time.Second
+	now = now.Add(2 * time.Hour)
+	renewed := make(chan error, 1)
+	go func() {
+		_, err := s.Bearer(context.Background())
+		renewed <- err
+	}()
+	<-asked
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	began := time.Now()
+
+	revoked, err := s.Disconnect(ctx)
+
+	assert.Less(t, time.Since(began), 5*time.Second)
+	assert.Error(t, err)
+	assert.False(t, revoked)
+	assert.Error(t, <-renewed)
+	assert.False(t, signedIn(t, s))
+}
+
+// hanging is a transport that answers nothing until the request is
+// given up.
+type hanging struct{ asked chan struct{} }
+
+func (h hanging) RoundTrip(r *http.Request) (*http.Response, error) {
+	h.asked <- struct{}{}
+	<-r.Context().Done()
+	return nil, r.Context().Err()
+}

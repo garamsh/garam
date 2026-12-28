@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -24,6 +25,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/sys/unix"
 )
 
 // running creates a workspace of spec and waits until it runs.
@@ -1015,4 +1017,30 @@ func TestSandbox_DeletesAWorkspaceWithAClosedFolder(t *testing.T) {
 	info, err := os.Stat(kept)
 	require.NoError(t, err)
 	assert.Equal(t, os.FileMode(0o500), info.Mode().Perm(), "what a link names is not opened")
+}
+
+// A command that outlives its timeout is killed by the helper, whichever of its threads started it.
+func TestSandbox_ATimedOutCommandIsKilled(t *testing.T) {
+	requireSandbox(t)
+	p := newTestProvider(t, testConfig(t))
+	running(t, p, "one", v1alpha1.Spec{})
+
+	const timeout, sleeps = time.Second, 20 * time.Second
+	started := time.Now()
+	var commands sync.WaitGroup
+	for range 32 {
+		commands.Go(func() {
+			_, err := p.Exec(t.Context(), "one", v1alpha1.ExecRequest{Command: []string{"sleep", "20"}, Timeout: timeout})
+			if err == nil || !strings.Contains(err.Error(), "outlived its timeout") {
+				t.Errorf("Exec = %v, want it to outlive its timeout", err)
+			}
+		})
+	}
+	commands.Wait()
+
+	if took := time.Since(started); took >= sleeps {
+		var kernel unix.Utsname
+		_ = unix.Uname(&kernel)
+		t.Errorf("the commands ran out their %s on Linux %s, so their kill did not reach them", sleeps, unix.ByteSliceToString(kernel.Release[:]))
+	}
 }

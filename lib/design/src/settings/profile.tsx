@@ -45,8 +45,6 @@ export type ProfileAccount =
       // The organizations the person is in.
       organizations?: readonly ProfileOrganization[];
       signOut: () => void;
-      // Ends this device's session and empties its keychain.
-      disconnect?: () => void;
       // Opens where the account is deleted, which this screen does not
       // do itself. Where it rejects, its message is shown.
       deleteAccount?: () => Promise<void>;
@@ -252,10 +250,6 @@ function Identity({ account }: { account: SignedIn }) {
 // This device alone, where the app lists no others.
 function ThisDevice({ account }: { account: SignedIn }) {
   const { t } = useEnv();
-  // Disconnecting waits for the person to say yes, with cancelling
-  // where the asking button was.
-  const [asking, setAsking] = useState(false);
-  const { signOut, disconnect } = account;
   return (
     <ProfileBlock title={t("prefs.devices")}>
       <ProfileLine
@@ -263,43 +257,10 @@ function ThisDevice({ account }: { account: SignedIn }) {
         mark={<MonitorIcon />}
         name={t("prefs.device")}
       >
-        <SettingsButton className={PROFILE_BUTTON} onClick={signOut}>
+        <SettingsButton className={PROFILE_BUTTON} onClick={account.signOut}>
           {t("prefs.signOut")}
         </SettingsButton>
       </ProfileLine>
-      {disconnect && (
-        <ProfileLine
-          id="disconnect"
-          name={t("prefs.disconnect")}
-          detail={asking ? t("prefs.disconnectAsk") : undefined}
-        >
-          {asking ? (
-            <>
-              <Button
-                variant="destructive"
-                onClick={() => {
-                  setAsking(false);
-                  disconnect();
-                }}
-                aria-label={t("prefs.disconnect")}
-              >
-                {t("prefs.disconnectShort")}
-              </Button>
-              <Button variant="ghost" onClick={() => setAsking(false)}>
-                {t("prefs.cancel")}
-              </Button>
-            </>
-          ) : (
-            <SettingsButton
-              className={PROFILE_BUTTON}
-              aria-label={t("prefs.disconnect")}
-              onClick={() => setAsking(true)}
-            >
-              {t("prefs.disconnectShort")}
-            </SettingsButton>
-          )}
-        </ProfileLine>
-      )}
     </ProfileBlock>
   );
 }

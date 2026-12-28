@@ -13,8 +13,6 @@ export const shellEn = {
   "shell.screenFailed": "This screen can’t be shown.",
   "shell.screenAgain": "Open again",
   "shell.signOutFailed": "You’re still signed in. Try signing out again.",
-  "shell.disconnectFailed":
-    "This device is still connected. Check the internet connection and disconnect again.",
   "notice.details": "Details",
   "shell.accessNotice":
     "One of your bots opened the Inbox of a bot registered with {organization}; that organization can see it.",

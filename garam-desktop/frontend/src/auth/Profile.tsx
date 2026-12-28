@@ -1,38 +1,69 @@
+import { SettingsFailure } from "@garam/design/settings/frame";
 import { ProfileSettings } from "@garam/design/settings/profile";
+import { useCallback, useEffect } from "react";
 
 import type { Person } from "../core/account";
+import type { Core } from "../core/place";
 import { useT } from "../i18n";
 import { InSettings } from "../settings/InSettings";
+import { useRemoteBuilt } from "../lib/useRemoteBuilt";
 import { message } from "../lib/message";
+import { useRead } from "../lib/useRead";
+import { SignedInDevices } from "./SignedInDevices";
+import { SignInWays } from "./SignInWays";
 
 // Who is signed in, and the way out of it or in.
 export function Profile({
+  core,
   signedIn,
   person,
   signIn,
   signOut,
-  disconnect,
-  disconnected,
+  unreached,
   rename,
-  deleteAccount,
+  openAccount,
 }: {
+  core: Core;
   // Absent until the core answers.
   signedIn?: boolean;
   // Absent until the core answers, or where it could not read it.
   person?: Person;
   signIn: () => void;
   signOut: () => void;
-  // Ends this device's session, and empties its keychain.
-  disconnect?: () => void;
-  // This device was just disconnected: garam ended the session, or was
-  // not reached.
-  disconnected?: "revoked" | "unreached";
+  // Just signed out without garam being reached.
+  unreached?: boolean;
   // Changes the person's name.
   rename?: (name: string) => Promise<void>;
-  // Opens garam.sh in the browser, where the account is deleted.
-  deleteAccount?: () => Promise<void>;
+  // Opens the person's page of garam.sh in the browser, where the ways
+  // to sign in are changed and the account is deleted.
+  openAccount: () => Promise<void>;
 }) {
   const t = useT();
+  const account = signedIn ? person?.id : undefined;
+  const remote = useRemoteBuilt(core);
+  const ways = useRead(
+    useCallback(
+      async () => (account ? await core.signInWays() : undefined),
+      [core, account],
+    ),
+  );
+  const sessions = useRead(
+    useCallback(
+      async () => (account ? await core.sessions() : undefined),
+      [core, account],
+    ),
+  );
+  // What was changed on garam.sh is read on coming back from there.
+  const { refresh: readWays } = ways;
+  const { refresh: readSessions } = sessions;
+  useEffect(() => {
+    const read = () => {
+      readWays();
+      readSessions();
+    };
+    window.addEventListener("focus", read);
+    return () => window.removeEventListener("focus", read);
+  }, [readWays, readSessions]);
   return (
     <InSettings>
       <ProfileSettings
@@ -43,13 +74,9 @@ export function Profile({
               ? {
                   signedIn: false,
                   signIn,
-                  notice:
-                    disconnected &&
-                    t(
-                      disconnected === "revoked"
-                        ? "profile.disconnected"
-                        : "profile.disconnectedUnreached",
-                    ),
+                  notice: unreached
+                    ? t("profile.disconnectedUnreached")
+                    : undefined,
                 }
               : {
                   signedIn: true,
@@ -67,9 +94,43 @@ export function Profile({
                       : undefined,
                   organizations: person?.orgs ?? undefined,
                   signOut,
-                  disconnect,
-                  deleteAccount,
+                  deleteAccount: openAccount,
                 }
+        }
+        ways={
+          account && (
+            <>
+              {ways.data && (
+                <SignInWays ways={ways.data} openAccount={openAccount} />
+              )}
+              {ways.failure && (
+                <SettingsFailure>
+                  {t("profile.ways.readFailed", { reason: ways.failure })}
+                </SettingsFailure>
+              )}
+              {sessions.failure && (
+                <SettingsFailure>
+                  {t("profile.devices.readFailed", {
+                    reason: sessions.failure,
+                  })}
+                </SettingsFailure>
+              )}
+            </>
+          )
+        }
+        // Without a list that holds this app, the screen's own sign-out stays.
+        devices={
+          account &&
+          !sessions.failure &&
+          sessions.data?.some((session) => session.current) ? (
+            <SignedInDevices
+              sessions={sessions.data}
+              signOut={signOut}
+              revoke={core.revokeSession}
+              changed={readSessions}
+              remote={remote}
+            />
+          ) : undefined
         }
       />
     </InSettings>

@@ -49,8 +49,10 @@ func TestFiles_TakesNoOtherNameAndNoLargerList(t *testing.T) {
 		require.Error(t, b.Remove(t.Context(), name), name)
 	}
 	require.Error(t, b.Put(t.Context(), id+".hosts", make([]byte, 1<<17+1)))
+	require.Error(t, b.Put(t.Context(), bridge.PCAddresses, make([]byte, 1<<16+1)))
 	assert.Empty(t, names(t, gateway))
 	assert.Empty(t, names(t, told))
+	require.NoError(t, b.Put(t.Context(), bridge.PCAddresses, make([]byte, 1<<16)), "the control")
 	require.NoError(t, b.Put(t.Context(), id+".hosts", []byte("x")), "the control")
 }
 
@@ -65,13 +67,13 @@ func TestFiles_KeepsTheListBeforeOneThatIsCut(t *testing.T) {
 		return err
 	}})
 	require.NoError(t, b.Put(t.Context(), bridge.PCAddresses, []byte("whole")))
-	require.NoError(t, <-over)
+	require.NoError(t, take(t, over, "the end of a list"))
 	c, err := b.Dial(t.Context(), bridge.Lists)
 	require.NoError(t, err)
 	_, err = io.WriteString(c, bridge.PCAddresses+" 100 9\ncut")
 	require.NoError(t, err)
 	require.NoError(t, c.Close())
-	require.Error(t, <-over)
+	require.Error(t, take(t, over, "the end of a list that is cut"))
 	got, err := os.ReadFile(filepath.Join(told, bridge.PCAddresses))
 	require.NoError(t, err)
 	assert.Equal(t, "whole", string(got))

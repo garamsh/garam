@@ -2712,6 +2712,38 @@ test.each([
   expect(scrolled.length > before).toBe(follows);
 });
 
+test.each([
+  ["stays at the end as a later part makes the chat taller", 0, true],
+  ["leaves one who reads above as the chat grows", 500, false],
+])("%s", async (_, below, follows) => {
+  const scrolled = recordScrolls();
+  const grow: (() => void)[] = [];
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(private tell: () => void) {}
+      observe() {
+        grow.push(this.tell);
+      }
+      disconnect() {}
+      unobserve() {}
+    },
+  );
+  openPlaced({
+    conversation: async () => [entry({ body: "Plan the launch" })],
+  });
+  const view = (await screen.findByText("Plan the launch")).closest(
+    ".overflow-y-auto",
+  )!;
+  Object.defineProperty(view, "scrollHeight", { value: below });
+  fireEvent.scroll(view);
+  const before = scrolled.length;
+
+  act(() => grow.forEach((tell) => tell()));
+
+  expect(scrolled.length > before).toBe(follows);
+});
+
 test("draws what a message quotes on it, and nothing on the answer", async () => {
   openPlaced({
     conversation: async () => [

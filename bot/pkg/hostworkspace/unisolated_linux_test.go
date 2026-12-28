@@ -1,6 +1,7 @@
 package hostworkspace
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"sync/atomic"
@@ -75,7 +76,9 @@ func TestUnisolated_AloneIsGivenThePersonsHomeAndSession(t *testing.T) {
 	cfg := testConfig(t)
 	opening(&cfg)
 	cfg.PersonHome = t.TempDir()
-	cfg.PersonSession = map[string]string{"DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/the-bus"}
+	cfg.PersonSession = func() map[string]string {
+		return map[string]string{"DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/the-bus"}
+	}
 	p := newTestProvider(t, cfg)
 	spec := unisolatedSpec(openBot)
 	spec.Env = map[string]string{"GARAM_BOT_PERSON_HOME": "/elsewhere"}
@@ -88,6 +91,46 @@ func TestUnisolated_AloneIsGivenThePersonsHomeAndSession(t *testing.T) {
 	_, other := run(t, p, "other", "bash", "-c", print)
 	assert.Equal(t, cfg.PersonHome+" unix:path=/run/the-bus", open)
 	assert.Equal(t, "none none", other)
+}
+
+func TestUnisolated_TheSessionIsReadAtEachStartAndANameThePersonHasNotIsUnset(t *testing.T) {
+	requireSandbox(t)
+	cfg := testConfig(t)
+	opening(&cfg)
+	cfg.PersonHome = t.TempDir()
+	session := map[string]string{}
+	cfg.PersonSession = func() map[string]string { return maps.Clone(session) }
+	cfg.Env = map[string]string{"DISPLAY": ":of-the-place"}
+	p := newTestProvider(t, cfg)
+	spec := unisolatedSpec(openBot)
+	spec.Env = map[string]string{"SSH_AUTH_SOCK": "/of/the/spec", "GARAM_BOT_PERSON_HOME": "/elsewhere"}
+	environment := func() map[string]string {
+		return p.sandbox("open", spec, p.layout("open", true), p.release()).environment()
+	}
+
+	before := environment()
+	session["SSH_AUTH_SOCK"] = "/run/the-agent"
+	after := environment()
+
+	assert.NotContains(t, before, "SSH_AUTH_SOCK")
+	assert.NotContains(t, before, "DISPLAY")
+	assert.Equal(t, "/run/the-agent", after["SSH_AUTH_SOCK"])
+	assert.Equal(t, cfg.PersonHome, after["GARAM_BOT_PERSON_HOME"])
+	assert.Equal(t, "/of/the/spec", spec.Env["SSH_AUTH_SOCK"], "the spec itself is as it was")
+}
+
+func TestUnisolated_DeveloperModeIsGivenNeitherThePersonsHomeNorSession(t *testing.T) {
+	requireSandbox(t)
+	cfg := testConfig(t)
+	cfg.Unsandboxed = true
+	cfg.PersonHome = t.TempDir()
+	cfg.PersonSession = func() map[string]string { return map[string]string{"SSH_AUTH_SOCK": "/run/the-agent"} }
+	p := newTestProvider(t, cfg)
+
+	env := p.sandbox("w", v1alpha1.Spec{}, p.layout("w", true), p.release()).environment()
+
+	assert.NotContains(t, env, "GARAM_BOT_PERSON_HOME")
+	assert.NotContains(t, env, "SSH_AUTH_SOCK")
 }
 
 func TestUnisolated_AWorkspaceNotMadeSoStaysInItsSandbox(t *testing.T) {

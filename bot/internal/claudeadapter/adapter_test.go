@@ -1099,7 +1099,11 @@ func TestAdapter_GivesTheHarnessThePersonsHomeAndItsOwnConfigurationFolder(t *te
 			t.Setenv("HOME", own)
 			t.Setenv("CLAUDE_CONFIG_DIR", "")
 			t.Setenv("GARAM_BOT_PERSON_HOME", person)
-			t.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/run/user/1000/bus")
+			session := []string{"DBUS_SESSION_BUS_ADDRESS", "SSH_AUTH_SOCK", "XDG_RUNTIME_DIR", "DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY"}
+			for _, name := range session {
+				t.Setenv(name, "of-"+name)
+			}
+			t.Setenv("GARAM_BOT_GIT_NAME", "dodam")
 			r := newRig(t)
 			if login {
 				r.spec.Model = v1alpha1.Model{UserLogin: true, Name: "a-model"}
@@ -1108,7 +1112,11 @@ func TestAdapter_GivesTheHarnessThePersonsHomeAndItsOwnConfigurationFolder(t *te
 			env := r.seenBy(t)
 
 			assert.Equal(t, person, env["HOME"])
-			assert.Equal(t, "unix:path=/run/user/1000/bus", env["DBUS_SESSION_BUS_ADDRESS"])
+			for _, name := range session {
+				assert.Equal(t, "of-"+name, env[name])
+			}
+			assert.Equal(t, "dodam", env["GIT_AUTHOR_NAME"])
+			assert.Equal(t, "dodam", env["GIT_COMMITTER_NAME"])
 			require.NotEmpty(t, env["CLAUDE_CONFIG_DIR"])
 			assert.False(t, strings.HasPrefix(env["CLAUDE_CONFIG_DIR"], person), env["CLAUDE_CONFIG_DIR"])
 			if login {

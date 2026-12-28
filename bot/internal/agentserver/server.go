@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/harnessproxy"
 )
 
 // Harness is what a Server runs a session's tasks with: one adapter's harness.
@@ -192,8 +193,10 @@ func (a *Server) serveSession(w http.ResponseWriter, r *http.Request, id string)
 		case a.session == nil:
 			started, err := a.harness.Start(spec)
 			if err != nil {
-				a.cfg.Log.Error("a session cannot start", "session", id, "error", err)
-				refuse(w, http.StatusInternalServerError, v1alpha1.CodeInternal, "the session cannot start: "+err.Error())
+				// A harness's error may hold what its program printed.
+				said := harnessproxy.Redact(err.Error())
+				a.cfg.Log.Error("a session cannot start", "session", id, "error", said)
+				refuse(w, http.StatusInternalServerError, v1alpha1.CodeInternal, "the session cannot start: "+said)
 				return
 			}
 			a.session = &session{id: id, spec: spec, harness: started, tasks: map[string]v1alpha1.TaskRequest{}}
@@ -322,8 +325,9 @@ func (a *Server) forget(w http.ResponseWriter, r *http.Request, id, conversation
 		return
 	}
 	if err := s.harness.Forget(r.Context(), conversation); err != nil {
-		a.cfg.Log.Error("a conversation could not be forgotten", "error", err)
-		refuse(w, http.StatusInternalServerError, v1alpha1.CodeInternal, "the conversation could not be forgotten: "+err.Error())
+		said := harnessproxy.Redact(err.Error())
+		a.cfg.Log.Error("a conversation could not be forgotten", "error", said)
+		refuse(w, http.StatusInternalServerError, v1alpha1.CodeInternal, "the conversation could not be forgotten: "+said)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

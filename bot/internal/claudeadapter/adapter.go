@@ -499,7 +499,8 @@ var sessionNames = []string{"DBUS_SESSION_BUS_ADDRESS", "SSH_AUTH_SOCK", "XDG_RU
 // personEnv is what a harness has of the person, where the place names their HOME, and nothing elsewhere.
 // It follows the adapter's own HOME, so it is the one the harness is given. The harness keeps to the
 // configuration folder CLAUDE_CONFIG_DIR names, which is set whether or not the place or the adapter did,
-// so that it reads and writes nothing of the person's own.
+// so that it reads and writes nothing of the person's own. What the harness commits is the Bot's still,
+// whatever the person's git configuration says of that.
 func personEnv() []string {
 	person := os.Getenv(personHomeVariable)
 	if person == "" {
@@ -512,7 +513,7 @@ func personEnv() []string {
 		}
 	}
 
-	return env
+	return append(env, agenthome.PersonGit(os.Getenv(agenthome.GitNameVariable))...)
 }
 
 // hasUserHome reports whether the adapter runs with a home directory a user's login can be in.

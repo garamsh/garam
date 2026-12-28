@@ -134,8 +134,7 @@ func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout, rel
 		s.binds = append(s.binds, "--ro-bind", path, path)
 	}
 	if p.opened(spec) {
-		// Last, so that a spec sets none of these.
-		s.env = append(s.env, p.person())
+		p.givePerson(&s)
 	}
 	p.adapterMount(&s)
 	if p.grouped(spec, release) {

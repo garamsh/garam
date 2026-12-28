@@ -146,6 +146,7 @@ var mayBeRead = map[string]string{
 	"0108_bot_askers.sql": "its trigger refuses no delete, and drops rows of tables that version reads none of",
 	"0109_remote_no_browser.sql": "it drops tables and columns of remote use, which no released version " +
 		"reads or writes: only a build with the garam_remote tag does, and none is released",
+	"0110_pressed_requests.sql": "its trigger refuses no delete, and drops rows of a table that version reads none of",
 }
 
 // unnoticedNot are the statements that do more than add a table, an

@@ -82,14 +82,14 @@ func (r *Repository) Letters(ctx context.Context, bot string) (all []message.Wak
 	return all, rows.Err()
 }
 
-const eventColumns = "id, bot, sender, ref, task, chain, depth, marks, due, watch, about, ended, seen"
+const eventColumns = "id, bot, sender, ref, task, chain, depth, marks, due, watch, about, ended, seen, pressed"
 
 func scanEvent(rows *sql.Rows) (message.WakeEvent, error) {
 	var e message.WakeEvent
 	var due, seen int64
 	err := rows.Scan(&e.ID, &e.Bot, &e.Sender, &e.Ref, &e.Task,
 		&e.Origin.Chain, &e.Origin.Depth, &e.Origin.Marks, &due,
-		&e.Watch, &e.About, &e.Ended, &seen)
+		&e.Watch, &e.About, &e.Ended, &seen, &e.Pressed)
 	if due != 0 {
 		e.Due = time.UnixMilli(due).UTC()
 	}
@@ -447,6 +447,7 @@ func (r *Repository) ForgetWakes(ctx context.Context, bot string) error {
 			"DELETE FROM wake_off WHERE bot = ?",
 			"DELETE FROM bot_askers WHERE ?1 IN (bot, asker)",
 			"DELETE FROM started_requests WHERE ?1 IN (bot, asker)",
+			"DELETE FROM held_requests WHERE ?1 IN (bot, sender)",
 			"DELETE FROM untold_mail WHERE bot = ?",
 			"DELETE FROM wake_limited WHERE bot = ?",
 			"DELETE FROM wake_events WHERE bot = ?",

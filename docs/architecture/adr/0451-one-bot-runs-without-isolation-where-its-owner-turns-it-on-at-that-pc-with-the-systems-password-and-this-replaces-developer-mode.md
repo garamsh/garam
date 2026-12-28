@@ -481,3 +481,8 @@ from the code each touches.
   asked at the send, and under "Ask me each time" the press is all the
   owner is asked. A send from a turn marked as begun outside, and one
   from a bot not on the list, ask as before.
+- 2026-12-28 — decision 12 says a bot without isolation is given nothing
+  of outside content, which read alone was wrong of one case when
+  written: a request the owner presses Start on (decision 15) is read out,
+  that one request and in the turn the press started, and decision 12
+  holds for everything not pressed.

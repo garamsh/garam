@@ -84,7 +84,8 @@ func (s *service) start(ctx context.Context, bot string, events []WakeEvent) err
 	}
 	var starts []Started
 	for _, e := range events {
-		if e.Due.IsZero() {
+		// A pressed request is read in the turn it started and no other.
+		if e.Due.IsZero() && !e.Pressed {
 			starts = append(starts, Started{Ref: e.Ref, Asker: e.Sender})
 		}
 	}
@@ -102,12 +103,14 @@ func (s *service) unsandboxed(ctx context.Context, bot string) (bool, error) {
 	return s.wakesItself(ctx, bot)
 }
 
-// startsByItself says whether the owner lets what asker sends start bot
-// with no press.
-func (s *service) startsByItself(ctx context.Context, bot, asker string) (bool, error) {
-	askers, err := s.repository.Askers(ctx, bot)
+// chosen says whether the owner lets e start its bot: its sender is on
+// the list, and starts by itself where the owner did not press.
+func (s *service) chosen(ctx context.Context, e WakeEvent) (bool, error) {
+	askers, err := s.repository.Askers(ctx, e.Bot)
 	if err != nil {
 		return false, err
 	}
-	return slices.Contains(askers, Asker{Bot: asker, ByItself: true}), nil
+	return slices.ContainsFunc(askers, func(a Asker) bool {
+		return a.Bot == e.Sender && (a.ByItself || e.Pressed)
+	}), nil
 }

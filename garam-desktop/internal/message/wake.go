@@ -120,6 +120,8 @@ type WakeEvent struct {
 	// Note and Made are a wait's (Wait), kept with it and read by no wake.
 	Note string
 	Made time.Time
+	// Pressed is a request the owner starts by a press.
+	Pressed bool
 }
 
 // LimitKind is what holds a bot's wakes back.
@@ -313,7 +315,16 @@ func (s *service) wakeBot(ctx context.Context, bot string, events []WakeEvent) e
 			return err
 		}
 		if !may {
+			if err := s.holdForOwner(ctx, e); err != nil {
+				return err
+			}
 			dropped = append(dropped, e.ID)
+			continue
+		}
+		// The owner's press is their own start, which no limit on what
+		// bots set going holds.
+		if e.Pressed {
+			named = append(named, announced{event: e, message: m})
 			continue
 		}
 		if m.Depth > WakeDepth {
@@ -409,7 +420,8 @@ func (s *service) stillMeets(ctx context.Context, task Task) (bool, error) {
 // hold it back.
 func (s *service) mayWake(ctx context.Context, e WakeEvent) (Message, bool, error) {
 	m, known, err := s.happened(ctx, e)
-	if err != nil || !known || m.Marks.Outside() {
+	// Only the owner's press starts what is marked (ADR-0451 decision 15).
+	if err != nil || !known || m.Marks.Outside() && !e.Pressed {
 		return m, false, err
 	}
 	// A bot with no sandbox is given nothing that began away from this PC
@@ -428,8 +440,11 @@ func (s *service) mayWake(ctx context.Context, e WakeEvent) (Message, bool, erro
 		if e.Sender == e.Bot {
 			return m, false, nil
 		}
-		if off, err := s.repository.WakeOff(ctx, e.Bot); err != nil || off {
-			return m, false, err
+		// The switch is over what wakes with no press.
+		if !e.Pressed {
+			if off, err := s.repository.WakeOff(ctx, e.Bot); err != nil || off {
+				return m, false, err
+			}
 		}
 		ids = []string{e.Sender, e.Bot}
 		// A bot with no sandbox is woken by another only where its owner
@@ -439,12 +454,15 @@ func (s *service) mayWake(ctx context.Context, e WakeEvent) (Message, bool, erro
 		if err != nil {
 			return m, false, err
 		}
-		if open {
-			chosen, err := s.startsByItself(ctx, e.Bot, e.Sender)
+		switch {
+		case open:
+			chosen, err := s.chosen(ctx, e)
 			if err != nil || !chosen {
 				return m, false, err
 			}
 			waking = s.wakesItself
+		case e.Pressed:
+			return m, false, nil
 		}
 	}
 	for _, id := range ids {

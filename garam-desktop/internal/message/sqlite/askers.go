@@ -3,6 +3,8 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"errors"
+	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/lib/errorx"
@@ -47,6 +49,7 @@ func (r *Repository) RemoveAsker(ctx context.Context, bot, asker string) error {
 		for _, change := range []string{
 			"DELETE FROM bot_askers WHERE bot = ? AND asker = ?",
 			"DELETE FROM started_requests WHERE bot = ? AND asker = ?",
+			"DELETE FROM held_requests WHERE bot = ? AND sender = ?",
 		} {
 			if _, err := tx.ExecContext(ctx, change, bot, asker); err != nil {
 				return err
@@ -55,6 +58,63 @@ func (r *Repository) RemoveAsker(ctx context.Context, bot, asker string) error {
 		return nil
 	})
 	return errorx.Wrap(err, "take off a bot's asker")
+}
+
+// HoldRequest implements message.Repository.
+func (r *Repository) HoldRequest(ctx context.Context, bot, ref, sender string) error {
+	_, err := r.db.ExecContext(ctx,
+		"INSERT OR IGNORE INTO held_requests (bot, ref, sender) VALUES (?, ?, ?)", bot, ref, sender)
+	return errorx.Wrap(err, "keep a request for the owner")
+}
+
+// HeldRequests implements message.Repository.
+func (r *Repository) HeldRequests(ctx context.Context, bot string) (held []message.WakeEvent, err error) {
+	rows, err := r.db.QueryContext(ctx, "SELECT ref, sender FROM held_requests WHERE bot = ? ORDER BY rowid", bot)
+	if err != nil {
+		return nil, errorx.Wrap(err, "read the held requests")
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		e := message.WakeEvent{Bot: bot, Pressed: true}
+		if err := rows.Scan(&e.Ref, &e.Sender); err != nil {
+			return nil, errorx.Wrap(err, "read the held requests")
+		}
+		held = append(held, e)
+	}
+	return held, errorx.Wrap(rows.Err(), "read the held requests")
+}
+
+// PressRequest implements message.Repository.
+func (r *Repository) PressRequest(ctx context.Context, bot, ref, digest string, at time.Time) error {
+	err := r.write(ctx, func(tx *sql.Tx) error {
+		for _, change := range []struct {
+			query string
+			args  []any
+		}{
+			{"INSERT INTO pressed_requests (bot, sender, ref, digest, pressed_at) " +
+				"SELECT bot, sender, ref, ?, ? FROM held_requests WHERE bot = ? AND ref = ?", []any{digest, at.UnixMilli(), bot, ref}},
+			{"INSERT INTO wake_events (bot, sender, ref, pressed) " +
+				"SELECT bot, sender, ref, 1 FROM held_requests WHERE bot = ? AND ref = ?", []any{bot, ref}},
+			{"DELETE FROM held_requests WHERE bot = ? AND ref = ?", []any{bot, ref}},
+		} {
+			if _, err := tx.ExecContext(ctx, change.query, change.args...); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return errorx.Wrap(err, "keep the owner's press")
+}
+
+// PressedDigest implements message.Repository.
+func (r *Repository) PressedDigest(ctx context.Context, bot, ref string) (string, error) {
+	var digest string
+	err := r.db.QueryRowContext(ctx,
+		"SELECT digest FROM pressed_requests WHERE bot = ? AND ref = ? ORDER BY id DESC LIMIT 1", bot, ref).Scan(&digest)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return digest, errorx.Wrap(err, "read the owner's press")
 }
 
 // StartRequests implements message.Repository.

@@ -329,6 +329,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
     into it after all that waited was taken, in their order, and not
     before a number that is missing. A word that is refused as garam's
     box is full stays here and is sent again.
+  - **A device takes back what has not begun.** Words that still wait to
+    go into their chat go; a word that has not come is kept by its ID
+    for 8 days and is not done when it does. One that is in its chat, or
+    a card that was answered, is too late to take back.
   - **Which bots leave this PC is decided in one place,**
     `RemoteHub.Shown` in `internal/app/`: those of the owner's own whose
     commands are isolated. Every read and every write goes through what

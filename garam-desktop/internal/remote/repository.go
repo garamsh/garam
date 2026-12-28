@@ -110,6 +110,8 @@ type WordStore interface {
 	// Renew has every kept word to a device end anew.
 	Renew(ctx context.Context, folder string, to format.Hash, until int64) error
 
+	// Word is how far a word of a device is, by its ID.
+	Word(ctx context.Context, folder string, from format.Hash, word format.RandomID) (WordState, error)
 	// Said are the words from other devices in a state, as they came.
 	Said(ctx context.Context, state SaidState) ([]Said, error)
 	SetSaid(ctx context.Context, message string, state SaidState) error
@@ -222,11 +224,25 @@ type Took struct {
 	Receipt *Queued
 	// Said are the owner's words in it.
 	Said *Said
+	// TakeBack is a word of the device's that it took back: one that
+	// waits to begin goes, and one that comes later is not done.
+	TakeBack *format.RandomID
 	// Erased is the number of the word to delete that was carried out.
 	Erased int64
 	// Opened is when a browser's page was opened, and Void ends it.
 	Opened int64
 	Void   bool
+}
+
+// WordState is what is known of a kept word of a device.
+type WordState struct {
+	// Used is one that came and was answered.
+	Used bool
+	// Said is how far the owner's words in it are, empty where it has
+	// none.
+	Said SaidState
+	// TakenBack is one the device took back.
+	TakenBack bool
 }
 
 // SaidState is how far the words from another device are.

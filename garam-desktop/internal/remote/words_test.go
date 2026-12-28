@@ -649,6 +649,53 @@ func TestWrite_WaitsForWhatIsMissing(t *testing.T) {
 	})
 }
 
+// What the device took back before it began is never done (Section 10.5).
+func TestTakeBack_WhatHasNotBegunIsNeverDone(t *testing.T) {
+	with(t, format.KindPhone, func(t *testing.T, g *garam, a *pc, v *viewer) {
+		bot, _ := v.of("Mira")
+		takeBack := func(word format.RandomID) format.ReceiptData {
+			return v.keeps(format.SayChatTakeBack, format.ChatTakeBackData{Sent: word})
+		}
+		write := func(text string) format.Word {
+			return v.word(format.SayChatWrite, format.ChatWriteData{Bot: bot, Text: text, WrittenAt: 1})
+		}
+		give := func(word format.Word) format.ReceiptData {
+			v.hears()
+			v.numbers[format.ClassKept]++
+			v.give(v.seal(format.ClassKept, v.numbers[format.ClassKept], word))
+			return receiptOf(t, v.hears(), word.ID)
+		}
+
+		// One that waits for the daemon goes.
+		a.hub.refuseWrite = errorx.New(errorx.KindUnavailable, "away")
+		waits := write("waits")
+		assert.Equal(t, format.OutcomeReceived, give(waits).Outcome)
+		assert.Equal(t, format.OutcomeTakenBack, takeBack(waits.ID).Outcome)
+		a.hub.refuseWrite = nil
+		a.restart()
+		assert.Empty(t, a.hub.wrote())
+
+		// One that comes after its taking back is not done, nor is an
+		// answer to a card.
+		later := write("late")
+		assert.Equal(t, format.OutcomeTakenBack, takeBack(later.ID).Outcome)
+		press := v.word(format.SayCardAnswer, format.CardAnswerData{Card: "a card"})
+		assert.Equal(t, format.OutcomeTakenBack, takeBack(press.ID).Outcome)
+		a.restart()
+		assert.Equal(t, format.OutcomeTakenBack, give(later).Outcome)
+		assert.Equal(t, format.OutcomeTakenBack, give(press).Outcome)
+		assert.Empty(t, a.hub.wrote())
+
+		// One that is in its chat is too late to take back.
+		begun := write("begun")
+		assert.Equal(t, format.OutcomeReceived, give(begun).Outcome)
+		require.Len(t, a.hub.wrote(), 1)
+		refused := takeBack(begun.ID)
+		assert.Equal(t, format.OutcomeRefused, refused.Outcome)
+		assert.Equal(t, format.ReasonTooLate, refused.Reason)
+	})
+}
+
 // A number whose word ended is no longer waited for, by its head alone.
 func TestEnded_ANumberThatRanOutHoldsNothing(t *testing.T) {
 	with(t, format.KindPhone, func(t *testing.T, g *garam, a *pc, v *viewer) {

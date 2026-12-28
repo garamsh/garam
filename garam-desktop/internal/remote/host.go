@@ -93,6 +93,17 @@ var errLater = errors.New("the word waits")
 // keptWord does what a kept word asks and writes its receipt into h. All
 // of it is stored at once.
 func (s *service) keptWord(ctx context.Context, h *heard, id format.RandomID) error {
+	if h.word.Name == format.SayChatWrite || h.word.Name == format.SayCardAnswer {
+		// What the device took back is not done, though it comes later
+		// (Section 10.5).
+		state, err := s.repository.Word(ctx, h.d.Folder, h.from.ID(), id)
+		if err != nil {
+			return err
+		}
+		if state.TakenBack {
+			return h.receipt(id, format.ReceiptData{Outcome: format.OutcomeTakenBack})
+		}
+	}
 	switch h.word.Name {
 	case format.SayErased:
 		var data format.ErasedData
@@ -125,10 +136,30 @@ func (s *service) keptWord(ctx context.Context, h *heard, id format.RandomID) er
 		}
 		h.took.Receipt.Names = names
 		return nil
-	case format.SayChatTakeBack, format.SayLetter:
+	case format.SayChatTakeBack:
+		return s.takeBackWord(ctx, h, id)
+	case format.SayLetter:
 		return h.receipt(id, format.ReceiptData{Outcome: format.OutcomeRefused, Reason: format.ReasonUnavailable})
 	}
 	return nil
+}
+
+// takeBackWord takes back a word of the device's that has not begun:
+// one that waits to go into its chat, or one that has not come.
+func (s *service) takeBackWord(ctx context.Context, h *heard, id format.RandomID) error {
+	var data format.ChatTakeBackData
+	if err := h.word.Read(&data); err != nil {
+		return h.receipt(id, format.ReceiptData{Outcome: format.OutcomeRefused, Reason: refusedFor(err)})
+	}
+	state, err := s.repository.Word(ctx, h.d.Folder, h.from.ID(), data.Sent)
+	if err != nil {
+		return err
+	}
+	if state.Used && state.Said != SaidWaiting && state.Said != SaidUndelivered && !state.TakenBack {
+		return h.receipt(id, format.ReceiptData{Outcome: format.OutcomeRefused, Reason: format.ReasonTooLate})
+	}
+	h.took.TakeBack = &data.Sent
+	return h.receipt(id, format.ReceiptData{Outcome: format.OutcomeTakenBack})
 }
 
 // write takes the owner's words to a bot. They are in the receipt's

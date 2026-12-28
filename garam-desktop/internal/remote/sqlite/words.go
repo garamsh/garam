@@ -136,6 +136,11 @@ func (r *Repository) Take(ctx context.Context, folder string, t remote.Took) err
 				return err
 			}
 		}
+		if t.TakeBack != nil {
+			if err := takeBack(ctx, tx, folder, t.From, *t.TakeBack, t.Now); err != nil {
+				return err
+			}
+		}
 		if t.Said == nil {
 			return nil
 		}
@@ -143,6 +148,31 @@ func (r *Repository) Take(ctx context.Context, folder string, t remote.Took) err
 			t.Said.Message, device, t.Said.Name, t.Said.Number, t.Said.Word[:], t.Said.Bot, t.Said.Text, t.Said.RepliesTo, remote.SaidWaiting)
 		return err
 	})
+}
+
+// takenFor is how long a taken back word is kept: past it no word that
+// could be it is still in force.
+const takenFor = 8 * 24 * time.Hour
+
+func takeBack(ctx context.Context, tx *sql.Tx, folder string, id format.Hash, word format.RandomID, now int64) error {
+	if _, err := tx.ExecContext(ctx, "DELETE FROM remote_taken_back WHERE at < ?", now-takenFor.Milliseconds()); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "INSERT INTO remote_taken_back (folder, device, word, at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
+		folder, id[:], word[:], now); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, "DELETE FROM remote_said WHERE device = ? AND word = ? AND state = 'waiting'", id[:], word[:])
+	return err
+}
+
+// Word implements remote.Repository.
+func (r *Repository) Word(ctx context.Context, folder string, from format.Hash, word format.RandomID) (state remote.WordState, err error) {
+	err = r.db.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM remote_used WHERE folder = ?1 AND device = ?2 AND word = ?3), "+
+		"coalesce((SELECT state FROM remote_said WHERE device = ?2 AND word = ?3), ''), "+
+		"EXISTS (SELECT 1 FROM remote_taken_back WHERE folder = ?1 AND device = ?2 AND word = ?3)",
+		folder, from[:], word[:]).Scan(&state.Used, &state.Said, &state.TakenBack)
+	return state, errorx.Wrap(err, "read how far a word is")
 }
 
 // erased drops what a device deleted by the word number, and no more.

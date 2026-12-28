@@ -940,3 +940,23 @@ test("a registered bot is drawn with the look garam answers", async () => {
   await waitFor(() => expect(parts(launch)).toContain("body-lime"));
   expect(parts(launch)).toContain("head-hardhat");
 });
+
+test("every card keeps the room of each part, so a row's parts start level", async () => {
+  show(
+    acme(
+      [team("dev"), team("ops")],
+      { dev: ["u/ann"], ops: [] },
+      { abouts: async () => ({ dev: "Builds the product" }) },
+    ),
+  );
+  await screen.findByText("No members yet");
+
+  const list = screen.getByRole("list", { name: "Teams" });
+  const parts = [...list.children].map((card) =>
+    [...card.children].map((part) => part.className),
+  );
+
+  expect(parts).toHaveLength(2);
+  expect(parts[0]).toHaveLength(3);
+  expect(parts[1]).toEqual(parts[0]);
+});

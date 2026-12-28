@@ -1171,7 +1171,19 @@ that started it wrote, and a task also only where no other bot handed
 it on since its owner did. Taking a bot off, or setting it back to ask
 each time, drops what it had started. A request marked as begun outside,
 or away from this PC, starts nothing and wakes nobody there. No screen
-chooses the bots yet, and no press starts a request. No webhook is made for such a bot, and one there
+chooses the bots yet. Every letter from a bot on the list that the bot reads as
+waiting for its owner is kept for the owner, whose press starts it: one
+that wakes nobody, a marked one, a result and one beyond the depth that
+wakes. The press starts a turn of its own, in which the tools read out
+that request alone, to the bot pressed for, while its sender stays on the
+list and its text is the one the owner saw, and the turn bears its marks.
+The text stays in that chat's conversation. A press is one start: a turn
+given to the bot that failed or was stopped is not made again, and the
+request is kept once more, said to be unfinished. Taking the sender off
+the list, isolating the bot again or deleting either bot ends what is kept
+and what is pressed. The press is recorded (`message.Service.HeldRequests`
+and `Start`). No screen shows the press yet, and a task is not pressed
+for. No webhook is made for such a bot, and one there
 is deleted. In developer mode, where the daemon runs every bot so and
 names none, a webhook is refused and kept, and its requests wait until
 the mode is off. A wait of its own wakes it, as a meeting of the owner's

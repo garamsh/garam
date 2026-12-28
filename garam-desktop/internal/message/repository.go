@@ -261,6 +261,23 @@ type Repository interface {
 	// StartedBy answers who started the request ref of bot's and is still
 	// on its list.
 	StartedBy(ctx context.Context, bot, ref string) ([]string, error)
+	// HoldRequest keeps the message ref of sender's for the owner's press
+	// to start bot, and HeldRequests answers those.
+	HoldRequest(ctx context.Context, bot, ref, sender string) error
+	HeldRequests(ctx context.Context, bot string) ([]WakeEvent, error)
+	HeldRequest(ctx context.Context, bot, ref string) (WakeEvent, bool, error)
+	// Pressable answers the bots for which a request is held or pressed,
+	// and ForgetPresses ends both of one.
+	Pressable(ctx context.Context) ([]string, error)
+	ForgetPresses(ctx context.Context, bot string) error
+	// UnannouncedLetters answers the letters no wake has named, but those
+	// the owner pressed.
+	UnannouncedLetters(ctx context.Context) ([]WakeEvent, error)
+	// PressRequest has a held request wake bot, and keeps the press with
+	// the digest of what the owner saw, which PressedDigest answers,
+	// empty where none was pressed.
+	PressRequest(ctx context.Context, bot, ref, digest string, at time.Time) error
+	PressedDigest(ctx context.Context, bot, ref string) (string, error)
 	// ForgetWakes drops what is kept of waking a bot that is gone.
 	ForgetWakes(ctx context.Context, bot string) error
 	// WakeEvents answers what waits to be announced to a bot with no

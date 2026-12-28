@@ -1247,7 +1247,8 @@ path is Linux's:
 | the sign-in's credentials path | `$XDG_CONFIG_HOME/garam/desktop` | `~/Library/Application Support/garam/config` | `%LOCALAPPDATA%\garam\config` |
 | the session's lock | `$XDG_RUNTIME_DIR` | `~/Library/Caches/garam/run` | `%LOCALAPPDATA%\garam\run` |
 
-Only Linux reads an XDG variable. Windows keeps no mode that says who may
+On Windows the secrets lie in the database's folder too, so that
+nothing removes one and leaves the other. Only Linux reads an XDG variable. Windows keeps no mode that says who may
 open a folder, so where Linux and macOS ask that the folder of a socket
 be its owner's alone, Windows asks that the signed-in account own it.
 

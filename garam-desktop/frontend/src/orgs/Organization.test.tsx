@@ -299,6 +299,7 @@ test("lists a person's own settings and opens AI accounts", async () => {
     "Notifications",
     "Look and language",
     "Connectors",
+    "Automations",
     "This computer",
   ]);
   expect(

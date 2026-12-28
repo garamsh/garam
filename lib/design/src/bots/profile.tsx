@@ -121,7 +121,7 @@ export function ProfileTop({
   );
 }
 
-export type BotTab = "doing" | "skills" | "settings";
+export type BotTab = "doing" | "automations" | "skills" | "settings";
 
 // A bot's own page: its head, and under it the tabs. What each tab holds
 // is the app's.
@@ -133,6 +133,7 @@ export function BotPage({
   actions,
   more,
   doing,
+  automations,
   skills,
   settings,
   tab,
@@ -149,6 +150,8 @@ export function BotPage({
   // The bot's menu, on the narrow screen's bar.
   more?: ReactNode;
   doing: ReactNode;
+  // The tab of what starts the bot by itself, where the app has one.
+  automations?: (counted: (count: number) => void) => ReactNode;
   // Drawn while another tab shows too, and says how many it lists.
   skills: (counted: (count: number) => void) => ReactNode;
   settings: ReactNode;
@@ -159,6 +162,11 @@ export function BotPage({
   const { t } = useEnv();
   const [own, setOwn] = useState<BotTab>("doing");
   const [count, setCount] = useState<number>();
+  const [automationCount, setAutomationCount] = useState<number>();
+  const counts = { skills: count, automations: automationCount };
+  const tabs: BotTab[] = automations
+    ? ["doing", "automations", "skills", "settings"]
+    : ["doing", "skills", "settings"];
   const here = tab ?? own;
   const move = (next: string) => (show ?? setOwn)(next as BotTab);
   return (
@@ -212,14 +220,25 @@ export function BotPage({
         </header>
         <Tabs value={here} onValueChange={move} className="gap-6 max-md:gap-4">
           <TabsList variant="line" className={PAGE_TABS}>
-            {(["doing", "skills", "settings"] as const).map((one) => (
+            {tabs.map((one) => (
               <TabsTrigger key={one} value={one} className={PAGE_TAB}>
                 {t(`botProfile.${one}`)}
-                {one === "skills" && count !== undefined && ` ${count}`}
+                {(one === "skills" || one === "automations") &&
+                  counts[one] !== undefined &&
+                  ` ${counts[one]}`}
               </TabsTrigger>
             ))}
           </TabsList>
           <TabsContent value="doing">{doing}</TabsContent>
+          {automations && (
+            <TabsContent
+              value="automations"
+              forceMount
+              hidden={here !== "automations"}
+            >
+              {automations(setAutomationCount)}
+            </TabsContent>
+          )}
           {/* Kept while hidden, so that the tab has its count. */}
           <TabsContent value="skills" forceMount hidden={here !== "skills"}>
             {skills(setCount)}

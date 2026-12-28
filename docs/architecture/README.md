@@ -3374,7 +3374,7 @@ ADRs:
 - [0474](./adr/0474-the-owner-makes-a-one-time-automation-on-a-pull-request-or-a-ci-run-and-what-starts-a-bot-is-read-as-one-list.md)
   — the owner makes an automation that runs once when a pull request or
   a CI run ends; what starts a bot is read as one list; a bot may note
-  its wait; amends 0450; accepted, built in part
+  its wait; amends 0450; accepted, built
 - [0475](./adr/0475-an-organization-turns-cowork-off-and-its-tasks-and-its-bots-memory-stay-served.md)
   — an organization turns Cowork off; the server refuses its routes and
   keeps its tasks and its bots' memory served; a route that says nothing

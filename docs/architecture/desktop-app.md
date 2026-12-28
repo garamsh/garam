@@ -471,8 +471,10 @@ row by name. The screens are named boxes of rows drawn by
 `lib/design/src/settings`, and a row the app has no call for is not
 drawn. What waits on the products' boards is counted on the settings
 row, which then opens the products. This computer holds the updates,
-the daemon, developer mode, the workspace, the stop switch over what
-starts by itself, automations, the bot-to-bot limits and the groups. Join / Create, shown to a person in no
+the daemon, developer mode, the workspace, the bot-to-bot limits and
+the groups. Automations holds what starts bots by themselves and the
+switch that stops all of it, and a bot's own page has the same list for
+that bot. Join / Create, shown to a person in no
 organization, links to garam.sh, which makes accounts and
 organizations, and says so where the account's list could not be read. Profile ends with "Delete
 account", which opens the console's page of sign-ins in the browser: the

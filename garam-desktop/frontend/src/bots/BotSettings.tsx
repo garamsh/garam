@@ -3,7 +3,6 @@ import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 
 import { AccountSetting } from "./AccountSetting";
-import { Automations } from "./Automations";
 import { BotConnectors } from "./BotConnectors";
 import { BotInstructions } from "./BotInstructions";
 import { BotIsolationStatus } from "./BotIsolationStatus";
@@ -11,7 +10,6 @@ import { BotLookSetting } from "./BotLookSetting";
 import { BotMemory } from "./BotMemory";
 import { BotMemoryPages } from "./BotMemoryPages";
 import { BotSwitch } from "./BotSwitch";
-import { BotWaking } from "./BotWaking";
 import { BotScreenSetting } from "./BotScreenSetting";
 import { BotPermissions } from "./BotPermissions";
 import { EngineSetting } from "./EngineSetting";
@@ -89,10 +87,8 @@ export function BotSettings({
       </Section>
       <Section title={t("settings.connectors")}>
         <BotConnectors core={core} bot={name} />
-        <Automations core={core} bot={name} />
       </Section>
       <Section title={t("settings.access")}>
-        <BotWaking key={`waking-${name}`} core={core} bot={name} />
         <BotPermissions core={core} bot={bot} changed={changed} />
       </Section>
       <Section title={t("screen.settings")}>

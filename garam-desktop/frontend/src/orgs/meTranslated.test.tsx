@@ -117,6 +117,7 @@ test("the settings' menu is named in Korean", () => {
     "알림",
     "화면과 언어",
     "커넥터",
+    "자동화",
     "이 컴퓨터",
   ]);
 });

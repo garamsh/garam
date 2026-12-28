@@ -10,6 +10,11 @@ export function subjectParticle(name: string): string {
   return particle(name, "이", "가", "이(가)");
 }
 
+// The topic particle after a name: 은 or 는 by the same rule.
+export function topicParticle(name: string): string {
+  return particle(name, "은", "는", "은(는)");
+}
+
 function particle(
   name: string,
   closed: string,

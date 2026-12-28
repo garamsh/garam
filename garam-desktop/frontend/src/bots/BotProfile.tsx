@@ -18,6 +18,7 @@ import { useDropDraftsTo } from "../chat/drafts";
 import { declaredAI, useAIWords } from "./botAI";
 import { BotScreen } from "./BotScreen";
 import { BotSettings } from "./BotSettings";
+import { Automations } from "./Automations";
 import { BotMenu } from "./BotTable";
 import { BotWords } from "./BotWords";
 import { BotWork } from "./BotWork";
@@ -502,6 +503,14 @@ export function BotProfile({
               {work}
             </div>
           }
+          automations={(counted) => (
+            <Automations
+              core={core}
+              bot={name}
+              openChat={chat && (() => chat())}
+              counted={counted}
+            />
+          )}
           skills={page.skills}
           settings={settings}
         />

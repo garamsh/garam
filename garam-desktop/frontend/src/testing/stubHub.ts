@@ -91,6 +91,11 @@ export const stubHub: HubCore = {
     throw new Error("no hub");
   },
   automationUnusable: async () => "",
+  automationRows: async () => [],
+  cancelBotWait: async () => {},
+  automationTools: async () => [],
+  gitHubRepositories: async () => [],
+  gitHubPullRequests: async () => [],
   canvasImages: async () => [],
   putCanvasImage: async () => {},
   mailOrganizations: async () => [],

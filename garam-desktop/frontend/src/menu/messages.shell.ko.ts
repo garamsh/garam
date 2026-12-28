@@ -207,7 +207,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "이 PC에는 Secret Service 키링이 없습니다. 비밀 값은 키링이 있어야 보관됩니다.",
   "error.secret.keyring_locked": "Secret Service 키링이 잠겨 있습니다.",
   "error.secret.keyring_refused": "Secret Service 키링이 거부했습니다.",
-  "error.secret.unreadable": "저장해 둔 값을 읽을 수 없습니다. 다시 로그인하세요.",
+  "error.secret.unreadable":
+    "저장해 둔 값을 읽을 수 없습니다. 다시 로그인하세요.",
   "error.secret.site":
     "사이트는 호스트 이름이나 주소, 또는 *.와 도메인이며 443이 아니면 :포트를 붙입니다. 최대 64개입니다.",
   "error.connector.no_keyring":

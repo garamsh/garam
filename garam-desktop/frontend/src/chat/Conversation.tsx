@@ -246,6 +246,17 @@ export function Conversation({
       mine?.unsent,
     ]);
   const atEnd = useRef(true);
+  // Parts read apart from the messages are drawn after them, so a view at
+  // the end stays there as the chat or the room for it changes height.
+  const stay = useCallback((column: HTMLDivElement) => {
+    if (typeof ResizeObserver === "undefined") return;
+    const watched = new ResizeObserver(() => {
+      if (atEnd.current) end.current?.scrollIntoView?.({ block: "end" });
+    });
+    watched.observe(column);
+    watched.observe(column.parentElement!);
+    return () => watched.disconnect();
+  }, []);
   useEffect(() => {
     if (step && atEnd.current) end.current?.scrollIntoView?.({ block: "end" });
   }, [step]);
@@ -556,7 +567,7 @@ export function Conversation({
               at.scrollHeight - at.scrollTop - at.clientHeight < AT_END;
           }}
         >
-          <div className={chatColumn}>
+          <div ref={stay} className={chatColumn}>
             {readFailure && (
               <p role="alert" className="text-xs text-danger">
                 {t("conversation.readFailed", { reason: readFailure })}

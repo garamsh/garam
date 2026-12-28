@@ -9,7 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { type Automation, type AutomationRow, Kind } from "../core/hub";
+import { type Automation, type AutomationRow, Every, Kind } from "../core/hub";
 import { LanguageProvider } from "../i18n";
 import { StopSwitchOpener } from "../lib/stopSwitchOpener";
 import { Automations } from "./Automations";
@@ -169,7 +169,11 @@ test.each([
   expect(screen.queryByText(words)).toBeNull();
   await pick(await listed(daily.instruction), "Edit");
 
-  expect(screen.getByText(words)).toBeTruthy();
+  const said = screen.getByText(words);
+  if ("held" in over)
+    expect(
+      said.parentElement!.querySelector(".lucide-triangle-alert"),
+    ).not.toBeNull();
 });
 
 test("one from before keeps allowing every tool until that is unticked", async () => {
@@ -481,6 +485,47 @@ test("is in Korean, and calls a request from outside 외부 요청", async () =>
 
   expect(screen.getByRole("radio", { name: "외부 요청" })).toBeTruthy();
   expect(document.body.textContent).not.toContain("바깥 요청");
+});
+
+test.each([
+  ["en", [1], "Monday 09:00"],
+  ["en", [1, 2, 3, 4, 5], "Weekdays 09:00"],
+  ["en", [0, 6], "Weekends 09:00"],
+  ["en", [0, 1, 2, 3, 4, 5, 6], "Daily 09:00"],
+  ["en", [3, 1], "Mon, Wed 09:00"],
+  ["en", [1, 2, 3, 4, 6], "Mon, Tue, Wed, Thu, Sat 09:00"],
+  ["ko", [1], "월요일 09:00"],
+  ["ko", [1, 2, 3, 4, 5], "평일 09:00"],
+  ["ko", [0, 6], "주말 09:00"],
+  ["ko", [0, 1, 2, 3, 4, 5, 6], "매일 09:00"],
+  ["ko", [1, 3], "월, 수 09:00"],
+] as const)("says in %s the days %j as %s", async (language, days, words) => {
+  localStorage.setItem("garam-desktop:language", language);
+  const one = {
+    ...daily,
+    spec: {
+      ...daily.spec,
+      schedule: {
+        ...daily.spec.schedule!,
+        every: Every.EveryWeek,
+        days: [...days],
+      },
+    },
+  };
+  render(
+    <LanguageProvider
+      core={{
+        language: async () => language,
+        setLanguage: async () => language,
+      }}
+    >
+      <Automations core={hubWith([one])} />
+    </LanguageProvider>,
+  );
+
+  const row = await listed(one.instruction);
+
+  expect(within(row).getByText(words)).toBeTruthy();
 });
 
 test("turns on a failed automation that is off", async () => {

@@ -251,6 +251,8 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "automations.when.minutes": "{count}분마다",
   "automations.when.hours": "{count}시간마다",
   "automations.when.weekly": "{days} {at}",
+  "automations.when.weekdays": "평일 {at}",
+  "automations.when.weekends": "주말 {at}",
   "automations.when.daily": "매일 {at}",
   "automations.whenCi": "{repository} #{number}의 CI가 끝나면",
   "automations.whenPull": "{repository} #{number} PR이 병합되거나 닫히면",

@@ -743,6 +743,12 @@ export interface Woke {
      * Page is that meeting's page.
      */
     "page"?: string;
+
+    /**
+     * Stopped says the bot started on none of it, as the owner's stop
+     * switch is on. No kept line says it.
+     */
+    "stopped"?: boolean;
 }
 
 /**

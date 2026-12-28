@@ -9,6 +9,9 @@ import (
 
 // Repository keeps messages, tasks and grant requests.
 type Repository interface {
+	// TurnChats answers what was chatted to recipient in the turn that
+	// is the task id, in order, and left the hub.
+	TurnChats(ctx context.Context, id, recipient string) ([]Message, error)
 	// Add keeps m with its Uploads, and a pending task of bot for it
 	// unless bot is empty.
 	Add(ctx context.Context, m Message, bot string) error
@@ -78,6 +81,9 @@ type Repository interface {
 	TurnOf(ctx context.Context, id, conversation string, cut bool) error
 	// Began keeps that the conversation of the task id began with it.
 	Began(ctx context.Context, id string) error
+	// Letters answers the unread messages of other bots that wait to
+	// wake bot, in order.
+	Letters(ctx context.Context, bot string) ([]WakeEvent, error)
 	// Held answers the held messages, in order.
 	Held(ctx context.Context) ([]Message, error)
 	// Release sends the held message id, which wakes nobody. It reports
@@ -161,7 +167,8 @@ type Repository interface {
 	// stopped for memory.
 	StoppedForMemory(ctx context.Context, id string) error
 	// Finish ends the task id in state for reason and keeps reply, where there is
-	// one, in one step. It reports false, and keeps nothing, for a task
+	// one, in one step. A reply that has the identifier of a kept message
+	// makes that message the reply. It reports false, and keeps nothing, for a task
 	// that had ended.
 	Finish(ctx context.Context, id string, state TaskState, reason string, reply *Message) (bool, error)
 	// Untaken answers the ended tasks whose result the daemon may hold.

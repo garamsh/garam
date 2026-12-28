@@ -147,6 +147,9 @@ type Message struct {
 	// Untold says the owner is to be told that the message woke nobody.
 	// Set on what Receive keeps alone.
 	Untold bool `json:"-"`
+	// Turn is the message whose task the sender had in hand, empty for
+	// the owner's. Set on what is kept, and not read back.
+	Turn string `json:"-"`
 	// Wake says the message is garam's line that something waits for the
 	// bot: a turn of its chat that no one wrote (ADR-0450 decision 6).
 	Wake bool `json:"-"`

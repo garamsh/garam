@@ -26,8 +26,12 @@ import type { Core, LeftFolder } from "../core/place";
 // trash one by one. Nothing is shown where nothing is left.
 export function LeftFolders({
   core,
+  starts,
 }: {
   core: Pick<Core, "leftFolders" | "leftFolderSize" | "removeLeftFolders">;
+  // How many times the service was started from the screen: read anew
+  // at each.
+  starts?: number;
 }) {
   const t = useT();
   const [left, setLeft] = useState<LeftFolder[]>([]);
@@ -59,7 +63,8 @@ export function LeftFolders({
       ),
     [core],
   );
-  useDaemonRead(read);
+  const readAsStarted = useCallback(() => read(), [read, starts]);
+  useDaemonRead(readAsStarted);
   const remove = (folder: LeftFolder, permanent: boolean) => {
     const { uid } = folder;
     setWorking(uid);

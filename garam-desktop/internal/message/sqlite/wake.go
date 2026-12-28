@@ -63,6 +63,25 @@ func (r *Repository) WakeEvents(ctx context.Context, now time.Time) (all []messa
 	return all, rows.Err()
 }
 
+// Letters implements message.Repository.
+func (r *Repository) Letters(ctx context.Context, bot string) (all []message.WakeEvent, err error) {
+	rows, err := r.db.QueryContext(ctx,
+		"SELECT "+eventColumns+" FROM wake_events WHERE wake = '' AND bot = ? AND task = 0 AND due = 0 "+
+			"AND ref NOT IN (SELECT id FROM messages WHERE read = 1) ORDER BY id", bot)
+	if err != nil {
+		return nil, errorx.Wrap(err, "list the waiting letters")
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		e, err := scanEvent(rows)
+		if err != nil {
+			return nil, errorx.Wrap(err, "list the waiting letters")
+		}
+		all = append(all, e)
+	}
+	return all, rows.Err()
+}
+
 const eventColumns = "id, bot, sender, ref, task, chain, depth, marks, due, watch, about, ended, seen"
 
 func scanEvent(rows *sql.Rows) (message.WakeEvent, error) {

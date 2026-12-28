@@ -103,3 +103,11 @@ test("what an automation sent is one line, not the owner's words", () => {
   ).toBeTruthy();
   expect(screen.queryByText("and report", { exact: false })).toBeNull();
 });
+
+test("a message a stopped bot holds says it starts nothing", () => {
+  korean({ messages: 1, tasks: 0, names: ["Ada"], stopped: true });
+
+  expect(
+    screen.getByText("멈춰 있어 시작하지 않습니다: Ada의 메시지 1개"),
+  ).toBeTruthy();
+});

@@ -274,7 +274,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "prefs.stopSwitch": "저절로 시작하는 일 멈추기",
   "stopSwitch.section": "봇이 저절로 하는 일",
   "stopSwitch.detail":
-    "자동화, 바깥 요청, 회의, 메시지로 봇이 일을 시작하지 않습니다. 직접 시킨 일은 그대로 합니다.",
+    "켜면 봇이 자동화, 바깥 요청, 회의, 메시지로 스스로 일을 시작하지 않습니다. 직접 시킨 일은 그대로 합니다.",
   "stopSwitch.stopping": "저절로 시작해 하고 있던 일을 멈추는 중입니다.",
   "stopSwitch.stopped": "멈춰 있습니다. 직접 시킨 일은 그대로 합니다.",
   "stopSwitch.stopFailed": "멈추지 못했습니다: {reason}",

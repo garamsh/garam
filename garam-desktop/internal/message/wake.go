@@ -44,7 +44,63 @@ type Woke struct {
 	Meeting string `json:"meeting,omitempty"`
 	// Page is that meeting's page.
 	Page string `json:"page,omitempty"`
+	// Stopped says the bot started on none of it, as the owner's stop
+	// switch is on. No kept line says it.
+	Stopped bool `json:"stopped,omitempty"`
 }
+
+// held is the line that says, in the chat with bot, which
+// bots' messages it does not start on while the owner's stop switch is
+// on; none where no message waits that would wake it.
+func (s *service) held(ctx context.Context, bot string) (*Entry, error) {
+	if s.waking == nil {
+		return nil, nil
+	}
+	held, err := s.repository.StopSwitch(ctx)
+	if err != nil || !held.On {
+		return nil, err
+	}
+	letters, err := s.repository.Letters(ctx, bot)
+	if err != nil {
+		return nil, err
+	}
+	var names, senders []string
+	var last time.Time
+	count := 0
+	for _, e := range letters {
+		m, may, err := s.mayWake(ctx, e)
+		if err != nil {
+			return nil, err
+		}
+		if !may || m.Depth > WakeDepth {
+			continue
+		}
+		count++
+		if m.SentAt.After(last) {
+			last = m.SentAt
+		}
+		if slices.Contains(senders, e.Sender) {
+			continue
+		}
+		p, err := s.participants.Resolve(ctx, e.Sender)
+		if err != nil {
+			return nil, err
+		}
+		senders, names = append(senders, e.Sender), append(names, OneLine(p.Name))
+	}
+	if count == 0 {
+		return nil, nil
+	}
+	return &Entry{Message: Message{
+		ID: heldLine + bot, Kind: KindChat, Sender: participant.OwnerID, Recipient: bot,
+		SentAt: last, State: StateSent, Wake: true,
+		Woke: &Woke{Messages: count, Names: names, Stopped: true},
+	}}, nil
+}
+
+// heldLine begins the identifier of held's entry, which no message has:
+// theirs hold no hyphen.
+const heldLine = "held-"
 
 // WakeEvent is something that happened to Bot and may wake it: Sender
 // sent it the message Ref, or wrote to it in the task of the page Ref

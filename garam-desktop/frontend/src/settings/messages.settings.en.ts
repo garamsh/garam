@@ -276,7 +276,7 @@ export const settingsEn = {
   "prefs.stopSwitch": "Stop what starts by itself",
   "stopSwitch.section": "What bots do by themselves",
   "stopSwitch.detail":
-    "Bots start no work from automations, outside requests, meetings or messages. What you ask of them still runs.",
+    "When on, bots start no work by themselves from automations, outside requests, meetings or messages. What you ask of them still runs.",
   "stopSwitch.stopping": "Stopping the work that started by itself.",
   "stopSwitch.stopped": "Stopped. What you ask of bots still runs.",
   "stopSwitch.stopFailed": "Couldn’t stop it: {reason}",

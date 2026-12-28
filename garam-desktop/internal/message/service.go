@@ -5,7 +5,9 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -505,6 +507,7 @@ func (s *service) place(
 		return err
 	}
 	m.Chain, m.Depth = running.Message.Chain, running.Message.Depth+1
+	m.Turn = running.Message.ID
 	m.Marks |= running.Sends()
 	return s.answersWake(ctx, m, running.Message)
 }
@@ -589,7 +592,23 @@ func (s *service) Conversation(ctx context.Context, a, b string) ([]Entry, error
 	for i := range entries {
 		entries[i] = entries[i].marked()
 	}
-	return entries, err
+	if err != nil || a != participant.OwnerID {
+		return entries, err
+	}
+	line, err := s.held(ctx, b)
+	if err != nil {
+		slog.WarnContext(ctx, "what a stopped bot holds was not read", "bot", b, "error", err)
+		return entries, nil
+	}
+	if line != nil {
+		// In time's order, so what was said since stays last.
+		at := slices.IndexFunc(entries, func(e Entry) bool { return e.SentAt.After(line.SentAt) })
+		if at < 0 {
+			at = len(entries)
+		}
+		entries = slices.Insert(entries, at, *line)
+	}
+	return entries, nil
 }
 
 func (s *service) File(ctx context.Context, id string, index int) (Upload, error) {

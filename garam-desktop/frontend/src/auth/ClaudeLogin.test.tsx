@@ -349,3 +349,48 @@ test("says Claude Code is not installed and offers no sign-in that would fail", 
     "https://code.claude.com/docs/en/setup",
   );
 });
+
+test("copies the sign-in page's address for a browser that did not open", async () => {
+  const writeText = vi.fn(async () => {});
+  vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+  const core = coreOf({
+    login: async () =>
+      read({ session: session({ url: URL, takesCode: true }) }),
+  });
+  render(<ClaudeLogin core={core} always />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Copy address" }));
+
+  expect(writeText).toHaveBeenCalledWith(URL);
+  expect(
+    await screen.findByRole("button", { name: "Address copied" }),
+  ).toBeTruthy();
+  vi.unstubAllGlobals();
+});
+
+const EXPIRED = "The sign-in expired: no code came within 10 minutes.";
+
+test("says a sign-in expired where it was seen running", async () => {
+  const answers = [
+    read({ session: session({ state: "starting" }) }),
+    read({ session: session({ state: "expired" }) }),
+  ];
+  const core = coreOf({
+    login: async () => (answers.length > 1 ? answers.shift()! : answers[0]),
+  });
+  render(<ClaudeLogin core={core} always />);
+
+  expect(
+    await screen.findByText(EXPIRED, undefined, { timeout: 4000 }),
+  ).toBeTruthy();
+});
+
+test("a screen opened after a sign-in expired does not say it", async () => {
+  const core = coreOf({
+    login: async () => read({ session: session({ state: "expired" }) }),
+  });
+  render(<ClaudeLogin core={core} always />);
+
+  expect(await screen.findByText("Not signed in.")).toBeTruthy();
+  expect(screen.queryByText(EXPIRED)).toBeNull();
+});

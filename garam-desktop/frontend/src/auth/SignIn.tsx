@@ -5,6 +5,7 @@ import type { SignInPage } from "../core/account";
 import { useT } from "../i18n";
 import { message } from "../lib/message";
 import type { Core } from "../core/place";
+import { CopyAddress } from "./CopyAddress";
 
 type Step =
   | { step: "ask"; failure?: string }
@@ -64,6 +65,7 @@ export function SignIn({
           <Button onClick={() => core.openLink(at.page.url)}>
             {t("signIn.openAgain")}
           </Button>
+          <CopyAddress url={at.page.url} />
           <Button variant="outline" onClick={cancel}>
             {t("signIn.cancel")}
           </Button>

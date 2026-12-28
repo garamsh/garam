@@ -969,3 +969,69 @@ func TestDeliver_HoldsAnAutomationsTaskUntilTheBotStartsOnItsKey(t *testing.T) {
 	h.deliver(t)
 	assert.True(t, h.waiting(t, m.ID))
 }
+
+// The owner reads an answer once where the bot chatted it before it
+// ended its turn with it.
+func TestDeliver_KeepsOnceAnAnswerTheTurnHadChatted(t *testing.T) {
+	for _, tc := range []struct {
+		name, chatted, answer, outcome string
+		want                           []string
+		task                           string
+	}{
+		{"the same", " kiwi\n", "kiwi", v1alpha1.OutcomeDone, []string{" kiwi\n"}, "done"},
+		{"not the same", "kiwi", "kiwi.", v1alpha1.OutcomeDone, []string{"kiwi", "kiwi."}, "done"},
+		{"a turn that failed", "kiwi", "kiwi", v1alpha1.OutcomeFailed, []string{"kiwi"}, "failed"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHub(t)
+			m := h.send(t, "say kiwi")
+			h.deliver(t)
+			h.chats(t, "mira", m.ID, tc.chatted)
+			require.NoError(t, h.api.FinishMessage("mira", m.ID, tc.outcome, tc.answer))
+			h.deliver(t)
+
+			all, err := h.Conversation(t.Context(), participant.OwnerID, "mira")
+			require.NoError(t, err)
+			require.Len(t, all, len(tc.want)+1)
+			assert.Equal(t, tc.task, string(all[0].Task))
+			for i, body := range tc.want {
+				assert.Equal(t, body, all[i+1].Body)
+			}
+			// The steps and the time are drawn on what answers the message.
+			last := all[len(all)-1]
+			assert.Equal(t, m.ID, last.RepliedTo)
+			assert.True(t, last.Result)
+		})
+	}
+}
+
+// The same words of another turn are an answer of their own.
+func TestDeliver_KeepsTheAnswerAnEarlierTurnHadChatted(t *testing.T) {
+	h := newHub(t)
+	first := h.send(t, "one")
+	h.deliver(t)
+	h.chats(t, "mira", first.ID, "kiwi")
+	require.NoError(t, h.api.FinishMessage("mira", first.ID, v1alpha1.OutcomeDone, "noted"))
+	h.deliver(t)
+	second := h.send(t, "two")
+	h.deliver(t)
+	require.NoError(t, h.api.FinishMessage("mira", second.ID, v1alpha1.OutcomeDone, "kiwi"))
+	h.deliver(t)
+
+	assert.Equal(t, [][3]string{
+		{"owner", "one", "done"},
+		{"mira", "kiwi", ""},
+		{"mira", "noted", ""},
+		{"owner", "two", "done"},
+		{"mira", "kiwi", ""},
+	}, h.said(t))
+}
+
+// chats is what bot chats the owner in the turn it has in hand.
+func (h *hub) chats(t *testing.T, bot, task, body string) {
+	t.Helper()
+	_, err := h.Send(t.Context(), message.Draft{
+		Kind: message.KindChat, Sender: bot, Recipient: participant.OwnerID, Body: body, Task: task,
+	})
+	require.NoError(t, err)
+}

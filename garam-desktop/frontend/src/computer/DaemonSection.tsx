@@ -23,6 +23,7 @@ const START_READ_GAP = 1000;
 // itself, and a way to start it where it is down.
 export function DaemonSection({
   core,
+  started,
 }: {
   core: Pick<
     Core,
@@ -32,6 +33,9 @@ export function DaemonSection({
     | "setDeveloperMode"
     | "participants"
   >;
+  // Told as a service started here first answers, for what else on the
+  // screen read it in vain.
+  started?: () => void;
 }) {
   const t = useT();
   const place = useContext(PlaceStateContext);
@@ -73,7 +77,10 @@ export function DaemonSection({
         if (at > 0) await new Promise((r) => setTimeout(r, START_READ_GAP));
         const answer = await core.daemonStatus();
         setStatus(answer);
-        if (answer.state !== ListingState.ListingDown) return;
+        if (answer.state !== ListingState.ListingDown) {
+          started?.();
+          return;
+        }
       }
     } catch (error) {
       setStartFailure(message(error, t));

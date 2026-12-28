@@ -118,6 +118,10 @@ class FakeHost implements HostPort {
   }
 
   @override
+  Stream<List<WorkStep>> watchSteps(String chatId, String workId) =>
+      Stream.value(demoSteps);
+
+  @override
   Stream<Chat> watchChat(String chatId) {
     late final StreamController<Chat> out;
     StreamSubscription<String>? changes;
@@ -198,9 +202,48 @@ const _reply =
     '네, **2분 간격**으로 넣겠습니다.\n\n- 세 번까지 다시 시도합니다.\n'
     '- 그래도 실패하면 알립니다.';
 
+const demoSteps = [
+  WorkStep(
+    id: '$demoMarker step 1',
+    title: '결제 기록 읽기',
+    state: StepStatus.done,
+    command: 'grep "payment failed" logs/pay.log | wc -l',
+    output: '287',
+  ),
+  WorkStep(
+    id: '$demoMarker step 2',
+    title: '결제사 공지 확인',
+    state: StepStatus.done,
+  ),
+  WorkStep(
+    id: '$demoMarker step 3',
+    title: '시험 돌리기',
+    state: StepStatus.failed,
+    command: 'make test',
+    output: '1 failed',
+    outputCut: true,
+    exitCode: 2,
+  ),
+  WorkStep(
+    id: '$demoMarker step 4',
+    title: '다시 시험 돌리기',
+    state: StepStatus.running,
+    nested: true,
+    command: 'make test',
+  ),
+];
+
 /// The talk of the approved drawing of a chat.
 final demoEntries = <ChatEntry>[
   const OwnerWords('$demoMarker 1', '어제 결제 실패가 왜 늘었어?'),
+  WorkLine(
+    '$demoMarker work line',
+    work: '$demoMarker 1',
+    state: WorkState.done,
+    steps: 4,
+    startedAt: _today(14, 27),
+    endedAt: _today(14, 27).add(const Duration(seconds: 80)),
+  ),
   BotReply(
     '$demoMarker 2',
     '결제사가 새벽 2시부터 40분 동안 점검했어요. 그때 들어온 결제 312건 가운데 '

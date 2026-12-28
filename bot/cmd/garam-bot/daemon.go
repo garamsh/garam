@@ -314,6 +314,7 @@ func daemonOptions(cfg daemonConfig) (daemon.Options, error) {
 	if containerSet(cfg) == 3 {
 		opts.WorkspaceProviders[containerProvider] = cfg.workspaceImages
 	}
+	opts.OpenRunsNamedLater = true
 	sandbox, _, err := hostSandboxOf(cfg)
 	if err != nil {
 		return daemon.Options{}, err
@@ -375,7 +376,10 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 		return err
 	}
 	cfg.options = opts
-	cfg = limitBots(ctx, cfg)
+	cfg, err = limitBots(ctx, cfg)
+	if err != nil {
+		return err
+	}
 	if cfg.sandbox.limits != nil {
 		go cfg.sandbox.limits.follow(ctx)
 		room := filepath.Join(cfg.sandbox.runtimeDir, roomSocket)

@@ -337,7 +337,7 @@ func TestOrgSkills_SignedOutAndOfflineAreUnreadAndNeverSaidToBeNone(t *testing.T
 	for name, cut := range map[string]func(t *testing.T, g *orgGaram, c *account.Client){
 		"signed out": func(t *testing.T, _ *orgGaram, c *account.Client) {
 			// The fake ends no session: the device forgets it anyway.
-			_, _ = c.Disconnect(t.Context())
+			_, _ = c.SignOut(t.Context())
 		},
 		"offline": func(_ *testing.T, g *orgGaram, _ *account.Client) { g.srv.Close() },
 	} {

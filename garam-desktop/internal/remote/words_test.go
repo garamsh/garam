@@ -867,6 +867,18 @@ func (v *viewer) opened(from int) []string {
 	return all
 }
 
+// A PC with no bot answers its devices with an empty view, and one that
+// lost its last bot withdraws it.
+func TestShown_APCWithNoBotAnswers(t *testing.T) {
+	with(t, format.KindPhone, func(t *testing.T, _ *garam, a *pc, v *viewer) {
+		a.hub.say("mira", "M", "hello", false)
+		require.Len(t, v.views().Bots, 2)
+		a.hub.bots = nil
+		assert.Empty(t, v.views().Bots)
+		assert.Empty(t, v.views().Chats)
+	})
+}
+
 // Where the daemon does not say how it runs the bots, all of them are
 // unavailable alike, one that never was too.
 func TestShown_AnUnansweredDaemonTellsNothing(t *testing.T) {

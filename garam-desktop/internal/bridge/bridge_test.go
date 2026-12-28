@@ -173,23 +173,72 @@ func TestJoin_WaitsForNoSilentSide(t *testing.T) {
 	require.ErrorIs(t, err, context.DeadlineExceeded)
 }
 
+// take is what c gives, for which no test waits without end.
+func take[T any](t *testing.T, c <-chan T, what string) T {
+	t.Helper()
+	select {
+	case v := <-c:
+		return v
+	case <-time.After(20 * time.Second):
+		require.FailNow(t, "nothing came", what)
+		panic("unreachable")
+	}
+}
+
 func TestBridge_EndsEveryConnectionWithItsStream(t *testing.T) {
 	pc, linux := pipes(t)
-	over := make(chan struct{})
+	begun, over := make(chan struct{}), make(chan struct{})
 	fromPC, _ := join(t, pc, linux, nil, map[string]bridge.Target{bridge.Daemon: func(_ context.Context, c net.Conn) error {
+		close(begun)
 		defer close(over)
 		_, err := io.Copy(io.Discard, c)
 		return err
 	}})
 	c, err := fromPC.Dial(t.Context(), bridge.Daemon)
 	require.NoError(t, err)
+	// The answer to a name comes before its target begins, which it does
+	// not where the stream ends between the two.
+	take(t, begun, "the target's beginning")
 	_ = linux.Close() // the bridge there may be first
-	<-fromPC.Done()
+	take(t, fromPC.Done(), "the end of the stream")
 	_, err = c.Read(make([]byte, 1))
 	require.Error(t, err)
-	<-over
+	take(t, over, "the end of the connection there")
 	_, err = fromPC.Dial(t.Context(), bridge.Daemon)
 	require.Error(t, err)
+}
+
+// endsAsItAnswers is a stream that ends as soon as the answer to a name is
+// on its way: the other side has it, and this one is told of the end.
+type endsAsItAnswers struct{ io.ReadWriteCloser }
+
+func (s endsAsItAnswers) Write(b []byte) (int, error) {
+	n, err := s.ReadWriteCloser.Write(b)
+	if err == nil && string(b) == "+" {
+		err = errors.Join(io.ErrClosedPipe, s.Close())
+	}
+	return n, err
+}
+
+func TestBridge_BeginsNoTargetWhereTheStreamEndsAsItAnswers(t *testing.T) {
+	pc, linux := pipes(t)
+	begun := make(chan struct{}, 1)
+	fromPC, fromLinux := join(t, pc, endsAsItAnswers{linux}, nil, map[string]bridge.Target{bridge.Daemon: func(context.Context, net.Conn) error {
+		begun <- struct{}{}
+		return nil
+	}})
+	// Who dials is told of the end by the dial or, where the answer was
+	// read before it, by the connection.
+	c, err := fromPC.Dial(t.Context(), bridge.Daemon)
+	take(t, fromPC.Done(), "the end of the stream")
+	if err == nil {
+		_, err = c.Read(make([]byte, 1))
+	}
+	require.Error(t, err)
+	closed := make(chan struct{})
+	go func() { _ = fromLinux.Close(); close(closed) }()
+	take(t, closed, "the end of the bridge there")
+	assert.Empty(t, begun)
 }
 
 // One that is not read holds no other up, and takes no more than its

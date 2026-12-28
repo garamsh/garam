@@ -611,12 +611,74 @@ export interface Promotion {
 }
 
 /**
+ * Session is one of the person's sign-ins.
+ */
+export interface Session {
+    "id": string;
+
+    /**
+     * Browser says it is a browser's, and not an app's or a
+     * terminal's.
+     */
+    "browser": boolean;
+
+    /**
+     * Name is what a device said it is, empty where it said nothing.
+     */
+    "name": string;
+    "createdAt": string;
+
+    /**
+     * UsedAt is when an app's session was last renewed, absent for
+     * others.
+     */
+    "usedAt"?: string | null;
+
+    /**
+     * Current says it is this app's.
+     */
+    "current": boolean;
+}
+
+/**
  * SignIn is what the person is shown while they sign in: the page the
  * system browser opened, to open again. The verifier and the state the
  * core checks the answer by never leave it.
  */
 export interface SignIn {
     "url": string;
+}
+
+/**
+ * SignInWay is one way the person signs in (ADR-0462).
+ */
+export interface SignInWay {
+    /**
+     * Kind is google, apple, email or username, or one added since.
+     */
+    "kind": string;
+    "addedAt": string;
+}
+
+/**
+ * SignInWays is how the person signs in.
+ */
+export interface SignInWays {
+    /**
+     * Ways is the oldest first.
+     */
+    "ways": SignInWay[] | null;
+
+    /**
+     * Password says the account signs in with a password garam
+     * verifies.
+     */
+    "password": boolean;
+
+    /**
+     * Providers are the ways this garam can add.
+     */
+    "providers": string[] | null;
 }
 
 /**

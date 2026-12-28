@@ -137,9 +137,12 @@ type Config struct {
 	Chosen func(spec v1alpha1.Spec) v1alpha1.Resources
 	// LimitUnit holds the unit of the runner id to bound, once
 	// StartRunner started it and before it has a sandbox. Where it fails,
-	// the unit runs all the same.
+	// the unit runs all the same, unless LimitsRequired.
 	// It is asked only where Limits is set.
 	LimitUnit func(ctx context.Context, id string, bound Bound) error
+	// LimitsRequired starts no workspace whose unit LimitUnit does not hold
+	// (garam ADR-0477 decision 2).
+	LimitsRequired bool
 	// Progress, where set, is told as New has taken over, started or recorded as stopped one more workspace,
 	// from several goroutines at once.
 	Progress func()
@@ -168,6 +171,8 @@ type Provider struct {
 	// processes while it holds mu, and waits for a process with mu released.
 	mu   sync.Mutex
 	live map[v1alpha1.Name]*process
+	// unheld is the runs with no sandbox whose runners could not be taken over, guarded by mu.
+	unheld []unheldRun
 	// admitLogin is AdmitLogins's, guarded by mu.
 	admitLogin func(harness, account, bot string) error
 	// admitConfined is AdmitConfined's, guarded by mu.

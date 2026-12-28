@@ -13,6 +13,8 @@
             android:authorities="${applicationId}.firebaseinitprovider"
             tools:node="remove"/>
         <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false"/>
+        <!-- Nor does Google Play services draw one in the app's place. -->
+        <meta-data android:name="firebase_messaging_notification_delegation_enabled" android:value="false"/>
         <meta-data android:name="firebase_analytics_collection_deactivated" android:value="true"/>
         <meta-data android:name="firebase_data_collection_default_enabled" android:value="false"/>
         <meta-data android:name="delivery_metrics_exported_to_big_query_enabled" android:value="false"/>

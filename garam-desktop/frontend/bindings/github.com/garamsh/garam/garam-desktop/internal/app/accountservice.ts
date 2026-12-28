@@ -126,7 +126,10 @@ export function SignInWays(): $CancellablePromise<account$0.SignInWays> {
 
 /**
  * SignOut ends the session and deletes it and the device key from the
- * keychain. It fails only where the session is still held.
+ * keychain. It fails only where the session is still held, or where the
+ * keyring cannot be read and so cannot be said to hold nothing. What
+ * else is left to delete does not keep the person signed in: it is done
+ * again at the app's start and before the next sign-in.
  */
 export function SignOut(): $CancellablePromise<$models.SignedOut> {
     return $Call.ByID(1599566469);

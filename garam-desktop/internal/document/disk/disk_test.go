@@ -3,6 +3,7 @@ package disk_test
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -55,15 +56,25 @@ func create(t *testing.T, s *disk.Store, d document.NodeDraft) document.Node {
 	return n
 }
 
+// assertMode holds a file closed to others by its mode. Windows keeps
+// no such mode: what closes the files there is the account's own
+// %LocalAppData%, where the app's folders lie (package folders).
+func assertMode(t *testing.T, want os.FileMode, info os.FileInfo) {
+	t.Helper()
+	if runtime.GOOS != "windows" {
+		assert.Equal(t, want, info.Mode().Perm(), info.Name())
+	}
+}
+
 func TestRoot_IsCoworkBesideTheHubsDatabase(t *testing.T) {
-	assert.Equal(t, "/d/garam/desktop/cowork", disk.Root("/d/garam/desktop/hub.db"))
+	assert.Equal(t, filepath.FromSlash("/d/garam/desktop/cowork"), disk.Root(filepath.FromSlash("/d/garam/desktop/hub.db")))
 }
 
 func TestOpen_KeepsThePrivateFolderAndTheReservedDrawers(t *testing.T) {
 	s, root := open(t)
 	info, err := os.Stat(root)
 	require.NoError(t, err)
-	assert.Equal(t, os.FileMode(0o700), info.Mode().Perm())
+	assertMode(t, 0o700, info)
 
 	top, err := s.Children(t.Context(), "")
 	require.NoError(t, err)
@@ -94,7 +105,7 @@ func TestCreateNode_SealsItsFileUnderItsIDAndProjectsTheNodeBack(t *testing.T) {
 	assert.NoDirExists(t, filepath.Join(root, "Meetings"), "a drawer is no folder")
 	info, err := os.Stat(filepath.Join(root, page.ID+".cw"))
 	require.NoError(t, err)
-	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+	assertMode(t, 0o600, info)
 
 	got, err := s.Node(t.Context(), page.ID)
 	require.NoError(t, err)

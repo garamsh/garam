@@ -64,12 +64,19 @@ export function WaitView({
               type="button"
               variant="outline"
               size="lg"
+              className="px-4"
               onClick={openChat}
             >
               {t("automations.openChat")}
             </Button>
           )}
-          <Button type="button" variant="outline" size="lg" onClick={cancel}>
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            className="px-4"
+            onClick={cancel}
+          >
             {t("automations.cancelWait")}
           </Button>
         </>

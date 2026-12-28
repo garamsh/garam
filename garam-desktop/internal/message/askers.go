@@ -51,6 +51,10 @@ func (s *service) SetAsker(ctx context.Context, bot string, asker Asker) error {
 
 // RemoveAsker implements Service.
 func (s *service) RemoveAsker(ctx context.Context, bot, asker string) error {
+	// Under the lock a request is held under, so that none of the asker's is
+	// held after it is taken off.
+	s.deciding.Lock()
+	defer s.deciding.Unlock()
 	return s.repository.RemoveAsker(ctx, bot, asker)
 }
 

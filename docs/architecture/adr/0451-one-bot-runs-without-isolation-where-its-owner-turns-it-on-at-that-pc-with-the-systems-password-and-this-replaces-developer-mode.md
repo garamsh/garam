@@ -486,3 +486,13 @@ from the code each touches.
   written: a request the owner presses Start on (decision 15) is read out,
   that one request and in the turn the press started, and decision 12
   holds for everything not pressed.
+- 2026-12-28 — decision 13 says a press starts that request, which read
+  beside ADR-0450 decision 3, announcing a failed wake again, was wrong
+  of a pressed one when written: a press is one start. A turn that was
+  given to the bot and failed or was stopped is not made again, and the
+  request waits for another press. One that never reached the bot is
+  tried again. A press is the owner's own start (ADR-0450 decision 23):
+  the stop switch and the limits on what starts by itself do not hold it.
+- 2026-12-28 — decision 15 reads out a pressed request in the turn the
+  press started, which is what the tools read out: the text stays in the
+  conversation of that chat, and a later turn of it bears no mark.

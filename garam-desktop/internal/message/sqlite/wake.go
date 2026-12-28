@@ -10,26 +10,38 @@ import (
 	"github.com/garamsh/garam/lib/errorx"
 )
 
-// noteLetter keeps that the message id may wake its recipient, where it
-// is a letter between bots that has gone.
+// noteLetter keeps that the message id has reached its recipient, where it
+// is a letter between bots that has gone: one that may wake it, or a
+// quiet one.
 func noteLetter(ctx context.Context, tx *sql.Tx, id string) error {
 	_, err := tx.ExecContext(ctx,
-		"INSERT INTO wake_events (bot, sender, ref) SELECT m.recipient, m.sender, m.id FROM messages m "+
-			"WHERE m.id = ? AND m.kind = 'mail' AND m.state = 'sent' AND m.result = 0 AND m.status_only = 0 AND "+betweenBots, id)
+		"INSERT INTO wake_events (bot, sender, ref, quiet) "+
+			"SELECT m.recipient, m.sender, m.id, m.result = 1 OR m.status_only = 1 FROM messages m "+
+			"WHERE m.id = ? AND m.kind = 'mail' AND m.state = 'sent' AND "+betweenBots, id)
 	return err
 }
 
-// SettleWakes implements message.Repository. A wake whose turn ended has
+// unfinished is a pressed event whose turn failed after it reached its
+// bot, or was stopped, which ends a turn as done.
+const unfinished = "pressed = 1 AND EXISTS (SELECT 1 FROM tasks t WHERE t.message = wake_events.wake " +
+	"AND (t.stop = 1 AND t.state IN ('done', 'failed') OR t.state = 'failed' AND wake_events.given = 1))"
+
+// SettleWakes implements message.Repository. A press is spent on the turn
+// that reached its bot: where that one did not end, the request waits for
+// another press. A wake whose turn ended has
 // done its work, and one that failed or is gone is to be made again. A
 // message the bot has read needs no first wake. What the hour's limits
 // no longer count is forgotten.
 func (r *Repository) SettleWakes(ctx context.Context, now time.Time) error {
 	err := r.write(ctx, func(tx *sql.Tx) error {
 		for _, change := range []string{
+			"INSERT OR REPLACE INTO held_requests (bot, ref, sender, failed) " +
+				"SELECT bot, ref, sender, 1 FROM wake_events WHERE " + unfinished,
+			"DELETE FROM wake_events WHERE " + unfinished,
 			"DELETE FROM wake_events WHERE wake IN (SELECT message FROM tasks WHERE state = 'done')",
 			"UPDATE wake_events SET wake = '' WHERE wake <> '' AND " +
 				"wake NOT IN (SELECT message FROM tasks WHERE state IN ('pending', 'given'))",
-			"DELETE FROM wake_events WHERE wake = '' AND announced = 0 AND ref IN (SELECT id FROM messages WHERE read = 1)",
+			"DELETE FROM wake_events WHERE wake = '' AND announced = 0 AND pressed = 0 AND ref IN (SELECT id FROM messages WHERE read = 1)",
 		} {
 			if _, err := tx.ExecContext(ctx, change); err != nil {
 				return err
@@ -66,7 +78,7 @@ func (r *Repository) WakeEvents(ctx context.Context, now time.Time) (all []messa
 // Letters implements message.Repository.
 func (r *Repository) Letters(ctx context.Context, bot string) (all []message.WakeEvent, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT "+eventColumns+" FROM wake_events WHERE wake = '' AND bot = ? AND task = 0 AND due = 0 "+
+		"SELECT "+eventColumns+" FROM wake_events WHERE wake = '' AND bot = ? AND task = 0 AND due = 0 AND quiet = 0 "+
 			"AND ref NOT IN (SELECT id FROM messages WHERE read = 1) ORDER BY id", bot)
 	if err != nil {
 		return nil, errorx.Wrap(err, "list the waiting letters")
@@ -82,14 +94,14 @@ func (r *Repository) Letters(ctx context.Context, bot string) (all []message.Wak
 	return all, rows.Err()
 }
 
-const eventColumns = "id, bot, sender, ref, task, chain, depth, marks, due, watch, about, ended, seen, pressed"
+const eventColumns = "id, bot, sender, ref, task, chain, depth, marks, due, watch, about, ended, seen, pressed, quiet"
 
 func scanEvent(rows *sql.Rows) (message.WakeEvent, error) {
 	var e message.WakeEvent
 	var due, seen int64
 	err := rows.Scan(&e.ID, &e.Bot, &e.Sender, &e.Ref, &e.Task,
 		&e.Origin.Chain, &e.Origin.Depth, &e.Origin.Marks, &due,
-		&e.Watch, &e.About, &e.Ended, &seen, &e.Pressed)
+		&e.Watch, &e.About, &e.Ended, &seen, &e.Pressed, &e.Quiet)
 	if due != 0 {
 		e.Due = time.UnixMilli(due).UTC()
 	}
@@ -97,6 +109,24 @@ func scanEvent(rows *sql.Rows) (message.WakeEvent, error) {
 		e.Seen = time.UnixMilli(seen).UTC()
 	}
 	return e, err
+}
+
+// UnannouncedLetters implements message.Repository.
+func (r *Repository) UnannouncedLetters(ctx context.Context) (all []message.WakeEvent, err error) {
+	rows, err := r.db.QueryContext(ctx,
+		"SELECT "+eventColumns+" FROM wake_events WHERE wake = '' AND task = 0 AND due = 0 AND pressed = 0 ORDER BY id")
+	if err != nil {
+		return nil, errorx.Wrap(err, "list the letters not yet announced")
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		e, err := scanEvent(rows)
+		if err != nil {
+			return nil, errorx.Wrap(err, "list the letters not yet announced")
+		}
+		all = append(all, e)
+	}
+	return all, rows.Err()
 }
 
 // AddWait implements message.Repository.
@@ -448,6 +478,7 @@ func (r *Repository) ForgetWakes(ctx context.Context, bot string) error {
 			"DELETE FROM bot_askers WHERE ?1 IN (bot, asker)",
 			"DELETE FROM started_requests WHERE ?1 IN (bot, asker)",
 			"DELETE FROM held_requests WHERE ?1 IN (bot, sender)",
+			"DELETE FROM wake_events WHERE pressed = 1 AND sender = ?",
 			"DELETE FROM untold_mail WHERE bot = ?",
 			"DELETE FROM wake_limited WHERE bot = ?",
 			"DELETE FROM wake_events WHERE bot = ?",

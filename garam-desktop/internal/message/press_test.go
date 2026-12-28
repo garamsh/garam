@@ -2,12 +2,14 @@ package message_test
 
 import (
 	"testing"
+	"time"
 
 	v1alpha1 "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/permission"
 )
 
 func (h *hub) waitsFor(t *testing.T, bot string) []message.HeldRequest {
@@ -276,4 +278,284 @@ func TestPress_IsNotOfferedOnceTheBotIsIsolatedAgain(t *testing.T) {
 
 	assert.Empty(t, h.waitsFor(t, "noor"))
 	assert.ErrorIs(t, h.Start(t.Context(), "noor", sent.ID, held[0].Digest), message.ErrUnknown)
+}
+
+// wakeCount answers how many turns noor was woken for.
+func (h *hub) wakeCount(t *testing.T) int {
+	t.Helper()
+	return len(h.wakes(t, "noor"))
+}
+
+// A letter the bot has read, as while it ran isolated, starts by a press
+// all the same.
+func TestPress_StartsALetterTheBotHasRead(t *testing.T) {
+	h, start := eachTime(t)
+	sent := h.mail(t, start, "one")
+	h.deliver(t)
+	held := h.waitsFor(t, "noor")
+	require.Len(t, held, 1)
+	require.NoError(t, h.MarkRead(t.Context(), "noor", sent.ID))
+
+	turn := h.press(t, held[0])
+
+	assert.True(t, h.pressedFor(t, "noor", turn, sent.ID))
+}
+
+// A press is one start: a turn that reached the bot and failed or was
+// stopped is not made again, and the request waits for another press.
+func TestPress_ATurnThatDidNotEndWaitsForAnotherPress(t *testing.T) {
+	for name, cut := range map[string]func(t *testing.T, h *hub, turn string){
+		"failed": func(t *testing.T, h *hub, turn string) { h.end(t, "noor", turn, v1alpha1.OutcomeFailed) },
+		"stopped": func(t *testing.T, h *hub, turn string) {
+			h.deliver(t)
+			require.NoError(t, h.StopWork(t.Context(), turn))
+			h.deliver(t)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, start := eachTime(t)
+			sent := h.mail(t, start, "one")
+			h.deliver(t)
+			turn := h.press(t, h.waitsFor(t, "noor")[0])
+
+			cut(t, h, turn)
+			h.later = 2 * time.Hour
+			h.deliver(t)
+			h.deliver(t)
+
+			assert.Equal(t, 1, h.wakeCount(t), "not made again")
+			held := h.waitsFor(t, "noor")
+			require.Len(t, held, 1)
+			assert.True(t, held[0].Unfinished)
+
+			again := h.press(t, held[0])
+
+			assert.NotEqual(t, turn, again)
+			assert.True(t, h.pressedFor(t, "noor", again, sent.ID))
+		})
+	}
+}
+
+// What the daemon was never given is still to be started.
+func TestPress_ATurnNotGivenIsMadeStill(t *testing.T) {
+	h, start := eachTime(t)
+	h.mail(t, start, "one")
+	h.deliver(t)
+	held := h.waitsFor(t, "noor")
+	t.Setenv(v1alpha1.SocketEnv, h.socket+".gone")
+	require.NoError(t, h.Start(t.Context(), "noor", held[0].Ref, held[0].Digest))
+	h.deliver(t)
+	h.deliver(t)
+	require.Equal(t, 1, h.wakeCount(t))
+
+	t.Setenv(v1alpha1.SocketEnv, h.socket)
+	h.deliver(t)
+
+	turn := h.wakes(t, "noor")[0].ID
+	_, given := h.given(turn)
+	assert.True(t, given)
+	assert.Empty(t, h.waitsFor(t, "noor"))
+	assert.True(t, h.pressedFor(t, "noor", turn, held[0].Ref))
+}
+
+// Taking the sender off the list, the bot being isolated again, or the
+// sender being gone ends what is held and what was pressed, and putting it
+// back brings neither.
+func TestPress_WhatIsTakenAwayDoesNotComeBack(t *testing.T) {
+	for name, takeAndPutBack := range map[string]func(t *testing.T, h *hub){
+		"off the list": func(t *testing.T, h *hub) {
+			require.NoError(t, h.RemoveAsker(t.Context(), "noor", "mira"))
+			require.NoError(t, h.SetAsker(t.Context(), "noor", message.Asker{Bot: "mira"}))
+		},
+		"isolated again": func(t *testing.T, h *hub) {
+			h.unsandboxed["noor"] = false
+			h.deliver(t)
+			h.unsandboxed["noor"] = true
+		},
+		"the sender is gone": func(t *testing.T, h *hub) {
+			require.NoError(t, h.ForgetWakes(t.Context(), "mira"))
+			require.NoError(t, h.SetAsker(t.Context(), "noor", message.Asker{Bot: "mira"}))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, start := eachTime(t)
+			// noor is busy with a pressed turn, so what is pressed next
+			// waits for it.
+			h.mail(t, start, "first")
+			h.deliver(t)
+			busy := h.press(t, h.waitsFor(t, "noor")[0])
+			h.mail(t, start, "pressed")
+			h.mail(t, start, "held")
+			h.deliver(t)
+			held := h.waitsFor(t, "noor")
+			require.Len(t, held, 2)
+			require.NoError(t, h.Start(t.Context(), "noor", held[0].Ref, held[0].Digest))
+
+			takeAndPutBack(t, h)
+			h.end(t, "noor", busy, v1alpha1.OutcomeDone)
+			h.deliver(t)
+
+			assert.Equal(t, 1, h.wakeCount(t), "the press is gone")
+			assert.Empty(t, h.waitsFor(t, "noor"), "and what was held")
+		})
+	}
+}
+
+// Every letter that waits for the owner is theirs to start, also one that
+// wakes nobody, and also while the bot works.
+func TestPress_IsOfferedOfEveryLetterThatWaits(t *testing.T) {
+	t.Run("of a status alone", func(t *testing.T) {
+		h, start := unsandboxedNoor(t)
+		require.NoError(t, h.SetAsker(t.Context(), "noor", message.Asker{Bot: "mira", ByItself: true}))
+		h.grant(t, "mira", permission.ActionMailSend, "noor")
+		_, err := h.Send(t.Context(), message.Draft{
+			Kind: message.KindMail, Sender: "mira", Recipient: "noor", Body: "done", Task: start.ID, StatusOnly: true,
+		})
+		require.NoError(t, err)
+		h.deliver(t)
+		h.deliver(t)
+
+		assert.Zero(t, h.wakeCount(t))
+		require.Len(t, h.waitsFor(t, "noor"), 1)
+		assert.Equal(t, "done", h.waitsFor(t, "noor")[0].Text)
+	})
+	t.Run("while the bot works", func(t *testing.T) {
+		h, start := eachTime(t)
+		h.mail(t, start, "first")
+		h.deliver(t)
+		h.press(t, h.waitsFor(t, "noor")[0])
+
+		h.mail(t, start, "second")
+		h.deliver(t)
+
+		require.Len(t, h.waitsFor(t, "noor"), 1)
+		assert.Equal(t, "second", h.waitsFor(t, "noor")[0].Text)
+	})
+}
+
+// A press has a turn to itself: not with another press, nor with what
+// starts by itself.
+func TestPress_HasATurnToItself(t *testing.T) {
+	h, start := eachTime(t)
+	h.mail(t, start, "first")
+	h.deliver(t)
+	busy := h.press(t, h.waitsFor(t, "noor")[0])
+	one := h.mail(t, start, "one")
+	two := h.mail(t, start, "two")
+	h.deliver(t)
+	for _, r := range h.waitsFor(t, "noor") {
+		require.NoError(t, h.Start(t.Context(), "noor", r.Ref, r.Digest))
+	}
+	require.NoError(t, h.SetAsker(t.Context(), "noor", message.Asker{Bot: "mira", ByItself: true}))
+	own := h.mail(t, start, "by itself")
+
+	h.end(t, "noor", busy, v1alpha1.OutcomeDone)
+	for i, ref := range []string{one.ID, two.ID} {
+		require.Equal(t, i+2, h.wakeCount(t))
+		turn := h.wakes(t, "noor")[i+1].ID
+		assert.True(t, h.pressedFor(t, "noor", turn, ref))
+		assert.Contains(t, h.wakes(t, "noor")[i+1].Body, " 1 new message:")
+		h.end(t, "noor", turn, v1alpha1.OutcomeDone)
+	}
+
+	require.Equal(t, 4, h.wakeCount(t))
+	h.deliver(t)
+	assert.NotEmpty(t, h.askersOf(t, "noor", own.ID))
+}
+
+// The stop switch holds what wakes by itself and not a press, and what
+// arrives while it is on is offered.
+func TestPress_GoesThroughTheStopSwitch(t *testing.T) {
+	h, start := eachTime(t)
+	h.flip(t, true)
+	sent := h.mail(t, start, "one")
+	h.deliver(t)
+	held := h.waitsFor(t, "noor")
+	require.Len(t, held, 1)
+
+	turn := h.press(t, held[0])
+
+	assert.True(t, h.pressedFor(t, "noor", turn, sent.ID))
+	h.deliver(t)
+	_, given := h.given(turn)
+	assert.True(t, given)
+}
+
+// A press does not wait out the pause after a wake that failed.
+func TestPress_DoesNotWaitAfterAFailedWake(t *testing.T) {
+	h, start := unsandboxedNoor(t)
+	require.NoError(t, h.SetAsker(t.Context(), "noor", message.Asker{Bot: "mira", ByItself: true}))
+	h.mail(t, start, "by itself")
+	h.deliver(t)
+	h.end(t, "noor", h.wakes(t, "noor")[0].ID, v1alpha1.OutcomeFailed)
+	require.NoError(t, h.SetAsker(t.Context(), "noor", message.Asker{Bot: "mira"}))
+	sent := h.mail(t, start, "by a press")
+	h.deliver(t)
+	var held message.HeldRequest
+	for _, r := range h.waitsFor(t, "noor") {
+		if r.Ref == sent.ID {
+			held = r
+		}
+	}
+	require.Equal(t, sent.ID, held.Ref)
+
+	turn := h.press(t, held)
+
+	assert.True(t, h.pressedFor(t, "noor", turn, sent.ID))
+}
+
+// A press whose request went between the reading and the writing answers
+// that there is none.
+func TestPress_OfNothingHeldAnswersUnknown(t *testing.T) {
+	h, _ := eachTime(t)
+
+	assert.ErrorIs(t, h.kept.PressRequest(t.Context(), "noor", "gone", "d", h.now()), message.ErrUnknown)
+}
+
+// A letter beyond the depth that wakes by itself is offered too.
+func TestPress_IsOfferedBeyondTheDepthThatWakes(t *testing.T) {
+	h, start := working(t)
+	h.unsandboxed = map[string]bool{}
+	from := start
+	bot, to := "mira", "noor"
+	for sent := range message.WakeDepth + 1 {
+		if sent == message.WakeDepth {
+			// The next letter is noor's, and it now runs without isolation.
+			require.Equal(t, "noor", to)
+			h.unsandboxed["noor"] = true
+			require.NoError(t, h.SetAsker(t.Context(), "noor", message.Asker{Bot: "mira", ByItself: true}))
+		}
+		_, err := h.act(t, from, message.KindMail, to, "again", "")
+		require.NoError(t, err)
+		h.end(t, bot, from.ID, v1alpha1.OutcomeDone)
+		if sent == message.WakeDepth {
+			break
+		}
+		wakes := h.wakes(t, to)
+		require.NotEmpty(t, wakes)
+		from = wakes[len(wakes)-1].Message
+		bot, to = to, bot
+		h.deliver(t)
+	}
+	h.deliver(t)
+
+	require.Len(t, h.waitsFor(t, "noor"), 1)
+}
+
+// The result of a task noor gave, as a bot gave one before, is offered too.
+func TestPress_IsOfferedOfAResult(t *testing.T) {
+	h, start := unsandboxedNoor(t)
+	require.NoError(t, h.SetAsker(t.Context(), "noor", message.Asker{Bot: "mira"}))
+	h.end(t, "mira", start.ID, v1alpha1.OutcomeDone)
+	asked := h.legacy(t, start, "noor", "mira", "look", true)
+	h.deliver(t)
+
+	require.NoError(t, h.api.FinishMessage("mira", asked.ID, v1alpha1.OutcomeDone, "found it"))
+	h.deliver(t)
+	h.deliver(t)
+
+	assert.Zero(t, h.wakeCount(t))
+	held := h.waitsFor(t, "noor")
+	require.Len(t, held, 1)
+	assert.Equal(t, "found it", held[0].Text)
 }

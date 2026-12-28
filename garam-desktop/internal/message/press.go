@@ -20,6 +20,8 @@ type HeldRequest struct {
 	Marked bool `json:"marked"`
 	// Digest names Text, and the press gives it back.
 	Digest string `json:"digest"`
+	// Unfinished says that a press was spent on it and its turn did not end.
+	Unfinished bool `json:"unfinished"`
 }
 
 // ErrRequestChanged is a press for another text than the request's.
@@ -30,18 +32,76 @@ func digest(text string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// holdForOwner keeps e for the owner where their press alone would start its bot.
-// A task's change and a wait are not held.
-func (s *service) holdForOwner(ctx context.Context, e WakeEvent) error {
+// holdForOwner keeps e for the owner where their press alone would start its
+// bot, and says whether it did. A task's change and a wait are not held.
+func (s *service) holdForOwner(ctx context.Context, e WakeEvent) (bool, error) {
 	if e.Task || !e.Due.IsZero() || e.Pressed {
-		return nil
+		return false, nil
 	}
 	e.Pressed = true
 	_, may, err := s.mayWake(ctx, e)
 	if err != nil || !may {
+		return false, err
+	}
+	return true, s.repository.HoldRequest(ctx, e.Bot, e.Ref, e.Sender)
+}
+
+// holdWhatWaits keeps for the owner every letter that only their press
+// would start, before anything wakes: also while its bot is busy, the stop
+// switch is on or its wakes failed, as the bot reads that it waits.
+func (s *service) holdWhatWaits(ctx context.Context) error {
+	letters, err := s.repository.UnannouncedLetters(ctx)
+	if err != nil {
 		return err
 	}
-	return s.repository.HoldRequest(ctx, e.Bot, e.Ref, e.Sender)
+	var dropped []int64
+	for _, e := range letters {
+		m, may, err := s.mayWake(ctx, e)
+		if errors.Is(err, ErrUnreachable) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if may && !e.Quiet && m.Depth <= WakeDepth {
+			continue
+		}
+		held, err := s.holdForOwner(ctx, e)
+		if errors.Is(err, ErrUnreachable) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		// One beyond the depth that may wake stays, so that the owner is
+		// told of the limit.
+		if e.Quiet || held && !may {
+			dropped = append(dropped, e.ID)
+		}
+	}
+	return s.repository.DropWakeEvents(ctx, dropped)
+}
+
+// forgetPresses ends what is held and pressed for a bot that runs without
+// isolation no more, so that none of it comes back if it does again.
+func (s *service) forgetPresses(ctx context.Context) error {
+	bots, err := s.repository.Pressable(ctx)
+	if err != nil {
+		return err
+	}
+	for _, bot := range bots {
+		open, err := s.unsandboxed(ctx, bot)
+		if errors.Is(err, ErrUnreachable) || open && err == nil {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if err := s.repository.ForgetPresses(ctx, bot); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // HeldRequests implements Service.
@@ -57,7 +117,7 @@ func (s *service) HeldRequests(ctx context.Context, bot string) ([]HeldRequest, 
 			return nil, err
 		}
 		if may {
-			out = append(out, HeldRequest{Ref: e.Ref, Sender: e.Sender, Text: m.Body, Marked: m.Marks.Outside(), Digest: digest(m.Body)})
+			out = append(out, HeldRequest{Ref: e.Ref, Sender: e.Sender, Text: m.Body, Marked: m.Marks.Outside(), Digest: digest(m.Body), Unfinished: e.Unfinished})
 		}
 	}
 	return out, nil
@@ -68,20 +128,24 @@ func (s *service) Start(ctx context.Context, bot, ref, seen string) error {
 	s.deciding.Lock()
 	defer s.deciding.Unlock()
 
-	requests, err := s.HeldRequests(ctx, bot)
+	e, held, err := s.repository.HeldRequest(ctx, bot, ref)
 	if err != nil {
 		return err
 	}
-	for _, r := range requests {
-		if r.Ref != ref {
-			continue
-		}
-		if r.Digest != seen {
-			return ErrRequestChanged
-		}
-		return s.repository.PressRequest(ctx, bot, ref, seen, s.now())
+	if !held {
+		return ErrUnknown
 	}
-	return ErrUnknown
+	m, may, err := s.mayWake(ctx, e)
+	if err != nil {
+		return err
+	}
+	if !may {
+		return ErrUnknown
+	}
+	if digest(m.Body) != seen {
+		return ErrRequestChanged
+	}
+	return s.repository.PressRequest(ctx, bot, ref, seen, s.now())
 }
 
 // PressedFor implements Service.

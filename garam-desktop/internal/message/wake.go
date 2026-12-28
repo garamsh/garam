@@ -120,8 +120,11 @@ type WakeEvent struct {
 	// Note and Made are a wait's (Wait), kept with it and read by no wake.
 	Note string
 	Made time.Time
-	// Pressed is a request the owner starts by a press.
-	Pressed bool
+	// Pressed is a request the owner starts by a press, and Unfinished a
+	// held one whose turn did not end.
+	Pressed, Unfinished bool
+	// Quiet is a letter that wakes nobody.
+	Quiet bool
 }
 
 // LimitKind is what holds a bot's wakes back.
@@ -176,8 +179,8 @@ func (s *service) wakesItself(ctx context.Context, bot string) (bool, error) {
 }
 
 // wake announces to each bot with nothing to do what waits for it, in
-// one line that carries none of it (decisions 2 and 3). Nothing is
-// announced while the owner's stop switch is on.
+// one line that carries none of it (decisions 2 and 3). While the owner's
+// stop switch is on, nothing but what they pressed is announced.
 func (s *service) wake(ctx context.Context) error {
 	if s.waking == nil {
 		return nil
@@ -186,10 +189,16 @@ func (s *service) wake(ctx context.Context) error {
 	defer s.deciding.Unlock()
 
 	held, err := s.repository.StopSwitch(ctx)
-	if err != nil || held.On {
+	if err != nil {
 		return err
 	}
 	if err := s.repository.SettleWakes(ctx, s.now()); err != nil {
+		return err
+	}
+	if err := s.forgetPresses(ctx); err != nil {
+		return err
+	}
+	if err := s.holdWhatWaits(ctx); err != nil {
 		return err
 	}
 	events, err := s.repository.WakeEvents(ctx, s.now())
@@ -206,7 +215,7 @@ func (s *service) wake(ctx context.Context) error {
 	}
 	var failed []error
 	for _, bot := range order {
-		err := s.wakeBot(ctx, bot, bots[bot])
+		err := s.wakeBot(ctx, bot, bots[bot], held.On)
 		if err != nil && !errors.Is(err, ErrUnreachable) {
 			failed = append(failed, errorx.Wrap(err, fmt.Sprintf("wake %s", bot)))
 		}
@@ -279,10 +288,30 @@ type announced struct {
 }
 
 // wakeBot wakes bot by those of events that may wake it now. What the
+// owner pressed is their own start: it has a turn to itself, which neither
+// the stop switch, a limit nor the wait after a failure holds. What the
 // hour holds back stays for a later pass, what a chain's depth holds
 // back waits for the owner, and both are told to the owner once
 // (decision 20).
-func (s *service) wakeBot(ctx context.Context, bot string, events []WakeEvent) error {
+func (s *service) wakeBot(ctx context.Context, bot string, events []WakeEvent, stopped bool) error {
+	for _, e := range events {
+		if !e.Pressed {
+			continue
+		}
+		m, may, err := s.mayWake(ctx, e)
+		if err != nil {
+			return err
+		}
+		if may {
+			return s.announce(ctx, bot, []announced{{event: e, message: m}})
+		}
+		if err := s.repository.DropWakeEvents(ctx, []int64{e.ID}); err != nil {
+			return err
+		}
+	}
+	if stopped {
+		return nil
+	}
 	now := s.now()
 	failed, last, err := s.repository.WakeFailures(ctx, bot)
 	if err != nil {
@@ -310,21 +339,15 @@ func (s *service) wakeBot(ctx context.Context, bot string, events []WakeEvent) e
 	var dropped []int64
 	limited := false
 	for _, e := range events {
+		if e.Pressed {
+			continue
+		}
 		m, may, err := s.mayWake(ctx, e)
 		if err != nil {
 			return err
 		}
 		if !may {
-			if err := s.holdForOwner(ctx, e); err != nil {
-				return err
-			}
 			dropped = append(dropped, e.ID)
-			continue
-		}
-		// The owner's press is their own start, which no limit on what
-		// bots set going holds.
-		if e.Pressed {
-			named = append(named, announced{event: e, message: m})
 			continue
 		}
 		if m.Depth > WakeDepth {
@@ -375,6 +398,10 @@ func (s *service) stillWakes(ctx context.Context, task Task) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	// What was pressed for it may have been taken away since.
+	if len(events) == 0 {
+		return false, s.repository.TakeBackWake(ctx, task.Message.ID)
+	}
 	var dropped []int64
 	for _, e := range events {
 		_, may, err := s.mayWake(ctx, e)
@@ -382,6 +409,9 @@ func (s *service) stillWakes(ctx context.Context, task Task) (bool, error) {
 			return false, err
 		}
 		if !may {
+			if _, err := s.holdForOwner(ctx, e); err != nil {
+				return false, err
+			}
 			dropped = append(dropped, e.ID)
 		}
 	}
@@ -537,7 +567,8 @@ func (s *service) announce(ctx context.Context, bot string, named []announced) e
 	messages := len(named) - tasks - len(ended)
 	m := s.message(KindChat, participant.OwnerID, bot, wakeLine(messages, tasks, names, ended), "")
 	m.Chain, m.Depth = deepest.Chain, deepest.Depth
-	m.ByItself, m.Wake, m.Marks = true, true, marks
+	// What the owner pressed has a turn to itself, and is their start.
+	m.ByItself, m.Wake, m.Marks = !named[0].event.Pressed, true, marks
 	m.Woke = &Woke{Messages: messages, Tasks: tasks, Waits: len(ended), Names: names}
 	// The hour's limit counts the senders a wake names, and a wake of
 	// waits alone names the bot.

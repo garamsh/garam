@@ -11,11 +11,18 @@ import (
 
 // ADR-0451 decisions 13 and 16: the list of who may ask and the owner's
 // press are no tool's to reach, in a turn that a press started among
-// them.
+// them. What the tools reach of the messages is named here, so that a
+// method added to them is judged against that rule.
 func TestTools_ReachNeitherTheAskersNorThePress(t *testing.T) {
 	messages := reflect.TypeFor[bottool.Messages]()
-	for _, name := range []string{"SetAsker", "RemoveAsker", "Start", "HeldRequests"} {
-		_, has := messages.MethodByName(name)
-		assert.False(t, has, name)
+	var reached []string
+	for i := range messages.NumMethod() {
+		reached = append(reached, messages.Method(i).Name)
 	}
+	assert.ElementsMatch(t, []string{
+		"AddWait", "Waits", "CancelWait", "Send", "Inbox", "Exchanged", "MarkRead", "UseTool",
+		"OwnersChat", "ReachInTask", "RecordToolUse", "NameWork", "MarkTurn", "TurnMarked",
+		"MarkItems", "ItemsMarked", "Origin", "Happened", "Seen", "Changes", "Woken",
+		"AskersOf", "PressedFor",
+	}, reached)
 }

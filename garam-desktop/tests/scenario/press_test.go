@@ -1,7 +1,10 @@
 package scenario_test
 
 import (
+	"path/filepath"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -9,6 +12,9 @@ import (
 	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
+	"github.com/garamsh/garam/garam-desktop/internal/document"
+	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
+	"github.com/garamsh/garam/garam-desktop/internal/document/page/pagetest"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 )
@@ -19,7 +25,10 @@ func TestPress_TheTurnItStartedIsReadThatRequestAlone(t *testing.T) {
 	for name, marks := range map[string]message.Marks{"its own words": 0, "begun outside": message.MarkOutside} {
 		t.Run(name, func(t *testing.T) {
 			on, seats := false, &developing{}
+			cowork, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
+			require.NoError(t, err)
 			s := beginWith(t, func(p *app.HubParts) {
+				p.Cowork, p.Tasks, p.HeldTasks, p.Comments = cowork, cowork, cowork, cowork
 				seats.SeatPlace, seats.on = p.Daemon, &on
 				p.Seats = seats
 			})
@@ -62,6 +71,16 @@ func TestPress_TheTurnItStartedIsReadThatRequestAlone(t *testing.T) {
 			read := s.call(t, "noor", hubtool.ReadMail, map[string]any{"id": held[0].Ref})
 			assert.False(t, read.IsError)
 			assert.Contains(t, text(t, read), "the plan")
+			// What the pressed turn makes bears the mark of what was pressed.
+			made := s.call(t, "noor", bottool.CreatePage, map[string]any{"name": "of the plan"})
+			require.False(t, made.IsError, text(t, made))
+			pages, err := cowork.Tree(ctx)
+			require.NoError(t, err)
+			at := slices.IndexFunc(pages, func(n document.Node) bool { return n.Name == "of the plan" })
+			require.GreaterOrEqual(t, at, 0)
+			kept, err := s.hub.Messages.ItemsMarked(ctx, []string{pages[at].ID})
+			require.NoError(t, err)
+			assert.Equal(t, marks.Outside(), kept.Outside())
 			s.end(t, "noor", turn.id, "done")
 
 			s.chat(t, "noor", "read your mail again")

@@ -1094,10 +1094,12 @@ func TestOpen_ADeletedBotLeavesNoAskers(t *testing.T) {
 	_, err = db.Exec(`INSERT INTO participants (id, kind, name, role) VALUES ('gone', 'bot', 'Gone', '');
 INSERT INTO bot_askers (bot, asker) VALUES ('gone', 'kit'), ('kit', 'gone'), ('kit', 'mira');
 INSERT INTO started_requests (bot, ref, asker) VALUES ('gone', 'a', 'kit'), ('kit', 'b', 'gone'), ('kit', 'c', 'mira');
+INSERT INTO held_requests (bot, ref, sender) VALUES ('gone', 'a', 'kit'), ('kit', 'b', 'gone'), ('kit', 'c', 'mira');
+INSERT INTO wake_events (bot, sender, ref, pressed) VALUES ('gone', 'kit', 'a', 1), ('kit', 'gone', 'b', 1), ('kit', 'mira', 'c', 1);
 DELETE FROM participants WHERE id = 'gone'`)
 	require.NoError(t, err)
 
-	for _, table := range []string{"bot_askers", "started_requests"} {
+	for _, table := range []string{"bot_askers", "started_requests", "held_requests", "wake_events"} {
 		var left int
 		require.NoError(t, db.QueryRow("SELECT COUNT(*) FROM "+table).Scan(&left))
 		assert.Equal(t, 1, left, table)

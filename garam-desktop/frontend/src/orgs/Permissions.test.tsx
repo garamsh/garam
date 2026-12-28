@@ -130,6 +130,7 @@ describe("the permissions screen come back to", () => {
             signIn: () => {},
             signOut: () => {},
             rename: async () => {},
+            openAccount: async () => {},
           }}
         />
       </HeldFor>
@@ -179,6 +180,7 @@ test("the menu's press on Permissions leads back to the list", async () => {
         signIn: () => {},
         signOut: () => {},
         rename: async () => {},
+        openAccount: async () => {},
       }}
     />,
   );

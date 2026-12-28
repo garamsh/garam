@@ -14,6 +14,9 @@ func SetCallLimit(c *Client, limit time.Duration) { c.limit = limit }
 // SetUploadLimit makes c give up on one file's way up after limit.
 func SetUploadLimit(c *Client, limit time.Duration) { c.uploadLimit = limit }
 
+// SetSignOutLimit makes c give up on garam after limit as it signs out.
+func SetSignOutLimit(c *Client, limit time.Duration) { c.signOutLimit = limit }
+
 // Quiet has r's stream end once it said nothing for limit.
 func Quiet(r Remote, limit time.Duration) Remote {
 	r.idle = limit

@@ -39,7 +39,7 @@ func TestTeams_ReadsEveryPageAndEachTeamsParent(t *testing.T) {
 		}
 		return answer(w, 200, map[string]any{"groups": []any{group("eng", ""), group("server", "eng")}})
 	}
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 
 	teams, err := c.Teams(t.Context(), "acme")
 
@@ -74,7 +74,7 @@ func TestTeamChanges_SendWhatTheRouteReads(t *testing.T) {
 		}
 		return answer(w, 204, nil)
 	}
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 
 	made, err := c.CreateTeam(t.Context(), "acme", "QA", "grn:acme/iam/group/eng")
 	require.NoError(t, err)
@@ -113,7 +113,7 @@ func TestTeamChanges_KeepATeamsOwnReasonAsTheCode(t *testing.T) {
 		}
 		return false
 	}
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 
 	err := c.MoveTeam(t.Context(), "acme", "qa", "")
 	code, _, ok := errorx.CodeOf(err)
@@ -147,7 +147,7 @@ func TestMailTeam_WritesToTheTeamAndKeepsWhyItWasRefused(t *testing.T) {
 			"id": "m1", "team": "qa@acme.garam.sh", "body": "hello", "createdAt": "2026-12-11T10:00:00Z",
 		})
 	}
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 
 	require.NoError(t, c.MailTeam(t.Context(), "acme", "qa", "hello"))
 	status = http.StatusTooManyRequests
@@ -179,7 +179,7 @@ func TestTeamBots_ListsTheOrganizationsAndTheRegisteredOnes(t *testing.T) {
 		}
 		return false
 	}
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 
 	bots, err := c.TeamBots(t.Context(), "acme")
 
@@ -211,7 +211,7 @@ func TestAbouts_AsksForSoManyAtOnceAndAnswersWhatIsSaid(t *testing.T) {
 		}
 		return answer(w, status, map[string]any{"entries": entries})
 	}
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 	ids := make([]string, 51)
 	for i := range ids {
 		ids[i] = "grn:root/iam/user/" + strconv.Itoa(i)
@@ -262,7 +262,7 @@ func declaredOnly(f *fake) {
 func TestTeamBots_ListsTheBotsDeclaredOnAClusterWhereNoneIsRegistered(t *testing.T) {
 	f := newFake()
 	declaredOnly(f)
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 
 	bots, err := c.TeamBots(t.Context(), "acme")
 
@@ -277,7 +277,7 @@ func TestTeamBots_ListsTheBotsDeclaredOnAClusterWhereNoneIsRegistered(t *testing
 func TestPresence_SaysHowABotOnAClusterStandsByWhetherItCanTakeAMessage(t *testing.T) {
 	f := newFake()
 	declaredOnly(f)
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 
 	entries, err := c.Presence(t.Context(), "acme")
 
@@ -301,7 +301,7 @@ func TestReportOnline_TellsTheOrganizationTheCallerIsHere(t *testing.T) {
 		sent = append(sent, strings.TrimSpace(string(body)))
 		return answer(w, 204, nil)
 	}
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 
 	require.NoError(t, c.ReportOnline(t.Context(), "acme"))
 

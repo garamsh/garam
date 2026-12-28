@@ -92,7 +92,7 @@ export function BotList({
         {/* The title and its count stay; one line and the button
             sit in the middle (ADR-0398). */}
         <div className="flex min-h-0 flex-1 flex-col gap-6 px-4 pb-7.5 md:px-10 md:pt-7.5">
-          <ScreenHead title={t("menu.mybots")} count={0} />
+          <ScreenHead title={t("menu.mybots")} count={noBots ? undefined : 0} />
           <BotsEmpty
             line={noBots ?? t("botList.none")}
             action={

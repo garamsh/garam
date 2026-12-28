@@ -84,6 +84,8 @@ test.each([
 
     toMenu("My bots");
     expect(await screen.findByText(why)).toBeTruthy();
+    // No count of bots where there can be none.
+    expect(screen.queryByText("0")).toBeNull();
     clean();
 
     toMenu("Chat");

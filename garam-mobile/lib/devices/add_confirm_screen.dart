@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../design/choice_buttons.dart';
@@ -11,7 +13,7 @@ import 'pc_words.dart';
 
 /// What allowing a new device gives it, before this phone signs for it. It
 /// answers true once allowed, false where that failed, [AddTimedOut] where
-/// the time was over, the [ResultUnknown] where which of the two is not
+/// the time was over, [AddEnded] where garam has ended the approval, the [ResultUnknown] where which of the two is not
 /// read and null where the person turned back.
 class AddConfirmScreen extends StatefulWidget {
   const AddConfirmScreen({super.key, required this.ask});
@@ -25,6 +27,39 @@ class AddConfirmScreen extends StatefulWidget {
 class _AddConfirmScreenState extends State<AddConfirmScreen> {
   /// While it is allowed there is no way back: it may be given already.
   var _busy = false;
+
+  /// garam is looked at for as long as the screen asks.
+  Timer? _tick;
+  var _looking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) => _look());
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _look() async {
+    if (_looking) return;
+    _looking = true;
+    try {
+      await widget.ask.check();
+    } on Exception catch (over) {
+      // What is allowed meanwhile looks for itself. A screen that is not
+      // in front finds the same at the next look.
+      if (mounted && !_busy && (ModalRoute.of(context)?.isCurrent ?? false)) {
+        _tick?.cancel();
+        Navigator.of(context).pop(over);
+      }
+    } finally {
+      _looking = false;
+    }
+  }
 
   Future<void> _allow() async {
     if (_busy) return;
@@ -40,6 +75,8 @@ class _AddConfirmScreenState extends State<AddConfirmScreen> {
       }
     } on AddTimedOut catch (late) {
       allowed = late;
+    } on AddEnded catch (ended) {
+      allowed = ended;
     } on ResultUnknown catch (unknown) {
       allowed = unknown;
     } on Exception catch (error, stack) {

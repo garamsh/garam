@@ -26,12 +26,18 @@ class _AddShowScreenState extends State<AddShowScreen> {
   Timer? _tick;
   Duration? _left;
 
+  /// What came of the approval, kept while another screen is in front.
+  Object? _answer;
+
   @override
   void initState() {
     super.initState();
     unawaited(_wait());
     unawaited(_count());
-    _tick = Timer.periodic(const Duration(seconds: 1), (_) => _count());
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      unawaited(_count());
+      _hand();
+    });
   }
 
   @override
@@ -52,7 +58,15 @@ class _AddShowScreenState extends State<AddShowScreen> {
     } on Exception catch (error) {
       answer = error;
     }
-    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
+    if (!mounted) return;
+    setState(() => _answer = answer);
+    _hand();
+  }
+
+  void _hand() {
+    final answer = _answer;
+    if (answer == null || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
+    _tick?.cancel();
     Navigator.of(context).pop(answer);
   }
 
@@ -71,7 +85,10 @@ class _AddShowScreenState extends State<AddShowScreen> {
             // The card keeps its own room over the line under it.
             bottom: QrMeasures.bottom + LinkMeasures.lineTop,
           ),
-          child: QrCard(code: widget.show.code, label: words.showCode),
+          // A code that no longer holds is not left to be scanned.
+          child: _answer == null && _left != Duration.zero
+              ? QrCard(code: widget.show.code, label: words.showCode)
+              : const SizedBox.square(dimension: QrMeasures.card),
         ),
         if (_left case final left?)
           Text(

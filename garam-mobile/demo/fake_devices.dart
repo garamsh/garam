@@ -124,6 +124,9 @@ class FakeDevices implements DevicesPort, AddScan {
   var remains = const Duration(minutes: 1, seconds: 52);
   var shown = Completer<AddAsk>();
 
+  /// Set, the approval is over, as garam or the clock says.
+  Exception? over;
+
   /// A new phone scans the shown code.
   void scanShown() => shown.complete(_FakeAsk(this));
 
@@ -185,12 +188,18 @@ class _FakeAsk implements AddAsk {
   @override
   bool get seesChats => devices.newSees;
 
+  @override
+  Future<void> check() async {
+    if (devices.over case final over?) throw over;
+  }
+
   /// Null [FakeDevices.allows] stands for an approval that fails.
   @override
   Future<bool> allow() async {
     devices.asked.add('$demoMarker allow');
     final allows = devices.allows;
     if (devices.held case final held?) return held;
+    if (devices.over case final over?) throw over;
     if (allows == null) throw const FormatException('not reached');
     if (!devices.known) throw devices._unknown;
     return allows;

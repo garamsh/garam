@@ -130,7 +130,10 @@ so on each screen.
   new device's code; for a phone it shows one, with the time it has left,
   and the new phone reads it. Either way it says what the device is and
   what it will get, and signs only after the phone's own check; there is
-  no way back while that runs. All of it goes through one port, `DevicesPort`, which
+  no way back while that runs. While it asks, the phone keeps looking
+  at garam, and an approval that is over there closes the question; it
+  looks again before the check and before it gives the entry. A code
+  whose time is over, or that was read, is shown no longer. All of it goes through one port, `DevicesPort`, which
   only a build with remote use has an implementation of (`PhoneDevices`).
 - **The device list is read off the kept list.** Names, kinds and when
   each was added come from its entries, and from garam only which are

@@ -31,7 +31,7 @@ class DeviceList extends StatefulWidget {
   State<DeviceList> createState() => _DeviceListState();
 }
 
-enum _Failed { add, remove }
+enum _Failed { add, ended, remove }
 
 class _DeviceListState extends State<DeviceList> {
   late final Stream<Devices> _devices = widget.port.watch();
@@ -135,12 +135,13 @@ class _DeviceListState extends State<DeviceList> {
       );
       if (!mounted) return false;
       switch (allowed) {
+        // Thrown to be told as one that ended on the way here.
+        case final Exception over when over is! ResultUnknown:
+          throw over;
         case true:
           await _done(ask);
         case false:
           setState(() => _failed = _Failed.add);
-        case final AddTimedOut late:
-          throw late;
         case final ResultUnknown result:
           setState(
             () => _unknown = (result: result, what: _Failed.add, added: ask),
@@ -157,6 +158,8 @@ class _DeviceListState extends State<DeviceList> {
             MaterialPageRoute(builder: (_) => const AddLateScreen()),
           ) ??
           false;
+    } on AddEnded {
+      if (mounted) setState(() => _failed = _Failed.ended);
     } on Exception catch (error, stack) {
       _report(error, stack, _Failed.add);
     } finally {
@@ -232,6 +235,7 @@ class _DeviceListState extends State<DeviceList> {
           if (_failed case final failed?)
             note(switch (failed) {
               _Failed.remove => words.removeFailed,
+              _Failed.ended => words.addEnded,
               _Failed.add when _kind == DeviceKind.browser =>
                 words.addFailedBrowser,
               _Failed.add when _kind == DeviceKind.phone =>

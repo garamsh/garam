@@ -80,6 +80,15 @@ class AddTimedOut implements Exception {
   String toString() => 'AddTimedOut';
 }
 
+/// garam no longer has the approval open: the new device ended it, or
+/// another of the account's devices did.
+class AddEnded implements Exception {
+  const AddEnded();
+
+  @override
+  String toString() => 'AddEnded';
+}
+
 /// An approval this phone began.
 sealed class AddStart {
   /// Ends the approval where nothing was allowed.
@@ -120,6 +129,10 @@ abstract interface class AddAsk {
 
   /// Whether it reads the chats with the bots of the owner's other PCs.
   bool get seesChats;
+
+  /// Looks whether it may still be allowed. It throws [AddEnded] or
+  /// [AddTimedOut] where it no longer may.
+  Future<void> check();
 
   /// Signs the approval, which asks for the person first. It answers
   /// false where the person turned back from that, fails where the

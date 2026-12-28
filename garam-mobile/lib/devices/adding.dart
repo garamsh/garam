@@ -197,10 +197,25 @@ abstract class _Approval {
   /// The open approval as garam has it now.
   Future<Map<String, Object?>> _now() async {
     final open = await _asked(_adding.relay.approval);
-    if (open == null || open['approval'] != _approval) {
-      throw const AddRefused('ended');
+    _mine(open);
+    return open!;
+  }
+
+  void _mine(Map<String, Object?>? open) {
+    if (open == null || open['approval'] != _approval) throw const AddEnded();
+  }
+
+  /// One look at garam. An error that passes says nothing either way.
+  Future<void> _check() async {
+    await _inTime();
+    final Map<String, Object?>? open;
+    try {
+      open = await _adding.relay.approval();
+    } on Exception catch (error) {
+      if (!mayPass(error)) rethrow;
+      return;
     }
-    return open;
+    _mine(open);
   }
 
   /// Signs the entry and gives it to garam. False where the person turned
@@ -210,8 +225,9 @@ abstract class _Approval {
     final followed = await _adding._list();
     if (followed.list.id != _list) throw const AddRefused('list');
     final key = await _adding.keys.approval(_account, _adding.reason);
-    // The person may have turned back while the list was read.
-    await _inTime();
+    // Nobody is asked for where the person turned back while the list was
+    // read, or garam has ended the approval.
+    await _now();
     final Signed entry;
     try {
       entry = await followed.list.signAdd(newcomer, await _adding.now(), key);
@@ -219,6 +235,9 @@ abstract class _Approval {
       if (refused.why == KeyRefusal.cancelled) return false;
       rethrow;
     }
+    // It may have ended while the person was at the prompt. Not looked at
+    // once the entry is sent: the new device ends it on reading that.
+    await _now();
     var sent = false;
     await giveEntry(
       follow: _adding.follow,
@@ -347,6 +366,9 @@ class _Ask implements AddAsk {
 
   @override
   bool get seesChats => _newcomer.device.role.views;
+
+  @override
+  Future<void> check() => _from._check();
 
   @override
   Future<bool> allow() => _from._allow(_newcomer);

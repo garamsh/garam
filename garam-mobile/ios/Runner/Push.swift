@@ -9,7 +9,9 @@ enum Push {
   // APNs may answer neither way, as where the phone is offline.
   private static let patience = 30.0
 
-  private static var waiting: [FlutterResult] = []
+  /// The starts not answered yet, by the number each was given.
+  private static var waiting: [Int: FlutterResult] = [:]
+  private static var starts = 0
 
   static func register(with messenger: FlutterBinaryMessenger) {
     FlutterMethodChannel(name: "sh.garam.mobile/push", binaryMessenger: messenger)
@@ -52,9 +54,14 @@ enum Push {
   private static func start(_ result: @escaping FlutterResult) {
     allowed { may in
       guard may else { return result(nil) }
-      waiting.append(result)
+      starts += 1
+      let number = starts
+      waiting[number] = result
       UIApplication.shared.registerForRemoteNotifications()
-      DispatchQueue.main.asyncAfter(deadline: .now() + patience) { registered(nil) }
+      // Only this one is given up on: a later start has its own patience.
+      DispatchQueue.main.asyncAfter(deadline: .now() + patience) {
+        waiting.removeValue(forKey: number)?(nil)
+      }
     }
   }
 
@@ -73,7 +80,7 @@ enum Push {
   static func registered(_ token: Data?) {
     let hex = token?.map { String(format: "%02x", $0) }.joined()
     let answered = waiting
-    waiting = []
-    for result in answered { result(hex) }
+    waiting = [:]
+    for result in answered.values { result(hex) }
   }
 }

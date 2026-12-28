@@ -1,6 +1,8 @@
 // Package keyring keeps this PC's private keys as one of its owner's
-// devices in the Secret Service keyring over D-Bus. Where no Secret
-// Service answers it refuses; it never falls back to a file.
+// devices in the system's own store (internal/secretservice). Where no
+// Secret Service answers on Linux it refuses; it never falls back to a
+// file. What Windows keeps is a file, its value locked with DPAPI for
+// the account (ADR-0477).
 package keyring
 
 import (
@@ -12,7 +14,7 @@ import (
 	"github.com/garamsh/garam/lib/errorx"
 )
 
-// Keyring is the remote.Keyring over the Secret Service.
+// Keyring is the remote.Keyring over internal/secretservice.
 type Keyring struct{}
 
 var _ remote.Keyring = Keyring{}

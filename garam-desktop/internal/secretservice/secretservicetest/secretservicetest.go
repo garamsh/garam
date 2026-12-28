@@ -198,6 +198,18 @@ func (f *Fake) Values() map[string]string {
 	return out
 }
 
+// Attributes are the attributes of every item held, which is how a
+// reader finds an item again.
+func (f *Fake) Attributes() []map[string]string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := []map[string]string{}
+	for _, i := range f.items {
+		out = append(out, maps.Clone(i.attributes))
+	}
+	return out
+}
+
 var errLocked = dbus.NewError("org.freedesktop.Secret.Error.IsLocked", nil)
 
 func (f *Fake) openSession(string, dbus.Variant) (dbus.Variant, dbus.ObjectPath, *dbus.Error) {

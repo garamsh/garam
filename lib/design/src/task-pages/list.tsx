@@ -227,11 +227,12 @@ export function TaskTable({
             key={task.id}
             role="row"
             aria-busy={busy.has(task.id)}
+            data-share-at={task.id}
             onClick={rowPress(() => open(task.id))}
             onContextMenu={openMore}
             className={cn(
               COLUMNS,
-              "h-11 cursor-pointer border-b text-sm hover:bg-muted/60",
+              "h-11 cursor-pointer border-b text-sm hover:bg-muted/60 data-asked:bg-muted",
               busy.has(task.id) && "opacity-50",
             )}
           >

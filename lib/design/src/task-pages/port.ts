@@ -9,6 +9,7 @@ import type {
   TaskDetail,
   TaskRead,
   TaskSummary,
+  Unshared,
 } from "./model";
 
 export interface TaskPort {
@@ -17,18 +18,27 @@ export interface TaskPort {
   list(): Promise<TaskRead>;
   get(id: string): Promise<TaskDetail>;
   documents(task: TaskDetail): Promise<readonly LinkPreview[]>;
-  // `to` names the new assignee of `assign`.
-  move(task: TaskSummary, move: MoveKind, to?: string): Promise<void>;
+  // `to` names the new assignee of `assign`. Giving a task, here and
+  // in `create` and `give`, answers the pages to ask about sharing.
+  move(
+    task: TaskSummary,
+    move: MoveKind,
+    to?: string,
+  ): Promise<readonly Unshared[]>;
   remove(task: TaskSummary): Promise<void>;
   answer(task: TaskDetail, question: string, answer: Answer): Promise<void>;
   comment(task: TaskDetail, body: string): Promise<void>;
   link(task: TaskDetail, link: string): Promise<void>;
   // Who a task of this organization may be given to.
   people(): Promise<readonly Sender[]>;
-  create(draft: Draft): Promise<void>;
+  create(draft: Draft): Promise<readonly Unshared[]>;
   // The reader's own bots, and handing one a task.
   myBots(): Promise<readonly Sender[]>;
-  give(task: TaskDetail, bot: string): Promise<void>;
+  give(task: TaskDetail, bot: string): Promise<readonly Unshared[]>;
+  // Lets the task's assignee edit one page it links, and no other. The
+  // pages `move`, `create` and `give` answer are those the giver may
+  // share: one they may not is left out, and none is not asked about.
+  share(task: string, link: string): Promise<void>;
   // Says tasks may have changed; returns how to stop.
   subscribe?(changed: () => void): () => void;
 }

@@ -221,3 +221,35 @@ func TestIsolationSwitch_OnSaysWhichLoginItLeft(t *testing.T) {
 
 	assert.Equal(t, IsolationSwitch{Outcome: Switched, LoginLeft: []string{"ada"}}, got)
 }
+
+func TestIsolationSwitch_PreviewSaysWhatHoldsItAndDoesNothing(t *testing.T) {
+	for name, c := range map[string]struct {
+		harness string
+		change  func(*switching)
+		want    SwitchOutcome
+	}{
+		"nothing":                     {"claude-code", func(*switching) {}, SwitchReady},
+		"a login to make":             {"claude-code", func(s *switching) { s.accounts = nil }, SwitchNeedsSignIn},
+		"an engine with no own login": {"opencode", func(*switching) {}, SwitchNoOwnSignIn},
+	} {
+		t.Run(name, func(t *testing.T) {
+			pc, service := aSwitch()
+			pc.facts["ada"] = place.SwitchFacts{Identity: "id-ada", Harness: c.harness}
+			c.change(pc)
+
+			got := service.Preview(t.Context(), "ada")
+
+			assert.Equal(t, c.want, got.Outcome)
+			assert.Empty(t, pc.did)
+		})
+	}
+}
+
+func TestIsolationSwitch_PreviewNamesTheSeatsBotsItStops(t *testing.T) {
+	pc, service := aSwitch()
+
+	got := service.Preview(t.Context(), "ada")
+
+	assert.Equal(t, []string{"Ada\nLovelace"}, got.Stops)
+	assert.Empty(t, pc.did)
+}

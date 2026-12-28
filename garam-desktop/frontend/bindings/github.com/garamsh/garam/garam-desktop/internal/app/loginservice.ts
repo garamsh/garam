@@ -98,3 +98,12 @@ export function StartAccountLogin(harness: string, account: string, method: stri
 export function StartBot(bot: string): $CancellablePromise<$models.LoginAnswer> {
     return $Call.ByID(3703159661, bot);
 }
+
+/**
+ * StartOwn starts a sign-in of the login that is bot's alone, which it
+ * runs on without isolation (ADR-0451 decision 9). The code goes through
+ * AnswerAccountLogin of claude-code.
+ */
+export function StartOwn(bot: string): $CancellablePromise<$models.LoginAnswer> {
+    return $Call.ByID(1758955440, bot);
+}

@@ -25,8 +25,13 @@ const (
 	// SwitchNotAllowed is a bot that may not run without isolation
 	// (ADR-0451 decision 7).
 	SwitchNotAllowed SwitchOutcome = "notAllowed"
-	// SwitchNeedsSignIn is a bot with no login of its own and no key.
+	// SwitchNeedsSignIn is a bot with no login of its own and no key,
+	// and SwitchNoOwnSignIn one whose engine takes no login of a bot's
+	// own, so that only a key would do.
 	SwitchNeedsSignIn SwitchOutcome = "needsSignIn"
+	SwitchNoOwnSignIn SwitchOutcome = "noOwnSignIn"
+	// SwitchReady is a bot nothing but the password holds.
+	SwitchReady SwitchOutcome = "ready"
 	// SwitchBusy is a bot with a task in hand that was not to be stopped.
 	SwitchBusy SwitchOutcome = "busy"
 	// SwitchNoPkexec is a PC without pkexec, so nothing was asked.
@@ -46,7 +51,16 @@ type IsolationSwitch struct {
 	// LoginLeft are the bots isolated again whose own login could not be
 	// removed. Turning them on again removes it.
 	LoginLeft []string `json:"loginLeft,omitempty"`
+	// Stops are the names of the seats' bots that run now, which a
+	// switch off stops. Preview alone says them.
+	Stops []string `json:"stops,omitempty"`
 }
+
+// Why a bot is SwitchNotAllowed, in Detail.
+const (
+	notAllowedRegistered = "registered"
+	notAllowedConfined   = "confined"
+)
 
 // The waits of a switch.
 const (
@@ -108,6 +122,34 @@ func NewIsolationSwitchService(
 		},
 		wait: daemonTakes, look: daemonLooks,
 	}
+}
+
+// Preview says what holds turning bot's isolation off, before anything
+// is done.
+func (s *IsolationSwitchService) Preview(ctx context.Context, bot string) IsolationSwitch {
+	_, busy, refused := s.check(ctx, []string{bot})
+	if refused != nil && refused.Outcome != SwitchNeedsSignIn {
+		return *refused
+	}
+	running, err := s.runningSeats(ctx)
+	if err != nil {
+		return IsolationSwitch{Outcome: SwitchFailed, Bot: bot, Detail: err.Error()}
+	}
+	answer := IsolationSwitch{Outcome: SwitchReady, Bot: bot}
+	switch {
+	case refused != nil:
+		answer = *refused
+	case len(busy) > 0:
+		answer.Outcome = SwitchBusy
+	}
+	for _, one := range running {
+		name, err := s.name(ctx, one)
+		if err != nil {
+			return IsolationSwitch{Outcome: SwitchFailed, Bot: bot, Detail: err.Error()}
+		}
+		answer.Stops = append(answer.Stops, name)
+	}
+	return answer
 }
 
 // Off turns the isolation of bots off behind one password. A bot with a
@@ -249,13 +291,19 @@ func (s *IsolationSwitchService) check(ctx context.Context, bots []string) (args
 		if err != nil {
 			return nil, nil, &IsolationSwitch{Outcome: SwitchFailed, Bot: bot, Detail: err.Error()}
 		}
-		if (registered && state != registeredbot.StateEnded) || facts.Confined {
-			return nil, nil, &IsolationSwitch{Outcome: SwitchNotAllowed, Bot: bot}
+		if registered && state != registeredbot.StateEnded {
+			return nil, nil, &IsolationSwitch{Outcome: SwitchNotAllowed, Bot: bot, Detail: notAllowedRegistered}
+		}
+		if facts.Confined {
+			return nil, nil, &IsolationSwitch{Outcome: SwitchNotAllowed, Bot: bot, Detail: notAllowedConfined}
 		}
 		if !facts.APIKey {
 			signedIn, err := s.signedIn(ctx, facts)
 			if err != nil {
 				return nil, nil, &IsolationSwitch{Outcome: SwitchFailed, Bot: bot, Detail: err.Error()}
+			}
+			if !signedIn && facts.Harness != place.ClaudeCode {
+				return nil, nil, &IsolationSwitch{Outcome: SwitchNoOwnSignIn, Bot: bot}
 			}
 			if !signedIn {
 				return nil, nil, &IsolationSwitch{Outcome: SwitchNeedsSignIn, Bot: bot}

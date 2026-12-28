@@ -5,6 +5,7 @@ import {
   ListingState,
   MemoryState,
   StartOutcome,
+  SwitchOutcome,
   DeleteStep,
 } from "../core/place";
 import { stubAccount } from "./stubAccount";
@@ -57,6 +58,9 @@ export const stubCore = (over: Partial<Core> = {}): Core => ({
   }),
   admit: async () => ({ outcome: AdmitOutcome.Admitted, detail: "" }),
   setBotsMemory: async () => {},
+  previewIsolationOff: async () => ({ outcome: SwitchOutcome.SwitchReady }),
+  turnIsolationOff: async () => ({ outcome: SwitchOutcome.Switched }),
+  turnIsolationOn: async () => ({ outcome: SwitchOutcome.Switched }),
   setDeveloperMode: async () => ({
     outcome: DeveloperOutcome.DeveloperChanged,
     detail: "",

@@ -288,6 +288,8 @@ func main() {
 				return wails.Env.OpenFileManager(folder, false)
 			}, hub.Registered, app.WithChats(chats), app.WithPauses(hub.Errands), app.WithSpent(hub.Secrets.Spent), app.WithSecrets(hub.Secrets))),
 			app.Bound(app.NewBotStatusService(local, hub.Participants, hub.Board, hub.Material)),
+			app.Bound(app.NewIsolationSwitchService(app.ExecRunner{}, local, hub.Registered,
+				hub.Participants, hub.Automations.Purge)),
 			app.Bound(app.NewMaterialService(hub.Material)),
 			app.Bound(app.NewLoginService(local)),
 			app.Bound(app.NewEngineAccountService(local, func(folder string) error {

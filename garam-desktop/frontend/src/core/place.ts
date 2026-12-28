@@ -2,10 +2,12 @@ import { Browser, Clipboard, Events } from "@wailsio/runtime";
 
 import type * as daemon from "../../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import {
+  SwitchOutcome,
   CloudService,
   DaemonService,
   EngineService,
   EngineAccountService,
+  IsolationSwitchService,
   LoginService,
   MemoryService,
   ParticipantService,
@@ -32,6 +34,7 @@ import type { AccountSwitching, Clouds } from "../auth/accounts";
 import { countWrites, NOT_WRITES } from "./countWrites";
 
 export {
+  SwitchOutcome,
   AdmitOutcome,
   DeveloperOutcome,
   ListingState,
@@ -161,6 +164,15 @@ const calls = {
   // mode or no longer, and restarts it.
   setDeveloperMode: async (on: boolean) =>
     await DaemonService.SetDeveloperMode(on),
+  // What holds turning bot's isolation off, with nothing done.
+  previewIsolationOff: async (bot: string) =>
+    await IsolationSwitchService.Preview(bot),
+  // Turns it off behind the system's password window; stop is the
+  // owner's word that a task in hand may be stopped.
+  turnIsolationOff: async (bot: string, stop: boolean) =>
+    await IsolationSwitchService.Off([bot], stop),
+  turnIsolationOn: async (bot: string) =>
+    await IsolationSwitchService.On([bot]),
   // Sets the limit of all bots' memory together, in bytes; 0 is the
   // PC's own number again.
   setBotsMemory: async (limit: number) =>
@@ -355,6 +367,9 @@ const calls = {
   // cluster sandbox), over the harness's one session.
   cancelBotLogin: async (bot: string) => await LoginService.CancelBot(bot),
   startBotLogin: async (bot: string) => await LoginService.StartBot(bot),
+  // Signs in the login that is bot's alone, which it runs on without
+  // isolation; the code goes through answerAccountLogin.
+  startOwnLogin: async (bot: string) => await LoginService.StartOwn(bot),
   // The sign-ins of an engine's accounts: a further account ("new") or
   // an account signed in again (its id), over the harness's one session.
   accountLogin: async (harness: string) =>

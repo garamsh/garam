@@ -2,7 +2,9 @@ package disk
 
 import (
 	"encoding/json"
+	"errors"
 	"maps"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -37,4 +39,18 @@ func (s *Store) Unset(t *testing.T, id string, property cowork.PropertyID) {
 	delete(values, property)
 	p.Properties = values
 	require.NoError(t, s.seal(p))
+}
+
+// AsEarlierVersion leaves the store listing no page it writes, as one of
+// an earlier version does.
+func (s *Store) AsEarlierVersion() { s.personal = nil }
+
+// StopList refuses every write of the list of the pages moved.
+func (s *Store) StopList() {
+	s.vault.Fault = func(_, file string) error {
+		if strings.HasPrefix(file, "tasks-moved.") {
+			return errors.New("stopped")
+		}
+		return nil
+	}
 }

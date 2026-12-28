@@ -28,37 +28,40 @@ func (s *Store) TaskSources(_ context.Context) ([]personaltask.Page, error) {
 	return s.taskSources()
 }
 
-// MoveTasks makes a task in tasks of each page of the personal Cowork
-// that is one, writing no page (ADR-0475 decision 20). From then on
-// this store lists a page there before it changes it, or gives it an
+// MoveTasks makes a personal task of each page of the personal Cowork
+// that is one, writing no page (ADR-0475 decision 20). From the first
+// move on, this store lists a page before it changes it or gives it an
 // assignee, so a later move reads as written only what an earlier
 // version wrote. It can be run again, as after the keychain opens.
-func (s *Store) MoveTasks(ctx context.Context, tasks *personaltask.Store) (personaltask.Copied, error) {
+func (s *Store) MoveTasks(ctx context.Context) (personaltask.Copied, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.vault.Locked(); err != nil {
 		return personaltask.Copied{}, err
 	}
-	s.listing = tasks
 	sources, unread := s.taskSources()
-	done, err := tasks.Copy(ctx, sources)
+	done, err := s.personal.Copy(ctx, sources)
 	return done, errors.Join(unread, err)
 }
 
 // listTask lists p on the move's list before it is written over had.
 func (s *Store) listTask(had page.Page, p page.Page) error {
-	if s.listing == nil {
+	if s.personal == nil {
 		return nil
 	}
 	now, ok, err := s.taskSource(p)
 	if !ok || err != nil {
 		return err
 	}
+	// A page that never was a task waits for no list.
+	if len(had.Tasks) == 0 && len(p.Tasks) == 0 && taskOf(had).Assignee == "" && now.Task.Assignee == "" {
+		return nil
+	}
 	// A write waits for another program no longer than this.
 	ctx, cancel := context.WithTimeout(context.Background(), listWait)
 	defer cancel()
 	made := taskOf(had).Assignee == "" && now.Task.Assignee != ""
-	return errorx.Wrap(s.listing.Listed(ctx, now, made), "list a page before it is written")
+	return errorx.Wrap(s.personal.Listed(ctx, now, made), "list a page before it is written")
 }
 
 // taskSources are the pages that are or were a task, by ID. It writes

@@ -54,6 +54,8 @@ type Copied struct {
 type moved struct {
 	Format int              `json:"format"`
 	Pages  map[string]entry `json:"pages"`
+	// kept is that the list is on the disk: pages were moved before.
+	kept bool
 }
 
 // entry is one page on the list: its version and the digest of what it
@@ -90,6 +92,7 @@ func (s *Store) moved() (moved, error) {
 	if err := decode(data, &out); err != nil {
 		return moved{}, errorx.Wrap(err, "read the pages that were moved")
 	}
+	out.kept = true
 	if out.Pages == nil {
 		out.Pages = map[string]entry{}
 	}
@@ -154,11 +157,19 @@ func (s *Store) Copy(ctx context.Context, pages []Page) (done Copied, err error)
 			failed = append(failed, errorx.Wrap(err, "copy the task of page "+p.ID))
 		}
 	}
+	// An empty list says too that the pages were moved, which Listed
+	// reads.
+	if !list.kept && len(list.Pages) == 0 && len(failed) == 0 {
+		if err := s.putMoved(list); err != nil {
+			failed = append(failed, err)
+		}
+	}
 	return done, errors.Join(failed...)
 }
 
 // Listed records on the list that this version is about to write p, so
-// that Copy passes over what it wrote (ADR-0475 decision 20). made is a
+// that Copy passes over what it wrote (ADR-0475 decision 20). Before
+// the first Copy there is no list and it records nothing. made is a
 // write that gives the page its assignee, which puts it on the list: a
 // page not copied yet stays off it until Copy takes it.
 func (s *Store) Listed(ctx context.Context, p Page, made bool) (err error) {
@@ -172,7 +183,7 @@ func (s *Store) Listed(ctx context.Context, p Page, made bool) (err error) {
 		return err
 	}
 	e, listed := list.Pages[p.ID]
-	if !listed && !made {
+	if !list.kept || !listed && !made {
 		return nil
 	}
 	digest, err := digestOf(p)

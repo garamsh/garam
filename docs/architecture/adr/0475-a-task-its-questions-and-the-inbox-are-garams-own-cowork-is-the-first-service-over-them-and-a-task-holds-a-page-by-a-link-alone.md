@@ -608,3 +608,8 @@ the owner has yet to see drawn.
   by the mail operation there already is, and the row is then done. It is
   nothing where the sender cannot be answered. On a bot's row the bot's
   right to send mail and its rules hold as for any mail.
+- 2026-12-28 — The bots' task tools, which the entry above gives 9b,
+  move to the new files in order 10 instead. Their new shapes are one
+  package that a PC and a cluster share, so 9b would have written them
+  twice. 9b is merged only together with 10 and 13, since alone it
+  leaves the bots on the pages.

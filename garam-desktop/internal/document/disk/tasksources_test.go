@@ -1,7 +1,6 @@
 package disk_test
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -42,6 +41,7 @@ func TestTaskSources_AreCopiedAndThePagesStayAsTheyWere(t *testing.T) {
 	require.NoError(t, err)
 	trashed, err := s.Give(t.Context(), "owner", document.TaskDraft{Title: "thrown away", Assignee: "bot"})
 	require.NoError(t, err)
+	s.store.AsEarlierVersion()
 	require.NoError(t, s.store.TrashPage(t.Context(), "owner", trashed.Page))
 	_, err = s.store.AddComment(t.Context(), "owner", given.Page, document.CommentDraft{Body: "a remark"})
 	require.NoError(t, err)
@@ -88,6 +88,7 @@ func TestTaskSources_AreCopiedAndThePagesStayAsTheyWere(t *testing.T) {
 	done, err = tasks.Copy(t.Context(), sources)
 	require.NoError(t, err)
 	assert.Equal(t, []string{trashed.Page}, done.Made)
+	s.store.AsEarlierVersion()
 	require.NoError(t, s.store.TrashPage(t.Context(), "owner", trashed.Page))
 	sources, err = s.store.TaskSources(t.Context())
 	require.NoError(t, err)
@@ -110,7 +111,7 @@ func TestMoveTasks_ReadsAsWrittenOnlyWhatAnEarlierVersionWrote(t *testing.T) {
 	vault, err := page.Open(t.Context(), s.dir, s.ring)
 	require.NoError(t, err)
 	tasks := personaltask.New(vault, time.Now)
-	done, err := s.store.MoveTasks(t.Context(), tasks)
+	done, err := s.store.MoveTasks(t.Context())
 	require.NoError(t, err)
 	require.Equal(t, []string{moved}, done.Made)
 
@@ -118,7 +119,7 @@ func TestMoveTasks_ReadsAsWrittenOnlyWhatAnEarlierVersionWrote(t *testing.T) {
 	// assignee.
 	require.NoError(t, s.store.TrashPage(t.Context(), "owner", moved))
 	made := give("made since", "bot")
-	done, err = s.store.MoveTasks(t.Context(), tasks)
+	done, err = s.store.MoveTasks(t.Context())
 	require.NoError(t, err)
 	assert.Empty(t, done.Made)
 	assert.Empty(t, done.Again)
@@ -126,24 +127,39 @@ func TestMoveTasks_ReadsAsWrittenOnlyWhatAnEarlierVersionWrote(t *testing.T) {
 	_, err = tasks.Get(t.Context(), made)
 	require.ErrorIs(t, err, personaltask.ErrUnknown)
 
-	// An earlier version lists nothing: the store it opens has not moved.
 	s.open(t, time.Now)
+	s.store.AsEarlierVersion()
 	require.NoError(t, s.store.RestorePage(t.Context(), "owner", moved))
-	done, err = s.store.MoveTasks(t.Context(), tasks)
+	s.open(t, time.Now)
+	done, err = s.store.MoveTasks(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, []string{moved}, done.Again)
 }
 
-func TestMoveTasks_WritesNoPageItCannotList(t *testing.T) {
+// A later start lists what it writes before it moves anything again.
+func TestMoveTasks_ListsFromTheStartOfALaterRun(t *testing.T) {
 	s := newTasks(t)
-	vault, err := page.Open(t.Context(), s.dir, s.ring)
+	_, err := s.store.MoveTasks(t.Context())
 	require.NoError(t, err)
-	_, err = s.store.MoveTasks(t.Context(), personaltask.New(vault, time.Now))
+	s.open(t, time.Now)
+
+	given, err := s.Give(t.Context(), "owner", document.TaskDraft{Title: "made since", Assignee: "bot"})
+	require.NoError(t, err)
+
+	done, err := s.store.MoveTasks(t.Context())
+	require.NoError(t, err)
+	assert.NotContains(t, done.Made, given.Page)
+}
+
+func TestMoveTasks_WritesNoTaskPageItCannotList(t *testing.T) {
+	s := newTasks(t)
+	_, err := s.store.MoveTasks(t.Context())
 	require.NoError(t, err)
 	before := coworkFiles(t, s.dir)
 
-	vault.Fault = func(string, string) error { return errors.New("stopped") }
+	s.store.StopList()
 	_, err = s.Give(t.Context(), "owner", document.TaskDraft{Title: "unlisted", Assignee: "bot"})
+
 	require.Error(t, err)
 	assert.Equal(t, before, coworkFiles(t, s.dir))
 }

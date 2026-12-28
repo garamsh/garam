@@ -65,9 +65,9 @@ type Store struct {
 	writes map[string]versionWrites
 	// purging is told of the pages a delete for good is about to take.
 	purging func(ctx context.Context, ids []string) error
-	// listing holds the list of the pages moved to task files, nil until
-	// MoveTasks has run.
-	listing *personaltask.Store
+	// personal keeps the personal space's tasks and the list of the
+	// pages moved to them.
+	personal *personaltask.Store
 	// free answers the bytes the disk holding a folder has room for.
 	free func(dir string) (uint64, error)
 
@@ -107,6 +107,7 @@ func open(ctx context.Context, root string, ring secret.Keyring, now func() time
 		writes: map[string]versionWrites{}, pages: map[string]page.Page{}, said: map[string]*conversations{},
 		free: freeBytes, uploads: map[string]*upload{},
 	}
+	s.personal = personaltask.New(vault, now)
 	if before != nil {
 		before(s)
 	}

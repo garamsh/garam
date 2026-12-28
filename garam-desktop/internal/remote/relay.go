@@ -43,6 +43,8 @@ type Known struct {
 	Document format.Signed
 	// Leaving is a browser's, once it signed out.
 	Leaving *format.Signed
+	// Connected says that it has a connection to garam now.
+	Connected bool
 }
 
 // Event is one thing the connection told. One of its members is set.
@@ -58,6 +60,14 @@ type Event struct {
 	Envelope, Ended *format.Envelope
 	// Ready says that all that waited was given.
 	Ready *Ready
+	// Present says that another device came to garam or left it.
+	Present *Presence
+}
+
+// Presence is whether a device has a connection to garam.
+type Presence struct {
+	Device format.Hash
+	On     bool
 }
 
 // Ready is where garam and the other devices stand once all that waited

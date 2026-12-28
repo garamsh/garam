@@ -206,8 +206,13 @@ func (s *service) connect(ctx context.Context) (held time.Duration, err error) {
 			return s.receive(ctx, *e.Envelope, !ready.IsZero())
 		case e.Ended != nil:
 			return s.receiveEnded(ctx, *e.Ended)
+		case e.Present != nil:
+			return s.present(ctx, *e.Present)
 		case e.Ready != nil && ready.IsZero():
 			if err := s.arrived(ctx, *e.Ready); err != nil {
+				return err
+			}
+			if err := s.presences(ctx); err != nil {
 				return err
 			}
 			ready = s.now()
@@ -227,6 +232,21 @@ func (s *service) connect(ctx context.Context) (held time.Duration, err error) {
 	return held, err
 }
 
+// presences takes who is on as the connection opened: garam says on it
+// only what changes after (Section 11).
+func (s *service) presences(ctx context.Context) error {
+	known, err := s.relay.Known(ctx)
+	if err != nil {
+		return err
+	}
+	for _, one := range known {
+		if err := s.present(ctx, Presence{Device: one.Device, On: one.Connected}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // begun is the device that connects, once what an earlier run could not
 // finish is done: keys of a device that ended, and a removal.
 func (s *service) begun(ctx context.Context) (device, error) {
@@ -237,6 +257,10 @@ func (s *service) begun(ctx context.Context) (device, error) {
 	s.deferred, s.settled, s.held = nil, false, nil
 	clear(s.beyond)
 	clear(s.sent)
+	// Who is on is asked again on the new connection.
+	for _, one := range s.fars {
+		one.on = false
+	}
 	d, err := s.active(ctx)
 	if err != nil {
 		return device{}, err
@@ -256,7 +280,10 @@ func (s *service) keepLooking(ctx context.Context) {
 			return
 		case <-every.C:
 		}
-		if err := s.lookOnce(ctx); err != nil && ctx.Err() == nil {
+		s.change.Lock()
+		err := s.age(ctx)
+		s.change.Unlock()
+		if err := errors.Join(err, s.lookOnce(ctx)); err != nil && ctx.Err() == nil {
 			s.log.WarnContext(ctx, "words from other devices were not looked at", "err", err)
 		}
 	}

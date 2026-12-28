@@ -40,7 +40,8 @@ system's web view, with a TypeScript and React front end that uses
 
 The page's files are in folders by subject, one level deep, under
 `frontend/src/`: `core/` (what calls the Go core for more than one
-subject), `chat/`, `inbox/`, `cowork/`, `bots/`, `teams/`, `orgs/`,
+subject), `chat/`, `far/` (the bots of the owner's other PCs), `inbox/`,
+`cowork/`, `bots/`, `teams/`, `orgs/`,
 `settings/`, `skills/`, `store/`, `auth/` (the account and the engines'
 sign-ins), `computer/` (this PC, its daemon and the app's updates),
 `menu/`, `components/`, `lib/` and `testing/`. At the bottom is what
@@ -187,7 +188,14 @@ task made from a chat's message is in the chat's space, the person's own
 for a bot of this PC and the organization's for a cluster's, whichever
 organization is chosen. A chat with
 one shows no working dot, settings or notice of this PC and its composer
-takes no files. Chat lists, under its row of the menu, those
+takes no files. In a build with the device connection, Chat also
+holds the bots of the owner's other PCs
+([desktop-hub.md](./desktop-hub.md)): each is named by that PC where
+its row says whose chat it is, at the head of its chat and in the
+"runs on" column of Bots. Nothing of such a bot is changed or removed
+from here and its composer takes no files. What is said to one while
+its PC is off is kept and sent once it is on, and can be taken back
+until then. Chat lists, under its row of the menu, those
 the owner has a conversation with, this PC's and every organization's
 in one order, the latest first
 ([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)).
@@ -601,7 +609,10 @@ workspace, with a look drawn at random. Where the service is off, the same press
 and where it cannot, the screen says to turn it on and offers the
 button again. The Claude sign-in is asked after the bot is made, with
 Later, and its chat opens either way. Where the hub cannot be read, the
-app opens on Bots.
+app opens on Bots. In a build with the device connection, a PC with no
+bot opens on Chat where another PC of the owner's is connected, and
+where none is, the first bot's screen also offers the way to Settings >
+Devices.
 
 Bots holds one table of the space's bots, and its "New bot" opens the
 card that makes one: a name, what the bot is for, an optional note, the

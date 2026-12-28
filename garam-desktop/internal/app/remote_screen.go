@@ -172,13 +172,13 @@ func (s *RemoteScreenService) Approvable(ctx context.Context) (bool, error) {
 
 // TurnOn turns remote use on, after the system's password.
 func (s *RemoteScreenService) TurnOn(ctx context.Context) error {
-	return worded(s.remote.TurnOn(ctx, remote.Begin{Name: s.name, Role: format.RoleHost}))
+	return worded(s.remote.TurnOn(ctx, remote.Begin{Name: s.name, Role: format.RoleBoth}))
 }
 
 // StartAnew begins a new list with this PC, for a person who has no
 // device of the old one.
 func (s *RemoteScreenService) StartAnew(ctx context.Context) error {
-	return worded(s.remote.TurnOn(ctx, remote.Begin{Name: s.name, Role: format.RoleHost, Anew: true}))
+	return worded(s.remote.TurnOn(ctx, remote.Begin{Name: s.name, Role: format.RoleBoth, Anew: true}))
 }
 
 // TurnOff turns remote use off.
@@ -208,7 +208,7 @@ func (s *RemoteScreenService) Add(ctx context.Context, kind string) (RemoteAppro
 
 // Join has this PC approved by the device that began an approval.
 func (s *RemoteScreenService) Join(ctx context.Context) (RemoteApproval, error) {
-	return approved(s.remote.Join(ctx, s.name, format.RoleHost))
+	return approved(s.remote.Join(ctx, s.name, format.RoleBoth))
 }
 
 // Approval is the approval under way or ended last, nil for none.
@@ -357,6 +357,7 @@ var remoteCodes = []struct {
 	err  error
 	code string
 }{
+	{remote.ErrTooLong, "remote_too_long"},
 	{remote.ErrNotConfirmed, "remote_not_confirmed"},
 	{remote.ErrCannotConfirm, "remote_cannot_confirm"},
 	{remote.ErrNotAsked, "remote_not_asked"},

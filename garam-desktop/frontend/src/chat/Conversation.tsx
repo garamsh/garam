@@ -53,7 +53,7 @@ import { unanswered } from "./unanswered";
 import { useResent } from "./resending";
 import { type ChatWorkRecord, useChatWork } from "./useChatWork";
 import { usePolled } from "../lib/usePolled";
-import { useWindowInUse } from "./useWindowInUse";
+import { useWindowInUse } from "../lib/useWindowInUse";
 import { CHAT_READ } from "../inbox/waiting";
 import { useSay } from "./works";
 

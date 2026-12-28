@@ -300,7 +300,7 @@ func (r Remote) Known(ctx context.Context) ([]devices.Known, error) {
 			return nil, unread("the devices' keys", errNoBody)
 		}
 		for _, one := range page.Devices {
-			var known devices.Known
+			known := devices.Known{Connected: one.Connected}
 			if err := known.Device.UnmarshalText([]byte(one.Device)); err != nil {
 				return nil, unread("a device's ID", err)
 			}
@@ -453,6 +453,19 @@ func remoteEvent(event, data string) (e devices.Event, known bool, err error) {
 			}
 			e.Ready.Kept[*from] = one.Number
 		}
+	case "device":
+		var presence struct {
+			Device    string `json:"device"`
+			Connected bool   `json:"connected"`
+		}
+		if err := json.Unmarshal([]byte(data), &presence); err != nil {
+			return devices.Event{}, false, unread(what, err)
+		}
+		device, bad := hashOrNone(&presence.Device)
+		if bad != nil || device == nil {
+			return devices.Event{}, false, bad
+		}
+		e.Present = &devices.Presence{Device: *device, On: presence.Connected}
 	default:
 		return devices.Event{}, false, nil
 	}

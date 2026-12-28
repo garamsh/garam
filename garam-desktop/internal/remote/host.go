@@ -139,6 +139,8 @@ func (s *service) keptWord(ctx context.Context, h *heard, id format.RandomID) er
 		return nil
 	case format.SayChatTakeBack:
 		return s.takeBackWord(ctx, h, id)
+	case format.SayReceipt:
+		return s.receiptFar(h)
 	case format.SayLetter:
 		return h.receipt(id, format.ReceiptData{Outcome: format.OutcomeRefused, Reason: format.ReasonUnavailable})
 	}
@@ -320,7 +322,14 @@ func (s *service) answer(ctx context.Context, h *heard, id *format.RandomID, ref
 }
 
 func (s *service) request(ctx context.Context, h *heard, id format.RandomID) error {
+	if h.from.Kind == format.KindPC {
+		if err := s.heardFar(ctx, h); err != nil {
+			return err
+		}
+	}
 	switch h.word.Name {
+	case format.SayErase:
+		return s.eraseFar(ctx, h)
 	case format.SayAck, format.SayOpened:
 		return nil
 	case format.SayResend:

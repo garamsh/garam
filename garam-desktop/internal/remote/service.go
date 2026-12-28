@@ -58,6 +58,31 @@ type Service interface {
 	// Discard is Forget with nothing to confirm, for a person who signed
 	// out of this PC or disconnected it.
 	Discard(ctx context.Context) error
+
+	// Fars are the other PCs of the list that run bots, as far as they
+	// said.
+	Fars(ctx context.Context) ([]Far, error)
+	// ShowFars says that their lists are on the screen, which counts for a
+	// minute.
+	ShowFars(ctx context.Context) error
+	// OpenFar says that a chat of one is on the screen, for a minute, and
+	// answers what is held of it, as Held does without saying so.
+	OpenFar(ctx context.Context, host format.Hash, chat, bot string) (FarChat, error)
+	Held(ctx context.Context, host format.Hash, chat, bot string) (FarChat, error)
+	// Lost is what was said to another PC, will not be done, and has no
+	// chat left to be shown in; ForgetLost deletes one.
+	Lost(ctx context.Context) ([]Wrote, error)
+	ForgetLost(ctx context.Context, word format.RandomID) error
+	// OlderFar asks for what is before a chat's items, and RestFar for the
+	// rest of a text that was cut.
+	OlderFar(ctx context.Context, host format.Hash, chat string) error
+	RestFar(ctx context.Context, host format.Hash, chat, message string) error
+	ReadFar(ctx context.Context, host format.Hash, chat string, place int64) error
+	// WriteFar keeps the owner's words for a chat there, or for a bot with
+	// which none was begun, until that PC has them.
+	WriteFar(ctx context.Context, host format.Hash, chat, bot, text string) (format.RandomID, error)
+	AnswerFar(ctx context.Context, host format.Hash, card, digest, pick string) error
+	TakeBackFar(ctx context.Context, host format.Hash, word format.RandomID) error
 	// Remove removes a device from the list, this PC too.
 	Remove(ctx context.Context, id format.Hash) error
 	// ServeWeb has this PC serve the browsers of the list, or not.
@@ -135,6 +160,12 @@ type service struct {
 	wake     chan struct{}
 	// opened wakes the sending of changes.
 	opened chan struct{}
+	// fars are the other PCs that this one asks, and changed is told as
+	// what is held of them changes. change guards them.
+	fars    map[format.Hash]*far
+	changed func()
+	// shown is when the other PCs' lists were last on the screen.
+	shown time.Time
 
 	mu        sync.Mutex
 	hangUp    context.CancelFunc
@@ -159,6 +190,9 @@ type Config struct {
 	// nobody known. What was kept of another's devices is then not told.
 	// Nil tells it whoever is signed in.
 	Person func() (string, error)
+	// Changed is called as what is held of another PC changes, and must
+	// return at once. Nil for nobody to tell.
+	Changed func()
 	// Now is the clock, nil for the system's.
 	Now func() time.Time
 	// LookEvery is how often the PC looks which bots its devices may know
@@ -174,7 +208,7 @@ func NewService(c Config) Service {
 		beyond: map[format.Hash]int64{}, values: map[opened]sendValue{}, sent: map[sentWord]bool{}, resent: map[format.Hash]time.Time{}, phonesTold: map[int64]bool{},
 		repository: c.Repository, keyring: c.Keyring, relay: c.Relay, confirmer: c.Confirmer, hub: c.Hub, notices: c.Notices,
 		person: c.Person, now: c.Now, lookEvery: cmp.Or(c.LookEvery, lookEvery), log: cmp.Or(c.Log, slog.Default()), wake: make(chan struct{}, 1),
-		opened: make(chan struct{}, 1), watches: map[watched]*watch{},
+		opened: make(chan struct{}, 1), watches: map[watched]*watch{}, fars: map[format.Hash]*far{}, changed: c.Changed,
 	}
 	now := s.now
 	if now == nil {

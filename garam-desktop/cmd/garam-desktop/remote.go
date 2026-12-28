@@ -20,6 +20,8 @@ type remoteGiven struct {
 	speech   *app.Speech
 	// send raises a notification past the person's settings.
 	send func(app.Notification) error
+	// farChanged tells the page that what another PC said changed.
+	farChanged func()
 	// open opens a page in the person's browser.
 	open func(url string) error
 	// finish waits for the person to come back from a sign-in, and does

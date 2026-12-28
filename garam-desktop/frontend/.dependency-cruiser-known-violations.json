@@ -221,17 +221,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/orgs/Permissions.tsx",
-    "to": "src/settings/InSettings.tsx",
-    "unresolvedTo": "../settings/InSettings",
-    "dependencyTypes": ["local", "import"],
-    "rule": {
-      "severity": "error",
-      "name": "order-orgs"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/skills/botSkills.tsx",
     "to": "src/bots/BotProfile.tsx",
     "unresolvedTo": "../bots/BotProfile",

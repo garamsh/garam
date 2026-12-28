@@ -47,7 +47,11 @@ const offered = (catalog: Engine[]) =>
 export function FirstBot({
   core,
   created,
+  openDevices,
 }: {
+  // Opens Settings at the devices of remote use, where this build has it
+  // and no other PC is connected.
+  openDevices?: () => void;
   core: Core;
   created: (bot: Participant) => void;
 }) {
@@ -281,6 +285,15 @@ export function FirstBot({
                 retry={() => submit()}
               />
             </div>
+          )}
+          {openDevices && (
+            <Button
+              variant="ghost"
+              className="font-normal text-muted-foreground"
+              onClick={openDevices}
+            >
+              {t("far.use")}
+            </Button>
           )}
         </>
       )}

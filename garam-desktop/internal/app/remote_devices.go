@@ -34,7 +34,9 @@ type RemoteDevicesParts struct {
 	// LookEvery is how often the PC looks which bots its devices may
 	// know of, 0 for the service's own.
 	LookEvery time.Duration
-	Log       *slog.Logger
+	// Changed is called as what another PC said changes, nil for none.
+	Changed func()
+	Log     *slog.Logger
 }
 
 // NewRemoteDevices returns the service by which the owner's other
@@ -53,6 +55,7 @@ func NewRemoteDevices(hub Hub, p RemoteDevicesParts) remote.Service {
 		Person:     p.Person,
 		Now:        p.Now,
 		LookEvery:  p.LookEvery,
+		Changed:    p.Changed,
 		Log:        p.Log,
 	})
 }

@@ -110,6 +110,31 @@ type WordStore interface {
 	// Renew has every kept word to a device end anew.
 	Renew(ctx context.Context, folder string, to format.Hash, until int64) error
 
+	// Write queues a word of this PC's for another PC of the owner's and
+	// keeps what it says, all at once.
+	Write(ctx context.Context, folder string, to format.Hash, word Queued, w Wrote) error
+	// WriteTakeBack queues a chat.take_back of the word of.
+	WriteTakeBack(ctx context.Context, folder string, to format.Hash, word Queued, of format.RandomID) error
+	// Wrote is what was said to another PC and is not among a chat's
+	// items there, the first first.
+	Wrote(ctx context.Context, folder string, to format.Hash) ([]Wrote, error)
+	// Shown forgets the words that a chat there shows.
+	Shown(ctx context.Context, folder string, to format.Hash, words []format.RandomID) error
+	// Undelivered sets apart the words that will not be done, without the
+	// bot they named.
+	Undelivered(ctx context.Context, folder string, to format.Hash, words []format.RandomID) error
+	// Unsendable drops a word that waits and can never be sent, and sets
+	// it apart.
+	Unsendable(ctx context.Context, folder string, to format.Hash, word format.RandomID) error
+	// Age sets apart what was written longer than waiting before now and
+	// still waits, which is then sent no more, and deletes what was kept
+	// long enough, of every folder.
+	Age(ctx context.Context, now int64, waiting time.Duration) error
+	// Lost is every text of this PC's that will not be done, to whatever
+	// PC, the first first; ForgetLost deletes one.
+	Lost(ctx context.Context, folder string) ([]Wrote, error)
+	ForgetLost(ctx context.Context, folder string, word format.RandomID) error
+
 	// Word is how far a word of a device is, by its ID.
 	Word(ctx context.Context, folder string, from format.Hash, word format.RandomID) (WordState, error)
 	// Said are the words from other devices in a state, as they came.
@@ -227,6 +252,8 @@ type Took struct {
 	// TakeBack is a word of the device's that it took back: one that
 	// waits to begin goes, and one that comes later is not done.
 	TakeBack *format.RandomID
+	// Answered is what a receipt said of a word of this PC's.
+	Answered *Answered
 	// Erased is the number of the word to delete that was carried out.
 	Erased int64
 	// Opened is when a browser's page was opened, and Void ends it.

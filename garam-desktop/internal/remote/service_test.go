@@ -157,6 +157,8 @@ type pc struct {
 	person *person
 	hub    *hub
 	notes  *notes
+	// changed is what the screen does as what is held of another PC changes.
+	changed func()
 	// serves is another hub in its place.
 	serves remote.Hub
 	relay  sessionOf
@@ -196,7 +198,8 @@ func (p *pc) start() {
 			}
 			return account, nil
 		},
-		Now: func() time.Time { return time.Now().Add(time.Duration(p.ahead.Load())) },
+		Now:     func() time.Time { return time.Now().Add(time.Duration(p.ahead.Load())) },
+		Changed: p.changed,
 		// A test that lasts weeks looks thousands of times else.
 		LookEvery: time.Hour,
 		Log:       slog.New(slog.NewTextHandler(&locked{to: p.log}, nil)),

@@ -180,7 +180,7 @@ describe("the devices of remote use", () => {
     const dialog = screen.getByRole("dialog");
     expect(dialog.textContent).toContain("remote.allowTitle");
     expect(dialog.querySelector("bdi")?.textContent).toBe("laptop");
-    expect(dialog.textContent).toContain("remote.devicePC");
+    expect(dialog.textContent).not.toContain("remote.device");
     // The press that brought the question up does not answer it.
     const allow = await button("remote.allow");
     expect(allow).toHaveProperty("disabled", true);
@@ -209,9 +209,9 @@ describe("the devices of remote use", () => {
     expect(port.remove).toHaveBeenCalledWith("bb");
   });
 
-  it("says what kind of device it asks about", async () => {
+  it("says what kind of device it asks about, and nothing of a PC", async () => {
     for (const [other, word] of [
-      [{ kind: "pc", role: "both" }, "remote.deviceHost"],
+      [{ kind: "pc", role: "both" }, "new one"],
       [{ kind: "phone", role: "viewer" }, "remote.devicePhone"],
       [{ kind: "browser", role: "viewer" }, "remote.deviceBrowser"],
     ] as const) {
@@ -219,8 +219,14 @@ describe("the devices of remote use", () => {
       const shown = show(port);
       await userEvent.click(await button("remote.addPC: remote.byNumbers"));
       set({ step: "confirm", other: { name: "new one", ...other } });
-      await screen.findByText(word, undefined, soon);
+      await waitFor(
+        () => expect(screen.getByRole("dialog").textContent).toContain(word),
+        soon,
+      );
       expect(screen.getByRole("dialog").textContent).toContain("new one");
+      expect(
+        screen.getByRole("dialog").textContent?.includes("remote.device"),
+      ).toBe(other.kind !== "pc");
       shown.unmount();
     }
   });

@@ -1,3 +1,4 @@
+import { SendIcon } from "lucide-react";
 import {
   ChatList as SharedChatList,
   type ListedChat,
@@ -19,6 +20,8 @@ import { HubAvatar } from "../components/HubAvatar";
 import { InColumn } from "../menu/ListColumn";
 import { useFormat, useT } from "../i18n";
 import { sentWhen } from "../lib/sentWhen";
+import { FarPlace, FarStatusFace } from "../far/FarFace";
+import { atDate, type FarBot, LOST } from "../far/useFars";
 import { drawnWork, useSay, listable } from "./works";
 
 // What a row says of a chat besides its name: when it was last said,
@@ -54,6 +57,10 @@ export function ChatList({
   reading,
   works = [],
   openWork,
+  far = [],
+  chooseFar,
+  lost = 0,
+  chooseLost,
 }: {
   // Those with a chat, in the order shown.
   chats: Participant[];
@@ -78,12 +85,22 @@ export function ChatList({
   works?: readonly HubWork[];
   // Opens a chat with its panel at one of its bot's works.
   openWork?: (one: Participant, id: string) => void;
+  // The bots of the owner's other PCs, and opening the chat with one.
+  far?: readonly FarBot[];
+  chooseFar?: (one: FarBot) => void;
+  // How many texts for those PCs were not delivered and have no chat left,
+  // and opening them.
+  lost?: number;
+  chooseLost?: () => void;
 }) {
   const t = useT();
   const format = useFormat();
   const say = useSay();
   const starring = useStars();
-  const [stars] = useFavorites("chat", everyone);
+  const [stars] = useFavorites("chat", [
+    ...everyone,
+    ...far.map((of) => ({ id: of.id, name: of.bot.Name })),
+  ]);
   const favorites = stars.filter(
     (one) => !archived.some((other) => other.id === one.id),
   );
@@ -142,13 +159,88 @@ export function ChatList({
       works: drawn.filter((work) => work.bot === one.id),
     };
   };
-  const listed = [
-    ...favorites.map((one) => listedAs(one, { favorite: true })),
-    ...chats
-      .filter((one) => !favorites.some((other) => other.id === one.id))
-      .map((one) => listedAs(one, {})),
+  const farAs = (
+    of: FarBot,
+    favorite: boolean,
+  ): ListedChat & { far: FarBot } => {
+    const starred = starring.starred("chat", of.id);
+    return {
+      far: of,
+      favorite,
+      fixed: true,
+      deletable: false,
+      id: of.id,
+      name: of.bot.Name,
+      own: of.bot.Name,
+      face: <FarStatusFace of={of} size={28} />,
+      when:
+        of.bot.LastAt > 0 &&
+        sentWhen(atDate(of.bot.LastAt).toISOString(), new Date(), format),
+      unread: of.bot.Unread,
+      off: !of.pc.On,
+      under: (doing) => <FarPlace of={of} doing={doing || of.bot.Doing} />,
+      star: {
+        on: starred,
+        label: t(starred ? "star.unstar" : "star.star"),
+        toggle: () =>
+          starring.toggle({ kind: "chat", id: of.id, name: of.bot.Name }),
+      },
+    };
+  };
+  // A starred one shows with no message yet, as a bot of this PC does.
+  const isStarred = (id: string) => stars.some((one) => one.id === id);
+  const farShown = far.filter(
+    (of) => !of.bot.Archived && (of.bot.LastAt > 0 || isStarred(of.id)),
+  );
+  // The unstarred of this PC and the organizations in the order given,
+  // each of the other PCs' before the first said earlier than it.
+  const latest = chats
+    .filter((one) => !isStarred(one.id))
+    .map((one) => ({
+      at: Date.parse(rows.get(one.id)?.at ?? "") || 0,
+      chat: listedAs(one, {}) as ListedChat,
+    }));
+  for (const of of farShown
+    .filter((one) => !isStarred(one.id))
+    .sort((a, b) => b.bot.LastAt - a.bot.LastAt)) {
+    const before = latest.findIndex((other) => other.at < of.bot.LastAt);
+    latest.splice(before < 0 ? latest.length : before, 0, {
+      at: of.bot.LastAt,
+      chat: farAs(of, false),
+    });
+  }
+  const listed: ListedChat[] = [
+    ...favorites.flatMap<ListedChat>((one) =>
+      farShown.some((of) => of.id === one.id)
+        ? farShown.filter((of) => of.id === one.id).map((of) => farAs(of, true))
+        : everyone.some((other) => other.id === one.id)
+          ? [listedAs(one as Participant, { favorite: true })]
+          : [],
+    ),
+    ...latest.map((one) => one.chat),
+    ...(lost > 0
+      ? [
+          {
+            id: LOST,
+            name: t("far.lost"),
+            own: t("far.lost"),
+            face: (
+              <span className="grid size-7 place-items-center rounded-full border">
+                <SendIcon aria-hidden className="size-3.5" />
+              </span>
+            ),
+            unread: 0,
+            fixed: true,
+            deletable: false,
+            under: () => <span>{t("far.lostCount", { count: lost })}</span>,
+          },
+        ]
+      : []),
     ...archived.map((one) => listedAs(one, { archived: true })),
   ];
+  // What is done to chats is done to this PC's and the organizations'.
+  const own = (chat: ListedChat) =>
+    (chat as ListedChat & { one: Participant }).one;
 
   // With nothing to list, the shared list draws nothing and the fold
   // under the menu stays closed.
@@ -165,7 +257,13 @@ export function ChatList({
           <button
             type="button"
             aria-current={current || undefined}
-            onClick={() => choose(chat.one)}
+            onClick={() =>
+              chat.id === LOST
+                ? chooseLost?.()
+                : "far" in chat
+                  ? chooseFar?.(chat.far as FarBot)
+                  : choose(own(chat))
+            }
             className={className}
           >
             {children}
@@ -174,7 +272,7 @@ export function ChatList({
         works={{
           say,
           time: (at) => format.time(at, { hour: "2-digit", minute: "2-digit" }),
-          open: openWork && ((chat, id) => openWork(chat.one, id)),
+          open: openWork && ((chat, id) => openWork(own(chat), id)),
           label: (name, count, open) =>
             t(open ? "bots.worksFold" : "bots.works", { name, count }),
         }}
@@ -182,15 +280,11 @@ export function ChatList({
           kept.current = {};
         }}
         port={{
-          rename: (chat, name) => manage.rename(chat.one, name),
-          archive: (these, archive) =>
-            manage.archive(
-              these.map((chat) => chat.one),
-              archive,
-            ),
+          rename: (chat, name) => manage.rename(own(chat), name),
+          archive: (these, archive) => manage.archive(these.map(own), archive),
           removeLine: () => t("chat.deleteLine"),
           remove: async (these) => {
-            const came = await manage.remove(these.map((chat) => chat.one));
+            const came = await manage.remove(these.map(own));
             kept.current = {
               keptBy: came.keptBy || kept.current.keptBy,
               botRemoved: came.botRemoved || kept.current.botRemoved,

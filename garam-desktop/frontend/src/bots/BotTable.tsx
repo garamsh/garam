@@ -11,7 +11,11 @@ import {
 import { EllipsisIcon, PauseIcon, PlayIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
+import { PlaceTag as Tag } from "@garam/design/bots/profile";
+import { FarAvatar, farStatus } from "../far/FarFace";
+import { type FarBot, isFar } from "../far/useFars";
 import { PlaceTag } from "./BotProfile";
+import { StatusMark } from "@garam/design/components/status-mark";
 import { BotWords } from "./BotWords";
 import { StarMark, useFavorites } from "../components/favorites";
 import { HubAvatar } from "../components/HubAvatar";
@@ -107,7 +111,12 @@ export function BotTable({
   newBot,
   remove,
   children,
+  far = [],
+  chat,
 }: {
+  // The bots of the owner's other PCs, which are only chatted with here.
+  far?: readonly FarBot[];
+  chat?: (id: string) => void;
   title: string;
   rows: BotRow[];
   // The row whose profile is open.
@@ -132,7 +141,24 @@ export function BotTable({
   const t = useT();
   const [working, setWorking] = useState(false);
   const [failures, setFailures] = useState<string[]>([]);
-  const [favorites, others] = useFavorites("bot", rows);
+  const all: (BotRow & { of?: FarBot })[] = [
+    ...rows,
+    ...far.map((of) => ({
+      of,
+      id: of.id,
+      name: of.bot.Name,
+      avatar: of.id,
+      word: !of.pc.On
+        ? t("far.pcOff", { name: of.pc.Name })
+        : of.bot.Working
+          ? of.bot.Doing || t("work.working")
+          : t("team.status.online"),
+      dot: <StatusMark kind="bot" status={farStatus(of)} label="" />,
+      ai: "",
+      where: of.pc.Name,
+    })),
+  ];
+  const [favorites, others] = useFavorites("bot", all);
   // The starred first; with none, one group without a heading.
   const groups = favorites.length
     ? [
@@ -141,7 +167,7 @@ export function BotTable({
           ? [{ label: t("star.others"), rows: others, starred: false }]
           : []),
       ]
-    : [{ label: undefined, rows, starred: false }];
+    : [{ label: undefined, rows: all, starred: false }];
   const [picked, setPicked] = usePicked(
     rows.filter((row) => row.bot).map((row) => row.id),
   );
@@ -212,7 +238,7 @@ export function BotTable({
         ref={scrolled}
         className="flex min-w-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pb-7.5 md:px-10 md:pt-7.5"
       >
-        <ScreenHead title={title} count={rows.length}>
+        <ScreenHead title={title} count={all.length}>
           {more}
           {newBot && (
             <ScreenAction onClick={newBot} className="font-[550]">
@@ -228,14 +254,22 @@ export function BotTable({
               rows: group.rows.map((row) => ({
                 id: row.id,
                 name: row.name,
-                avatar: <HubAvatar id={row.avatar} size={28} />,
+                avatar: row.of ? (
+                  <FarAvatar of={row.of} size={28} />
+                ) : (
+                  <HubAvatar id={row.avatar} size={28} />
+                ),
                 mark: group.starred && <StarMark />,
                 note: row.note,
                 dot: row.dot,
                 word: row.word,
                 ai: row.ai,
-                place: (row.bot || row.where !== undefined) && (
-                  <PlaceTag where={row.where} />
+                place: row.of ? (
+                  <Tag place="pc" title={row.where} label={row.of.pc.Name} />
+                ) : (
+                  (row.bot || row.where !== undefined) && (
+                    <PlaceTag where={row.where} />
+                  )
                 ),
                 where:
                   row.where ?? (row.bot ? t("place.personalPc") : undefined),
@@ -245,7 +279,7 @@ export function BotTable({
               })),
             }))}
             chosen={chosen}
-            choose={choose}
+            choose={(id) => (isFar(id) ? chat?.(id) : choose(id))}
             selection={{
               picked,
               pick: repick,

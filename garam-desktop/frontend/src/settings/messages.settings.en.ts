@@ -512,8 +512,6 @@ export const settingsEn = {
   "remote.addedBy": "Allowed on {by}, {date}",
   "remote.added": "Allowed {date}",
   "remote.kindBrowser": "Browser. {added}",
-  "remote.deviceHost": "A PC with bots",
-  "remote.devicePC": "A PC that only chats",
   "remote.devicePhone": "A phone that only chats",
   "remote.deviceBrowser": "A browser that only chats",
   "remote.fresh": "New",
@@ -598,6 +596,7 @@ export const settingsEn = {
   "remote.stopped": "Remote use is stopped",
   "remote.clockWrong": "This PC's clock is wrong",
   "remote.failed": "Remote use failed",
+  "error.remote_too_long": "This message is too long to send.",
   "error.remote_not_confirmed": "Not confirmed, so nothing was done.",
   "error.remote_cannot_confirm": "This PC cannot ask for your password.",
   "error.remote_not_asked":

@@ -131,6 +131,11 @@ func (r *Repository) Take(ctx context.Context, folder string, t remote.Took) err
 				return err
 			}
 		}
+		if t.Answered != nil {
+			if err := answered(ctx, tx, folder, t.From, *t.Answered); err != nil {
+				return err
+			}
+		}
 		if t.Erased > 0 {
 			if err := erased(ctx, tx, folder, t.From, t.Erased); err != nil {
 				return err
@@ -242,9 +247,9 @@ func queue(ctx context.Context, tx *sql.Tx, folder string, to format.Hash, word 
 	if err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, "INSERT INTO remote_outbox (folder, device, number, word, name, answers, data, names) "+
-		"SELECT folder, device, kept, ?, ?, ?, ?, ? FROM remote_peers WHERE folder = ? AND device = ?",
-		word.ID[:], word.Name, idBytes(word.Answers), string(word.Data), string(names), folder, to[:])
+	_, err = tx.ExecContext(ctx, "INSERT INTO remote_outbox (folder, device, number, word, name, answers, data, names, until) "+
+		"SELECT folder, device, kept, ?, ?, ?, ?, ?, ? FROM remote_peers WHERE folder = ? AND device = ?",
+		word.ID[:], word.Name, idBytes(word.Answers), string(word.Data), string(names), word.Until, folder, to[:])
 	return err
 }
 

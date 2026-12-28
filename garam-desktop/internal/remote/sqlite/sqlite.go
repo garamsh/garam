@@ -194,7 +194,7 @@ func (r *Repository) endListed(ctx context.Context, tx *sql.Tx) error {
 // of their receiving keys stay until the keys are deleted, and what they
 // wrote that has not begun will not.
 func dropFollowed(ctx context.Context, tx *sql.Tx) error {
-	for _, table := range []string{"remote_entries", "remote_leavings", "remote_key_documents", "remote_peers"} {
+	for _, table := range []string{"remote_entries", "remote_leavings", "remote_key_documents", "remote_wrote", "remote_peers"} {
 		if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE folder IN (SELECT folder FROM remote_devices WHERE state = ?)", remote.StateEnded); err != nil {
 			return err
 		}
@@ -254,6 +254,16 @@ func (r *Repository) Follow(ctx context.Context, folder string, added []remote.E
 		ids, err := json.Marshal(hexes(listed))
 		if err != nil {
 			return err
+		}
+		// What was said to a PC that left is not lost with it: what still
+		// waited is set apart, and a press and what was taken are forgotten.
+		for _, query := range []string{
+			"DELETE FROM remote_wrote WHERE folder = ?1 AND lower(hex(device)) NOT IN (SELECT value FROM json_each(?2)) AND (card <> '' OR state IN ('received', 'taken_back'))",
+			"UPDATE remote_wrote SET state = 'undelivered', bot = '' WHERE folder = ?1 AND lower(hex(device)) NOT IN (SELECT value FROM json_each(?2)) AND state = 'waiting'",
+		} {
+			if _, err := tx.ExecContext(ctx, query, folder, string(ids)); err != nil {
+				return err
+			}
 		}
 		for _, table := range []string{"remote_key_documents", "remote_peers"} {
 			if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE folder = ? AND lower(hex(device)) NOT IN (SELECT value FROM json_each(?))", folder, string(ids)); err != nil {

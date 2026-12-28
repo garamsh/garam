@@ -597,14 +597,14 @@ function named(t: RemoteT, word: RemoteWord, name: string) {
   );
 }
 
-// What a device is, by its kind and whether it has bots.
+// What a device that only chats is. A PC has no line: whether it has bots
+// is not known as it is added.
 function deviceWord({
   kind,
-  role,
-}: NonNullable<RemoteApproval["other"]>): RemoteWord {
+}: NonNullable<RemoteApproval["other"]>): RemoteWord | undefined {
   if (kind === "browser") return "remote.deviceBrowser";
   if (kind === "phone") return "remote.devicePhone";
-  return role === "viewer" ? "remote.devicePC" : "remote.deviceHost";
+  return undefined;
 }
 
 // How long a question has been in view before it takes an answer, so
@@ -857,6 +857,7 @@ function Allow({
 >) {
   const other = approval.other;
   const name = other?.name ?? "";
+  const word = other && deviceWord(other);
   const browser = other?.kind === "browser";
   const writing = approval.step === "list";
   const [settled, setSettled] = useState(false);
@@ -892,7 +893,7 @@ function Allow({
           <bdi>{name}</bdi>
         </p>
       )}
-      {other && <p className="mt-2 font-semibold">{t(deviceWord(other))}</p>}
+      {word && <p className="mt-2 font-semibold">{t(word)}</p>}
       {browser ? (
         <>
           <DialogText>{t("remote.browserReads")}</DialogText>

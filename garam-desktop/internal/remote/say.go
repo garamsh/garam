@@ -28,6 +28,11 @@ func (s *service) say(ctx context.Context, d device, to format.Hash, name string
 	if err != nil {
 		return err
 	}
+	return s.sayWord(ctx, d, to, word)
+}
+
+// sayWord is say of a word that was made already.
+func (s *service) sayWord(ctx context.Context, d device, to format.Hash, word format.Word) error {
 	number, at, again, err := s.repository.Stamp(ctx, d.Folder, to, format.ClassLive, s.now().UnixMilli())
 	if err != nil {
 		return err
@@ -35,7 +40,7 @@ func (s *service) say(ctx context.Context, d device, to format.Hash, name string
 	if err := s.send(ctx, d, to, format.Head{
 		Class: format.ClassLive, Number: number, At: at, Until: at + liveFor.Milliseconds(),
 	}, word); err != nil {
-		s.log.InfoContext(ctx, "a word to a device was not sent", "to", to, "word", name, "err", err)
+		s.log.InfoContext(ctx, "a word to a device was not sent", "to", to, "word", word.Name, "err", err)
 	}
 	if again {
 		return s.sealAnew(ctx, d, to, at)
@@ -98,6 +103,13 @@ func (s *service) flush(ctx context.Context, d device, to format.Hash) error {
 			Class: format.ClassKept, Number: q.Number, At: at, Until: q.Until,
 		}, word)
 		switch {
+		case errors.Is(err, format.ErrSize):
+			// It will never fit, and holds up none of those after it.
+			s.log.WarnContext(ctx, "a word too long to be sent was dropped", "to", to, "word", q.Name)
+			if err := s.repository.Unsendable(ctx, d.Folder, to, q.ID); err != nil {
+				return err
+			}
+			s.farChanged()
 		case errors.Is(err, errAside):
 			// The next may be one that a browser is told all the same.
 		case err != nil:

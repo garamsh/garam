@@ -34,6 +34,7 @@ import {
 import {
   type ReactNode,
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -67,6 +68,7 @@ import { HubAvatar, LooksContext } from "./components/HubAvatar";
 import { NodeType } from "./core/coworkCore";
 import { useDue } from "./cowork/CoworkItem";
 import { FirstBot } from "./bots/FirstBot";
+import { FarsContext, useFars } from "./far/useFars";
 import { NewBotCard } from "./bots/NewBotCard";
 import { type Core, ListingState, type OpenedChat } from "./core/place";
 import { PlaceStateContext } from "./computer/PlaceState";
@@ -134,10 +136,20 @@ export function App({ core }: { core: Core }) {
     <LinkOpener.Provider value={core.openLink}>
       <KeptNotices>
         <Toasts>
-          <Screens core={core} />
+          <WithFars core={core} />
         </Toasts>
       </KeptNotices>
     </LinkOpener.Provider>
+  );
+}
+
+// The bots of the owner's other PCs, read once for every screen.
+function WithFars({ core }: { core: Core }) {
+  const fars = useFars(core);
+  return (
+    <FarsContext.Provider value={fars}>
+      <Screens core={core} />
+    </FarsContext.Provider>
   );
 }
 
@@ -154,6 +166,7 @@ function Toasts({ children }: { children: ReactNode }) {
 function Screens({ core }: { core: Core }) {
   const t = useT();
   const remote = useRemoteBuilt(core);
+  const fars = useContext(FarsContext);
   const format = useFormat();
   const due = useDue();
   const botNames = useNames(core);
@@ -318,13 +331,15 @@ function Screens({ core }: { core: Core }) {
         setView("first");
       return;
     }
-    if (state.read.bots.length || looks.size) {
+    // A PC with no bot of its own chats with those of another.
+    if (!state.read.bots.length && !looks.size && !fars.pcs) return;
+    if (state.read.bots.length || looks.size || fars.pcs?.length) {
       setAt(org?.id);
       setView("chat");
     }
     // Unread participants leave no telling that there is no bot.
     else setView(hub ? "first" : "bots");
-  }, [view, state.read, state.blocked, hub, looks, org]);
+  }, [view, state.read, state.blocked, hub, looks, org, fars.pcs]);
 
   // Back and Forward, which walk the screens shown. What a click or the
   // search had opened goes, as it does on leaving for another screen.
@@ -484,6 +499,12 @@ function Screens({ core }: { core: Core }) {
     }
     enter(screenOf("settings"), { drill: true, section: "members" });
   };
+  // Where remote use is built in and no other PC is connected, a PC with
+  // no bot says how to use another's.
+  const openDevices =
+    fars.built && fars.pcs?.length === 0
+      ? () => showSection("devices")
+      : undefined;
   const openAccounts = () =>
     enter(screenOf("settings"), { drill: true, section: "ai" });
   const openStopSwitch = () => {
@@ -994,7 +1015,11 @@ function Screens({ core }: { core: Core }) {
                       back={() => setSigningIn(false)}
                     />
                   ) : shown === "first" ? (
-                    <FirstBot core={core} created={created} />
+                    <FirstBot
+                      core={core}
+                      created={created}
+                      openDevices={openDevices}
+                    />
                   ) : shown === "new" ? (
                     <NewBotCard
                       core={core}
@@ -1014,6 +1039,7 @@ function Screens({ core }: { core: Core }) {
                       opened={openedChat}
                       newBot={newBot}
                       signInToClaude={openAccounts}
+                      openDevices={openDevices}
                       organizations={orgs}
                       cowork={core}
                       account={person?.id}

@@ -1204,6 +1204,158 @@ export interface RemoteDevice {
 }
 
 /**
+ * RemoteFarBot is a bot of another PC, with the chat the owner has with
+ * it.
+ */
+export interface RemoteFarBot {
+    "ID": string;
+    "Name": string;
+    "Look": string;
+
+    /**
+     * Working says that a work of it is under way, and Doing its name.
+     */
+    "Working": boolean;
+    "Doing": string;
+
+    /**
+     * Chat is "" until the first message.
+     */
+    "Chat": string;
+    "LastAt": number;
+    "Unread": number;
+    "Archived": boolean;
+}
+
+/**
+ * RemoteFarButton is one answer a card offers.
+ */
+export interface RemoteFarButton {
+    "Const": string;
+    "Title": string;
+    "Note": string;
+}
+
+/**
+ * RemoteFarCard is what a bot asks under a message.
+ */
+export interface RemoteFarCard {
+    "ID": string;
+    "Title": string;
+    "Text": string;
+    "Facts": RemoteFarFact[] | null;
+    "Buttons": RemoteFarButton[] | null;
+    "Digest": string;
+
+    /**
+     * Open says that it still waits, and Here that this device may answer
+     * it.
+     */
+    "Open": boolean;
+    "Here": boolean;
+    "Pick": string;
+}
+
+/**
+ * RemoteFarChat is a chat of another PC as far as it is held.
+ */
+export interface RemoteFarChat {
+    "Items": RemoteFarItem[] | null;
+
+    /**
+     * Older says that there are messages before these.
+     */
+    "Older": boolean;
+    "Working": boolean;
+    "Doing": string;
+
+    /**
+     * Wrote is what was said from here that Items do not show.
+     */
+    "Wrote": RemoteFarWrote[] | null;
+}
+
+/**
+ * RemoteFarFact is one thing that PC says of what is asked.
+ */
+export interface RemoteFarFact {
+    "Name": string;
+    "Value": string;
+}
+
+/**
+ * RemoteFarItem is one message of it.
+ */
+export interface RemoteFarItem {
+    "ID": string;
+    "Place": number;
+
+    /**
+     * Mine is one the owner wrote.
+     */
+    "Mine": boolean;
+    "At": number;
+    "Text": string;
+
+    /**
+     * Cut says that Text is not the whole of it yet.
+     */
+    "Cut": boolean;
+    "Files": number;
+
+    /**
+     * Kept says that the item stands for what is read on that PC alone.
+     */
+    "Kept": boolean;
+    "Quoted": string;
+    "Card": RemoteFarCard | null;
+}
+
+/**
+ * RemoteFarLost is a text said from here to another PC that was not
+ * delivered and has no chat left to show in.
+ */
+export interface RemoteFarLost {
+    "ID": string;
+
+    /**
+     * PC is that PC's ID, and Name the name it had.
+     */
+    "PC": string;
+    "Name": string;
+    "Text": string;
+    "At": number;
+}
+
+/**
+ * RemoteFarPC is another PC of the owner's that runs bots.
+ */
+export interface RemoteFarPC {
+    "ID": string;
+    "Name": string;
+    "On": boolean;
+
+    /**
+     * Answered says that it has said what it has, at least once.
+     */
+    "Answered": boolean;
+    "Bots": RemoteFarBot[] | null;
+}
+
+/**
+ * RemoteFarWrote is what was said from here: words, or a press on a card.
+ */
+export interface RemoteFarWrote {
+    "ID": string;
+    "Card": string;
+    "Pick": string;
+    "Text": string;
+    "State": string;
+    "Reason": string;
+    "At": number;
+}
+
+/**
  * RemoteOther is the other device of an approval.
  */
 export interface RemoteOther {

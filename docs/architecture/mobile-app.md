@@ -21,7 +21,8 @@ so on each screen.
   English words.
 - **Every screen reaches a PC's data through one port,**
   `HostPort` (`lib/host/`). `lib/main.dart` is the composition site and
-  gives it the implementation of a phone that no PC has approved.
+  gives it the implementation of a phone that no PC has approved, or in
+  a build with remote use `PhoneHost` (`lib/host/link/phone_host.dart`).
   `demo/main.dart` gives it made-up data, for development and pictures.
 - **A person signs in on the app's own screens** (ADR-0452 of
   garam-server), and nothing of the app is shown before. The password is
@@ -252,10 +253,14 @@ so on each screen.
   Where garam has nothing for the phone as things stand, it looks again
   after 15 minutes, or when a screen asks. Nothing of one session is sent
   in another, and forgetting the phone waits for the requests that are
-  out. No screen starts it yet,
-  and the phone does not replace its own keys. The device list waits on a
+  out. The phone does not replace its own keys. The device list waits on a
   removal for each PC until the phone has kept that PC's word that it acts
   by the entry.
+- **`PhoneHost` puts them together** while somebody is signed in and the
+  phone is in that account's list, which it looks for every 30 seconds,
+  and at once after a sign-in or a link. As a stream holds anew it reads
+  which PCs are connected and asks for their lists whole. A session that
+  ends takes what was on the screen with it.
 - **The lists are put together from each PC's `view` words**
   (`lib/host/link/views.dart`), held in memory and asked for whole as the
   phone connects. While a screen watches them each PC is told every 30

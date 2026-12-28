@@ -1,53 +1,24 @@
-import { CalendarIcon, PaperclipIcon, PlusIcon, XIcon } from "lucide-react";
-import {
-  type KeyboardEvent,
-  type ReactNode,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { CalendarIcon, PaperclipIcon } from "lucide-react";
+import { type ReactNode, useEffect, useRef } from "react";
 
-import { Face } from "../arrivals/face";
 import { Button } from "../ui/button";
 import { DateField } from "../ui/date-field";
 import { Input } from "../ui/input";
 import { Popover, PopoverAnchor, PopoverContent } from "../ui/popover";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../ui/select";
 import { Textarea } from "../ui/textarea";
+import {
+  AddButton,
+  AssigneeSelect,
+  ButtonLines,
+  Chip,
+  Removable,
+  TEXT,
+  TITLE,
+  useDraft,
+} from "./draft";
 import { useEnv } from "./env";
-import type { Draft, Sender } from "./model";
+import type { Unshared } from "./model";
 import type { TaskPort } from "./port";
-
-// The platform's limits of a task and of a question's buttons.
-const TITLE = 100;
-const TEXT = 8000;
-const BUTTONS = 6;
-const LABEL = 40;
-
-interface Written {
-  id: string;
-  title: string;
-  text: string;
-  assignee: string;
-  due?: string;
-  links: { link: string; title: string }[];
-  buttons: string[];
-}
-
-const blank = (): Written => ({
-  id: crypto.randomUUID(),
-  title: "",
-  text: "",
-  assignee: "",
-  links: [],
-  buttons: [],
-});
 
 /**
  * The small window a task is written in, under the head it hangs from.
@@ -64,78 +35,31 @@ export function NewTask({
   port: TaskPort;
   open: boolean;
   close: () => void;
-  made: () => void;
+  made: (task: string, unshared: readonly Unshared[]) => void;
   // The head the window hangs under.
   children: ReactNode;
 }) {
-  const { t, why, language, pickDocument } = useEnv();
-  const [written, setWritten] = useState(blank);
-  const [people, setPeople] = useState<readonly Sender[]>([]);
-  const [sending, setSending] = useState(false);
-  const [failed, setFailed] = useState<string>();
+  const { t, language, pickDocument } = useEnv();
   // Where the focus was, to give it back.
   const opener = useRef<HTMLElement | null>(null);
-  const write = (part: Partial<Written>) =>
-    setWritten((was) => ({ ...was, ...part }));
+  const draft = useDraft({
+    port,
+    open,
+    made: (task, unshared) => {
+      made(task, unshared);
+      close();
+    },
+  });
+  const { written, write, setWritten, sending, failed, ready } = draft;
+  const { create, enter } = draft;
 
   useEffect(() => {
-    if (!open) return;
-    opener.current = document.activeElement as HTMLElement | null;
-    let gone = false;
-    port.people().then(
-      (all) => !gone && setPeople(all),
-      (error: unknown) => !gone && setFailed(why(error)),
-    );
-    return () => {
-      gone = true;
-    };
-  }, [open, port, why]);
-
-  const assignee =
-    people.find((one) => one.id === written.assignee) ?? people[0];
-  const ready = !!written.title.trim() && !sending;
+    if (open) opener.current = document.activeElement as HTMLElement | null;
+  }, [open]);
 
   const giveUp = () => {
-    setWritten(blank());
-    setFailed(undefined);
+    draft.clear();
     close();
-  };
-
-  const create = async () => {
-    if (!ready) return;
-    setSending(true);
-    setFailed(undefined);
-    const labels = written.buttons.map((label) => label.trim()).filter(Boolean);
-    const draft: Draft = {
-      id: written.id,
-      title: written.title.trim(),
-      text: written.text.trim() || undefined,
-      assignee: assignee?.id,
-      due: written.due,
-      links: written.links.map((one) => one.link),
-      buttons: labels.map((label, place) => ({
-        label,
-        kind: place === 0 ? "primary" : "default",
-      })),
-    };
-    try {
-      await port.create(draft);
-      made();
-      giveUp();
-    } catch (error) {
-      // The same ID goes again, so a lost answer makes no second task.
-      setFailed(why(error));
-    } finally {
-      setSending(false);
-    }
-  };
-
-  // Enter in a line makes the task; in the text it takes the modifier.
-  const enter = (event: KeyboardEvent, modified: boolean) => {
-    if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
-    if (modified && !event.ctrlKey && !event.metaKey) return;
-    event.preventDefault();
-    void create();
   };
 
   return (
@@ -167,25 +91,7 @@ export function NewTask({
           />
         </Label>
         <Label name={t("taskPages.draft.assignee")}>
-          <Select
-            value={assignee?.id ?? ""}
-            onValueChange={(id) => write({ assignee: id })}
-          >
-            <SelectTrigger
-              aria-label={t("taskPages.draft.assignee")}
-              className="w-full rounded-row pl-3 data-[size=default]:h-10"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {people.map((one) => (
-                <SelectItem key={one.id} value={one.id}>
-                  <Face sender={one} size={24} />
-                  {one.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <AssigneeSelect draft={draft} />
         </Label>
         <Label name={t("taskPages.draft.text")}>
           <Textarea
@@ -225,33 +131,7 @@ export function NewTask({
             />
           </Removable>
         )}
-        {written.buttons.map((label, place) => (
-          <Removable
-            key={place}
-            remove={() =>
-              write({
-                buttons: written.buttons.filter((_, at) => at !== place),
-              })
-            }
-          >
-            <Input
-              autoFocus
-              value={label}
-              maxLength={LABEL}
-              aria-label={t("taskPages.draft.button")}
-              placeholder={t("taskPages.draft.button")}
-              className="h-9 flex-1 rounded-row px-3 text-sm"
-              onChange={(event) =>
-                write({
-                  buttons: written.buttons.map((was, at) =>
-                    at === place ? event.target.value : was,
-                  ),
-                })
-              }
-              onKeyDown={(event) => enter(event, false)}
-            />
-          </Removable>
-        ))}
+        <ButtonLines draft={draft} />
         <div className="mt-3 flex flex-wrap gap-2">
           {pickDocument && (
             <Chip
@@ -278,13 +158,7 @@ export function NewTask({
           >
             {t("taskPages.draft.due")}
           </Chip>
-          <Chip
-            icon={<PlusIcon aria-hidden />}
-            disabled={written.buttons.length >= BUTTONS}
-            onClick={() => write({ buttons: [...written.buttons, ""] })}
-          >
-            {t("taskPages.draft.addButton")}
-          </Chip>
+          <AddButton draft={draft} />
         </div>
         {failed && (
           <p role="alert" className="mt-3 text-sm text-danger">
@@ -320,53 +194,6 @@ function Label({ name, children }: { name: string; children: ReactNode }) {
         {name}
       </span>
       {children}
-    </div>
-  );
-}
-
-function Chip({
-  icon,
-  children,
-  ...props
-}: {
-  icon: ReactNode;
-  children: ReactNode;
-  disabled?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <Button
-      variant="outline"
-      className="h-8 rounded-row px-3 text-sm font-normal text-muted-foreground"
-      {...props}
-    >
-      {icon}
-      {children}
-    </Button>
-  );
-}
-
-// Something added to the task, with a way to take it off again.
-function Removable({
-  remove,
-  children,
-}: {
-  remove: () => void;
-  children: ReactNode;
-}) {
-  const { t } = useEnv();
-  return (
-    <div className="mt-2 flex items-center gap-2">
-      {children}
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        className="text-muted-foreground"
-        aria-label={t("taskPages.draft.remove")}
-        onClick={remove}
-      >
-        <XIcon aria-hidden />
-      </Button>
     </div>
   );
 }

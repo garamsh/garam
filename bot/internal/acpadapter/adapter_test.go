@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -986,4 +987,49 @@ func TestAdapter_StarsTheProxysWordOutOfATasksReason(t *testing.T) {
 	refused := done(t, r.run("s", "error", askError))
 
 	assert.Contains(t, refused.Reason, "the ******** is down")
+}
+
+// A task that ended leaves nothing running that a command of it put in the background, and the
+// agent keeps what it holds itself until it ends.
+func TestAdapter_EndsWhatATaskLeftRunningAndKeepsTheAgentsOwn(t *testing.T) {
+	r := newRig(t, fakeProfile())
+	r.start("s", r.spec)
+	dir := t.TempDir()
+
+	r.run("s", "one", askStays+dir)
+
+	assertEnds(t, filepath.Join(dir, "detached"))
+	kept := pidIn(t, filepath.Join(dir, "kept"))
+	assert.True(t, runs(kept), "the agent's own child ended with the task")
+
+	r.do(http.MethodDelete, "sessions/s", nil)
+
+	assertEnds(t, filepath.Join(dir, "kept"))
+}
+
+// assertEnds fails unless the process whose id file holds ends.
+func assertEnds(t *testing.T, file string) {
+	t.Helper()
+	pid := pidIn(t, file)
+	t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
+	assert.Eventually(t, func() bool { return !runs(pid) }, 10*time.Second, 20*time.Millisecond, "process %d runs on", pid)
+}
+
+func pidIn(t *testing.T, file string) int {
+	t.Helper()
+	var pid int
+	require.Eventually(t, func() bool {
+		raw, err := os.ReadFile(file)
+		pid, _ = strconv.Atoi(strings.TrimSpace(string(raw)))
+		return err == nil && pid > 1
+	}, 10*time.Second, 20*time.Millisecond)
+
+	return pid
+}
+
+// runs is whether pid is a process that has not ended.
+func runs(pid int) bool {
+	stat, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
+
+	return err == nil && !strings.HasPrefix(string(stat[bytes.LastIndexByte(stat, ')')+1:]), " Z")
 }

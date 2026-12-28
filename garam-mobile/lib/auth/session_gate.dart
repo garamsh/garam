@@ -3,10 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../deletion/closing_screen.dart';
-import '../deletion/deletion_port.dart';
 import '../design/theme.dart';
 import '../deletion/unread_screen.dart';
 import 'start_screen.dart';
+import '../deletion/deletion_port.dart';
+import '../sign_ins/ways_port.dart';
 
 /// Shows [child] to who is signed in, the first screen to who is not, and
 /// to an account being deleted what can still be done with it.
@@ -18,7 +19,7 @@ class SessionGate extends StatefulWidget {
     this.now = DateTime.now,
   });
 
-  final DeletionPort session;
+  final WaysPort session;
   final Widget child;
   final DateTime Function() now;
 

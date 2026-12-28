@@ -10,9 +10,10 @@ import { Button } from "../ui/button";
 import { TaskPage } from "./detail";
 import { useEnv } from "./env";
 import { TaskTable } from "./list";
-import type { MoveKind, TaskSummary } from "./model";
+import type { MoveKind, TaskSummary, Unshared } from "./model";
 import { NewTask } from "./new-task";
 import type { TaskPort } from "./port";
+import { useShare } from "./share";
 
 /**
  * The tasks of one organization (ADR-0475): the list, one task's own
@@ -40,6 +41,8 @@ export function TasksScreen({
   const page = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const last = useRef<string>(undefined);
+  const create = useRef<HTMLDivElement>(null);
+  const share = useShare((one, link) => port.share(one, link));
   // The focus goes to the page that opens, so its keys work at once, and
   // back to the task's line when it closes.
   useEffect(() => {
@@ -67,8 +70,11 @@ export function TasksScreen({
         changed();
       });
   };
+  // A task given asks about the pages its assignee cannot read.
+  const giving = (id: string, call: () => Promise<readonly Unshared[]>) =>
+    act(id, () => call().then((pages) => share.ask(id, pages)));
   const move = (one: TaskSummary, to: MoveKind, assignee?: string) =>
-    act(one.id, () => port.move(one, to, assignee));
+    giving(one.id, () => port.move(one, to, assignee));
   const remove = (one: TaskSummary) =>
     act(
       one.id,
@@ -99,16 +105,22 @@ export function TasksScreen({
         port={port}
         open={writing}
         close={() => setWriting(false)}
-        made={changed}
+        made={(id, unshared) => {
+          // Under "new task" where the list does not show the line.
+          share.ask(id, unshared, create.current);
+          changed();
+        }}
       >
         <ScreenHead title={t("taskPages.title")} lead={menu}>
           {!none && (
-            <Button
-              className="h-9 rounded-row px-3 text-sm font-semibold"
-              onClick={() => setWriting(true)}
-            >
-              {t("taskPages.new")}
-            </Button>
+            <div ref={create}>
+              <Button
+                className="h-9 rounded-row px-3 text-sm font-semibold"
+                onClick={() => setWriting(true)}
+              >
+                {t("taskPages.new")}
+              </Button>
+            </div>
           )}
         </ScreenHead>
       </NewTask>
@@ -168,6 +180,7 @@ export function TasksScreen({
   return (
     <>
       {listed}
+      {share.question}
       {task && (
         <div
           ref={page}
@@ -192,6 +205,7 @@ export function TasksScreen({
             stamp={stamp}
             busy={busy.has(task)}
             act={(call) => act(task, call)}
+            give={(one, bot) => giving(one.id, () => port.give(one, bot))}
             move={move}
             remove={remove}
             back={() => choose(undefined)}

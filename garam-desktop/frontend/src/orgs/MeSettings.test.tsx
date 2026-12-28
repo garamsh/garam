@@ -8,6 +8,8 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import type { Notifications as Kinds } from "../core/account";
+import type { Core } from "../core/place";
+import { stubAccount } from "../testing/stubAccount";
 import { Look } from "../settings/Look";
 import { Notifications } from "../settings/Notifications";
 import { Profile } from "../auth/Profile";
@@ -18,6 +20,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const app = {
+  core: stubAccount as Core,
+  openAccount: async () => {},
+};
+
 const sam = {
   id: "grn:user:sam",
   name: "Sam",
@@ -26,7 +33,15 @@ const sam = {
 
 test("the profile shows the name and organizations and signs out", () => {
   const signOut = vi.fn();
-  render(<Profile signedIn person={sam} signIn={() => {}} signOut={signOut} />);
+  render(
+    <Profile
+      {...app}
+      signedIn
+      person={sam}
+      signIn={() => {}}
+      signOut={signOut}
+    />,
+  );
 
   expect(
     screen.getByRole("heading", { level: 1, name: "Profile" }),
@@ -39,74 +54,14 @@ test("the profile shows the name and organizations and signs out", () => {
   expect(signOut).toHaveBeenCalled();
 });
 
-test("the profile disconnects this device", () => {
-  const disconnect = vi.fn();
+test("the profile of a PC signed out without reaching garam says so", () => {
   render(
     <Profile
-      signedIn
-      person={sam}
-      signIn={() => {}}
-      signOut={() => {}}
-      disconnect={disconnect}
-    />,
-  );
-
-  fireEvent.click(
-    screen.getByRole("button", { name: "Disconnect this device" }),
-  );
-  expect(disconnect, "one click only asks").not.toHaveBeenCalled();
-  screen.getByText("Deletes the session and the device key from the keychain.");
-  fireEvent.click(
-    screen.getByRole("button", { name: "Disconnect this device" }),
-  );
-  expect(disconnect).toHaveBeenCalledOnce();
-});
-
-test("the profile leaves the device connected when the person cancels", () => {
-  const disconnect = vi.fn();
-  render(
-    <Profile
-      signedIn
-      person={sam}
-      signIn={() => {}}
-      signOut={() => {}}
-      disconnect={disconnect}
-    />,
-  );
-
-  fireEvent.click(
-    screen.getByRole("button", { name: "Disconnect this device" }),
-  );
-  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-
-  expect(disconnect).not.toHaveBeenCalled();
-  expect(
-    screen.queryByText(
-      "Deletes the session and the device key from the keychain.",
-    ),
-  ).toBeNull();
-});
-
-test("the profile of a disconnected device says to sign in again, and says where garam was not reached", () => {
-  const { rerender } = render(
-    <Profile
+      {...app}
       signedIn={false}
+      unreached
       signIn={() => {}}
       signOut={() => {}}
-      disconnected="revoked"
-    />,
-  );
-  expect(screen.getByRole("status").textContent).toBe(
-    "This device is disconnected. Sign in to use it again.",
-  );
-  expect(screen.getByRole("button", { name: "Sign in" })).toBeDefined();
-
-  rerender(
-    <Profile
-      signedIn={false}
-      signIn={() => {}}
-      signOut={() => {}}
-      disconnected="unreached"
     />,
   );
   expect(screen.getByRole("status").textContent).toContain("wasn’t reached");
@@ -114,7 +69,9 @@ test("the profile of a disconnected device says to sign in again, and says where
 
 test("the profile of a PC with no account offers signing in", () => {
   const signIn = vi.fn();
-  render(<Profile signedIn={false} signIn={signIn} signOut={() => {}} />);
+  render(
+    <Profile {...app} signedIn={false} signIn={signIn} signOut={() => {}} />,
+  );
 
   fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
   expect(signIn).toHaveBeenCalled();
@@ -123,7 +80,7 @@ test("the profile of a PC with no account offers signing in", () => {
 });
 
 test("the profile holds its place before the core says whether it is signed in", () => {
-  render(<Profile signIn={() => {}} signOut={() => {}} />);
+  render(<Profile {...app} signIn={() => {}} signOut={() => {}} />);
   expect(
     screen.getByRole("heading", { level: 1, name: "Profile" }),
   ).toBeDefined();
@@ -134,6 +91,7 @@ test("the profile holds its place before the core says whether it is signed in",
 test("the profile of a person in no organization leaves the line out", () => {
   render(
     <Profile
+      {...app}
       signedIn
       person={{ id: "grn:user:sam", name: "Sam", orgs: [] }}
       signIn={() => {}}
@@ -145,7 +103,7 @@ test("the profile of a person in no organization leaves the line out", () => {
 });
 
 test("the profile says so when the person could not be read", () => {
-  render(<Profile signedIn signIn={() => {}} signOut={() => {}} />);
+  render(<Profile {...app} signedIn signIn={() => {}} signOut={() => {}} />);
   expect(screen.getByText("Couldn’t read the name.")).toBeDefined();
 });
 
@@ -206,6 +164,7 @@ test("the name is changed from the profile and the new one is asked for", async 
   const rename = vi.fn(async () => {});
   render(
     <Profile
+      {...app}
       signedIn
       person={sam}
       signIn={() => {}}
@@ -232,6 +191,7 @@ test("a name the platform refuses is said and stays in the box", async () => {
   });
   render(
     <Profile
+      {...app}
       signedIn
       person={sam}
       signIn={() => {}}
@@ -255,6 +215,7 @@ test("a name the platform refuses is said and stays in the box", async () => {
 test("an empty name cannot be saved", () => {
   render(
     <Profile
+      {...app}
       signedIn
       person={sam}
       signIn={() => {}}
@@ -402,23 +363,24 @@ test("notifications offer the sign-in where no account is signed in", async () =
 });
 
 test("the profile opens where the account is deleted, and says why it could not", async () => {
-  const deleteAccount = vi.fn(async () => {});
+  const openAccount = vi.fn(async () => {});
   render(
     <Profile
+      {...app}
       signedIn
       person={sam}
       signIn={() => {}}
       signOut={() => {}}
-      deleteAccount={deleteAccount}
+      openAccount={openAccount}
     />,
   );
   const button = screen.getByRole("button", { name: "Delete account" });
 
   fireEvent.click(button);
-  expect(deleteAccount).toHaveBeenCalledOnce();
+  expect(openAccount).toHaveBeenCalledOnce();
   expect(screen.queryByRole("alert")).toBeNull();
 
-  deleteAccount.mockRejectedValueOnce(new Error("no browser"));
+  openAccount.mockRejectedValueOnce(new Error("no browser"));
   fireEvent.click(button);
   expect((await screen.findByRole("alert")).textContent).toBe("no browser");
 });

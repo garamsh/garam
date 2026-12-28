@@ -304,6 +304,10 @@ class PhoneHost implements HostPort {
   Stream<Chat> watchChat(String chatId) => _views.watchChat(chatId);
 
   @override
+  Stream<List<WorkStep>> watchSteps(String chatId, String workId) =>
+      _views.watchSteps(chatId, workId);
+
+  @override
   Stream<Home> watchHome() => _views.watchHome();
 
   @override

@@ -37,7 +37,7 @@ func TestMyOrgChats_ReadsEveryPageWithTheTeamsOfTheOther(t *testing.T) {
 		}
 		return answer(w, 200, page)
 	}
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 
 	got, err := c.MyOrgChats(t.Context(), "", []string{"acme"})
 
@@ -68,7 +68,7 @@ func TestMyOrgChats_ReadsEachOrganizationWhereThePlatformHasNoListOfAll(t *testi
 		}
 		return false
 	}
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 
 	got, err := c.MyOrgChats(t.Context(), "", []string{"acme", "bolt", "cove"})
 
@@ -109,7 +109,7 @@ func TestMyOrgChats_SaysAnOrganizationThatDoesNotAnswerInTimeIsSlow(t *testing.T
 		}
 		return false
 	}
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 	t.Cleanup(func() { close(release) })
 	account.SetCallLimit(c, 200*time.Millisecond)
 
@@ -133,7 +133,7 @@ func TestMyOrgChats_AnswersAnErrorWhereTheSignInIsRefusedEverywhere(t *testing.T
 		}
 		return false
 	}
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 
 	_, err := c.MyOrgChats(t.Context(), "", []string{"acme", "bolt"})
 
@@ -151,7 +151,7 @@ func TestReadChat_MarksTheChatReadUpToTheMessage(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 		return true
 	}
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 
 	require.NoError(t, c.ReadChat(t.Context(), "acme", kai, "m1"))
 	assert.Equal(t, kai+" m1", asked)

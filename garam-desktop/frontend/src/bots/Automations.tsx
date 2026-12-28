@@ -314,6 +314,7 @@ export function Automations({
     <Button
       type="button"
       size="lg"
+      className="px-4"
       onClick={() => show("new")}
       disabled={!bots}
     >

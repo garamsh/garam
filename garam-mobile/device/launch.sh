@@ -29,5 +29,18 @@ while [ "$tries" -gt 0 ]; do
 	sleep 2
 done
 echo 'launch: the first screen did not come' >&2
-adb logcat -d | grep -i 'flutter\|AndroidRuntime' | tail -n 40 >&2 || true
+# What is on the screen, and what the app itself logged. The dumps above
+# fill the log, so it is read by the app's process. The job holds no
+# secret and nobody is signed in.
+echo 'launch: on the screen:' >&2
+adb shell cat /sdcard/screen.xml 2>/dev/null |
+	grep -oE '(package|text|content-desc)="[^"]+"' | sort -u >&2 || true
+pid=$(adb shell pidof sh.garam.mobile | tr -d '\r' || true)
+if [ -n "$pid" ]; then
+	echo 'launch: the app logged:' >&2
+	adb logcat -d --pid="$pid" | tail -n 80 >&2 || true
+else
+	echo 'launch: the app is not running' >&2
+	adb logcat -d -s AndroidRuntime:E >&2 || true
+fi
 exit 1

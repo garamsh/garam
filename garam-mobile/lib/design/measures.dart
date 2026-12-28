@@ -729,3 +729,23 @@ abstract final class StartOverMeasures {
   static const double iconGap = 14;
   static const line = TextSpec(size: 16.5, height: 1.4);
 }
+
+/// The line of what a bot did for a message, and the sheet of its steps.
+abstract final class WorkMeasures {
+  static const double height = 26;
+
+  /// With the gap above, what makes the line 44 to press.
+  static const double reachBelow = 2;
+  static const double gap = 7;
+  static const double icon = 16;
+  static const double chevron = 15;
+  static const text = TextSpec(size: 14);
+  static const title = TextSpec(size: 18, weight: 700);
+  static const step = TextSpec(size: 15);
+  static const code = TextSpec(size: 13, height: 1.45);
+  static const double stepTop = 10;
+  static const double nest = 24;
+
+  /// The most of the screen the sheet of steps takes.
+  static const double sheet = 0.8;
+}

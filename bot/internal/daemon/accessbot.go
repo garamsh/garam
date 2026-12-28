@@ -92,12 +92,17 @@ func (s *service) AccessBot(name string) (AccessBot, bool, error) {
 	if err != nil {
 		return AccessBot{}, false, err
 	}
+	// An answer of unisolated makes a run so, which is kept however soon it is over.
+	unisolated := s.unisolatedLocked(bot)
+	if unisolated {
+		s.sayLocked(name, true)
+	}
 	answer := AccessBot{
 		UID: uid, Harness: bot.Spec.Agent.Harness, Model: bot.Spec.Agent.Model,
 		Attachments: slices.Clone(bot.Spec.Workspaces),
 		Egress:      len(bot.Spec.Permissions.Egress) > 0, AuthKind: s.authKindLocked(bot),
 		Subscription: bot.Spec.Agent.Auth == declaration.AuthSubscription, APIKey: bot.Spec.Agent.Auth == declaration.AuthAPIKey,
-		SandboxRequired: sandboxRequired(bot), Confined: bot.Spec.Agent.Confined, Unisolated: s.unisolatedLocked(bot),
+		SandboxRequired: sandboxRequired(bot), Confined: bot.Spec.Agent.Confined, Unisolated: unisolated,
 		EgressHosts: slices.Compact(slices.Sorted(slices.Values(egressHosts(bot.Spec.Permissions.Egress)))),
 	}
 	for _, c := range strings.Split(bot.Annotations[ForbidAnnotation], ",") {

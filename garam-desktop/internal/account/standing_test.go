@@ -91,7 +91,7 @@ func placedOnCluster(f *fake, refuse bool) *int {
 func TestPresence_SaysABotGaramHasNoWordOfByWhatItsClusterMadeOfItsSetup(t *testing.T) {
 	f := newFake()
 	reads := placedOnCluster(f, false)
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 
 	entries, err := c.Presence(t.Context(), "acme")
 
@@ -107,7 +107,7 @@ func TestPresence_SaysABotGaramHasNoWordOfByWhatItsClusterMadeOfItsSetup(t *test
 func TestPresence_KeepsGaramsJudgementWhereTheReportIsRefused(t *testing.T) {
 	f := newFake()
 	reads := placedOnCluster(f, true)
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 
 	entries, err := c.Presence(t.Context(), "acme")
 
@@ -129,7 +129,7 @@ func TestAvailability_OfABotWhosePlaceIsNamedReadsWhatThePlaceMadeOfItsSetup(t *
 		}
 		return inner(w, r, path)
 	}
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 
 	got, err := c.Availability(t.Context(), account.Bot{ID: "runs", Place: account.Place{Org: "acme", GRN: placedInstance}}, nil)
 

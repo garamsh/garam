@@ -501,8 +501,16 @@ the groups. Automations holds what starts bots by themselves and the
 switch that stops all of it, and a bot's own page has the same list for
 that bot. Join / Create, shown to a person in no
 organization, links to garam.sh, which makes accounts and
-organizations, and says so where the account's list could not be read. Profile ends with "Delete
-account", which opens the console's page of sign-ins in the browser: the
+organizations, and says so where the account's list could not be read.
+Profile shows how the person signs in and the devices they are signed in
+on, and signs another device or all others out. It adds or removes no way
+to sign in and changes no password: those buttons, marked as leaving the
+app, open the web's account screen in the browser with `?account=` and the
+signed-in person's GRN, which decides nothing there but lets the screen
+say that the browser holds another account
+([ADR-0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)).
+The lists are read again when the window gets the focus. Profile ends with
+"Delete account", which opens the same screen: the
 app deletes no account itself, and what is on this PC stays, its bots
 declared anew under the account that signs in next
 ([ADR-0420](./adr/0420-a-person-deletes-their-account-after-signing-in-again-it-is-cut-off-at-once-and-erased-after-seven-days-and-what-they-wrote-for-an-organization-stays-without-their-name.md)).
@@ -676,6 +684,9 @@ page shows the grant's code and opens the page that approves it in the
 system's browser; cancelling ends the wait in the core. Signed in, the
 account menu at the column's foot shows the person's nickname and
 organizations, which the core reads from the public API, and signs out.
+There is one sign-out, which leaves no login on the PC whether or not
+garam was reached
+([ADR-0479](./adr/0479-a-desktop-has-one-sign-out-which-leaves-no-login-on-the-pc-whether-or-not-garam-was-reached.md)).
 
 A bound call that panics rejects in the page rather than ending the
 app, and the page puts it in its own words; the core logs the panic.
@@ -1243,6 +1254,21 @@ app may read is made anew before a value is written to it. Windows keeps
 the value from other accounts only: any program the same account runs
 can open the files. A value that is kept and cannot be opened is said to
 be so and is not written over until the person signs in again.
+
+**Where the app's files are follows the system too** (ADR-0477), and
+`internal/folders` alone says where. What this document writes as an XDG
+path is Linux's:
+
+| Holds | Linux | macOS | Windows |
+| --- | --- | --- | --- |
+| the hub's database, Cowork, what lies beside them | `$XDG_DATA_HOME/garam/desktop` | `~/Library/Application Support/garam/desktop` | `%LOCALAPPDATA%\garam\desktop` |
+| the sign-in's credentials path | `$XDG_CONFIG_HOME/garam/desktop` | `~/Library/Application Support/garam/config` | `%LOCALAPPDATA%\garam\config` |
+| the session's lock | `$XDG_RUNTIME_DIR` | `~/Library/Caches/garam/run` | `%LOCALAPPDATA%\garam\run` |
+
+On Windows the secrets lie in the database's folder too, so that
+nothing removes one and leaves the other. Only Linux reads an XDG variable. Windows keeps no mode that says who may
+open a folder, so where Linux and macOS ask that the folder of a socket
+be its owner's alone, Windows asks that the signed-in account own it.
 
 The local hub changes this: it keeps its own records
 in the person's data directory and its connectors' tokens in the

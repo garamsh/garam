@@ -89,20 +89,34 @@ func (p *Provider) takeOver(name v1alpha1.Name) *process {
 	defer conn.Close()
 	log := p.log.With("workspace", name)
 	runner := newRunnerClient(dir, runnerProcess{})
+	rec, why := p.cfg.load(name)
+	bot := ""
+	if why == nil {
+		bot = rec.Spec.Labels[LabelBotUID]
+	}
+	// Asked before the runner is taken, which one that ends refuses. What does not answer has the sandbox
+	// its record asks for, and none where there is no record to say.
+	var version runnerVersion
+	answered := runner.ask(ctx, http.MethodGet, runnerVersionPath, nil, nil, &version)
+	open := version.Unsandboxed
+	if answered != nil {
+		open = why != nil || asksOpen(rec.Spec)
+	}
 	if runner.process, err = runnerOf(conn, func() error { return nil }); err != nil {
 		log.Error("a workspace's runner cannot be held; it ends by itself", "error", err)
+		if open {
+			p.mu.Lock()
+			p.unheld = append(p.unheld, unheldRun{bot: bot, until: time.Now().Add(runnerEnds)})
+			p.mu.Unlock()
+		}
 		return nil
 	}
-	run := &process{done: make(chan struct{}), runner: runner, guest: newGuestClient(p.cfg.controlSocket(name))}
+	run := &process{done: make(chan struct{}), runner: runner, guest: newGuestClient(p.cfg.controlSocket(name)), bot: bot}
+	run.made.Unsandboxed = open
 	p.mu.Lock()
 	p.live[name] = run
 	p.mu.Unlock()
-	rec, why := p.cfg.load(name)
-	if why == nil {
-		run.bot = rec.Spec.Labels[LabelBotUID]
-	}
 	withheld := why == nil && rec.Spec.Labels[LabelAccount] != "" && profileOf(rec.Spec).KeyOnly()
-	var version runnerVersion
 	err = runner.take(ctx)
 	if errors.Is(err, errRunnerEnds) {
 		log.Info("the workspace's runner is ending; the workspace starts anew once it has")
@@ -110,10 +124,9 @@ func (p *Provider) takeOver(name v1alpha1.Name) *process {
 		return run
 	}
 	if err == nil {
-		err = runner.ask(ctx, http.MethodGet, runnerVersionPath, nil, nil, &version)
+		err = answered
 	}
 	if err == nil && !speaks(version.Protocol) {
-		run.made.Unsandboxed = version.Unsandboxed
 		if version.Unsandboxed != p.unsandboxed(rec.Spec) || withheld {
 			log.Warn(endsAt(withheld), "sandbox", !version.Unsandboxed)
 			run.runner.process.tell()
@@ -129,7 +142,12 @@ func (p *Provider) takeOver(name v1alpha1.Name) *process {
 	if err == nil && (state.PID == 0 || state.Workspace != name) {
 		err = fmt.Errorf("it runs %q", state.Workspace)
 	}
-	run.made = state.runnerMade
+	// What a runner that does not say was made from stays as it was taken to be.
+	if err == nil {
+		p.mu.Lock()
+		run.made = state.runnerMade
+		p.mu.Unlock()
+	}
 	go p.follow(run, p.leftovers(name))
 	switch {
 	case err != nil:

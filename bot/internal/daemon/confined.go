@@ -66,6 +66,7 @@ func (s *service) StoppedBot(name string) (AccessBot, bool) {
 func (s *service) forgetUIDLocked(name string) {
 	delete(s.botUIDs, name)
 	delete(s.botConfined, name)
+	delete(s.said, name)
 	delete(s.withheld, name)
 	delete(s.homes, v1alpha1.KindBot+"/"+name)
 }

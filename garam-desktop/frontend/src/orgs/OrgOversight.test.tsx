@@ -41,6 +41,7 @@ const admin = (
       signIn: () => {},
       signOut: () => {},
       rename: async () => {},
+      openAccount: async () => {},
     }}
   />
 );

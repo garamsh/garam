@@ -38,6 +38,9 @@ export type {
     Place,
     Process,
     Promotion,
+    Session,
     SignIn,
+    SignInWay,
+    SignInWays,
     StoreProduct
 } from "./models.js";

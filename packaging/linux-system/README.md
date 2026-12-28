@@ -1,7 +1,7 @@
 # garam's Linux
 
 The Linux garam's bots work in on macOS and Windows
-([ADR-0477](../../docs/architecture/adr/0477-macos-and-windows-bots-work-in-a-linux-of-garams-own.md)).
+([ADR-0477](../../docs/architecture/adr/0477-on-macos-and-windows-garams-bots-work-in-a-linux-of-garams-own-on-the-pc-which-runs-the-linux-daemon-as-it-is.md)).
 On a Linux PC there is none: the bots run on the PC itself.
 
 `build.sh` makes it from Ubuntu 24.04's packages at the snapshot `snapshot`
@@ -30,8 +30,8 @@ make test           # boots the x86-64 system on KVM
 
 The system holds Ubuntu's packages, the units of
 [`bot/packaging`](../../bot/packaging) as they are, and what they are told
-beside them in drop-ins. It holds none of garam's programs: the daemon and its
-adapters are release files, which go on the disk of the work (ADR-0477
+beside them in drop-ins. It holds none of garam's programs: the daemon, its
+adapters and the bridge are release files, which go on the disk of the work (ADR-0477
 decision 5).
 
 ## What cannot change after a release
@@ -49,6 +49,7 @@ A system that replaces another meets the work and the logins the other left
 | The disks on macOS, by their virtio identifier | `garam-work`, `garam-logins`; the system is the first disk, `/dev/vda` |
 | A disk handed over blank | is given its file system by the system, as the PC cannot make ext4 |
 | What the PC tells | `/run/garam-pc/pc-addresses` and `/run/garam-pc/pc-memory` |
+| The bridge on macOS | virtio-vsock port 477, held by the system manager ([ADR-0477](../../docs/architecture/adr/0477-on-macos-and-windows-garams-bots-work-in-a-linux-of-garams-own-on-the-pc-which-runs-the-linux-daemon-as-it-is.md)) |
 
 ## Testing
 

@@ -54,6 +54,29 @@ done
 test "$(findmnt -n -o SOURCE /home/garam)" != "$(findmnt -n -o SOURCE /home/garam/.local/state/garam-bot/logins)" ||
 	fail 'the work and the logins are one disk'
 
+# The bridge's port is the system manager's, and the account that runs the bots cannot open it.
+systemctl is-active --quiet garam-linux-bridge.socket || fail 'the bridge has no socket'
+ss --vsock --listening --processes --numeric | grep -E ':477 .*\(\("systemd",pid=1,' >/dev/null ||
+	fail 'port 477 is not held by the system manager'
+refusal=$(runuser -u garam -- python3 -c '
+import errno, socket
+try:
+    socket.socket(socket.AF_VSOCK, socket.SOCK_STREAM).bind((socket.VMADDR_CID_ANY, 477))
+    print("bound")
+except OSError as e:
+    print(errno.errorcode[e.errno])
+')
+test "$refusal" = EACCES || fail "the account that runs the bots and port 477: $refusal"
+
+# What the PC tells reaches the daemon's unit and a runner's.
+for unit in garam-bot-daemon.service garam-bot-runner@test.service; do
+	told=$(as_garam systemctl --user show -p Environment --value "$unit")
+	for variable in GARAM_PC_ADDRESSES=/run/garam-pc/pc-addresses GARAM_PC_MEMORY=/run/garam-pc/pc-memory; do
+		case " $told " in *" $variable "*) ;; *) fail "$unit lacks $variable" ;; esac
+	done
+done
+say 'the bridge and the units are as the system says'
+
 as_garam systemd-run --user --pipe --quiet -p Delegate=yes -p "WorkingDirectory=$test_disk/pkg" \
 	env PATH=/usr/lib/garam:/usr/bin:/bin GARAM_BOT_REQUIRE_USERNS=1 GARAM_BOT_REQUIRE_CGROUPS=1 \
 	"HOSTWORKSPACE_TEST_IMAGE=$test_disk/image" \

@@ -322,7 +322,8 @@ export const settingsEn = {
     "Outside requests need more than a subscription",
   "automations.unable.organization":
     "Organization bots take no outside requests",
-  "automations.unable.unisolated": "Bots without isolation take no outside requests",
+  "automations.unable.unisolated":
+    "A bot without isolation takes no outside requests",
   "automations.unable.signedOut": "Sign in to garam to use this",
   "automations.madeBy": "Made by",
   "automations.madeAt": "{name}, {time}",

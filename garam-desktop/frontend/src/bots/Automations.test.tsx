@@ -329,7 +329,7 @@ test.each([
 test.each([
   ["signedOut", "Sign in to garam to use this"],
   ["organization", "Organization bots take no outside requests"],
-  ["unisolated", "Bots without isolation take no outside requests"],
+  ["unisolated", "A bot without isolation takes no outside requests"],
   ["subscription", "Outside requests need more than a subscription"],
 ])("offers no outside request to a bot: %s", async (word, words) => {
   render(

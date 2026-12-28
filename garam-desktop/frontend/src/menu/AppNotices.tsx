@@ -14,9 +14,7 @@ export const QUIET_MS = 11_000;
 // or the sign-in the app could not read.
 export interface AccountFailure {
   word:
-    | "shell.readSignInFailed"
-    | "shell.signOutFailed"
-    | "shell.switchOrgFailed";
+    "shell.readSignInFailed" | "shell.signOutFailed" | "shell.switchOrgFailed";
   reason: string;
 }
 

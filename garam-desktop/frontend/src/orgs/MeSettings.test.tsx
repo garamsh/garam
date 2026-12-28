@@ -33,7 +33,15 @@ const sam = {
 
 test("the profile shows the name and organizations and signs out", () => {
   const signOut = vi.fn();
-  render(<Profile {...app} signedIn person={sam} signIn={() => {}} signOut={signOut} />);
+  render(
+    <Profile
+      {...app}
+      signedIn
+      person={sam}
+      signIn={() => {}}
+      signOut={signOut}
+    />,
+  );
 
   expect(
     screen.getByRole("heading", { level: 1, name: "Profile" }),
@@ -48,7 +56,8 @@ test("the profile shows the name and organizations and signs out", () => {
 
 test("the profile of a PC signed out without reaching garam says so", () => {
   render(
-    <Profile {...app}
+    <Profile
+      {...app}
       signedIn={false}
       unreached
       signIn={() => {}}
@@ -60,7 +69,9 @@ test("the profile of a PC signed out without reaching garam says so", () => {
 
 test("the profile of a PC with no account offers signing in", () => {
   const signIn = vi.fn();
-  render(<Profile {...app} signedIn={false} signIn={signIn} signOut={() => {}} />);
+  render(
+    <Profile {...app} signedIn={false} signIn={signIn} signOut={() => {}} />,
+  );
 
   fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
   expect(signIn).toHaveBeenCalled();
@@ -79,7 +90,8 @@ test("the profile holds its place before the core says whether it is signed in",
 
 test("the profile of a person in no organization leaves the line out", () => {
   render(
-    <Profile {...app}
+    <Profile
+      {...app}
       signedIn
       person={{ id: "grn:user:sam", name: "Sam", orgs: [] }}
       signIn={() => {}}
@@ -151,7 +163,8 @@ test("the app starts in the theme that was kept", () => {
 test("the name is changed from the profile and the new one is asked for", async () => {
   const rename = vi.fn(async () => {});
   render(
-    <Profile {...app}
+    <Profile
+      {...app}
       signedIn
       person={sam}
       signIn={() => {}}
@@ -177,7 +190,8 @@ test("a name the platform refuses is said and stays in the box", async () => {
     throw new Error("a nickname is at most 100 characters");
   });
   render(
-    <Profile {...app}
+    <Profile
+      {...app}
       signedIn
       person={sam}
       signIn={() => {}}
@@ -200,7 +214,8 @@ test("a name the platform refuses is said and stays in the box", async () => {
 
 test("an empty name cannot be saved", () => {
   render(
-    <Profile {...app}
+    <Profile
+      {...app}
       signedIn
       person={sam}
       signIn={() => {}}
@@ -350,7 +365,8 @@ test("notifications offer the sign-in where no account is signed in", async () =
 test("the profile opens where the account is deleted, and says why it could not", async () => {
   const openAccount = vi.fn(async () => {});
   render(
-    <Profile {...app}
+    <Profile
+      {...app}
       signedIn
       person={sam}
       signIn={() => {}}

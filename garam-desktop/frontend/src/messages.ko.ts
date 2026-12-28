@@ -272,7 +272,7 @@ export const ko: Record<Word, string> = {
 
   "profile.signIn": "로그인",
   "profile.disconnectedUnreached":
-    "이 기기를 여기서 끊었습니다. garam에 닿지 못해 세션은 나중에 저절로 끝납니다. 다시 쓰려면 로그인하세요.",
+    "로그아웃했습니다. garam에 닿지 못해 garam에는 이 로그인이 남아 있습니다. 다른 기기의 목록이나 웹에서 끝낼 수 있고, 90일 동안 쓰지 않으면 저절로 끝납니다. 다시 쓰려면 로그인하세요.",
   "profile.ways.title": "로그인 방법",
   "profile.ways.google": "Google",
   "profile.ways.apple": "Apple",

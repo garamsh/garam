@@ -3411,3 +3411,7 @@ ADRs:
   proposed from a closed list and pressed; a cluster's bot, a task and a
   command line come later; settles 0476's decision 8, supersedes 0123 in
   part; accepted, not built
+- [0479](./adr/0479-a-desktop-has-one-sign-out-which-leaves-no-login-on-the-pc-whether-or-not-garam-was-reached.md)
+  — the desktop has one sign-out, which deletes the login on the PC
+  whether or not garam was reached and says which; supersedes 0373 in
+  part

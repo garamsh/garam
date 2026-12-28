@@ -273,7 +273,7 @@ export const en = {
 
   "profile.signIn": "Sign in",
   "profile.disconnectedUnreached":
-    "This device is disconnected here. garam wasn’t reached and ends the session itself later. Sign in to use it again.",
+    "You are signed out here. garam wasn’t reached, so garam still holds this sign-in. End it from the device list on another device or on the web; unused, it ends by itself after 90 days. Sign in to use this PC again.",
   "profile.ways.title": "Sign-in methods",
   "profile.ways.google": "Google",
   "profile.ways.apple": "Apple",

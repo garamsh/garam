@@ -135,4 +135,5 @@ if [ "$code" != 0 ] || [ "$passed" = 0 ]; then
 	cat $report
 	fail 'the tests of the host sandbox'
 fi
+sh $test_disk/refusals.sh || fail 'what garam-data refuses'
 say PASS

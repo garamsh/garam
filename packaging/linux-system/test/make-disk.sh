@@ -23,6 +23,6 @@ for link in true false cat connect; do
 	ln -s conformanceimage "$files/image/$link"
 done
 cp "$here/guest.sh" "$files/run.sh"
-cp "$here/names.py" "$files/names.py"
+cp "$here/names.py" "$here/refusals.sh" "$files/"
 rm -f "$image"
 mke2fs -q -t ext4 -d "$files" "$image" 1G

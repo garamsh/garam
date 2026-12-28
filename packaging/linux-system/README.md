@@ -61,5 +61,7 @@ A system that replaces another meets the work and the logins the other left
 `test/` boots the macOS system in QEMU with the signed command line, and lays
 the daemon and the host sandbox's tests of the commit over it from a disk of
 the test's own. The daemon must answer, the tests pass, and a system with
-another root hash or one changed byte must not start. The Windows system is
+another root hash or one changed byte must not start. A work disk that is
+newer, does not say its form, names it or the logins by a link or cannot be
+read is left as it was, and so is a system short of a disk. The Windows system is
 built and compared, and no test here imports it.

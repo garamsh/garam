@@ -106,10 +106,10 @@ void main() {
       approvalKey: (_, _) => throw StateError('no key'),
       write: (host, name, {data}) async => RandomId.random(),
       waiting: (host) async => [],
-      say: (host, name, data) async {
+      say: (host, name, data, {id}) async {
         if (failing) throw const FormatException('not sent');
         said.add((host, name, data));
-        return RandomId.random();
+        return id ?? RandomId.random();
       },
     )..pcs({_pc: 'Studio'});
     views.presence(_pc, true);

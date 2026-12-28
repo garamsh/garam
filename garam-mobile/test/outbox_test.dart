@@ -33,10 +33,10 @@ void main() {
     failing = false;
     views = HostViews(
       approvalKey: (_, _) => throw StateError('no key'),
-      say: (host, name, data) async {
-        final id = RandomId.random();
-        if (name == 'chat.get') asked = id;
-        return id;
+      say: (host, name, data, {id}) async {
+        final said = id ?? RandomId.random();
+        if (name == 'chat.get') asked = said;
+        return said;
       },
       write: (host, name, {data}) async {
         if (failing) throw const FormatException('too long');

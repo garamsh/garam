@@ -99,13 +99,13 @@ class _Phone {
       },
     );
     phone.views = HostViews(
-      say: (host, name, data) async {
+      say: (host, name, data, {id}) async {
         if (phone.lost) throw StateError('no network');
-        final id = await phone.exchange.say(host, name, data: data);
-        phone.said = id;
+        final sent = await phone.exchange.say(host, name, data: data, id: id);
+        phone.said = sent;
         phone._pc = phone._pc.then((_) => phone._answer());
         if (phone.early) await phone._pc;
-        return id;
+        return sent;
       },
       write: (host, name, {data}) async => RandomId.random(),
       waiting: (host) async => [],
@@ -415,10 +415,10 @@ void main() {
     // clock of this test drives their timers alone.
     final said = <RandomId>[];
     final views = HostViews(
-      say: (host, name, data) async {
-        final id = RandomId.random();
-        said.add(id);
-        return id;
+      say: (host, name, data, {id}) async {
+        final sent = id ?? RandomId.random();
+        said.add(sent);
+        return sent;
       },
       write: (host, name, {data}) async => RandomId.random(),
       waiting: (host) async => [],

@@ -58,7 +58,8 @@ class PhoneHost implements HostPort {
     this.look = _look,
   }) {
     _views = HostViews(
-      say: (host, name, data) => _linked.say(host, name, data: data),
+      say: (host, name, data, {id}) =>
+          _linked.say(host, name, data: data, id: id),
       write: (host, name, {data}) => _linked.write(host, name, data: data),
       waiting: (host) => _linked.waiting(host),
       approvalKey: (recipient, button) =>

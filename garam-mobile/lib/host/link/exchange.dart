@@ -220,6 +220,7 @@ class Exchange {
     String name, {
     Json? data,
     RandomId? answers,
+    RandomId? id,
   }) async {
     final peer = await _peer(to);
     return peer.sending.run(() async {
@@ -234,7 +235,7 @@ class Exchange {
         );
       });
       if (again) peer.sent.clear();
-      final word = Word(name, data: data, answers: answers);
+      final word = Word(name, data: data, answers: answers, id: id);
       await _send(
         peer,
         to,

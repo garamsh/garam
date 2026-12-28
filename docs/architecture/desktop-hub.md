@@ -1187,7 +1187,11 @@ for. No webhook is made for such a bot, and one there
 is deleted. In developer mode, where the daemon runs every bot so and
 names none, a webhook is refused and kept, and its requests wait until
 the mode is off. A wait of its own wakes it, as a meeting of the owner's
-does. Owner-made GitHub automations are not in ADR 0451 decision 11's
+does. A wait is kept with how its bot's isolation stood when it was
+made, the bot's identity and when it was last switched, and is dropped
+once that reads otherwise; while it cannot be read the wait wakes
+nobody. An errand's call is refused where the owner's bot runs without
+isolation by then. Owner-made GitHub automations are not in ADR 0451 decision 11's
 table: they carry no outside text, and outside events decide only when
 they run. They do not reach what the bot itself
 once answered, which a new conversation of its engine is given again.

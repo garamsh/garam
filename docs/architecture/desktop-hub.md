@@ -1818,8 +1818,12 @@ hub decides is how a bot reaches them:
   runs the copy, and from its first run the store lists a page there
   before it changes it or gives it an assignee, so that a later copy
   reads as written only what an earlier version wrote; a page it cannot
-  list it does not write. No screen, tool or start of the app reaches
-  either; the tasks are still the pages'.
+  list it does not write. The package also makes a task, moves it, keeps
+  its questions and answers, each participant's "later" and notices, by
+  `lib/task`'s rules; whom a call names, its caller checks. A move or an
+  answer sent again under its key or to its question is kept once. No
+  screen, tool or start of the app reaches any of this; the tasks are
+  still the pages'.
 - **The tools for messages, contacts, the Cowork, comments and a bot's
   memory are `bot/api/hubtool`'s**, which a cluster's connector serves
   too

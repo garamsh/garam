@@ -556,3 +556,13 @@ Each is filled in here before the part that first writes it is merged.
     not know.
   - No way of making garam's Linux anew goes over the bridge, since a
     side of another version is not joined.
+- 2026-12-28 — The same sentence, for the rows of part 4, filled in here.
+  - The daemon and every bot run as one account, `garam`, uid 1000 and
+    gid 1000. No other account of the system has a uid from 1000 up.
+  - The work is mounted at `/home/garam` and the logins at
+    `/home/garam/.local/state/garam-bot/logins`, on both systems.
+  - The form of each is 1, written in `.garam-data` at its root. A greater
+    number is not opened and nothing is written.
+  - On macOS the holder names the two disks by their virtio identifiers,
+    `garam-work` and `garam-logins`, and hands a new one over blank: the PC
+    cannot make ext4, so the system makes it.

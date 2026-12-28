@@ -95,7 +95,7 @@ func (h *RemoteHub) Shown(ctx context.Context) (remote.Shown, error) {
 			shown.Names = map[string]string{}
 		}
 		shown.Names[one.ID] = one.Name
-		gaps := place.IsolationOf(place.WorkspaceKind(one.WorkspaceKind), daemon).Gaps
+		gaps := place.IsolationOf(place.WorkspaceKind(one.WorkspaceKind), daemon, one.ID).Gaps
 		if slices.Contains(gaps, place.GapUnknown) {
 			return remote.Shown{}, errIsolationUnknown
 		}

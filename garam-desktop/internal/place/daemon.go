@@ -105,6 +105,15 @@ func (c *Client) Daemon(ctx context.Context) (DaemonStatus, error) {
 			if status.Unisolated, err = c.unisolated(ctx); err != nil {
 				return DaemonStatus{}, err
 			}
+			// The place was read first: the last such Bot may have been
+			// isolated since, and no name would read as every Bot.
+			if len(status.Unisolated) == 0 {
+				var now v1alpha1.Place
+				if err := c.read(ctx, v1alpha1.Prefix+"/place", &now); err != nil {
+					return DaemonStatus{}, err
+				}
+				status.DeveloperMode = now.DeveloperMode
+			}
 		}
 		if v.Version == v1alpha1.Version && covers(v.SpecRelease, workspaceVersionSince) {
 			if status.Behind, err = c.behind(ctx, status.Version); err != nil {

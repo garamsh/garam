@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -132,4 +133,30 @@ func TestDaemon_NamesTheBotsWhoseIsolationIsOff(t *testing.T) {
 	assert.True(t, status.Unsandboxed("noah"))
 	assert.False(t, status.Unsandboxed("mira"))
 	assert.True(t, place.DaemonStatus{DeveloperMode: true}.Unsandboxed("mira"), "the developer mode that runs them all so")
+}
+
+// The last Bot without isolation may be isolated between the read of the
+// place and of its Bots: none named is then not every Bot.
+func TestDaemon_AskedAsTheLastBotIsIsolatedAgainNamesNoBot(t *testing.T) {
+	daemon := reference.New(reference.Options{Admitted: []int{os.Getuid()}, Owners: []int{os.Getuid()}})
+	next := daemon.Handler()
+	var reads atomic.Int32
+	serveHandler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasSuffix(r.URL.Path, "/place") {
+			next.ServeHTTP(w, r)
+			return
+		}
+		answer := httptest.NewRecorder()
+		next.ServeHTTP(answer, r)
+		var held map[string]any
+		assert.NoError(t, json.Unmarshal(answer.Body.Bytes(), &held))
+		held["developerMode"] = reads.Add(1) == 1
+		w.Header().Set("Content-Type", "application/json")
+		assert.NoError(t, json.NewEncoder(w).Encode(held))
+	}))
+
+	status, err := place.New(nil).Daemon(t.Context())
+
+	require.NoError(t, err)
+	assert.False(t, status.Unsandboxed("mira"))
 }

@@ -39,17 +39,18 @@ type Isolation struct {
 	Gaps []Gap `json:"gaps"`
 }
 
-// IsolationOf is the isolation of a bot of kind k on the PC whose
-// daemon says d. A daemon not read at all is passed as the zero value,
-// which leaves the host sandbox's developer mode unknown.
-func IsolationOf(k WorkspaceKind, d DaemonStatus) Isolation {
+// IsolationOf is the isolation of bot, of kind k, on the PC whose daemon
+// says d. A daemon not read at all is passed as the zero value, which
+// leaves the host sandbox's developer mode unknown. No bot named asks of
+// the kind alone.
+func IsolationOf(k WorkspaceKind, d DaemonStatus, bot string) Isolation {
 	is := Isolation{Kind: k, Gaps: []Gap{}, OwnWorkspaceOnly: true}
 	is.Gaps = append(is.Gaps, GapSharedKernel, GapShellReadsLogin)
 	switch {
 	case !d.DeveloperModeKnown:
 		is.Gaps = append(is.Gaps, GapUnknown)
 		is.OwnWorkspaceOnly = false
-	case d.DeveloperMode:
+	case d.Unsandboxed(bot):
 		is.Gaps = append(is.Gaps, GapDeveloperMode)
 		is.OwnWorkspaceOnly = false
 	}

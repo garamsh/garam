@@ -10,7 +10,7 @@ import {
 
 import { en, type Word } from "./messages.en";
 import { ko } from "./messages.ko";
-import { OS_WORDS } from "./words-os";
+import { OS_WORDS } from "./lib/osWords";
 
 // What the person chose: a language of the app's words, or the one the
 // computer uses.

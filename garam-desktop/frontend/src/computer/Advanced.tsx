@@ -77,10 +77,14 @@ export function Advanced({
               again="update.daemonAgain"
             />
           )}
-          {!packaged && found?.current && (
+          {!packaged && found && (
             <SettingsRow
               id="updates"
-              title={t("advanced.daemonVersion", { version: found.current })}
+              title={
+                found.current
+                  ? t("advanced.daemonVersion", { version: found.current })
+                  : t("advanced.devBuild")
+              }
             />
           )}
           {packaged && (

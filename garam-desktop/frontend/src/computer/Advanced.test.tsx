@@ -11,7 +11,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { Advanced } from "./Advanced";
-import { LINUX, PlatformContext } from "../lib/platform";
+import { PlatformContext } from "../lib/platform";
 import { stubCore } from "../testing/stubCore";
 import { ListingState } from "../core/place";
 import { PackageReason } from "../core/hub";
@@ -546,8 +546,10 @@ it.each(["darwin", "windows"])(
   async (os) => {
     const c = core(async () => update({ latest: "", available: false }));
     render(
-      <PlatformContext.Provider value={{ ...LINUX, os }}>
-        {withCheck(c, <Advanced key="a" core={c} />)}
+      <PlatformContext.Provider
+        value={{ os, botsHere: false, noBots: "notYet" }}
+      >
+        {withCheck(c, <Advanced core={c} />)}
       </PlatformContext.Provider>,
     );
     expect(await screen.findByText("Version 0.1.0")).toBeTruthy();

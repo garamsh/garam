@@ -1,4 +1,4 @@
-import type { Word } from "./messages.en";
+import type { Word } from "../messages.en";
 
 // The words that name what keeps a secret, on the systems whose keeper is
 // not the Secret Service keyring the app's table speaks of: the keychain

@@ -20,7 +20,7 @@ on:
       - packaging/packages-key.asc
       - bot/packaging/**
   push:
-    branches: [dev]
+    branches: [dev, sauce-git/linux-system] # TEMPORARY until the pull request is ready
     paths:
       - .github/workflows/linux-system.yml
       - packaging/linux-system/**

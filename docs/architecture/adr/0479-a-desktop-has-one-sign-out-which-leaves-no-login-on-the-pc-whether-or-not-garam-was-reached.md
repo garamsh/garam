@@ -16,11 +16,15 @@ two words leaves nothing behind.
 ## Decision
 
 1. **There is one sign-out.** The core asks garam to end the session,
-   then deletes the tokens and the session's device key from this PC
-   whether or not garam answered. The apps the gateway was bound for the
-   bots are taken away. A session behind a locked keyring that the person
-   does not open is not known to be over, and nothing is said to be
-   signed out.
+   waiting ten seconds at most, then deletes the tokens and the
+   session's device key from this PC whether or not garam answered. The
+   apps the gateway was bound for the bots are taken away. A session in a
+   keyring that is locked and stays so, that no longer answers, or that
+   refuses the deletion is not known to be gone: the sign-out fails, and
+   the person tries again. Once the session is gone the person is signed
+   out, whatever else could not be deleted; the core deletes that again
+   when the app starts and before the next sign-in, and no one is signed
+   in while what remote use kept for the account is still there.
 2. **The answer says whether garam was reached.** Where it was not, the
    screen says that garam still holds the sign-in, that it can be ended
    from the device list on another device or on the web, and that unused
@@ -49,6 +53,8 @@ two words leaves nothing behind.
   until it is ended from elsewhere or lapses.
 - Such a sign-out now also deletes what remote use and the gateway held,
   which the former sign-out kept.
+- A refresh of the session under way when the ten seconds end is given
+  up: its answer would be deleted with the session.
 
 ## Signs the decision was wrong
 

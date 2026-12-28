@@ -20,6 +20,8 @@ type AccountService struct {
 	// which belong to the account that fetched them.
 	decisions orgpolicy.Service
 	hooks     AccountHooks
+	// unfinished is what a sign-out has yet to delete.
+	unfinished *UnfinishedSignOut
 	// locked reads whether the keyring is locked, showing no prompt.
 	locked func() (bool, error)
 	// list is the organizations kept on this PC, nil where there is none.
@@ -53,6 +55,9 @@ type AccountHooks struct {
 	Left func(context.Context) error
 	// Known is told who is signed in each time it is read.
 	Known func(account string) error
+	// Unfinished remembers that a sign-out could not delete all of what
+	// Unbind and Left delete. Nil remembers it until the app ends.
+	Unfinished *UnfinishedSignOut
 	// SignedOut runs when the session ends or another account signs in,
 	// with the decisions of the last one's organizations dropped.
 	SignedOut func()
@@ -72,7 +77,13 @@ func NewAccountService(
 func NewAccountServiceWith(
 	client *account.Client, gate *NotifyGate, speech *Speech, decisions orgpolicy.Service, hooks AccountHooks,
 ) *AccountService {
-	return &AccountService{client: client, gate: gate, speech: speech, decisions: decisions, hooks: hooks}
+	unfinished := hooks.Unfinished
+	if unfinished == nil {
+		unfinished = &UnfinishedSignOut{}
+	}
+	return &AccountService{
+		client: client, gate: gate, speech: speech, decisions: decisions, hooks: hooks, unfinished: unfinished,
+	}
 }
 
 // Notifications reads which desktop notifications the person wants
@@ -122,6 +133,9 @@ func (s *AccountService) StartSignIn(ctx context.Context) (account.SignIn, error
 	if err := s.askKeyring(ctx); err != nil {
 		return account.SignIn{}, err
 	}
+	if err := s.beforeSignIn(ctx); err != nil {
+		return account.SignIn{}, err
+	}
 	return s.client.StartSignIn(ctx)
 }
 
@@ -138,8 +152,16 @@ func FinishSignInAs(ctx context.Context, s *AccountService, person string) error
 }
 
 func (s *AccountService) finishSignIn(ctx context.Context, finish func(context.Context) error) error {
+	if err := s.beforeSignIn(ctx); err != nil {
+		return err
+	}
 	if err := finish(ctx); err != nil {
 		return err
+	}
+	// Whatever an earlier sign-out still owed, what is kept now is this
+	// person's.
+	if err := s.unfinished.set(false); err != nil {
+		slog.WarnContext(ctx, "an unfinished sign-out stays remembered", "err", err)
 	}
 	// Whoever signed in before, their settings are not this person's, nor
 	// are the decisions of the organizations they were in, which a hook
@@ -165,7 +187,10 @@ type SignedOut struct {
 }
 
 // SignOut ends the session and deletes it and the device key from the
-// keychain. It fails only where the session is still held.
+// keychain. It fails only where the session is still held, or where the
+// keyring cannot be read and so cannot be said to hold nothing. What
+// else is left to delete does not keep the person signed in: it is done
+// again at the app's start and before the next sign-in.
 func (s *AccountService) SignOut(ctx context.Context) (SignedOut, error) {
 	if err := s.askKeyring(ctx); err != nil {
 		return SignedOut{}, err
@@ -173,7 +198,7 @@ func (s *AccountService) SignOut(ctx context.Context) (SignedOut, error) {
 	revoked, err := s.client.SignOut(ctx)
 	forgotten := s.decisions.Forget(ctx, "")
 	gone := err == nil || s.ended(ctx)
-	s.signedOut(true)
+	s.signedOut(gone)
 	// The session is gone or going; the settings are not the next
 	// person's.
 	s.gate.Reset()
@@ -181,19 +206,24 @@ func (s *AccountService) SignOut(ctx context.Context) (SignedOut, error) {
 	if !gone {
 		return SignedOut{}, errors.Join(err, forgotten)
 	}
-	if s.hooks.Unbind != nil {
-		forgotten = errors.Join(forgotten, s.hooks.Unbind(ctx))
+	if forgotten != nil {
+		slog.WarnContext(ctx, "the decisions of the account that signed out are not dropped", "err", forgotten)
 	}
-	forgotten = errors.Join(forgotten, s.left(ctx))
+	if cleared := s.clear(context.WithoutCancel(ctx)); cleared != nil {
+		slog.WarnContext(ctx, "what a sign-out left is not deleted yet", "err", cleared)
+	}
 	// Not reaching garam signs the PC out all the same: the answer says
 	// so, and no error.
-	return SignedOut{Revoked: revoked || err == nil}, forgotten
+	return SignedOut{Revoked: revoked || err == nil}, nil
 }
 
 // ended says whether the session is known to be over, which one in a
-// locked keyring is not. What a person leaves behind is deleted only
-// then: it does not come back.
+// locked or unreadable keyring is not. What a person leaves behind is
+// deleted only then: it does not come back.
 func (s *AccountService) ended(ctx context.Context) bool {
+	if s.client.KeyringReadable() != nil {
+		return false
+	}
 	_, err := s.client.ReadSignedIn(ctx)
 	return err == nil && !s.client.HasSession(ctx)
 }

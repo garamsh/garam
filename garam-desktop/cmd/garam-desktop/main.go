@@ -208,11 +208,13 @@ func main() {
 		// It asks garam once for each bot, which the sign-in does not
 		// wait for.
 		go personalBots.Retry(ctx)
-	}, Known: unsent.KeepFor, Left: devices.left, SignedOut: func() {
-		devices.changed()
-		files.EndOrganizations()
-		changed()
-	}}
+	}, Known: unsent.KeepFor, Left: devices.left,
+		Unfinished: app.OpenUnfinishedSignOut(filepath.Join(filepath.Dir(cowork.Location()), "sign-out-unfinished")),
+		SignedOut: func() {
+			devices.changed()
+			files.EndOrganizations()
+			changed()
+		}}
 	if hub.Apps != nil {
 		hooks.Unbind = hub.Apps.Unbind
 	}
@@ -227,6 +229,7 @@ func main() {
 	accountService = app.WithOrganizationList(app.WithKeyringRead(
 		app.WithKeyringAsk(app.NewAccountServiceWith(signedIn, gate, speech, hub.Decisions, hooks), ask), keyringLocked),
 		hub.Organizations)
+	app.FinishSignOut(working, accountService)
 	pages := app.WithKeyringAsk(app.WithUnlocked(app.NewCoworkPageService(cowork, signedIn, coworkNodes,
 		disk.OpenMenus(disk.MenusPath(cowork.Location())), hub.Messages),
 		func(ctx context.Context) error {

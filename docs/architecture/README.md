@@ -1041,7 +1041,7 @@ ADRs:
   own organization only, and no operation that issues a key, an
   invitation or an operation authority or approves an enrollment; not
   yet built;
-  superseded in part by 0476
+  superseded in part by 0476 and 0478
 - [0124](./adr/0124-an-operator-is-registered-as-a-pair-in-one-step-and-its-control-service-names-its-manager.md)
   — an Operator is registered as a pair in one step, its cluster
   manager and its control service in one transaction, each keeping its
@@ -2978,8 +2978,7 @@ ADRs:
   is kept seven days; a PC keeps its bots' switches and garam an
   organization's; the desktop's allows of connectors and secrets move
   beside them, and messages between a PC's bots need none; amends 0227,
-  0321 and 0365 in part; amended by 0451; accepted, not built;
-  superseded in part by 0476
+  0321 and 0365 in part; amended by 0451; accepted, not built
 - [0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md)
   — an organization keeps a seat with a job, an address, teams and
   instructions, that it asks a member to fill or a member applies for;
@@ -3401,5 +3400,14 @@ ADRs:
   organization is managed there alone, and it is offered to whoever
   has something to do in it; a bot that manages does no more than who
   asked, and a change takes that person's press; no browser talks with
-  a PC's bots; supersedes 0123, 0272, 0308, 0370, 0393, 0417, 0427 and
-  0457 in part; accepted, not built
+  a PC's bots; supersedes 0123, 0272, 0308, 0370, 0417, 0427 and 0457
+  in part, and not 0393 (its Errata); accepted, not built
+- [0478](./adr/0478-a-bot-reads-its-organizations-people-roles-and-teams-only-in-a-turn-its-owner-typed-at-that-pc-and-a-change-takes-the-owners-press.md)
+  — a registered bot of a PC, where its owner turned it on, is given its
+  organization's people, roles and teams, a few rows at a time, only in
+  a turn that began with words the owner typed in the app at that PC; it
+  is guarded as a document the bot reads is, asked for the owner and the
+  bot, recorded and said in the chat; a change to people or teams is
+  proposed from a closed list and pressed; a cluster's bot, a task and a
+  command line come later; settles 0476's decision 8, supersedes 0123 in
+  part; accepted, not built

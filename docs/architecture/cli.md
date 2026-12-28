@@ -151,8 +151,10 @@ built it is read where the session's bearer is answered,
   operations ADR-0123 keeps from a bot whatever its policies say.
 - **The bot's own policies are no longer enough for a change**
   ([ADR-0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)
-  decision 8): it takes the press of the person who asked. How is
-  ADR-0478's.
+  decision 8), nor for a read, of what manages an organization. A read
+  takes a token that names it, which the app asks for and no command
+  line holds, and a change the press of the person who asked
+  ([ADR-0478](./adr/0478-a-bot-reads-its-organizations-people-roles-and-teams-only-in-a-turn-its-owner-typed-at-that-pc-and-a-change-takes-the-owners-press.md)).
 
 ## What it keeps
 

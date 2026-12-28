@@ -297,19 +297,21 @@ until Cowork is read there.
   own press. The owner's words show
   from the moment they are written, with how far they got (`outbox.dart`). So does an answer to a card
   until its receipt comes.
-- **An Android phone is woken only once its owner said so**
-  (`lib/notices`). Android 13 and on asks by its own prompt; 11 and 12,
-  which show notifications unasked, by the app's screen. Both ask once
-  the phone is connected. Firebase's own provider and every collection
-  of its are out of the manifest, and it is begun only to ask for a
-  token or to delete one, so a phone that was not allowed makes no
-  installation ID and sends Google nothing. garam is told the token and
-  the language of its one sentence, and both go as notifications are
-  turned off, here or in the phone's settings, or nobody is signed in.
-  The push shows the app's own words, whatever it holds. The project is
-  read at build time from the file `GARAM_FIREBASE_CONFIG` names, which
-  is never committed, and a build without it has no notifications. An
-  iPhone is not woken yet.
+- **A phone is woken only once its owner said so** (`lib/notices`). An
+  iPhone and Android 13 and on ask by their own prompt; Android 11 and
+  12, which show notifications unasked, by the app's screen. Each asks
+  once the phone is connected. An iPhone registers with APNs only once
+  allowed, and shows what garam's push says. Firebase's own provider and
+  every collection of its are out of the Android manifest, and it is
+  begun only to ask for a token or to delete one, so a phone that was not
+  allowed makes no installation ID and sends Google nothing. garam is
+  told the token and the language of its one sentence, and both go as
+  notifications are turned off, here or in the phone's settings, or
+  nobody is signed in. An Android push shows the app's own words,
+  whatever it holds. The Firebase project is read at build time from the
+  file `GARAM_FIREBASE_CONFIG` names, which is never committed, and an
+  Android build without it has no notifications. The team that signs an
+  iPhone build is not committed either.
 - **Colours are generated** from `lib/design`'s stylesheet and the
   desktop's primary colour into `lib/design/tokens.g.dart`, and
   `check-gen` keeps it current. Bot characters are copied from

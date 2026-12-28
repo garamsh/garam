@@ -1472,6 +1472,26 @@ void main() {
         }
       }
     }
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    for (final theme in [ThemeMode.light, ThemeMode.dark]) {
+      for (final (size, scale) in [('', 1.0), ('-largest', _iphone.largest)]) {
+        for (final state in Notices.values) {
+          await _showDevices(
+            tester,
+            _iphone,
+            'settings',
+            theme: theme,
+            textScale: scale,
+            notices: FakeNotices(state: state),
+          );
+          expect(tester.takeException(), isNull);
+          await _save(
+            tester,
+            'ios-settings-notify-${state.name}-${theme.name}$size',
+          );
+        }
+      }
+    }
     debugDefaultTargetPlatformOverride = null;
   });
 
@@ -2104,10 +2124,11 @@ void main() {
       (phone) => _showNotifyAsk(tester, phone, size: framed),
       _notifyAskParts,
     );
-    for (final (screen, state, drawn, texts, parts) in [
+    for (final (screen, state, ios, android, texts, parts) in [
       (
         'notification row',
         Notices.on,
+        drawing.noticeRowIos,
         drawing.noticeRowAndroid,
         drawing.noticeRowTexts,
         _noticeRowParts,
@@ -2115,6 +2136,7 @@ void main() {
       (
         'notification blocked',
         Notices.blocked,
+        drawing.noticeBlockedIos,
         drawing.noticeBlockedAndroid,
         drawing.noticeRowTexts,
         _noticeBlockedParts,
@@ -2122,7 +2144,7 @@ void main() {
     ]) {
       await measure(
         screen,
-        [(_android, drawn)],
+        [(_iphone, ios), (_android, android)],
         texts,
         (phone) => _showDevices(
           tester,

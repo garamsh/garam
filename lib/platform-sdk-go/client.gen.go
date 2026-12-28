@@ -4472,6 +4472,21 @@ func (e PutMyRemoteApprovalPartParamsPart) Valid() bool {
 	}
 }
 
+// Defines values for ListMyTasksParamsAs.
+const (
+	TasksAsReader ListMyTasksParamsAs = "reader"
+)
+
+// Valid indicates whether the value is a known member of the ListMyTasksParamsAs enum.
+func (e ListMyTasksParamsAs) Valid() bool {
+	switch e {
+	case TasksAsReader:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListAccessLogParamsWhoKind.
 const (
 	ListAccessLogWhoKindBot    ListAccessLogParamsWhoKind = "bot"
@@ -6175,7 +6190,7 @@ type ChatCardRefusal struct {
 	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
 	Path *string `json:"path,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted, and every other operation of it once its erasing has begun; `org.services_busy`, on the 409 that says a service has not erased it yet, so the same request may be sent again. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Tasks (ADR-0475), by the rules of `lib/task`: `task.move`, `task.to`, `task.note`, `task.no_assignee`, `task.question`, `task.answer`, `task.title`, `task.text`, `task.text_long`, `task.due`, `task.links`, `task.readers`, `task.comment`, `task.mention` and `task.origin` on 400s; `task.party` and `task.comment_author` on 403s; `task.changed`, `task.moved`, `task.answered` and `task.question_withdrawn` on 409s; and `task.comments` on the 429 past the comments a task holds. `task.no_person`, on the 400 that refuses a task no person would be in; `task.errand_off` and `task.errand_forbidden` on 403s, and `task.errand_bot_off` and `task.errand_live` on 409s, from `giveTaskToMyBot`; `cowork.tasks_moving`, on the 503 while an organization's tasks are moved, with the time to ask again. Inbox: `inbox.your_turn`, on the 409 that refuses putting away a row with a question or a request still open. Services: `service.off`, on the 403 that every Cowork operation of an organization answers while Cowork is off. Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted, and every other operation of it once its erasing has begun; `org.services_busy`, on the 409 that says a service has not erased it yet, so the same request may be sent again. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Tasks (ADR-0475), by the rules of `lib/task`: `task.move`, `task.to`, `task.note`, `task.no_assignee`, `task.question`, `task.answer`, `task.title`, `task.text`, `task.text_long`, `task.due`, `task.links`, `task.readers`, `task.comment`, `task.mention`, `task.origin` and `task.org` on 400s; `task.party` and `task.comment_author` on 403s; `task.changed`, `task.moved`, `task.id`, `task.answered` and `task.question_withdrawn` on 409s; and `task.comments` on the 429 past the comments a task holds. `task.no_person`, on the 400 that refuses a task no person would be in; `task.errand_off` and `task.errand_forbidden` on 403s, and `task.errand_bot_off` and `task.errand_live` on 409s, from `giveTaskToMyBot`; `cowork.tasks_moving`, on the 503 while an organization's tasks are moved, with the time to ask again. Inbox: `inbox.your_turn`, on the 409 that refuses putting away a row with a question or a request still open. Services: `service.off`, on the 403 that every Cowork operation of an organization answers while Cowork is off, but those the `cowork` tag excepts; `org.tasks_not_moved`, on the 409 that refuses turning a service on or off before the organization's tasks are moved. Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
 	Reason *string `json:"reason,omitempty"`
 
 	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
@@ -7133,6 +7148,9 @@ type CoworkErrandQuestion struct {
 
 	// Skill With `copy`, the skill that is copied; absent where it is the bot's instructions.
 	Skill *string `json:"skill,omitempty"`
+
+	// Task With `read` and `readers`, true where the task's own words are among what was read; absent otherwise.
+	Task *bool `json:"task,omitempty"`
 
 	// Text What the bot asks, with `question` and `read`.
 	Text *string `json:"text,omitempty"`
@@ -8125,7 +8143,7 @@ type CoworkQuestionConflict struct {
 	// Question A question sent with a task. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321).
 	Question *CoworkQuestion `json:"question,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted, and every other operation of it once its erasing has begun; `org.services_busy`, on the 409 that says a service has not erased it yet, so the same request may be sent again. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Tasks (ADR-0475), by the rules of `lib/task`: `task.move`, `task.to`, `task.note`, `task.no_assignee`, `task.question`, `task.answer`, `task.title`, `task.text`, `task.text_long`, `task.due`, `task.links`, `task.readers`, `task.comment`, `task.mention` and `task.origin` on 400s; `task.party` and `task.comment_author` on 403s; `task.changed`, `task.moved`, `task.answered` and `task.question_withdrawn` on 409s; and `task.comments` on the 429 past the comments a task holds. `task.no_person`, on the 400 that refuses a task no person would be in; `task.errand_off` and `task.errand_forbidden` on 403s, and `task.errand_bot_off` and `task.errand_live` on 409s, from `giveTaskToMyBot`; `cowork.tasks_moving`, on the 503 while an organization's tasks are moved, with the time to ask again. Inbox: `inbox.your_turn`, on the 409 that refuses putting away a row with a question or a request still open. Services: `service.off`, on the 403 that every Cowork operation of an organization answers while Cowork is off. Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted, and every other operation of it once its erasing has begun; `org.services_busy`, on the 409 that says a service has not erased it yet, so the same request may be sent again. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Tasks (ADR-0475), by the rules of `lib/task`: `task.move`, `task.to`, `task.note`, `task.no_assignee`, `task.question`, `task.answer`, `task.title`, `task.text`, `task.text_long`, `task.due`, `task.links`, `task.readers`, `task.comment`, `task.mention`, `task.origin` and `task.org` on 400s; `task.party` and `task.comment_author` on 403s; `task.changed`, `task.moved`, `task.id`, `task.answered` and `task.question_withdrawn` on 409s; and `task.comments` on the 429 past the comments a task holds. `task.no_person`, on the 400 that refuses a task no person would be in; `task.errand_off` and `task.errand_forbidden` on 403s, and `task.errand_bot_off` and `task.errand_live` on 409s, from `giveTaskToMyBot`; `cowork.tasks_moving`, on the 503 while an organization's tasks are moved, with the time to ask again. Inbox: `inbox.your_turn`, on the 409 that refuses putting away a row with a question or a request still open. Services: `service.off`, on the 403 that every Cowork operation of an organization answers while Cowork is off, but those the `cowork` tag excepts; `org.tasks_not_moved`, on the 409 that refuses turning a service on or off before the organization's tasks are moved. Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
 	Reason *string `json:"reason,omitempty"`
 
 	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
@@ -9158,7 +9176,7 @@ type Error struct {
 	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
 	Path *string `json:"path,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted, and every other operation of it once its erasing has begun; `org.services_busy`, on the 409 that says a service has not erased it yet, so the same request may be sent again. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Tasks (ADR-0475), by the rules of `lib/task`: `task.move`, `task.to`, `task.note`, `task.no_assignee`, `task.question`, `task.answer`, `task.title`, `task.text`, `task.text_long`, `task.due`, `task.links`, `task.readers`, `task.comment`, `task.mention` and `task.origin` on 400s; `task.party` and `task.comment_author` on 403s; `task.changed`, `task.moved`, `task.answered` and `task.question_withdrawn` on 409s; and `task.comments` on the 429 past the comments a task holds. `task.no_person`, on the 400 that refuses a task no person would be in; `task.errand_off` and `task.errand_forbidden` on 403s, and `task.errand_bot_off` and `task.errand_live` on 409s, from `giveTaskToMyBot`; `cowork.tasks_moving`, on the 503 while an organization's tasks are moved, with the time to ask again. Inbox: `inbox.your_turn`, on the 409 that refuses putting away a row with a question or a request still open. Services: `service.off`, on the 403 that every Cowork operation of an organization answers while Cowork is off. Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted, and every other operation of it once its erasing has begun; `org.services_busy`, on the 409 that says a service has not erased it yet, so the same request may be sent again. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Tasks (ADR-0475), by the rules of `lib/task`: `task.move`, `task.to`, `task.note`, `task.no_assignee`, `task.question`, `task.answer`, `task.title`, `task.text`, `task.text_long`, `task.due`, `task.links`, `task.readers`, `task.comment`, `task.mention`, `task.origin` and `task.org` on 400s; `task.party` and `task.comment_author` on 403s; `task.changed`, `task.moved`, `task.id`, `task.answered` and `task.question_withdrawn` on 409s; and `task.comments` on the 429 past the comments a task holds. `task.no_person`, on the 400 that refuses a task no person would be in; `task.errand_off` and `task.errand_forbidden` on 403s, and `task.errand_bot_off` and `task.errand_live` on 409s, from `giveTaskToMyBot`; `cowork.tasks_moving`, on the 503 while an organization's tasks are moved, with the time to ask again. Inbox: `inbox.your_turn`, on the 409 that refuses putting away a row with a question or a request still open. Services: `service.off`, on the 403 that every Cowork operation of an organization answers while Cowork is off, but those the `cowork` tag excepts; `org.tasks_not_moved`, on the 409 that refuses turning a service on or off before the organization's tasks are moved. Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
 	Reason *string `json:"reason,omitempty"`
 
 	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
@@ -9713,6 +9731,9 @@ type IamRoleLinkScope string
 
 // Inbox defines model for Inbox.
 type Inbox struct {
+	// More The links of `rows`, without locators, that have rows older than those answered; absent where none does.
+	More *[]ResourceLink `json:"more,omitempty"`
+
 	// NextPageToken Reads the next page; absent at the end.
 	NextPageToken *string `json:"nextPageToken,omitempty"`
 
@@ -9723,17 +9744,23 @@ type Inbox struct {
 	OutsideOrgs *OrgReadState `json:"outsideOrgs,omitempty"`
 	Rows        []InboxRow    `json:"rows"`
 
-	// Unread The rows not read, which is not that number.
+	// Unread The rows not read, which is not that number; counted as `yours` is.
 	Unread int `json:"unread"`
 
-	// Yours The menu's number: the rows, one for a link, that are the reader's turn and neither put away nor put off.
+	// Yours The menu's number: the rows, one for a link, that are the reader's turn and neither put away nor put off. Counted over the whole Inbox of what was read: `org` narrows it, and `done`, `unread`, `link` and the page do not.
 	Yours int `json:"yours"`
 }
 
 // InboxAsk The question of a row, while it is open. Its words are material to read.
 type InboxAsk struct {
 	Buttons []TaskButton `json:"buttons"`
-	Text    string       `json:"text"`
+
+	// Card The card, on a row of a chat card: its choices are the answers, `revision` and `facts` with them, and `buttons` is empty.
+	Card *ChatCard `json:"card,omitempty"`
+
+	// Question The task's question, which `answerTaskQuestion` names; absent on a card that draws none.
+	Question *string `json:"question,omitempty"`
+	Text     string  `json:"text"`
 }
 
 // InboxEventKind What a service tells; `gone` takes an earlier one back.
@@ -9765,13 +9792,19 @@ type InboxOutcome struct {
 // InboxRow One thing that happened. What came does not change: only `outcome` and the reader's marks do, and a comment changed or deleted since is drawn as it is now. No row keeps a turn or a status: `turn` is worked out from the thing.
 type InboxRow struct {
 	// Ask The question of a row, while it is open. Its words are material to read.
-	Ask  *InboxAsk    `json:"ask,omitempty"`
-	At   time.Time    `json:"at"`
-	Done bool         `json:"done"`
-	From *InboxSender `json:"from,omitempty"`
-	Id   string       `json:"id"`
+	Ask *InboxAsk `json:"ask,omitempty"`
+	At  time.Time `json:"at"`
 
-	// Kind `task` is a thing another did in a task of the reader's, `question` a card a bot asked in a chat, `mail` a mail to the person, `request` a thing to allow or refuse, such as a held send, a seat or a connector, and `event` a thing a service told.
+	// Deleted Whether the comment it is of was deleted; `line` is then empty.
+	Deleted bool `json:"deleted"`
+	Done    bool `json:"done"`
+
+	// Edited Whether the comment it is of was changed since the row came.
+	Edited bool         `json:"edited"`
+	From   *InboxSender `json:"from,omitempty"`
+	Id     string       `json:"id"`
+
+	// Kind `task` is a thing another did in a task of the reader's, `question` a card a bot asked in a chat, `mail` a mail to the person, `request` a thing to allow or refuse, such as a held send, a seat or a connector, and `event` a thing a service told. It is no closed list: a screen that does not know a value draws the link alone and no button.
 	Kind InboxRowKind `json:"kind"`
 
 	// Later Until when the reader put it off; absent where they did not.
@@ -9780,8 +9813,8 @@ type InboxRow struct {
 	// Line One line read likewise, material to read.
 	Line *string `json:"line,omitempty"`
 
-	// Link What the row opens, the GRN of it with a locator where it is a place in it.
-	Link string `json:"link"`
+	// Link What the row opens.
+	Link ResourceLink `json:"link"`
 
 	// Of The move, comment, question, card, mail, request or event a row is of.
 	Of InboxSubject `json:"of"`
@@ -9793,11 +9826,11 @@ type InboxRow struct {
 	// Outcome How it ended, read from the thing as it stands.
 	Outcome *InboxOutcome `json:"outcome,omitempty"`
 
-	// Preview `read` answers the preview. `hidden` is one the reader may not read or that is no longer there, drawn as a document they cannot see. `off` is a service turned off and `unavailable` one that failed or was too slow; both are drawn as the bare link.
+	// Preview `read` answers the preview. `hidden` is one the reader may not read or that is no longer there, drawn as a document they cannot see. `off` is a service turned off and `unavailable` one that failed or was too slow; both are drawn as the bare link. It is no closed list: a screen that does not know a value draws the link alone and no button.
 	Preview LinkPreviewState `json:"preview"`
 	Read    bool             `json:"read"`
 
-	// Reply What one line sent from the row becomes: an answer to its question, a comment on its task, a reply on the page by Cowork's own operation, or nothing.
+	// Reply What one line sent from the row becomes: an answer to its question, a comment on its task, a reply on the page by Cowork's own operation, or nothing. It is no closed list: a screen that does not know a value draws the link alone and no button.
 	Reply InboxRowReply `json:"reply"`
 
 	// Title Read from what it links as the list is read; empty where `preview` is not `read`.
@@ -9807,13 +9840,13 @@ type InboxRow struct {
 	Turn InboxRowTurn `json:"turn"`
 }
 
-// InboxRowReply What one line sent from the row becomes: an answer to its question, a comment on its task, a reply on the page by Cowork's own operation, or nothing.
+// InboxRowReply What one line sent from the row becomes: an answer to its question, a comment on its task, a reply on the page by Cowork's own operation, or nothing. It is no closed list: a screen that does not know a value draws the link alone and no button.
 type InboxRowReply string
 
 // InboxRowTurn `yours` where it waits for the reader: a task given, returned or answered while its stage is the reader's, and a question or a request while it is open.
 type InboxRowTurn string
 
-// InboxRowKind `task` is a thing another did in a task of the reader's, `question` a card a bot asked in a chat, `mail` a mail to the person, `request` a thing to allow or refuse, such as a held send, a seat or a connector, and `event` a thing a service told.
+// InboxRowKind `task` is a thing another did in a task of the reader's, `question` a card a bot asked in a chat, `mail` a mail to the person, `request` a thing to allow or refuse, such as a held send, a seat or a connector, and `event` a thing a service told. It is no closed list: a screen that does not know a value draws the link alone and no button.
 type InboxRowKind string
 
 // InboxSender defines model for InboxSender.
@@ -9842,13 +9875,15 @@ type InboxSubject struct {
 
 	// Move Which move, with `type` `move`.
 	Move *InboxSubjectMove `json:"move,omitempty"`
-	Type InboxSubjectType  `json:"type"`
+
+	// Type It is no closed list: a screen that does not know a value draws the link alone and no button.
+	Type InboxSubjectType `json:"type"`
 }
 
 // InboxSubjectMove Which move, with `type` `move`.
 type InboxSubjectMove string
 
-// InboxSubjectType defines model for InboxSubject.Type.
+// InboxSubjectType It is no closed list: a screen that does not know a value draws the link alone and no button.
 type InboxSubjectType string
 
 // Installation One app installed in one organization (ADR-0192 decision 4).
@@ -10206,9 +10241,14 @@ type LinkPreview struct {
 
 	// Kind With `read`, what it is, such as `page` or `file`.
 	Kind *string `json:"kind,omitempty"`
-	Link string  `json:"link"`
 
-	// State `read` answers the preview. `hidden` is one the reader may not read or that is no longer there, drawn as a document they cannot see. `off` is a service turned off and `unavailable` one that failed or was too slow; both are drawn as the bare link.
+	// Link What a task, a row or a preview leads to. Inside garam it is the GRN of the thing, with a locator where it is a place in it:
+	// `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, which is of no organization, and takes `#comment=<id>`. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>` or `#request=<id>` is a chat with a bot, a mail of it or what it asks to be let do; a seat is named by its own GRN likewise.
+	// Outside garam it is an `https` address.
+	// Two links are the same where they are equal as text. A search by `link` compares without the locator.
+	Link ResourceLink `json:"link"`
+
+	// State `read` answers the preview. `hidden` is one the reader may not read or that is no longer there, drawn as a document they cannot see. `off` is a service turned off and `unavailable` one that failed or was too slow; both are drawn as the bare link. It is no closed list: a screen that does not know a value draws the link alone and no button.
 	State LinkPreviewState `json:"state"`
 
 	// Title With `read`, its title, material to read.
@@ -10222,10 +10262,10 @@ type LinkPreviewList struct {
 
 // LinkPreviewRequest defines model for LinkPreviewRequest.
 type LinkPreviewRequest struct {
-	Links []string `json:"links"`
+	Links []ResourceLink `json:"links"`
 }
 
-// LinkPreviewState `read` answers the preview. `hidden` is one the reader may not read or that is no longer there, drawn as a document they cannot see. `off` is a service turned off and `unavailable` one that failed or was too slow; both are drawn as the bare link.
+// LinkPreviewState `read` answers the preview. `hidden` is one the reader may not read or that is no longer there, drawn as a document they cannot see. `off` is a service turned off and `unavailable` one that failed or was too slow; both are drawn as the bare link. It is no closed list: a screen that does not know a value draws the link alone and no button.
 type LinkPreviewState string
 
 // LoginReturnPath defines model for LoginReturnPath.
@@ -11029,12 +11069,15 @@ type OrgService struct {
 
 	// ChangedBy A person, a bot, or the seat of a member's bot, as a task names one.
 	ChangedBy *TaskPerson `json:"changedBy,omitempty"`
-	Name      ServiceName `json:"name"`
-	On        bool        `json:"on"`
+
+	// Name A service over the base. It is no closed list: a screen that does not know a value draws the link alone and no button.
+	Name ServiceName `json:"name"`
+	On   bool        `json:"on"`
 }
 
 // OrgServiceChange defines model for OrgServiceChange.
 type OrgServiceChange struct {
+	// Name A service over the base. It is no closed list: a screen that does not know a value draws the link alone and no button.
 	Name ServiceName `json:"name"`
 	On   bool        `json:"on"`
 }
@@ -12044,7 +12087,7 @@ type RegistrationGone struct {
 	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
 	Path *string `json:"path,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted, and every other operation of it once its erasing has begun; `org.services_busy`, on the 409 that says a service has not erased it yet, so the same request may be sent again. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Tasks (ADR-0475), by the rules of `lib/task`: `task.move`, `task.to`, `task.note`, `task.no_assignee`, `task.question`, `task.answer`, `task.title`, `task.text`, `task.text_long`, `task.due`, `task.links`, `task.readers`, `task.comment`, `task.mention` and `task.origin` on 400s; `task.party` and `task.comment_author` on 403s; `task.changed`, `task.moved`, `task.answered` and `task.question_withdrawn` on 409s; and `task.comments` on the 429 past the comments a task holds. `task.no_person`, on the 400 that refuses a task no person would be in; `task.errand_off` and `task.errand_forbidden` on 403s, and `task.errand_bot_off` and `task.errand_live` on 409s, from `giveTaskToMyBot`; `cowork.tasks_moving`, on the 503 while an organization's tasks are moved, with the time to ask again. Inbox: `inbox.your_turn`, on the 409 that refuses putting away a row with a question or a request still open. Services: `service.off`, on the 403 that every Cowork operation of an organization answers while Cowork is off. Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted, and every other operation of it once its erasing has begun; `org.services_busy`, on the 409 that says a service has not erased it yet, so the same request may be sent again. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Tasks (ADR-0475), by the rules of `lib/task`: `task.move`, `task.to`, `task.note`, `task.no_assignee`, `task.question`, `task.answer`, `task.title`, `task.text`, `task.text_long`, `task.due`, `task.links`, `task.readers`, `task.comment`, `task.mention`, `task.origin` and `task.org` on 400s; `task.party` and `task.comment_author` on 403s; `task.changed`, `task.moved`, `task.id`, `task.answered` and `task.question_withdrawn` on 409s; and `task.comments` on the 429 past the comments a task holds. `task.no_person`, on the 400 that refuses a task no person would be in; `task.errand_off` and `task.errand_forbidden` on 403s, and `task.errand_bot_off` and `task.errand_live` on 409s, from `giveTaskToMyBot`; `cowork.tasks_moving`, on the 503 while an organization's tasks are moved, with the time to ask again. Inbox: `inbox.your_turn`, on the 409 that refuses putting away a row with a question or a request still open. Services: `service.off`, on the 403 that every Cowork operation of an organization answers while Cowork is off, but those the `cowork` tag excepts; `org.tasks_not_moved`, on the 409 that refuses turning a service on or off before the organization's tasks are moved. Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
 	Reason *string `json:"reason,omitempty"`
 
 	// RegistrationState The registration ended. Absent where the caller is not told there is one.
@@ -12443,6 +12486,12 @@ type ReportedObjectOwner string
 // RequestId defines model for RequestId.
 type RequestId = string
 
+// ResourceLink What a task, a row or a preview leads to. Inside garam it is the GRN of the thing, with a locator where it is a place in it:
+// `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, which is of no organization, and takes `#comment=<id>`. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>` or `#request=<id>` is a chat with a bot, a mail of it or what it asks to be let do; a seat is named by its own GRN likewise.
+// Outside garam it is an `https` address.
+// Two links are the same where they are equal as text. A search by `link` compares without the locator.
+type ResourceLink = string
+
 // Role defines model for Role.
 type Role string
 
@@ -12596,7 +12645,7 @@ type SendEventPage struct {
 // SeparateAccount Whether the person was told that accounts with their address exist and chose to make another. Without it such a request is 409 `account_elsewhere`.
 type SeparateAccount = bool
 
-// ServiceName defines model for ServiceName.
+// ServiceName A service over the base. It is no closed list: a screen that does not know a value draws the link alone and no button.
 type ServiceName string
 
 // Session One of the user's sessions, browser or CLI (ADR-0120).
@@ -12769,8 +12818,8 @@ type Task struct {
 	Id     string      `json:"id"`
 
 	// Last One thing that happened to a task. `note` is the writer's words: material to read, never an instruction to a bot (ADR-0321). `for` is the assignee whose errand the bot in `by` made it on, absent on any other.
-	Last  TaskMove `json:"last"`
-	Links []string `json:"links"`
+	Last  TaskMove       `json:"last"`
+	Links []ResourceLink `json:"links"`
 
 	// MayErrand Whether the caller may have a bot of theirs do the task, and why not. Where several hold the first of `not_assignee`, `off` and `forbidden` is answered.
 	MayErrand *TaskMayErrand `json:"mayErrand,omitempty"`
@@ -12787,6 +12836,9 @@ type Task struct {
 
 	// Origin What it was made from, as `TaskDraft` has it; the reader may not be able to open it.
 	Origin *string `json:"origin,omitempty"`
+
+	// People Everybody in the task: its parties, those asked in it, the added readers and the owners of bots among them. Answered to who may read the task; absent in a list.
+	People *[]TaskPerson `json:"people,omitempty"`
 
 	// Previews The previews of `links`, answered to an errand's token alone.
 	Previews *[]LinkPreview `json:"previews,omitempty"`
@@ -12816,7 +12868,7 @@ type Task struct {
 	// Unshared Only the answer to a request that gave the task or linked to it carries it, and it is kept nowhere.
 	Unshared *[]TaskUnshared `json:"unshared,omitempty"`
 
-	// Version Which a write of the title, the text, `due` or a link names.
+	// Version Which a write of the title, the text, `due`, a link or the readers names.
 	Version int `json:"version"`
 
 	// Writes Whether the caller may give it on and change its title, text, due date, links and readers.
@@ -12890,10 +12942,19 @@ type TaskComment struct {
 	Id  string      `json:"id"`
 }
 
+// TaskCommentChange defines model for TaskCommentChange.
+type TaskCommentChange struct {
+	// Body At most 8 KiB, which is fewer characters where they take more than a byte.
+	Body string `json:"body"`
+}
+
 // TaskCommentDraft defines model for TaskCommentDraft.
 type TaskCommentDraft struct {
 	// Body At most 8 KiB, which is fewer characters where they take more than a byte.
 	Body string `json:"body"`
+
+	// Id Drawn by the writer, so that a resent comment is one.
+	Id string `json:"id"`
 }
 
 // TaskCommentList defines model for TaskCommentList.
@@ -12934,8 +12995,8 @@ type TaskDraft struct {
 	ForOwner *bool `json:"forOwner,omitempty"`
 
 	// Id Drawn by the maker, so that the same request sent again makes no second task.
-	Id    string    `json:"id"`
-	Links *[]string `json:"links,omitempty"`
+	Id    string          `json:"id"`
+	Links *[]ResourceLink `json:"links,omitempty"`
 
 	// Origin What it is made from, named and never quoted: `chat/<message>`, `mail/<mail>`, `org-mail/<mail>`, `room/<page>/<message>`, `comment/<page>/<comment>`, `page/<page>` or `page/<page>/<block>`, each of this organization. A message only a PC keeps has none.
 	Origin *string `json:"origin,omitempty"`
@@ -13038,6 +13099,9 @@ type TaskErrandQuestion struct {
 	// Skill With `copy`, the skill that is copied; absent where it is the bot's instructions.
 	Skill *string `json:"skill,omitempty"`
 
+	// Task With `read` and `readers`, true where the task's own words are among what was read; absent otherwise.
+	Task *bool `json:"task,omitempty"`
+
 	// Text What the bot asks, with `question` and `read`.
 	Text *string `json:"text,omitempty"`
 
@@ -13062,7 +13126,11 @@ type TaskErrandState string
 
 // TaskLinkDraft defines model for TaskLinkDraft.
 type TaskLinkDraft struct {
-	Link string `json:"link"`
+	// Link What a task, a row or a preview leads to. Inside garam it is the GRN of the thing, with a locator where it is a place in it:
+	// `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, which is of no organization, and takes `#comment=<id>`. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>` or `#request=<id>` is a chat with a bot, a mail of it or what it asks to be let do; a seat is named by its own GRN likewise.
+	// Outside garam it is an `https` address.
+	// Two links are the same where they are equal as text. A search by `link` compares without the locator.
+	Link ResourceLink `json:"link"`
 
 	// Version The task's `version` as the caller read it.
 	Version int `json:"version"`
@@ -13095,7 +13163,7 @@ type TaskMove struct {
 	For *TaskPerson `json:"for,omitempty"`
 	Id  string      `json:"id"`
 
-	// Move A `TaskMoveKind`; `answer` and `withdraw` for those of a question; `change` for a change of the title or the text; and `unassign`, which only the history of a task that was a page holds.
+	// Move A `TaskMoveKind`; `answer` and `withdraw` for those of a question; and `change` and `unassign`, which only the old history of a task that was a page holds.
 	Move TaskMoveMove `json:"move"`
 	Note *string      `json:"note,omitempty"`
 
@@ -13109,7 +13177,7 @@ type TaskMove struct {
 	To *TaskPerson `json:"to,omitempty"`
 }
 
-// TaskMoveMove A `TaskMoveKind`; `answer` and `withdraw` for those of a question; `change` for a change of the title or the text; and `unassign`, which only the history of a task that was a page holds.
+// TaskMoveMove A `TaskMoveKind`; `answer` and `withdraw` for those of a question; and `change` and `unassign`, which only the old history of a task that was a page holds.
 type TaskMoveMove string
 
 // TaskMoveDraft defines model for TaskMoveDraft.
@@ -13207,7 +13275,7 @@ type TaskQuestionConflict struct {
 	// Question A question asked on a task. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321).
 	Question *TaskQuestion `json:"question,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted, and every other operation of it once its erasing has begun; `org.services_busy`, on the 409 that says a service has not erased it yet, so the same request may be sent again. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Tasks (ADR-0475), by the rules of `lib/task`: `task.move`, `task.to`, `task.note`, `task.no_assignee`, `task.question`, `task.answer`, `task.title`, `task.text`, `task.text_long`, `task.due`, `task.links`, `task.readers`, `task.comment`, `task.mention` and `task.origin` on 400s; `task.party` and `task.comment_author` on 403s; `task.changed`, `task.moved`, `task.answered` and `task.question_withdrawn` on 409s; and `task.comments` on the 429 past the comments a task holds. `task.no_person`, on the 400 that refuses a task no person would be in; `task.errand_off` and `task.errand_forbidden` on 403s, and `task.errand_bot_off` and `task.errand_live` on 409s, from `giveTaskToMyBot`; `cowork.tasks_moving`, on the 503 while an organization's tasks are moved, with the time to ask again. Inbox: `inbox.your_turn`, on the 409 that refuses putting away a row with a question or a request still open. Services: `service.off`, on the 403 that every Cowork operation of an organization answers while Cowork is off. Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted, and every other operation of it once its erasing has begun; `org.services_busy`, on the 409 that says a service has not erased it yet, so the same request may be sent again. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Tasks (ADR-0475), by the rules of `lib/task`: `task.move`, `task.to`, `task.note`, `task.no_assignee`, `task.question`, `task.answer`, `task.title`, `task.text`, `task.text_long`, `task.due`, `task.links`, `task.readers`, `task.comment`, `task.mention`, `task.origin` and `task.org` on 400s; `task.party` and `task.comment_author` on 403s; `task.changed`, `task.moved`, `task.id`, `task.answered` and `task.question_withdrawn` on 409s; and `task.comments` on the 429 past the comments a task holds. `task.no_person`, on the 400 that refuses a task no person would be in; `task.errand_off` and `task.errand_forbidden` on 403s, and `task.errand_bot_off` and `task.errand_live` on 409s, from `giveTaskToMyBot`; `cowork.tasks_moving`, on the 503 while an organization's tasks are moved, with the time to ask again. Inbox: `inbox.your_turn`, on the 409 that refuses putting away a row with a question or a request still open. Services: `service.off`, on the 403 that every Cowork operation of an organization answers while Cowork is off, but those the `cowork` tag excepts; `org.tasks_not_moved`, on the 409 that refuses turning a service on or off before the organization's tasks are moved. Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
 	Reason *string `json:"reason,omitempty"`
 
 	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
@@ -13247,6 +13315,9 @@ type TaskQuestionList struct {
 type TaskReaders struct {
 	// Readers GRNs of people and bots of the organization.
 	Readers []string `json:"readers"`
+
+	// Version The task's `version` as the caller read it.
+	Version int `json:"version"`
 }
 
 // TaskStage Where a task stands for whoever reads it, worked out and stored nowhere: `yours` where its turn is the reader's, as the assignee of a `planned` one or the `next` of one in `review`; `delivered` for another's `planned` one, `doing`, `waiting` for a `waiting` one and for a `review` on someone else, and `done`. A live errand has its say (ADR-0398).
@@ -13257,7 +13328,11 @@ type TaskStatus string
 
 // TaskUnshared A linked page the assignee cannot read, told to a giver who may read it. Sharing is Cowork's own operation, with the page alone as the share; without it the task is given all the same.
 type TaskUnshared struct {
-	Link string `json:"link"`
+	// Link What a task, a row or a preview leads to. Inside garam it is the GRN of the thing, with a locator where it is a place in it:
+	// `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, which is of no organization, and takes `#comment=<id>`. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>` or `#request=<id>` is a chat with a bot, a mail of it or what it asks to be let do; a seat is named by its own GRN likewise.
+	// Outside garam it is an `https` address.
+	// Two links are the same where they are equal as text. A search by `link` compares without the locator.
+	Link ResourceLink `json:"link"`
 
 	// MayShare Whether the caller may share that page.
 	MayShare bool `json:"mayShare"`
@@ -14016,6 +14091,12 @@ type ListMyInboxParams struct {
 	// Done List the rows that were put away in place of the others.
 	Done *bool `form:"done,omitempty" json:"done,omitempty"`
 
+	// Unread List only the rows that are not read.
+	Unread *bool `form:"unread,omitempty" json:"unread,omitempty"`
+
+	// Link List the rows of this link alone; its locator is not compared.
+	Link *ResourceLink `form:"link,omitempty" json:"link,omitempty"`
+
 	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
 	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 
@@ -14064,6 +14145,9 @@ type ListMyTasksParams struct {
 	// OnlyOrg Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`.
 	OnlyOrg *OnlyOrg `form:"org,omitempty" json:"org,omitempty"`
 
+	// As `reader` lists the tasks the caller was added to read and is no party of, in place of the others.
+	As *ListMyTasksParamsAs `form:"as,omitempty" json:"as,omitempty"`
+
 	// Done List the tasks that are done in place of the open ones, the latest done first.
 	Done *bool `form:"done,omitempty" json:"done,omitempty"`
 
@@ -14079,6 +14163,9 @@ type ListMyTasksParams struct {
 	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
 	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
+
+// ListMyTasksParamsAs defines parameters for ListMyTasks.
+type ListMyTasksParamsAs string
 
 // ListMyTeamMailParams defines parameters for ListMyTeamMail.
 type ListMyTeamMailParams struct {
@@ -14205,6 +14292,12 @@ type ListBotEventsParams struct {
 type ListBotInboxParams struct {
 	// Done List the rows that were put away in place of the others.
 	Done *bool `form:"done,omitempty" json:"done,omitempty"`
+
+	// Unread List only the rows that are not read.
+	Unread *bool `form:"unread,omitempty" json:"unread,omitempty"`
+
+	// Link List the rows of this link alone; its locator is not compared.
+	Link *ResourceLink `form:"link,omitempty" json:"link,omitempty"`
 
 	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
 	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
@@ -14862,8 +14955,8 @@ type ListTasksParams struct {
 	// Id The IDs to read, at most 100.
 	Id *[]string `form:"id,omitempty" json:"id,omitempty"`
 
-	// Link A link, as `Task.links` has one.
-	Link *string `form:"link,omitempty" json:"link,omitempty"`
+	// Link A link, as `Task.links` has one; its locator is not compared.
+	Link *ResourceLink `form:"link,omitempty" json:"link,omitempty"`
 
 	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
 	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
@@ -14884,10 +14977,10 @@ type ListTaskCommentsParams struct {
 // UnlinkTaskParams defines parameters for UnlinkTask.
 type UnlinkTaskParams struct {
 	// Link The link to take off, as `Task.links` has it.
-	Link *string `form:"link,omitempty" json:"link,omitempty"`
+	Link ResourceLink `form:"link" json:"link"`
 
 	// Version The task's version as the caller read it.
-	Version *int `form:"version,omitempty" json:"version,omitempty"`
+	Version int `form:"version" json:"version"`
 }
 
 // ListTaskMovesParams defines parameters for ListTaskMoves.
@@ -15548,7 +15641,7 @@ type ChangeTaskJSONRequestBody = TaskChange
 type CommentTaskJSONRequestBody = TaskCommentDraft
 
 // ChangeTaskCommentJSONRequestBody defines body for ChangeTaskComment for application/json ContentType.
-type ChangeTaskCommentJSONRequestBody = TaskCommentDraft
+type ChangeTaskCommentJSONRequestBody = TaskCommentChange
 
 // GiveTaskToMyBotJSONRequestBody defines body for GiveTaskToMyBot for application/json ContentType.
 type GiveTaskToMyBotJSONRequestBody = TaskErrandDraft
@@ -16673,6 +16766,7 @@ type ClientInterface interface {
 	// Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others, and is not taken where the readers are too many to name. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
 	// A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page, or tell others of one, the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
 	// A garam of before answers 404.
+	// Once the organization's tasks are moved, a client reads nothing from the body and reads the task with `getTask`.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -16684,6 +16778,7 @@ type ClientInterface interface {
 	// Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others, and is not taken where the readers are too many to name. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
 	// A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page, or tell others of one, the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
 	// A garam of before answers 404.
+	// Once the organization's tasks are moved, a client reads nothing from the body and reads the task with `getTask`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -16694,6 +16789,7 @@ type ClientInterface interface {
 	//
 	// The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
 	// A garam of before answers 404.
+	// Once the organization's tasks are moved, a client reads nothing from the body and reads the task with `getTask`.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -16704,6 +16800,7 @@ type ClientInterface interface {
 	//
 	// The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
 	// A garam of before answers 404.
+	// Once the organization's tasks are moved, a client reads nothing from the body and reads the task with `getTask`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -16732,8 +16829,7 @@ type ClientInterface interface {
 
 	// ListMyInbox List the caller's Inbox in every organization.
 	//
-	// One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100, and the rows of one are answered together. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right.
-	//
+	// One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100. Rows are of one link where their `link` is the same without its locator. A link is answered with its latest 20 rows, and `more` names those that have more; with `link`, the rows of that link alone are listed, the latest first, and `pageSize` counts rows, at most 100. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right.
 	// Each organization is read by itself and `orgs` says how each went (garam-server ADR-0395 decision 7), one whose tasks are not moved yet as `unavailable`. The rows of no organization are listed beside them, and `outsideOrgs` says how reading those went.
 	//
 	// Corresponds with GET /v1/me/inbox (the `ListMyInbox` operationId).
@@ -17192,8 +17288,7 @@ type ClientInterface interface {
 
 	// ListMyTasks List the caller's tasks in every organization.
 	//
-	// The tasks that name the caller as `assignee`, `next`, `requestedBy` or accountable, of every organization they are an active member of: those not done, in the order of `TaskStage` and the latest move first within one, or with `done` those that are. At most 100 to a page, without `text`. `counts` is of the whole list. A task a PC keeps is not here: the desktop puts its own beside these.
-	//
+	// The tasks that name the caller as `assignee`, `next`, `requestedBy` or accountable, of every organization they are an active member of: those not done, in the order of `TaskStage` and the latest move first within one, or with `done` those that are. At most 100 to a page, without `text`. With `as=reader` they are instead those the caller was added to read, and no row of the Inbox tells them of one: whoever wants them told mentions them in a comment. `counts` is of the whole list. A task a PC keeps is not here: the desktop puts its own beside these.
 	// Each organization is read by itself and `orgs` says how each went (garam-server ADR-0395 decision 7). One whose tasks are not moved yet is `unavailable`, and the page token holds its place.
 	//
 	// Corresponds with GET /v1/me/tasks (the `ListMyTasks` operationId).
@@ -17575,16 +17670,16 @@ type ClientInterface interface {
 
 	// ListBotInbox List a bot's Inbox. Requires `iam:task.read`.
 	//
-	// One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100, and the rows of one are answered together. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right.
-	//
+	// One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100. Rows are of one link where their `link` is the same without its locator. A link is answered with its latest 20 rows, and `more` names those that have more; with `link`, the rows of that link alone are listed, the latest first, and `pageSize` counts rows, at most 100. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right.
 	// The bot reads it and its owner does, and it is not found for anyone else. Mail to a bot is not among these rows: it keeps its own queue.
+	// A page's title, and any other words of it, are answered to a bot's token only where it also has `iam:document.read`, and are `hidden` without it.
 	//
 	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/inbox (the `ListBotInbox` operationId).
 	ListBotInbox(ctx context.Context, org Org, botSlug BotSlug, params *ListBotInboxParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// MarkBotInboxWithBody Mark rows of a bot's Inbox. Requires `iam:task.read`.
 	//
-	// As `markMyInbox` marks a person's. The bot marks them and its owner does.
+	// As `markMyInbox` marks a person's. The bot alone marks them: its owner reads the rows and changes none of the marks (ADR-0475 decision 11).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -17593,7 +17688,7 @@ type ClientInterface interface {
 
 	// MarkBotInbox Mark rows of a bot's Inbox. Requires `iam:task.read`.
 	//
-	// As `markMyInbox` marks a person's. The bot marks them and its owner does.
+	// As `markMyInbox` marks a person's. The bot alone marks them: its owner reads the rows and changes none of the marks (ADR-0475 decision 11).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -19831,6 +19926,7 @@ type ClientInterface interface {
 	// PreviewLinksWithBody Read what links of an organization lead to. Is a member or a bot of it.
 	//
 	// Answers one preview for each link, in the order asked, read by the caller's own right as it is shown (ADR-0475 decision 14). What they may not read and what is no longer there are one state, `hidden`. A service that is turned off answers `off`, and one that fails or takes over 2 seconds `unavailable`.
+	// A page's title, and any other words of it, are answered to a bot's token only where it also has `iam:document.read`, and are `hidden` without it.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -19840,6 +19936,7 @@ type ClientInterface interface {
 	// PreviewLinks Read what links of an organization lead to. Is a member or a bot of it.
 	//
 	// Answers one preview for each link, in the order asked, read by the caller's own right as it is shown (ADR-0475 decision 14). What they may not read and what is no longer there are one state, `hidden`. A service that is turned off answers `off`, and one that fails or takes over 2 seconds `unavailable`.
+	// A page's title, and any other words of it, are answered to a bot's token only where it also has `iam:document.read`, and are `hidden` without it.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -21601,7 +21698,7 @@ type ClientInterface interface {
 
 	// SetOrgServiceWithBody Turn a service of an organization on or off. Requires `iam:org.update`; takes a person's session alone.
 	//
-	// Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 until the organization's tasks are moved. Saying what already holds answers the list as it is.
+	// Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 `org.tasks_not_moved` until the organization's tasks are moved. Saying what already holds answers the list as it is.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -21610,7 +21707,7 @@ type ClientInterface interface {
 
 	// SetOrgService Turn a service of an organization on or off. Requires `iam:org.update`; takes a person's session alone.
 	//
-	// Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 until the organization's tasks are moved. Saying what already holds answers the list as it is.
+	// Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 `org.tasks_not_moved` until the organization's tasks are moved. Saying what already holds answers the list as it is.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -21762,18 +21859,17 @@ type ClientInterface interface {
 
 	// ListTasks Read tasks by their IDs, or those that link something. Requires `iam:task.read`.
 	//
-	// Exactly one of `id` and `link`, else 400. The tasks of the organization the caller is in: with `id`, those of them that are there, in the order asked and all in one page; with `link`, those that link it, the latest move first. Nothing is said of a task the caller is not in, neither that it is there nor how many (ADR-0475 decision 14). A task here has no `text`.
+	// Exactly one of `id` and `link`, else 400. The tasks of the organization the caller is in: with `id`, those of them that are there, in the order asked and all in one page; with `link`, those that link it, the latest move first and at most 100 to a page. Nothing is said of a task the caller is not in, neither that it is there nor how many (ADR-0475 decision 14). A task here has no `text`.
 	//
 	// Corresponds with GET /v1/orgs/{org}/tasks (the `ListTasks` operationId).
 	ListTasks(ctx context.Context, org Org, params *ListTasksParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateTaskWithBody Make a task and give it to someone. Requires `iam:task.write`.
 	//
-	// Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again answers the task there is, so a lost answer makes no second one, and an `id` another made is 409 `task.changed`.
-	//
-	// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A link the caller may not read is 404. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name needs `iam:message.send` beside it. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
-	//
+	// Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again by the one who made the task answers the task there is, so a lost answer makes no second one. Any other use of an `id` that a task has or had, or that a page of the organization has, is 409 `task.id`, in the same words whichever it is and whether or not the caller is in that task.
+	// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name needs `iam:message.send` beside it. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
 	// An organization whose tasks are not moved yet answers 404 to every operation on a task, and one being moved 503 `cowork.tasks_moving`.
+	// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -21782,11 +21878,10 @@ type ClientInterface interface {
 
 	// CreateTask Make a task and give it to someone. Requires `iam:task.write`.
 	//
-	// Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again answers the task there is, so a lost answer makes no second one, and an `id` another made is 409 `task.changed`.
-	//
-	// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A link the caller may not read is 404. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name needs `iam:message.send` beside it. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
-	//
+	// Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again by the one who made the task answers the task there is, so a lost answer makes no second one. Any other use of an `id` that a task has or had, or that a page of the organization has, is 409 `task.id`, in the same words whichever it is and whether or not the caller is in that task.
+	// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name needs `iam:message.send` beside it. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
 	// An organization whose tasks are not moved yet answers 404 to every operation on a task, and one being moved 503 `cowork.tasks_moving`.
+	// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -21809,7 +21904,7 @@ type ClientInterface interface {
 
 	// ChangeTaskWithBody Change a task's title, text, due date or who answers for it. Requires `iam:task.write`.
 	//
-	// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and a task written since is 409 `task.changed`. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept; the history says who changed it and when.
+	// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`: a move, an answer or a comment since refuses nothing. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept. An `accountable` outside the organization is 400 `task.org`.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -21818,7 +21913,7 @@ type ClientInterface interface {
 
 	// ChangeTask Change a task's title, text, due date or who answers for it. Requires `iam:task.write`.
 	//
-	// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and a task written since is 409 `task.changed`. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept; the history says who changed it and when.
+	// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`: a move, an answer or a comment since refuses nothing. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept. An `accountable` outside the organization is 400 `task.org`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -21827,14 +21922,15 @@ type ClientInterface interface {
 
 	// ListTaskComments Read a task's comments. Requires `iam:task.read`.
 	//
-	// A flat list, the first first. Whoever is in the task reads all of it, and nobody else does.
+	// A flat list, the first first. Whoever is in the task reads all of it, and nobody else does. At most 100 to a page.
 	//
 	// Corresponds with GET /v1/orgs/{org}/tasks/{task}/comments (the `ListTaskComments` operationId).
 	ListTaskComments(ctx context.Context, org Org, taskID TaskID, params *ListTaskCommentsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CommentTaskWithBody Comment on a task. Requires `iam:task.read`.
 	//
-	// Whoever is in the task may. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing.
+	// Whoever is in the task may. The caller draws `id`: the same request sent again by the writer answers the comment there is, so a lost answer makes no second one, and an `id` another comment of the task has or had is 409 `task.id`. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing.
+	// A bot that mentions somebody the task does not name as a party needs `iam:message.send` beside it, else 403. An errand's token has no such permission, so its mention of one is refused.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -21843,7 +21939,8 @@ type ClientInterface interface {
 
 	// CommentTask Comment on a task. Requires `iam:task.read`.
 	//
-	// Whoever is in the task may. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing.
+	// Whoever is in the task may. The caller draws `id`: the same request sent again by the writer answers the comment there is, so a lost answer makes no second one, and an `id` another comment of the task has or had is 409 `task.id`. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing.
+	// A bot that mentions somebody the task does not name as a party needs `iam:message.send` beside it, else 403. An errand's token has no such permission, so its mention of one is refused.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -21852,14 +21949,14 @@ type ClientInterface interface {
 
 	// DeleteTaskComment Delete a comment. Requires `iam:task.read`.
 	//
-	// Its writer, or whoever asked for the task, may; anyone else is 403 `task.comment_author`.
+	// Its writer, or whoever asked for the task, may; anyone else in the task is 403 `task.comment_author`.
 	//
 	// Corresponds with DELETE /v1/orgs/{org}/tasks/{task}/comments/{comment} (the `DeleteTaskComment` operationId).
 	DeleteTaskComment(ctx context.Context, org Org, taskID TaskID, taskCommentID TaskCommentID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ChangeTaskCommentWithBody Change a comment the caller wrote. Requires `iam:task.read`.
 	//
-	// Its writer alone may, anyone else being 403 `task.comment_author`. It is held to what `commentTask` holds a comment to.
+	// Its writer alone may, anyone else in the task being 403 `task.comment_author`. It is held to what `commentTask` holds a comment's body to.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -21868,7 +21965,7 @@ type ClientInterface interface {
 
 	// ChangeTaskComment Change a comment the caller wrote. Requires `iam:task.read`.
 	//
-	// Its writer alone may, anyone else being 403 `task.comment_author`. It is held to what `commentTask` holds a comment to.
+	// Its writer alone may, anyone else in the task being 403 `task.comment_author`. It is held to what `commentTask` holds a comment's body to.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -21877,15 +21974,14 @@ type ClientInterface interface {
 
 	// TakeTaskFromMyBot Take a task back from the caller's bot. Requires `iam:task.read`.
 	//
-	// Ends the task's errand at once. What the bot had written stays. Only the assignee may: anyone else is 403 `task.party`. A task with no live errand answers the same, and it is served where the organization turned errands off.
+	// Ends the task's errand at once. What the bot had written stays. Only the assignee may: anyone else in it is 403 `task.party`. A task with no live errand answers the same, and it is served where the organization turned errands off.
 	//
 	// Corresponds with DELETE /v1/orgs/{org}/tasks/{task}/errand (the `TakeTaskFromMyBot` operationId).
 	TakeTaskFromMyBot(ctx context.Context, org Org, taskID TaskID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GiveTaskToMyBotWithBody Have one of the caller's own personal bots do a task assigned to them. Requires `iam:task.write` and `iam:task.errand`.
 	//
-	// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9, ADR-0475 decision 18). The person stays the assignee. Only the assignee may, in their own session: anyone else is 403 `task.party`. A bot that is not the caller's personal bot is 404, and one that is switched off 409 `task.errand_bot_off`. An organization that turned errands off refuses it 403 `task.errand_off`, and a policy 403 `task.errand_forbidden`.
-	//
+	// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9, ADR-0475 decision 18). The person stays the assignee. Only the assignee may, in their own session: anyone else in it is 403 `task.party`. A bot that is not the caller's personal bot is 404, and one that is switched off 409 `task.errand_bot_off`. An organization that turned errands off refuses it 403 `task.errand_off`, and a policy 403 `task.errand_forbidden`.
 	// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `task.moved`. A task has one errand, which `id` names: sending it again, or picking the bot that has the task, answers the task as it is. Another bot is picked over a live errand by naming it in `replaces`; else it is 409 `task.errand_live`. The errand is then read and run by the operations under `/v1/me/errands`.
 	//
 	// Takes any type of body and a specified content type.
@@ -21895,8 +21991,7 @@ type ClientInterface interface {
 
 	// GiveTaskToMyBot Have one of the caller's own personal bots do a task assigned to them. Requires `iam:task.write` and `iam:task.errand`.
 	//
-	// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9, ADR-0475 decision 18). The person stays the assignee. Only the assignee may, in their own session: anyone else is 403 `task.party`. A bot that is not the caller's personal bot is 404, and one that is switched off 409 `task.errand_bot_off`. An organization that turned errands off refuses it 403 `task.errand_off`, and a policy 403 `task.errand_forbidden`.
-	//
+	// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9, ADR-0475 decision 18). The person stays the assignee. Only the assignee may, in their own session: anyone else in it is 403 `task.party`. A bot that is not the caller's personal bot is 404, and one that is switched off 409 `task.errand_bot_off`. An organization that turned errands off refuses it 403 `task.errand_off`, and a policy 403 `task.errand_forbidden`.
 	// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `task.moved`. A task has one errand, which `id` names: sending it again, or picking the bot that has the task, answers the task as it is. Another bot is picked over a live errand by naming it in `replaces`; else it is 409 `task.errand_live`. The errand is then read and run by the operations under `/v1/me/errands`.
 	//
 	// Takes a body of the `application/json` content type.
@@ -21906,14 +22001,15 @@ type ClientInterface interface {
 
 	// UnlinkTask Take a link off a task. Requires `iam:task.write`.
 	//
-	// Only who may give the task on may. A link the task does not have answers the task as it is.
+	// Only who may give the task on may. `version` is held to as `linkTask` holds it. A link the task does not have answers the task as it is.
 	//
 	// Corresponds with DELETE /v1/orgs/{org}/tasks/{task}/links (the `UnlinkTask` operationId).
 	UnlinkTask(ctx context.Context, org Org, taskID TaskID, params *UnlinkTaskParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// LinkTaskWithBody Link something to a task. Requires `iam:task.write`.
 	//
-	// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, 409 `task.changed` otherwise. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
+	// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
+	// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -21922,7 +22018,8 @@ type ClientInterface interface {
 
 	// LinkTask Link something to a task. Requires `iam:task.write`.
 	//
-	// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, 409 `task.changed` otherwise. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
+	// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
+	// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -21931,7 +22028,7 @@ type ClientInterface interface {
 
 	// ListTaskMoves List what happened to a task. Requires `iam:task.read`.
 	//
-	// Every move on the task, the latest first, at most 100 to a page, each by itself: who made it, when, where it left the task, and what they said. A change of the title or the text is a move too, `change`.
+	// Every move on the task, the latest first, at most 100 to a page, each by itself: who made it, when, where it left the task, and what they said.
 	//
 	// Corresponds with GET /v1/orgs/{org}/tasks/{task}/moves (the `ListTaskMoves` operationId).
 	ListTaskMoves(ctx context.Context, org Org, taskID TaskID, params *ListTaskMovesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -21939,8 +22036,8 @@ type ClientInterface interface {
 	// MoveTaskWithBody Take a task up, ask about it, give it back or finish it. Requires `iam:task.write`.
 	//
 	// Makes one move on a task, by the rules of `lib/task`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee, whoever asked for the task and whoever is accountable make `finish`, `reopen` and `assign`. Another party's move is 403 `task.party`. No other write changes a status, an assignee, `next` or `requestedBy`, and a task always has an assignee.
-	//
 	// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `task.moved`. A move the task's status does not take is 400 `task.move`, and a note or a question the move does not take, or lacks, is 400 `task.note`. Any move out of `review` withdraws what the assignee asked and nobody answered, and an `assign` to someone else withdraws every open question. The answer to an `assign` has `unshared`. An errand's token makes `progress`, `wait`, `return` and `finish` alone, on its own task.
+	// As `createTask` holds it, a bot that gives work to or asks somebody the task does not name needs `iam:message.send` beside it, is 400 `task.no_person` where nobody in the task would be a person and 429 past its hourly bound. A `to` outside the organization is 400 `task.org`.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -21950,8 +22047,8 @@ type ClientInterface interface {
 	// MoveTask Take a task up, ask about it, give it back or finish it. Requires `iam:task.write`.
 	//
 	// Makes one move on a task, by the rules of `lib/task`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee, whoever asked for the task and whoever is accountable make `finish`, `reopen` and `assign`. Another party's move is 403 `task.party`. No other write changes a status, an assignee, `next` or `requestedBy`, and a task always has an assignee.
-	//
 	// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `task.moved`. A move the task's status does not take is 400 `task.move`, and a note or a question the move does not take, or lacks, is 400 `task.note`. Any move out of `review` withdraws what the assignee asked and nobody answered, and an `assign` to someone else withdraws every open question. The answer to an `assign` has `unshared`. An errand's token makes `progress`, `wait`, `return` and `finish` alone, on its own task.
+	// As `createTask` holds it, a bot that gives work to or asks somebody the task does not name needs `iam:message.send` beside it, is 400 `task.no_person` where nobody in the task would be a person and 429 past its hourly bound. A `to` outside the organization is 400 `task.org`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -21960,14 +22057,14 @@ type ClientInterface interface {
 
 	// ListTaskQuestions Read a task's questions and their answers. Requires `iam:task.read`.
 	//
-	// Every question asked on the task, the first first, the answered and the withdrawn included. A question is made by `createTask` and `moveTask` alone, and no operation changes one. No text of the task holds it.
+	// Every question asked on the task, the first first, the answered and the withdrawn included. A question is made by `createTask` and `moveTask` alone, and no operation changes one. No text of the task holds it. At most 100 to a page.
 	//
 	// Corresponds with GET /v1/orgs/{org}/tasks/{task}/questions (the `ListTaskQuestions` operationId).
 	ListTaskQuestions(ctx context.Context, org Org, taskID TaskID, params *ListTaskQuestionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AnswerTaskQuestionWithBody Answer a question of a task. Requires `iam:task.read`.
 	//
-	// Keeps the caller's answer to one question, once. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else is 403 `task.party`, a bot with its owner's task included, since a bot answers as itself. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requestedBy`, in `review`, or to whoever asked where the caller is `requestedBy`. An answer runs nothing.
+	// Keeps the caller's answer to one question, once. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else in it is 403 `task.party`, a bot with its owner's task included, since a bot answers as itself. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requestedBy`, in `review`, or to whoever asked where the caller is `requestedBy`. An answer runs nothing.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -21976,7 +22073,7 @@ type ClientInterface interface {
 
 	// AnswerTaskQuestion Answer a question of a task. Requires `iam:task.read`.
 	//
-	// Keeps the caller's answer to one question, once. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else is 403 `task.party`, a bot with its owner's task included, since a bot answers as itself. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requestedBy`, in `review`, or to whoever asked where the caller is `requestedBy`. An answer runs nothing.
+	// Keeps the caller's answer to one question, once. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else in it is 403 `task.party`, a bot with its owner's task included, since a bot answers as itself. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requestedBy`, in `review`, or to whoever asked where the caller is `requestedBy`. An answer runs nothing.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -21985,14 +22082,14 @@ type ClientInterface interface {
 
 	// WithdrawTaskQuestion Take back a question nobody answered. Requires `iam:task.write`.
 	//
-	// Takes back a question the caller asked: anyone else is 403 `task.party`. It stays among the task's questions as withdrawn. An assignee who takes back what they asked goes on with the task, `doing`; any other question leaves the task where it was. One withdrawn already is answered as it stands.
+	// Takes back a question the caller asked: anyone else in the task is 403 `task.party`. It stays among the task's questions as withdrawn. An assignee who takes back what they asked goes on with the task, `doing`; any other question leaves the task where it was. One withdrawn already is answered as it stands.
 	//
 	// Corresponds with POST /v1/orgs/{org}/tasks/{task}/questions/{question}/withdraw (the `WithdrawTaskQuestion` operationId).
 	WithdrawTaskQuestion(ctx context.Context, org Org, taskID TaskID, question QuestionId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetTaskReadersWithBody Say who reads a task beside its parties. Requires `iam:task.write`.
 	//
-	// Only who may give the task on may. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`. A reader added reads, comments and answers what they are asked, and changes nothing else.
+	// Only who may give the task on may. `version` is the task's as the caller read it, and where the readers were written since, it is 409 `task.changed`. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`, or `task.org` for one outside it. A reader added reads, comments and answers what they are asked, and changes nothing else.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -22001,7 +22098,7 @@ type ClientInterface interface {
 
 	// SetTaskReaders Say who reads a task beside its parties. Requires `iam:task.write`.
 	//
-	// Only who may give the task on may. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`. A reader added reads, comments and answers what they are asked, and changes nothing else.
+	// Only who may give the task on may. `version` is the task's as the caller read it, and where the readers were written since, it is 409 `task.changed`. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`, or `task.org` for one outside it. A reader added reads, comments and answers what they are asked, and changes nothing else.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -24121,6 +24218,7 @@ func (c *Client) KeepMyErrandRun(ctx context.Context, errand ErrandId, reqEditor
 // Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others, and is not taken where the readers are too many to name. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
 // A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page, or tell others of one, the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
 // A garam of before answers 404.
+// Once the organization's tasks are moved, a client reads nothing from the body and reads the task with `getTask`.
 //
 // Takes any type of body and a specified content type.
 //
@@ -24142,6 +24240,7 @@ func (c *Client) AnswerErrandQuestionWithBody(ctx context.Context, errand Errand
 // Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others, and is not taken where the readers are too many to name. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
 // A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page, or tell others of one, the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
 // A garam of before answers 404.
+// Once the organization's tasks are moved, a client reads nothing from the body and reads the task with `getTask`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -24162,6 +24261,7 @@ func (c *Client) AnswerErrandQuestion(ctx context.Context, errand ErrandId, ques
 //
 // The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
 // A garam of before answers 404.
+// Once the organization's tasks are moved, a client reads nothing from the body and reads the task with `getTask`.
 //
 // Takes any type of body and a specified content type.
 //
@@ -24182,6 +24282,7 @@ func (c *Client) RestartMyErrandWithBody(ctx context.Context, errand ErrandId, c
 //
 // The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
 // A garam of before answers 404.
+// Once the organization's tasks are moved, a client reads nothing from the body and reads the task with `getTask`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -24240,8 +24341,7 @@ func (c *Client) TakeMyErrand(ctx context.Context, errand ErrandId, body TakeMyE
 
 // ListMyInbox List the caller's Inbox in every organization.
 //
-// One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100, and the rows of one are answered together. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right.
-//
+// One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100. Rows are of one link where their `link` is the same without its locator. A link is answered with its latest 20 rows, and `more` names those that have more; with `link`, the rows of that link alone are listed, the latest first, and `pageSize` counts rows, at most 100. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right.
 // Each organization is read by itself and `orgs` says how each went (garam-server ADR-0395 decision 7), one whose tasks are not moved yet as `unavailable`. The rows of no organization are listed beside them, and `outsideOrgs` says how reading those went.
 //
 // Corresponds with GET /v1/me/inbox (the `ListMyInbox` operationId).
@@ -25190,8 +25290,7 @@ func (c *Client) RemoveMySignIn(ctx context.Context, kind SignInKind, reqEditors
 
 // ListMyTasks List the caller's tasks in every organization.
 //
-// The tasks that name the caller as `assignee`, `next`, `requestedBy` or accountable, of every organization they are an active member of: those not done, in the order of `TaskStage` and the latest move first within one, or with `done` those that are. At most 100 to a page, without `text`. `counts` is of the whole list. A task a PC keeps is not here: the desktop puts its own beside these.
-//
+// The tasks that name the caller as `assignee`, `next`, `requestedBy` or accountable, of every organization they are an active member of: those not done, in the order of `TaskStage` and the latest move first within one, or with `done` those that are. At most 100 to a page, without `text`. With `as=reader` they are instead those the caller was added to read, and no row of the Inbox tells them of one: whoever wants them told mentions them in a comment. `counts` is of the whole list. A task a PC keeps is not here: the desktop puts its own beside these.
 // Each organization is read by itself and `orgs` says how each went (garam-server ADR-0395 decision 7). One whose tasks are not moved yet is `unavailable`, and the page token holds its place.
 //
 // Corresponds with GET /v1/me/tasks (the `ListMyTasks` operationId).
@@ -26022,9 +26121,9 @@ func (c *Client) ListBotEvents(ctx context.Context, org Org, botSlug BotSlug, pa
 
 // ListBotInbox List a bot's Inbox. Requires `iam:task.read`.
 //
-// One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100, and the rows of one are answered together. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right.
-//
+// One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100. Rows are of one link where their `link` is the same without its locator. A link is answered with its latest 20 rows, and `more` names those that have more; with `link`, the rows of that link alone are listed, the latest first, and `pageSize` counts rows, at most 100. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right.
 // The bot reads it and its owner does, and it is not found for anyone else. Mail to a bot is not among these rows: it keeps its own queue.
+// A page's title, and any other words of it, are answered to a bot's token only where it also has `iam:document.read`, and are `hidden` without it.
 //
 // Corresponds with GET /v1/orgs/{org}/bots/{bot}/inbox (the `ListBotInbox` operationId).
 func (c *Client) ListBotInbox(ctx context.Context, org Org, botSlug BotSlug, params *ListBotInboxParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -26041,7 +26140,7 @@ func (c *Client) ListBotInbox(ctx context.Context, org Org, botSlug BotSlug, par
 
 // MarkBotInboxWithBody Mark rows of a bot's Inbox. Requires `iam:task.read`.
 //
-// As `markMyInbox` marks a person's. The bot marks them and its owner does.
+// As `markMyInbox` marks a person's. The bot alone marks them: its owner reads the rows and changes none of the marks (ADR-0475 decision 11).
 //
 // Takes any type of body and a specified content type.
 //
@@ -26060,7 +26159,7 @@ func (c *Client) MarkBotInboxWithBody(ctx context.Context, org Org, botSlug BotS
 
 // MarkBotInbox Mark rows of a bot's Inbox. Requires `iam:task.read`.
 //
-// As `markMyInbox` marks a person's. The bot marks them and its owner does.
+// As `markMyInbox` marks a person's. The bot alone marks them: its owner reads the rows and changes none of the marks (ADR-0475 decision 11).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -30847,6 +30946,7 @@ func (c *Client) LeaveOrg(ctx context.Context, org Org, reqEditors ...RequestEdi
 // PreviewLinksWithBody Read what links of an organization lead to. Is a member or a bot of it.
 //
 // Answers one preview for each link, in the order asked, read by the caller's own right as it is shown (ADR-0475 decision 14). What they may not read and what is no longer there are one state, `hidden`. A service that is turned off answers `off`, and one that fails or takes over 2 seconds `unavailable`.
+// A page's title, and any other words of it, are answered to a bot's token only where it also has `iam:document.read`, and are `hidden` without it.
 //
 // Takes any type of body and a specified content type.
 //
@@ -30866,6 +30966,7 @@ func (c *Client) PreviewLinksWithBody(ctx context.Context, org Org, contentType 
 // PreviewLinks Read what links of an organization lead to. Is a member or a bot of it.
 //
 // Answers one preview for each link, in the order asked, read by the caller's own right as it is shown (ADR-0475 decision 14). What they may not read and what is no longer there are one state, `hidden`. A service that is turned off answers `off`, and one that fails or takes over 2 seconds `unavailable`.
+// A page's title, and any other words of it, are answered to a bot's token only where it also has `iam:document.read`, and are `hidden` without it.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -34584,7 +34685,7 @@ func (c *Client) ListOrgServices(ctx context.Context, org Org, reqEditors ...Req
 
 // SetOrgServiceWithBody Turn a service of an organization on or off. Requires `iam:org.update`; takes a person's session alone.
 //
-// Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 until the organization's tasks are moved. Saying what already holds answers the list as it is.
+// Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 `org.tasks_not_moved` until the organization's tasks are moved. Saying what already holds answers the list as it is.
 //
 // Takes any type of body and a specified content type.
 //
@@ -34603,7 +34704,7 @@ func (c *Client) SetOrgServiceWithBody(ctx context.Context, org Org, contentType
 
 // SetOrgService Turn a service of an organization on or off. Requires `iam:org.update`; takes a person's session alone.
 //
-// Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 until the organization's tasks are moved. Saying what already holds answers the list as it is.
+// Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 `org.tasks_not_moved` until the organization's tasks are moved. Saying what already holds answers the list as it is.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -34895,7 +34996,7 @@ func (c *Client) GetOrgSkillVersion(ctx context.Context, org Org, skillID SkillI
 
 // ListTasks Read tasks by their IDs, or those that link something. Requires `iam:task.read`.
 //
-// Exactly one of `id` and `link`, else 400. The tasks of the organization the caller is in: with `id`, those of them that are there, in the order asked and all in one page; with `link`, those that link it, the latest move first. Nothing is said of a task the caller is not in, neither that it is there nor how many (ADR-0475 decision 14). A task here has no `text`.
+// Exactly one of `id` and `link`, else 400. The tasks of the organization the caller is in: with `id`, those of them that are there, in the order asked and all in one page; with `link`, those that link it, the latest move first and at most 100 to a page. Nothing is said of a task the caller is not in, neither that it is there nor how many (ADR-0475 decision 14). A task here has no `text`.
 //
 // Corresponds with GET /v1/orgs/{org}/tasks (the `ListTasks` operationId).
 func (c *Client) ListTasks(ctx context.Context, org Org, params *ListTasksParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -34912,11 +35013,10 @@ func (c *Client) ListTasks(ctx context.Context, org Org, params *ListTasksParams
 
 // CreateTaskWithBody Make a task and give it to someone. Requires `iam:task.write`.
 //
-// Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again answers the task there is, so a lost answer makes no second one, and an `id` another made is 409 `task.changed`.
-//
-// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A link the caller may not read is 404. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name needs `iam:message.send` beside it. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
-//
+// Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again by the one who made the task answers the task there is, so a lost answer makes no second one. Any other use of an `id` that a task has or had, or that a page of the organization has, is 409 `task.id`, in the same words whichever it is and whether or not the caller is in that task.
+// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name needs `iam:message.send` beside it. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
 // An organization whose tasks are not moved yet answers 404 to every operation on a task, and one being moved 503 `cowork.tasks_moving`.
+// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
 //
 // Takes any type of body and a specified content type.
 //
@@ -34935,11 +35035,10 @@ func (c *Client) CreateTaskWithBody(ctx context.Context, org Org, contentType st
 
 // CreateTask Make a task and give it to someone. Requires `iam:task.write`.
 //
-// Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again answers the task there is, so a lost answer makes no second one, and an `id` another made is 409 `task.changed`.
-//
-// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A link the caller may not read is 404. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name needs `iam:message.send` beside it. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
-//
+// Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again by the one who made the task answers the task there is, so a lost answer makes no second one. Any other use of an `id` that a task has or had, or that a page of the organization has, is 409 `task.id`, in the same words whichever it is and whether or not the caller is in that task.
+// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name needs `iam:message.send` beside it. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
 // An organization whose tasks are not moved yet answers 404 to every operation on a task, and one being moved 503 `cowork.tasks_moving`.
+// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -34992,7 +35091,7 @@ func (c *Client) GetTask(ctx context.Context, org Org, taskID TaskID, reqEditors
 
 // ChangeTaskWithBody Change a task's title, text, due date or who answers for it. Requires `iam:task.write`.
 //
-// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and a task written since is 409 `task.changed`. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept; the history says who changed it and when.
+// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`: a move, an answer or a comment since refuses nothing. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept. An `accountable` outside the organization is 400 `task.org`.
 //
 // Takes any type of body and a specified content type.
 //
@@ -35011,7 +35110,7 @@ func (c *Client) ChangeTaskWithBody(ctx context.Context, org Org, taskID TaskID,
 
 // ChangeTask Change a task's title, text, due date or who answers for it. Requires `iam:task.write`.
 //
-// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and a task written since is 409 `task.changed`. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept; the history says who changed it and when.
+// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`: a move, an answer or a comment since refuses nothing. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept. An `accountable` outside the organization is 400 `task.org`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -35030,7 +35129,7 @@ func (c *Client) ChangeTask(ctx context.Context, org Org, taskID TaskID, body Ch
 
 // ListTaskComments Read a task's comments. Requires `iam:task.read`.
 //
-// A flat list, the first first. Whoever is in the task reads all of it, and nobody else does.
+// A flat list, the first first. Whoever is in the task reads all of it, and nobody else does. At most 100 to a page.
 //
 // Corresponds with GET /v1/orgs/{org}/tasks/{task}/comments (the `ListTaskComments` operationId).
 func (c *Client) ListTaskComments(ctx context.Context, org Org, taskID TaskID, params *ListTaskCommentsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -35047,7 +35146,8 @@ func (c *Client) ListTaskComments(ctx context.Context, org Org, taskID TaskID, p
 
 // CommentTaskWithBody Comment on a task. Requires `iam:task.read`.
 //
-// Whoever is in the task may. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing.
+// Whoever is in the task may. The caller draws `id`: the same request sent again by the writer answers the comment there is, so a lost answer makes no second one, and an `id` another comment of the task has or had is 409 `task.id`. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing.
+// A bot that mentions somebody the task does not name as a party needs `iam:message.send` beside it, else 403. An errand's token has no such permission, so its mention of one is refused.
 //
 // Takes any type of body and a specified content type.
 //
@@ -35066,7 +35166,8 @@ func (c *Client) CommentTaskWithBody(ctx context.Context, org Org, taskID TaskID
 
 // CommentTask Comment on a task. Requires `iam:task.read`.
 //
-// Whoever is in the task may. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing.
+// Whoever is in the task may. The caller draws `id`: the same request sent again by the writer answers the comment there is, so a lost answer makes no second one, and an `id` another comment of the task has or had is 409 `task.id`. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing.
+// A bot that mentions somebody the task does not name as a party needs `iam:message.send` beside it, else 403. An errand's token has no such permission, so its mention of one is refused.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -35085,7 +35186,7 @@ func (c *Client) CommentTask(ctx context.Context, org Org, taskID TaskID, body C
 
 // DeleteTaskComment Delete a comment. Requires `iam:task.read`.
 //
-// Its writer, or whoever asked for the task, may; anyone else is 403 `task.comment_author`.
+// Its writer, or whoever asked for the task, may; anyone else in the task is 403 `task.comment_author`.
 //
 // Corresponds with DELETE /v1/orgs/{org}/tasks/{task}/comments/{comment} (the `DeleteTaskComment` operationId).
 func (c *Client) DeleteTaskComment(ctx context.Context, org Org, taskID TaskID, taskCommentID TaskCommentID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -35102,7 +35203,7 @@ func (c *Client) DeleteTaskComment(ctx context.Context, org Org, taskID TaskID, 
 
 // ChangeTaskCommentWithBody Change a comment the caller wrote. Requires `iam:task.read`.
 //
-// Its writer alone may, anyone else being 403 `task.comment_author`. It is held to what `commentTask` holds a comment to.
+// Its writer alone may, anyone else in the task being 403 `task.comment_author`. It is held to what `commentTask` holds a comment's body to.
 //
 // Takes any type of body and a specified content type.
 //
@@ -35121,7 +35222,7 @@ func (c *Client) ChangeTaskCommentWithBody(ctx context.Context, org Org, taskID 
 
 // ChangeTaskComment Change a comment the caller wrote. Requires `iam:task.read`.
 //
-// Its writer alone may, anyone else being 403 `task.comment_author`. It is held to what `commentTask` holds a comment to.
+// Its writer alone may, anyone else in the task being 403 `task.comment_author`. It is held to what `commentTask` holds a comment's body to.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -35140,7 +35241,7 @@ func (c *Client) ChangeTaskComment(ctx context.Context, org Org, taskID TaskID, 
 
 // TakeTaskFromMyBot Take a task back from the caller's bot. Requires `iam:task.read`.
 //
-// Ends the task's errand at once. What the bot had written stays. Only the assignee may: anyone else is 403 `task.party`. A task with no live errand answers the same, and it is served where the organization turned errands off.
+// Ends the task's errand at once. What the bot had written stays. Only the assignee may: anyone else in it is 403 `task.party`. A task with no live errand answers the same, and it is served where the organization turned errands off.
 //
 // Corresponds with DELETE /v1/orgs/{org}/tasks/{task}/errand (the `TakeTaskFromMyBot` operationId).
 func (c *Client) TakeTaskFromMyBot(ctx context.Context, org Org, taskID TaskID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -35157,8 +35258,7 @@ func (c *Client) TakeTaskFromMyBot(ctx context.Context, org Org, taskID TaskID, 
 
 // GiveTaskToMyBotWithBody Have one of the caller's own personal bots do a task assigned to them. Requires `iam:task.write` and `iam:task.errand`.
 //
-// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9, ADR-0475 decision 18). The person stays the assignee. Only the assignee may, in their own session: anyone else is 403 `task.party`. A bot that is not the caller's personal bot is 404, and one that is switched off 409 `task.errand_bot_off`. An organization that turned errands off refuses it 403 `task.errand_off`, and a policy 403 `task.errand_forbidden`.
-//
+// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9, ADR-0475 decision 18). The person stays the assignee. Only the assignee may, in their own session: anyone else in it is 403 `task.party`. A bot that is not the caller's personal bot is 404, and one that is switched off 409 `task.errand_bot_off`. An organization that turned errands off refuses it 403 `task.errand_off`, and a policy 403 `task.errand_forbidden`.
 // `over` is the task's `last` move as the caller saw it: a task moved since is 409 `task.moved`. A task has one errand, which `id` names: sending it again, or picking the bot that has the task, answers the task as it is. Another bot is picked over a live errand by naming it in `replaces`; else it is 409 `task.errand_live`. The errand is then read and run by the operations under `/v1/me/errands`.
 //
 // Takes any type of body and a specified content type.
@@ -35178,8 +35278,7 @@ func (c *Client) GiveTaskToMyBotWithBody(ctx context.Context, org Org, taskID Ta
 
 // GiveTaskToMyBot Have one of the caller's own personal bots do a task assigned to them. Requires `iam:task.write` and `iam:task.errand`.
 //
-// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9, ADR-0475 decision 18). The person stays the assignee. Only the assignee may, in their own session: anyone else is 403 `task.party`. A bot that is not the caller's personal bot is 404, and one that is switched off 409 `task.errand_bot_off`. An organization that turned errands off refuses it 403 `task.errand_off`, and a policy 403 `task.errand_forbidden`.
-//
+// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9, ADR-0475 decision 18). The person stays the assignee. Only the assignee may, in their own session: anyone else in it is 403 `task.party`. A bot that is not the caller's personal bot is 404, and one that is switched off 409 `task.errand_bot_off`. An organization that turned errands off refuses it 403 `task.errand_off`, and a policy 403 `task.errand_forbidden`.
 // `over` is the task's `last` move as the caller saw it: a task moved since is 409 `task.moved`. A task has one errand, which `id` names: sending it again, or picking the bot that has the task, answers the task as it is. Another bot is picked over a live errand by naming it in `replaces`; else it is 409 `task.errand_live`. The errand is then read and run by the operations under `/v1/me/errands`.
 //
 // Takes a body of the `application/json` content type.
@@ -35199,7 +35298,7 @@ func (c *Client) GiveTaskToMyBot(ctx context.Context, org Org, taskID TaskID, bo
 
 // UnlinkTask Take a link off a task. Requires `iam:task.write`.
 //
-// Only who may give the task on may. A link the task does not have answers the task as it is.
+// Only who may give the task on may. `version` is held to as `linkTask` holds it. A link the task does not have answers the task as it is.
 //
 // Corresponds with DELETE /v1/orgs/{org}/tasks/{task}/links (the `UnlinkTask` operationId).
 func (c *Client) UnlinkTask(ctx context.Context, org Org, taskID TaskID, params *UnlinkTaskParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -35216,7 +35315,8 @@ func (c *Client) UnlinkTask(ctx context.Context, org Org, taskID TaskID, params 
 
 // LinkTaskWithBody Link something to a task. Requires `iam:task.write`.
 //
-// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, 409 `task.changed` otherwise. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
+// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
+// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
 //
 // Takes any type of body and a specified content type.
 //
@@ -35235,7 +35335,8 @@ func (c *Client) LinkTaskWithBody(ctx context.Context, org Org, taskID TaskID, c
 
 // LinkTask Link something to a task. Requires `iam:task.write`.
 //
-// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, 409 `task.changed` otherwise. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
+// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
+// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -35254,7 +35355,7 @@ func (c *Client) LinkTask(ctx context.Context, org Org, taskID TaskID, body Link
 
 // ListTaskMoves List what happened to a task. Requires `iam:task.read`.
 //
-// Every move on the task, the latest first, at most 100 to a page, each by itself: who made it, when, where it left the task, and what they said. A change of the title or the text is a move too, `change`.
+// Every move on the task, the latest first, at most 100 to a page, each by itself: who made it, when, where it left the task, and what they said.
 //
 // Corresponds with GET /v1/orgs/{org}/tasks/{task}/moves (the `ListTaskMoves` operationId).
 func (c *Client) ListTaskMoves(ctx context.Context, org Org, taskID TaskID, params *ListTaskMovesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -35272,8 +35373,8 @@ func (c *Client) ListTaskMoves(ctx context.Context, org Org, taskID TaskID, para
 // MoveTaskWithBody Take a task up, ask about it, give it back or finish it. Requires `iam:task.write`.
 //
 // Makes one move on a task, by the rules of `lib/task`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee, whoever asked for the task and whoever is accountable make `finish`, `reopen` and `assign`. Another party's move is 403 `task.party`. No other write changes a status, an assignee, `next` or `requestedBy`, and a task always has an assignee.
-//
 // `over` is the task's `last` move as the caller saw it: a task moved since is 409 `task.moved`. A move the task's status does not take is 400 `task.move`, and a note or a question the move does not take, or lacks, is 400 `task.note`. Any move out of `review` withdraws what the assignee asked and nobody answered, and an `assign` to someone else withdraws every open question. The answer to an `assign` has `unshared`. An errand's token makes `progress`, `wait`, `return` and `finish` alone, on its own task.
+// As `createTask` holds it, a bot that gives work to or asks somebody the task does not name needs `iam:message.send` beside it, is 400 `task.no_person` where nobody in the task would be a person and 429 past its hourly bound. A `to` outside the organization is 400 `task.org`.
 //
 // Takes any type of body and a specified content type.
 //
@@ -35293,8 +35394,8 @@ func (c *Client) MoveTaskWithBody(ctx context.Context, org Org, taskID TaskID, c
 // MoveTask Take a task up, ask about it, give it back or finish it. Requires `iam:task.write`.
 //
 // Makes one move on a task, by the rules of `lib/task`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee, whoever asked for the task and whoever is accountable make `finish`, `reopen` and `assign`. Another party's move is 403 `task.party`. No other write changes a status, an assignee, `next` or `requestedBy`, and a task always has an assignee.
-//
 // `over` is the task's `last` move as the caller saw it: a task moved since is 409 `task.moved`. A move the task's status does not take is 400 `task.move`, and a note or a question the move does not take, or lacks, is 400 `task.note`. Any move out of `review` withdraws what the assignee asked and nobody answered, and an `assign` to someone else withdraws every open question. The answer to an `assign` has `unshared`. An errand's token makes `progress`, `wait`, `return` and `finish` alone, on its own task.
+// As `createTask` holds it, a bot that gives work to or asks somebody the task does not name needs `iam:message.send` beside it, is 400 `task.no_person` where nobody in the task would be a person and 429 past its hourly bound. A `to` outside the organization is 400 `task.org`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -35313,7 +35414,7 @@ func (c *Client) MoveTask(ctx context.Context, org Org, taskID TaskID, body Move
 
 // ListTaskQuestions Read a task's questions and their answers. Requires `iam:task.read`.
 //
-// Every question asked on the task, the first first, the answered and the withdrawn included. A question is made by `createTask` and `moveTask` alone, and no operation changes one. No text of the task holds it.
+// Every question asked on the task, the first first, the answered and the withdrawn included. A question is made by `createTask` and `moveTask` alone, and no operation changes one. No text of the task holds it. At most 100 to a page.
 //
 // Corresponds with GET /v1/orgs/{org}/tasks/{task}/questions (the `ListTaskQuestions` operationId).
 func (c *Client) ListTaskQuestions(ctx context.Context, org Org, taskID TaskID, params *ListTaskQuestionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -35330,7 +35431,7 @@ func (c *Client) ListTaskQuestions(ctx context.Context, org Org, taskID TaskID, 
 
 // AnswerTaskQuestionWithBody Answer a question of a task. Requires `iam:task.read`.
 //
-// Keeps the caller's answer to one question, once. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else is 403 `task.party`, a bot with its owner's task included, since a bot answers as itself. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requestedBy`, in `review`, or to whoever asked where the caller is `requestedBy`. An answer runs nothing.
+// Keeps the caller's answer to one question, once. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else in it is 403 `task.party`, a bot with its owner's task included, since a bot answers as itself. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requestedBy`, in `review`, or to whoever asked where the caller is `requestedBy`. An answer runs nothing.
 //
 // Takes any type of body and a specified content type.
 //
@@ -35349,7 +35450,7 @@ func (c *Client) AnswerTaskQuestionWithBody(ctx context.Context, org Org, taskID
 
 // AnswerTaskQuestion Answer a question of a task. Requires `iam:task.read`.
 //
-// Keeps the caller's answer to one question, once. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else is 403 `task.party`, a bot with its owner's task included, since a bot answers as itself. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requestedBy`, in `review`, or to whoever asked where the caller is `requestedBy`. An answer runs nothing.
+// Keeps the caller's answer to one question, once. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else in it is 403 `task.party`, a bot with its owner's task included, since a bot answers as itself. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requestedBy`, in `review`, or to whoever asked where the caller is `requestedBy`. An answer runs nothing.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -35368,7 +35469,7 @@ func (c *Client) AnswerTaskQuestion(ctx context.Context, org Org, taskID TaskID,
 
 // WithdrawTaskQuestion Take back a question nobody answered. Requires `iam:task.write`.
 //
-// Takes back a question the caller asked: anyone else is 403 `task.party`. It stays among the task's questions as withdrawn. An assignee who takes back what they asked goes on with the task, `doing`; any other question leaves the task where it was. One withdrawn already is answered as it stands.
+// Takes back a question the caller asked: anyone else in the task is 403 `task.party`. It stays among the task's questions as withdrawn. An assignee who takes back what they asked goes on with the task, `doing`; any other question leaves the task where it was. One withdrawn already is answered as it stands.
 //
 // Corresponds with POST /v1/orgs/{org}/tasks/{task}/questions/{question}/withdraw (the `WithdrawTaskQuestion` operationId).
 func (c *Client) WithdrawTaskQuestion(ctx context.Context, org Org, taskID TaskID, question QuestionId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -35385,7 +35486,7 @@ func (c *Client) WithdrawTaskQuestion(ctx context.Context, org Org, taskID TaskI
 
 // SetTaskReadersWithBody Say who reads a task beside its parties. Requires `iam:task.write`.
 //
-// Only who may give the task on may. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`. A reader added reads, comments and answers what they are asked, and changes nothing else.
+// Only who may give the task on may. `version` is the task's as the caller read it, and where the readers were written since, it is 409 `task.changed`. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`, or `task.org` for one outside it. A reader added reads, comments and answers what they are asked, and changes nothing else.
 //
 // Takes any type of body and a specified content type.
 //
@@ -35404,7 +35505,7 @@ func (c *Client) SetTaskReadersWithBody(ctx context.Context, org Org, taskID Tas
 
 // SetTaskReaders Say who reads a task beside its parties. Requires `iam:task.write`.
 //
-// Only who may give the task on may. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`. A reader added reads, comments and answers what they are asked, and changes nothing else.
+// Only who may give the task on may. `version` is the task's as the caller read it, and where the readers were written since, it is 409 `task.changed`. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`, or `task.org` for one outside it. A reader added reads, comments and answers what they are asked, and changes nothing else.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -39607,6 +39708,30 @@ func NewListMyInboxRequest(server string, params *ListMyInboxParams) (*http.Requ
 
 		}
 
+		if params.Unread != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "unread", *params.Unread, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Link != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "link", *params.Link, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.PageSize != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
@@ -40996,6 +41121,18 @@ func NewListMyTasksRequest(server string, params *ListMyTasksParams) (*http.Requ
 		if params.OnlyOrg != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "org", *params.OnlyOrg, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.As != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "as", *params.As, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -42985,6 +43122,30 @@ func NewListBotInboxRequest(server string, org Org, botSlug BotSlug, params *Lis
 		if params.Done != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "done", *params.Done, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Unread != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "unread", *params.Unread, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Link != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "link", *params.Link, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -61603,28 +61764,20 @@ func NewUnlinkTaskRequest(server string, org Org, taskID TaskID, params *UnlinkT
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
 
-		if params.Link != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "link", *params.Link, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "link", params.Link, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
 			}
-
 		}
 
-		if params.Version != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "version", *params.Version, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "version", params.Version, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
 			}
-
 		}
 
 		if encoded := queryValues.Encode(); encoded != "" {
@@ -64240,6 +64393,7 @@ type ClientWithResponsesInterface interface {
 	// Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others, and is not taken where the readers are too many to name. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
 	// A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page, or tell others of one, the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
 	// A garam of before answers 404.
+	// Once the organization's tasks are moved, a client reads nothing from the body and reads the task with `getTask`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -64251,6 +64405,7 @@ type ClientWithResponsesInterface interface {
 	// Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others, and is not taken where the readers are too many to name. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
 	// A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page, or tell others of one, the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
 	// A garam of before answers 404.
+	// Once the organization's tasks are moved, a client reads nothing from the body and reads the task with `getTask`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -64261,6 +64416,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
 	// A garam of before answers 404.
+	// Once the organization's tasks are moved, a client reads nothing from the body and reads the task with `getTask`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -64271,6 +64427,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
 	// A garam of before answers 404.
+	// Once the organization's tasks are moved, a client reads nothing from the body and reads the task with `getTask`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -64299,8 +64456,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListMyInboxWithResponse List the caller's Inbox in every organization.
 	//
-	// One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100, and the rows of one are answered together. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right.
-	//
+	// One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100. Rows are of one link where their `link` is the same without its locator. A link is answered with its latest 20 rows, and `more` names those that have more; with `link`, the rows of that link alone are listed, the latest first, and `pageSize` counts rows, at most 100. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right.
 	// Each organization is read by itself and `orgs` says how each went (garam-server ADR-0395 decision 7), one whose tasks are not moved yet as `unavailable`. The rows of no organization are listed beside them, and `outsideOrgs` says how reading those went.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -64791,8 +64947,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListMyTasksWithResponse List the caller's tasks in every organization.
 	//
-	// The tasks that name the caller as `assignee`, `next`, `requestedBy` or accountable, of every organization they are an active member of: those not done, in the order of `TaskStage` and the latest move first within one, or with `done` those that are. At most 100 to a page, without `text`. `counts` is of the whole list. A task a PC keeps is not here: the desktop puts its own beside these.
-	//
+	// The tasks that name the caller as `assignee`, `next`, `requestedBy` or accountable, of every organization they are an active member of: those not done, in the order of `TaskStage` and the latest move first within one, or with `done` those that are. At most 100 to a page, without `text`. With `as=reader` they are instead those the caller was added to read, and no row of the Inbox tells them of one: whoever wants them told mentions them in a comment. `counts` is of the whole list. A task a PC keeps is not here: the desktop puts its own beside these.
 	// Each organization is read by itself and `orgs` says how each went (garam-server ADR-0395 decision 7). One whose tasks are not moved yet is `unavailable`, and the page token holds its place.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -65228,9 +65383,9 @@ type ClientWithResponsesInterface interface {
 
 	// ListBotInboxWithResponse List a bot's Inbox. Requires `iam:task.read`.
 	//
-	// One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100, and the rows of one are answered together. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right.
-	//
+	// One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100. Rows are of one link where their `link` is the same without its locator. A link is answered with its latest 20 rows, and `more` names those that have more; with `link`, the rows of that link alone are listed, the latest first, and `pageSize` counts rows, at most 100. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right.
 	// The bot reads it and its owner does, and it is not found for anyone else. Mail to a bot is not among these rows: it keeps its own queue.
+	// A page's title, and any other words of it, are answered to a bot's token only where it also has `iam:document.read`, and are `hidden` without it.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -65239,7 +65394,7 @@ type ClientWithResponsesInterface interface {
 
 	// MarkBotInboxWithBodyWithResponse Mark rows of a bot's Inbox. Requires `iam:task.read`.
 	//
-	// As `markMyInbox` marks a person's. The bot marks them and its owner does.
+	// As `markMyInbox` marks a person's. The bot alone marks them: its owner reads the rows and changes none of the marks (ADR-0475 decision 11).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -65248,7 +65403,7 @@ type ClientWithResponsesInterface interface {
 
 	// MarkBotInboxWithResponse Mark rows of a bot's Inbox. Requires `iam:task.read`.
 	//
-	// As `markMyInbox` marks a person's. The bot marks them and its owner does.
+	// As `markMyInbox` marks a person's. The bot alone marks them: its owner reads the rows and changes none of the marks (ADR-0475 decision 11).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -67726,6 +67881,7 @@ type ClientWithResponsesInterface interface {
 	// PreviewLinksWithBodyWithResponse Read what links of an organization lead to. Is a member or a bot of it.
 	//
 	// Answers one preview for each link, in the order asked, read by the caller's own right as it is shown (ADR-0475 decision 14). What they may not read and what is no longer there are one state, `hidden`. A service that is turned off answers `off`, and one that fails or takes over 2 seconds `unavailable`.
+	// A page's title, and any other words of it, are answered to a bot's token only where it also has `iam:document.read`, and are `hidden` without it.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -67735,6 +67891,7 @@ type ClientWithResponsesInterface interface {
 	// PreviewLinksWithResponse Read what links of an organization lead to. Is a member or a bot of it.
 	//
 	// Answers one preview for each link, in the order asked, read by the caller's own right as it is shown (ADR-0475 decision 14). What they may not read and what is no longer there are one state, `hidden`. A service that is turned off answers `off`, and one that fails or takes over 2 seconds `unavailable`.
+	// A page's title, and any other words of it, are answered to a bot's token only where it also has `iam:document.read`, and are `hidden` without it.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -69638,7 +69795,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetOrgServiceWithBodyWithResponse Turn a service of an organization on or off. Requires `iam:org.update`; takes a person's session alone.
 	//
-	// Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 until the organization's tasks are moved. Saying what already holds answers the list as it is.
+	// Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 `org.tasks_not_moved` until the organization's tasks are moved. Saying what already holds answers the list as it is.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -69647,7 +69804,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetOrgServiceWithResponse Turn a service of an organization on or off. Requires `iam:org.update`; takes a person's session alone.
 	//
-	// Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 until the organization's tasks are moved. Saying what already holds answers the list as it is.
+	// Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 `org.tasks_not_moved` until the organization's tasks are moved. Saying what already holds answers the list as it is.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -69809,7 +69966,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListTasksWithResponse Read tasks by their IDs, or those that link something. Requires `iam:task.read`.
 	//
-	// Exactly one of `id` and `link`, else 400. The tasks of the organization the caller is in: with `id`, those of them that are there, in the order asked and all in one page; with `link`, those that link it, the latest move first. Nothing is said of a task the caller is not in, neither that it is there nor how many (ADR-0475 decision 14). A task here has no `text`.
+	// Exactly one of `id` and `link`, else 400. The tasks of the organization the caller is in: with `id`, those of them that are there, in the order asked and all in one page; with `link`, those that link it, the latest move first and at most 100 to a page. Nothing is said of a task the caller is not in, neither that it is there nor how many (ADR-0475 decision 14). A task here has no `text`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -69818,11 +69975,10 @@ type ClientWithResponsesInterface interface {
 
 	// CreateTaskWithBodyWithResponse Make a task and give it to someone. Requires `iam:task.write`.
 	//
-	// Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again answers the task there is, so a lost answer makes no second one, and an `id` another made is 409 `task.changed`.
-	//
-	// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A link the caller may not read is 404. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name needs `iam:message.send` beside it. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
-	//
+	// Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again by the one who made the task answers the task there is, so a lost answer makes no second one. Any other use of an `id` that a task has or had, or that a page of the organization has, is 409 `task.id`, in the same words whichever it is and whether or not the caller is in that task.
+	// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name needs `iam:message.send` beside it. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
 	// An organization whose tasks are not moved yet answers 404 to every operation on a task, and one being moved 503 `cowork.tasks_moving`.
+	// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -69831,11 +69987,10 @@ type ClientWithResponsesInterface interface {
 
 	// CreateTaskWithResponse Make a task and give it to someone. Requires `iam:task.write`.
 	//
-	// Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again answers the task there is, so a lost answer makes no second one, and an `id` another made is 409 `task.changed`.
-	//
-	// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A link the caller may not read is 404. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name needs `iam:message.send` beside it. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
-	//
+	// Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again by the one who made the task answers the task there is, so a lost answer makes no second one. Any other use of an `id` that a task has or had, or that a page of the organization has, is 409 `task.id`, in the same words whichever it is and whether or not the caller is in that task.
+	// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name needs `iam:message.send` beside it. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
 	// An organization whose tasks are not moved yet answers 404 to every operation on a task, and one being moved 503 `cowork.tasks_moving`.
+	// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -69862,7 +70017,7 @@ type ClientWithResponsesInterface interface {
 
 	// ChangeTaskWithBodyWithResponse Change a task's title, text, due date or who answers for it. Requires `iam:task.write`.
 	//
-	// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and a task written since is 409 `task.changed`. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept; the history says who changed it and when.
+	// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`: a move, an answer or a comment since refuses nothing. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept. An `accountable` outside the organization is 400 `task.org`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -69871,7 +70026,7 @@ type ClientWithResponsesInterface interface {
 
 	// ChangeTaskWithResponse Change a task's title, text, due date or who answers for it. Requires `iam:task.write`.
 	//
-	// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and a task written since is 409 `task.changed`. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept; the history says who changed it and when.
+	// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`: a move, an answer or a comment since refuses nothing. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept. An `accountable` outside the organization is 400 `task.org`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -69880,7 +70035,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListTaskCommentsWithResponse Read a task's comments. Requires `iam:task.read`.
 	//
-	// A flat list, the first first. Whoever is in the task reads all of it, and nobody else does.
+	// A flat list, the first first. Whoever is in the task reads all of it, and nobody else does. At most 100 to a page.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -69889,7 +70044,8 @@ type ClientWithResponsesInterface interface {
 
 	// CommentTaskWithBodyWithResponse Comment on a task. Requires `iam:task.read`.
 	//
-	// Whoever is in the task may. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing.
+	// Whoever is in the task may. The caller draws `id`: the same request sent again by the writer answers the comment there is, so a lost answer makes no second one, and an `id` another comment of the task has or had is 409 `task.id`. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing.
+	// A bot that mentions somebody the task does not name as a party needs `iam:message.send` beside it, else 403. An errand's token has no such permission, so its mention of one is refused.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -69898,7 +70054,8 @@ type ClientWithResponsesInterface interface {
 
 	// CommentTaskWithResponse Comment on a task. Requires `iam:task.read`.
 	//
-	// Whoever is in the task may. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing.
+	// Whoever is in the task may. The caller draws `id`: the same request sent again by the writer answers the comment there is, so a lost answer makes no second one, and an `id` another comment of the task has or had is 409 `task.id`. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing.
+	// A bot that mentions somebody the task does not name as a party needs `iam:message.send` beside it, else 403. An errand's token has no such permission, so its mention of one is refused.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -69907,7 +70064,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteTaskCommentWithResponse Delete a comment. Requires `iam:task.read`.
 	//
-	// Its writer, or whoever asked for the task, may; anyone else is 403 `task.comment_author`.
+	// Its writer, or whoever asked for the task, may; anyone else in the task is 403 `task.comment_author`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -69916,7 +70073,7 @@ type ClientWithResponsesInterface interface {
 
 	// ChangeTaskCommentWithBodyWithResponse Change a comment the caller wrote. Requires `iam:task.read`.
 	//
-	// Its writer alone may, anyone else being 403 `task.comment_author`. It is held to what `commentTask` holds a comment to.
+	// Its writer alone may, anyone else in the task being 403 `task.comment_author`. It is held to what `commentTask` holds a comment's body to.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -69925,7 +70082,7 @@ type ClientWithResponsesInterface interface {
 
 	// ChangeTaskCommentWithResponse Change a comment the caller wrote. Requires `iam:task.read`.
 	//
-	// Its writer alone may, anyone else being 403 `task.comment_author`. It is held to what `commentTask` holds a comment to.
+	// Its writer alone may, anyone else in the task being 403 `task.comment_author`. It is held to what `commentTask` holds a comment's body to.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -69934,7 +70091,7 @@ type ClientWithResponsesInterface interface {
 
 	// TakeTaskFromMyBotWithResponse Take a task back from the caller's bot. Requires `iam:task.read`.
 	//
-	// Ends the task's errand at once. What the bot had written stays. Only the assignee may: anyone else is 403 `task.party`. A task with no live errand answers the same, and it is served where the organization turned errands off.
+	// Ends the task's errand at once. What the bot had written stays. Only the assignee may: anyone else in it is 403 `task.party`. A task with no live errand answers the same, and it is served where the organization turned errands off.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -69943,8 +70100,7 @@ type ClientWithResponsesInterface interface {
 
 	// GiveTaskToMyBotWithBodyWithResponse Have one of the caller's own personal bots do a task assigned to them. Requires `iam:task.write` and `iam:task.errand`.
 	//
-	// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9, ADR-0475 decision 18). The person stays the assignee. Only the assignee may, in their own session: anyone else is 403 `task.party`. A bot that is not the caller's personal bot is 404, and one that is switched off 409 `task.errand_bot_off`. An organization that turned errands off refuses it 403 `task.errand_off`, and a policy 403 `task.errand_forbidden`.
-	//
+	// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9, ADR-0475 decision 18). The person stays the assignee. Only the assignee may, in their own session: anyone else in it is 403 `task.party`. A bot that is not the caller's personal bot is 404, and one that is switched off 409 `task.errand_bot_off`. An organization that turned errands off refuses it 403 `task.errand_off`, and a policy 403 `task.errand_forbidden`.
 	// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `task.moved`. A task has one errand, which `id` names: sending it again, or picking the bot that has the task, answers the task as it is. Another bot is picked over a live errand by naming it in `replaces`; else it is 409 `task.errand_live`. The errand is then read and run by the operations under `/v1/me/errands`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -69954,8 +70110,7 @@ type ClientWithResponsesInterface interface {
 
 	// GiveTaskToMyBotWithResponse Have one of the caller's own personal bots do a task assigned to them. Requires `iam:task.write` and `iam:task.errand`.
 	//
-	// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9, ADR-0475 decision 18). The person stays the assignee. Only the assignee may, in their own session: anyone else is 403 `task.party`. A bot that is not the caller's personal bot is 404, and one that is switched off 409 `task.errand_bot_off`. An organization that turned errands off refuses it 403 `task.errand_off`, and a policy 403 `task.errand_forbidden`.
-	//
+	// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9, ADR-0475 decision 18). The person stays the assignee. Only the assignee may, in their own session: anyone else in it is 403 `task.party`. A bot that is not the caller's personal bot is 404, and one that is switched off 409 `task.errand_bot_off`. An organization that turned errands off refuses it 403 `task.errand_off`, and a policy 403 `task.errand_forbidden`.
 	// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `task.moved`. A task has one errand, which `id` names: sending it again, or picking the bot that has the task, answers the task as it is. Another bot is picked over a live errand by naming it in `replaces`; else it is 409 `task.errand_live`. The errand is then read and run by the operations under `/v1/me/errands`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -69965,7 +70120,7 @@ type ClientWithResponsesInterface interface {
 
 	// UnlinkTaskWithResponse Take a link off a task. Requires `iam:task.write`.
 	//
-	// Only who may give the task on may. A link the task does not have answers the task as it is.
+	// Only who may give the task on may. `version` is held to as `linkTask` holds it. A link the task does not have answers the task as it is.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -69974,7 +70129,8 @@ type ClientWithResponsesInterface interface {
 
 	// LinkTaskWithBodyWithResponse Link something to a task. Requires `iam:task.write`.
 	//
-	// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, 409 `task.changed` otherwise. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
+	// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
+	// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -69983,7 +70139,8 @@ type ClientWithResponsesInterface interface {
 
 	// LinkTaskWithResponse Link something to a task. Requires `iam:task.write`.
 	//
-	// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, 409 `task.changed` otherwise. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
+	// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
+	// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -69992,7 +70149,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListTaskMovesWithResponse List what happened to a task. Requires `iam:task.read`.
 	//
-	// Every move on the task, the latest first, at most 100 to a page, each by itself: who made it, when, where it left the task, and what they said. A change of the title or the text is a move too, `change`.
+	// Every move on the task, the latest first, at most 100 to a page, each by itself: who made it, when, where it left the task, and what they said.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -70002,8 +70159,8 @@ type ClientWithResponsesInterface interface {
 	// MoveTaskWithBodyWithResponse Take a task up, ask about it, give it back or finish it. Requires `iam:task.write`.
 	//
 	// Makes one move on a task, by the rules of `lib/task`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee, whoever asked for the task and whoever is accountable make `finish`, `reopen` and `assign`. Another party's move is 403 `task.party`. No other write changes a status, an assignee, `next` or `requestedBy`, and a task always has an assignee.
-	//
 	// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `task.moved`. A move the task's status does not take is 400 `task.move`, and a note or a question the move does not take, or lacks, is 400 `task.note`. Any move out of `review` withdraws what the assignee asked and nobody answered, and an `assign` to someone else withdraws every open question. The answer to an `assign` has `unshared`. An errand's token makes `progress`, `wait`, `return` and `finish` alone, on its own task.
+	// As `createTask` holds it, a bot that gives work to or asks somebody the task does not name needs `iam:message.send` beside it, is 400 `task.no_person` where nobody in the task would be a person and 429 past its hourly bound. A `to` outside the organization is 400 `task.org`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -70013,8 +70170,8 @@ type ClientWithResponsesInterface interface {
 	// MoveTaskWithResponse Take a task up, ask about it, give it back or finish it. Requires `iam:task.write`.
 	//
 	// Makes one move on a task, by the rules of `lib/task`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee, whoever asked for the task and whoever is accountable make `finish`, `reopen` and `assign`. Another party's move is 403 `task.party`. No other write changes a status, an assignee, `next` or `requestedBy`, and a task always has an assignee.
-	//
 	// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `task.moved`. A move the task's status does not take is 400 `task.move`, and a note or a question the move does not take, or lacks, is 400 `task.note`. Any move out of `review` withdraws what the assignee asked and nobody answered, and an `assign` to someone else withdraws every open question. The answer to an `assign` has `unshared`. An errand's token makes `progress`, `wait`, `return` and `finish` alone, on its own task.
+	// As `createTask` holds it, a bot that gives work to or asks somebody the task does not name needs `iam:message.send` beside it, is 400 `task.no_person` where nobody in the task would be a person and 429 past its hourly bound. A `to` outside the organization is 400 `task.org`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -70023,7 +70180,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListTaskQuestionsWithResponse Read a task's questions and their answers. Requires `iam:task.read`.
 	//
-	// Every question asked on the task, the first first, the answered and the withdrawn included. A question is made by `createTask` and `moveTask` alone, and no operation changes one. No text of the task holds it.
+	// Every question asked on the task, the first first, the answered and the withdrawn included. A question is made by `createTask` and `moveTask` alone, and no operation changes one. No text of the task holds it. At most 100 to a page.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -70032,7 +70189,7 @@ type ClientWithResponsesInterface interface {
 
 	// AnswerTaskQuestionWithBodyWithResponse Answer a question of a task. Requires `iam:task.read`.
 	//
-	// Keeps the caller's answer to one question, once. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else is 403 `task.party`, a bot with its owner's task included, since a bot answers as itself. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requestedBy`, in `review`, or to whoever asked where the caller is `requestedBy`. An answer runs nothing.
+	// Keeps the caller's answer to one question, once. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else in it is 403 `task.party`, a bot with its owner's task included, since a bot answers as itself. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requestedBy`, in `review`, or to whoever asked where the caller is `requestedBy`. An answer runs nothing.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -70041,7 +70198,7 @@ type ClientWithResponsesInterface interface {
 
 	// AnswerTaskQuestionWithResponse Answer a question of a task. Requires `iam:task.read`.
 	//
-	// Keeps the caller's answer to one question, once. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else is 403 `task.party`, a bot with its owner's task included, since a bot answers as itself. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requestedBy`, in `review`, or to whoever asked where the caller is `requestedBy`. An answer runs nothing.
+	// Keeps the caller's answer to one question, once. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else in it is 403 `task.party`, a bot with its owner's task included, since a bot answers as itself. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requestedBy`, in `review`, or to whoever asked where the caller is `requestedBy`. An answer runs nothing.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -70050,7 +70207,7 @@ type ClientWithResponsesInterface interface {
 
 	// WithdrawTaskQuestionWithResponse Take back a question nobody answered. Requires `iam:task.write`.
 	//
-	// Takes back a question the caller asked: anyone else is 403 `task.party`. It stays among the task's questions as withdrawn. An assignee who takes back what they asked goes on with the task, `doing`; any other question leaves the task where it was. One withdrawn already is answered as it stands.
+	// Takes back a question the caller asked: anyone else in the task is 403 `task.party`. It stays among the task's questions as withdrawn. An assignee who takes back what they asked goes on with the task, `doing`; any other question leaves the task where it was. One withdrawn already is answered as it stands.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -70059,7 +70216,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetTaskReadersWithBodyWithResponse Say who reads a task beside its parties. Requires `iam:task.write`.
 	//
-	// Only who may give the task on may. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`. A reader added reads, comments and answers what they are asked, and changes nothing else.
+	// Only who may give the task on may. `version` is the task's as the caller read it, and where the readers were written since, it is 409 `task.changed`. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`, or `task.org` for one outside it. A reader added reads, comments and answers what they are asked, and changes nothing else.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -70068,7 +70225,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetTaskReadersWithResponse Say who reads a task beside its parties. Requires `iam:task.write`.
 	//
-	// Only who may give the task on may. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`. A reader added reads, comments and answers what they are asked, and changes nothing else.
+	// Only who may give the task on may. `version` is the task's as the caller read it, and where the readers were written since, it is 409 `task.changed`. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`, or `task.org` for one outside it. A reader added reads, comments and answers what they are asked, and changes nothing else.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -110127,6 +110284,7 @@ func (c *ClientWithResponses) KeepMyErrandRunWithResponse(ctx context.Context, e
 // Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others, and is not taken where the readers are too many to name. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
 // A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page, or tell others of one, the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
 // A garam of before answers 404.
+// Once the organization's tasks are moved, a client reads nothing from the body and reads the task with `getTask`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -110144,6 +110302,7 @@ func (c *ClientWithResponses) AnswerErrandQuestionWithBodyWithResponse(ctx conte
 // Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others, and is not taken where the readers are too many to name. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
 // A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page, or tell others of one, the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
 // A garam of before answers 404.
+// Once the organization's tasks are moved, a client reads nothing from the body and reads the task with `getTask`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -110160,6 +110319,7 @@ func (c *ClientWithResponses) AnswerErrandQuestionWithResponse(ctx context.Conte
 //
 // The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
 // A garam of before answers 404.
+// Once the organization's tasks are moved, a client reads nothing from the body and reads the task with `getTask`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -110176,6 +110336,7 @@ func (c *ClientWithResponses) RestartMyErrandWithBodyWithResponse(ctx context.Co
 //
 // The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
 // A garam of before answers 404.
+// Once the organization's tasks are moved, a client reads nothing from the body and reads the task with `getTask`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -110222,8 +110383,7 @@ func (c *ClientWithResponses) TakeMyErrandWithResponse(ctx context.Context, erra
 
 // ListMyInboxWithResponse List the caller's Inbox in every organization.
 //
-// One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100, and the rows of one are answered together. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right.
-//
+// One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100. Rows are of one link where their `link` is the same without its locator. A link is answered with its latest 20 rows, and `more` names those that have more; with `link`, the rows of that link alone are listed, the latest first, and `pageSize` counts rows, at most 100. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right.
 // Each organization is read by itself and `orgs` says how each went (garam-server ADR-0395 decision 7), one whose tasks are not moved yet as `unavailable`. The rows of no organization are listed beside them, and `outsideOrgs` says how reading those went.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -111008,8 +111168,7 @@ func (c *ClientWithResponses) RemoveMySignInWithResponse(ctx context.Context, ki
 
 // ListMyTasksWithResponse List the caller's tasks in every organization.
 //
-// The tasks that name the caller as `assignee`, `next`, `requestedBy` or accountable, of every organization they are an active member of: those not done, in the order of `TaskStage` and the latest move first within one, or with `done` those that are. At most 100 to a page, without `text`. `counts` is of the whole list. A task a PC keeps is not here: the desktop puts its own beside these.
-//
+// The tasks that name the caller as `assignee`, `next`, `requestedBy` or accountable, of every organization they are an active member of: those not done, in the order of `TaskStage` and the latest move first within one, or with `done` those that are. At most 100 to a page, without `text`. With `as=reader` they are instead those the caller was added to read, and no row of the Inbox tells them of one: whoever wants them told mentions them in a comment. `counts` is of the whole list. A task a PC keeps is not here: the desktop puts its own beside these.
 // Each organization is read by itself and `orgs` says how each went (garam-server ADR-0395 decision 7). One whose tasks are not moved yet is `unavailable`, and the page token holds its place.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -111715,9 +111874,9 @@ func (c *ClientWithResponses) ListBotEventsWithResponse(ctx context.Context, org
 
 // ListBotInboxWithResponse List a bot's Inbox. Requires `iam:task.read`.
 //
-// One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100, and the rows of one are answered together. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right.
-//
+// One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100. Rows are of one link where their `link` is the same without its locator. A link is answered with its latest 20 rows, and `more` names those that have more; with `link`, the rows of that link alone are listed, the latest first, and `pageSize` counts rows, at most 100. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right.
 // The bot reads it and its owner does, and it is not found for anyone else. Mail to a bot is not among these rows: it keeps its own queue.
+// A page's title, and any other words of it, are answered to a bot's token only where it also has `iam:document.read`, and are `hidden` without it.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -111732,7 +111891,7 @@ func (c *ClientWithResponses) ListBotInboxWithResponse(ctx context.Context, org 
 
 // MarkBotInboxWithBodyWithResponse Mark rows of a bot's Inbox. Requires `iam:task.read`.
 //
-// As `markMyInbox` marks a person's. The bot marks them and its owner does.
+// As `markMyInbox` marks a person's. The bot alone marks them: its owner reads the rows and changes none of the marks (ADR-0475 decision 11).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -111747,7 +111906,7 @@ func (c *ClientWithResponses) MarkBotInboxWithBodyWithResponse(ctx context.Conte
 
 // MarkBotInboxWithResponse Mark rows of a bot's Inbox. Requires `iam:task.read`.
 //
-// As `markMyInbox` marks a person's. The bot marks them and its owner does.
+// As `markMyInbox` marks a person's. The bot alone marks them: its owner reads the rows and changes none of the marks (ADR-0475 decision 11).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -115765,6 +115924,7 @@ func (c *ClientWithResponses) LeaveOrgWithResponse(ctx context.Context, org Org,
 // PreviewLinksWithBodyWithResponse Read what links of an organization lead to. Is a member or a bot of it.
 //
 // Answers one preview for each link, in the order asked, read by the caller's own right as it is shown (ADR-0475 decision 14). What they may not read and what is no longer there are one state, `hidden`. A service that is turned off answers `off`, and one that fails or takes over 2 seconds `unavailable`.
+// A page's title, and any other words of it, are answered to a bot's token only where it also has `iam:document.read`, and are `hidden` without it.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -115780,6 +115940,7 @@ func (c *ClientWithResponses) PreviewLinksWithBodyWithResponse(ctx context.Conte
 // PreviewLinksWithResponse Read what links of an organization lead to. Is a member or a bot of it.
 //
 // Answers one preview for each link, in the order asked, read by the caller's own right as it is shown (ADR-0475 decision 14). What they may not read and what is no longer there are one state, `hidden`. A service that is turned off answers `off`, and one that fails or takes over 2 seconds `unavailable`.
+// A page's title, and any other words of it, are answered to a bot's token only where it also has `iam:document.read`, and are `hidden` without it.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -118861,7 +119022,7 @@ func (c *ClientWithResponses) ListOrgServicesWithResponse(ctx context.Context, o
 
 // SetOrgServiceWithBodyWithResponse Turn a service of an organization on or off. Requires `iam:org.update`; takes a person's session alone.
 //
-// Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 until the organization's tasks are moved. Saying what already holds answers the list as it is.
+// Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 `org.tasks_not_moved` until the organization's tasks are moved. Saying what already holds answers the list as it is.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -118876,7 +119037,7 @@ func (c *ClientWithResponses) SetOrgServiceWithBodyWithResponse(ctx context.Cont
 
 // SetOrgServiceWithResponse Turn a service of an organization on or off. Requires `iam:org.update`; takes a person's session alone.
 //
-// Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 until the organization's tasks are moved. Saying what already holds answers the list as it is.
+// Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 `org.tasks_not_moved` until the organization's tasks are moved. Saying what already holds answers the list as it is.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -119122,7 +119283,7 @@ func (c *ClientWithResponses) GetOrgSkillVersionWithResponse(ctx context.Context
 
 // ListTasksWithResponse Read tasks by their IDs, or those that link something. Requires `iam:task.read`.
 //
-// Exactly one of `id` and `link`, else 400. The tasks of the organization the caller is in: with `id`, those of them that are there, in the order asked and all in one page; with `link`, those that link it, the latest move first. Nothing is said of a task the caller is not in, neither that it is there nor how many (ADR-0475 decision 14). A task here has no `text`.
+// Exactly one of `id` and `link`, else 400. The tasks of the organization the caller is in: with `id`, those of them that are there, in the order asked and all in one page; with `link`, those that link it, the latest move first and at most 100 to a page. Nothing is said of a task the caller is not in, neither that it is there nor how many (ADR-0475 decision 14). A task here has no `text`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -119137,11 +119298,10 @@ func (c *ClientWithResponses) ListTasksWithResponse(ctx context.Context, org Org
 
 // CreateTaskWithBodyWithResponse Make a task and give it to someone. Requires `iam:task.write`.
 //
-// Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again answers the task there is, so a lost answer makes no second one, and an `id` another made is 409 `task.changed`.
-//
-// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A link the caller may not read is 404. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name needs `iam:message.send` beside it. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
-//
+// Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again by the one who made the task answers the task there is, so a lost answer makes no second one. Any other use of an `id` that a task has or had, or that a page of the organization has, is 409 `task.id`, in the same words whichever it is and whether or not the caller is in that task.
+// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name needs `iam:message.send` beside it. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
 // An organization whose tasks are not moved yet answers 404 to every operation on a task, and one being moved 503 `cowork.tasks_moving`.
+// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -119156,11 +119316,10 @@ func (c *ClientWithResponses) CreateTaskWithBodyWithResponse(ctx context.Context
 
 // CreateTaskWithResponse Make a task and give it to someone. Requires `iam:task.write`.
 //
-// Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again answers the task there is, so a lost answer makes no second one, and an `id` another made is 409 `task.changed`.
-//
-// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A link the caller may not read is 404. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name needs `iam:message.send` beside it. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
-//
+// Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again by the one who made the task answers the task there is, so a lost answer makes no second one. Any other use of an `id` that a task has or had, or that a page of the organization has, is 409 `task.id`, in the same words whichever it is and whether or not the caller is in that task.
+// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name needs `iam:message.send` beside it. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
 // An organization whose tasks are not moved yet answers 404 to every operation on a task, and one being moved 503 `cowork.tasks_moving`.
+// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -119205,7 +119364,7 @@ func (c *ClientWithResponses) GetTaskWithResponse(ctx context.Context, org Org, 
 
 // ChangeTaskWithBodyWithResponse Change a task's title, text, due date or who answers for it. Requires `iam:task.write`.
 //
-// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and a task written since is 409 `task.changed`. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept; the history says who changed it and when.
+// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`: a move, an answer or a comment since refuses nothing. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept. An `accountable` outside the organization is 400 `task.org`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -119220,7 +119379,7 @@ func (c *ClientWithResponses) ChangeTaskWithBodyWithResponse(ctx context.Context
 
 // ChangeTaskWithResponse Change a task's title, text, due date or who answers for it. Requires `iam:task.write`.
 //
-// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and a task written since is 409 `task.changed`. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept; the history says who changed it and when.
+// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`: a move, an answer or a comment since refuses nothing. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept. An `accountable` outside the organization is 400 `task.org`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -119235,7 +119394,7 @@ func (c *ClientWithResponses) ChangeTaskWithResponse(ctx context.Context, org Or
 
 // ListTaskCommentsWithResponse Read a task's comments. Requires `iam:task.read`.
 //
-// A flat list, the first first. Whoever is in the task reads all of it, and nobody else does.
+// A flat list, the first first. Whoever is in the task reads all of it, and nobody else does. At most 100 to a page.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -119250,7 +119409,8 @@ func (c *ClientWithResponses) ListTaskCommentsWithResponse(ctx context.Context, 
 
 // CommentTaskWithBodyWithResponse Comment on a task. Requires `iam:task.read`.
 //
-// Whoever is in the task may. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing.
+// Whoever is in the task may. The caller draws `id`: the same request sent again by the writer answers the comment there is, so a lost answer makes no second one, and an `id` another comment of the task has or had is 409 `task.id`. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing.
+// A bot that mentions somebody the task does not name as a party needs `iam:message.send` beside it, else 403. An errand's token has no such permission, so its mention of one is refused.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -119265,7 +119425,8 @@ func (c *ClientWithResponses) CommentTaskWithBodyWithResponse(ctx context.Contex
 
 // CommentTaskWithResponse Comment on a task. Requires `iam:task.read`.
 //
-// Whoever is in the task may. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing.
+// Whoever is in the task may. The caller draws `id`: the same request sent again by the writer answers the comment there is, so a lost answer makes no second one, and an `id` another comment of the task has or had is 409 `task.id`. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing.
+// A bot that mentions somebody the task does not name as a party needs `iam:message.send` beside it, else 403. An errand's token has no such permission, so its mention of one is refused.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -119280,7 +119441,7 @@ func (c *ClientWithResponses) CommentTaskWithResponse(ctx context.Context, org O
 
 // DeleteTaskCommentWithResponse Delete a comment. Requires `iam:task.read`.
 //
-// Its writer, or whoever asked for the task, may; anyone else is 403 `task.comment_author`.
+// Its writer, or whoever asked for the task, may; anyone else in the task is 403 `task.comment_author`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -119295,7 +119456,7 @@ func (c *ClientWithResponses) DeleteTaskCommentWithResponse(ctx context.Context,
 
 // ChangeTaskCommentWithBodyWithResponse Change a comment the caller wrote. Requires `iam:task.read`.
 //
-// Its writer alone may, anyone else being 403 `task.comment_author`. It is held to what `commentTask` holds a comment to.
+// Its writer alone may, anyone else in the task being 403 `task.comment_author`. It is held to what `commentTask` holds a comment's body to.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -119310,7 +119471,7 @@ func (c *ClientWithResponses) ChangeTaskCommentWithBodyWithResponse(ctx context.
 
 // ChangeTaskCommentWithResponse Change a comment the caller wrote. Requires `iam:task.read`.
 //
-// Its writer alone may, anyone else being 403 `task.comment_author`. It is held to what `commentTask` holds a comment to.
+// Its writer alone may, anyone else in the task being 403 `task.comment_author`. It is held to what `commentTask` holds a comment's body to.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -119325,7 +119486,7 @@ func (c *ClientWithResponses) ChangeTaskCommentWithResponse(ctx context.Context,
 
 // TakeTaskFromMyBotWithResponse Take a task back from the caller's bot. Requires `iam:task.read`.
 //
-// Ends the task's errand at once. What the bot had written stays. Only the assignee may: anyone else is 403 `task.party`. A task with no live errand answers the same, and it is served where the organization turned errands off.
+// Ends the task's errand at once. What the bot had written stays. Only the assignee may: anyone else in it is 403 `task.party`. A task with no live errand answers the same, and it is served where the organization turned errands off.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -119340,8 +119501,7 @@ func (c *ClientWithResponses) TakeTaskFromMyBotWithResponse(ctx context.Context,
 
 // GiveTaskToMyBotWithBodyWithResponse Have one of the caller's own personal bots do a task assigned to them. Requires `iam:task.write` and `iam:task.errand`.
 //
-// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9, ADR-0475 decision 18). The person stays the assignee. Only the assignee may, in their own session: anyone else is 403 `task.party`. A bot that is not the caller's personal bot is 404, and one that is switched off 409 `task.errand_bot_off`. An organization that turned errands off refuses it 403 `task.errand_off`, and a policy 403 `task.errand_forbidden`.
-//
+// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9, ADR-0475 decision 18). The person stays the assignee. Only the assignee may, in their own session: anyone else in it is 403 `task.party`. A bot that is not the caller's personal bot is 404, and one that is switched off 409 `task.errand_bot_off`. An organization that turned errands off refuses it 403 `task.errand_off`, and a policy 403 `task.errand_forbidden`.
 // `over` is the task's `last` move as the caller saw it: a task moved since is 409 `task.moved`. A task has one errand, which `id` names: sending it again, or picking the bot that has the task, answers the task as it is. Another bot is picked over a live errand by naming it in `replaces`; else it is 409 `task.errand_live`. The errand is then read and run by the operations under `/v1/me/errands`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -119357,8 +119517,7 @@ func (c *ClientWithResponses) GiveTaskToMyBotWithBodyWithResponse(ctx context.Co
 
 // GiveTaskToMyBotWithResponse Have one of the caller's own personal bots do a task assigned to them. Requires `iam:task.write` and `iam:task.errand`.
 //
-// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9, ADR-0475 decision 18). The person stays the assignee. Only the assignee may, in their own session: anyone else is 403 `task.party`. A bot that is not the caller's personal bot is 404, and one that is switched off 409 `task.errand_bot_off`. An organization that turned errands off refuses it 403 `task.errand_off`, and a policy 403 `task.errand_forbidden`.
-//
+// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9, ADR-0475 decision 18). The person stays the assignee. Only the assignee may, in their own session: anyone else in it is 403 `task.party`. A bot that is not the caller's personal bot is 404, and one that is switched off 409 `task.errand_bot_off`. An organization that turned errands off refuses it 403 `task.errand_off`, and a policy 403 `task.errand_forbidden`.
 // `over` is the task's `last` move as the caller saw it: a task moved since is 409 `task.moved`. A task has one errand, which `id` names: sending it again, or picking the bot that has the task, answers the task as it is. Another bot is picked over a live errand by naming it in `replaces`; else it is 409 `task.errand_live`. The errand is then read and run by the operations under `/v1/me/errands`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -119374,7 +119533,7 @@ func (c *ClientWithResponses) GiveTaskToMyBotWithResponse(ctx context.Context, o
 
 // UnlinkTaskWithResponse Take a link off a task. Requires `iam:task.write`.
 //
-// Only who may give the task on may. A link the task does not have answers the task as it is.
+// Only who may give the task on may. `version` is held to as `linkTask` holds it. A link the task does not have answers the task as it is.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -119389,7 +119548,8 @@ func (c *ClientWithResponses) UnlinkTaskWithResponse(ctx context.Context, org Or
 
 // LinkTaskWithBodyWithResponse Link something to a task. Requires `iam:task.write`.
 //
-// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, 409 `task.changed` otherwise. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
+// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
+// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -119404,7 +119564,8 @@ func (c *ClientWithResponses) LinkTaskWithBodyWithResponse(ctx context.Context, 
 
 // LinkTaskWithResponse Link something to a task. Requires `iam:task.write`.
 //
-// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, 409 `task.changed` otherwise. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
+// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
+// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -119419,7 +119580,7 @@ func (c *ClientWithResponses) LinkTaskWithResponse(ctx context.Context, org Org,
 
 // ListTaskMovesWithResponse List what happened to a task. Requires `iam:task.read`.
 //
-// Every move on the task, the latest first, at most 100 to a page, each by itself: who made it, when, where it left the task, and what they said. A change of the title or the text is a move too, `change`.
+// Every move on the task, the latest first, at most 100 to a page, each by itself: who made it, when, where it left the task, and what they said.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -119435,8 +119596,8 @@ func (c *ClientWithResponses) ListTaskMovesWithResponse(ctx context.Context, org
 // MoveTaskWithBodyWithResponse Take a task up, ask about it, give it back or finish it. Requires `iam:task.write`.
 //
 // Makes one move on a task, by the rules of `lib/task`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee, whoever asked for the task and whoever is accountable make `finish`, `reopen` and `assign`. Another party's move is 403 `task.party`. No other write changes a status, an assignee, `next` or `requestedBy`, and a task always has an assignee.
-//
 // `over` is the task's `last` move as the caller saw it: a task moved since is 409 `task.moved`. A move the task's status does not take is 400 `task.move`, and a note or a question the move does not take, or lacks, is 400 `task.note`. Any move out of `review` withdraws what the assignee asked and nobody answered, and an `assign` to someone else withdraws every open question. The answer to an `assign` has `unshared`. An errand's token makes `progress`, `wait`, `return` and `finish` alone, on its own task.
+// As `createTask` holds it, a bot that gives work to or asks somebody the task does not name needs `iam:message.send` beside it, is 400 `task.no_person` where nobody in the task would be a person and 429 past its hourly bound. A `to` outside the organization is 400 `task.org`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -119452,8 +119613,8 @@ func (c *ClientWithResponses) MoveTaskWithBodyWithResponse(ctx context.Context, 
 // MoveTaskWithResponse Take a task up, ask about it, give it back or finish it. Requires `iam:task.write`.
 //
 // Makes one move on a task, by the rules of `lib/task`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee, whoever asked for the task and whoever is accountable make `finish`, `reopen` and `assign`. Another party's move is 403 `task.party`. No other write changes a status, an assignee, `next` or `requestedBy`, and a task always has an assignee.
-//
 // `over` is the task's `last` move as the caller saw it: a task moved since is 409 `task.moved`. A move the task's status does not take is 400 `task.move`, and a note or a question the move does not take, or lacks, is 400 `task.note`. Any move out of `review` withdraws what the assignee asked and nobody answered, and an `assign` to someone else withdraws every open question. The answer to an `assign` has `unshared`. An errand's token makes `progress`, `wait`, `return` and `finish` alone, on its own task.
+// As `createTask` holds it, a bot that gives work to or asks somebody the task does not name needs `iam:message.send` beside it, is 400 `task.no_person` where nobody in the task would be a person and 429 past its hourly bound. A `to` outside the organization is 400 `task.org`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -119468,7 +119629,7 @@ func (c *ClientWithResponses) MoveTaskWithResponse(ctx context.Context, org Org,
 
 // ListTaskQuestionsWithResponse Read a task's questions and their answers. Requires `iam:task.read`.
 //
-// Every question asked on the task, the first first, the answered and the withdrawn included. A question is made by `createTask` and `moveTask` alone, and no operation changes one. No text of the task holds it.
+// Every question asked on the task, the first first, the answered and the withdrawn included. A question is made by `createTask` and `moveTask` alone, and no operation changes one. No text of the task holds it. At most 100 to a page.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -119483,7 +119644,7 @@ func (c *ClientWithResponses) ListTaskQuestionsWithResponse(ctx context.Context,
 
 // AnswerTaskQuestionWithBodyWithResponse Answer a question of a task. Requires `iam:task.read`.
 //
-// Keeps the caller's answer to one question, once. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else is 403 `task.party`, a bot with its owner's task included, since a bot answers as itself. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requestedBy`, in `review`, or to whoever asked where the caller is `requestedBy`. An answer runs nothing.
+// Keeps the caller's answer to one question, once. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else in it is 403 `task.party`, a bot with its owner's task included, since a bot answers as itself. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requestedBy`, in `review`, or to whoever asked where the caller is `requestedBy`. An answer runs nothing.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -119498,7 +119659,7 @@ func (c *ClientWithResponses) AnswerTaskQuestionWithBodyWithResponse(ctx context
 
 // AnswerTaskQuestionWithResponse Answer a question of a task. Requires `iam:task.read`.
 //
-// Keeps the caller's answer to one question, once. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else is 403 `task.party`, a bot with its owner's task included, since a bot answers as itself. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requestedBy`, in `review`, or to whoever asked where the caller is `requestedBy`. An answer runs nothing.
+// Keeps the caller's answer to one question, once. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else in it is 403 `task.party`, a bot with its owner's task included, since a bot answers as itself. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requestedBy`, in `review`, or to whoever asked where the caller is `requestedBy`. An answer runs nothing.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -119513,7 +119674,7 @@ func (c *ClientWithResponses) AnswerTaskQuestionWithResponse(ctx context.Context
 
 // WithdrawTaskQuestionWithResponse Take back a question nobody answered. Requires `iam:task.write`.
 //
-// Takes back a question the caller asked: anyone else is 403 `task.party`. It stays among the task's questions as withdrawn. An assignee who takes back what they asked goes on with the task, `doing`; any other question leaves the task where it was. One withdrawn already is answered as it stands.
+// Takes back a question the caller asked: anyone else in the task is 403 `task.party`. It stays among the task's questions as withdrawn. An assignee who takes back what they asked goes on with the task, `doing`; any other question leaves the task where it was. One withdrawn already is answered as it stands.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -119528,7 +119689,7 @@ func (c *ClientWithResponses) WithdrawTaskQuestionWithResponse(ctx context.Conte
 
 // SetTaskReadersWithBodyWithResponse Say who reads a task beside its parties. Requires `iam:task.write`.
 //
-// Only who may give the task on may. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`. A reader added reads, comments and answers what they are asked, and changes nothing else.
+// Only who may give the task on may. `version` is the task's as the caller read it, and where the readers were written since, it is 409 `task.changed`. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`, or `task.org` for one outside it. A reader added reads, comments and answers what they are asked, and changes nothing else.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -119543,7 +119704,7 @@ func (c *ClientWithResponses) SetTaskReadersWithBodyWithResponse(ctx context.Con
 
 // SetTaskReadersWithResponse Say who reads a task beside its parties. Requires `iam:task.write`.
 //
-// Only who may give the task on may. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`. A reader added reads, comments and answers what they are asked, and changes nothing else.
+// Only who may give the task on may. `version` is the task's as the caller read it, and where the readers were written since, it is 409 `task.changed`. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`, or `task.org` for one outside it. A reader added reads, comments and answers what they are asked, and changes nothing else.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

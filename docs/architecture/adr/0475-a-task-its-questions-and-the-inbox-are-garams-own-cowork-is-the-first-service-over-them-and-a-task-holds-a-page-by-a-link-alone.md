@@ -585,3 +585,17 @@ the owner has yet to see drawn.
   the call of the copy; a task's comments and readers, whose fields are
   in the file's first format before 9b is released; and the Inbox's
   notices.
+- 2026-12-28 — The specification of the base's routes: decision 11's
+  text names no way for a reader added to find the task. `listMyTasks`
+  has one filter, `as=reader`, for the tasks the caller was added to
+  read and is no party of. Adding a reader makes no Inbox row: whoever
+  wants them told mentions them in a comment.
+- 2026-12-28 — A link is answered in the Inbox with its latest 20 rows.
+  The answer names the links that have more, and their older rows are
+  read by the link, so a bot that must see every row can.
+- 2026-12-28 — A bot alone marks its rows. Decision 11 makes a mark the
+  reader's, so a bot's owner reads its Inbox and changes no mark of it.
+- 2026-12-28 — No operation answers a record of changes in the first
+  version. Decision 3 says the history says who changed a task and
+  when. The record is kept (garam-server ADR 0470), and the history
+  answered holds a change only for a task that was a page.

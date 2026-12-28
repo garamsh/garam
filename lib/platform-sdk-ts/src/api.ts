@@ -6903,6 +6903,7 @@ export interface paths {
          * Have the bot start again on a stopped errand. Requires `iam:document.write` and `iam:document.errand`.
          * @description The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
          *     A garam of before answers 404.
+         *     Once the organization's tasks are moved, a client reads nothing from the body and reads the task with `getTask`.
          */
         post: operations["restartMyErrand"];
         delete?: never;
@@ -6967,6 +6968,7 @@ export interface paths {
          * @description Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others, and is not taken where the readers are too many to name. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
          *     A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page, or tell others of one, the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
          *     A garam of before answers 404.
+         *     Once the organization's tasks are moved, a client reads nothing from the body and reads the task with `getTask`.
          */
         post: operations["answerErrandQuestion"];
         delete?: never;
@@ -8346,17 +8348,16 @@ export interface paths {
         };
         /**
          * Read tasks by their IDs, or those that link something. Requires `iam:task.read`.
-         * @description Exactly one of `id` and `link`, else 400. The tasks of the organization the caller is in: with `id`, those of them that are there, in the order asked and all in one page; with `link`, those that link it, the latest move first. Nothing is said of a task the caller is not in, neither that it is there nor how many (ADR-0475 decision 14). A task here has no `text`.
+         * @description Exactly one of `id` and `link`, else 400. The tasks of the organization the caller is in: with `id`, those of them that are there, in the order asked and all in one page; with `link`, those that link it, the latest move first and at most 100 to a page. Nothing is said of a task the caller is not in, neither that it is there nor how many (ADR-0475 decision 14). A task here has no `text`.
          */
         get: operations["listTasks"];
         put?: never;
         /**
          * Make a task and give it to someone. Requires `iam:task.write`.
-         * @description Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again answers the task there is, so a lost answer makes no second one, and an `id` another made is 409 `task.changed`.
-         *
-         *     `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A link the caller may not read is 404. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name needs `iam:message.send` beside it. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
-         *
+         * @description Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again by the one who made the task answers the task there is, so a lost answer makes no second one. Any other use of an `id` that a task has or had, or that a page of the organization has, is 409 `task.id`, in the same words whichever it is and whether or not the caller is in that task.
+         *     `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name needs `iam:message.send` beside it. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
          *     An organization whose tasks are not moved yet answers 404 to every operation on a task, and one being moved 503 `cowork.tasks_moving`.
+         *     A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
          */
         post: operations["createTask"];
         delete?: never;
@@ -8388,7 +8389,7 @@ export interface paths {
         head?: never;
         /**
          * Change a task's title, text, due date or who answers for it. Requires `iam:task.write`.
-         * @description Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and a task written since is 409 `task.changed`. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept; the history says who changed it and when.
+         * @description Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`: a move, an answer or a comment since refuses nothing. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept. An `accountable` outside the organization is 400 `task.org`.
          */
         patch: operations["changeTask"];
         trace?: never;
@@ -8402,15 +8403,15 @@ export interface paths {
         };
         /**
          * List what happened to a task. Requires `iam:task.read`.
-         * @description Every move on the task, the latest first, at most 100 to a page, each by itself: who made it, when, where it left the task, and what they said. A change of the title or the text is a move too, `change`.
+         * @description Every move on the task, the latest first, at most 100 to a page, each by itself: who made it, when, where it left the task, and what they said.
          */
         get: operations["listTaskMoves"];
         put?: never;
         /**
          * Take a task up, ask about it, give it back or finish it. Requires `iam:task.write`.
          * @description Makes one move on a task, by the rules of `lib/task`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee, whoever asked for the task and whoever is accountable make `finish`, `reopen` and `assign`. Another party's move is 403 `task.party`. No other write changes a status, an assignee, `next` or `requestedBy`, and a task always has an assignee.
-         *
          *     `over` is the task's `last` move as the caller saw it: a task moved since is 409 `task.moved`. A move the task's status does not take is 400 `task.move`, and a note or a question the move does not take, or lacks, is 400 `task.note`. Any move out of `review` withdraws what the assignee asked and nobody answered, and an `assign` to someone else withdraws every open question. The answer to an `assign` has `unshared`. An errand's token makes `progress`, `wait`, `return` and `finish` alone, on its own task.
+         *     As `createTask` holds it, a bot that gives work to or asks somebody the task does not name needs `iam:message.send` beside it, is 400 `task.no_person` where nobody in the task would be a person and 429 past its hourly bound. A `to` outside the organization is 400 `task.org`.
          */
         post: operations["moveTask"];
         delete?: never;
@@ -8428,7 +8429,7 @@ export interface paths {
         };
         /**
          * Read a task's questions and their answers. Requires `iam:task.read`.
-         * @description Every question asked on the task, the first first, the answered and the withdrawn included. A question is made by `createTask` and `moveTask` alone, and no operation changes one. No text of the task holds it.
+         * @description Every question asked on the task, the first first, the answered and the withdrawn included. A question is made by `createTask` and `moveTask` alone, and no operation changes one. No text of the task holds it. At most 100 to a page.
          */
         get: operations["listTaskQuestions"];
         put?: never;
@@ -8450,7 +8451,7 @@ export interface paths {
         put?: never;
         /**
          * Answer a question of a task. Requires `iam:task.read`.
-         * @description Keeps the caller's answer to one question, once. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else is 403 `task.party`, a bot with its owner's task included, since a bot answers as itself. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requestedBy`, in `review`, or to whoever asked where the caller is `requestedBy`. An answer runs nothing.
+         * @description Keeps the caller's answer to one question, once. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else in it is 403 `task.party`, a bot with its owner's task included, since a bot answers as itself. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requestedBy`, in `review`, or to whoever asked where the caller is `requestedBy`. An answer runs nothing.
          */
         post: operations["answerTaskQuestion"];
         delete?: never;
@@ -8470,7 +8471,7 @@ export interface paths {
         put?: never;
         /**
          * Take back a question nobody answered. Requires `iam:task.write`.
-         * @description Takes back a question the caller asked: anyone else is 403 `task.party`. It stays among the task's questions as withdrawn. An assignee who takes back what they asked goes on with the task, `doing`; any other question leaves the task where it was. One withdrawn already is answered as it stands.
+         * @description Takes back a question the caller asked: anyone else in the task is 403 `task.party`. It stays among the task's questions as withdrawn. An assignee who takes back what they asked goes on with the task, `doing`; any other question leaves the task where it was. One withdrawn already is answered as it stands.
          */
         post: operations["withdrawTaskQuestion"];
         delete?: never;
@@ -8488,13 +8489,14 @@ export interface paths {
         };
         /**
          * Read a task's comments. Requires `iam:task.read`.
-         * @description A flat list, the first first. Whoever is in the task reads all of it, and nobody else does.
+         * @description A flat list, the first first. Whoever is in the task reads all of it, and nobody else does. At most 100 to a page.
          */
         get: operations["listTaskComments"];
         put?: never;
         /**
          * Comment on a task. Requires `iam:task.read`.
-         * @description Whoever is in the task may. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing.
+         * @description Whoever is in the task may. The caller draws `id`: the same request sent again by the writer answers the comment there is, so a lost answer makes no second one, and an `id` another comment of the task has or had is 409 `task.id`. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing.
+         *     A bot that mentions somebody the task does not name as a party needs `iam:message.send` beside it, else 403. An errand's token has no such permission, so its mention of one is refused.
          */
         post: operations["commentTask"];
         delete?: never;
@@ -8515,14 +8517,14 @@ export interface paths {
         post?: never;
         /**
          * Delete a comment. Requires `iam:task.read`.
-         * @description Its writer, or whoever asked for the task, may; anyone else is 403 `task.comment_author`.
+         * @description Its writer, or whoever asked for the task, may; anyone else in the task is 403 `task.comment_author`.
          */
         delete: operations["deleteTaskComment"];
         options?: never;
         head?: never;
         /**
          * Change a comment the caller wrote. Requires `iam:task.read`.
-         * @description Its writer alone may, anyone else being 403 `task.comment_author`. It is held to what `commentTask` holds a comment to.
+         * @description Its writer alone may, anyone else in the task being 403 `task.comment_author`. It is held to what `commentTask` holds a comment's body to.
          */
         patch: operations["changeTaskComment"];
         trace?: never;
@@ -8538,12 +8540,13 @@ export interface paths {
         put?: never;
         /**
          * Link something to a task. Requires `iam:task.write`.
-         * @description Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, 409 `task.changed` otherwise. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
+         * @description Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
+         *     A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
          */
         post: operations["linkTask"];
         /**
          * Take a link off a task. Requires `iam:task.write`.
-         * @description Only who may give the task on may. A link the task does not have answers the task as it is.
+         * @description Only who may give the task on may. `version` is held to as `linkTask` holds it. A link the task does not have answers the task as it is.
          */
         delete: operations["unlinkTask"];
         options?: never;
@@ -8561,7 +8564,7 @@ export interface paths {
         get?: never;
         /**
          * Say who reads a task beside its parties. Requires `iam:task.write`.
-         * @description Only who may give the task on may. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`. A reader added reads, comments and answers what they are asked, and changes nothing else.
+         * @description Only who may give the task on may. `version` is the task's as the caller read it, and where the readers were written since, it is 409 `task.changed`. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`, or `task.org` for one outside it. A reader added reads, comments and answers what they are asked, and changes nothing else.
          */
         put: operations["setTaskReaders"];
         post?: never;
@@ -8581,15 +8584,14 @@ export interface paths {
         get?: never;
         /**
          * Have one of the caller's own personal bots do a task assigned to them. Requires `iam:task.write` and `iam:task.errand`.
-         * @description The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9, ADR-0475 decision 18). The person stays the assignee. Only the assignee may, in their own session: anyone else is 403 `task.party`. A bot that is not the caller's personal bot is 404, and one that is switched off 409 `task.errand_bot_off`. An organization that turned errands off refuses it 403 `task.errand_off`, and a policy 403 `task.errand_forbidden`.
-         *
+         * @description The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9, ADR-0475 decision 18). The person stays the assignee. Only the assignee may, in their own session: anyone else in it is 403 `task.party`. A bot that is not the caller's personal bot is 404, and one that is switched off 409 `task.errand_bot_off`. An organization that turned errands off refuses it 403 `task.errand_off`, and a policy 403 `task.errand_forbidden`.
          *     `over` is the task's `last` move as the caller saw it: a task moved since is 409 `task.moved`. A task has one errand, which `id` names: sending it again, or picking the bot that has the task, answers the task as it is. Another bot is picked over a live errand by naming it in `replaces`; else it is 409 `task.errand_live`. The errand is then read and run by the operations under `/v1/me/errands`.
          */
         put: operations["giveTaskToMyBot"];
         post?: never;
         /**
          * Take a task back from the caller's bot. Requires `iam:task.read`.
-         * @description Ends the task's errand at once. What the bot had written stays. Only the assignee may: anyone else is 403 `task.party`. A task with no live errand answers the same, and it is served where the organization turned errands off.
+         * @description Ends the task's errand at once. What the bot had written stays. Only the assignee may: anyone else in it is 403 `task.party`. A task with no live errand answers the same, and it is served where the organization turned errands off.
          */
         delete: operations["takeTaskFromMyBot"];
         options?: never;
@@ -8606,8 +8608,7 @@ export interface paths {
         };
         /**
          * List the caller's tasks in every organization.
-         * @description The tasks that name the caller as `assignee`, `next`, `requestedBy` or accountable, of every organization they are an active member of: those not done, in the order of `TaskStage` and the latest move first within one, or with `done` those that are. At most 100 to a page, without `text`. `counts` is of the whole list. A task a PC keeps is not here: the desktop puts its own beside these.
-         *
+         * @description The tasks that name the caller as `assignee`, `next`, `requestedBy` or accountable, of every organization they are an active member of: those not done, in the order of `TaskStage` and the latest move first within one, or with `done` those that are. At most 100 to a page, without `text`. With `as=reader` they are instead those the caller was added to read, and no row of the Inbox tells them of one: whoever wants them told mentions them in a comment. `counts` is of the whole list. A task a PC keeps is not here: the desktop puts its own beside these.
          *     Each organization is read by itself and `orgs` says how each went (garam-server ADR-0395 decision 7). One whose tasks are not moved yet is `unavailable`, and the page token holds its place.
          */
         get: operations["listMyTasks"];
@@ -8648,8 +8649,7 @@ export interface paths {
         };
         /**
          * List the caller's Inbox in every organization.
-         * @description One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100, and the rows of one are answered together. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right.
-         *
+         * @description One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100. Rows are of one link where their `link` is the same without its locator. A link is answered with its latest 20 rows, and `more` names those that have more; with `link`, the rows of that link alone are listed, the latest first, and `pageSize` counts rows, at most 100. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right.
          *     Each organization is read by itself and `orgs` says how each went (garam-server ADR-0395 decision 7), one whose tasks are not moved yet as `unavailable`. The rows of no organization are listed beside them, and `outsideOrgs` says how reading those went.
          */
         get: operations["listMyInbox"];
@@ -8674,15 +8674,15 @@ export interface paths {
         };
         /**
          * List a bot's Inbox. Requires `iam:task.read`.
-         * @description One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100, and the rows of one are answered together. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right.
-         *
+         * @description One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100. Rows are of one link where their `link` is the same without its locator. A link is answered with its latest 20 rows, and `more` names those that have more; with `link`, the rows of that link alone are listed, the latest first, and `pageSize` counts rows, at most 100. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right.
          *     The bot reads it and its owner does, and it is not found for anyone else. Mail to a bot is not among these rows: it keeps its own queue.
+         *     A page's title, and any other words of it, are answered to a bot's token only where it also has `iam:document.read`, and are `hidden` without it.
          */
         get: operations["listBotInbox"];
         put?: never;
         /**
          * Mark rows of a bot's Inbox. Requires `iam:task.read`.
-         * @description As `markMyInbox` marks a person's. The bot marks them and its owner does.
+         * @description As `markMyInbox` marks a person's. The bot alone marks them: its owner reads the rows and changes none of the marks (ADR-0475 decision 11).
          */
         post: operations["markBotInbox"];
         delete?: never;
@@ -8703,6 +8703,7 @@ export interface paths {
         /**
          * Read what links of an organization lead to. Is a member or a bot of it.
          * @description Answers one preview for each link, in the order asked, read by the caller's own right as it is shown (ADR-0475 decision 14). What they may not read and what is no longer there are one state, `hidden`. A service that is turned off answers `off`, and one that fails or takes over 2 seconds `unavailable`.
+         *     A page's title, and any other words of it, are answered to a bot's token only where it also has `iam:document.read`, and are `hidden` without it.
          */
         post: operations["previewLinks"];
         delete?: never;
@@ -8747,7 +8748,7 @@ export interface paths {
         get: operations["listOrgServices"];
         /**
          * Turn a service of an organization on or off. Requires `iam:org.update`; takes a person's session alone.
-         * @description Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 until the organization's tasks are moved. Saying what already holds answers the list as it is.
+         * @description Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 `org.tasks_not_moved` until the organization's tasks are moved. Saying what already holds answers the list as it is.
          */
         put: operations["setOrgService"];
         post?: never;
@@ -12479,7 +12480,7 @@ export interface components {
             instance?: string;
             /** @description errorx kind, e.g. `not_found`, `permission_denied`. */
             kind: string;
-            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted, and every other operation of it once its erasing has begun; `org.services_busy`, on the 409 that says a service has not erased it yet, so the same request may be sent again. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Tasks (ADR-0475), by the rules of `lib/task`: `task.move`, `task.to`, `task.note`, `task.no_assignee`, `task.question`, `task.answer`, `task.title`, `task.text`, `task.text_long`, `task.due`, `task.links`, `task.readers`, `task.comment`, `task.mention` and `task.origin` on 400s; `task.party` and `task.comment_author` on 403s; `task.changed`, `task.moved`, `task.answered` and `task.question_withdrawn` on 409s; and `task.comments` on the 429 past the comments a task holds. `task.no_person`, on the 400 that refuses a task no person would be in; `task.errand_off` and `task.errand_forbidden` on 403s, and `task.errand_bot_off` and `task.errand_live` on 409s, from `giveTaskToMyBot`; `cowork.tasks_moving`, on the 503 while an organization's tasks are moved, with the time to ask again. Inbox: `inbox.your_turn`, on the 409 that refuses putting away a row with a question or a request still open. Services: `service.off`, on the 403 that every Cowork operation of an organization answers while Cowork is off. Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin. */
+            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted, and every other operation of it once its erasing has begun; `org.services_busy`, on the 409 that says a service has not erased it yet, so the same request may be sent again. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Tasks (ADR-0475), by the rules of `lib/task`: `task.move`, `task.to`, `task.note`, `task.no_assignee`, `task.question`, `task.answer`, `task.title`, `task.text`, `task.text_long`, `task.due`, `task.links`, `task.readers`, `task.comment`, `task.mention`, `task.origin` and `task.org` on 400s; `task.party` and `task.comment_author` on 403s; `task.changed`, `task.moved`, `task.id`, `task.answered` and `task.question_withdrawn` on 409s; and `task.comments` on the 429 past the comments a task holds. `task.no_person`, on the 400 that refuses a task no person would be in; `task.errand_off` and `task.errand_forbidden` on 403s, and `task.errand_bot_off` and `task.errand_live` on 409s, from `giveTaskToMyBot`; `cowork.tasks_moving`, on the 503 while an organization's tasks are moved, with the time to ask again. Inbox: `inbox.your_turn`, on the 409 that refuses putting away a row with a question or a request still open. Services: `service.off`, on the 403 that every Cowork operation of an organization answers while Cowork is off, but those the `cowork` tag excepts; `org.tasks_not_moved`, on the 409 that refuses turning a service on or off before the organization's tasks are moved. Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin. */
             reason?: string;
             /** @description A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document. */
             path?: string;
@@ -14276,7 +14277,7 @@ export interface components {
         TaskMove: {
             id: string;
             /**
-             * @description A `TaskMoveKind`; `answer` and `withdraw` for those of a question; `change` for a change of the title or the text; and `unassign`, which only the history of a task that was a page holds.
+             * @description A `TaskMoveKind`; `answer` and `withdraw` for those of a question; and `change` and `unassign`, which only the old history of a task that was a page holds.
              * @enum {string}
              */
             move: "assign" | "take" | "progress" | "wait" | "ask" | "answer" | "withdraw" | "return" | "finish" | "reopen" | "unassign" | "change";
@@ -14387,12 +14388,18 @@ export interface components {
             nextPageToken?: string;
         };
         TaskCommentDraft: {
+            /** @description Drawn by the writer, so that a resent comment is one. */
+            id: string;
+            /** @description At most 8 KiB, which is fewer characters where they take more than a byte. */
+            body: string;
+        };
+        TaskCommentChange: {
             /** @description At most 8 KiB, which is fewer characters where they take more than a byte. */
             body: string;
         };
         /** @description A linked page the assignee cannot read, told to a giver who may read it. Sharing is Cowork's own operation, with the page alone as the share; without it the task is given all the same. */
         TaskUnshared: {
-            link: string;
+            link: components["schemas"]["ResourceLink"];
             /** @description Whether the caller may share that page. */
             mayShare: boolean;
         };
@@ -14402,7 +14409,7 @@ export interface components {
             org: string;
             orgName: string;
             id: string;
-            /** @description Which a write of the title, the text, `due` or a link names. */
+            /** @description Which a write of the title, the text, `due`, a link or the readers names. */
             version: number;
             title: string;
             /** @description Markdown with no file in it. Absent in a list. */
@@ -14419,11 +14426,13 @@ export interface components {
             due?: string;
             /** @description What it was made from, as `TaskDraft` has it; the reader may not be able to open it. */
             origin?: string;
-            links: string[];
+            links: components["schemas"]["ResourceLink"][];
             /** @description The previews of `links`, answered to an errand's token alone. */
             previews?: components["schemas"]["LinkPreview"][];
             /** @description Those added to read beside its parties. */
             readers?: components["schemas"]["TaskPerson"][];
+            /** @description Everybody in the task: its parties, those asked in it, the added readers and the owners of bots among them. Answered to who may read the task; absent in a list. */
+            people?: components["schemas"]["TaskPerson"][];
             last: components["schemas"]["TaskMove"];
             answered?: components["schemas"]["TaskQuestion"];
             /** @description How many of its questions are open. `answered` is the one answered last, with its answer. */
@@ -14478,7 +14487,7 @@ export interface components {
             accountable?: string;
             /** @description A day as `YYYY-MM-DD` or a time in RFC 3339. */
             due?: string;
-            links?: string[];
+            links?: components["schemas"]["ResourceLink"][];
             ask?: components["schemas"]["TaskQuestionDraft"];
             /** @description What it is made from, named and never quoted: `chat/<message>`, `mail/<mail>`, `org-mail/<mail>`, `room/<page>/<message>`, `comment/<page>/<comment>`, `page/<page>` or `page/<page>/<block>`, each of this organization. A message only a PC keeps has none. */
             origin?: string;
@@ -14499,13 +14508,15 @@ export interface components {
             accountable?: string;
         };
         TaskLinkDraft: {
-            link: string;
+            link: components["schemas"]["ResourceLink"];
             /** @description The task's `version` as the caller read it. */
             version: number;
         };
         TaskReaders: {
             /** @description GRNs of people and bots of the organization. */
             readers: string[];
+            /** @description The task's `version` as the caller read it. */
+            version: number;
         };
         /**
          * @description `waiting` until the bot's PC takes it, `working` while the bot is at it, `asking` when it asked its owner something or handed the task back, `stopped` when its run failed, was cut off or was not taken in time. A caller without `iam:presence.read` is told `given` in place of `waiting` and `working`.
@@ -14544,6 +14555,8 @@ export interface components {
                 /** @description True where the owner may not read the page or it is not there. */
                 unreadable?: boolean;
             }[];
+            /** @description With `read` and `readers`, true where the task's own words are among what was read; absent otherwise. */
+            task?: boolean;
             /** @description Who would come to read what is copied from `pages`; absent where they are too many to name. */
             readers?: {
                 /** @enum {string} */
@@ -14595,7 +14608,7 @@ export interface components {
          */
         TaskMayErrand: "yes" | "not_assignee" | "off" | "forbidden";
         /**
-         * @description `task` is a thing another did in a task of the reader's, `question` a card a bot asked in a chat, `mail` a mail to the person, `request` a thing to allow or refuse, such as a held send, a seat or a connector, and `event` a thing a service told.
+         * @description `task` is a thing another did in a task of the reader's, `question` a card a bot asked in a chat, `mail` a mail to the person, `request` a thing to allow or refuse, such as a held send, a seat or a connector, and `event` a thing a service told. It is no closed list: a screen that does not know a value draws the link alone and no button.
          * @enum {string}
          */
         InboxRowKind: "task" | "question" | "mail" | "request" | "event";
@@ -14617,7 +14630,10 @@ export interface components {
         };
         /** @description The move, comment, question, card, mail, request or event a row is of. */
         InboxSubject: {
-            /** @enum {string} */
+            /**
+             * @description It is no closed list: a screen that does not know a value draws the link alone and no button.
+             * @enum {string}
+             */
             type: "move" | "comment" | "question" | "card" | "mail" | "request" | "event";
             id: string;
             /**
@@ -14631,6 +14647,10 @@ export interface components {
         };
         /** @description The question of a row, while it is open. Its words are material to read. */
         InboxAsk: {
+            /** @description The task's question, which `answerTaskQuestion` names; absent on a card that draws none. */
+            question?: string;
+            /** @description The card, on a row of a chat card: its choices are the answers, `revision` and `facts` with them, and `buttons` is empty. */
+            card?: components["schemas"]["ChatCard"];
             text: string;
             buttons: components["schemas"]["TaskButton"][];
         };
@@ -14654,8 +14674,8 @@ export interface components {
             /** Format: date-time */
             at: string;
             kind: components["schemas"]["InboxRowKind"];
-            /** @description What the row opens, the GRN of it with a locator where it is a place in it. */
-            link: string;
+            /** @description What the row opens. */
+            link: components["schemas"]["ResourceLink"];
             of: components["schemas"]["InboxSubject"];
             from?: components["schemas"]["InboxSender"];
             /** @description Read from what it links as the list is read; empty where `preview` is not `read`. */
@@ -14670,10 +14690,14 @@ export interface components {
             ask?: components["schemas"]["InboxAsk"];
             outcome?: components["schemas"]["InboxOutcome"];
             /**
-             * @description What one line sent from the row becomes: an answer to its question, a comment on its task, a reply on the page by Cowork's own operation, or nothing.
+             * @description What one line sent from the row becomes: an answer to its question, a comment on its task, a reply on the page by Cowork's own operation, or nothing. It is no closed list: a screen that does not know a value draws the link alone and no button.
              * @enum {string}
              */
             reply: "answer" | "comment" | "page" | "none";
+            /** @description Whether the comment it is of was changed since the row came. */
+            edited: boolean;
+            /** @description Whether the comment it is of was deleted; `line` is then empty. */
+            deleted: boolean;
             preview: components["schemas"]["LinkPreviewState"];
             read: boolean;
             done: boolean;
@@ -14685,9 +14709,11 @@ export interface components {
         };
         Inbox: {
             rows: components["schemas"]["InboxRow"][];
-            /** @description The menu's number: the rows, one for a link, that are the reader's turn and neither put away nor put off. */
+            /** @description The links of `rows`, without locators, that have rows older than those answered; absent where none does. */
+            more?: components["schemas"]["ResourceLink"][];
+            /** @description The menu's number: the rows, one for a link, that are the reader's turn and neither put away nor put off. Counted over the whole Inbox of what was read: `org` narrows it, and `done`, `unread`, `link` and the page do not. */
             yours: number;
-            /** @description The rows not read, which is not that number. */
+            /** @description The rows not read, which is not that number; counted as `yours` is. */
             unread: number;
             orgs?: components["schemas"]["OrgReads"];
             /** @description How reading the rows of no organization went, in `listMyInbox`. Where it is not `read`, they are not in the list. */
@@ -14704,12 +14730,19 @@ export interface components {
             later?: string;
         };
         /**
-         * @description `read` answers the preview. `hidden` is one the reader may not read or that is no longer there, drawn as a document they cannot see. `off` is a service turned off and `unavailable` one that failed or was too slow; both are drawn as the bare link.
+         * @description What a task, a row or a preview leads to. Inside garam it is the GRN of the thing, with a locator where it is a place in it:
+         *     `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, which is of no organization, and takes `#comment=<id>`. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>` or `#request=<id>` is a chat with a bot, a mail of it or what it asks to be let do; a seat is named by its own GRN likewise.
+         *     Outside garam it is an `https` address.
+         *     Two links are the same where they are equal as text. A search by `link` compares without the locator.
+         */
+        ResourceLink: string;
+        /**
+         * @description `read` answers the preview. `hidden` is one the reader may not read or that is no longer there, drawn as a document they cannot see. `off` is a service turned off and `unavailable` one that failed or was too slow; both are drawn as the bare link. It is no closed list: a screen that does not know a value draws the link alone and no button.
          * @enum {string}
          */
         LinkPreviewState: "read" | "hidden" | "off" | "unavailable";
         LinkPreview: {
-            link: string;
+            link: components["schemas"]["ResourceLink"];
             state: components["schemas"]["LinkPreviewState"];
             /** @description With `read`, its title, material to read. */
             title?: string;
@@ -14722,12 +14755,15 @@ export interface components {
             changedAt?: string;
         };
         LinkPreviewRequest: {
-            links: string[];
+            links: components["schemas"]["ResourceLink"][];
         };
         LinkPreviewList: {
             previews: components["schemas"]["LinkPreview"][];
         };
-        /** @enum {string} */
+        /**
+         * @description A service over the base. It is no closed list: a screen that does not know a value draws the link alone and no button.
+         * @enum {string}
+         */
         ServiceName: "cowork";
         OrgService: {
             name: components["schemas"]["ServiceName"];
@@ -14933,6 +14969,8 @@ export interface components {
             buttons?: components["schemas"]["CoworkButton"][];
             /** @description With `read`, the page it asks for; with `readers`, those it had read that the readers may not, the first 100 of them. */
             pages?: components["schemas"]["CoworkErrandPage"][];
+            /** @description With `read` and `readers`, true where the task's own words are among what was read; absent otherwise. */
+            task?: boolean;
             /** @description Who would come to read what is copied from `pages`, with `read` and `readers`; absent where they are too many to name, and then `let` is not among `presses`. */
             readers?: components["schemas"]["CoworkErrandReader"][];
             /** @description The buttons of garam's own the owner may press now, with `yours`. `let` is left out where the readers are too many to name, where the owner may not read one of `pages`, and where a policy forbids them an errand on the page `read` asks for. Words and the bot's own buttons are not among these. */
@@ -31301,8 +31339,8 @@ export interface operations {
             query?: {
                 /** @description The IDs to read, at most 100. */
                 id?: string[];
-                /** @description A link, as `Task.links` has one. */
-                link?: string;
+                /** @description A link, as `Task.links` has one; its locator is not compared. */
+                link?: components["schemas"]["ResourceLink"];
                 /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
                 pageSize?: components["parameters"]["pageSize"];
                 /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
@@ -31640,7 +31678,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
-            /** @description The question has its answer, `task.answered`, or was withdrawn, `task.question_withdrawn`. */
+            /** @description The question has its answer, `task.answered`. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -31769,7 +31807,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TaskCommentDraft"];
+                "application/json": components["schemas"]["TaskCommentChange"];
             };
         };
         responses: {
@@ -31828,11 +31866,11 @@ export interface operations {
     };
     unlinkTask: {
         parameters: {
-            query?: {
+            query: {
                 /** @description The link to take off, as `Task.links` has it. */
-                link?: string;
+                link: components["schemas"]["ResourceLink"];
                 /** @description The task's version as the caller read it. */
-                version?: number;
+                version: number;
             };
             header?: never;
             path: {
@@ -31967,6 +32005,8 @@ export interface operations {
             query?: {
                 /** @description Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`. */
                 org?: components["parameters"]["onlyOrg"];
+                /** @description `reader` lists the tasks the caller was added to read and is no party of, in place of the others. */
+                as?: "reader";
                 /** @description List the tasks that are done in place of the open ones, the latest done first. */
                 done?: boolean;
                 /** @description With `done`, done at or after this time. */
@@ -32043,6 +32083,10 @@ export interface operations {
                 org?: components["parameters"]["onlyOrg"];
                 /** @description List the rows that were put away in place of the others. */
                 done?: boolean;
+                /** @description List only the rows that are not read. */
+                unread?: boolean;
+                /** @description List the rows of this link alone; its locator is not compared. */
+                link?: components["schemas"]["ResourceLink"];
                 /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
                 pageSize?: components["parameters"]["pageSize"];
                 /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
@@ -32100,6 +32144,10 @@ export interface operations {
             query?: {
                 /** @description List the rows that were put away in place of the others. */
                 done?: boolean;
+                /** @description List only the rows that are not read. */
+                unread?: boolean;
+                /** @description List the rows of this link alone; its locator is not compared. */
+                link?: components["schemas"]["ResourceLink"];
                 /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
                 pageSize?: components["parameters"]["pageSize"];
                 /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */

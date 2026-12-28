@@ -1048,7 +1048,10 @@ The browser listener's contract is versioned by its paths
   page, `/v1/me/inbox` one list of rows of one shape,
   `/v1/orgs/{org}/links/preview` what a reader may see of a linked page,
   and `/v1/orgs/{org}/services` whether the organization has Cowork on;
-  with it off every Cowork operation there answers 403 `service.off`.
+  with it off every Cowork operation there answers 403 `service.off`,
+  but those of an errand under `/v1/me/errands` and of a bot's memory.
+  Anyone who is not in a task gets 404 from every operation that names
+  it. What a task, a row or a preview leads to is one `ResourceLink`.
   Once an organization's tasks are moved the old operations answer 410
   `app.update_needed` for ninety days and then leave the specification.
   The decision names each. The new operations are those tagged `task`

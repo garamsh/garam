@@ -4845,7 +4845,7 @@ var apiOperations = []apiOperation{
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
 			{Name: "id", In: "query", Kind: "strings", Required: false, Help: "The IDs to read, at most 100."},
-			{Name: "link", In: "query", Kind: "string", Required: false, Help: "A link, as `Task.links` has one."},
+			{Name: "link", In: "query", Kind: "string", Required: false, Help: "A link, as `Task.links` has one; its locator is not compared."},
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
@@ -4998,6 +4998,7 @@ var apiOperations = []apiOperation{
 		Words: []string{"tasks", "comments"}, Verb: "comment", Short: "Comment on a task. Requires `iam:task.read`.",
 		Args: []string{"task"}, FromOrg: true,
 		Fields: []apiField{
+			{Name: "id", In: "body", Kind: "string", Required: true, Help: "Drawn by the writer, so that a resent comment is one."},
 			{Name: "body", In: "body", Kind: "string", Required: true, Help: "At most 8 KiB, which is fewer characters where they take more than a byte."},
 		},
 		BodyType: "application/json",
@@ -5032,7 +5033,7 @@ var apiOperations = []apiOperation{
 		Words: []string{"tasks", "links"}, Verb: "link", Short: "Link something to a task. Requires `iam:task.write`.",
 		Args: []string{"task"}, FromOrg: true,
 		Fields: []apiField{
-			{Name: "link", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "link", In: "body", Kind: "string", Required: true, Help: "What a task, a row or a preview leads to."},
 			{Name: "version", In: "body", Kind: "integer", Required: true, Help: "The task's `version` as the caller read it."},
 		},
 		BodyType: "application/json",
@@ -5046,8 +5047,8 @@ var apiOperations = []apiOperation{
 		Words: []string{"tasks", "links"}, Verb: "unlink", Short: "Take a link off a task. Requires `iam:task.write`.",
 		Args: []string{"task"}, FromOrg: true,
 		Fields: []apiField{
-			{Name: "link", In: "query", Kind: "string", Required: false, Help: "The link to take off, as `Task.links` has it."},
-			{Name: "version", In: "query", Kind: "integer", Required: false, Help: "The task's version as the caller read it."},
+			{Name: "link", In: "query", Kind: "string", Required: true, Help: "The link to take off, as `Task.links` has it."},
+			{Name: "version", In: "query", Kind: "integer", Required: true, Help: "The task's version as the caller read it."},
 		},
 		Columns: []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "createdAt", "doneAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -5060,6 +5061,7 @@ var apiOperations = []apiOperation{
 		Args: []string{"task"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "readers", In: "body", Kind: "strings", Required: true, Help: "GRNs of people and bots of the organization."},
+			{Name: "version", In: "body", Kind: "integer", Required: true, Help: "The task's `version` as the caller read it."},
 		},
 		BodyType: "application/json",
 		Columns:  []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "createdAt", "doneAt"},
@@ -5097,6 +5099,7 @@ var apiOperations = []apiOperation{
 		Args: []string(nil), FromOrg: false,
 		Fields: []apiField{
 			{Name: "org", In: "query", Kind: "string", Required: false, Help: "Reads this organization alone, by its identifier."},
+			{Name: "as", In: "query", Kind: "string", Required: false, Help: "`reader` lists the tasks the caller was added to read and is no party of, in place of the others."},
 			{Name: "done", In: "query", Kind: "boolean", Required: false, Help: "List the tasks that are done in place of the open ones, the latest done first."},
 			{Name: "from", In: "query", Kind: "string", Required: false, Help: "With `done`, done at or after this time."},
 			{Name: "to", In: "query", Kind: "string", Required: false, Help: "With `done`, done before this time, which is not before `from`."},
@@ -5131,10 +5134,12 @@ var apiOperations = []apiOperation{
 		Fields: []apiField{
 			{Name: "org", In: "query", Kind: "string", Required: false, Help: "Reads this organization alone, by its identifier."},
 			{Name: "done", In: "query", Kind: "boolean", Required: false, Help: "List the rows that were put away in place of the others."},
+			{Name: "unread", In: "query", Kind: "boolean", Required: false, Help: "List only the rows that are not read."},
+			{Name: "link", In: "query", Kind: "string", Required: false, Help: "List the rows of this link alone; its locator is not compared."},
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"id", "org", "orgName", "at", "kind", "link", "of.type", "of.id", "of.move", "of.event", "of.mentioned", "from.id", "from.name", "from.bot", "from.standing", "title", "line", "turn", "ask.text", "outcome.at", "outcome.takenBack", "outcome.label", "outcome.words", "reply", "preview", "read", "done", "later"},
+		Columns: []string{"id", "org", "orgName", "at", "kind", "link", "of.type", "of.id", "of.move", "of.event", "of.mentioned", "from.id", "from.name", "from.bot", "from.standing", "title", "line", "turn", "ask.question", "ask.text", "outcome.at", "outcome.takenBack", "outcome.label", "outcome.words", "reply", "edited", "deleted", "preview", "read", "done", "later"},
 		Rows:    "rows",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListMyInboxRequest(server, nil)
@@ -5161,10 +5166,12 @@ var apiOperations = []apiOperation{
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "done", In: "query", Kind: "boolean", Required: false, Help: "List the rows that were put away in place of the others."},
+			{Name: "unread", In: "query", Kind: "boolean", Required: false, Help: "List only the rows that are not read."},
+			{Name: "link", In: "query", Kind: "string", Required: false, Help: "List the rows of this link alone; its locator is not compared."},
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"id", "org", "orgName", "at", "kind", "link", "of.type", "of.id", "of.move", "of.event", "of.mentioned", "from.id", "from.name", "from.bot", "from.standing", "title", "line", "turn", "ask.text", "outcome.at", "outcome.takenBack", "outcome.label", "outcome.words", "reply", "preview", "read", "done", "later"},
+		Columns: []string{"id", "org", "orgName", "at", "kind", "link", "of.type", "of.id", "of.move", "of.event", "of.mentioned", "from.id", "from.name", "from.bot", "from.standing", "title", "line", "turn", "ask.question", "ask.text", "outcome.at", "outcome.takenBack", "outcome.label", "outcome.words", "reply", "edited", "deleted", "preview", "read", "done", "later"},
 		Rows:    "rows",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListBotInboxRequest(server, path[0], path[1], nil)
@@ -5228,7 +5235,7 @@ var apiOperations = []apiOperation{
 		Words: []string{"services"}, Verb: "set", Short: "Turn a service of an organization on or off. Requires `iam:org.update`; takes a person's session alone.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
-			{Name: "name", In: "body", Kind: "string", Required: true, Help: ""},
+			{Name: "name", In: "body", Kind: "string", Required: true, Help: "A service over the base."},
 			{Name: "on", In: "body", Kind: "boolean", Required: true, Help: ""},
 		},
 		BodyType: "application/json",

@@ -25,6 +25,10 @@ class PhoneJoiningKeys implements JoiningKeys {
   }
 
   @override
+  Future<SigningKey> signer(String account, String reason) =>
+      PhoneKeys(account).approval(reason);
+
+  @override
   Future<Uint8List?> identity(String account) async {
     try {
       return (await PhoneKeys(account).identity()).publicKey;

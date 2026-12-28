@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/devices/joining.dart';
 import 'package:garam_mobile/devices/kept_list.dart';
+import 'package:garam_mobile/devices/link_port.dart';
 import 'package:garam_mobile/devices/phone_keys.dart';
 import 'package:garam_mobile/devices/relay.dart';
 import 'package:garam_remote/garam_remote.dart';
@@ -168,6 +169,15 @@ class _Garam {
   void Function()? asking;
   bool noList = false;
 
+  /// The first entry of the list the phone began, and what it replaced.
+  Signed? begun;
+  Object? replaced;
+
+  /// How a new list is answered, and whether the answer is lost after
+  /// garam took it.
+  (int, String?) beginning = (201, null);
+  bool lost = false;
+
   /// Waited on before the entries are answered.
   Future<void>? gate;
   final parts = <String, Map<String, Object?>>{};
@@ -208,11 +218,21 @@ class _Garam {
                 ? null
                 : {
                     'id': (listId ?? pc.list.id).text,
-                    'hash': pc.list.newest.text,
+                    'hash': begun == null
+                        ? pc.list.newest.text
+                        : DeviceList.read(account, [begun!]).newest.text,
                     'sequence': pc.list.sequence,
                   },
           },
         );
+      case ('POST', '/v1/me/remote/lists'):
+        final sent = body! as Map<String, Object?>;
+        final (answer, reason) = beginning;
+        if (answer != 201) return (answer, <String, Object?>{'reason': reason});
+        begun = Signed.of(sent['entry']);
+        replaced = sent['replaces'];
+        if (lost) throw const SocketException('dropped');
+        return (201, <String, Object?>{});
       case ('GET', '/v1/me/remote/approvals'):
         if (!open) return (404, <String, Object?>{});
         return (
@@ -261,12 +281,22 @@ class _Keys implements JoiningKeys {
   final destroyed = <String>[];
 
   @override
+  Future<SigningKey> signer(String account, String reason) async {
+    asked.add(reason);
+    return signing!;
+  }
+
+  SoftwareKey? signing;
+  final asked = <String>[];
+
+  @override
   Future<NewKeys> make(String account) async {
     made.add(account);
     making?.call();
+    signing = SoftwareKey();
     return (
       identity: identityKey = SoftwareKey(),
-      approval: SoftwareKey().publicKey,
+      approval: signing!.publicKey,
       receiving: newAgreementKey().publicKey,
     );
   }
@@ -870,5 +900,63 @@ void main() {
 
     expect(keys.made, isEmpty);
     expect(keys.destroyed, isEmpty);
+  });
+
+  group('a new list', () {
+    test('takes the place of the old one with this phone alone', () async {
+      forgotten.clear();
+      store.kept = _keptOf(pc);
+
+      await joining().startAnew('why');
+
+      expect(garam.replaced, pc.list.newest.text);
+      final list = DeviceList.read(_account, [garam.begun!]);
+      expect(list.devices.single.id, store.kept!.own);
+      expect(list.devices.single.kind, Kind.phone);
+      expect(store.kept!.entries.single.document, garam.begun!.document);
+      expect(keys.asked, ['why']);
+      expect(forgotten, [0]);
+    });
+
+    test('where the account has none replaces nothing', () async {
+      garam.noList = true;
+
+      await joining().startAnew('why');
+
+      expect(garam.replaced, isNull);
+      expect(store.kept, isNotNull);
+    });
+
+    test('that needs a newer sign-in keeps nothing', () async {
+      garam.beginning = (403, 'sign_in_again');
+
+      await expectLater(
+        joining().startAnew('why'),
+        throwsA(isA<SignInTooOld>()),
+      );
+
+      expect(store.kept, isNull);
+      expect(keys.identityKey, isNull);
+    });
+
+    test('whose answer is lost is kept where garam took it', () async {
+      garam.lost = true;
+
+      await joining().startAnew('why');
+
+      expect(store.kept!.entries.single.document, garam.begun!.document);
+    });
+
+    test('that garam never took is not kept', () async {
+      garam.fails = {'POST /v1/me/remote/lists': 1};
+
+      await expectLater(
+        joining().startAnew('why'),
+        throwsA(isA<RelayRefused>()),
+      );
+
+      expect(store.kept, isNull);
+      expect(keys.identityKey, isNull);
+    });
   });
 }

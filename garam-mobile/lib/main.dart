@@ -43,6 +43,7 @@ void main() {
               call: account.callApi,
               name: account.deviceName,
               onLinked: () => pcs?.wake(),
+              reason: startOverReason,
             )
           : null,
       devices: remoteBuilt ? phoneDevices(account.callApi) : null,

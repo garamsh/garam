@@ -26,6 +26,10 @@ abstract interface class JoiningKeys {
   /// Destroys what keys there were and makes new ones for [account].
   Future<NewKeys> make(String account);
 
+  /// The key that signs list entries, which asks for the person and
+  /// shows [reason].
+  Future<SigningKey> signer(String account, String reason);
+
   /// The public identity key kept for [account], or null where none is.
   Future<Uint8List?> identity(String account);
   Future<void> destroy(String account);
@@ -125,6 +129,61 @@ class Joining {
       );
     }
     throw const JoinRefused('no approval');
+  }
+
+  /// Begins a new list whose first device is this phone, in the place of
+  /// the account's list (ADR-0447 §13 of garam-server). [reason] is shown
+  /// where the system asks for the person. Where it does not get through,
+  /// the keys made for it are destroyed.
+  Future<void> startAnew(String reason) async {
+    final state = await relay.state();
+    if (state == null) throw const JoinRefused('off');
+    final account = state.account;
+    final at = await now();
+    await inListTurn(() async {
+      await keys.destroy(account);
+      await forgetPeers();
+      await store.clear();
+      try {
+        final made = await keys.make(account);
+        final device = await _device(account, made, at);
+        final list = await DeviceList.begin(
+          account,
+          at.wall,
+          device,
+          await keys.signer(account, reason),
+        );
+        await _begin(list, replaces: state.listHash);
+        await store.write((
+          account: account,
+          own: device.id,
+          entries: list.entries,
+          leavings: const [],
+          forked: false,
+        ));
+      } on Object {
+        try {
+          await keys.destroy(account);
+        } on Exception catch (error) {
+          debugPrint('keys not destroyed: ${error.runtimeType}');
+        }
+        rethrow;
+      }
+    });
+  }
+
+  /// Gives garam [list]. Where the answer is lost, what garam holds says
+  /// whether it was taken.
+  Future<void> _begin(DeviceList list, {Hash? replaces}) async {
+    try {
+      await relay.begin(list.entries.single, replaces: replaces);
+    } on Exception catch (error) {
+      if (error is RelayRefused && error.reason == 'sign_in_again') {
+        throw SignInTooOld();
+      }
+      if (!mayPass(error)) rethrow;
+      if ((await relay.state())?.listHash != list.newest) rethrow;
+    }
   }
 
   /// Refuses where this phone is in the list [list] already, by what it

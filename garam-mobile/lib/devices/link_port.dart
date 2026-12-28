@@ -12,6 +12,17 @@ abstract interface class LinkPort {
   /// What the PC behind [code] asks. It fails where the code is none of
   /// garam's, is another account's or has run out.
   Future<LinkAsk> read(String code);
+
+  /// Begins a new list with this phone as its only device, in the place
+  /// of the account's list. It throws [SignInTooOld] where the person has
+  /// to sign in again first.
+  Future<void> startAnew();
+}
+
+/// Only a sign-in of the last minutes replaces a list.
+class SignInTooOld implements Exception {
+  @override
+  String toString() => 'SignInTooOld';
 }
 
 /// A device that this phone may be linked to.

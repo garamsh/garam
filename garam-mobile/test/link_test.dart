@@ -8,6 +8,7 @@ import 'package:garam_mobile/devices/pc_words.dart';
 import 'package:garam_mobile/host/host_port.dart';
 import 'package:garam_mobile/host/unlinked_host.dart';
 
+import '../demo/fake_devices.dart';
 import '../demo/fake_link.dart';
 import '../demo/fake_lock.dart';
 import '../demo/fake_session.dart';
@@ -34,13 +35,16 @@ Future<void> open(
   WidgetTester tester,
   FakeLink? link, {
   HostPort host = const UnlinkedHost(),
+  FakeSession? session,
+  FakeDevices? devices,
 }) async {
   await tester.pumpWidget(
     GaramApp(
       host: host,
       lock: FakeLock(on: false),
-      session: FakeSession(),
+      session: session ?? FakeSession(),
       link: link,
+      devices: devices,
       locale: const Locale('ko'),
     ),
   );
@@ -209,5 +213,77 @@ void main() {
     expect(withParticle('샘의 PC'), '와');
     expect(withParticle('사무실 컴퓨터'), '와');
     expect(withParticle('거실'), '과');
+  });
+
+  Future<void> press(WidgetTester tester, String words) async {
+    await tester.ensureVisible(find.text(words).last);
+    await tester.tap(find.text(words).last);
+    await tester.pumpAndSettle();
+  }
+
+  const none = '쓰던 기기가 하나도 없어요';
+
+  testWidgets('a new list is asked about before it is begun', (tester) async {
+    final link = FakeLink();
+    await open(tester, link);
+
+    await press(tester, none);
+    await press(tester, '취소');
+
+    expect(find.text(_title), findsOneWidget);
+    expect(link.asked, isEmpty);
+  });
+
+  testWidgets('a new list leads to adding a PC', (tester) async {
+    final link = FakeLink();
+    final devices = FakeDevices();
+    await open(tester, link, devices: devices);
+
+    await press(tester, none);
+    await press(tester, '새로 시작');
+    expect(find.text('새 목록을 만들었습니다'), findsOneWidget);
+    await press(tester, 'QR 찍기');
+
+    expect(devices.asked, isNotEmpty);
+    expect(find.text(_title), findsNothing);
+  });
+
+  testWidgets('a PC may be added later', (tester) async {
+    await open(tester, FakeLink(), devices: FakeDevices());
+
+    await press(tester, none);
+    await press(tester, '새로 시작');
+    await press(tester, '나중에');
+
+    expect(find.text('새 목록을 만들었습니다'), findsNothing);
+    expect(find.text(_title), findsNothing);
+  });
+
+  testWidgets('an old sign-in signs in again before the list is begun', (
+    tester,
+  ) async {
+    final link = FakeLink()..signInOld = true;
+    final session = FakeSession();
+    await open(tester, link, session: session);
+
+    await press(tester, none);
+    await press(tester, '새로 시작');
+    await press(tester, 'Google 계정으로 로그인');
+
+    expect(link.asked, hasLength(2));
+    expect(find.text('새 목록을 만들었습니다'), findsOneWidget);
+  });
+
+  testWidgets('a list that was not begun is said to have failed', (
+    tester,
+  ) async {
+    await open(tester, FakeLink(allows: false));
+
+    await press(tester, none);
+    await press(tester, '새로 시작');
+
+    expect(tester.takeException(), isFormatException);
+    expect(find.textContaining('새 목록을 만들지 못했습니다'), findsOneWidget);
+    expect(find.text('새 목록을 만들었습니다'), findsNothing);
   });
 }

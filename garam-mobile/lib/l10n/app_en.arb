@@ -332,6 +332,7 @@
   "@signAddReason": {"placeholders": {"name": {"type": "String"}}},
   "signRemoveReason": "Remove a device: {name}",
   "@signRemoveReason": {"placeholders": {"name": {"type": "String"}}},
+  "signStartOverReason": "Start a new list of devices",
   "sendReasonAllow": "Confirm it is you to allow the send to {recipient}",
   "@sendReasonAllow": {"placeholders": {"recipient": {"type": "String"}}},
   "sendReasonReject": "Confirm it is you to refuse the send to {recipient}",
@@ -466,5 +467,16 @@
   "notifyAsk": "Get notifications?",
   "notifyAskSays": "We'll tell you when a new message arrives.\nNotifications never show what was said.",
   "notifyDecline": "Don't allow",
-  "notifyAccept": "Allow"
+  "notifyAccept": "Allow",
+  "startOverNone": "I have none of my devices",
+  "startOverTitle": "Start a new list\nof devices?",
+  "startOverEasier": "If you still have one of your devices, allowing this phone from it is easier.",
+  "startOverPcs": "Each PC has to be connected again in its settings",
+  "startOverChats": "Your chats stay on your PCs",
+  "startOverWaiting": "Messages waiting for a PC to turn on are deleted",
+  "startOverDo": "Start over",
+  "startOverFailed": "The new list was not made. Try again.",
+  "startOverDone": "The new list is made",
+  "startOverThen": "On the PC, in Settings, Devices, press \"Connect to a new list\"\nand scan the QR code it shows.",
+  "later": "Later"
 }

@@ -111,31 +111,17 @@ class _WaysScreenState extends State<WaysScreen> {
 
   /// Whether the person signed in again by a way other than [without].
   Future<bool> _again({required String? without}) async {
-    final Offers offers;
     try {
-      offers = await widget.port.offers();
-    } on SignInRefused {
-      if (mounted) setState(() => _refused = MethodRefusal.unreachable);
+      return await signInOnceMore(
+        context,
+        widget.port,
+        ways: _read?.ways ?? const [],
+        without: without,
+      );
+    } on MethodRefused catch (refusal) {
+      if (mounted) setState(() => _refused = refusal.why);
       return false;
     }
-    if (!mounted) return false;
-    final kinds = {
-      for (final way in _read?.ways ?? const <SignInMethod>[])
-        if (way.kind != without) way.kind,
-    };
-    final signed = await Navigator.of(context).push(
-      MaterialPageRoute<bool>(
-        builder: (_) => AgainScreen(
-          port: widget.port,
-          ways: {
-            for (final way in offers.ways)
-              if (kinds.contains(way.name)) way,
-          },
-          password: kinds.contains('email') || kinds.contains('username'),
-        ),
-      ),
-    );
-    return signed ?? false;
   }
 
   @override

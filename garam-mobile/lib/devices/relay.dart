@@ -124,6 +124,16 @@ class Relay {
     _expect(status, HttpStatus.noContent, body);
   }
 
+  /// Begins a list with [entry] as its first. [replaces] is the last
+  /// entry of the list it takes the place of, null where there is none.
+  Future<void> begin(Signed entry, {Hash? replaces}) async {
+    final (status, body) = await _call('POST', '$_root/lists', {
+      'entry': entry.json,
+      if (replaces != null) 'replaces': replaces.text,
+    });
+    _expect(status, HttpStatus.created, body);
+  }
+
   /// Adds [entry] to [list], which has to go on from what garam has.
   Future<void> append(Hash list, Signed entry) async {
     final (status, body) = await _call(

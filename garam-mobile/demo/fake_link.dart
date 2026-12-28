@@ -38,6 +38,19 @@ class FakeLink implements LinkPort {
     return const SizedBox.expand();
   }
 
+  /// How old the sign-in is, so that one more is asked for.
+  bool signInOld = false;
+
+  @override
+  Future<void> startAnew() async {
+    asked.add('$demoMarker start over');
+    if (signInOld) {
+      signInOld = false;
+      throw SignInTooOld();
+    }
+    if (!allows) throw const FormatException('the list was not begun');
+  }
+
   @override
   Future<LinkAsk> read(String code) async {
     asked.add('$demoMarker read $code');

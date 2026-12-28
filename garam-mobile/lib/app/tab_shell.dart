@@ -93,7 +93,16 @@ class _TabShellState extends State<TabShell> {
     _unlinked = _homes.listen((home) {
       unawaited(_unlinked?.cancel());
       _unlinked = null;
-      if (home is NoHomeHost) _push(LinkStartScreen(link: link));
+      if (home is NoHomeHost) {
+        _push(
+          LinkStartScreen(
+            link: link,
+            ways: widget.session,
+            devices: widget.devices,
+            now: widget.now,
+          ),
+        );
+      }
     });
   }
 

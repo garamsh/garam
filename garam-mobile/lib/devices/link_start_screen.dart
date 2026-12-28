@@ -4,19 +4,38 @@ import '../design/measures.dart';
 import '../design/theme.dart';
 import '../design/wide_button.dart';
 import '../l10n/app_localizations.dart';
+import '../sign_ins/again_screen.dart';
+import '../sign_ins/ways_port.dart';
+import 'add_pc_page.dart';
+import 'devices_port.dart';
 import 'link_confirm_screen.dart';
 import 'link_done_screen.dart';
 import 'link_page.dart';
 import 'link_port.dart';
 import 'pc_drawing.dart';
 import 'scan_screen.dart';
+import 'start_done_screen.dart';
+import 'start_over_screen.dart';
 
 /// Where a phone that no device has approved is led: scan the code of a PC
 /// or phone, confirm which it is, and wait for it to allow this one too.
 class LinkStartScreen extends StatefulWidget {
-  const LinkStartScreen({super.key, required this.link});
+  const LinkStartScreen({
+    super.key,
+    required this.link,
+    required this.ways,
+    required this.devices,
+    required this.now,
+  });
 
   final LinkPort link;
+
+  /// Signing in again, which a new list in the place of another takes.
+  final WaysPort ways;
+
+  /// Null where no device can be added from here.
+  final DevicesPort? devices;
+  final DateTime Function() now;
 
   @override
   State<LinkStartScreen> createState() => _LinkStartScreenState();
@@ -69,6 +88,37 @@ class _LinkStartScreenState extends State<LinkStartScreen> {
     }
   }
 
+  /// A new list, for a person with no device of the old one, and then a
+  /// PC in it.
+  Future<void> _startOver() async {
+    final navigator = Navigator.of(context);
+    final begun = await navigator.push<bool>(
+      MaterialPageRoute(
+        builder: (_) => StartOverScreen(
+          link: widget.link,
+          signInAgain: (context) => signInOnceMore(context, widget.ways),
+        ),
+      ),
+    );
+    if (begun != true || !mounted) return;
+    final devices = widget.devices;
+    final add = await navigator.push<bool>(
+      MaterialPageRoute(
+        builder: (_) => StartDoneScreen(canAdd: devices != null),
+      ),
+    );
+    if (!mounted) return;
+    if (add == true && devices != null) {
+      await navigator.pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => AddPcPage(port: devices, now: widget.now),
+        ),
+      );
+    } else {
+      navigator.pop();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final words = Words.of(context);
@@ -91,6 +141,11 @@ class _LinkStartScreenState extends State<LinkStartScreen> {
           primary: true,
           busy: _busy,
           onPressed: _scan,
+        ),
+        LinkWords(
+          words.startOverNone,
+          onPressed: _busy ? null : _startOver,
+          style: LinkMeasures.none.style(paletteOf(context).mutedForeground),
         ),
       ],
     );

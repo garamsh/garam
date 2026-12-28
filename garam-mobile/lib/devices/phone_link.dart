@@ -32,6 +32,7 @@ class PhoneLink implements LinkPort {
     required ApiCall call,
     required String name,
     required this.onLinked,
+    required this.reason,
   }) : _joining = Joining(
          relay: Relay(call),
          store: SecureListStore(),
@@ -45,6 +46,15 @@ class PhoneLink implements LinkPort {
 
   /// Told once this phone is in a PC's list.
   final VoidCallback onLinked;
+
+  /// Why the system asks for the person as a new list is signed.
+  final String Function() reason;
+
+  @override
+  Future<void> startAnew() async {
+    await _joining.startAnew(reason());
+    onLinked();
+  }
 
   @override
   Widget scanner(ValueChanged<String> onCode) => PhoneScanner(
@@ -192,6 +202,10 @@ PhonePush phonePush(Account account) {
     language: () => _words().localeName.startsWith('ko') ? 'ko' : 'en',
   );
 }
+
+/// What the system shows as it asks for the person before a new list
+/// of devices is signed.
+String startOverReason() => _words().signStartOverReason;
 
 /// The device list of the person signed in, over [call].
 DevicesPort phoneDevices(ApiCall call) {

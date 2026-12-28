@@ -17,6 +17,7 @@ class PasswordScreen extends StatefulWidget {
     required this.signIn,
     this.onRegister,
     this.onSignedIn,
+    this.onForgot,
   });
 
   /// Throws [SignInRefused].
@@ -27,6 +28,9 @@ class PasswordScreen extends StatefulWidget {
 
   /// What follows, where the screen is not taken away by the sign-in.
   final VoidCallback? onSignedIn;
+
+  /// Goes to resetting the password; null where garam mails no code.
+  final VoidCallback? onForgot;
 
   @override
   State<PasswordScreen> createState() => _PasswordScreenState();
@@ -104,6 +108,13 @@ class _PasswordScreenState extends State<PasswordScreen> {
             busy: _busy,
             onPressed: _signIn,
           ),
+          if (widget.onForgot case final forgot?) ...[
+            const SizedBox(height: FormMeasures.linkTop),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FormLink(words.forgotPassword, onPressed: forgot),
+            ),
+          ],
           if (widget.onRegister case final register?) ...[
             const SizedBox(height: FormMeasures.asideTop),
             FormAside(

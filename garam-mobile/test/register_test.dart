@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/auth/code_screen.dart';
+import 'package:garam_mobile/auth/form_page.dart';
 import 'package:garam_mobile/auth/session_port.dart';
 import 'package:garam_mobile/auth/tick_row.dart';
 import 'package:garam_mobile/design/back_arrow.dart';
@@ -95,6 +96,27 @@ void main() {
 
     expect(session.asked.last, contains('use code 12345678 replacing'));
     expect(session.signedIn, isTrue);
+  });
+
+  testWidgets('a password that may have changed leads to signing in', (
+    tester,
+  ) async {
+    final session = FakeSession(signedIn: false, email: true)
+      ..codeRefusal = SignInRefusal.accountExists;
+    await openRegister(tester, session);
+    await type(tester, ['sam@example.com', 'a password long enough', 'Sam']);
+    await tickBoth(tester);
+    await create(tester);
+    await tester.enterText(find.byType(TextField), '12345678');
+    await press(tester, find.text('확인'));
+    session.codeRefusal = SignInRefusal.passwordUnsure;
+    await press(tester, find.text('비밀번호 바꾸고 로그인'));
+    expect(find.textContaining('바뀌었을 수 있습니다'), findsOneWidget);
+
+    await press(tester, find.text('로그인으로 돌아가기'));
+
+    expect(find.text('이미 계정이 있습니다'), findsNothing);
+    expect(find.byType(FormPage), findsNothing);
   });
 
   Future<FakeSession> elsewhere(

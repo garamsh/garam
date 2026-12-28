@@ -88,9 +88,15 @@ class _CodeScreenState extends State<CodeScreen> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _exists = refusal.why == SignInRefusal.accountExists;
+        // What refuses replacing the password is said where it was asked.
+        _exists =
+            refusal.why == SignInRefusal.accountExists ||
+            (_exists && name == null);
         _elsewhere = refusal.accounts;
-        _refused = _exists || _elsewhere.isNotEmpty ? null : refusal.why;
+        _refused =
+            refusal.why == SignInRefusal.accountExists || _elsewhere.isNotEmpty
+            ? null
+            : refusal.why;
       });
     }
   }
@@ -204,13 +210,13 @@ class _CodeScreenState extends State<CodeScreen> {
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           children: [
-            _link(
+            FormLink(
               _sending ? words.sendingCode : words.sendCodeAgain,
-              _sendAgain,
+              onPressed: _sendAgain,
             ),
-            _link(
+            FormLink(
               words.otherEmail,
-              _busy ? null : () => Navigator.of(context).pop(),
+              onPressed: _busy ? null : () => Navigator.of(context).pop(),
             ),
           ],
         ),
@@ -229,6 +235,21 @@ class _CodeScreenState extends State<CodeScreen> {
           child: Text(words.existsBody, style: CodeMeasures.sent.style(ink)),
         ),
       ),
+      if (_refused case final why?)
+        FormRefusal(refusalWords(words, why), top: FormMeasures.refusalTop),
+      // Which password signs in is not known, so signing in is the way.
+      if (_refused == SignInRefusal.passwordUnsure)
+        Padding(
+          padding: const EdgeInsets.only(top: FormMeasures.linkTop),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: FormLink(
+              words.backToSignIn,
+              onPressed: () =>
+                  Navigator.of(context).popUntil((route) => route.isFirst),
+            ),
+          ),
+        ),
       const SizedBox(height: FormMeasures.buttonTop),
       WideButton(
         label: _busy ? words.changing : words.changeAndSignIn,
@@ -256,14 +277,6 @@ class _CodeScreenState extends State<CodeScreen> {
       for (final way in SignInWith.values)
         if (_elsewhere.contains(way) && widget.ways.contains(way)) way,
     ];
-    final made = [
-      for (final way in SignInWith.values)
-        if (_elsewhere.contains(way))
-          switch (way) {
-            SignInWith.google => 'Google',
-            SignInWith.apple => 'Apple',
-          },
-    ].join('·');
     return FormPage(
       title: words.existsTitle,
       children: [
@@ -273,9 +286,12 @@ class _CodeScreenState extends State<CodeScreen> {
           child: Semantics(
             liveRegion: true,
             child: Text(
-              here.isEmpty && !iPhone
-                  ? words.madeWithAppleElsewhere
-                  : words.madeWith(made),
+              madeElsewhereWords(
+                words,
+                _elsewhere,
+                here: here.isNotEmpty,
+                iPhone: iPhone,
+              ),
               style: CodeMeasures.sent.style(palette.foreground),
             ),
           ),
@@ -303,26 +319,4 @@ class _CodeScreenState extends State<CodeScreen> {
       ],
     );
   }
-
-  Widget _link(String label, VoidCallback? onPressed) => Semantics(
-    container: true,
-    button: true,
-    enabled: onPressed != null,
-    child: InkWell(
-      onTap: onPressed,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: FormMeasures.linkHeight),
-        child: Center(
-          widthFactor: 1,
-          heightFactor: 1,
-          child: Text(
-            label,
-            style: FormMeasures.link
-                .style(paletteOf(context).foreground)
-                .copyWith(decoration: TextDecoration.underline),
-          ),
-        ),
-      ),
-    ),
-  );
 }

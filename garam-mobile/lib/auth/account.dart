@@ -252,17 +252,21 @@ class Account extends ChangeNotifier implements DeletionPort {
     final flow = body['flow'];
     if (status == HttpStatus.accepted && flow is String) {
       return _Mailed((code, password, name, separate) async {
-        final refused = await _open({
-          'emailCode': {
-            'email': email,
-            'flow': flow,
-            'code': code,
-            'password': password,
-            'nickname': ?name,
-            'ageConfirmed': true,
-            if (separate) 'separate': true,
+        final refused = await _open(
+          {
+            'emailCode': {
+              'email': email,
+              'flow': flow,
+              'code': code,
+              'password': password,
+              'nickname': ?name,
+              'ageConfirmed': true,
+              if (separate) 'separate': true,
+            },
           },
-        }, makes: name != null);
+          makes: name != null,
+          replaces: name == null,
+        );
         if (refused != null) {
           throw SignInRefused(refused.why, accounts: refused.accounts);
         }
@@ -272,6 +276,9 @@ class Account extends ChangeNotifier implements DeletionPort {
       HttpStatus.tooManyRequests => SignInRefusal.tooMany,
       HttpStatus.conflict when body['reason'] == 'mail_suppressed' =>
         SignInRefusal.mailSuppressed,
+      HttpStatus.conflict when body['reason'] == 'mail_unconfigured' =>
+        SignInRefusal.mailOff,
+      HttpStatus.badRequest => SignInRefusal.notAddress,
       _ => SignInRefusal.unreachable,
     });
   }
@@ -345,20 +352,26 @@ class Account extends ChangeNotifier implements DeletionPort {
 
   /// Opens a session with [credential]. Null once it is kept; otherwise
   /// why garam opened none. [makes] says the request can make an account,
-  /// which an answer that never arrives leaves in doubt. A [turn] a later
+  /// which an answer that never arrives leaves in doubt, as [replaces]
+  /// says of one that sets a password anew. A [turn] a later
   /// sign-in has overtaken keeps nothing. With [only], a session of anybody
   /// else is ended and not kept.
   Future<_Refused?> _open(
     Map<String, Object?> credential, {
     int? turn,
     bool makes = false,
+    bool replaces = false,
     String? only,
   }) async {
     final mine = turn ?? ++_turn;
     final attempt = _Attempt();
     _Refused unanswered() => (
-      why: makes && attempt.sent
+      why: !attempt.sent
+          ? SignInRefusal.unreachable
+          : makes
           ? SignInRefusal.unanswered
+          : replaces
+          ? SignInRefusal.passwordUnsure
           : SignInRefusal.unreachable,
       status: null,
       reason: null,
@@ -448,12 +461,16 @@ class Account extends ChangeNotifier implements DeletionPort {
           SignInRefusal.erasing,
         HttpStatus.conflict when reason == 'account_exists' =>
           SignInRefusal.accountExists,
+        HttpStatus.conflict when reason == 'account_absent' =>
+          SignInRefusal.accountAbsent,
         HttpStatus.conflict when reason == 'account_elsewhere' =>
           SignInRefusal.elsewhere,
         HttpStatus.forbidden when reason == 'way_added_recently' =>
           SignInRefusal.addedRecently,
         >= HttpStatus.internalServerError when makes =>
           SignInRefusal.unanswered,
+        >= HttpStatus.internalServerError when replaces =>
+          SignInRefusal.passwordUnsure,
         _ => SignInRefusal.unreachable,
       },
       status: status,

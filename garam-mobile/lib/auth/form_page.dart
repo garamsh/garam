@@ -157,3 +157,35 @@ class FormAside extends StatelessWidget {
     );
   }
 }
+
+/// A way on from a form, as underlined words; null [onPressed] is one
+/// that is not open now.
+class FormLink extends StatelessWidget {
+  const FormLink(this.words, {super.key, required this.onPressed});
+
+  final String words;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    button: true,
+    enabled: onPressed != null,
+    child: InkWell(
+      onTap: onPressed,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: FormMeasures.linkHeight),
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: Text(
+            words,
+            style: FormMeasures.link
+                .style(paletteOf(context).foreground)
+                .copyWith(decoration: TextDecoration.underline),
+          ),
+        ),
+      ),
+    ),
+  );
+}

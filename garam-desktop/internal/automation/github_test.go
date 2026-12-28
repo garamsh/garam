@@ -12,20 +12,32 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/automation"
 	"github.com/garamsh/garam/garam-desktop/internal/githubwait"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/participant/sqlite"
 )
 
 // github is what GitHub answers of one event.
 type github struct {
 	state string
+	ended time.Time
 	err   error
 	asked []githubwait.Target
+	lasts []githubwait.Reading
+	// during runs once, while GitHub is being asked.
+	during func()
 }
 
 func (g *github) Look(
-	_ context.Context, _ string, target githubwait.Target, _ githubwait.Reading,
+	_ context.Context, _ string, target githubwait.Target, last githubwait.Reading,
 ) (githubwait.Reading, error) {
 	g.asked = append(g.asked, target)
-	return githubwait.Reading{State: g.state}, g.err
+	g.lasts = append(g.lasts, last)
+	got := githubwait.Reading{State: g.state, Ended: g.ended}
+	if during := g.during; during != nil {
+		g.during = nil
+		during()
+	}
+	return got, g.err
 }
 
 func merged(on bool) automation.Draft {
@@ -116,9 +128,113 @@ func TestGitHub_AsksAgainLaterWhereGitHubDidNotAnswer(t *testing.T) {
 
 func TestGitHub_WhatHappenedBeforeItsTimeFiresWhenReadAfter(t *testing.T) {
 	h, g, _ := watching(t)
-	g.state = "merged"
+	g.state, g.ended = "merged", start.Add(6*24*time.Hour)
 
-	assert.Equal(t, 1, h.fireAt(start.Add(8*24*time.Hour)))
+	assert.Equal(t, 1, h.fireAt(start.Add(20*24*time.Hour)), "however late the app looks")
+}
+
+func TestGitHub_WhatHappenedAfterItsTimeDoesNotFire(t *testing.T) {
+	for name, state := range map[string]string{"a pull request": "merged", "a CI run": "finished"} {
+		t.Run(name, func(t *testing.T) {
+			h, g, a := watching(t)
+			g.state, g.ended = state, start.Add(7*24*time.Hour+time.Second)
+
+			assert.Zero(t, h.fireAt(start.Add(8*24*time.Hour)))
+
+			got := h.get(a.ID)
+			assert.False(t, got.Spec.On)
+			assert.Equal(t, automation.ReasonExpired, got.Status.Error)
+		})
+	}
+}
+
+func TestGitHub_StaysOnUntilItsBotCanBeStarted(t *testing.T) {
+	h, g, a := watching(t)
+	g.state = "merged"
+	// The app is up before the daemon, so no sign-in is read.
+	h.engines.err = errors.New("no daemon")
+	require.Error(t, h.FireGitHub(context.Background()))
+	assert.True(t, h.get(a.ID).Spec.On)
+
+	// The bot has yet to start on the key it was given.
+	h.engines.err, h.engines.apiKey["mira"], h.engines.given = nil, false, map[string]bool{"mira": true}
+	assert.Zero(t, h.fireAt(start.Add(time.Minute)))
+	assert.True(t, h.get(a.ID).Spec.On)
+
+	h.engines.apiKey["mira"] = true
+	assert.Equal(t, 1, h.fireAt(start.Add(2*time.Minute)))
+}
+
+func TestGitHub_AStartCutShortSaysSoAndIsNotStartedAgain(t *testing.T) {
+	h, g, a := watching(t)
+	g.state = "merged"
+	var meanwhile automation.Resource
+	h.sender.during = func() { meanwhile = h.get(a.ID) }
+
+	assert.Equal(t, 1, h.fireAt(start.Add(time.Minute)))
+
+	assert.False(t, meanwhile.Spec.On)
+	assert.Equal(t, automation.ReasonInterrupted, meanwhile.Status.Error, "what an app that ended here leaves")
+	assert.Empty(t, h.get(a.ID).Status.Error)
+}
+
+func TestGitHub_WhatChangedWhileGitHubWasAskedStandsInTheWay(t *testing.T) {
+	ctx := context.Background()
+	t.Run("turned off", func(t *testing.T) {
+		h, g, a := watching(t)
+		g.state = "merged"
+		g.during = func() {
+			g.state = "open"
+			_, err := h.Change(ctx, a.ID, merged(false))
+			require.NoError(t, err)
+		}
+
+		assert.Zero(t, h.fireAt(start.Add(time.Minute)))
+	})
+	t.Run("another process first", func(t *testing.T) {
+		h, g, _ := watching(t)
+		g.state = "merged"
+		g.during = func() { require.NoError(t, h.FireGitHub(ctx)) }
+
+		assert.Equal(t, 1, h.fireAt(start.Add(time.Minute)))
+	})
+}
+
+func TestGitHub_AnotherTargetOrBotIsReadAnew(t *testing.T) {
+	ctx := context.Background()
+	for name, change := range map[string]func(*automation.Draft){
+		"target": func(d *automation.Draft) { d.Spec.GitHub.PullRequest = 8 },
+		"bot":    func(d *automation.Draft) { d.Spec.Bot = "noor" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, g, a := watching(t)
+			require.NoError(t, sqlite.New(h.db).Add(ctx, participant.Participant{
+				ID: "noor", Kind: participant.KindBot, Name: "noor",
+			}))
+			h.clock.now = start.Add(time.Hour)
+			d := merged(true)
+			change(&d)
+
+			got, err := h.Change(ctx, a.ID, d)
+
+			require.NoError(t, err)
+			assert.Len(t, g.asked, 2)
+			require.NotNil(t, got.Status.Until)
+			assert.Equal(t, start.Add(time.Hour+7*24*time.Hour), *got.Status.Until)
+		})
+	}
+}
+
+func TestGitHub_TheLastAnswerOutlivesTheApp(t *testing.T) {
+	h, g, _ := watching(t)
+	g.state = "running"
+	require.Zero(t, h.fireAt(start.Add(time.Minute)))
+
+	h.open()
+	h.Watch(g)
+	require.Zero(t, h.fireAt(start.Add(2*time.Minute)))
+
+	assert.Equal(t, "running", g.lasts[len(g.lasts)-1].State)
 }
 
 func TestGitHub_StaysOnWhileTheStopSwitchHoldsIt(t *testing.T) {
@@ -200,7 +316,7 @@ func TestGitHub_AnUnknownFailureIsReportedAndLeavesItOn(t *testing.T) {
 	h, g, a := watching(t)
 	g.err = errors.New("keyring")
 
-	require.Error(t, h.Fire(context.Background()))
+	require.Error(t, h.FireGitHub(context.Background()))
 
 	assert.True(t, h.get(a.ID).Spec.On)
 }

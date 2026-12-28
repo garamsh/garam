@@ -104,6 +104,12 @@ func (s *service) listWaits(ctx context.Context, c Call) (any, error) {
 	if held == nil {
 		held = []message.Wait{}
 	}
+	// A note was written in another turn, maybe one that read outside
+	// content, and this answer carries no mark of that (ADR-0457 decision
+	// 22): it is for the owner alone.
+	for i := range held {
+		held[i].Note = ""
+	}
 	return map[string]any{"waits": held}, err
 }
 

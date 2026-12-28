@@ -492,6 +492,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
   request is merged or closed or the run has finished, and turns off. It
   waits 7 days unless the owner says, 30 at most, and turns off with why
   where the time passed or the connector or sign-in no longer reads it.
+  The event's own time is held against that end, so one read late still
+  runs; its loop is apart from the schedules', which a slow answer of
+  GitHub's therefore does not hold.
   `internal/githubwait/` reads it as it reads a bot's wait, and lists the
   repositories and open pull requests the owner picks from, whose titles
   are shown and neither stored, logged nor given to a bot

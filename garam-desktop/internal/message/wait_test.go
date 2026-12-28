@@ -211,6 +211,15 @@ func TestAddWait_KeepsTheBotsNoteForTheOwnerAndSaysNoneOfItInTheWake(t *testing.
 	assert.NotContains(t, wakes[0].Body, "merge")
 }
 
+func TestAddWait_ANoteThatShowsNothingIsNone(t *testing.T) {
+	h, start := working(t)
+	for _, note := range []string{"\u3164", " \u115f\u2800\uffa0 ", "\u200b\ufe0f"} {
+		wait, err := h.AddWait(t.Context(), "mira", start.ID, message.When{After: time.Hour, Note: note})
+		require.NoError(t, err)
+		assert.Empty(t, wait.Note, "%q", note)
+	}
+}
+
 func TestDropWait_TheOwnerDropsAWaitWithNoTurn(t *testing.T) {
 	h, start := working(t)
 	wait, err := h.AddWait(t.Context(), "mira", start.ID, after(time.Hour))

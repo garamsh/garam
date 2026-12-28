@@ -64,6 +64,9 @@ type Service interface {
 	Change(ctx context.Context, id string, d Draft) (Resource, error)
 	// Remove forgets the automation id.
 	Remove(ctx context.Context, id string) error
+	// FireGitHub is Fire for the automations an event of GitHub starts,
+	// apart so that a slow answer of GitHub's holds no schedule back.
+	FireGitHub(ctx context.Context) error
 	// Fire chats each due automation's instruction to its bot as the
 	// owner, in a task marked as the automation's, whatever the bot's
 	// engine signs in with (ADR-0450 decision 24). A due time is

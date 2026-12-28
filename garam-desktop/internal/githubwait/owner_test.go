@@ -107,3 +107,50 @@ func TestPullRequests_RefusesWhatItMayNotRead(t *testing.T) {
 	require.ErrorIs(t, err, githubwait.ErrUngiven)
 	assert.Empty(t, h.asked)
 }
+
+func TestRepositories_AreNotAskedForWhileGitHubSaysToWait(t *testing.T) {
+	h := newHub(t)
+	h.status, h.headers = http.StatusTooManyRequests, map[string]string{"Retry-After": "60"}
+	_, err := h.Repositories(t.Context(), "mira")
+	require.ErrorIs(t, err, githubwait.ErrLater)
+
+	h.status, h.headers, h.body = http.StatusOK, nil, `[]`
+	_, err = h.PullRequests(t.Context(), "mira", "o/r")
+	require.ErrorIs(t, err, githubwait.ErrLater)
+	assert.Len(t, h.asked, 1)
+
+	h.now = h.now.Add(time.Minute)
+	_, err = h.Repositories(t.Context(), "mira")
+	require.NoError(t, err)
+}
+
+func TestLook_SaysWhenAFinalStateWasReached(t *testing.T) {
+	merged := time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
+	later := merged.Add(time.Hour)
+	for name, c := range map[string]struct {
+		target githubwait.Target
+		body   string
+		want   time.Time
+	}{
+		"merged": {target: pull, body: `{"state":"closed","merged":true,"merged_at":"2026-12-20T09:00:00Z"}`, want: merged},
+		"closed": {target: pull, body: `{"state":"closed","closed_at":"2026-12-20T09:00:00Z"}`, want: merged},
+		"CI, its last suite": {
+			target: githubwait.Target{Repository: "o/r", Ref: "main"},
+			body: `{"total_count":2,"check_suites":[` +
+				`{"status":"completed","latest_check_runs_count":1,"updated_at":"2026-12-20T10:00:00Z"},` +
+				`{"status":"completed","latest_check_runs_count":1,"updated_at":"2026-12-20T09:00:00Z"}]}`,
+			want: later,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHub(t)
+			h.body = c.body
+
+			got, err := h.Look(t.Context(), "mira", c.target, githubwait.Reading{})
+
+			require.NoError(t, err)
+			assert.True(t, got.Done())
+			assert.Equal(t, c.want, got.Ended)
+		})
+	}
+}

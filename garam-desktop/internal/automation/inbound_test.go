@@ -770,3 +770,15 @@ func TestWebhook_ARequestTheStopSwitchRefusedAsItWasSentStaysAtGaram(t *testing.
 	in.fetch()
 	assert.Len(t, in.sender.sent, 1)
 }
+
+func TestWebhook_GoesWhereGitHubTakesItsPlace(t *testing.T) {
+	in := newInbound(t)
+	a := in.hooked()
+	require.Len(t, in.garam.hooks, 1)
+	in.Watch(&github{state: "open"})
+
+	_, err := in.Change(context.Background(), a.ID, merged(true))
+
+	require.NoError(t, err)
+	assert.Empty(t, in.garam.hooks)
+}

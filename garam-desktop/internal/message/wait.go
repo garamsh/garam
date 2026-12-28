@@ -4,7 +4,9 @@ import (
 	"context"
 	"crypto/rand"
 	"fmt"
+	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/garamsh/garam/lib/errorx"
@@ -110,6 +112,9 @@ func (s *service) AddWait(ctx context.Context, bot, task string, when When) (Wai
 			fmt.Sprintf("you hold %d waits, the most at once: cancel one first", WaitsHeld))
 	}
 	note := oneLine(when.Note)
+	if blank(note) {
+		note = ""
+	}
 	if utf8.RuneCountInString(note) > NoteRunes {
 		return Wait{}, errorx.New(errorx.KindInvalidArgument,
 			fmt.Sprintf("a note is at most %d characters", NoteRunes))
@@ -130,6 +135,15 @@ func (s *service) AddWait(ctx context.Context, bot, task string, when When) (Wai
 		Note: w.Note, Made: w.Made,
 		// The turn's marks go on to the wake it asked for (decision 13).
 		Origin: Origin{Chain: running.Message.Chain, Depth: running.Message.Depth + 1, Marks: running.Sends()},
+	})
+}
+
+// blank says whether text shows nothing: spaces and characters drawn
+// as none, such as U+3164.
+func blank(text string) bool {
+	return !strings.ContainsFunc(text, func(r rune) bool {
+		return !unicode.IsSpace(r) && r != '\u2800' &&
+			!unicode.In(r, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector, unicode.Cf)
 	})
 }
 

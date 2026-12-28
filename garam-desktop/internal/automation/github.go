@@ -25,6 +25,9 @@ const (
 	ReasonExpired    = "githubExpired"
 	ReasonUngiven    = "githubUngiven"
 	ReasonUnreadable = "githubUnreadable"
+	// ReasonInterrupted stands from when one is turned off to start until
+	// the send is recorded: the app ended in between.
+	ReasonInterrupted = "githubInterrupted"
 )
 
 var (
@@ -97,9 +100,10 @@ func (s *service) readable(ctx context.Context, spec Spec) (githubwait.Reading, 
 	return read, err
 }
 
-// fireGitHub reads the event of r and, where it has happened, turns r
-// off and sends its instruction, once. One whose end has come, or that
-// can no longer be read, is turned off with why and sends nothing.
+// fireGitHub reads the event of r and, where it happened before r's end,
+// turns r off and sends its instruction, once, however late it is read.
+// One whose event came later or not by its end, or that can no longer be
+// read, is turned off with why and sends nothing.
 func (s *service) fireGitHub(ctx context.Context, r Resource) error {
 	g := s.github.Load()
 	if g == nil {
@@ -134,16 +138,28 @@ func (s *service) fireGitHub(ctx context.Context, r Resource) error {
 		})
 		return gone(err)
 	}
-	// One whose bot has yet to start on its key stays on, and is read
-	// again.
-	if waits, err := s.waitsForKey(ctx, r.Spec.Bot); err == nil && waits {
-		return nil
+	// One with no time of its own counts as happening as it is read.
+	happened := read.Ended
+	if happened.IsZero() {
+		happened = s.now()
+	}
+	if happened.After(end) {
+		return s.give(ctx, r, ReasonExpired)
+	}
+	// It is turned off only where the send can be tried: one whose bot
+	// has yet to start on its key, or whose bot cannot be read now, stays
+	// on and is read again.
+	if waits, err := s.waitsForKey(ctx, r.Spec.Bot); err != nil || waits {
+		return err
+	}
+	if _, err := s.engines.LacksModel(ctx, r.Spec.Bot); err != nil {
+		return errorx.Wrap(err, "read whether the bot's key allows its model")
 	}
 	claimed := false
 	sent, err := s.repository.Update(ctx, r.ID, func(now *Resource) bool {
 		claimed = armedAs(*now, r)
 		if claimed {
-			now.Spec.On, now.Read = false, read
+			now.Spec.On, now.Read, now.Status.Error = false, read, ReasonInterrupted
 		}
 		return claimed
 	})
@@ -158,7 +174,7 @@ func (s *service) fireGitHub(ctx context.Context, r Resource) error {
 		if now.Spec.On || !now.Since.Equal(r.Since) {
 			return false
 		}
-		now.Spec.On = true
+		now.Spec.On, now.Status.Error = true, ""
 		return true
 	})
 	return gone(err)

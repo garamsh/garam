@@ -26,6 +26,11 @@
    has passed, when the bot no longer has the GitHub connector or when
    the sign-in cannot read it, it turns off, says why and runs nothing.
    What has happened already cannot be waited for.
+   The time of the event decides, not the time the PC reads it: one
+   that ended within the automation's days runs although the app was
+   closed then, and one that ended later runs nothing.
+   It is turned off only where the send can be tried, and one cut short
+   between the two says so and is not started again.
 3. **It reads as a wait does:** for a bot given the connector, with that
    connector's sign-in, conditional requests and no new permission. The
    stop switch holds it as it holds a wait.
@@ -34,7 +39,8 @@
    the owner as text, one bounded line. It is not stored, not logged
    and not given to a bot. No comment or body is shown.
 5. **A bot may write a note on a wait,** one line of at most 200
-   characters, for the owner to read. It is not part of the wake.
+   characters, for the owner to read. It is not part of the wake, and
+   no tool answers it to a bot (ADR-0457 decision 22).
 6. **What starts a bot is read as one list:** automations, each bot's
    setting of new messages and the waits held. Each stays stored where
    it was. The owner drops a wait from it.

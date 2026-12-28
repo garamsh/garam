@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/garamsh/garam/garam-desktop/internal/connectors"
@@ -29,11 +30,13 @@ const (
 	titleRunes = 120
 )
 
-// Reading is what GitHub last answered about a target: its state, and
-// the ETag that makes the next request conditional.
+// Reading is what GitHub last answered about a target: its state, the
+// ETag that makes the next request conditional, and when a final state
+// was reached, zero where GitHub does not say.
 type Reading struct {
-	State string `json:"state,omitempty"`
-	ETag  string `json:"etag,omitempty"`
+	State string    `json:"state,omitempty"`
+	ETag  string    `json:"etag,omitempty"`
+	Ended time.Time `json:"ended,omitzero"`
 }
 
 // Done says whether nothing is waited for past what was read: a pull
@@ -53,9 +56,9 @@ func (s *Service) Look(ctx context.Context, bot string, target Target, last Read
 		return Reading{}, err
 	}
 	s.prune()
-	_, state, etag, err := s.ask(ctx, connector, watched{
+	_, got, err := s.ask(ctx, connector, watched{
 		Repository: target.Repository, PullRequest: target.PullRequest, Ref: target.Ref, Checks: target.Checks,
-		State: last.State, ETag: last.ETag,
+		State: last.State, ETag: last.ETag, Ended: last.Ended,
 	})
 	if errors.Is(err, connectors.ErrSignInAgain) {
 		err = errors.Join(ErrUnreadable, err)
@@ -63,7 +66,7 @@ func (s *Service) Look(ctx context.Context, bot string, target Target, last Read
 	if err != nil {
 		return Reading{}, err
 	}
-	return Reading{State: state, ETag: etag}, nil
+	return got, nil
 }
 
 // PullRequest is an open pull request as the owner picks one. Its title

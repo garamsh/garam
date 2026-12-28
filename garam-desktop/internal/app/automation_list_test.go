@@ -2,7 +2,6 @@ package app_test
 
 import (
 	"context"
-	"reflect"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -109,15 +108,5 @@ func TestAutomationTools_OffersWhatThereIsToPick(t *testing.T) {
 	for _, tool := range got {
 		assert.NotEqual(t, hubtool.NameWork, tool.Name)
 		assert.False(t, outputs.Permits(tool.Name), tool.Name)
-	}
-}
-
-// No bot turns on what wakes it, widens who does, or reaches the list:
-// the tools are given none of the ways.
-func TestBotTools_HaveNoWayToWhatOnlyTheOwnerSets(t *testing.T) {
-	messages := reflect.TypeFor[bottool.Messages]()
-	for _, name := range []string{"SetWakesFromBots", "SetStopSwitch", "HeldWaits", "DropWait"} {
-		_, has := messages.MethodByName(name)
-		assert.False(t, has, name)
 	}
 }

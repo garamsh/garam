@@ -6,6 +6,7 @@ import '../chat/chat_row.dart';
 import '../design/icons.dart';
 import '../design/measures.dart';
 import '../design/mix.dart';
+import '../design/small_button.dart';
 import '../design/theme.dart';
 import '../l10n/app_localizations.dart';
 import 'add_confirm_screen.dart';
@@ -434,7 +435,12 @@ class _DeviceRow extends StatelessWidget {
               ),
               if (onRemove case final remove?
                   when !device.isThis && awaiting.isEmpty)
-                _RemoveButton(name: device.name, onPressed: remove),
+                SmallButton(
+                  label: words.removeDevice,
+                  // Which device, for a screen reader that reads it alone.
+                  semanticsLabel: words.removeNamed(device.name),
+                  onPressed: remove,
+                ),
             ],
           ),
         ),
@@ -481,55 +487,6 @@ class _DeviceRow extends StatelessWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-class _RemoveButton extends StatelessWidget {
-  const _RemoveButton({required this.name, required this.onPressed});
-
-  final String name;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final words = Words.of(context);
-    final palette = paletteOf(context);
-    final radius = BorderRadius.circular(DeviceMeasures.buttonRadius);
-    // Which device, for a screen reader that reads the button alone.
-    return Semantics(
-      container: true,
-      button: true,
-      label: words.removeNamed(name),
-      excludeSemantics: true,
-      onTap: onPressed,
-      child: InkWell(
-        onTap: onPressed,
-        borderRadius: radius,
-        child: Container(
-          constraints: const BoxConstraints(
-            minWidth: DeviceMeasures.buttonWidth,
-            minHeight: DeviceMeasures.buttonHeight,
-          ),
-          padding: const EdgeInsets.symmetric(
-            horizontal: DeviceMeasures.buttonSide,
-          ),
-          decoration: BoxDecoration(
-            borderRadius: radius,
-            border: Border.all(
-              color: palette.foreground.withValues(alpha: ButtonMeasures.edge),
-            ),
-          ),
-          child: Center(
-            widthFactor: 1,
-            heightFactor: 1,
-            child: Text(
-              words.removeDevice,
-              style: DeviceMeasures.button.style(palette.foreground),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

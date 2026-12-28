@@ -24,6 +24,7 @@ enum LineIcon {
   plus,
   chevronForward,
   globe,
+  bell,
 }
 
 class Line extends StatelessWidget {
@@ -206,6 +207,17 @@ class _LinePainter extends CustomPainter {
           ..cubicTo(15, 6, 15, 18, 12, 21)
           ..moveTo(12, 3)
           ..cubicTo(9, 6, 9, 18, 12, 21);
+      case LineIcon.bell:
+        path
+          ..moveTo(6, 16.5)
+          ..lineTo(6, 11)
+          ..arcToPoint(const Offset(18, 11), radius: const Radius.circular(6))
+          ..lineTo(18, 16.5)
+          ..lineTo(19.5, 18.5)
+          ..lineTo(4.5, 18.5)
+          ..close()
+          ..moveTo(10, 21)
+          ..lineTo(14, 21);
       case LineIcon.check:
         path
           ..moveTo(5, 12.5)

@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:garam_mobile/devices/phone_joining.dart';
 import 'package:garam_mobile/devices/phone_keys.dart';
+import 'package:garam_mobile/notices/phone_push.dart';
 import 'package:garam_remote/garam_remote.dart';
 
 Future<void> main() async {
@@ -16,6 +17,7 @@ Future<void> main() async {
   runApp(const SizedBox());
   String said;
   try {
+    if (Platform.isAndroid) await _wakesOnlyWhenAllowed();
     await _check();
     said = 'passed';
   } on Object catch (error) {
@@ -115,6 +117,38 @@ Future<void> _check() async {
         passed < const Duration(seconds: 10),
     'the running clock gave $passed for a second',
   );
+}
+
+/// Firebase is begun by nothing but a token asked for where notifications
+/// are allowed. Android 11 allows them, and 13 not until its prompt. The
+/// project is device/firebase.json's, which is none, so no token comes.
+Future<void> _wakesOnlyWhenAllowed() async {
+  const push = NativePush();
+  Future<bool> begun() async =>
+      (await NativePush.channel.invokeMethod<bool>('begun'))!;
+  Future<void> tried(Future<Object?> call) async {
+    try {
+      await call.timeout(const Duration(seconds: 10));
+    } on Exception catch (error) {
+      await _say('garam-push: ${error.runtimeType}');
+    }
+  }
+
+  _expect(!await begun(), 'Firebase was begun by the start of the app');
+  final asks = await push.prompts();
+  final may = await push.may();
+  _expect(may == (asks ? 'off' : 'allowed'), 'notifications are $may');
+  await tried(push.stop());
+  _expect(!await begun(), 'Firebase was begun to delete nothing');
+  if (asks) {
+    _expect(await push.start() == null, 'a token nobody allowed');
+    _expect(!await begun(), 'Firebase was begun unallowed');
+  } else {
+    // So that the answers above are known to be able to say otherwise.
+    await tried(push.start());
+    _expect(await begun(), 'a token was asked of nothing');
+    await tried(push.stop());
+  }
 }
 
 Future<void> _agrees(AgreementKey key) async {

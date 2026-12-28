@@ -2,16 +2,19 @@
 /// and clock.
 library;
 
+import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/widgets.dart';
 import 'package:garam_remote/garam_remote.dart' hide SendButton;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../auth/account.dart';
 import '../home/hidden_marks.dart';
 import '../host/host_port.dart' show SendButton;
 import '../host/link/phone_host.dart';
 import '../l10n/app_localizations.dart';
+import '../notices/phone_push.dart';
 import 'adding.dart';
 import 'devices_port.dart';
 import 'joining.dart';
@@ -140,7 +143,7 @@ String sendReason(Words words, String recipient, SendButton button) {
 }
 
 /// The PCs of the person signed in to [account].
-PhoneHost phoneHost(Account account) {
+PhoneHost phoneHost(Account account, {PhonePush? push}) {
   final relay = Relay(account.callApi);
   final follower = _follower(relay, SecureListStore());
   return PhoneHost(
@@ -160,6 +163,24 @@ PhoneHost phoneHost(Account account) {
           PhoneKeys(id).approval(sendReason(_words(), recipient, button)),
     ),
     store: phonePeers(),
+    push: push,
+  );
+}
+
+/// Null where this phone is never woken: an iPhone is not yet.
+PhonePush? phonePush(Account account) {
+  if (!Platform.isAndroid) return null;
+  final preferences = SharedPreferencesAsync();
+  const key = 'push.choice';
+  return PhonePush(
+    relay: Relay(account.callApi),
+    system: const NativePush(),
+    chosen: () async =>
+        PushChoice.values.asNameMap()[await preferences.getString(key)],
+    keep: (choice) => choice == null
+        ? preferences.remove(key)
+        : preferences.setString(key, choice.name),
+    language: () => _words().localeName.startsWith('ko') ? 'ko' : 'en',
   );
 }
 

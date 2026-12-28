@@ -899,3 +899,25 @@ func TestStart_LimitsTheUnitOnceItsRunnerStarted(t *testing.T) {
 	assert.Equal(t, []string{"start", "limit"}, did)
 	assert.Equal(t, Bound{Memory: 8 << 30, CPUs: 1}, held)
 }
+
+// A helper of an earlier version does not know the flag that asks for a word and ends at it, so its run is
+// given none and reaches its proxy at the fixed port, as it did.
+func TestBefore_ARunOfAnEarlierVersionReachesItsProxyAtTheFixedPort(t *testing.T) {
+	cfg, _ := outlivedConfig(t)
+	own, started := cfg, cfg
+	folder := t.TempDir()
+	program, err := os.ReadFile(cfg.Helper)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(folder, filepath.Base(cfg.Helper)), program, 0o700)) //nolint:gosec // a program
+	own.Before = func() (string, string) { return "0.9", folder }
+	own.StartRunner = (&units{}).start(t, &started)
+	p := newTestProvider(t, own)
+	rule := v1alpha1.EgressRule{Prefix: netip.PrefixFrom(publicAddr, 32), Protocol: v1alpha1.ProtocolTCP}
+	running(t, p, "one", v1alpha1.Spec{Egress: []v1alpha1.EgressRule{rule}})
+
+	_, out := run(t, p, "one", "bash", "-c", `printf %s "$HTTPS_PROXY"`)
+	code, said := run(t, p, "one", guestHelperPath, "egress-connect", netip.AddrPortFrom(publicAddr, 443).String())
+
+	assert.Equal(t, "http://127.0.0.1:3128", out)
+	assert.Zero(t, code, said)
+}

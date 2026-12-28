@@ -260,6 +260,9 @@ func (b bubblewrap) parts(s sandboxSpec) (outer, inner, stage []string) {
 	}
 	if s.egressDir != "" {
 		stage = append(stage, "--egress", egressMount+"/"+egressSocketName)
+		if len(s.stage) > 0 && s.stage[0] == "serve" && !b.before {
+			stage = append(stage, "--proxy-word")
+		}
 	}
 	stage = append(stage, "--")
 	stage = append(stage, s.argv...)

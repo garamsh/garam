@@ -50,7 +50,7 @@ func run(args []string) error {
 		if err != nil {
 			return fmt.Errorf("run: listen at the proxy port: %w", err)
 		}
-		go (&helper{cfg: cfg}).forward(forward)
+		go (&helper{cfg: cfg}).forward(forward, "")
 	}
 	calls, err := callbacks(cfg)
 	if err != nil {

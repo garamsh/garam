@@ -40,11 +40,13 @@ type serveConfig struct {
 	// at its port; empty, it serves at the port.
 	agentSocket string
 	proxyPort   int
-	workdir     string
-	umask       string
-	inherit     int
-	callback    int
-	entrypoint  []string
+	// proxyWord has the proxy port be one of the kernel's choice that asks for a word.
+	proxyWord  bool
+	workdir    string
+	umask      string
+	inherit    int
+	callback   int
+	entrypoint []string
 }
 
 func parseServe(args []string) (serveConfig, error) {
@@ -58,6 +60,7 @@ func parseServe(args []string) (serveConfig, error) {
 	flags.StringVar(&cfg.egress, "egress", "", "the egress proxy's socket; unset, nothing listens at the proxy port")
 	flags.StringVar(&cfg.agentSocket, "agent-socket", "", "the socket the entrypoint serves interface 2 at, which a dial of its port reaches; unset, it serves at the port")
 	flags.IntVar(&cfg.proxyPort, "proxy-port", ProxyPort, "the loopback port the egress proxy is reached at")
+	flags.BoolVar(&cfg.proxyWord, "proxy-word", false, "serve stage: reach the egress proxy at a port of the kernel's choice that asks for a word made now, both named in the proxy variables; --proxy-port is not used")
 	flags.StringVar(&cfg.workdir, "workdir", "/workspace", "the directory commands run in")
 	flags.StringVar(&cfg.umask, "umask", "", "run stage: the octal file-creation mask the command starts with; unset, the one the helper has")
 	flags.IntVar(&cfg.inherit, "inherit-fds", 0, "run stage: how many descriptors from 3 up the command inherits, such as a browser's two pipes")
@@ -96,11 +99,17 @@ func serve(args []string) error {
 	}
 	g := &helper{cfg: cfg, stopped: make(chan struct{})}
 	if cfg.egress != "" {
-		forward, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(cfg.proxyPort)))
+		var forward net.Listener
+		var want string
+		if cfg.proxyWord {
+			forward, want, err = askingProxy()
+		} else {
+			forward, err = net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(cfg.proxyPort)))
+		}
 		if err != nil {
 			return fmt.Errorf("serve: listen at the proxy port: %w", err)
 		}
-		go g.forward(forward)
+		go g.forward(forward, want)
 	}
 	// Where commands have groups, the runner's socket is there.
 	if _, err := os.Stat(MoveDir + "/move.sock"); err == nil {

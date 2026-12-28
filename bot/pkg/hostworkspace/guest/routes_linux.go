@@ -224,20 +224,29 @@ func (g *helper) stop(w http.ResponseWriter, r *http.Request) {
 	go g.end(grace)
 }
 
-// forward joins each connection to the sandbox's proxy port with one to the egress proxy's socket.
-func (g *helper) forward(listener net.Listener) {
+// forward joins each connection to the sandbox's proxy port with one to the egress proxy's socket, and,
+// where want is set, only once the connection has shown that credential (authorized).
+func (g *helper) forward(listener net.Listener, want string) {
 	for {
 		conn, err := listener.Accept()
 		if err != nil {
 			return
 		}
 		go func() {
+			var sent io.Reader = conn
+			if want != "" {
+				var err error
+				if sent, err = authorized(conn, want); err != nil {
+					conn.Close()
+					return
+				}
+			}
 			proxy, err := net.Dial("unix", g.cfg.egress)
 			if err != nil {
 				conn.Close()
 				return
 			}
-			join(proxy, conn, bufio.NewReader(conn))
+			join(proxy, conn, bufio.NewReader(sent))
 		}()
 	}
 }

@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./ui/*": "./src/ui/*.tsx",
+    "./arrivals/*": "./src/arrivals/*",
     "./cowork/*": "./src/cowork/*",
     "./permissions/*": "./src/permissions/*",
     "./teams/*": "./src/teams/*",

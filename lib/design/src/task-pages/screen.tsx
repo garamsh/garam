@@ -1,0 +1,204 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { EmptyPane } from "../components/empty-pane";
+import { Rows } from "../components/rows-loading";
+import { ScreenHead } from "../components/screen-head";
+import { OrgUnread } from "../inbox/org-filter";
+import { useRead } from "../skills/env";
+import { cn } from "../lib/class-names";
+import { Button } from "../ui/button";
+import { TaskPage } from "./detail";
+import { useEnv } from "./env";
+import { TaskTable } from "./list";
+import type { MoveKind, TaskSummary } from "./model";
+import { NewTask } from "./new-task";
+import type { TaskPort } from "./port";
+
+/**
+ * The tasks of one organization (ADR-0475): the list, one task's own
+ * page, and the window a new one is written in. The app says which task
+ * is open, as its router has it.
+ */
+export function TasksScreen({
+  port,
+  task,
+  choose,
+}: {
+  port: TaskPort;
+  task?: string;
+  choose: (id: string | undefined) => void;
+}) {
+  const { t, why, menu } = useEnv();
+  const [stamp, setStamp] = useState(0);
+  const changed = useCallback(() => setStamp((n) => n + 1), []);
+  useEffect(() => port.subscribe?.(changed), [port, changed]);
+  const load = useCallback(() => port.list(), [port]);
+  const read = useRead(load, stamp);
+  const [writing, setWriting] = useState(false);
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
+  const [failed, setFailed] = useState<{ error: unknown }>();
+  const page = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const last = useRef<string>(undefined);
+  // The focus goes to the page that opens, so its keys work at once, and
+  // back to the task's line when it closes.
+  useEffect(() => {
+    if (task) page.current?.focus();
+    else if (last.current)
+      [...(list.current?.querySelectorAll<HTMLElement>("[data-row]") ?? [])]
+        .find((line) => line.dataset.row === last.current)
+        ?.focus();
+    last.current = task;
+  }, [task]);
+
+  // One change of one task: it shows as on its way at once, and what is
+  // drawn after it is what garam then says.
+  const act = (id: string, call: () => Promise<void>, after?: () => void) => {
+    setFailed(undefined);
+    setBusy((was) => new Set(was).add(id));
+    void call()
+      .then(after, (error: unknown) => setFailed({ error }))
+      .finally(() => {
+        setBusy((was) => {
+          const left = new Set(was);
+          left.delete(id);
+          return left;
+        });
+        changed();
+      });
+  };
+  const move = (one: TaskSummary, to: MoveKind, assignee?: string) =>
+    act(one.id, () => port.move(one, to, assignee));
+  const remove = (one: TaskSummary) =>
+    act(
+      one.id,
+      () => port.remove(one),
+      () => {
+        if (task === one.id) choose(undefined);
+      },
+    );
+  const refused = failed && (
+    <p role="alert" className="py-2 text-sm text-danger">
+      {why(failed.error)}
+    </p>
+  );
+
+  const tasks = read.data?.tasks;
+  const none = tasks?.length === 0;
+  const listed = (
+    // Kept while a task is open, so its tab, filters and page stay.
+    <div
+      ref={list}
+      hidden={!!task}
+      className={cn(
+        "flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto px-10 pt-7 max-md:px-4 max-md:pt-0",
+        task && "hidden",
+      )}
+    >
+      <NewTask
+        port={port}
+        open={writing}
+        close={() => setWriting(false)}
+        made={changed}
+      >
+        <ScreenHead title={t("taskPages.title")} lead={menu}>
+          {!none && (
+            <Button
+              className="h-9 rounded-row px-3 text-sm font-semibold"
+              onClick={() => setWriting(true)}
+            >
+              {t("taskPages.new")}
+            </Button>
+          )}
+        </ScreenHead>
+      </NewTask>
+      <div className="mt-2 flex flex-1 flex-col pb-6">
+        {read.data?.unread.map((one) => (
+          <OrgUnread
+            key={one.id}
+            line={t(
+              one.why === "old" ? "taskPages.orgOld" : "taskPages.orgFailed",
+              { name: one.name },
+            )}
+            retry={t("taskPages.retry")}
+            onRetry={read.reload}
+          />
+        ))}
+        {!!read.failure && tasks && (
+          <OrgUnread
+            line={why(read.failure)}
+            retry={t("taskPages.retry")}
+            onRetry={read.reload}
+          />
+        )}
+        {refused}
+        {!tasks && !read.failure && (
+          <Rows label={t("taskPages.loading")} rows={6} />
+        )}
+        {!tasks && !!read.failure && (
+          <EmptyPane
+            line={t("taskPages.failed")}
+            about={why(read.failure)}
+            action={{ label: t("taskPages.retry"), run: read.reload }}
+          />
+        )}
+        {none && (
+          <div className="flex flex-1 flex-col items-center justify-center gap-4 pb-16">
+            <p className="text-lg font-semibold">{t("taskPages.empty")}</p>
+            <Button
+              className="h-9 rounded-row px-3 text-sm"
+              onClick={() => setWriting(true)}
+            >
+              {t("taskPages.new")}
+            </Button>
+          </div>
+        )}
+        {tasks && !none && (
+          <TaskTable
+            tasks={tasks}
+            busy={busy}
+            open={choose}
+            move={move}
+            remove={remove}
+          />
+        )}
+      </div>
+    </div>
+  );
+  return (
+    <>
+      {listed}
+      {task && (
+        <div
+          ref={page}
+          tabIndex={-1}
+          className="flex min-h-0 min-w-0 flex-1 flex-col focus-visible:ring-0"
+          onKeyDown={(event) => {
+            // Escape goes back to the list, but not out of a box being
+            // written in.
+            if (
+              event.key === "Escape" &&
+              !event.defaultPrevented &&
+              !(event.target as Element).closest("input, textarea")
+            )
+              choose(undefined);
+          }}
+        >
+          {refused && <div className="px-10">{refused}</div>}
+          <TaskPage
+            key={task}
+            port={port}
+            id={task}
+            stamp={stamp}
+            busy={busy.has(task)}
+            act={(call) => act(task, call)}
+            move={move}
+            remove={remove}
+            back={() => choose(undefined)}
+            changed={changed}
+          />
+        </div>
+      )}
+    </>
+  );
+}

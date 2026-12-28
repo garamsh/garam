@@ -770,6 +770,10 @@ and `api/openapi.yaml` declares no scheme for anything else.
   creation, and invitations by token — and `issueOperatorKey`,
   `createInvitation`, `mintOperationAuthority` and
   `approveBotEnrollment` inside it.
+- **Its policies are no longer enough for a change**
+  ([ADR-0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)
+  decision 8): it takes the press of the person who asked. How is
+  ADR-0478's.
 - **What records it.** The request line names the bot's GRN in the
   machine principal's field, not the user's.
 

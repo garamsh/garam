@@ -381,6 +381,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
     owner may begin what waits only for a number that is missing.
   - **What has the form of a secret is covered** in what leaves, with
     the forms `internal/secretform/` knows.
+  - **Decided, not built: no browser is served**
+    ([ADR-0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)),
+    and what the hub does for one goes.
   - **A browser is served where the person turned that on** for this
     list, and judged once garam said that all that waited was given. It
     is given 500 messages in any hour and 2,000 in any 24, and not after
@@ -1396,6 +1399,10 @@ refuse such a bot when they are built (decision 16).
   to another. The mail limit and the wake chain's limits are the
   owner's settings; the bot-to-bot switch is gone (decision 13,
   ADR-0321, migration 0051).
+- **Decided, not built: what a bot changes takes a person's press**
+  ([ADR-0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)
+  decision 8). It replaces, below, doing without asking; how is
+  ADR-0478's.
 - **Decided, not built: a personal bot manages the PC's other personal
   bots by switches**, rows of `grants` that `internal/permission`
   answers, off at first and set by the owner in the profile's "What this

@@ -132,7 +132,9 @@ decision, and the same partitioning serves one deployable or many.
   - `lib/design/`, the design package the web pages share, and under
     `src/cowork/` the Cowork screens the console and the desktop
     both mount, reaching their data through one `CoworkPort`
-    ([ADR-0370](./adr/0370-the-cowork-screens-live-in-lib-design-and-reach-their-data-through-one-coworkport-which-the-console-and-the-desktop-each-implement.md)).
+    ([ADR-0370](./adr/0370-the-cowork-screens-live-in-lib-design-and-reach-their-data-through-one-coworkport-which-the-console-and-the-desktop-each-implement.md)). Under
+    [ADR-0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)
+    the console's mount goes, and the desktop's stays.
 - **`packaging/`**, the one install, the `garam` package carrying the
   desktop app and garam-bot's daemon together
   ([ADR-0217](./adr/0217-one-garam-package-carries-the-desktop-app-the-connector-and-the-daemon.md),

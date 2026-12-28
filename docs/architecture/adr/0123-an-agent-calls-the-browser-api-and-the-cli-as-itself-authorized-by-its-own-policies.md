@@ -1,6 +1,10 @@
 # ADR 0123: An agent calls the browser API and the CLI as itself, authorized by its own policies
 
-> Status: accepted
+> Status: accepted;
+> superseded in part by
+> [ADR-0476](./0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)
+> (a bot's own policies alone no longer let it change what is managed;
+> not built)
 > Date: 2026-10-28
 
 Drafted for #1633, which reserves this number. The goal is the

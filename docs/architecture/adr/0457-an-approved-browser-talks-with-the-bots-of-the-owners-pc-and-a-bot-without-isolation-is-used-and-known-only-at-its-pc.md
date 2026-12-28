@@ -14,7 +14,10 @@
 > (decision 19 on the kind of the word to delete); superseded in part
 > by [ADR-0468](./0468-a-browsers-receiving-key-is-p-256-since-webkit-does-not-keep-an-x25519-key-that-cannot-be-exported.md)
 > (decision 9 on suite 2's KEM, its one receiving key for both suites
-> and the versions X25519 set)
+> and the versions X25519 set);
+> superseded in part by
+> [ADR-0476](./0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)
+> (decisions 1 to 16: no browser is a device; not built)
 > Date: 2026-12-27
 
 Facts about this repository were read at

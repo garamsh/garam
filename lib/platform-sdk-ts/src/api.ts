@@ -96,46 +96,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/auth/chat-sign-out": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Ask for the way a sign-out reaches the chat's origin.
-         * @description For a screen on garam's web, before it signs out (ADR-0457, decision 7). Where the sign-in has a session of the chat's origin, garam makes a value for it that is good once and for a minute, and answers the address of that origin's sign-out with it. The screen calls `logout` and then sends the browser there. Another session than a browser's of garam's web is refused 403.
-         */
-        post: operations["beginChatSignOut"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/auth/chat-sign-out/spend": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Spend the value of a sign-out for one session of the chat.
-         * @description For the server of the chat's origin, with the token its cookie holds. That session has ended by then, so the token is read as what the value was made for, and signs nobody in. A 204 is the server's word to delete what the browser holds. A value that was spent, is over a minute old, is unknown or was made for another session is 404, all alike, and deletes nothing.
-         */
-        post: operations["spendChatSignOut"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/auth/providers": {
         parameters: {
             query?: never;
@@ -12055,18 +12015,6 @@ export interface components {
             /** @description The GRNs of those to be shown no longer: who left, and whom the caller may no longer read, which nothing tells apart. */
             gone: string[];
         };
-        ChatSignOut: {
-            /**
-             * Format: uri
-             * @description Where the browser goes once it signed out: the sign-out of the chat's origin, with the value in it.
-             */
-            address: string;
-        };
-        ChatSignOutSpend: {
-            /** @description The token of the chat's session, as its cookie holds it. */
-            token: string;
-            value: string;
-        };
         /** @description A document of `specs/remote-devices/spec.md` with its signature, both as base64url without padding. Which document it is follows from the route or the member. */
         RemoteSignedDocument: {
             /** @description The document's bytes, as they were signed. */
@@ -14943,59 +14891,6 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Error"];
-        };
-    };
-    beginChatSignOut: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The sign-in has a session of the chat's origin. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChatSignOut"];
-                };
-            };
-            /** @description It has none; nothing was made. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-        };
-    };
-    spendChatSignOut: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChatSignOutSpend"];
-            };
-        };
-        responses: {
-            /** @description Spent. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            400: components["responses"]["Error"];
-            404: components["responses"]["Error"];
         };
     };
     listProviders: {

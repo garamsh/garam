@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"sync/atomic"
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
@@ -26,6 +27,8 @@ type AccountService struct {
 	locked func() (bool, error)
 	// list is the organizations kept on this PC, nil where there is none.
 	list OrganizationList
+	// over says that the end of the sign-in was acted on.
+	over atomic.Bool
 }
 
 // OrganizationList is the kept organizations, as far as a change of the
@@ -126,6 +129,29 @@ func (s *AccountService) UnlockKeyring(ctx context.Context) error {
 // where a locked keyring holds the answer.
 func (s *AccountService) SignedIn(ctx context.Context) (bool, error) {
 	return s.client.ReadSignedIn(ctx)
+}
+
+// SignInEnded reports whether garam ended the sign-in of this PC, which
+// is not the same as garam being out of reach. Asking renews a token
+// that garam refused, which is how that is found out. Nothing kept on
+// this PC is deleted for it.
+func (s *AccountService) SignInEnded(ctx context.Context) (bool, error) {
+	s.client.HasSession(ctx)
+	ended, err := s.client.Ended()
+	if err != nil {
+		return false, err
+	}
+	if !ended {
+		s.over.Store(false)
+		return false, nil
+	}
+	// What a sign-out stops is stopped once.
+	if s.over.CompareAndSwap(false, true) {
+		s.signedOut(true)
+		s.gate.Reset()
+		s.speech.Reset()
+	}
+	return true, nil
 }
 
 // StartSignIn begins the browser sign-in and answers the page to open.

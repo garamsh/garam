@@ -219,6 +219,7 @@ function Screens({ core }: { core: Core }) {
     accountFailure,
     setAccountFailure,
     unreached,
+    ended,
     person,
     personFailure,
     readPerson,
@@ -487,6 +488,11 @@ function Screens({ core }: { core: Core }) {
   useEffect(() => {
     if (unreached) enter(screenOf("settings"));
   }, [unreached]);
+  // A sign-in that garam ended asks for the next one at once.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, as it happens
+  useEffect(() => {
+    if (ended) setSigningIn(true);
+  }, [ended]);
   // Settings is of the chosen organization, so another one is chosen and
   // read before its members open.
   const manageMembers = async (id: string) => {
@@ -1023,6 +1029,7 @@ function Screens({ core }: { core: Core }) {
                   {signingIn ? (
                     <SignIn
                       core={core}
+                      ended={ended}
                       done={() => {
                         signedInNow();
                         // Another account may have signed in with no sign-out,

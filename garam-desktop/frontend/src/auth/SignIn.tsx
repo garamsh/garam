@@ -18,8 +18,11 @@ export function SignIn({
   core,
   done,
   back,
+  ended,
 }: {
   core: Core;
+  // garam ended the sign-in there was.
+  ended?: boolean;
   done: () => void;
   // Absent where this screen is all there is to show.
   back?: () => void;
@@ -76,7 +79,9 @@ export function SignIn({
   return (
     <div className="flex flex-col items-start gap-3 pt-8">
       <h1 className="screen-title">{t("signIn.title")}</h1>
-      <p className="text-sm text-muted-foreground">{t("signIn.why")}</p>
+      <p className="text-sm text-muted-foreground">
+        {t(ended ? "signIn.ended" : "signIn.why")}
+      </p>
       {at.step === "ask" && at.failure && (
         <p role="alert" className="text-sm text-danger">
           {t("signIn.failed", { reason: at.failure })}

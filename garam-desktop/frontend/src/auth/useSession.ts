@@ -36,6 +36,8 @@ export function useSession(core: Core) {
   // Signed out here without garam being reached, until the person signs
   // in.
   const [unreached, setUnreached] = useState(false);
+  // garam ended the sign-in, until the person signs in.
+  const [ended, setEnded] = useState(false);
   // Who is signed in, absent until the core could read it.
   const [person, setPerson] = useState<Person>();
   const [personFailure, setPersonFailure] = useState<string>();
@@ -90,6 +92,30 @@ export function useSession(core: Core) {
       clearTimeout(next);
     };
   }, [core]);
+  // garam may end the sign-in at any time. A garam out of reach ends
+  // none, and the person stays signed in.
+  useEffect(() => {
+    if (signedIn === undefined) return;
+    let current = true;
+    let next: ReturnType<typeof setTimeout>;
+    const read = () => {
+      core
+        .signInEnded()
+        .catch(() => false)
+        .then((over) => {
+          if (!current) return;
+          if (over) {
+            setEnded(true);
+            setSignedIn(false);
+          } else if (signedIn) next = setTimeout(read, REFRESH_MS);
+        });
+    };
+    read();
+    return () => {
+      current = false;
+      clearTimeout(next);
+    };
+  }, [core, signedIn]);
   useEffect(() => {
     if (!signedIn) return;
     let current = true;
@@ -128,6 +154,7 @@ export function useSession(core: Core) {
     setSignedIn(true);
     forgetReads();
     setUnreached(false);
+    setEnded(false);
     setAccountFailure(undefined);
     // The language this account chose, which may be another than this
     // PC last kept.
@@ -182,6 +209,7 @@ export function useSession(core: Core) {
     accountFailure,
     setAccountFailure,
     unreached,
+    ended,
     person,
     personFailure,
     readPerson: () => setPersonAsked((n) => n + 1),

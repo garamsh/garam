@@ -24,6 +24,7 @@ export const myAccount = (web: string, account?: string) =>
 // holds the session.
 export const accountCore = {
   signedIn: async () => await AccountService.SignedIn(),
+  signInEnded: async () => await AccountService.SignInEnded(),
   // Reading it shows no prompt; unlocking has the person answer one.
   keyringLocked: async () => await AccountService.KeyringLocked(),
   unlockKeyring: async () => {

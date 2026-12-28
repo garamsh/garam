@@ -75,7 +75,9 @@ class PhonePush extends ChangeNotifier implements NoticesPort {
   final PushSystem system;
 
   final Future<PushChoice?> Function() chosen;
-  final Future<void> Function(PushChoice choice) keep;
+
+  /// Null removes what was kept.
+  final Future<void> Function(PushChoice? choice) keep;
 
   /// `ko` or `en`.
   final String Function() language;
@@ -118,12 +120,14 @@ class PhonePush extends ChangeNotifier implements NoticesPort {
     await _set();
   });
 
-  /// Signed out, or in no list. garam deleted its token by itself.
-  Future<void> out() => _inTurn(() async {
+  /// Signed out, or in no list. garam deleted its token by itself. Once
+  /// signed out, the next person has not said yes; a no stays.
+  Future<void> out({bool signedOut = false}) => _inTurn(() async {
     final was = _own;
     _own = null;
     _told = null;
     if (was != null) notifyListeners();
+    if (signedOut && await chosen() != PushChoice.off) await keep(null);
     await system.stop();
   });
 

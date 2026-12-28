@@ -177,7 +177,9 @@ PhonePush? phonePush(Account account) {
     system: const NativePush(),
     chosen: () async =>
         PushChoice.values.asNameMap()[await preferences.getString(key)],
-    keep: (choice) => preferences.setString(key, choice.name),
+    keep: (choice) => choice == null
+        ? preferences.remove(key)
+        : preferences.setString(key, choice.name),
     language: () => _words().localeName.startsWith('ko') ? 'ko' : 'en',
   );
 }

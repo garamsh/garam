@@ -134,7 +134,7 @@ class PhoneHost implements HostPort {
         }
       }
       // Signed out: nothing wakes this phone.
-      if (signedIn() == false) unawaited(push?.out());
+      if (signedIn() == false) unawaited(push?.out(signedOut: true));
       if (_disposed) return;
       final over = Completer<void>();
       final timer = Timer(wait, over.complete);

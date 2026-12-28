@@ -149,6 +149,21 @@ void main() {
     expect(calls.last, 'DELETE $path');
   });
 
+  for (final (before, after) in [
+    (PushChoice.on, null),
+    (PushChoice.asked, null),
+    (PushChoice.off, PushChoice.off),
+  ]) {
+    test('signed out, “${before.name}” is kept as ${after?.name}', () async {
+      final phone = push(_System());
+      kept = before;
+      await phone.out();
+      expect(kept, before, reason: 'in no list is not signed out');
+      await phone.out(signedOut: true);
+      expect(kept, after);
+    });
+  }
+
   test('signed out, the token is deleted and told anew after', () async {
     final system = _System();
     final phone = push(system);

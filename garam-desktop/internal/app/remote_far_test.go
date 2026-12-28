@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/garam-desktop/internal/remote"
+	"github.com/garamsh/garam/lib/card"
 	format "github.com/garamsh/garam/lib/remote"
 )
 
@@ -42,10 +43,20 @@ func TestFarChatOf_SaysWhatIsNotWholeAndWhatStaysThere(t *testing.T) {
 		{ID: "m4", Place: 4, From: "haru", Card: &format.WaitingEntry{
 			ID: "l", State: remote.EntryAnswered, Answer: &format.EntryAnswer{Pick: "yes"},
 		}},
+		{ID: "m5", Place: 5, From: "haru", Card: &format.WaitingEntry{
+			ID: "s", Kind: string(card.KindSend), State: remote.EntryOpen, Here: true, Title: "To Noor", Text: "the text", Digest: "d",
+			Buttons: []format.Button{{Const: "allow_once"}}, Facts: []format.Fact{{Name: "to", Value: "Noor"}},
+		}},
+		{ID: "m6", Place: 6, From: "haru", Card: &format.WaitingEntry{
+			ID: "t", Kind: string(card.KindSend), State: remote.EntryAnswered, Text: "the text",
+		}},
 	}}, nil)
 
 	require.NoError(t, err)
-	require.Len(t, got.Items, 4)
+	require.Len(t, got.Items, 6)
+	assert.Equal(t, &RemoteFarCard{ID: "s", Send: true, Open: true, Facts: []RemoteFarFact{}, Buttons: []RemoteFarButton{}},
+		got.Items[4].Card, "a send that waits says nothing of itself")
+	assert.Nil(t, got.Items[5].Card, "one that was decided waits no more")
 	assert.True(t, got.Items[0].Mine)
 	assert.True(t, got.Items[0].Cut)
 	assert.True(t, got.Items[1].Kept)

@@ -21,6 +21,14 @@ export function FarCard({
 }) {
   const t = useT();
   const chosen = (card.Buttons ?? []).find((one) => one.Const === card.Pick);
+  if (card.Send)
+    return (
+      <section className="mt-3 flex w-full min-w-0 flex-col items-start gap-2 rounded-xl border p-3 break-keep">
+        <p className="text-sm text-muted-foreground">
+          <Named word="far.allowThere" name={name} />
+        </p>
+      </section>
+    );
   return (
     <section className="mt-3 flex w-full min-w-0 flex-col items-start gap-2 rounded-xl border p-3 break-keep">
       {card.Title && <p className="text-sm font-semibold">{card.Title}</p>}

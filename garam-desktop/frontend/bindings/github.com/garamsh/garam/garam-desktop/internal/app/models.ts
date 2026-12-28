@@ -1233,9 +1233,12 @@ export interface RemoteFarButton {
 }
 
 /**
- * RemoteFarCard is what a bot asks under a message.
+ * RemoteFarCard is what a bot asks under a message. Send is one that
+ * waits to be let send something, which is allowed on that PC alone and
+ * has nothing else of it here.
  */
 export interface RemoteFarCard {
+    "Send": boolean;
     "ID": string;
     "Title": string;
     "Text": string;

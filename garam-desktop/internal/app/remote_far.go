@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"github.com/garamsh/garam/garam-desktop/internal/remote"
+	"github.com/garamsh/garam/lib/card"
 	format "github.com/garamsh/garam/lib/remote"
 )
 
@@ -71,8 +72,11 @@ type RemoteFarItem struct {
 	Card   *RemoteFarCard
 }
 
-// RemoteFarCard is what a bot asks under a message.
+// RemoteFarCard is what a bot asks under a message. Send is one that
+// waits to be let send something, which is allowed on that PC alone and
+// has nothing else of it here.
 type RemoteFarCard struct {
+	Send    bool
 	ID      string
 	Title   string
 	Text    string
@@ -269,20 +273,30 @@ func farChatOf(chat remote.FarChat, err error) (RemoteFarChat, error) {
 }
 
 func farCardOf(one format.WaitingEntry) *RemoteFarCard {
-	card := &RemoteFarCard{
+	if one.Kind == string(card.KindSend) {
+		// What it sends, and to whom, stays off this page.
+		if one.State != remote.EntryOpen {
+			return nil
+		}
+		return &RemoteFarCard{
+			ID: one.ID, Send: true, Open: true,
+			Facts: []RemoteFarFact{}, Buttons: []RemoteFarButton{},
+		}
+	}
+	out := &RemoteFarCard{
 		ID: one.ID, Title: one.Title, Text: one.Text, Digest: one.Digest, Open: one.State == remote.EntryOpen, Here: one.Here,
 		Facts: []RemoteFarFact{}, Buttons: []RemoteFarButton{},
 	}
 	for _, fact := range one.Facts {
-		card.Facts = append(card.Facts, RemoteFarFact{Name: fact.Name, Value: fact.Value})
+		out.Facts = append(out.Facts, RemoteFarFact{Name: fact.Name, Value: fact.Value})
 	}
 	for _, button := range one.Buttons {
-		card.Buttons = append(card.Buttons, RemoteFarButton(button))
+		out.Buttons = append(out.Buttons, RemoteFarButton(button))
 	}
 	if one.Answer != nil {
-		card.Pick = one.Answer.Pick
+		out.Pick = one.Answer.Pick
 	}
-	return card
+	return out
 }
 
 // OlderFar asks for the messages before those held.

@@ -12,6 +12,7 @@ export const farKo: Record<keyof typeof farEn, string> = {
   "far.files": "파일 {count}개, {name}에 있습니다",
   "far.kept": "여기의 내용은 {name}에서만 읽습니다",
   "far.answerThere": "{name}에서 답해 주세요",
+  "far.allowThere": "{name}에서 허락해 주세요",
   "far.answered": "답했습니다",
   "far.failed": "하지 못했습니다: {reason}",
   "far.offTitle": "{name}{ga} 꺼져 있습니다",

@@ -13,10 +13,41 @@ abstract interface class LinkPort {
   /// garam's, is another account's or has run out.
   Future<LinkAsk> read(String code);
 
+  /// Where this phone and the account stand, before a new list.
+  Future<StartAsk> startAsk();
+
   /// Begins a new list with this phone as its only device, in the place
-  /// of the account's list. It throws [SignInTooOld] where the person has
-  /// to sign in again first.
+  /// of the account's list, or goes on with one that garam was not heard
+  /// to take. Until garam has it, nothing this phone has is replaced. It
+  /// throws [SignInTooOld] where the person has to sign in again first,
+  /// [ListUnknown] and [ListMoved].
   Future<void> startAnew();
+}
+
+typedef StartAsk = ({
+  /// Whether the account has a list, so that one more sign-in is taken.
+  bool hasList,
+
+  /// Whether another account's connection is left on this phone.
+  bool erasesOther,
+
+  /// Whether this phone is in the account's list already.
+  bool listed,
+
+  /// Whether a new list was begun and garam was not heard to take it.
+  bool unknown,
+});
+
+/// garam was not heard to take the new list, nor to refuse it.
+class ListUnknown implements Exception {
+  @override
+  String toString() => 'ListUnknown';
+}
+
+/// Another device began a new list meanwhile.
+class ListMoved implements Exception {
+  @override
+  String toString() => 'ListMoved';
 }
 
 /// Only a sign-in of the last minutes replaces a list.

@@ -205,12 +205,16 @@ until Cowork is read there.
   phone's clock that counts its sleep (`lib/devices/phone_joining.dart`).
   No screen reaches it yet.
 - **A person with none of their devices left starts a new list** from the
-  screen that asks for a PC's code. The old keys, peers and list on this
-  phone go, new keys are made, and the list is begun in place of the one
-  garam holds. garam takes it only just after a sign-in, so an older one
-  is asked to sign in once more and the list is begun again. An answer
-  that is lost is settled by reading which list garam holds. A failure
-  deletes the new keys.
+  screen that asks for a PC's code (`lib/devices/new_list.dart`). Nothing
+  this phone has is replaced until garam holds the new list: its keys are
+  made beside the ones in use, and its first entry is kept until it is
+  known whether garam took it. A refusal or a turn back destroys the new
+  keys alone. An answer that is lost is settled by reading which list
+  garam holds, before the list is next followed, and the entry is sent
+  again only where the person asks. Where an account has a list, the
+  person signs in once more first. A phone already in the list is led to
+  adding a PC instead, and a list on garam that is not this phone's opens
+  no screen by itself.
 - **Remote use is in a build only by its switch**
   (`lib/devices/remote_build.dart`, `--dart-define=GARAM_REMOTE=true`),
   which no release has: the built release is searched for what only

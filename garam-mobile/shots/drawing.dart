@@ -1458,20 +1458,22 @@ const startOverAndroid = <Drawn>[
   ('start', 256, 814, 224, 54),
 ];
 
+// What is centred stands 36 higher than drawn: the drawing has neither
+// the line for a first PC nor the words for a lost device under it.
 const startDoneIos = <Drawn>[
-  ('screen', 132, 233.7, 236, 154),
-  ('code', 207, 280.1, 86, 86),
-  ('title', null, 441.7, null, 31.1),
-  ('line', null, 478.8, null, 46.5),
+  ('screen', 132, 197.5, 236, 154),
+  ('code', 207, 244, 86, 86),
+  ('title', null, 405.5, null, 31.1),
+  ('line', null, 442.5, null, 46.5),
   ('scan', 24, 742, 452, 54),
   ('later', 24, 808, 452, 44),
 ];
 
 const startDoneAndroid = <Drawn>[
-  ('screen', 132, 235.2, 236, 154),
-  ('code', 207, 281.6, 86, 86),
-  ('title', null, 443.2, null, 31.1),
-  ('line', null, 480.3, null, 46.5),
+  ('screen', 132, 199, 236, 154),
+  ('code', 207, 245.5, 86, 86),
+  ('title', null, 407, null, 31.1),
+  ('line', null, 444, null, 46.5),
   ('scan', 24, 752, 452, 54),
   ('later', 24, 818, 452, 44),
 ];

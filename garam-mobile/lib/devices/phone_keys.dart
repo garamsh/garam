@@ -38,9 +38,19 @@ final class KeyRefused implements Exception {
 
 /// The keys of [account] on this phone. Another account's are not read.
 class PhoneKeys {
-  const PhoneKeys(this.account, {this.newKey = newAgreementKey});
+  const PhoneKeys(
+    this.account, {
+    this.newKey = newAgreementKey,
+    this.next = false,
+  });
 
   final String account;
+
+  /// The keys made for a new list, which are kept beside those in use
+  /// until garam has it. Nobody owns them until [adopt].
+  final bool next;
+
+  Map<String, Object?> get _slot => next ? {'next': true} : const {};
 
   /// Makes a receiving key that is handed over to be stored.
   final NewAgreementKey Function() newKey;
@@ -62,6 +72,17 @@ class PhoneKeys {
   /// new keys, and an iPhone's keychain keeps those of an app that was
   /// removed.
   Future<void> begin() => _inTurn(() async {
+    if (next) {
+      await _call<void>('discardNext');
+      try {
+        await _call<void>('beginNext');
+        await _make(1);
+      } on Object {
+        await _call<void>('discardNext');
+        rethrow;
+      }
+      return;
+    }
     await _call<void>('destroy');
     try {
       await _call<void>('begin');
@@ -75,17 +96,18 @@ class PhoneKeys {
   });
 
   Future<SigningKey> identity() async =>
-      _HeldSigningKey(await _public('identity'), 'identity', '');
+      _HeldSigningKey(await _public('identity'), 'identity', '', _slot);
 
   /// The key that signs list entries and send approvals. The system
   /// asks for the person at each signature and shows [reason].
   Future<SigningKey> approval(String reason) async =>
-      _HeldSigningKey(await _public('approval'), 'approval', reason);
+      _HeldSigningKey(await _public('approval'), 'approval', reason, _slot);
 
   Future<AgreementKey> receiving(int number) async {
     await _mine();
     final found = await _call<Map<Object?, Object?>>('receiving', {
       'number': number,
+      ..._slot,
     });
     if (found == null) {
       throw const KeyRefused(KeyRefusal.gone);
@@ -114,6 +136,16 @@ class PhoneKeys {
 
   Future<void> destroy() => _inTurn(() => _call<void>('destroy'));
 
+  /// Puts the keys of the new list in the place of those in use, where
+  /// [identity] is theirs, and destroys those. Asked again, it changes
+  /// nothing more.
+  Future<void> adopt(Uint8List identity) => _inTurn(
+    () => _call<void>('adopt', {'account': account, 'identity': identity}),
+  );
+
+  /// Destroys the keys of the new list and no others.
+  Future<void> discard() => _inTurn(() => _call<void>('discardNext'));
+
   /// The directory of the app for what no backup takes, beside the keys.
   static Future<Directory> stateDirectory() async =>
       Directory((await _call<String>('stateDirectory'))!);
@@ -121,11 +153,12 @@ class PhoneKeys {
   /// The system makes the key and keeps it where it can agree with it,
   /// and otherwise it is made here and handed over to be stored.
   Future<void> _make(int number) async {
-    if ((await _call<bool>('makeReceiving', {'number': number}))!) return;
+    final at = {'number': number, ..._slot};
+    if ((await _call<bool>('makeReceiving', at))!) return;
     final made = newKey();
     try {
       await _call<void>('keepReceiving', {
-        'number': number,
+        ...at,
         'public': made.publicKey,
         'private': made.privateKey,
       });
@@ -135,6 +168,7 @@ class PhoneKeys {
   }
 
   Future<void> _mine() async {
+    if (next) return;
     if (await _call<String>('owner') != account) {
       throw const KeyRefused(KeyRefusal.gone);
     }
@@ -142,7 +176,7 @@ class PhoneKeys {
 
   Future<Uint8List> _public(String key) async {
     await _mine();
-    final point = await _call<Uint8List>('publicKey', {'key': key});
+    final point = await _call<Uint8List>('publicKey', {'key': key, ..._slot});
     if (point == null) {
       throw const KeyRefused(KeyRefusal.gone);
     }
@@ -173,17 +207,18 @@ Future<T?> _call<T>(String method, [Map<String, Object?>? arguments]) async {
 }
 
 final class _HeldSigningKey implements SigningKey {
-  _HeldSigningKey(this.publicKey, this._key, this._reason);
+  _HeldSigningKey(this.publicKey, this._key, this._reason, this._slot);
 
   @override
   final Uint8List publicKey;
 
   final String _key, _reason;
+  final Map<String, Object?> _slot;
 
   @override
   Future<Uint8List> sign(Uint8List message) async => (await _call<Uint8List>(
     'sign',
-    {'key': _key, 'message': message, 'reason': _reason},
+    {'key': _key, 'message': message, 'reason': _reason, ..._slot},
   ))!;
 }
 

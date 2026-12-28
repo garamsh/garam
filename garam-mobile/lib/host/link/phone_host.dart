@@ -211,7 +211,7 @@ class PhoneHost implements HostPort {
       return true;
     }
     if (!_serves(followed)) {
-      _views.none();
+      _views.none(otherList: followed.standing == Standing.otherList);
       return false;
     }
     final account = followed.list.account;

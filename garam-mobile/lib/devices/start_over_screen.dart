@@ -7,10 +7,13 @@ import '../design/theme.dart';
 import '../design/wide_button.dart';
 import '../l10n/app_localizations.dart';
 import 'link_port.dart';
+import 'phone_keys.dart';
+
+/// What the last press to begin the list came to.
+enum _Came { nothing, failed, noLock, unknown, moved }
 
 /// The question before a new list of devices takes the place of the old
-/// one (ADR-0447 §13 of garam-server). It pops true once the new list is
-/// begun.
+/// one (ADR-0447 §1 item 13). It pops true once the new list is begun.
 class StartOverScreen extends StatefulWidget {
   const StartOverScreen({
     super.key,
@@ -30,45 +33,94 @@ class StartOverScreen extends StatefulWidget {
 
 class _StartOverScreenState extends State<StartOverScreen> {
   var _busy = false;
-  var _failed = false;
+  var _came = _Came.nothing;
+  StartAsk? _ask;
 
-  /// Begins the list, signing in again once where garam asks for a newer
-  /// sign-in.
+  @override
+  void initState() {
+    super.initState();
+    _look();
+  }
+
+  /// A look that fails leaves the question to be asked at the press.
+  Future<void> _look() async {
+    try {
+      final ask = await widget.link.startAsk();
+      if (!mounted) return;
+      setState(() {
+        _ask = ask;
+        if (ask.unknown) _came = _Came.unknown;
+      });
+    } on Exception catch (error) {
+      debugPrint('not looked: ${error.runtimeType}');
+    }
+  }
+
+  /// Begins the list. Where one takes the place of another, the person
+  /// signs in once more before anything else, so the system asks for
+  /// them once. False where they turn back.
   Future<bool> _fresh() async {
+    final ask = _ask ??= await widget.link.startAsk();
+    final first = ask.hasList && !ask.unknown;
+    if (first && !await _signIn()) return false;
     try {
       await widget.link.startAnew();
     } on SignInTooOld {
-      if (!mounted || !await widget.signInAgain(context)) return false;
+      if (first || !await _signIn()) {
+        if (first) rethrow;
+        return false;
+      }
       await widget.link.startAnew();
     }
     return true;
   }
 
+  Future<bool> _signIn() async => mounted && await widget.signInAgain(context);
+
   Future<void> _start() async {
     if (_busy) return;
+    final before = _came;
     setState(() {
       _busy = true;
-      _failed = false;
+      _came = _Came.nothing;
     });
+    var came = _Came.nothing;
     try {
-      final begun = await _fresh();
-      if (!mounted) return;
-      if (begun) {
-        Navigator.of(context).pop(true);
+      if (await _fresh()) {
+        if (mounted) Navigator.of(context).pop(true);
         return;
       }
+      came = before;
+    } on KeyRefused catch (refused, stack) {
+      came = switch (refused.why) {
+        KeyRefusal.cancelled => before,
+        KeyRefusal.noLock => _Came.noLock,
+        _ => _report(refused, stack),
+      };
+    } on ListUnknown {
+      came = _Came.unknown;
+    } on ListMoved {
+      came = _Came.moved;
     } on Exception catch (error, stack) {
-      FlutterError.reportError(
-        FlutterErrorDetails(exception: error, stack: stack, library: 'garam'),
-      );
-      if (!mounted) return;
-      _failed = true;
+      came = _report(error, stack);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _came = came;
+        });
+      }
     }
-    setState(() => _busy = false);
   }
 
-  /// The new list cannot be taken back, so no way out is open while it is
-  /// being begun.
+  _Came _report(Exception error, StackTrace stack) {
+    FlutterError.reportError(
+      FlutterErrorDetails(exception: error, stack: stack, library: 'garam'),
+    );
+    return _Came.failed;
+  }
+
+  /// No way out is open while the list is being begun.
   @override
   Widget build(BuildContext context) =>
       PopScope(canPop: !_busy, child: _page(context));
@@ -76,31 +128,47 @@ class _StartOverScreenState extends State<StartOverScreen> {
   Widget _page(BuildContext context) {
     final words = Words.of(context);
     final palette = paletteOf(context);
+    final said = switch (_came) {
+      _Came.nothing => null,
+      _Came.failed => words.startOverFailed,
+      _Came.noLock => words.startOverNoLock,
+      _Came.unknown => words.startOverUnknown,
+      _Came.moved => words.startOverMoved,
+    };
     return FormPage(
       title: words.startOverTitle,
-      // Both as tall as the one whose words wrap further.
-      foot: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: SheetMeasures.buttonGap,
-          children: [
-            Expanded(
-              child: WideButton(
-                label: words.cancel,
-                onPressed: () => Navigator.of(context).maybePop(),
+      foot: _came == _Came.moved
+          // The other device allows this phone by the screen before.
+          ? WideButton(
+              label: words.startOverAllow,
+              primary: true,
+              onPressed: () => Navigator.of(context).pop(false),
+            )
+          // Both as tall as the one whose words wrap further.
+          : IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: SheetMeasures.buttonGap,
+                children: [
+                  Expanded(
+                    child: WideButton(
+                      label: words.cancel,
+                      onPressed: () => Navigator.of(context).maybePop(),
+                    ),
+                  ),
+                  Expanded(
+                    child: WideButton(
+                      label: _came == _Came.unknown
+                          ? words.startOverCheck
+                          : words.startOverDo,
+                      primary: true,
+                      busy: _busy,
+                      onPressed: _start,
+                    ),
+                  ),
+                ],
               ),
             ),
-            Expanded(
-              child: WideButton(
-                label: words.startOverDo,
-                primary: true,
-                busy: _busy,
-                onPressed: _start,
-              ),
-            ),
-          ],
-        ),
-      ),
       children: [
         Padding(
           padding: const EdgeInsets.only(top: StartOverMeasures.textTop),
@@ -138,8 +206,16 @@ class _StartOverScreenState extends State<StartOverScreen> {
               ],
             ),
           ),
-        if (_failed)
-          FormRefusal(words.startOverFailed, top: FormMeasures.refusalTop),
+        Padding(
+          padding: const EdgeInsets.only(top: StartOverMeasures.textTop),
+          child: Text(
+            words.startOverFinal,
+            style: CodeMeasures.sent.style(palette.mutedForeground),
+          ),
+        ),
+        if (_ask?.erasesOther ?? false)
+          FormRefusal(words.linkErasesOther, top: FormMeasures.refusalTop),
+        if (said != null) FormRefusal(said, top: FormMeasures.refusalTop),
       ],
     );
   }

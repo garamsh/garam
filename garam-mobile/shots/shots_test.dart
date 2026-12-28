@@ -28,6 +28,7 @@ import 'package:garam_mobile/devices/device_list.dart';
 import 'package:garam_mobile/devices/devices_port.dart';
 import 'package:garam_mobile/devices/link_confirm_screen.dart';
 import 'package:garam_mobile/devices/link_port.dart';
+import 'package:garam_mobile/devices/phone_keys.dart';
 import 'package:garam_mobile/devices/link_page.dart';
 import 'package:garam_mobile/devices/pc_drawing.dart';
 import 'package:garam_mobile/auth/password_screen.dart';
@@ -1224,11 +1225,9 @@ Future<void> _showLink(
   double textScale = 1,
   bool onPhone = false,
   DevicesPort? devices,
+  FakeLink? link,
 }) async {
-  final link = FakeLink(
-    pcName: onPhone ? '샘의 Galaxy' : '샘의 PC',
-    onPhone: onPhone,
-  );
+  link ??= FakeLink(pcName: onPhone ? '샘의 Galaxy' : '샘의 PC', onPhone: onPhone);
   await _show(
     tester,
     phone,
@@ -1272,9 +1271,40 @@ Future<void> _showStartOver(
     theme: theme,
     textScale: textScale,
     devices: FakeDevices(now: demoNow),
+    // With no list yet, nothing is signed in for before it is begun.
+    link: FakeLink()..hasList = !done,
   );
   await _press(tester, find.text('쓰던 기기가 하나도 없어요'));
   if (done) await _press(tester, find.text('새로 시작'));
+}
+
+/// The question once the list was asked for: still under way with
+/// [error] null, else as that answer leaves it.
+Future<void> _showStartOverCame(
+  WidgetTester tester,
+  Phone phone, {
+  Exception? error,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  final link = FakeLink()
+    ..hasList = false
+    ..startFails = error
+    ..waits = error == null ? Completer<void>() : null;
+  await _showLink(
+    tester,
+    phone,
+    0,
+    theme: theme,
+    textScale: textScale,
+    link: link,
+  );
+  await _press(tester, find.text('쓰던 기기가 하나도 없어요'));
+  await tester.ensureVisible(find.text('새로 시작'));
+  await tester.tap(find.text('새로 시작'));
+  for (var frame = 0; frame < 5; frame++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
 }
 
 Map<String, Finder> _startOverParts() => {
@@ -1293,7 +1323,10 @@ Map<String, Finder> _startDoneParts() => {
   'title': find.text('새 목록을 만들었습니다'),
   'line': find.textContaining('새 목록에 연결'),
   'scan': _wideButton('QR 찍기'),
-  'later': find.byType(LinkWords),
+  'later': find.ancestor(
+    of: find.text('나중에'),
+    matching: find.byType(LinkWords),
+  ),
 };
 
 Finder _wideButton(String said) =>
@@ -1988,6 +2021,30 @@ void main() {
             );
             expect(tester.takeException(), isNull);
             final state = done ? 'done' : 'ask';
+            await _save(
+              tester,
+              '${phone.name}-start-over-$state-${theme.name}$size',
+            );
+          }
+          for (final (state, error) in <(String, Exception?)>[
+            ('busy', null),
+            ('unknown', ListUnknown()),
+            ('failed', const FormatException('not begun')),
+            ('moved', ListMoved()),
+            ('no-lock', const KeyRefused(KeyRefusal.noLock)),
+          ]) {
+            await _showStartOverCame(
+              tester,
+              phone,
+              error: error,
+              theme: theme,
+              textScale: scale,
+            );
+            // Only what failed unforeseen is reported.
+            expect(
+              tester.takeException(),
+              state == 'failed' ? isFormatException : isNull,
+            );
             await _save(
               tester,
               '${phone.name}-start-over-$state-${theme.name}$size',

@@ -15,6 +15,11 @@ final class NoHomeHost extends Home {
   const NoHomeHost();
 }
 
+/// The account's list of devices is not the one this phone is in.
+final class OtherListHome extends Home {
+  const OtherListHome();
+}
+
 final class HostHome extends Home {
   const HostHome({
     this.pcs = const [],

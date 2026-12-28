@@ -1074,6 +1074,14 @@ class Account extends ChangeNotifier implements WaysPort {
   }
 
   @override
+  Future<void> openProfile() async {
+    await launchUrl(
+      endpoint.replace(pathSegments: ['console', 'settings', 'profile']),
+      mode: LaunchMode.externalApplication,
+    );
+  }
+
+  @override
   Future<void> openOrganization(String slug, OrganizationPage page) async {
     await launchUrl(
       endpoint.replace(pathSegments: ['console', 'orgs', slug, page.name]),

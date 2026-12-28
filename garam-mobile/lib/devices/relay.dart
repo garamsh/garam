@@ -3,9 +3,12 @@
 /// carries what the devices signed: nothing here is taken on its word.
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:garam_remote/garam_remote.dart';
+
+import 'phone_keys.dart';
 
 /// One request of the API as the person signed in.
 typedef ApiCall = Future<(int, Map<String, Object?>)> Function(
@@ -22,6 +25,16 @@ typedef RelayState = ({
   Hash? listHash,
   int sequence,
 });
+
+/// Whether [error] may be gone by the next try.
+bool relayMayPass(Exception error) =>
+    error is IOException ||
+    error is TimeoutException ||
+    // The screen may go off while the PC is waited for.
+    error is KeyRefused && error.why == KeyRefusal.locked ||
+    error is RelayRefused &&
+        (error.status >= HttpStatus.internalServerError ||
+            error.status == HttpStatus.tooManyRequests);
 
 /// garam answered other than the request asks for.
 class RelayRefused implements Exception {

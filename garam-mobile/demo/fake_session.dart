@@ -153,6 +153,11 @@ class FakeSession with ChangeNotifier implements WaysPort {
     return SignInMethods(nickname: account.nickname, ways: methods);
   }
 
+  var profileOpened = 0;
+
+  @override
+  Future<void> openProfile() async => profileOpened++;
+
   @override
   Future<void> removeSignInMethod(String kind) async {
     asked.add('$demoMarker take off $kind');

@@ -1,13 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/devices/joining.dart';
 import 'package:garam_mobile/devices/kept_list.dart';
 import 'package:garam_mobile/devices/link_port.dart';
 import 'package:garam_mobile/devices/phone_keys.dart';
+import 'package:garam_mobile/devices/new_list.dart';
 import 'package:garam_mobile/devices/relay.dart';
 import 'package:garam_remote/garam_remote.dart';
 
@@ -178,6 +179,17 @@ class _Garam {
   (int, String?) beginning = (201, null);
   bool lost = false;
 
+  /// Set, the new list never arrives.
+  bool unheard = false;
+
+  /// Set, the new list is taken and answered with [beginning] all the
+  /// same, as where the same entry came first.
+  bool taken = false;
+
+  /// Set, nothing is answered of where the list stands once one was sent.
+  bool blind = false;
+  var sent = false;
+
   /// Waited on before the entries are answered.
   Future<void>? gate;
   final parts = <String, Map<String, Object?>>{};
@@ -209,6 +221,8 @@ class _Garam {
     switch ((method, uri.path)) {
       case ('GET', '/v1/me/remote'):
         asking?.call();
+        if (blind && sent) throw const SocketException('dropped');
+        final next = begun == null ? null : DeviceList.read(account, [begun!]);
         return (
           200,
           <String, Object?>{
@@ -217,20 +231,22 @@ class _Garam {
             'list': noList
                 ? null
                 : {
-                    'id': (listId ?? pc.list.id).text,
-                    'hash': begun == null
-                        ? pc.list.newest.text
-                        : DeviceList.read(account, [begun!]).newest.text,
+                    'id': (listId ?? next?.id ?? pc.list.id).text,
+                    'hash': (next?.newest ?? pc.list.newest).text,
                     'sequence': pc.list.sequence,
                   },
           },
         );
       case ('POST', '/v1/me/remote/lists'):
-        final sent = body! as Map<String, Object?>;
+        final given = body! as Map<String, Object?>;
+        sent = true;
+        if (unheard) throw const SocketException('dropped');
         final (answer, reason) = beginning;
+        if (answer == 201 || taken) {
+          begun = Signed.of(given['entry']);
+          replaced = given['replaces'];
+        }
         if (answer != 201) return (answer, <String, Object?>{'reason': reason});
-        begun = Signed.of(sent['entry']);
-        replaced = sent['replaces'];
         if (lost) throw const SocketException('dropped');
         return (201, <String, Object?>{});
       case ('GET', '/v1/me/remote/approvals'):
@@ -319,6 +335,47 @@ class _Keys implements JoiningKeys {
     destroyed.add(account);
     identityKey = null;
   }
+
+  /// The keys made for a new list, beside those in use.
+  SoftwareKey? nextIdentity, nextSigning;
+
+  /// Set, the system's prompt is closed.
+  KeyRefused? refused;
+
+  @override
+  Future<NewKeys> makeNext(String account) async {
+    nextSigning = SoftwareKey();
+    nextIdentity = SoftwareKey();
+    return (
+      identity: nextIdentity!,
+      approval: nextSigning!.publicKey,
+      receiving: newAgreementKey().publicKey,
+    );
+  }
+
+  @override
+  Future<SigningKey> nextSigner(String account, String reason) async {
+    asked.add(reason);
+    if (refused case final why?) throw why;
+    return nextSigning!;
+  }
+
+  @override
+  Future<void> adoptNext(String account, Uint8List identity) async {
+    if (nextIdentity case final next?
+        when listEquals(next.publicKey, identity)) {
+      identityKey = next;
+      signing = nextSigning;
+      nextIdentity = nextSigning = null;
+      return;
+    }
+    if (!listEquals(identityKey?.publicKey, identity)) {
+      throw StateError('not the keys of this list');
+    }
+  }
+
+  @override
+  Future<void> discardNext() async => nextIdentity = nextSigning = null;
 }
 
 class _Store implements ListStore {
@@ -327,11 +384,29 @@ class _Store implements ListStore {
   @override
   Future<KeptList?> read() async => kept;
 
-  @override
-  Future<void> write(KeptList list) async => kept = list;
+  /// Set, the next list is not written.
+  bool failing = false;
 
   @override
-  Future<void> clear() async => kept = named = null;
+  Future<void> write(KeptList list) async {
+    if (failing) {
+      failing = false;
+      throw StateError('no storage');
+    }
+    kept = list;
+  }
+
+  Pending? beginning;
+  @override
+  Future<Pending?> pending() async => beginning;
+  @override
+  Future<void> keepPending(Pending? pending) async => beginning = pending;
+
+  @override
+  Future<void> clear() async {
+    beginning = null;
+    kept = named = null;
+  }
 
   String? named;
   @override
@@ -927,16 +1002,78 @@ void main() {
       expect(store.kept, isNotNull);
     });
 
-    test('that needs a newer sign-in keeps nothing', () async {
-      garam.beginning = (403, 'sign_in_again');
+    /// A phone in the account's list, with its keys.
+    SoftwareKey listed() {
+      store.kept = _keptOf(pc);
+      return keys.identityKey = SoftwareKey();
+    }
 
-      await expectLater(
-        joining().startAnew('why'),
-        throwsA(isA<SignInTooOld>()),
-      );
+    void untouched(KeptList kept, SoftwareKey identity) {
+      expect(store.kept, same(kept));
+      expect(keys.identityKey, same(identity));
+      expect(keys.destroyed, isEmpty);
+      expect(forgotten, isEmpty);
+    }
 
-      expect(store.kept, isNull);
-      expect(keys.identityKey, isNull);
+    Future<void> nothingBegun() async {
+      expect(await store.pending(), isNull);
+      expect(keys.nextIdentity, isNull);
+    }
+
+    for (final (answer, reason, thrown) in [
+      (403, 'sign_in_again', isA<SignInTooOld>()),
+      (400, 'remote.entry_refused', isA<RelayRefused>()),
+    ]) {
+      test('refused with $reason leaves what was there', () async {
+        forgotten.clear();
+        final identity = listed();
+        final kept = store.kept!;
+        garam.beginning = (answer, reason);
+
+        await expectLater(joining().startAnew('why'), throwsA(thrown));
+
+        untouched(kept, identity);
+        await nothingBegun();
+      });
+    }
+
+    test('turned back from leaves what was there', () async {
+      forgotten.clear();
+      final identity = listed();
+      final kept = store.kept!;
+      keys.refused = const KeyRefused(KeyRefusal.cancelled);
+
+      await expectLater(joining().startAnew('why'), throwsA(isA<KeyRefused>()));
+
+      untouched(kept, identity);
+      await nothingBegun();
+    });
+
+    test('that another device came before says so', () async {
+      forgotten.clear();
+      final identity = listed();
+      final kept = store.kept!;
+      garam.beginning = (409, 'remote.list_moved');
+      garam.asking = () {
+        if (garam.sent) garam.listId = Hash.random();
+      };
+
+      await expectLater(joining().startAnew('why'), throwsA(isA<ListMoved>()));
+
+      untouched(kept, identity);
+      await nothingBegun();
+    });
+
+    test('refused as moved by its own earlier try is taken', () async {
+      listed();
+      garam
+        ..beginning = (409, 'remote.list_moved')
+        ..taken = true;
+
+      await joining().startAnew('why');
+
+      expect(store.kept!.entries.single.document, garam.begun!.document);
+      await nothingBegun();
     });
 
     test('whose answer is lost is kept where garam took it', () async {
@@ -947,16 +1084,137 @@ void main() {
       expect(store.kept!.entries.single.document, garam.begun!.document);
     });
 
-    test('that garam never took is not kept', () async {
-      garam.fails = {'POST /v1/me/remote/lists': 1};
+    test('not heard of is kept beside what was there', () async {
+      forgotten.clear();
+      final identity = listed();
+      final kept = store.kept!;
+      garam
+        ..lost = true
+        ..blind = true;
 
       await expectLater(
         joining().startAnew('why'),
-        throwsA(isA<RelayRefused>()),
+        throwsA(isA<ListUnknown>()),
       );
 
-      expect(store.kept, isNull);
-      expect(keys.identityKey, isNull);
+      untouched(kept, identity);
+      expect(await store.pending(), isNotNull);
+      final next = keys.nextIdentity!;
+
+      garam.blind = false;
+      await joining().startAnew('why');
+
+      expect(keys.identityKey, same(next));
+      expect(store.kept!.entries.single.document, garam.begun!.document);
+      expect(keys.asked, ['why']);
+      await nothingBegun();
+    });
+
+    test('that never arrived is sent again when asked', () async {
+      listed();
+      garam.unheard = true;
+      await expectLater(
+        joining().startAnew('why'),
+        throwsA(isA<ListUnknown>()),
+      );
+      final entry = (await store.pending())!.entry;
+
+      garam.unheard = false;
+      await joining().startAnew('why');
+
+      expect(garam.begun!.document, entry.document);
+      expect(keys.asked, ['why']);
+      await nothingBegun();
+    });
+
+    test('is sent again only where the person asks', () async {
+      listed();
+      garam.unheard = true;
+      await expectLater(
+        joining().startAnew('why'),
+        throwsA(isA<ListUnknown>()),
+      );
+      garam.sent = false;
+
+      final came = await NewList(
+        relay: Relay(garam.call),
+        store: store,
+        adoptKeys: keys.adoptNext,
+        discardKeys: keys.discardNext,
+        forgetPeers: () async {},
+      ).settle();
+
+      expect(came, Begun.unknown);
+      expect(garam.sent, isFalse);
+    });
+
+    test('is kept where sending it again takes a newer sign-in', () async {
+      listed();
+      garam.unheard = true;
+      await expectLater(
+        joining().startAnew('why'),
+        throwsA(isA<ListUnknown>()),
+      );
+      final next = keys.nextIdentity;
+
+      garam
+        ..unheard = false
+        ..beginning = (403, 'sign_in_again');
+      await expectLater(
+        joining().startAnew('why'),
+        throwsA(isA<SignInTooOld>()),
+      );
+
+      expect(await store.pending(), isNotNull);
+      expect(keys.nextIdentity, same(next));
+    });
+
+    test(
+      'that garam holds and this phone did not write is taken later',
+      () async {
+        listed();
+        store.failing = true;
+
+        await expectLater(joining().startAnew('why'), throwsStateError);
+        expect(await store.pending(), isNotNull);
+        await joining().startAnew('why');
+
+        expect(store.kept!.entries.single.document, garam.begun!.document);
+        expect(keys.identityKey!.publicKey, isNotNull);
+        await nothingBegun();
+      },
+    );
+
+    test('is not begun by a phone already in the list', () async {
+      store.kept = (
+        account: _account,
+        own: DeviceList.read(_account, pc.list.entries).devices.first.id,
+        entries: pc.list.entries,
+        leavings: const [],
+        forked: false,
+      );
+
+      expect((await joining().startAsk()).listed, isTrue);
+      await expectLater(
+        joining().startAnew('why'),
+        throwsA(isA<JoinRefused>()),
+      );
+
+      expect(garam.begun, isNull);
+    });
+
+    test('says what it takes before it is asked for', () async {
+      store.kept = (
+        account: 'grn:example/iam/user/1',
+        own: Hash.random(),
+        entries: pc.list.entries,
+        leavings: const [],
+        forked: false,
+      );
+
+      final ask = await joining().startAsk();
+
+      expect((ask.hasList, ask.erasesOther, ask.unknown), (true, true, false));
     });
   });
 }

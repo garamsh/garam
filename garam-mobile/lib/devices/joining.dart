@@ -3,14 +3,13 @@
 library;
 
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:garam_remote/garam_remote.dart';
 
 import 'kept_list.dart';
 import 'link_port.dart';
-import 'phone_keys.dart';
+import 'new_list.dart';
 import 'relay.dart';
 
 /// The public halves of the keys a phone made to join with, and the key
@@ -33,6 +32,19 @@ abstract interface class JoiningKeys {
   /// The public identity key kept for [account], or null where none is.
   Future<Uint8List?> identity(String account);
   Future<void> destroy(String account);
+
+  /// Makes keys for a new list beside those in use, which stay.
+  Future<NewKeys> makeNext(String account);
+
+  /// The key among those that signs the new list.
+  Future<SigningKey> nextSigner(String account, String reason);
+
+  /// Puts them in the place of those in use, where [identity] is theirs.
+  /// Doing so twice changes nothing more.
+  Future<void> adoptNext(String account, Uint8List identity);
+
+  /// Destroys them and no others.
+  Future<void> discardNext();
 }
 
 /// How much longer than the approval this phone waits for the entry that
@@ -53,16 +65,6 @@ class JoinRefused implements Exception {
 /// The longest a join waits before it asks again, however long it has had
 /// no answer.
 const longestPause = Duration(seconds: 30);
-
-/// Whether [error] may be gone by the next try.
-bool mayPass(Exception error) =>
-    error is IOException ||
-    error is TimeoutException ||
-    // The screen may go off while the PC is waited for.
-    error is KeyRefused && error.why == KeyRefusal.locked ||
-    error is RelayRefused &&
-        (error.status >= HttpStatus.internalServerError ||
-            error.status == HttpStatus.tooManyRequests);
 
 class Joining {
   Joining({
@@ -131,58 +133,78 @@ class Joining {
     throw const JoinRefused('no approval');
   }
 
+  /// What the question before a new list is begun has to say.
+  Future<StartAsk> startAsk() async {
+    final state = await relay.state();
+    if (state == null) throw const JoinRefused('off');
+    final kept = await store.read();
+    final pending = await store.pending();
+    var listed = false;
+    if (kept != null && kept.account == state.account) {
+      final held = DeviceList.read(kept.account, kept.entries, kept.leavings);
+      listed = held.id == state.listId && held.device(kept.own) != null;
+    }
+    return (
+      hasList: state.listId != null,
+      erasesOther: kept != null && kept.account != state.account,
+      listed: listed,
+      unknown: pending != null && pending.account == state.account,
+    );
+  }
+
   /// Begins a new list whose first device is this phone, in the place of
-  /// the account's list (ADR-0447 §13 of garam-server). [reason] is shown
-  /// where the system asks for the person. Where it does not get through,
-  /// the keys made for it are destroyed.
-  Future<void> startAnew(String reason) async {
+  /// the account's list. [reason] is shown where the system asks for the
+  /// person. One that garam was not heard to take is settled first.
+  Future<void> startAnew(String reason) => inListTurn(() async {
+    final pending = _newList;
     final state = await relay.state();
     if (state == null) throw const JoinRefused('off');
     final account = state.account;
+    if ((await store.pending())?.account == account) {
+      _done(await pending.settle(again: true));
+      return;
+    }
+    // New keys would replace a list this phone is in.
+    if (state.listId case final id?) await _refuseListed(account, id);
     final at = await now();
-    await inListTurn(() async {
-      await keys.destroy(account);
-      await forgetPeers();
-      await store.clear();
-      try {
-        final made = await keys.make(account);
-        final device = await _device(account, made, at);
-        final list = await DeviceList.begin(
-          account,
-          at.wall,
-          device,
-          await keys.signer(account, reason),
-        );
-        await _begin(list, replaces: state.listHash);
-        await store.write((
-          account: account,
-          own: device.id,
-          entries: list.entries,
-          leavings: const [],
-          forked: false,
-        ));
-      } on Object {
-        try {
-          await keys.destroy(account);
-        } on Exception catch (error) {
-          debugPrint('keys not destroyed: ${error.runtimeType}');
-        }
-        rethrow;
-      }
-    });
-  }
-
-  /// Gives garam [list]. Where the answer is lost, what garam holds says
-  /// whether it was taken.
-  Future<void> _begin(DeviceList list, {Hash? replaces}) async {
+    final NewKeys made = await keys.makeNext(account);
+    final Pending entry;
     try {
-      await relay.begin(list.entries.single, replaces: replaces);
-    } on Exception catch (error) {
-      if (error is RelayRefused && error.reason == 'sign_in_again') {
-        throw SignInTooOld();
-      }
-      if (!mayPass(error)) rethrow;
-      if ((await relay.state())?.listHash != list.newest) rethrow;
+      final list = await DeviceList.begin(
+        account,
+        at.wall,
+        await _device(account, made, at),
+        await keys.nextSigner(account, reason),
+      );
+      entry = (
+        account: account,
+        entry: list.entries.single,
+        replaces: state.listHash,
+      );
+      await store.keepPending(entry);
+    } on Object {
+      await pending.discardKeys();
+      rethrow;
+    }
+    _done(await pending.give(entry));
+  });
+
+  NewList get _newList => NewList(
+    relay: relay,
+    store: store,
+    adoptKeys: keys.adoptNext,
+    discardKeys: keys.discardNext,
+    forgetPeers: forgetPeers,
+  );
+
+  static void _done(Begun begun) {
+    switch (begun) {
+      case Begun.taken:
+        return;
+      case Begun.moved:
+        throw ListMoved();
+      case Begun.unknown || Begun.none:
+        throw ListUnknown();
     }
   }
 
@@ -204,9 +226,11 @@ class Joining {
   /// are made.
   Future<NewKeys> _anew(String account, Hash list) => inListTurn(() async {
     await _refuseListed(account, list);
-    await keys.destroy(account);
-    await forgetPeers();
+    // The list first: keys left over are destroyed by the next ones made,
+    // and a list left without keys would be read as one that serves.
     await store.clear();
+    await forgetPeers();
+    await keys.destroy(account);
     return keys.make(account);
   });
 
@@ -366,7 +390,7 @@ class _Ask implements LinkAsk {
       try {
         return await ask();
       } on Exception catch (error) {
-        if (!mayPass(error)) rethrow;
+        if (!relayMayPass(error)) rethrow;
         debugPrint('not answered: ${error.runtimeType}');
       }
       await _pause(pause);
@@ -398,7 +422,7 @@ class _Ask implements LinkAsk {
         pause = _joining.pause;
         await _pause(pause);
       } on Exception catch (error) {
-        if (!mayPass(error)) rethrow;
+        if (!relayMayPass(error)) rethrow;
         debugPrint('not answered: ${error.runtimeType}');
         await _pause(pause);
         pause = _longer(pause);

@@ -58,4 +58,8 @@ abstract interface class WaysPort implements DeletionPort {
   /// Takes the way of [kind] off, which signs out whoever signed in by it.
   /// A way already gone is no refusal. Throws [MethodRefused].
   Future<void> removeSignInMethod(String kind);
+
+  /// Opens the person's profile on the web, where the devices signed in
+  /// are listed and each can be signed out.
+  Future<void> openProfile();
 }

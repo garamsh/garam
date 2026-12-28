@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/app/garam_app.dart';
 import 'package:garam_mobile/design/back_arrow.dart';
+import 'package:garam_mobile/devices/link_port.dart';
 import 'package:garam_mobile/devices/pc_words.dart';
+import 'package:garam_mobile/devices/phone_keys.dart';
 import 'package:garam_mobile/host/host_port.dart';
 import 'package:garam_mobile/host/unlinked_host.dart';
 
@@ -87,6 +89,26 @@ void main() {
     await open(tester, FakeLink(), host: const _SaysTwice());
     await tester.tap(find.byType(BackArrow));
     await tester.pumpAndSettle();
+    expect(find.text(_title), findsNothing);
+  });
+
+  testWidgets('a phone that is in the list is led to adding a PC', (
+    tester,
+  ) async {
+    final devices = FakeDevices();
+    await open(tester, FakeLink()..listed = true, devices: devices);
+
+    expect(find.text(_title), findsNothing);
+    expect(devices.asked, isNotEmpty);
+  });
+
+  testWidgets('another list on garam opens no screen by itself', (
+    tester,
+  ) async {
+    final link = FakeLink();
+    await open(tester, link, host: _Says(Stream.value(const OtherListHome())));
+
+    expect(find.textContaining('기기 목록이 이 휴대폰의 것과'), findsOneWidget);
     expect(find.text(_title), findsNothing);
   });
 
@@ -234,8 +256,12 @@ void main() {
     expect(link.asked, isEmpty);
   });
 
+  /// A link to an account with no list yet, so nothing is signed in for.
+  FakeLink unlisted({bool allows = true}) =>
+      FakeLink(allows: allows)..hasList = false;
+
   testWidgets('a new list leads to adding a PC', (tester) async {
-    final link = FakeLink();
+    final link = unlisted();
     final devices = FakeDevices();
     await open(tester, link, devices: devices);
 
@@ -249,7 +275,7 @@ void main() {
   });
 
   testWidgets('a PC may be added later', (tester) async {
-    await open(tester, FakeLink(), devices: FakeDevices());
+    await open(tester, unlisted(), devices: FakeDevices());
 
     await press(tester, none);
     await press(tester, '새로 시작');
@@ -259,12 +285,26 @@ void main() {
     expect(find.text(_title), findsNothing);
   });
 
+  testWidgets('a list is replaced only after signing in once more', (
+    tester,
+  ) async {
+    final link = FakeLink();
+    await open(tester, link);
+
+    await press(tester, none);
+    await press(tester, '새로 시작');
+    expect(link.asked, isEmpty);
+    await press(tester, 'Google 계정으로 로그인');
+
+    expect(link.asked, hasLength(1));
+    expect(find.text('새 목록을 만들었습니다'), findsOneWidget);
+  });
+
   testWidgets('an old sign-in signs in again before the list is begun', (
     tester,
   ) async {
-    final link = FakeLink()..signInOld = true;
-    final session = FakeSession();
-    await open(tester, link, session: session);
+    final link = unlisted()..signInOld = true;
+    await open(tester, link);
 
     await press(tester, none);
     await press(tester, '새로 시작');
@@ -277,7 +317,7 @@ void main() {
   testWidgets('a list that was not begun is said to have failed', (
     tester,
   ) async {
-    await open(tester, FakeLink(allows: false));
+    await open(tester, unlisted(allows: false));
 
     await press(tester, none);
     await press(tester, '새로 시작');
@@ -285,5 +325,73 @@ void main() {
     expect(tester.takeException(), isFormatException);
     expect(find.textContaining('새 목록을 만들지 못했습니다'), findsOneWidget);
     expect(find.text('새 목록을 만들었습니다'), findsNothing);
+  });
+
+  for (final (name, error, says) in <(String, Exception, String)>[
+    ('not heard of', ListUnknown(), '아직 모릅니다'),
+    ('begun elsewhere first', ListMoved(), '다른 기기에서'),
+    ('without a screen lock', const KeyRefused(KeyRefusal.noLock), '화면 잠금'),
+  ]) {
+    testWidgets('a list $name is said so', (tester) async {
+      final link = unlisted()..startFails = error;
+      await open(tester, link);
+
+      await press(tester, none);
+      await press(tester, '새로 시작');
+
+      expect(find.textContaining(says), findsOneWidget);
+      expect(find.textContaining('만들지 못했습니다'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('a list not heard of is checked again', (tester) async {
+    final link = FakeLink()..unknown = true;
+    await open(tester, link);
+
+    await press(tester, none);
+    await press(tester, '다시 확인');
+
+    // Without another sign-in.
+    expect(link.asked, hasLength(1));
+    expect(find.text('새 목록을 만들었습니다'), findsOneWidget);
+  });
+
+  testWidgets('after another device came first its way is shown', (
+    tester,
+  ) async {
+    final link = unlisted()..startFails = ListMoved();
+    await open(tester, link);
+    await press(tester, none);
+    await press(tester, '새로 시작');
+
+    expect(find.text('새로 시작'), findsNothing);
+    await press(tester, '그 기기에서 허용받기');
+
+    expect(find.text(_title), findsOneWidget);
+    expect(link.asked, hasLength(1));
+  });
+
+  testWidgets('a closed prompt is back at the question, saying nothing', (
+    tester,
+  ) async {
+    final link = unlisted()
+      ..startFails = const KeyRefused(KeyRefusal.cancelled);
+    await open(tester, link);
+
+    await press(tester, none);
+    await press(tester, '새로 시작');
+
+    expect(find.text('새로 시작'), findsOneWidget);
+    expect(find.textContaining('만들지 못했습니다'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a connection of another account is said to go', (tester) async {
+    await open(tester, FakeLink(erasesOther: true));
+
+    await press(tester, none);
+
+    expect(find.textContaining('다른 계정'), findsOneWidget);
   });
 }

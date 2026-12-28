@@ -10,10 +10,17 @@ import 'pc_drawing.dart';
 /// The new list stands, and no PC is in it yet. It pops true where the
 /// person goes on to add one now.
 class StartDoneScreen extends StatelessWidget {
-  const StartDoneScreen({super.key, required this.canAdd});
+  const StartDoneScreen({
+    super.key,
+    required this.canAdd,
+    required this.openProfile,
+  });
 
   /// Whether a PC can be added from here.
   final bool canAdd;
+
+  /// Opens where a lost device is signed out.
+  final VoidCallback openProfile;
 
   @override
   Widget build(BuildContext context) {
@@ -22,7 +29,16 @@ class StartDoneScreen extends StatelessWidget {
       back: false,
       middle: const PcDrawing(),
       title: words.startOverDone,
-      lines: [words.startOverThen],
+      lines: [words.startOverThen, words.startOverNewPc],
+      below: [
+        LinkWords(
+          words.startOverLost,
+          onPressed: openProfile,
+          style: LinkMeasures.line
+              .style(paletteOf(context).mutedForeground)
+              .copyWith(decoration: TextDecoration.underline),
+        ),
+      ],
       foot: [
         if (canAdd)
           WideButton(

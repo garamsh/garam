@@ -90,6 +90,22 @@ void main() {
     await expectLater(keys.begin(), throwsA(isA<PlatformException>()));
   });
 
+  test('keys for a new list are made beside the ones in use', () async {
+    final system = _System(makes: true);
+    await const PhoneKeys('mine', next: true).begin();
+    expect(system.asked, ['discardNext', 'beginNext', 'makeReceiving']);
+  });
+
+  test('a new key that fails takes only itself away', () async {
+    final system = _System(fail: {'keepReceiving': 'key'});
+    await expectLater(
+      const PhoneKeys('mine', next: true).begin(),
+      throwsA(isA<PlatformException>()),
+    );
+    expect(system.asked.last, 'discardNext');
+    expect(system.asked, isNot(contains('destroy')));
+  });
+
   test('a phone without a screen lock is said to have none', () async {
     _System(fail: {'begin': 'no-lock'});
     await expectLater(keys.begin(), refused(KeyRefusal.noLock));

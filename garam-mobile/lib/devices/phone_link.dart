@@ -20,6 +20,7 @@ import 'devices_port.dart';
 import 'joining.dart';
 import 'kept_list.dart';
 import 'link_port.dart';
+import 'new_list.dart';
 import 'phone_devices.dart';
 import 'phone_joining.dart';
 import 'phone_keys.dart';
@@ -49,6 +50,9 @@ class PhoneLink implements LinkPort {
 
   /// Why the system asks for the person as a new list is signed.
   final String Function() reason;
+
+  @override
+  Future<StartAsk> startAsk() => _joining.startAsk();
 
   @override
   Future<void> startAnew() async {
@@ -113,6 +117,13 @@ Words _words() => lookupWords(
 
 ListFollower _follower(Relay relay, ListStore store) => ListFollower(
   relay: relay,
+  settle: NewList(
+    relay: relay,
+    store: store,
+    adoptKeys: const PhoneJoiningKeys().adoptNext,
+    discardKeys: const PhoneJoiningKeys().discardNext,
+    forgetPeers: forgetPeers,
+  ).settle,
   store: store,
   identity: (account) => PhoneKeys(account).identity(),
   destroyKeys: (account) => PhoneKeys(account).destroy(),

@@ -41,12 +41,33 @@ class FakeLink implements LinkPort {
   /// How old the sign-in is, so that one more is asked for.
   bool signInOld = false;
 
+  /// What the question before a new list finds.
+  bool hasList = true;
+  bool listed = false;
+  bool unknown = false;
+
+  /// What the next new list fails with, once.
+  Exception? startFails;
+
+  @override
+  Future<StartAsk> startAsk() async => (
+    hasList: hasList,
+    erasesOther: erasesOther,
+    listed: listed,
+    unknown: unknown,
+  );
+
   @override
   Future<void> startAnew() async {
     asked.add('$demoMarker start over');
+    await waits?.future;
     if (signInOld) {
       signInOld = false;
       throw SignInTooOld();
+    }
+    if (startFails case final error?) {
+      startFails = null;
+      throw error;
     }
     if (!allows) throw const FormatException('the list was not begun');
   }

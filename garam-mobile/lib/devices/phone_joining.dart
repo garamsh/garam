@@ -40,6 +40,28 @@ class PhoneJoiningKeys implements JoiningKeys {
 
   @override
   Future<void> destroy(String account) => PhoneKeys(account).destroy();
+
+  @override
+  Future<NewKeys> makeNext(String account) async {
+    final keys = PhoneKeys(account, next: true);
+    await keys.begin();
+    return (
+      identity: await keys.identity(),
+      approval: (await keys.approval('')).publicKey,
+      receiving: (await keys.receiving(1)).publicKey,
+    );
+  }
+
+  @override
+  Future<SigningKey> nextSigner(String account, String reason) =>
+      PhoneKeys(account, next: true).approval(reason);
+
+  @override
+  Future<void> adoptNext(String account, Uint8List identity) =>
+      PhoneKeys(account).adopt(identity);
+
+  @override
+  Future<void> discardNext() => const PhoneKeys('', next: true).discard();
 }
 
 const clockChannel = MethodChannel('sh.garam.mobile/clock');

@@ -22,6 +22,11 @@ typedef KeptList = ({
   bool forked,
 });
 
+/// The first entry of a new list that garam was not heard to take, whose
+/// keys are kept beside those in use, and the hash of the list it takes
+/// the place of.
+typedef Pending = ({String account, Signed entry, Hash? replaces});
+
 /// What last began to change what is kept, or the keys that go with it.
 Future<void> _last = Future.value();
 
@@ -50,7 +55,12 @@ abstract interface class ListStore {
   Future<KeptList?> read();
   Future<void> write(KeptList list);
 
-  /// Deletes the list and with it [confirmed].
+  Future<Pending?> pending();
+
+  /// Null drops it.
+  Future<void> keepPending(Pending? pending);
+
+  /// Deletes the list and with it [confirmed] and [pending].
   Future<void> clear();
 
   /// The account garam last named in the session that lasts, or null where
@@ -96,6 +106,7 @@ class SecureListStore implements ListStore {
   );
   static const _key = 'devices';
   static const _confirmed = 'confirmed';
+  static const _pending = 'pending_list';
 
   @override
   Future<KeptList?> read() async {
@@ -124,7 +135,33 @@ class SecureListStore implements ListStore {
   );
 
   @override
+  Future<Pending?> pending() async {
+    final kept = await _storage.read(key: _pending);
+    if (kept == null) return null;
+    final json = jsonDecode(kept) as Map<String, Object?>;
+    final replaces = json['replaces'];
+    return (
+      account: json['account']! as String,
+      entry: Signed.of(json['entry']),
+      replaces: replaces == null ? null : Hash.read(replaces),
+    );
+  }
+
+  @override
+  Future<void> keepPending(Pending? pending) => pending == null
+      ? _storage.delete(key: _pending)
+      : _storage.write(
+          key: _pending,
+          value: jsonEncode({
+            'account': pending.account,
+            'entry': pending.entry.json,
+            'replaces': pending.replaces?.text,
+          }),
+        );
+
+  @override
   Future<void> clear() async {
+    await _storage.delete(key: _pending);
     await _storage.delete(key: _key);
     await unconfirm();
   }
@@ -171,6 +208,7 @@ class ListFollower {
     required this.identity,
     required this.destroyKeys,
     required this.forgetPeers,
+    this.settle,
     this.now = DateTime.now,
   });
 
@@ -185,6 +223,10 @@ class ListFollower {
 
   /// Deletes what was kept of each PC.
   final Future<void> Function() forgetPeers;
+
+  /// Takes up a new list this phone began, where garam turns out to hold
+  /// it.
+  final Future<void> Function()? settle;
   final DateTime Function() now;
 
   /// Takes what was added to the list since, and tells garam which device
@@ -214,6 +256,11 @@ class ListFollower {
   });
 
   Future<Followed?> _follow() async {
+    try {
+      await settle?.call();
+    } on Exception catch (error) {
+      debugPrint('new list not settled: ${error.runtimeType}');
+    }
     final kept = await store.read();
     if (kept == null) return null;
     final list = DeviceList.read(kept.account, kept.entries, kept.leavings);

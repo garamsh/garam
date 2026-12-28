@@ -104,7 +104,10 @@ class _LinkStartScreenState extends State<LinkStartScreen> {
     final devices = widget.devices;
     final add = await navigator.push<bool>(
       MaterialPageRoute(
-        builder: (_) => StartDoneScreen(canAdd: devices != null),
+        builder: (_) => StartDoneScreen(
+          canAdd: devices != null,
+          openProfile: widget.ways.openProfile,
+        ),
       ),
     );
     if (!mounted) return;

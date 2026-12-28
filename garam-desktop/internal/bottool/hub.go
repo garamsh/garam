@@ -223,15 +223,20 @@ func (m messagesAs) Inbox(ctx context.Context) ([]hubtool.Mail, error) {
 	given, marks := m.gives(), message.Marks(0)
 	open, refused := false, make([]bool, len(all))
 	if !m.limited {
-		for i, one := range all {
-			if refused[i], err = m.notAsked(ctx, one); err != nil {
-				return nil, err
-			}
+		// Of an isolated bot nothing more is read.
+		is, failed := m.service.open(ctx, m.call)
+		if failed != nil {
+			return nil, failed
 		}
+		open = is
 	}
-	if slices.Contains(refused, true) {
-		if open, err = m.service.open(ctx, m.call); err != nil {
-			return nil, err
+	if open {
+		for i, one := range all {
+			no, failed := m.notAsked(ctx, one)
+			if failed != nil {
+				return nil, failed
+			}
+			refused[i] = no
 		}
 	}
 	for i, one := range all {

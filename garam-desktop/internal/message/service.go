@@ -597,6 +597,7 @@ func (s *service) about(ctx context.Context, m Message) (permission.About, error
 		RepliedTo: m.RepliedTo,
 		Chain:     permission.Chain{Depth: m.Depth, Wakes: wakes, BegunOutside: outside},
 		Letter:    m.Kind == KindMail,
+		Outside:   m.Marks.Outside(),
 	}, nil
 }
 

@@ -17,6 +17,12 @@ type Asker struct {
 	ByItself bool `json:"byItself"`
 }
 
+// Started is a request of an asker's that was started: the message, or
+// the page of the task, by its ID.
+type Started struct {
+	Ref, Asker string
+}
+
 // ErrAsker is an asker that is not another of the owner's bots.
 var ErrAsker = errorx.New(errorx.KindInvalidArgument, "choose another of your bots")
 
@@ -50,19 +56,39 @@ func (s *service) RemoveAsker(ctx context.Context, bot, asker string) error {
 
 // AskersOf implements Service.
 func (s *service) AskersOf(ctx context.Context, bot, ref string) ([]string, error) {
-	started, err := s.repository.RequestStarted(ctx, bot, ref)
-	if err != nil || !started {
-		return nil, err
-	}
-	askers, err := s.repository.Askers(ctx, bot)
+	started, err := s.repository.StartedBy(ctx, bot, ref)
 	if err != nil {
 		return nil, err
 	}
-	ids := make([]string, len(askers))
-	for i, a := range askers {
-		ids[i] = a.Bot
+	var ids []string
+	for _, id := range started {
+		// One an organization has registered since asks no more.
+		may, err := s.wakesItself(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		if may {
+			ids = append(ids, id)
+		}
 	}
 	return ids, nil
+}
+
+// start keeps what the events of a wake that goes to bot now asked for as
+// started by their senders, where bot runs with no sandbox. The store
+// keeps it only of a sender whose requests start by themselves now.
+func (s *service) start(ctx context.Context, bot string, events []WakeEvent) error {
+	open, err := s.unsandboxed(ctx, bot)
+	if err != nil || !open {
+		return err
+	}
+	var starts []Started
+	for _, e := range events {
+		if e.Due.IsZero() {
+			starts = append(starts, Started{Ref: e.Ref, Asker: e.Sender})
+		}
+	}
+	return s.repository.StartRequests(ctx, bot, starts)
 }
 
 // unsandboxed says whether bot is one of the owner's that runs with no

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -198,7 +199,13 @@ func (h *hub) start(t *testing.T) {
 	h.kept = kept
 	h.participants = participants
 	h.permissions = permission.NewService(permissionsqlite.New(db), participants, kept, h.now,
-		permission.WithIsolation(func(context.Context, string) (bool, bool) { return h.isolated, !h.unsure }))
+		permission.WithIsolation(func(_ context.Context, bot string) (bool, bool) {
+			return h.isolated && !h.unsandboxed[bot], !h.unsure
+		}),
+		permission.WithAskers(func(ctx context.Context, bot, asker string) (bool, error) {
+			askers, err := kept.Askers(ctx, bot)
+			return slices.ContainsFunc(askers, func(a message.Asker) bool { return a.Bot == asker }), err
+		}))
 	h.Service = message.NewService(settings{kept, h}, participants, h.permissions, h, h.now, message.WithRegistrar(&h.applications),
 		message.WithKeptHere(func(_ context.Context, bot string) (bool, error) { return h.keptHere == bot, h.keptUnknown }),
 		message.WithEngines(h),

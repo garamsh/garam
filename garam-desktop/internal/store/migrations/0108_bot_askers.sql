@@ -9,9 +9,19 @@ CREATE TABLE bot_askers (
 );
 
 -- The requests of such a bot's askers that were started: the message, or
--- the page of the task, by its ID. The bot is read no other.
+-- the page of the task, by its ID, and who started it. The bot is read
+-- the words of no other in it.
 CREATE TABLE started_requests (
-    bot TEXT NOT NULL,
-    ref TEXT NOT NULL,
-    PRIMARY KEY (bot, ref)
+    bot   TEXT NOT NULL,
+    ref   TEXT NOT NULL,
+    asker TEXT NOT NULL,
+    PRIMARY KEY (bot, ref, asker)
 );
+
+-- Kept by the database, so that an earlier version of the app, which
+-- knows neither table, leaves none of a deleted bot's for one made later
+-- under its ID.
+CREATE TRIGGER participants_forget_askers AFTER DELETE ON participants BEGIN
+    DELETE FROM bot_askers WHERE bot = OLD.id OR asker = OLD.id;
+    DELETE FROM started_requests WHERE bot = OLD.id OR asker = OLD.id;
+END;

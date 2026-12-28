@@ -37,8 +37,10 @@ type messages struct {
 	markFails error
 	exchanged []message.Mail
 	inbox     []message.Mail
-	// askers are whose words any request is given with.
-	askers []string
+	// inboxFails is what reading the inbox answers beside what was read.
+	inboxFails error
+	// askers are whose words each request is given with.
+	askers map[string][]string
 	// read holds what was marked read.
 	read []string
 	// kept guards what calls at once record.
@@ -140,8 +142,8 @@ func (m *messages) Waits(context.Context, string, string) ([]message.Wait, error
 
 func (m *messages) CancelWait(context.Context, string, string, string) error { return nil }
 
-func (m *messages) AskersOf(context.Context, string, string) ([]string, error) {
-	return m.askers, nil
+func (m *messages) AskersOf(_ context.Context, _, ref string) ([]string, error) {
+	return m.askers[ref], nil
 }
 
 func (m *messages) Woken(context.Context, string, string) (bool, error) {
@@ -191,7 +193,9 @@ func (m *messages) Happened(_ context.Context, from, to, page string, _ message.
 func (m *messages) Seen(context.Context, string, string, int64) error { return nil }
 func (m *messages) Changes(context.Context) (int64, error)            { return 0, nil }
 
-func (m *messages) Inbox(context.Context, string) ([]message.Mail, error) { return m.inbox, nil }
+func (m *messages) Inbox(context.Context, string) ([]message.Mail, error) {
+	return m.inbox, m.inboxFails
+}
 
 func (m *messages) Exchanged(context.Context, string) ([]message.Mail, error) {
 	return m.exchanged, nil

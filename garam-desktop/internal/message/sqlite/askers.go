@@ -28,24 +28,44 @@ func (r *Repository) Askers(ctx context.Context, bot string) ([]message.Asker, e
 
 // SetAsker implements message.Repository.
 func (r *Repository) SetAsker(ctx context.Context, bot string, asker message.Asker) error {
-	_, err := r.db.ExecContext(ctx,
-		"INSERT INTO bot_askers (bot, asker, by_itself) VALUES (?, ?, ?) "+
-			"ON CONFLICT (bot, asker) DO UPDATE SET by_itself = excluded.by_itself", bot, asker.Bot, asker.ByItself)
+	err := r.write(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx,
+			"INSERT INTO bot_askers (bot, asker, by_itself) VALUES (?, ?, ?) "+
+				"ON CONFLICT (bot, asker) DO UPDATE SET by_itself = excluded.by_itself",
+			bot, asker.Bot, asker.ByItself); err != nil || asker.ByItself {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, "DELETE FROM started_requests WHERE bot = ? AND asker = ?", bot, asker.Bot)
+		return err
+	})
 	return errorx.Wrap(err, "keep a bot's asker")
 }
 
 // RemoveAsker implements message.Repository.
 func (r *Repository) RemoveAsker(ctx context.Context, bot, asker string) error {
-	_, err := r.db.ExecContext(ctx, "DELETE FROM bot_askers WHERE bot = ? AND asker = ?", bot, asker)
+	err := r.write(ctx, func(tx *sql.Tx) error {
+		for _, change := range []string{
+			"DELETE FROM bot_askers WHERE bot = ? AND asker = ?",
+			"DELETE FROM started_requests WHERE bot = ? AND asker = ?",
+		} {
+			if _, err := tx.ExecContext(ctx, change, bot, asker); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 	return errorx.Wrap(err, "take off a bot's asker")
 }
 
 // StartRequests implements message.Repository.
-func (r *Repository) StartRequests(ctx context.Context, bot string, refs []string) error {
+func (r *Repository) StartRequests(ctx context.Context, bot string, starts []message.Started) error {
 	err := r.write(ctx, func(tx *sql.Tx) error {
-		for _, ref := range refs {
+		for _, one := range starts {
+			// Read and written in one statement, so that one taken off
+			// meanwhile leaves nothing.
 			if _, err := tx.ExecContext(ctx,
-				"INSERT OR IGNORE INTO started_requests (bot, ref) VALUES (?, ?)", bot, ref); err != nil {
+				"INSERT OR IGNORE INTO started_requests (bot, ref, asker) SELECT bot, ?, asker FROM bot_askers "+
+					"WHERE bot = ? AND asker = ? AND by_itself = 1", one.Ref, bot, one.Asker); err != nil {
 				return err
 			}
 		}
@@ -54,8 +74,22 @@ func (r *Repository) StartRequests(ctx context.Context, bot string, refs []strin
 	return errorx.Wrap(err, "keep the started requests")
 }
 
-// RequestStarted implements message.Repository.
-func (r *Repository) RequestStarted(ctx context.Context, bot, ref string) (bool, error) {
-	n, err := r.count(ctx, "SELECT COUNT(*) FROM started_requests WHERE bot = ? AND ref = ?", bot, ref)
-	return n > 0, err
+// StartedBy implements message.Repository.
+func (r *Repository) StartedBy(ctx context.Context, bot, ref string) ([]string, error) {
+	rows, err := r.db.QueryContext(ctx,
+		"SELECT s.asker FROM started_requests s JOIN bot_askers a ON a.bot = s.bot AND a.asker = s.asker "+
+			"WHERE s.bot = ? AND s.ref = ? ORDER BY s.asker", bot, ref)
+	if err != nil {
+		return nil, errorx.Wrap(err, "read who started a request")
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, errorx.Wrap(err, "read who started a request")
+		}
+		out = append(out, id)
+	}
+	return out, errorx.Wrap(rows.Err(), "read who started a request")
 }

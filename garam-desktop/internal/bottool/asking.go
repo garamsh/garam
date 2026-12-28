@@ -61,19 +61,26 @@ func (s *service) askersOf(ctx context.Context, c Call, ref string) ([]string, e
 }
 
 // asks says whether p is a task that c's bot, which runs with no sandbox,
-// may be given: one asked for, and last handed on, by who may ask it. A
-// bot that gives one in the owner's chat gives it in the owner's name, so
-// the name it was asked in does not do alone. A task is handed on by an
-// assign, and by a change of its values that names a new assignee. Where
-// the moves read hold no hand-over and there were earlier ones, it cannot
-// be told.
+// may be given: one asked for by who may ask it, and handed on by none
+// else since its owner last handed it on. A bot that gives one in the
+// owner's chat gives it in the owner's name, so the name it was asked in
+// does not do alone. A task is handed on by an assign, and by a change of
+// its values that names a new assignee. Where the moves read hold no
+// hand-over of the owner's and there were earlier ones, it cannot be
+// told.
 func asks(c Call, askers []string, p tasktool.Page) bool {
 	if !mayAsk(c, askers, p.Task.RequestedBy.ID) {
 		return false
 	}
 	for _, m := range slices.Backward(p.Moves) {
-		if m.Move == tasktool.MoveAssign || m.Move == moveChange && m.To != nil {
-			return mayAsk(c, askers, m.By.ID)
+		if m.Move != tasktool.MoveAssign && (m.Move != moveChange || m.To == nil) {
+			continue
+		}
+		if m.By.ID == participant.OwnerID {
+			return true
+		}
+		if !mayAsk(c, askers, m.By.ID) {
+			return false
 		}
 	}
 	return !p.More

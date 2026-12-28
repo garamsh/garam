@@ -374,8 +374,11 @@ func (s *service) stillWakes(ctx context.Context, task Task) (bool, error) {
 			dropped = append(dropped, e.ID)
 		}
 	}
+	// Only here is a request started: what is taken back below, or was
+	// made and never given, stays unread.
 	if len(dropped) == 0 {
-		return true, nil
+		err := s.start(ctx, task.Bot, events)
+		return err == nil, err
 	}
 	if err := s.repository.DropWakeEvents(ctx, dropped); err != nil {
 		return false, err
@@ -408,6 +411,15 @@ func (s *service) mayWake(ctx context.Context, e WakeEvent) (Message, bool, erro
 	m, known, err := s.happened(ctx, e)
 	if err != nil || !known || m.Marks.Outside() {
 		return m, false, err
+	}
+	// A bot with no sandbox is given nothing that began away from this PC
+	// (ADR-0457 decision 22), and a wake that carried it would hold back
+	// all the wake carries.
+	if m.Marks.Away() {
+		open, err := s.unsandboxed(ctx, e.Bot)
+		if err != nil || open {
+			return m, false, err
+		}
 	}
 	// A wait is the bot's own, and every other event one of a sender's.
 	ids, waking := []string{e.Bot}, s.wakesItself
@@ -514,28 +526,7 @@ func (s *service) announce(ctx context.Context, bot string, named []announced) e
 	if len(senders) == 0 {
 		senders = []string{bot}
 	}
-	if err := s.start(ctx, bot, named); err != nil {
-		return err
-	}
 	return s.repository.AddWake(ctx, m, ids, senders)
-}
-
-// start keeps the requests a wake starts a bot with no sandbox on, which
-// are then read out to it (ADR-0451 decision 12).
-func (s *service) start(ctx context.Context, bot string, named []announced) error {
-	var refs []string
-	for _, a := range named {
-		if a.event.Due.IsZero() {
-			refs = append(refs, a.event.Ref)
-		}
-	}
-	if len(refs) == 0 {
-		return nil
-	}
-	if open, err := s.unsandboxed(ctx, bot); err != nil || !open {
-		return err
-	}
-	return s.repository.StartRequests(ctx, bot, refs)
 }
 
 // wakeLine is all a wake says: how many messages and task changes came

@@ -68,6 +68,8 @@ type About struct {
 	// Letter says the action is a message being sent, and not a task or
 	// a comment reaching someone.
 	Letter bool
+	// Outside says what is sent is marked as having come from outside.
+	Outside bool
 }
 
 // Chain is a wake chain as it stands before the action.

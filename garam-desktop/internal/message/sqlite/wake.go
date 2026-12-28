@@ -446,7 +446,7 @@ func (r *Repository) ForgetWakes(ctx context.Context, bot string) error {
 		for _, change := range []string{
 			"DELETE FROM wake_off WHERE bot = ?",
 			"DELETE FROM bot_askers WHERE ?1 IN (bot, asker)",
-			"DELETE FROM started_requests WHERE bot = ?",
+			"DELETE FROM started_requests WHERE ?1 IN (bot, asker)",
 			"DELETE FROM untold_mail WHERE bot = ?",
 			"DELETE FROM wake_limited WHERE bot = ?",
 			"DELETE FROM wake_events WHERE bot = ?",

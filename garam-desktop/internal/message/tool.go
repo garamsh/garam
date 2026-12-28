@@ -34,7 +34,11 @@ func (s *service) ReachInTask(ctx context.Context, bot, to string) (bool, error)
 	s.deciding.Lock()
 	defer s.deciding.Unlock()
 
-	answer, err := s.permission.Check(ctx, bot, permission.ActionMailSend, recipient.ID, permission.About{})
+	about, err := s.turnAbout(ctx, bot)
+	if err != nil {
+		return false, err
+	}
+	answer, err := s.permission.Check(ctx, bot, permission.ActionMailSend, recipient.ID, about)
 	if err != nil {
 		return false, errorx.Wrap(err, fmt.Sprintf("check the reach of %q", to))
 	}
@@ -45,6 +49,20 @@ func (s *service) ReachInTask(ctx context.Context, bot, to string) (bool, error)
 		return false, err
 	}
 	return answer == permission.AnswerNeedsGrant, nil
+}
+
+// turnAbout is what bot's running turn says about a send of it that is no
+// message: whether it began or is marked outside.
+func (s *service) turnAbout(ctx context.Context, bot string) (permission.About, error) {
+	running, ok, err := s.repository.Running(ctx, bot)
+	if err != nil || !ok {
+		return permission.About{}, err
+	}
+	begun, err := s.repository.BegunOutside(ctx, running.Message.Chain)
+	if err != nil {
+		return permission.About{}, err
+	}
+	return permission.About{Chain: permission.Chain{BegunOutside: begun}}, nil
 }
 
 // use checks bot's action on resource, and asks the owner for the

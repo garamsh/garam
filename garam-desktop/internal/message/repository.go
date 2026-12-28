@@ -255,11 +255,12 @@ type Repository interface {
 	Askers(ctx context.Context, bot string) ([]Asker, error)
 	SetAsker(ctx context.Context, bot string, asker Asker) error
 	RemoveAsker(ctx context.Context, bot, asker string) error
-	// StartRequests keeps that the requests refs of bot were started, and
-	// RequestStarted
-	// says whether ref was.
-	StartRequests(ctx context.Context, bot string, refs []string) error
-	RequestStarted(ctx context.Context, bot, ref string) (bool, error)
+	// StartRequests keeps starts of bot's as started, each only where its
+	// asker's requests start by themselves now.
+	StartRequests(ctx context.Context, bot string, starts []Started) error
+	// StartedBy answers who started the request ref of bot's and is still
+	// on its list.
+	StartedBy(ctx context.Context, bot, ref string) ([]string, error)
 	// ForgetWakes drops what is kept of waking a bot that is gone.
 	ForgetWakes(ctx context.Context, bot string) error
 	// WakeEvents answers what waits to be announced to a bot with no

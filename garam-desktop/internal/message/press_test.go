@@ -152,6 +152,12 @@ func TestPress_AloneStartsWhatIsMarked(t *testing.T) {
 	marks, err := h.TurnMarked(t.Context(), "noor", turn)
 	require.NoError(t, err)
 	assert.True(t, marks.Outside())
+	// Given to noor, what was pressed is not kept as what its sender started,
+	// which a later turn would read.
+	h.deliver(t)
+	_, given := h.turns.Load(turn)
+	require.True(t, given)
+	assert.Empty(t, h.askersOf(t, "noor", sent.ID))
 
 	h.unsandboxed["mira"] = true
 	_, err = h.Send(t.Context(), message.Draft{Kind: message.KindMail, Sender: "noor", Recipient: "mira", Body: "on", Task: turn})

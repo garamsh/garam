@@ -121,8 +121,12 @@ type Entry struct {
 	// other Bot of the place ever holds. Since 0.57.0.
 	Identity string `json:"identity,omitempty"`
 	// Unisolated is a Bot's alone (OBJ-12): whether its workspaces run with no sandbox because the
-	// computer's person turned its isolation off. Since 0.57.0.
+	// computer's person turned its isolation off. It stays true, since 0.59.0, until what ran so has
+	// ended. Since 0.57.0.
 	Unisolated bool `json:"unisolated,omitempty"`
+	// IsolationChangedAt is a Bot's alone (OBJ-12): when Unisolated last changed, absent where it never
+	// was true. Since 0.59.0.
+	IsolationChangedAt *time.Time `json:"isolationChangedAt,omitempty"`
 }
 
 // Workspace is one workspace of the place (WS-1).

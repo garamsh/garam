@@ -2,7 +2,8 @@
 # The test build for Android: the release bundle with remote use, signed
 # with the upload key. It is read and thrown away, never handed out. What
 # is secret comes from the environment, and every file made from it is
-# removed however this ends.
+# removed however this ends. Where GARAM_LAUNCH_APK names a path, the same
+# build is left there as an APK for device/launch.sh, which removes it.
 set -eu
 cd "$(dirname "$0")/.."
 tool/require-env.sh NUMBER GARAM_UPLOAD_KEYSTORE_BASE64 \
@@ -45,3 +46,14 @@ expected=$(printf '%s' "$GARAM_UPLOAD_CERT_SHA256" | plain)
 test "$signer" = "$expected" \
 	|| { echo 'testing-android: the bundle is not signed with the expected certificate' >&2; exit 1; }
 echo "testing-android: signed $version ($NUMBER)"
+
+test -n "${GARAM_LAUNCH_APK:-}" || exit 0
+rm -rf .dart_tool/flutter_build
+env -u GARAM_UPLOAD_KEYSTORE_BASE64 -u GARAM_FIREBASE_CONFIG_JSON \
+	-u GARAM_UPLOAD_CERT_SHA256 \
+	GARAM_UPLOAD_KEYSTORE="$work/upload.keystore" \
+	GARAM_FIREBASE_CONFIG="$work/google-services.json" \
+	flutter build apk --release --target-platform android-x64 \
+	--dart-define=GARAM_REMOTE=true \
+	--build-name="$version" --build-number="$NUMBER"
+cp build/app/outputs/flutter-apk/app-release.apk "$GARAM_LAUNCH_APK"

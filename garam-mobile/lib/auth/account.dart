@@ -155,6 +155,7 @@ class Account extends ChangeNotifier implements WaysPort {
     if (firstRun) {
       await _forget();
       await _inTurn(vault.forgetKnown);
+      await _inTurn(vault.forgetLeaving);
       await _forgetDevice();
     }
     _tokens = await _read();
@@ -165,7 +166,10 @@ class Account extends ChangeNotifier implements WaysPort {
   Future<Tokens?> _read() async {
     for (var tried = 1; ; tried++) {
       try {
-        return await vault.read();
+        if (!await vault.readLeaving()) return await vault.read();
+        // A sign-out that the app did not live through.
+        await _leave();
+        return null;
       } on FormatException catch (error) {
         // Read, and not a session: nothing will make it one.
         debugPrint('session unreadable: ${error.runtimeType}');
@@ -425,6 +429,8 @@ class Account extends ChangeNotifier implements WaysPort {
         _session++;
         _refreshing = null;
         sessionChanged?.call();
+        // A sign-out still to be finished is not this session's.
+        await _inTurn(vault.forgetLeaving);
         await _keep(body, _session);
         _unsure = false;
         if (replaced != null) unawaited(_endAccess(replaced));
@@ -579,6 +585,13 @@ class Account extends ChangeNotifier implements WaysPort {
     // The screen is cleared at once; ending it takes as long as it takes.
     _leaving = true;
     notifyListeners();
+    // Kept before garam is asked, so that an app closed while it waits
+    // is still signed out at its next launch.
+    try {
+      await _inTurn(vault.writeLeaving);
+    } on Exception catch (error) {
+      debugPrint('sign-out not marked: ${error.runtimeType}');
+    }
     try {
       await _endAtGaram().timeout(patience);
     } on Exception catch (error) {
@@ -586,10 +599,7 @@ class Account extends ChangeNotifier implements WaysPort {
       debugPrint('sign-out did not reach garam: ${error.runtimeType}');
     } finally {
       try {
-        if (session == _session) {
-          await _forget();
-          await _forgetDevice();
-        }
+        if (session == _session) await _leave();
       } finally {
         _leaving = false;
         notifyListeners();
@@ -988,8 +998,8 @@ class Account extends ChangeNotifier implements WaysPort {
     if (status == HttpStatus.ok && body['dueAt'] is String) {
       // A session taken since is not the one the request ends.
       if (session != _session) return;
-      await _forget();
-      await _forgetDevice();
+      await _inTurn(vault.writeLeaving);
+      await _leave();
       notifyListeners();
       return;
     }
@@ -1060,6 +1070,18 @@ class Account extends ChangeNotifier implements WaysPort {
       await vault.clear();
       await key.delete();
     });
+  }
+
+  /// Deletes what a sign-out deletes: the session, and what makes this
+  /// phone a device, each whether or not the other goes. The mark goes
+  /// last, so one cut short is finished at the next launch.
+  Future<void> _leave() async {
+    try {
+      await _forget();
+    } finally {
+      await _forgetDevice();
+    }
+    await _inTurn(vault.forgetLeaving);
   }
 
   Future<void> _forgetDevice() async {

@@ -351,7 +351,8 @@ class _SendScreenState extends State<SendScreen> {
 
 /// What a PC says beside the message, by the names it gives them
 /// (garam-desktop/internal/ask/kinds.go).
-const _facts = {
+@visibleForTesting
+const sendFacts = {
   'title',
   'move',
   'due',
@@ -371,7 +372,7 @@ const _moves = {'assign', 'ask'};
 /// Whether every fact of [value] is one this screen can say.
 bool _known(SendValue value) => value.facts.every(
   (fact) =>
-      _facts.contains(fact.name) &&
+      sendFacts.contains(fact.name) &&
       (fact.name != 'move' || _moves.contains(fact.value)),
 );
 
@@ -479,6 +480,7 @@ class _Message extends StatelessWidget {
               'question' => words.factQuestion,
               'button' => words.factOption,
               'thread' => words.factThread,
+              'organization' => words.factOrganization,
               _ => null,
             }
             case final label?)
@@ -506,7 +508,7 @@ class _Message extends StatelessWidget {
         ),
       for (final fact in value.facts)
         // Named as one that nothing here has words for, to be seen.
-        if (!_facts.contains(fact.name) ||
+        if (!sendFacts.contains(fact.name) ||
             fact.name == 'move' && !_moves.contains(fact.value))
           row(fact.name, _marked(context, fact.value, style)),
       if (one('unshown') != null)

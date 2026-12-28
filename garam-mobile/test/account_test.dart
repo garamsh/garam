@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/auth/account.dart';
 import 'package:garam_mobile/auth/dpop.dart';
+import 'package:garam_mobile/auth/first_run.dart';
 import 'package:garam_mobile/auth/session_port.dart';
 import 'package:garam_mobile/auth/token_vault.dart';
 
@@ -227,6 +228,94 @@ void main() {
     expect(phone.signedIn, isFalse);
     expect(vault.kept, isNull);
     expect(key.deleted, isTrue);
+  });
+
+  test('an app closed while signing out stays signed out', () async {
+    final phone = await signedIn();
+    issuer.held.add('/api/v1/auth/logout');
+    // Left waiting on garam, as where the app is closed now.
+    unawaited(phone.signOut());
+    while (issuer.received.isEmpty) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(vault.leaving, isTrue);
+    expect(vault.kept, isNotNull);
+
+    final next = account();
+    await next.open(firstRun: false);
+
+    expect(next.signedIn, isFalse);
+    expect(vault.kept, isNull);
+    expect(key.deleted, isTrue);
+    expect(forgot, 1);
+    expect(vault.leaving, isFalse);
+  });
+
+  test('a session that would not go is deleted at the next launch', () async {
+    final phone = await signedIn();
+    vault.uncleared = 1;
+
+    await expectLater(phone.signOut(), throwsException);
+
+    // The device is taken away all the same.
+    expect(forgot, 1);
+    expect(vault.leaving, isTrue);
+
+    final next = account();
+    await next.open(firstRun: false);
+
+    expect(next.signedIn, isFalse);
+    expect(vault.kept, isNull);
+    expect(vault.leaving, isFalse);
+  });
+
+  test('a sign-in after a sign-out left unfinished is kept', () async {
+    vault.leaving = true;
+    final phone = account();
+    vault.usable = false;
+    await phone.open(firstRun: false);
+    vault.usable = true;
+
+    await phone.signIn('sam', 'a long password');
+    final next = account();
+    await next.open(firstRun: false);
+
+    expect(next.signedIn, isTrue);
+  });
+
+  test('a store that cannot be used loses nothing on a first run', () async {
+    await signedIn();
+    vault
+      ..usable = false
+      ..known = 'mark';
+    var told = false;
+
+    await openAccount(
+      account(),
+      ran: () async => null,
+      setRan: () async => told = true,
+    );
+
+    expect(vault.kept, isNotNull);
+    expect(vault.known, 'mark');
+    expect(key.deleted, isFalse);
+    expect(forgot, 0);
+    expect(told, isFalse);
+  });
+
+  test('a first run deletes what an earlier install left', () async {
+    await signedIn();
+    var told = false;
+
+    await openAccount(
+      account(),
+      ran: () async => null,
+      setRan: () async => told = true,
+    );
+
+    expect(vault.kept, isNull);
+    expect(forgot, 1);
+    expect(told, isTrue);
   });
 
   for (final path in ['/api/v1/auth/logout', '/api/oauth/token']) {

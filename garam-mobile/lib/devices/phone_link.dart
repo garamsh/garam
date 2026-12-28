@@ -194,7 +194,8 @@ DevicesPort phoneDevices(ApiCall call) {
     keys: const _PhoneAllowingKeys(),
     tries: SecureTriesStore(),
     now: phoneMoment,
-    reason: () => _words().signReason,
+    addReason: (name) => _words().signAddReason(name),
+    removeReason: (name) => _words().signRemoveReason(name),
     camera: (onCode) => PhoneScanner(
       accepts: (text) => isCode(text, byNew: true),
       onCode: onCode,

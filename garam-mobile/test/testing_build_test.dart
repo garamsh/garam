@@ -35,6 +35,24 @@ void main() {
     }
   });
 
+  test('both phones take one number that no workflow counts', () {
+    expect(workflow, isNot(contains('run_number')));
+    expect(workflow, contains('date -u -d 2026-01-01 +%s'));
+    expect(
+      'NUMBER: \${{ needs.number.outputs.value }}'.allMatches(workflow).length,
+      2,
+    );
+  });
+
+  test('the signed release is started, and its APK is kept nowhere', () {
+    expect(workflow, contains('device/launch.sh "\$RUNNER_TEMP/launch.apk"'));
+    expect(workflow, contains('run: rm -f "\$RUNNER_TEMP/launch.apk"'));
+    expect(
+      File('device/launch.sh').readAsStringSync(),
+      contains('trap \'rm -f "\$apk"'),
+    );
+  });
+
   group('the script', () {
     late Directory root;
 

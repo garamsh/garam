@@ -38,10 +38,15 @@ until Cowork is read there.
   read is read again and otherwise left for a later launch; only what is
   read and is no session is deleted. Signing out waits ten seconds for
   garam and forgets the session whatever came of it, and what answers
-  late changes nothing of a later session. A proof refused for its time
-  is made again by the answer's `Date`, and a clock that cannot be set
-  right that way is named to the person. A password shown is hidden once
-  the app is not in front.
+  late changes nothing of a later session. That a sign-out has begun is
+  kept before garam is asked, and one the app does not live through is
+  finished at its next launch. Where the key store cannot be used, as
+  before an iPhone's first unlock, a first run deletes nothing. A proof
+  refused for its time is made again by the answer's `Date`, and a clock
+  that cannot be set right that way is named to the person. A password
+  shown is hidden once the app is not in front, and a keyboard is told to
+  learn neither a password nor what is said to a bot.
+- **No link opens a screen:** Flutter's deep linking is off on both.
 - **The first screen offers what the deployment turned on**, read from
   it each time (`listProviders`). Google is asked through the phone's own
   sign-in and Apple, on iPhone alone, with Apple's own button. Each is
@@ -209,8 +214,10 @@ until Cowork is read there.
   (`lib/host/link/sends.dart`), no value is read while the person is
   asked, and a space the PC does not know is said to be unknown.
   The screen sends only what was scrolled to its end, draws a mark at each
-  invisible character, and leaves to the PC a message with a fact it has
-  no words for. An answer that was signed and given, and not heard of
+  invisible character, draws every fact it takes, and leaves to the PC a
+  message with a fact it has no words for. The system's prompt for a
+  change of devices names the device and says whether it is added or
+  removed. An answer that was signed and given, and not heard of
   again, is said to be unknown and never to have failed.
 - **A release holds nothing of `demo/`.** `test/` walks what
   `lib/main.dart` reaches, and `make check-android` searches the built
@@ -315,7 +322,9 @@ until Cowork is read there.
   told the token and the language of its one sentence, and both go as
   notifications are turned off, here or in the phone's settings, or
   nobody is signed in. An Android push shows the app's own words,
-  whatever it holds. The Firebase project is read at build time from the
+  whatever it holds: the fields of a `notification` message are taken
+  out before Firebase reads them, and Google Play services is told to
+  draw none in the app's place. The Firebase project is read at build time from the
   file `GARAM_FIREBASE_CONFIG` names, which is never committed, and an
   Android build without it has no notifications. The team that signs an
   iPhone build is not committed either.
@@ -330,10 +339,13 @@ until Cowork is read there.
   `.github/workflows/mobile-testing.yml` starts by hand, on `dev` alone,
   reads its secrets from the environment `mobile-testing`, signs both
   apps and keeps neither: a public repository's run leaves no signed
-  file behind. A release is still refused remote use (`build-android`).
+  file behind. It also starts the signed Android release on an emulator
+  and waits for the first screen. A release is still refused remote use
+  (`build-android`).
 - **The app's version is garam's** without `-dev.N` or `-rc.N`
   (`tool/version.sh`), and both stores' builds of one run take one build
-  number, which only grows.
+  number, the minutes since 2026 began, which grows whichever workflow
+  builds.
 - **An Android release is signed with the store's upload key**, taken
   from the environment at build time, and is not built without it. CI
   reads a profile build, which is handed to nobody. The versions of the

@@ -103,10 +103,10 @@ type Service interface {
 	SeenWithheld(ctx context.Context, id string, shown []Given) error
 	// Trace tells the organization of e, as the bot.
 	botaccess.Tracer
-	// SandboxSeats has every seat's bot require a sandbox, before this PC
-	// is made to run bots with none. It refuses with ErrDaemonOld where
-	// the daemon would run them all the same.
-	SandboxSeats(ctx context.Context) error
+	// SandboxRegistered has every registered bot require a sandbox,
+	// before this PC is made to run bots with none. It refuses with
+	// ErrDaemonOld where the daemon would run them all the same.
+	SandboxRegistered(ctx context.Context) error
 	// LeftAtGaram says garam still keeps memory of bot that this PC was
 	// not brought.
 	LeftAtGaram(bot string) bool

@@ -101,6 +101,8 @@ func (s *steps) Contain(context.Context, string) error             { return s.do
 func (s *steps) Tag(context.Context, string, string) error         { return s.do("tag") }
 func (s *steps) Untag(context.Context, string, string) error       { return s.do("untag") }
 func (s *steps) Halt(context.Context, string) error                { return s.do("halt") }
+func (s *steps) RequireSandbox(context.Context, string) error      { return nil }
+func (s *steps) DeveloperMode(context.Context) (bool, bool)        { return false, true }
 func (s *steps) Release(context.Context, string) error             { return s.do("release") }
 func (s *steps) Remove(context.Context, string) error              { return s.do("remove") }
 func (s *steps) Ended(context.Context, string, string)             { s.done = append(s.done, "ended") }

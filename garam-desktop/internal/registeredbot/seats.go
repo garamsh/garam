@@ -726,8 +726,8 @@ func (s *service) sandboxed(ctx context.Context) error {
 	return nil
 }
 
-// SandboxSeats implements Service.
-func (s *service) SandboxSeats(ctx context.Context) error {
+// SandboxRegistered implements Service.
+func (s *service) SandboxRegistered(ctx context.Context) error {
 	done, err := s.alone(ctx)
 	if err != nil {
 		return err
@@ -737,44 +737,49 @@ func (s *service) SandboxSeats(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	all = seatsBots(all)
+	all = registeredBots(all)
 	if len(all) > 0 && s.hub.OldDaemon(ctx) {
 		return ErrDaemonOld
 	}
 	for _, r := range all {
 		if err := s.hub.RequireSandbox(ctx, r.Bot); err != nil {
-			return errorx.Wrap(err, fmt.Sprintf("keep the seat's bot %q in a sandbox", r.Name))
+			return errorx.Wrap(err, fmt.Sprintf("keep the registered bot %q in a sandbox", r.Name))
 		}
 	}
 	return nil
 }
 
-// seatsBots are the registrations whose bot fills a seat.
-func seatsBots(all []Registration) []Registration {
+// registeredBots are the registrations whose bot is registered with an
+// organization now, one in a seat or not.
+func registeredBots(all []Registration) []Registration {
 	return slices.DeleteFunc(slices.Clone(all), func(r Registration) bool {
-		return r.Seat == "" || r.Bot == "" || r.State == StateEnded
+		return r.Bot == "" || r.State == StateEnded
 	})
 }
 
-// keepSandboxed has the seats' bots require a sandbox, and stops them on
-// a PC that runs bots with none. It asks garam nothing, so a PC cut off
-// or signed out does it too. A bot a change is under way for is left to
-// the next time, so that nothing here waits for a bot's task.
+// keepSandboxed has every registered bot require a sandbox, and stops
+// the seats' bots on a PC that runs bots with none. It asks garam
+// nothing, so a PC cut off or signed out does it too. A bot a change is
+// under way for is left to the next time, so that nothing here waits for
+// a bot's task.
 func (s *service) keepSandboxed(ctx context.Context, all []Registration) error {
-	all = seatsBots(all)
+	all = registeredBots(all)
 	if len(all) == 0 {
 		return nil
 	}
 	var failed error
 	for _, r := range all {
 		if err := s.hub.RequireSandbox(ctx, r.Bot); err != nil && !errors.Is(err, ErrBotBusy) {
-			failed = errors.Join(failed, errorx.Wrap(err, fmt.Sprintf("keep the seat's bot %q in a sandbox", r.Name)))
+			failed = errors.Join(failed, errorx.Wrap(err, fmt.Sprintf("keep the registered bot %q in a sandbox", r.Name)))
 		}
 	}
 	if on, known := s.hub.DeveloperMode(ctx); !on || !known {
 		return failed
 	}
 	for _, r := range all {
+		if r.Seat == "" {
+			continue
+		}
 		err := s.hub.Halt(ctx, r.Bot)
 		if err == nil {
 			err = s.pause(ctx, &r, PausedDeveloperMode)

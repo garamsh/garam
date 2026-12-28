@@ -224,3 +224,14 @@ func TestIsolatedBots(t *testing.T) {
 		})
 	}
 }
+
+func TestCreateBot_MakesARegisteredBotThatRequiresASandbox(t *testing.T) {
+	bots := &sandboxing{}
+	h := registeredHub{participants: bots}
+
+	_, err := h.CreateBot(t.Context(), "Reviewer", "Review.", "")
+	require.NoError(t, err)
+
+	require.Len(t, bots.made, 1)
+	assert.True(t, bots.made[0].Sandboxed)
+}

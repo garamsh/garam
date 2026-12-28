@@ -1981,19 +1981,20 @@ hub decides is how a bot reaches them:
     bot that fills a seat on this PC takes it out of the seat, at a later
     sync where garam is not reached, and not where the seat by then runs
     on another PC.
-  - A seat's bot requires a sandbox (`bot.garam.sh/sandbox-required`,
-    bot interfaces OBJ-10), so the daemon runs it in no workspace of
-    developer mode, the app open or not. It is written when the bot is
-    made, by each sync for one made before, and before
+  - A bot registered with an organization, in a seat or not, requires a
+    sandbox (`bot.garam.sh/sandbox-required`, bot interfaces OBJ-10), so
+    the daemon runs it in no workspace of developer mode, the app open or
+    not. It is written when the bot is made, by each sync for one made
+    before, and before
     `SetDeveloperMode` turns developer mode on, which changes nothing
     where it cannot be. A sync waits for no change of a bot: one that
     has a change under way and does not require a sandbox yet is left to
     the next sync, and turning developer mode on is refused until then.
     A daemon earlier than 0.29.0 keeps the
     annotation and runs the bot: there no seat's bot is made or started
-    from the app, developer mode is not turned on from it while a seat
-    has a bot, and one turned on outside the app is stopped only by the
-    app's next sync.
+    from the app and developer mode is not turned on from it while a bot
+    is registered. A seat's bot of a mode turned on outside the app is
+    stopped by the app's next sync.
   - The app's `MemoryAtGaram` and `DeleteMemoryAtGaram` read and delete
     what garam still keeps of the owner's bots, an organization they
     left included.

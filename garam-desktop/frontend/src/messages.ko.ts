@@ -242,7 +242,7 @@ export const ko: Record<Word, string> = {
   "advanced.developerAskOn": "개발자 모드를 켜시겠습니까?",
   "advanced.developerAskOff": "개발자 모드를 끄시겠습니까?",
   "advanced.developerWarnOn":
-    "이 PC에서 모든 봇의 작업이 샌드박스 없이 실행됩니다. 각 봇의 하네스는 권한 확인 없이 실행되며 garam-bot 계정이 닿는 모든 파일과 네트워크 주소에 접근할 수 있습니다. garam을 개발할 때만 사용하십시오.",
+    "이 PC에서 모든 봇의 작업이 샌드박스 없이 실행됩니다. 각 봇의 하네스는 권한 확인 없이 실행되며 garam-bot 계정이 닿는 모든 파일과 네트워크 주소에 접근할 수 있습니다. 조직에 등록한 봇은 켜 둔 동안 실행되지 않습니다. garam을 개발할 때만 사용하십시오.",
   "advanced.developerWarnOff":
     "이 PC에서 모든 봇의 작업이 다시 샌드박스 안에서 실행됩니다.",
   "advanced.developerRestart":

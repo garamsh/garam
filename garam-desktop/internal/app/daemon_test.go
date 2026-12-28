@@ -232,7 +232,7 @@ type sandboxes struct {
 	asked int
 }
 
-func (s *sandboxes) SandboxSeats(context.Context) error {
+func (s *sandboxes) SandboxRegistered(context.Context) error {
 	s.asked++
 	return s.err
 }

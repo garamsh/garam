@@ -104,8 +104,13 @@ class MemoryVault implements TokenVault {
     return leaving;
   }
 
+  var unmarkable = false;
+
   @override
-  Future<void> writeLeaving() async => leaving = true;
+  Future<void> writeLeaving() async {
+    if (unmarkable) throw Exception('broken');
+    leaving = true;
+  }
 
   @override
   Future<void> forgetLeaving() async => leaving = false;

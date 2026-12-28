@@ -79,6 +79,9 @@ jobs:
           GARAM_FIREBASE_CONFIG_JSON: ${{ secrets.GARAM_FIREBASE_CONFIG_JSON }}
           GARAM_LOCK_DIR: ${{ inputs.keep_locked && format('{0}/locked', runner.temp) || '' }}
           GARAM_LOCK_CERTS: ${{ vars.GARAM_LOCK_CERTS }}
+          # A daemon would outlive the step, holding the upload key's
+          # password for the actions after it to read.
+          GRADLE_OPTS: -Dorg.gradle.daemon=false
         run: |
           export GARAM_LAUNCH_APK="$RUNNER_TEMP/launch.apk"
           make -C garam-mobile testing-android

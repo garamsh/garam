@@ -19,10 +19,20 @@ printf '%s\n' "$GARAM_LOCK_CERTS" | tr -d '\r' | awk -v dir="$certs" '
 	out { print >out }
 	/-----END CERTIFICATE-----/ { close(out); out = "" }'
 
+# One under another heading would be left out, and its holder could not
+# open the file.
+given=$(printf '%s\n' "$GARAM_LOCK_CERTS" | grep -c -e '-----BEGIN ') || true
+found=$(find "$certs" -name '*.pem' | wc -l)
+test "$given" -eq "$found" && test "$found" -gt 0 \
+	|| { echo 'lock: not every block is a certificate' >&2; exit 1; }
+
 set --
 for cert in "$certs"/*.pem; do
 	text=$("$openssl" x509 -in "$cert" -noout -text) \
 		|| { echo 'lock: a certificate could not be read' >&2; exit 1; }
+	# Which key it is locked to; its names are not written.
+	print=$("$openssl" x509 -in "$cert" -noout -fingerprint -sha256)
+	echo "lock: to the certificate of SHA-256 ${print#*=}"
 	set -- "$@" -recip "$cert"
 	case $text in
 	*'Public Key Algorithm: rsaEncryption'*)

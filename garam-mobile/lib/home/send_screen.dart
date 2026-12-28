@@ -369,12 +369,17 @@ const sendFacts = {
 
 const _moves = {'assign', 'ask'};
 
-/// Whether every fact of [value] is one this screen can say.
-bool _known(SendValue value) => value.facts.every(
-  (fact) =>
-      sendFacts.contains(fact.name) &&
-      (fact.name != 'move' || _moves.contains(fact.value)),
-);
+/// Whether every fact of [value] is one this screen can say. A choice
+/// is offered more than once; of any other fact only one is drawn.
+bool _known(SendValue value) {
+  final once = <String>{};
+  return value.facts.every(
+    (fact) =>
+        sendFacts.contains(fact.name) &&
+        (fact.name == 'button' || once.add(fact.name)) &&
+        (fact.name != 'move' || _moves.contains(fact.value)),
+  );
+}
 
 class _Message extends StatelessWidget {
   const _Message(

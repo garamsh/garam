@@ -485,11 +485,26 @@ void main() {
     }
   });
 
+  testWidgets('choices offered twice do not stop a send', (tester) async {
+    await _openSend(
+      tester,
+      _value(facts: const [Fact('button', '승인'), Fact('button', '거절')]),
+    );
+
+    expect(find.text('보내기'), findsOneWidget);
+  });
+
   testWidgets('a fact this app cannot say leaves the send to the PC', (
     tester,
   ) async {
-    for (final fact in const [Fact('첨부', '1개'), Fact('move', 'sell')]) {
-      await _openSend(tester, _value(facts: [fact]));
+    for (final facts in const [
+      [Fact('첨부', '1개')],
+      [Fact('move', 'sell')],
+      // Only one of the two would be drawn.
+      [Fact('title', '주간 보고'), Fact('title', '다른 것')],
+      [Fact('unshown', 'thread'), Fact('unshown', 'quote')],
+    ]) {
+      await _openSend(tester, _value(facts: facts));
 
       expect(find.text('PC에서 보고 보내 주세요'), findsOneWidget);
       expect(find.text('보내기'), findsNothing);

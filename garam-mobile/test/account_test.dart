@@ -283,6 +283,99 @@ void main() {
     expect(next.signedIn, isTrue);
   });
 
+  test('a sign-in during a sign-out deletes what was to go first', () async {
+    final phone = await signedIn();
+    issuer.held.add('/api/v1/auth/logout');
+    final left = phone.signOut();
+    while (issuer.received.isEmpty) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+
+    await phone.signIn('sam', 'a long password');
+    await left;
+
+    expect(forgot, 1);
+    expect(vault.leaving, isFalse);
+    expect(phone.signedIn, isTrue);
+    expect(vault.kept, isNotNull);
+    // The new session is bound to it.
+    expect(key.deleted, isFalse);
+  });
+
+  test('a sign-in finishes a sign-out another end overtook', () async {
+    final phone = account();
+    await phone.open(firstRun: false);
+    vault.leaving = true;
+
+    await phone.signIn('sam', 'a long password');
+
+    expect(forgot, 1);
+    expect(vault.leaving, isFalse);
+    expect(vault.kept, isNotNull);
+  });
+
+  test('device keys that would not go go at the next launch', () async {
+    var fails = 1;
+    Account phone() => Account(
+      endpoint: issuer.origin,
+      vault: vault,
+      key: key,
+      identity: identity,
+      now: () => now,
+      patience: const Duration(milliseconds: 300),
+      forgetDevice: () async {
+        if (fails-- > 0) throw Exception('keystore');
+        forgot++;
+      },
+    );
+    await signedIn();
+    final leaving = phone();
+    await leaving.open(firstRun: false);
+
+    await leaving.signOut();
+    expect(vault.leaving, isTrue);
+
+    await phone().open(firstRun: false);
+    expect(forgot, 1);
+    expect(vault.leaving, isFalse);
+  });
+
+  test('a first run waits for a store it can use, and reads nothing', () async {
+    await signedIn();
+    vault.usable = false;
+    var told = false;
+    final phone = account();
+    await openAccount(
+      phone,
+      ran: () async => null,
+      setRan: () async => told = true,
+    );
+    expect(phone.signedIn, isFalse);
+
+    await expectLater(
+      phone.signIn('sam', 'a long password'),
+      throwsA(isA<SignInRefused>()),
+    );
+    expect(issuer.received, isEmpty);
+    expect(vault.kept, isNotNull);
+
+    vault.usable = true;
+    await phone.signIn('sam', 'a long password');
+    expect(forgot, 1);
+    expect(told, isTrue);
+    expect(phone.signedIn, isTrue);
+
+    // The next launch is no first run, and keeps what was signed in.
+    final next = account();
+    await openAccount(
+      next,
+      ran: () async => told,
+      setRan: () async => told = true,
+    );
+    expect(next.signedIn, isTrue);
+    expect(forgot, 1);
+  });
+
   test('a store that cannot be used loses nothing on a first run', () async {
     await signedIn();
     vault

@@ -38,6 +38,7 @@
     "cmdk": "1.1.1",
     "cn": "0.4.0",
     "lucide-react": "^1.28.0",
+    "marked": "16.4.2",
     "pdfjs-dist": "6.5.438",
     "radix-ui": "^1.6.7",
     "shadcn": "4.24.1",

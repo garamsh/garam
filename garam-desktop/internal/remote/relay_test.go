@@ -363,6 +363,13 @@ func (r sessionOf) Follow(ctx context.Context, id format.Hash, on func(remote.Ev
 			stream <- remote.Event{Ended: &e}
 		}
 		stream <- remote.Event{Ready: r.ready(id)}
+		// Each connected device is told of the others.
+		for other, to := range r.streams {
+			if other != id {
+				to <- remote.Event{Present: &remote.Presence{Device: id, On: true}}
+				stream <- remote.Event{Present: &remote.Presence{Device: other, On: true}}
+			}
+		}
 	}
 	r.mu.Unlock()
 	if err != nil {
@@ -373,6 +380,9 @@ func (r sessionOf) Follow(ctx context.Context, id format.Hash, on func(remote.Ev
 		defer r.mu.Unlock()
 		if r.streams[id] == stream {
 			delete(r.streams, id)
+			for _, to := range r.streams {
+				to <- remote.Event{Present: &remote.Presence{Device: id}}
+			}
 		}
 	}()
 	for {

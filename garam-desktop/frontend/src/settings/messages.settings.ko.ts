@@ -513,8 +513,6 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "remote.addedBy": "{date}에 {by}에서 허용",
   "remote.added": "{date}에 허용",
   "remote.kindBrowser": "브라우저, {added}",
-  "remote.deviceHost": "봇이 있는 PC",
-  "remote.devicePC": "대화만 하는 PC",
   "remote.devicePhone": "대화만 하는 휴대폰",
   "remote.deviceBrowser": "대화만 하는 브라우저",
   "remote.fresh": "새 기기",

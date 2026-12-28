@@ -193,6 +193,7 @@ func main() {
 	var accountService *app.AccountService
 	devices := newRemoteUse(remoteGiven{
 		db: db, hub: hub, daemon: local, signedIn: signedIn, speech: speech, send: botNotes.sendAlways,
+		farChanged: func() { wails.Event.Emit(app.RemoteFarChanged) },
 		open: func(url string) error { return wails.Browser.OpenURL(url) },
 		finish: func(ctx context.Context, person string) error {
 			return app.FinishSignInAs(ctx, accountService, person)

@@ -58,6 +58,14 @@ type Event struct {
 	Envelope, Ended *format.Envelope
 	// Ready says that all that waited was given.
 	Ready *Ready
+	// Present says that another device came to garam or left it.
+	Present *Presence
+}
+
+// Presence is whether a device has a connection to garam.
+type Presence struct {
+	Device format.Hash
+	On     bool
 }
 
 // Ready is where garam and the other devices stand once all that waited

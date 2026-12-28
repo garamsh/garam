@@ -33,6 +33,7 @@ func newRemoteUse(g remoteGiven) remoteUse {
 		Send:       g.send,
 		Speech:     g.speech,
 		Person:     g.signedIn.Person,
+		Changed:    g.farChanged,
 		Log:        slog.Default(),
 	})
 	screen := app.Bound(app.NewRemoteScreenService(service))

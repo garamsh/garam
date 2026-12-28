@@ -6,6 +6,7 @@ import { inboxEn } from "./inbox/messages.inbox.en";
 import { settingsEn } from "./settings/messages.settings.en";
 import { botsEn } from "./bots/messages.bots.en";
 import { chatEn } from "./chat/messages.chat.en";
+import { farEn } from "./chat/far/messages.far.en";
 import { seatsEn } from "./teams/messages.seats.en";
 import { orgEn } from "./orgs/messages.org.en";
 import { shellEn } from "./menu/messages.shell.en";
@@ -372,6 +373,7 @@ export const en = {
   "error.internal": "The app hit an internal error. Restart it and try again.",
   ...settingsEn,
   ...chatEn,
+  ...farEn,
   ...botsEn,
   ...canvasEn,
   ...storeEn,

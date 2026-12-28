@@ -206,6 +206,8 @@ func (s *service) connect(ctx context.Context) (held time.Duration, err error) {
 			return s.receive(ctx, *e.Envelope, !ready.IsZero())
 		case e.Ended != nil:
 			return s.receiveEnded(ctx, *e.Ended)
+		case e.Present != nil:
+			return s.present(ctx, *e.Present)
 		case e.Ready != nil && ready.IsZero():
 			if err := s.arrived(ctx, *e.Ready); err != nil {
 				return err

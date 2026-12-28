@@ -7,8 +7,6 @@ export type RemoteWord =
   | "remote.web"
   | "remote.webDetail"
   | "remote.thisPC"
-  | "remote.deviceHost"
-  | "remote.devicePC"
   | "remote.devicePhone"
   | "remote.deviceBrowser"
   | "remote.fresh"

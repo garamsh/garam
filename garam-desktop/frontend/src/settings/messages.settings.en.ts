@@ -512,8 +512,6 @@ export const settingsEn = {
   "remote.addedBy": "Allowed on {by}, {date}",
   "remote.added": "Allowed {date}",
   "remote.kindBrowser": "Browser. {added}",
-  "remote.deviceHost": "A PC with bots",
-  "remote.devicePC": "A PC that only chats",
   "remote.devicePhone": "A phone that only chats",
   "remote.deviceBrowser": "A browser that only chats",
   "remote.fresh": "New",

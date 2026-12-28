@@ -1,9 +1,10 @@
+import { FarsContext } from "../chat/far/useFars";
 import { BotsEmpty } from "@garam/design/bots/empty";
 import { listedWorks, useNow } from "@garam/design/chat/work";
 import { ScreenHead } from "@garam/design/components/screen-head";
 import { useHeldScroll } from "@garam/design/hooks/use-held";
 import { Button } from "@garam/design/ui/button";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useContext, useState } from "react";
 
 import { declaredAI, useAIWords } from "./botAI";
 import { BotProfile } from "./BotProfile";
@@ -67,6 +68,7 @@ export function BotList({
   const words = useAIWords(core);
   const names = useNames(core);
   const say = useSay();
+  const far = useContext(FarsContext);
   const works = useWorks(core);
   // The bot a row asked to delete, until its profile has heard it.
   const [removing, setRemoving] = useState<string>();
@@ -81,7 +83,7 @@ export function BotList({
       .map((one) => one.bot),
   );
   const notice = <PersonalBotNotice core={core} bots={bots} />;
-  if (!bots.length) {
+  if (!bots.length && !far.bots.length) {
     return (
       <>
         {notice}
@@ -177,6 +179,8 @@ export function BotList({
     <>
       {notice}
       <BotTable
+        far={far.bots}
+        chat={chat}
         title={t("menu.mybots")}
         rows={rows}
         chosen={selected}

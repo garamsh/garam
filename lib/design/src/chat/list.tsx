@@ -1,5 +1,6 @@
 import { StarIcon } from "lucide-react";
 import {
+  type ComponentProps,
   Fragment,
   type ReactNode,
   type Ref,
@@ -49,6 +50,9 @@ export interface ListedChat {
   star?: { on: boolean; label: string; toggle: () => void };
   // False for a chat that is not deleted.
   deletable?: boolean;
+  // A chat nothing is done to from here: its row has no menu and is not
+  // picked.
+  fixed?: boolean;
   // The person's own name for it, and the name it has without one.
   named?: string;
   own: string;
@@ -288,9 +292,10 @@ export function ChatList<C extends ListedChat>({
         const spread = !draw && unfolded.has(chat.id) && listedOf.length > 0;
         const inHand =
           !chat.off && listedOf.find((work) => work.state === "running");
+        const Row = chat.fixed ? FixedRow : ManagedChatRow;
         return (
           <Fragment key={chat.id}>
-            <ManagedChatRow
+            <Row
               name={chat.name}
               words={{
                 more: words.more,
@@ -383,7 +388,7 @@ export function ChatList<C extends ListedChat>({
                   )}
                 </div>
               )}
-            </ManagedChatRow>
+            </Row>
             {spread && works && (
               <li inert={!!picked} className="pr-2 pb-1 pl-11">
                 <WorkRows
@@ -543,6 +548,11 @@ export function ChatList<C extends ListedChat>({
       )}
     </>
   );
+}
+
+/** The row of a chat nothing is done to from here. */
+function FixedRow({ children }: ComponentProps<typeof ManagedChatRow>) {
+  return <li className="group/chat relative">{children}</li>;
 }
 
 /**

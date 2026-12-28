@@ -448,6 +448,14 @@ The app around them is [desktop-app.md](./desktop-app.md).
     screen does.
   - **An open view or chat is sent what changes** for a minute after it
     was last said open, gathered for half a second.
+  - **This PC uses the bots of the owner's other PCs** as a phone does:
+    it is listed as one that both runs bots and asks. What another PC
+    said is held in memory alone and asked for again where this PC or
+    that one connects anew, or a word of its may have been lost. What
+    another PC says it serves no more is dropped and confirmed. Words
+    and presses said from here are kept in `hub.db`, with their text,
+    until a chat there shows them or a receipt says what became of them,
+    so they reach a PC that is off and can be taken back.
   - **Served so far:** all a viewer may ask but what goes between PCs: a
     letter is answered as unavailable.
   - A test holds that the package reaches none of those that hold a

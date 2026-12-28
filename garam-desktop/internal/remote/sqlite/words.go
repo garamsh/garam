@@ -131,6 +131,11 @@ func (r *Repository) Take(ctx context.Context, folder string, t remote.Took) err
 				return err
 			}
 		}
+		if t.Answered != nil {
+			if err := answered(ctx, tx, folder, t.From, *t.Answered); err != nil {
+				return err
+			}
+		}
 		if t.Erased > 0 {
 			if err := erased(ctx, tx, folder, t.From, t.Erased); err != nil {
 				return err

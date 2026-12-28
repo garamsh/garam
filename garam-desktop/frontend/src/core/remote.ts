@@ -7,6 +7,8 @@ import type {
   RemoteStatus,
 } from "@garam/design/settings/remote-port";
 
+import { Events } from "@wailsio/runtime";
+
 import { RemoteScreenService } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import type * as app from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 
@@ -91,5 +93,40 @@ export const remoteCore: RemotePort & { built(): Promise<boolean> } = {
 
 export type RemoteCalls = typeof remoteCore;
 
-// The core's part of remote use; absent, Settings offers no screen.
-export const remotePart: { remote?: RemoteCalls } = { remote: remoteCore };
+// The bots of the owner's other PCs, and the chats with them. A field
+// that lists nothing answers an empty list, never null.
+export const remoteFarCore = {
+  fars: async () => (await RemoteScreenService.Fars()) ?? [],
+  open: async (pc: string, chat: string) =>
+    await RemoteScreenService.OpenFar(pc, chat),
+  held: async (pc: string, chat: string) =>
+    await RemoteScreenService.HeldFar(pc, chat),
+  older: async (pc: string, chat: string) => {
+    await RemoteScreenService.OlderFar(pc, chat);
+  },
+  rest: async (pc: string, chat: string, id: string) => {
+    await RemoteScreenService.RestFar(pc, chat, id);
+  },
+  read: async (pc: string, chat: string, place: number) => {
+    await RemoteScreenService.ReadFar(pc, chat, place);
+  },
+  write: async (pc: string, chat: string, bot: string, text: string) => {
+    await RemoteScreenService.WriteFar(pc, chat, bot, text);
+  },
+  answer: async (pc: string, card: string, digest: string, pick: string) => {
+    await RemoteScreenService.AnswerFar(pc, card, digest, pick);
+  },
+  takeBack: async (pc: string, word: string) => {
+    await RemoteScreenService.TakeBackFar(pc, word);
+  },
+  // Calls changed as what a PC said, or what was said to it, changes.
+  onChange: (changed: () => void) =>
+    Events.On("remote-far-changed", () => changed()),
+};
+
+export type RemoteFarCalls = typeof remoteFarCore;
+
+// The core's part of remote use; absent, Settings offers no screen and no
+// other PC's bot is shown.
+export const remotePart: { remote?: RemoteCalls; remoteFar?: RemoteFarCalls } =
+  { remote: remoteCore, remoteFar: remoteFarCore };

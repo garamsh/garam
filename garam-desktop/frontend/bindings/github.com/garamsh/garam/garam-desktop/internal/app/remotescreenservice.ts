@@ -25,6 +25,13 @@ export function Add(kind: string): $CancellablePromise<$models.RemoteApproval> {
 }
 
 /**
+ * AnswerFar presses a button of a card of a PC.
+ */
+export function AnswerFar(pc: string, card: string, digest: string, pick: string): $CancellablePromise<void> {
+    return $Call.ByID(539412814, pc, card, digest, pick);
+}
+
+/**
  * Approvable says that a device began an approval Join would take up.
  */
 export function Approvable(): $CancellablePromise<boolean> {
@@ -69,10 +76,25 @@ export function Elsewhere(): $CancellablePromise<boolean> {
 }
 
 /**
+ * Fars are the other PCs that run bots, none where remote use is off or
+ * this PC does not view them. Asking keeps them saying what they have.
+ */
+export function Fars(): $CancellablePromise<$models.RemoteFarPC[] | null> {
+    return $Call.ByID(1946105617);
+}
+
+/**
  * GoOn goes on after a stop.
  */
 export function GoOn(): $CancellablePromise<void> {
     return $Call.ByID(1030920036);
+}
+
+/**
+ * HeldFar is that chat as it is held, asking nothing.
+ */
+export function HeldFar(pc: string, chat: string): $CancellablePromise<$models.RemoteFarChat> {
+    return $Call.ByID(3629956989, pc, chat);
 }
 
 /**
@@ -83,10 +105,39 @@ export function Join(): $CancellablePromise<$models.RemoteApproval> {
 }
 
 /**
+ * OlderFar asks for the messages before those held.
+ */
+export function OlderFar(pc: string, chat: string): $CancellablePromise<void> {
+    return $Call.ByID(2563042456, pc, chat);
+}
+
+/**
+ * OpenFar is a chat of a PC, asked for anew; the page calls it while the
+ * chat shows, which keeps that PC saying what changes.
+ */
+export function OpenFar(pc: string, chat: string): $CancellablePromise<$models.RemoteFarChat> {
+    return $Call.ByID(594311236, pc, chat);
+}
+
+/**
+ * ReadFar tells that PC that the chat was read up to place.
+ */
+export function ReadFar(pc: string, chat: string, place: number): $CancellablePromise<void> {
+    return $Call.ByID(4079287708, pc, chat, place);
+}
+
+/**
  * Remove removes the device of id from the list.
  */
 export function Remove(id: string): $CancellablePromise<void> {
     return $Call.ByID(2481392335, id);
+}
+
+/**
+ * RestFar asks for the rest of a message's words.
+ */
+export function RestFar(pc: string, chat: string, message: string): $CancellablePromise<void> {
+    return $Call.ByID(1608733134, pc, chat, message);
 }
 
 /**
@@ -119,6 +170,13 @@ export function Status(): $CancellablePromise<$models.RemoteStatus> {
 }
 
 /**
+ * TakeBackFar takes back what was said and no PC began on.
+ */
+export function TakeBackFar(pc: string, word: string): $CancellablePromise<void> {
+    return $Call.ByID(2039906960, pc, word);
+}
+
+/**
  * TurnOff turns remote use off.
  */
 export function TurnOff(): $CancellablePromise<void> {
@@ -138,4 +196,12 @@ export function TurnOn(): $CancellablePromise<void> {
  */
 export function TypeNumber(id: string, $number: string): $CancellablePromise<$models.RemoteApproval> {
     return $Call.ByID(1382011738, id, $number);
+}
+
+/**
+ * WriteFar says text to a bot of a PC; it waits here until that PC takes
+ * it. A chat not begun is named by its bot, with chat "".
+ */
+export function WriteFar(pc: string, chat: string, bot: string, text: string): $CancellablePromise<void> {
+    return $Call.ByID(3062720643, pc, chat, bot, text);
 }

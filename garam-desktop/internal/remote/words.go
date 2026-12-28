@@ -423,6 +423,12 @@ func (s *service) arrived(ctx context.Context, ready Ready) error {
 		if err := s.flush(ctx, d, id); err != nil {
 			return err
 		}
+		if _, ok := d.hosts()[id]; ok {
+			// What it said while this PC was away was lost.
+			held := s.far(id)
+			held.forgetNumber()
+			s.askFar(ctx, d, id, held)
+		}
 		peer, err := s.repository.Peer(ctx, d.Folder, id)
 		if err != nil {
 			return err

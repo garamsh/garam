@@ -6,6 +6,7 @@ import { chatDraft } from "./drafts";
 import {
   type ReactNode,
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -14,7 +15,11 @@ import {
 
 import { EngineInstall } from "../auth/EngineInstall";
 import type { CoworkCore } from "../core/coworkCore";
+import { LooksContext } from "../components/HubAvatar";
 import { useT } from "../i18n";
+import { parseBotLook } from "@garam/design/lib/bot-look";
+import { FarConversation } from "./far/FarConversation";
+import { ga, type FarBot, farID, FarsContext, isFar } from "./far/useFars";
 import { ChatList } from "./ChatList";
 import { ChatPanel, type PanelView } from "./ChatPanel";
 import { declaredAI, useAIWords } from "../bots/botAI";
@@ -66,6 +71,15 @@ export type ChatCore = HubCore &
 // profile of the bot a chat is with beside it (ADR-0365): this PC's by
 // its name, a cluster's by itself. finding shows the dialog a chat is
 // started from.
+// A bot of another PC as the chat screens name one.
+const asParticipant = (of: FarBot): Participant => ({
+  id: of.id,
+  kind: Kind.KindBot,
+  name: of.bot.Name,
+  role: "",
+  look: of.bot.Look,
+});
+
 const NONE: readonly { id: string; name: string }[] = [];
 // How long a chat of this PC waits to be opened by itself for the
 // organizations to say whether theirs is later.
@@ -91,6 +105,7 @@ export function Chat({
   openCowork,
   openLink,
   toldUnreached = false,
+  openDevices,
 }: {
   core: ChatCore;
   // The Cowork a task made from a message goes to; without tasks in it,
@@ -116,6 +131,8 @@ export function Chat({
   signInToClaude: () => void;
   finding: boolean;
   setFinding: (finding: boolean) => void;
+  // Opens Settings at the devices of remote use.
+  openDevices?: () => void;
 }) {
   const t = useT();
   // Absent until the core answers.
@@ -129,6 +146,11 @@ export function Chat({
     showingChat(open?.id);
     return () => showingChat(undefined);
   }, [open?.id]);
+  // The bots of the owner's other PCs, and the one whose chat is open.
+  const far = useContext(FarsContext);
+  const farOpen = far.bots.find((of) => of.id === open?.id);
+  const local = open && isFar(open.id) ? undefined : open;
+  const looks = useContext(LooksContext);
   // The message of the open chat a click asked to show.
   const [shown, setShown] = useState<OpenedChat>();
   // The participant a click named whom the hub does not hold.
@@ -194,7 +216,7 @@ export function Chat({
   );
   const { noClaude, readClaude, accounts, noSandbox } = useClaudeState(
     core,
-    open?.id,
+    local?.id,
   );
   // Nothing of a chat just archived or deleted stays on screen, and the
   // chat that then shows was chosen by nobody.
@@ -234,7 +256,7 @@ export function Chat({
     all,
     bots,
     onCluster,
-    open,
+    open: local,
     organizations,
     listing,
     last,
@@ -264,11 +286,15 @@ export function Chat({
     // The latest chat may be with a bot still to be answered for.
     const latest = recent.keys().next().value;
     if (latest && pending && !bots.some((one) => one.id === latest)) return;
+    const said = far.bots
+      .filter((of) => of.bot.LastAt > 0 && !of.bot.Archived)
+      .sort((a, b) => b.bot.LastAt - a.bot.LastAt)[0];
     const first =
       chats[0] ??
       (dropped.current
         ? undefined
-        : bots.find((one) => !states.get(one.id)?.archived));
+        : (bots.find((one) => !states.get(one.id)?.archived) ??
+          (said && asParticipant(said))));
     if (first) {
       setOpen(first);
       setUnchosen(early || dropped.current ? first.id : undefined);
@@ -287,10 +313,23 @@ export function Chat({
     waited,
     last,
     states,
+    far.bots,
   ]);
+  // A PC that left the list takes its chat with it.
+  const farLeft =
+    !!open &&
+    isFar(open.id) &&
+    !!far.pcs &&
+    !far.pcs.some((pc) => open.id.startsWith(farID(pc.ID, "")));
+  useEffect(() => {
+    if (farLeft) setOpen(undefined);
+  }, [farLeft, setOpen]);
   useEffect(() => {
     if (!opened || !bots || acted.current === opened) return;
-    const other = bots.find((one) => one.id === opened.participant);
+    const there = far.bots.find((of) => of.id === opened.participant);
+    const other =
+      bots.find((one) => one.id === opened.participant) ??
+      (there && asParticipant(there));
     if (!other && pending) return;
     acted.current = opened;
     setUnchosen(undefined);
@@ -299,7 +338,7 @@ export function Chat({
     setAsks((n) => n + 1);
     setMissing(other ? undefined : opened.participant);
     if (other && opened.work) atWorkOf(other.id, opened.work);
-  }, [opened, bots, pending]);
+  }, [opened, bots, pending, far.bots]);
   // Opens the panel of the chat with bot at one of its works, which the
   // chat's opening would otherwise set back to its first view.
   const atWorkOf = (bot: string, id: string) => {
@@ -342,6 +381,20 @@ export function Chat({
   };
 
   const pane = () => {
+    if (open && isFar(open.id)) {
+      return (
+        farOpen &&
+        far.calls && (
+          <FarConversation
+            key={farOpen.id}
+            calls={far.calls}
+            of={farOpen}
+            draft={draft}
+            setDraft={setDraft}
+          />
+        )
+      );
+    }
     if (open) {
       // A bot on a cluster: this PC neither runs it nor knows its task,
       // its settings, and its chat carries no files.
@@ -510,12 +563,24 @@ export function Chat({
     }
     // Where an organization did not answer, whether there is a bot is
     // not known.
-    if (bots?.length === 0 && failed.length === 0) {
+    if (bots?.length === 0 && failed.length === 0 && !far.bots.length) {
+      const off = far.pcs?.find((pc) => !pc.On);
       return (
         <EmptyPane
           heading
-          line={t("chat.noneTitle")}
+          line={
+            off
+              ? t("far.offTitle", {
+                  name: off.Name,
+                  ga: ga(off.Name),
+                })
+              : t("chat.noneTitle")
+          }
+          about={off && t("far.offLine")}
           action={{ label: t("chat.newBot"), run: newBot }}
+          aside={
+            openDevices ? { label: t("far.use"), run: openDevices } : undefined
+          }
         />
       );
     }
@@ -543,20 +608,46 @@ export function Chat({
         open={open?.id}
         asks={asks}
         choose={choose}
+        far={far.bots}
+        chooseFar={(of) => choose(asParticipant(of))}
         reading={
           !failure &&
           (!bots || !chatsRead.data || (bots.length === 0 && pending))
         }
       />
       {finding && (
-        <NewChat
-          everyone={(bots ?? [])
-            .filter((one) => !goneBots.has(one.id))
-            .map(asShown)}
-          where={where}
-          close={() => setFinding(false)}
-          choose={choose}
-        />
+        // A bot of another PC is drawn as that PC draws it.
+        <LooksContext.Provider
+          value={
+            new Map([
+              ...looks,
+              ...far.bots.map(
+                (of) =>
+                  [
+                    of.id,
+                    JSON.stringify(parseBotLook(of.bot.Look, of.bot.ID)),
+                  ] as const,
+              ),
+            ])
+          }
+        >
+          <NewChat
+            everyone={[
+              ...(bots ?? [])
+                .filter((one) => !goneBots.has(one.id))
+                .map(asShown),
+              ...far.bots.map(asParticipant),
+            ]}
+            where={
+              new Map([
+                ...where,
+                ...far.bots.map((of) => [of.id, of.pc.Name] as const),
+              ])
+            }
+            close={() => setFinding(false)}
+            choose={choose}
+          />
+        </LooksContext.Provider>
       )}
       <div className="flex min-h-0 min-w-0 flex-1">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">

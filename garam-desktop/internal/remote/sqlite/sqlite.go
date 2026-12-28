@@ -255,7 +255,7 @@ func (r *Repository) Follow(ctx context.Context, folder string, added []remote.E
 		if err != nil {
 			return err
 		}
-		for _, table := range []string{"remote_key_documents", "remote_peers"} {
+		for _, table := range []string{"remote_key_documents", "remote_wrote", "remote_peers"} {
 			if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE folder = ? AND lower(hex(device)) NOT IN (SELECT value FROM json_each(?))", folder, string(ids)); err != nil {
 				return err
 			}

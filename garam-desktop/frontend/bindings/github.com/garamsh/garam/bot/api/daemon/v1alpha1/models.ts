@@ -63,6 +63,12 @@ export interface Account {
      * Since 0.45.0.
      */
     "method"?: string;
+
+    /**
+     * BotIdentity is the identity (OBJ-12) of the one Bot whose own login this is, and absent of an account
+     * of the place (ACCT-12). Since 0.58.0.
+     */
+    "botIdentity"?: string;
 }
 
 /**

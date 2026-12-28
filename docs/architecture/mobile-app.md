@@ -296,6 +296,11 @@ until Cowork is read there.
   the approved drawings, which `lib/design`'s scale does not hold, each
   named in `lib/design/measures.dart`.
   The font is Pretendard.
+- **The test build holds remote use and is handed to nobody.**
+  `.github/workflows/mobile-testing.yml` starts by hand, on `dev` alone,
+  reads its secrets from the environment `mobile-testing`, signs both
+  apps and keeps neither: a public repository's run leaves no signed
+  file behind. A release is still refused remote use (`build-android`).
 - **The app's version is garam's** without `-dev.N` or `-rc.N`
   (`tool/version.sh`), and both stores' builds of one run take one build
   number, which only grows.

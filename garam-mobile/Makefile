@@ -27,7 +27,7 @@ FLUTTER_BUILD := rm -rf .dart_tool/flutter_build && flutter build
 
 .PHONY: ci assets install format lint test build gen check-gen
 .PHONY: build-android check-android build-ios build-ios-demo shots shots-ios
-.PHONY: check-keys-android check-keys-ios
+.PHONY: check-keys-android check-keys-ios testing-android testing-ios
 
 ci: install format lint check-gen test
 
@@ -121,6 +121,15 @@ check-android: install
 	@grep -qF 'signed with the upload key' build/unsigned.log \
 		|| { cat build/unsigned.log >&2; echo 'check-android: the release failed for another reason' >&2; exit 1; }
 	@echo 'check-android: no release without the upload key'
+
+# The test builds, with remote use and signed (tool/testing-*.sh), which
+# .github/workflows/mobile-testing.yml alone runs, after `make install`.
+# NUMBER is the build number.
+testing-android:
+	tool/testing-android.sh
+
+testing-ios:
+	tool/testing-ios.sh
 
 # Unsigned: it shows the app compiles for a phone, and installs on none.
 build-ios: install

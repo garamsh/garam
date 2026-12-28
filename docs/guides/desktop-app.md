@@ -1,8 +1,8 @@
 # Using the desktop app
 
 How a person installs garam on their PC, gives its bots an AI account,
-and uses the parts of the app and the console that need setting up. The
-first release runs on Linux only.
+and uses the parts of the app and the garam console that need setting
+up. The first release runs on Linux only.
 
 ## Contents
 - Install and update
@@ -112,11 +112,11 @@ Cowork holds your own pages and, in an organization, its pages.
 - **A site inside your network.** Where a secret or a service of a bot
   goes to one, you confirm its address: the bot sends to that address
   alone, and you are asked again if it changes.
-- **In the console,** an administrator writes the rules under
-  **Permissions › Create policy**. A policy says who, can do what,
-  where and when, and either allows or blocks; block wins over allow.
-  The editor also shows the policy code. A new policy is a draft and
-  decides nothing until you **Activate** it.
+- **In the garam console,** an administrator writes the rules under
+  **Permissions › Create rule**. A rule says who, can do what, where and
+  when, and either allows or blocks; block wins over allow. The editor
+  also shows the rule code. A new rule is a draft and decides nothing
+  until you **Apply** it.
 
 ## Seats in an organization
 

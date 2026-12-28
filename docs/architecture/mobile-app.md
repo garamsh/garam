@@ -291,6 +291,9 @@ so on each screen.
   the approved drawings, which `lib/design`'s scale does not hold, each
   named in `lib/design/measures.dart`.
   The font is Pretendard.
+- **The app's version is garam's** without `-dev.N` or `-rc.N`
+  (`tool/version.sh`), and both stores' builds of one run take one build
+  number, which only grows.
 - **An Android release is signed with the store's upload key**, taken
   from the environment at build time, and is not built without it. CI
   reads a profile build, which is handed to nobody. The versions of the

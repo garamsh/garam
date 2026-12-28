@@ -135,6 +135,14 @@ so on each screen.
   looks again before the check and before it gives the entry. A code
   whose time is over, or that was read, is shown no longer. All of it goes through one port, `DevicesPort`, which
   only a build with remote use has an implementation of (`PhoneDevices`).
+- **A browser can also be allowed by numbers**, where the camera cannot
+  read its code: the person types the number the browser shows, then types
+  into the browser the number this phone shows, and says so on the phone,
+  which nothing else tells it. The question and the phone's own check
+  follow as for a code. A wrong number ends the approval, and so does
+  leaving. The phone counts the wrong ones beside the kept list, where
+  signing out does not clear the count; the fifth within an hour ends
+  numbers for an hour. An approval the browser ends allows nothing.
 - **The device list is read off the kept list.** Names, kinds and when
   each was added come from its entries, and from garam only which are
   connected. The list says where it is behind garam's, and where the two

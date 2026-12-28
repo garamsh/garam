@@ -11,10 +11,12 @@ import '../l10n/app_localizations.dart';
 import 'add_confirm_screen.dart';
 import 'add_done_screen.dart';
 import 'add_kind_sheet.dart';
-import 'add_late_screen.dart';
 import 'add_show_screen.dart';
+import 'add_stop_screen.dart';
 import 'device_icon.dart';
 import 'devices_port.dart';
+import 'number_entry_screen.dart';
+import 'number_show_screen.dart';
 import 'pc_words.dart';
 import 'remove_sheet.dart';
 import 'scan_screen.dart';
@@ -44,6 +46,9 @@ class _DeviceListState extends State<DeviceList> {
 
   /// The kind that was being added where adding failed.
   var _kind = DeviceKind.computer;
+
+  /// Whether the browser being added is connected by numbers.
+  var _byNumbers = false;
 
   void _report(Object error, StackTrace stack, _Failed what) {
     FlutterError.reportError(
@@ -90,6 +95,7 @@ class _DeviceListState extends State<DeviceList> {
       final kind = await askKind(context);
       if (kind == null || !mounted) return;
       _kind = kind;
+      _byNumbers = false;
       // Begun again for as long as the person starts over.
       while (await _addOnce(kind)) {}
     } finally {
@@ -97,14 +103,26 @@ class _DeviceListState extends State<DeviceList> {
     }
   }
 
-  /// One approval of a device of [kind]. It answers true where the time was
-  /// over and the person starts again.
+  /// Says why an approval stopped, and answers true where the person starts
+  /// again.
+  Future<bool> _stopped(String title, String then, {bool again = true}) async =>
+      await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (_) => AddStopScreen(title: title, then: then, again: again),
+        ),
+      ) ??
+      false;
+
+  /// One approval of a device of [kind]. It answers true where another one
+  /// is to be begun.
   Future<bool> _addOnce(DeviceKind kind) async {
     final navigator = Navigator.of(context);
     AddStart? begun;
     Object? allowed;
     try {
-      final start = begun = await widget.port.add(kind);
+      final start = begun = await (_byNumbers
+          ? widget.port.addByNumbers()
+          : widget.port.add(kind));
       if (!mounted) return false;
       final AddAsk ask;
       switch (start) {
@@ -116,18 +134,53 @@ class _DeviceListState extends State<DeviceList> {
           if (answer is Exception) throw answer;
           ask = answer as AddAsk;
         case AddScan():
-          final code = await navigator.push<String>(
+          final code = await navigator.push<Object>(
             MaterialPageRoute(
               builder: (context) => ScanScreen(
                 scanner: start.scanner,
                 aim: kind == DeviceKind.browser
                     ? Words.of(context).addAimBrowser
                     : Words.of(context).addAim,
+                numbers: kind == DeviceKind.browser
+                    ? Words.of(context).addByNumbers
+                    : null,
               ),
             ),
           );
           if (code == null || !mounted) return false;
-          ask = await start.read(code);
+          if (code is ScanByNumbers) {
+            // Ended before the next one is begun.
+            begun = null;
+            await start.cancel();
+            _byNumbers = true;
+            return mounted;
+          }
+          ask = await start.read(code as String);
+        case AddNumbers():
+          final typed = await navigator.push<Object>(
+            MaterialPageRoute(
+              builder: (_) => NumberEntryScreen(numbers: start),
+            ),
+          );
+          if (!mounted) return false;
+          if (typed == null) {
+            // Back to the camera.
+            begun = null;
+            await start.cancel();
+            _byNumbers = false;
+            return mounted;
+          }
+          if (typed is Exception) throw typed;
+          final right = typed as ({String number, AddAsk ask});
+          final next = await navigator.push<Object>(
+            MaterialPageRoute(
+              builder: (_) =>
+                  NumberShowScreen(numbers: start, number: right.number),
+            ),
+          );
+          if (next == null || !mounted) return false;
+          if (next is Exception) throw next;
+          ask = right.ask;
       }
       if (!mounted) return false;
       allowed = await navigator.push<Object>(
@@ -149,15 +202,30 @@ class _DeviceListState extends State<DeviceList> {
       }
     } on AddTimedOut catch (error, stack) {
       if (!mounted) return false;
-      // Only a shown code is started again from a screen of its own.
-      if (kind != DeviceKind.phone) {
-        _report(error, stack, _Failed.add);
-        return false;
+      // A scanned code has no screen of its own for this.
+      final words = Words.of(context);
+      if (_byNumbers) return _stopped(words.lateTitle, words.numLateThen);
+      if (kind == DeviceKind.phone) {
+        return _stopped(words.lateTitle, words.lateThen);
       }
-      return await navigator.push<bool>(
-            MaterialPageRoute(builder: (_) => const AddLateScreen()),
-          ) ??
-          false;
+      _report(error, stack, _Failed.add);
+    } on WrongNumber {
+      if (!mounted) return false;
+      // Over at once, so the browser reads it.
+      unawaited(begun?.cancel());
+      begun = null;
+      final words = Words.of(context);
+      return _stopped(words.numWrongTitle, words.numWrongThen);
+    } on NumbersBlocked {
+      if (!mounted) return false;
+      unawaited(begun?.cancel());
+      begun = null;
+      final words = Words.of(context);
+      return _stopped(
+        words.numBlockedTitle,
+        words.numBlockedThen,
+        again: false,
+      );
     } on AddEnded {
       if (mounted) setState(() => _failed = _Failed.ended);
     } on Exception catch (error, stack) {

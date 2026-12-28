@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/devices/kept_list.dart';
 import 'package:garam_mobile/devices/relay.dart';
@@ -468,5 +469,23 @@ void main() {
         reason: '$body',
       );
     }
+  });
+
+  test('a sign-out leaves the wrong numbers noted', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    FlutterSecureStorage.setMockInitialValues({});
+    await SecureTriesStore().write(
+      Tries.read({
+        'wrong': [1, 2],
+        'until': 3,
+      }),
+    );
+
+    await forgetList(SecureListStore(), () async {});
+
+    expect((await SecureTriesStore().read()).json, {
+      'wrong': [1, 2],
+      'until': 3,
+    });
   });
 }

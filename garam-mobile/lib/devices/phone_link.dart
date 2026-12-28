@@ -68,6 +68,7 @@ DevicesPort phoneDevices(ApiCall call) {
       forgetPeers: forgetPeers,
     ).follow,
     keys: const _PhoneAllowingKeys(),
+    tries: SecureTriesStore(),
     now: phoneMoment,
     reason: () {
       final shown = basicLocaleListResolution(

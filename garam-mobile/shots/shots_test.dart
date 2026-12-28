@@ -15,7 +15,9 @@ import 'package:garam_mobile/auth/lock_port.dart';
 import 'package:garam_mobile/design/crew.dart';
 import 'package:garam_mobile/devices/qr_card.dart';
 import 'package:garam_mobile/devices/add_show_screen.dart';
-import 'package:garam_mobile/devices/add_late_screen.dart';
+import 'package:garam_mobile/devices/add_stop_screen.dart';
+import 'package:garam_mobile/devices/number_entry_screen.dart';
+import 'package:garam_mobile/devices/number_show_screen.dart';
 import 'package:garam_mobile/devices/add_confirm_screen.dart';
 import 'package:garam_mobile/devices/add_done_screen.dart';
 import 'package:garam_mobile/devices/device_list.dart';
@@ -959,7 +961,7 @@ Map<String, Finder> _addPhoneCodeParts() {
 }
 
 Map<String, Finder> _addPhoneLateParts() {
-  final screen = find.byType(AddLateScreen);
+  final screen = find.byType(AddStopScreen);
   return {
     'back': _within(screen, find.byType(BackArrow)),
     'title': find.textContaining('멈췄습니다'),
@@ -968,6 +970,48 @@ Map<String, Finder> _addPhoneLateParts() {
     'again': _wideButton('다시 시작'),
   };
 }
+
+Map<String, Finder> _addWebLinkParts() => {
+  'link': find.ancestor(
+    of: find.text('숫자로 연결'),
+    matching: find.byType(TextButton),
+  ),
+};
+
+Map<String, Finder> _addWebNumParts() {
+  final screen = find.byType(NumberEntryScreen);
+  final cells = find.descendant(of: screen, matching: find.byType(Container));
+  return {
+    'back': _within(screen, find.byType(BackArrow)),
+    'title': find.textContaining('적어 주세요'),
+    'line': find.textContaining('로그인하면'),
+    'first cell': cells.at(0),
+    'third cell': cells.at(2),
+    'fourth cell': cells.at(3),
+    'last cell': cells.at(5),
+  };
+}
+
+Map<String, Finder> _addWebShowParts() {
+  final screen = find.byType(NumberShowScreen);
+  return {
+    'back': _within(screen, find.byType(BackArrow)),
+    'title': find.textContaining('적어 주세요'),
+    'line': find.textContaining('적은 뒤'),
+    'first': find.text('706'),
+    'second': find.text('254'),
+    'left': find.textContaining('남음'),
+    'cancel': _wideButton('취소'),
+    'next': _wideButton('다음'),
+  };
+}
+
+Map<String, Finder> _addWebStopParts() => {
+  'title': find.textContaining(RegExp('멈췄습니다|틀렸습니다')),
+  'then': find.textContaining(RegExp('다시 시작해|다시 할 수')),
+  'close': _wideButton('닫기'),
+  if (find.text('다시 시작').evaluate().isNotEmpty) 'again': _wideButton('다시 시작'),
+};
 
 Map<String, Finder> _linkDoneParts() {
   Finder face(int at) =>
@@ -1008,6 +1052,11 @@ const _deviceStates = [
   'add-confirm',
   'add-done',
   'add-web-scan',
+  'add-web-num',
+  'add-web-num-ok',
+  'add-web-wrong',
+  'add-web-late',
+  'add-web-blocked',
   'add-web-confirm',
   'add-web-done',
 ];
@@ -1058,6 +1107,25 @@ Future<void> _showDevices(
       tester,
       find.text(state.startsWith('add-web') ? '브라우저' : 'PC'),
     );
+    final step = state.replaceFirst('add-web-', '');
+    if (const ['num', 'num-ok', 'wrong', 'late', 'blocked'].contains(step)) {
+      devices.blocked = step == 'blocked';
+      await _press(tester, find.text('숫자로 연결'));
+      if (step == 'late') {
+        devices.over = AddTimedOut();
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+      }
+      if (step == 'num-ok' || step == 'wrong') {
+        devices.remains = const Duration(minutes: 1, seconds: 24);
+        await tester.enterText(
+          find.byType(TextField),
+          step == 'num-ok' ? FakeDevices.browserNumber : '111111',
+        );
+        await tester.pumpAndSettle();
+      }
+      return;
+    }
     if (!state.endsWith('scan')) {
       devices.see!('code');
       await tester.pumpAndSettle();
@@ -1872,6 +1940,63 @@ void main() {
         [(_iphone, drawing.addKindIos), (_android, drawing.addKindAndroid)],
         drawing.addKindTexts,
         _addKindParts,
+      ),
+      (
+        'add web link',
+        'add-web-scan',
+        [
+          (_iphone, drawing.addWebLinkIos),
+          (_android, drawing.addWebLinkAndroid),
+        ],
+        drawing.addWebLinkTexts,
+        _addWebLinkParts,
+      ),
+      (
+        'add web number',
+        'add-web-num',
+        [(_iphone, drawing.addWebNumIos), (_android, drawing.addWebNumAndroid)],
+        drawing.addWebNumTexts,
+        _addWebNumParts,
+      ),
+      (
+        'add web show',
+        'add-web-num-ok',
+        [
+          (_iphone, drawing.addWebShowIos),
+          (_android, drawing.addWebShowAndroid),
+        ],
+        drawing.addWebShowTexts,
+        _addWebShowParts,
+      ),
+      (
+        'add web wrong',
+        'add-web-wrong',
+        [
+          (_iphone, drawing.addWebWrongIos),
+          (_android, drawing.addWebWrongAndroid),
+        ],
+        drawing.addWebStopTexts,
+        _addWebStopParts,
+      ),
+      (
+        'add web late',
+        'add-web-late',
+        [
+          (_iphone, drawing.addWebWrongIos),
+          (_android, drawing.addWebWrongAndroid),
+        ],
+        drawing.addWebStopTexts,
+        _addWebStopParts,
+      ),
+      (
+        'add web blocked',
+        'add-web-blocked',
+        [
+          (_iphone, drawing.addWebBlockedIos),
+          (_android, drawing.addWebBlockedAndroid),
+        ],
+        drawing.addWebStopTexts,
+        _addWebStopParts,
       ),
       (
         'add web confirm',

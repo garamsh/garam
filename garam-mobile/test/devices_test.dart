@@ -634,4 +634,117 @@ void main() {
     expect(find.text('허용하지 못했습니다. QR을 다시 띄워 주세요.'), findsOneWidget);
     expect(devices.cancelled, 1);
   });
+
+  /// From the settings to the number a browser shows.
+  Future<void> byNumbers(WidgetTester tester, FakeDevices devices) async {
+    await open(tester, devices);
+    await choose(tester, '브라우저');
+    await tester.tap(find.text('숫자로 연결'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a browser is connected by numbers and then allowed', (
+    tester,
+  ) async {
+    final devices = FakeDevices();
+    await byNumbers(tester, devices);
+    // The camera's approval is over before the other begins.
+    expect(devices.cancelled, 1);
+    expect(find.text('브라우저에 나온 숫자를\n적어 주세요'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), '482913');
+    await tester.pumpAndSettle();
+    expect(find.text('706'), findsOneWidget);
+    expect(find.text('254'), findsOneWidget);
+    expect(find.text('1분 52초 남음'), findsOneWidget);
+    expect(find.text('브라우저에 이 숫자를 적은 뒤\n"다음"을 누르세요.'), findsOneWidget);
+    await tester.tap(find.text('다음'));
+    await tester.pumpAndSettle();
+
+    // Going on allows nothing by itself.
+    expect(devices.asked.where((one) => one.endsWith('allow')), isEmpty);
+    await tester.tap(find.text('허용'));
+    await tester.pumpAndSettle();
+    expect(devices.asked.last, endsWith('allow'));
+    expect(find.text('브라우저를 허용했습니다'), findsOneWidget);
+  });
+
+  testWidgets('a browser that gives up allows nothing', (tester) async {
+    final devices = FakeDevices();
+    await byNumbers(tester, devices);
+    await tester.enterText(find.byType(TextField), '482913');
+    await tester.pumpAndSettle();
+
+    devices.over = const AddEnded();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+
+    expect(find.text('706'), findsNothing);
+    expect(find.text('허용'), findsNothing);
+    expect(devices.asked.where((one) => one.endsWith('allow')), isEmpty);
+    expect(devices.cancelled, 2);
+  });
+
+  testWidgets('a wrong number ends the approval and is begun again', (
+    tester,
+  ) async {
+    final devices = FakeDevices();
+    await byNumbers(tester, devices);
+    await tester.enterText(find.byType(TextField), '111111');
+    await tester.pumpAndSettle();
+
+    expect(find.text('숫자가 달라\n연결을 멈췄습니다'), findsOneWidget);
+    expect(devices.cancelled, 2);
+    await tester.tap(find.text('다시 시작'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+    expect(
+      devices.asked.where((one) => one.endsWith('add numbers')),
+      hasLength(2),
+    );
+  });
+
+  testWidgets('too many wrong numbers offer no other try', (tester) async {
+    final devices = FakeDevices()..blocked = true;
+    await byNumbers(tester, devices);
+
+    expect(find.text('숫자를 다섯 번 틀렸습니다'), findsOneWidget);
+    expect(find.text('다시 시작'), findsNothing);
+    await tester.tap(find.text('닫기'));
+    await tester.pumpAndSettle();
+    expect(find.text('기기 더하기'), findsOneWidget);
+  });
+
+  testWidgets('the time ending while the number is typed is said', (
+    tester,
+  ) async {
+    final devices = FakeDevices();
+    await byNumbers(tester, devices);
+
+    devices.over = AddTimedOut();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+
+    expect(find.text('2분이 지나\n연결을 멈췄습니다'), findsOneWidget);
+    expect(find.text('휴대폰과 브라우저에서\n다시 시작해 주세요.'), findsOneWidget);
+  });
+
+  testWidgets('turning back from the number goes to the camera', (
+    tester,
+  ) async {
+    final devices = FakeDevices();
+    await byNumbers(tester, devices);
+
+    await tester.tap(find.byType(BackArrow));
+    await tester.pumpAndSettle();
+
+    expect(find.text('숫자로 연결'), findsOneWidget);
+    expect(devices.cancelled, 2);
+  });
+
+  testWidgets('only a browser is offered the numbers', (tester) async {
+    await open(tester, FakeDevices());
+    await choose(tester, 'PC');
+    expect(find.text('숫자로 연결'), findsNothing);
+  });
 }

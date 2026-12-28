@@ -67,6 +67,7 @@ class Adding {
     required this.keys,
     required this.now,
     required this.reason,
+    required this.tries,
     this.pause = const Duration(seconds: 1),
     this.timer = Timer.new,
   });
@@ -81,6 +82,7 @@ class Adding {
 
   /// What the phone's own check says it is asked for.
   final String reason;
+  final TriesStore tries;
   final Duration pause;
   final Timer Function(Duration, void Function()) timer;
 
@@ -120,6 +122,25 @@ class Adding {
       rethrow;
     }
     return show;
+  }
+
+  /// Begins to allow a browser by two numbers.
+  Future<AddNumbers> numbers() async {
+    final (:listed, :account, :list) = await _listed(Kind.browser);
+    final ListedNumbers first;
+    try {
+      first = listed.beginNumbers(await now(), await tries.read());
+    } on Refusal catch (refused) {
+      if (refused == Refusal.tries) throw NumbersBlocked();
+      rethrow;
+    }
+    final began = await now();
+    await relay.beginApproval(
+      first.approvalId.text,
+      Kind.browser,
+      way: Way.numbers,
+    );
+    return _Numbers(this, first, began, account, list);
   }
 
   Future<({AsListed listed, String account, Hash list})> _listed(
@@ -205,6 +226,20 @@ abstract class _Approval {
     if (open == null || open['approval'] != _approval) throw const AddEnded();
   }
 
+  /// The part [name] of the open approval, once it is there.
+  Future<Object> _part(String name) async {
+    while (true) {
+      final part = (await _now())[name];
+      if (part != null) return part;
+      await _rest();
+    }
+  }
+
+  Future<Duration> left() async {
+    final passed = (await _adding.now()).running - _began.running;
+    return passed < approvalLasts ? approvalLasts - passed : Duration.zero;
+  }
+
   /// One look at garam. An error that passes says nothing either way.
   Future<void> _check() async {
     await _inTime();
@@ -288,11 +323,7 @@ class _Scan extends _Approval implements AddScan {
   Future<AddAsk> read(String code) async {
     final scanned = _scan.scan(code, await _adding.now());
     // The PC may show its code before garam has its offer.
-    Object? shown;
-    while (shown == null) {
-      shown = (await _now())['newOffer'];
-      if (shown == null) await _rest();
-    }
+    final shown = await _part('newOffer');
     final answer = await scanned.offer(Signed.of(shown), await _adding.now());
     await _asked(
       () => _adding.relay.give(_approval, 'listed-offer', {
@@ -320,12 +351,6 @@ class _Show extends _Approval implements AddShow {
   String get code => _showing.code;
 
   @override
-  Future<Duration> left() async {
-    final passed = (await _adding.now()).running - _began.running;
-    return passed < approvalLasts ? approvalLasts - passed : Duration.zero;
-  }
-
-  @override
   Future<AddAsk> scanned() async {
     while (true) {
       final open = await _now();
@@ -341,6 +366,62 @@ class _Show extends _Approval implements AddShow {
         return _Ask(this, newcomer);
       }
       await _rest();
+    }
+  }
+}
+
+class _Numbers extends _Approval implements AddNumbers {
+  _Numbers(Adding adding, this._first, Moment began, String account, Hash list)
+    : super(adding, began, account, list) {
+    // The browser's half is carried while the person reads its number.
+    _exchanged = _exchange();
+    unawaited(
+      _exchanged.then<void>((_) {}, onError: (Object error) => _failed = error),
+    );
+  }
+
+  final ListedNumbers _first;
+  late final Future<ListedTyping> _exchanged;
+  Object? _failed;
+
+  @override
+  String get _approval => _first.approvalId.text;
+
+  Future<ListedTyping> _exchange() async {
+    final commitment = Hash.read(await _part('commitment'));
+    final (:own, :next) = await _first.commitment(
+      commitment,
+      await _adding.now(),
+    );
+    await _asked(
+      () =>
+          _adding.relay.give(_approval, 'listed-offer', {'document': own.json}),
+    );
+    final offer = Signed.of(await _part('newOffer'));
+    return next.offer(offer, await _adding.now());
+  }
+
+  @override
+  Future<void> check() async {
+    if (_failed case final Exception failed) throw failed;
+    await _check();
+  }
+
+  @override
+  Future<({String number, AddAsk ask})> type(String number) async {
+    final typing = await _exchanged;
+    // Not taken where the browser ended the approval meanwhile.
+    await _now();
+    final tries = await _adding.tries.read();
+    final now = await _adding.now();
+    try {
+      final (:second, :newcomer) = typing.typed(number, now, tries);
+      return (number: second, ask: _Ask(this, newcomer));
+    } on Refusal catch (refused) {
+      if (refused != Refusal.number && refused != Refusal.tries) rethrow;
+      // Stored before the refusal is told.
+      await _adding.tries.write(tries);
+      throw tries.isOpen(now.wall) ? WrongNumber() : NumbersBlocked();
     }
   }
 }

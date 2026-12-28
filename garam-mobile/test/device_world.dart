@@ -143,8 +143,60 @@ class WorldStore implements ListStore {
 }
 
 /// The phone, a list it is in, a new PC and garam between them.
+class WorldTries implements TriesStore {
+  Map<String, Object?>? kept;
+
+  @override
+  Future<Tries> read() async => switch (kept) {
+    null => Tries(),
+    final kept => Tries.read(kept),
+  };
+
+  @override
+  Future<void> write(Tries tries) async => kept = tries.json;
+}
+
 class World {
   final store = WorldStore();
+  final tries = WorldTries();
+
+  /// The way the open approval says it goes.
+  String? openWay;
+
+  /// The browser that connects by numbers, its commitment, and the number
+  /// it shows once it has the phone's offer.
+  NewNumbers? browser;
+  Hash? commitment;
+  Signed? browserOffer;
+  NewTyping? browserTyping;
+  String? browserShows;
+
+  /// The browser begins its half of the open approval.
+  Future<void> browses() async {
+    final identity = SoftwareKey();
+    final device = await madeDevice(
+      identity,
+      SoftwareKey(),
+      Kind.browser,
+      'Chrome',
+    );
+    final begun = await AsNew(
+      account: account,
+      device: device,
+      identity: identity,
+    ).beginNumbers(RandomId.read(open!), moment(), Tries());
+    browser = begun.next;
+    commitment = begun.commitment;
+  }
+
+  void _browserAnswers() {
+    final given = parts['listed-offer'] as Map<String, Object?>?;
+    if (browser == null || browserShows != null || given == null) return;
+    final answer = browser!.offer(Signed.of(given['document']), moment());
+    browserOffer = answer.own;
+    browserShows = answer.first;
+    browserTyping = answer.next;
+  }
 
   /// Whether the list can be followed.
   var reached = true;
@@ -241,15 +293,18 @@ class World {
       final begun = body! as Map<String, Object?>;
       open = begun['approval']! as String;
       openAdds = begun['adds']! as String;
+      openWay = begun['way']! as String;
       return (201, <String, Object?>{});
     }
     if (method == 'GET' && path == '/v1/me/remote/approvals') {
+      _browserAnswers();
       return (
         200,
         <String, Object?>{
           'approval': open,
           if (shown != null && late-- <= 0) 'newOffer': shown!.json,
-          'newOffer': ?scannedOffer,
+          'commitment': ?commitment?.text,
+          'newOffer': ?(browserOffer?.json ?? scannedOffer),
           'proof': ?scannedProof,
         },
       );
@@ -332,6 +387,7 @@ class World {
     store: store,
     follow: follow,
     keys: keys,
+    tries: tries,
     now: () async => moment(),
     reason: '새 PC를 허용합니다',
     timer: (_, over) => Timer(Duration.zero, over),

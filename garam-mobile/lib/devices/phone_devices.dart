@@ -28,6 +28,7 @@ class PhoneDevices implements DevicesPort {
     required this.reason,
     required this.camera,
     required this.confirms,
+    required this.tries,
     this.timer = Timer.periodic,
   });
 
@@ -48,6 +49,7 @@ class PhoneDevices implements DevicesPort {
   /// The entries that the PC of that ID said it acts by.
   final Future<List<remote.Hash>> Function(remote.Hash host) confirms;
   final Timer Function(Duration, void Function(Timer)) timer;
+  final TriesStore tries;
 
   final _changed = StreamController<void>.broadcast();
 
@@ -200,18 +202,24 @@ class PhoneDevices implements DevicesPort {
 
   @override
   Future<AddStart> add(DeviceKind kind) async {
-    final adding = Adding(
-      relay: relay,
-      store: store,
-      follow: follow,
-      keys: keys,
-      now: now,
-      reason: reason(),
-    );
+    final adding = _adding();
     return kind == DeviceKind.phone
         ? adding.show()
         : adding.scan(kind: kind, scanner: camera);
   }
+
+  @override
+  Future<AddNumbers> addByNumbers() => _adding().numbers();
+
+  Adding _adding() => Adding(
+    relay: relay,
+    store: store,
+    follow: follow,
+    keys: keys,
+    now: now,
+    reason: reason(),
+    tries: tries,
+  );
 }
 
 /// The devices of [list], this phone's being [own], and after them those

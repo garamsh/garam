@@ -253,5 +253,16 @@
   "addFailedPhone": "허용하지 못했습니다. QR을 다시 띄워 주세요.",
   "linkAskPhone": "{name}{joiner}\n연결할까요?",
   "@linkAskPhone": {"placeholders": {"name": {"type": "String"}, "joiner": {"type": "String"}}},
-  "linkAllowOnPhone": "쓰던 휴대폰에서도 허용을 눌러 주세요."
+  "linkAllowOnPhone": "쓰던 휴대폰에서도 허용을 눌러 주세요.",
+  "addByNumbers": "숫자로 연결",
+  "numTitle": "브라우저에 나온 숫자를\n적어 주세요",
+  "numLine": "브라우저에서 garam에 로그인하면 나옵니다.",
+  "numShowTitle": "이 숫자를\n브라우저에 적어 주세요",
+  "numShowNext": "브라우저에 이 숫자를 적은 뒤\n\"다음\"을 누르세요.",
+  "next": "다음",
+  "numWrongTitle": "숫자가 달라\n연결을 멈췄습니다",
+  "numWrongThen": "휴대폰과 브라우저에서\n새 숫자로 다시 시작해 주세요.",
+  "numLateThen": "휴대폰과 브라우저에서\n다시 시작해 주세요.",
+  "numBlockedTitle": "숫자를 다섯 번 틀렸습니다",
+  "numBlockedThen": "한 시간 뒤에 다시 할 수 있습니다."
 }

@@ -120,6 +120,20 @@ class FakeDevices implements DevicesPort, AddScan {
   @override
   Future<void> cancel() async => cancelled++;
 
+  /// The number the demo's browser shows; another one is wrong.
+  static const browserNumber = '482913';
+
+  /// Set, no number is taken.
+  var blocked = false;
+
+  @override
+  Future<AddNumbers> addByNumbers() async {
+    asked.add('$demoMarker add numbers');
+    if (blocked) throw NumbersBlocked();
+    adding = DeviceKind.browser;
+    return _FakeNumbers(this);
+  }
+
   /// How long a shown code still holds, and what comes of the scan.
   var remains = const Duration(minutes: 1, seconds: 52);
   var shown = Completer<AddAsk>();
@@ -161,6 +175,31 @@ class _FakeShow implements AddShow {
   Future<AddAsk> scanned() {
     devices.asked.add('$demoMarker show');
     return devices.shown.future;
+  }
+
+  @override
+  Future<void> cancel() async => devices.cancelled++;
+}
+
+class _FakeNumbers implements AddNumbers {
+  _FakeNumbers(this.devices);
+
+  final FakeDevices devices;
+
+  @override
+  Future<Duration> left() async => devices.remains;
+
+  @override
+  Future<void> check() async {
+    if (devices.over case final over?) throw over;
+  }
+
+  @override
+  Future<({String number, AddAsk ask})> type(String number) async {
+    devices.asked.add('$demoMarker type $number');
+    await check();
+    if (number != FakeDevices.browserNumber) throw WrongNumber();
+    return (number: '706254', ask: _FakeAsk(devices));
   }
 
   @override

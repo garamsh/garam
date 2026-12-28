@@ -429,6 +429,9 @@ abstract final class AgeMeasures {
 abstract final class FormMeasures {
   static const double side = 24;
   static const double top = 8;
+  static const double footSide = 20;
+  static const double footTop = 10;
+  static const double footBottom = 8;
   static const double fieldTop = 24;
   static const double labelGap = 8;
   static const double fieldHeight = 54;
@@ -516,6 +519,35 @@ abstract final class LinkMeasures {
   static const double crewBottom = 30;
 }
 
+/// Allowing a browser by two numbers.
+abstract final class NumberMeasures {
+  static const int digits = 6;
+  static const line = TextSpec(size: 16, height: 1.5);
+  static const double cellsTop = 34;
+  static const double cellWidth = 50;
+  static const double cellHeight = 60;
+  static const double cellRadius = 13;
+  static const double cellGap = 8;
+
+  /// What the two groups of three stand further apart by.
+  static const double groupGap = 8;
+  static const digit = TextSpec(size: 27, weight: 600);
+  static const double glow = 0.35;
+  static const double glowWidth = 3;
+  static const double caretWidth = 2;
+  static const double caretHeight = 28;
+  static const double shownTop = 64;
+  static const double shownGap = 18;
+  static const shown = TextSpec(
+    size: 54,
+    weight: 650,
+    height: 1,
+    letterSpacing: 0.03,
+    tabular: true,
+  );
+  static const double leftTop = 22;
+}
+
 /// The code this phone shows.
 abstract final class QrMeasures {
   static const double card = 248;
@@ -563,6 +595,10 @@ abstract final class ScanMeasures {
   static const double closeTop = 10;
   static const double aimBottom = 56;
   static const aim = TextSpec(size: 18, weight: 600);
+  static const numbers = TextSpec(size: 16, weight: 600);
+  static const double numbersSide = 14;
+  static const double numbersBottom = 58;
+  static const double numbersUnder = 2;
 }
 
 abstract final class ScanColours {

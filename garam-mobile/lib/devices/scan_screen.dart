@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -41,13 +43,27 @@ class ScanNotices extends InheritedWidget {
   bool updateShouldNotify(ScanNotices old) => notice != old.notice;
 }
 
-/// The camera, until it reads a code; it answers the first one.
+/// The person wants to connect by numbers, without the camera.
+final class ScanByNumbers {
+  const ScanByNumbers();
+}
+
+/// The camera, until it reads a code; it answers the first one, or
+/// [ScanByNumbers] where [numbers] offers that and it is pressed.
 class ScanScreen extends StatefulWidget {
-  const ScanScreen({super.key, required this.scanner, required this.aim});
+  const ScanScreen({
+    super.key,
+    required this.scanner,
+    required this.aim,
+    this.numbers,
+  });
 
   /// The camera's view, which hands on each code it reads.
   final Widget Function(ValueChanged<String> onCode) scanner;
   final String aim;
+
+  /// The words of the way to connect by numbers, where there is one.
+  final String? numbers;
 
   @override
   State<ScanScreen> createState() => _ScanScreenState();
@@ -74,6 +90,11 @@ class _ScanScreenState extends State<ScanScreen> {
   @override
   Widget build(BuildContext context) {
     final words = Words.of(context);
+    // Drawn from the screen's edge, over what the system keeps there.
+    final under = math.max(
+      0.0,
+      ScanMeasures.numbersBottom - MediaQuery.paddingOf(context).bottom,
+    );
     return Concealed(
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
@@ -151,11 +172,13 @@ class _ScanScreenState extends State<ScanScreen> {
                         const Spacer(),
                       ] else
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(
+                          padding: EdgeInsets.fromLTRB(
                             LinkMeasures.side,
                             0,
                             LinkMeasures.side,
-                            ScanMeasures.aimBottom,
+                            widget.numbers == null
+                                ? ScanMeasures.aimBottom
+                                : math.max(0, ScanMeasures.aimBottom - under),
                           ),
                           child: Text(
                             switch (notice) {
@@ -165,6 +188,45 @@ class _ScanScreenState extends State<ScanScreen> {
                             },
                             textAlign: TextAlign.center,
                             style: ScanMeasures.aim.style(ScanColours.ink),
+                          ),
+                        ),
+                      if (widget.numbers case final numbers?)
+                        Padding(
+                          padding: EdgeInsets.only(bottom: under),
+                          child: TextButton(
+                            onPressed: () =>
+                                Navigator.of(context)
+                                    .pop(const ScanByNumbers()),
+                            style: TextButton.styleFrom(
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              minimumSize: const Size(
+                                0,
+                                FormMeasures.linkHeight,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: ScanMeasures.numbersSide,
+                              ),
+                            ),
+                            // A line of its own: a text's underline would
+                            // cross the letters.
+                            child: DecoratedBox(
+                              decoration: const BoxDecoration(
+                                border: Border(
+                                  bottom: BorderSide(color: ScanColours.ink),
+                                ),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.only(
+                                  bottom: ScanMeasures.numbersUnder,
+                                ),
+                                child: Text(
+                                  numbers,
+                                  style: ScanMeasures.numbers.style(
+                                    ScanColours.ink,
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                     ],

@@ -62,6 +62,29 @@ abstract interface class ListStore {
   Future<void> unconfirm();
 }
 
+/// The wrong numbers typed on this phone. They are kept across approvals,
+/// restarts and sign-outs, so none of those gives more guesses.
+abstract interface class TriesStore {
+  Future<Tries> read();
+  Future<void> write(Tries tries);
+}
+
+class SecureTriesStore implements TriesStore {
+  static const _key = 'number_tries';
+
+  @override
+  Future<Tries> read() async {
+    final kept = await SecureListStore._storage.read(key: _key);
+    return kept == null
+        ? Tries()
+        : Tries.read(jsonDecode(kept) as Map<String, Object?>);
+  }
+
+  @override
+  Future<void> write(Tries tries) =>
+      SecureListStore._storage.write(key: _key, value: jsonEncode(tries.json));
+}
+
 /// The Keychain or the Keystore's storage, so that nothing outside the
 /// app sets what the phone trusts.
 class SecureListStore implements ListStore {

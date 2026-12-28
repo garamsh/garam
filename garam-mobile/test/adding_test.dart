@@ -3,7 +3,16 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/devices/adding.dart';
 import 'package:garam_mobile/devices/devices_port.dart'
-    show AddAsk, AddEnded, AddShow, AddTimedOut, DeviceKind, ResultUnknown;
+    show
+        AddAsk,
+        AddEnded,
+        AddNumbers,
+        AddShow,
+        AddTimedOut,
+        DeviceKind,
+        NumbersBlocked,
+        ResultUnknown,
+        WrongNumber;
 import 'package:garam_mobile/devices/kept_list.dart';
 import 'package:garam_mobile/devices/relay.dart';
 import 'package:garam_remote/garam_remote.dart';
@@ -466,6 +475,95 @@ void main() {
       expect(ask.seesChats, sees);
     });
   }
+
+  /// An approval by numbers in which the browser has begun its half.
+  Future<AddNumbers> byNumbers() async {
+    final numbers = await world.adding().numbers();
+    await world.browses();
+    while (world.browserShows == null) {
+      await numbers.check();
+      await Future<void>.delayed(Duration.zero);
+    }
+    return numbers;
+  }
+
+  String other(String number) => number == '000000' ? '000001' : '000000';
+
+  test('a browser is added by the two numbers, and only by allowing', () async {
+    final numbers = await byNumbers();
+    expect(world.openWay, 'numbers');
+    expect(world.openAdds, Kind.browser.name);
+
+    final (:number, :ask) = await numbers.type(world.browserShows!);
+    // The browser takes the number the phone shows.
+    world.browserTyping!.typed(number, world.moment(), Tries());
+    expect(ask.kind, DeviceKind.browser);
+    expect(ask.name, 'Chrome');
+    expect(world.appended, isNull);
+
+    expect(await ask.allow(), isTrue);
+    expect(world.list.devices.last.kind, Kind.browser);
+  });
+
+  test('a wrong number is noted and adds nothing', () async {
+    final numbers = await byNumbers();
+
+    await expectLater(
+      numbers.type(other(world.browserShows!)),
+      throwsA(isA<WrongNumber>()),
+    );
+    expect(world.tries.kept!['wrong'], hasLength(1));
+    expect(world.appended, isNull);
+  });
+
+  test('the fifth wrong number begins no more approvals', () async {
+    for (var time = 1; time <= 5; time++) {
+      world
+        ..browser = null
+        ..commitment = null
+        ..browserOffer = null
+        ..browserShows = null
+        ..parts.clear();
+      final numbers = await byNumbers();
+      await expectLater(
+        numbers.type(other(world.browserShows!)),
+        throwsA(time < 5 ? isA<WrongNumber>() : isA<NumbersBlocked>()),
+      );
+    }
+    world.asked.clear();
+
+    await expectLater(world.adding().numbers(), throwsA(isA<NumbersBlocked>()));
+    expect(world.asked, isNot(contains('POST /v1/me/remote/approvals')));
+  });
+
+  test('a number typed after the browser gave up is not taken', () async {
+    final numbers = await byNumbers();
+    final number = world.browserShows!;
+    // The phone has the browser's offer by now.
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    world.open = null;
+
+    await expectLater(numbers.type(number), throwsA(isA<AddEnded>()));
+    await expectLater(numbers.check(), throwsA(isA<AddEnded>()));
+  });
+
+  test('an approval by numbers is over after two minutes', () async {
+    final numbers = await world.adding().numbers();
+    world.running += approvalLasts;
+
+    expect(await numbers.left(), Duration.zero);
+    await expectLater(numbers.check(), throwsA(isA<AddTimedOut>()));
+  });
+
+  test('an offer that was not committed to is refused', () async {
+    final numbers = await world.adding().numbers();
+    await world.browses();
+    // Another hash than the browser's.
+    world.commitment = world.list.id;
+
+    await expectLater(numbers.type('123456'), throwsA(Refusal.commit));
+    await expectLater(numbers.check(), throwsA(Refusal.commit));
+  });
 }
 
 extension on AddShow {

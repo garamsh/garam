@@ -133,7 +133,7 @@ func TestRemote_CarriesTheListAndTheKeys(t *testing.T) {
 	assert.JSONEq(t, twoText, api.sent["POST "+entries])
 	known, err := r.Known(ctx)
 	require.NoError(t, err)
-	assert.Equal(t, []remote.Known{{Device: device, Document: one, Leaving: &two}}, known)
+	assert.Equal(t, []remote.Known{{Device: device, Document: one, Leaving: &two, Connected: true}}, known)
 	require.NoError(t, r.Publish(ctx, device, one))
 	assert.JSONEq(t, oneText, api.sent["PUT "+own+"/key-document"])
 	require.NoError(t, r.Claim(ctx, device, two))

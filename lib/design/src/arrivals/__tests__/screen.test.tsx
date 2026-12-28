@@ -1,0 +1,274 @@
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+
+import { type ArrivalsEnv, ArrivalsProvider } from "../env";
+import type { InboxRead, InboxRow, LinkPreview } from "../model";
+import type { InboxPort } from "../port";
+import { read, row, sender } from "../testing";
+import { InboxScreen } from "../screen";
+
+const env: ArrivalsEnv = {
+  t: (word, values) =>
+    values ? `${word} ${Object.values(values).join(" ")}` : word,
+  when: (at) => at.slice(11, 16),
+  why: (error) => (error as Error).message,
+  open: vi.fn(),
+  openLink: vi.fn(),
+};
+
+const question = row({
+  id: "q",
+  link: "task",
+  kind: "task",
+  what: "question",
+  title: "Two minutes?",
+  from: sender("Jin", true),
+  turn: true,
+  reply: "answer",
+  opens: "task",
+  ask: {
+    buttons: [
+      { label: "Two", kind: "primary" },
+      { label: "Thirty", kind: "default" },
+    ],
+  },
+});
+
+function show(
+  rows: readonly InboxRow[],
+  over: Partial<InboxPort> = {},
+  done: Partial<InboxRead> = {},
+) {
+  const port: InboxPort = {
+    read: vi.fn(async (query) =>
+      query.done ? read(done) : read({ rows, yours: 1 }),
+    ),
+    documents: vi.fn(async (): Promise<LinkPreview[]> => []),
+    answer: vi.fn(async () => {}),
+    reply: vi.fn(async () => {}),
+    finish: vi.fn(async () => {}),
+    markRead: vi.fn(async () => {}),
+    ...over,
+  };
+  render(
+    <ArrivalsProvider env={env}>
+      <InboxScreen port={port} />
+    </ArrivalsProvider>,
+  );
+  return port;
+}
+
+const line = (name: RegExp) => screen.findByRole("button", { name });
+const pane = () => within(screen.getByRole("main"));
+
+describe("InboxScreen", () => {
+  it("opens a line and sends one of its answers once", async () => {
+    let finish = () => {};
+    const port = show([question], {
+      answer: vi.fn(
+        () => new Promise<void>((resolve) => (finish = () => resolve())),
+      ),
+    });
+    await userEvent.click(await line(/Two minutes/));
+    await userEvent.click(pane().getByRole("button", { name: "Two" }));
+    expect(port.answer).toHaveBeenCalledWith(question, { button: 0 });
+    expect(pane().getByRole("button", { name: "Two" })).toBeDisabled();
+    expect(pane().getByRole("button", { name: "Thirty" })).toBeDisabled();
+    await act(async () => finish());
+    expect(pane().getByRole("button", { name: "Thirty" })).toBeDisabled();
+  });
+
+  it("sends a line of one's own words as an answer on Enter", async () => {
+    const port = show([question]);
+    await userEvent.click(await line(/Two minutes/));
+    await userEvent.type(
+      pane().getByRole("textbox", { name: "arrivals.answer.other" }),
+      "Five{Enter}",
+    );
+    expect(port.answer).toHaveBeenCalledWith(question, { words: "Five" });
+  });
+
+  it("answers a mention with a reply on its page", async () => {
+    const mention = row({
+      title: "Notice",
+      reply: "page",
+      line: "@Sam please check",
+    });
+    const port = show([mention]);
+    await userEvent.click(await line(/Notice/));
+    await userEvent.type(
+      pane().getByRole("textbox", { name: "arrivals.reply.page" }),
+      "Done{Enter}",
+    );
+    expect(port.reply).toHaveBeenCalledWith(mention, "Done");
+    expect(port.answer).not.toHaveBeenCalled();
+  });
+
+  it("shows how another answered first in place of the buttons", async () => {
+    show(
+      [],
+      {},
+      {
+        rows: [
+          {
+            ...question,
+            done: true,
+            outcome: {
+              by: sender("Ji"),
+              at: "2026-12-28T14:33:00Z",
+              takenBack: false,
+              label: "Two",
+            },
+          },
+        ],
+      },
+    );
+    await userEvent.click(await line(/arrivals.done/));
+    await userEvent.click(await line(/Two minutes/));
+    expect(pane().getByText(/Ji, 14:33/)).toBeInTheDocument();
+    expect(pane().queryByRole("button", { name: "Thirty" })).toBeNull();
+    expect(pane().queryByRole("textbox")).toBeNull();
+  });
+
+  it("says a question was taken back and takes no answer", async () => {
+    show(
+      [],
+      {},
+      {
+        rows: [
+          {
+            ...question,
+            outcome: { at: "2026-12-28T14:33:00Z", takenBack: true },
+          },
+        ],
+      },
+    );
+    await userEvent.click(await line(/arrivals.done/));
+    await userEvent.click(await line(/Two minutes/));
+    expect(pane().getByText("arrivals.answer.takenBack")).toBeInTheDocument();
+    expect(pane().queryByRole("textbox")).toBeNull();
+  });
+
+  it("says once how many linked pages cannot be seen", async () => {
+    show([question], {
+      documents: vi.fn(async (): Promise<LinkPreview[]> => [
+        { link: "a", state: "read", title: "Failures" },
+        { link: "b", state: "hidden" },
+        { link: "c", state: "hidden" },
+        { link: "grn:d", state: "off" },
+      ]),
+    });
+    await userEvent.click(await line(/Two minutes/));
+    expect(await pane().findByText("Failures")).toBeInTheDocument();
+    expect(pane().getByText("arrivals.doc.hiddenMany 2")).toBeInTheDocument();
+    await userEvent.click(pane().getByRole("button", { name: "grn:d" }));
+    expect(env.openLink).toHaveBeenCalledWith("grn:d");
+  });
+
+  it("moves between lines by arrow and closes the open one by Escape", async () => {
+    show([question, row({ id: "n", link: "n", title: "News" })]);
+    const first = await line(/Two minutes/);
+    first.focus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(await line(/News/)).toHaveFocus();
+    await userEvent.keyboard("{ArrowUp}{Enter}");
+    expect(pane().getByRole("heading", { name: "Two minutes?" })).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    expect(pane().getByText("arrivals.choose")).toBeInTheDocument();
+    expect(first).toHaveFocus();
+  });
+
+  it("marks what is opened as read", async () => {
+    const port = show([{ ...question, read: false }]);
+    await userEvent.click(await line(/Two minutes/));
+    expect(port.markRead).toHaveBeenCalledWith(["q"]);
+    expect(
+      screen.queryByRole("img", { name: "arrivals.unreadMark" }),
+    ).toBeNull();
+  });
+
+  it("says a failed read and reads again when asked", async () => {
+    let down = true;
+    show([], {
+      read: vi.fn(async () => {
+        if (down) throw new Error("offline");
+        return read();
+      }),
+    });
+    expect(await screen.findByText("arrivals.failed")).toBeInTheDocument();
+    down = false;
+    await userEvent.click(
+      screen.getByRole("button", { name: "arrivals.retry" }),
+    );
+    await waitFor(() =>
+      expect(screen.getByText("arrivals.empty")).toBeInTheDocument(),
+    );
+  });
+
+  it("does not send on the Enter that ends a syllable", async () => {
+    const port = show([question]);
+    await userEvent.click(await line(/Two minutes/));
+    const box = pane().getByRole("textbox");
+    await userEvent.type(box, "Five");
+    fireEvent.keyDown(box, { key: "Enter", isComposing: true });
+    expect(port.answer).not.toHaveBeenCalled();
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(port.answer).toHaveBeenCalledOnce();
+    await act(async () => {});
+  });
+
+  it("shows a line as unread again where the mark did not take", async () => {
+    show([{ ...question, read: false }], {
+      markRead: vi.fn(async () => {
+        throw new Error("offline");
+      }),
+    });
+    await userEvent.click(await line(/Two minutes/));
+    expect(
+      await screen.findByRole("img", { name: "arrivals.unreadMark" }),
+    ).toBeInTheDocument();
+  });
+
+  it("drops a read that answers after a newer one", async () => {
+    let changed = () => {};
+    let late = () => {};
+    let reads = 0;
+    show([], {
+      subscribe: (tell) => {
+        changed = tell;
+        return () => {};
+      },
+      read: vi.fn(({ done }) => {
+        const mine = ++reads;
+        const title = mine <= 2 ? "Old" : "New";
+        const answer = done ? read() : read({ rows: [row({ title })] });
+        if (mine > 2) return Promise.resolve(answer);
+        return new Promise<InboxRead>((resolve) => {
+          const before = late;
+          late = () => {
+            before();
+            resolve(answer);
+          };
+        });
+      }),
+    });
+    await act(async () => changed());
+    await act(async () => late());
+    expect(await line(/New/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Old/ })).toBeNull();
+  });
+
+  it("does not draw the title of a page the reader may not see", async () => {
+    show([row({ title: "Secret plan", preview: "hidden" })]);
+    expect(await line(/arrivals.doc.hidden/)).toBeInTheDocument();
+    expect(screen.queryByText("Secret plan")).toBeNull();
+  });
+});

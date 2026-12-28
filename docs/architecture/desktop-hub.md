@@ -1399,19 +1399,17 @@ refuse such a bot when they are built (decision 16).
   to another. The mail limit and the wake chain's limits are the
   owner's settings; the bot-to-bot switch is gone (decision 13,
   ADR-0321, migration 0051).
-- **Decided, not built: a bot reads its organization's people, roles and
-  teams**
-  ([ADR-0478](./adr/0478-a-bot-reads-its-organizations-people-roles-and-teams-only-in-a-turn-its-owner-typed-at-that-pc-and-a-change-takes-the-owners-press.md)).
-  The hub serves two tools to a registered bot whose owner turned it on.
-  It asks at every call that the turn in hand began with words typed in
-  the app at this PC, and not on another device, by the press of a card
-  or by garam, and that no other tool gave the turn outside content. It
-  keeps with each message whether it was typed here. What the tools
-  answer marks the turn as a document of the organization does. Where
-  two have one name the owner chooses on a card. The hub holds the
-  read's token in memory. A PC with a bot that runs without isolation
-  has no such tool, unless the organization allowed that PC. A change to
-  people or teams is to take the owner's press.
+- **Decided, not built: a bot manages its organization by the hub's
+  tools**
+  ([ADR-0480](./adr/0480-a-bot-manages-its-organization-as-a-person-does-by-permission-alone-and-never-past-what-it-and-its-owner-hold.md)).
+  Three tools of `bot/api/hubtool` serve one table made from
+  `api/openapi.yaml`: what there is, one that reads and one that
+  changes. A `garam` command in the workspace calls the same table
+  through the hub. The hub asks for a token for the one call and keeps
+  it in memory; the gateway asks for none of these actions. What the
+  tools answer marks the turn as a document of the organization does,
+  and a restricted task has none of them. Each run has a way to the hub
+  of its own, which ends with it, as does whatever the run started.
 - **Decided, not built: a personal bot manages the PC's other personal
   bots by switches**, rows of `grants` that `internal/permission`
   answers, off at first and set by the owner in the profile's "What this

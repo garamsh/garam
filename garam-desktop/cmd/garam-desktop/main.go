@@ -561,7 +561,7 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 		return nil, app.Hub{}, nil, "", errors.Join(err, db.Close())
 	}
 	garam := account.RegisteredBots{Client: signedIn, PC: pc}
-	hub, err := app.NewHub(ctx, db, cmp.Or(current.Name, current.Username), app.HubParts{
+	hub, err := app.NewHub(ctx, db, personName(runtime.GOOS, current), app.HubParts{
 		Daemon: local, Keyring: keyring.Keyring{}, Values: secretkeyring.Keyring{}, Now: time.Now, Sleep: place.ClockSleep,
 		Foundry: app.FoundryOf(os.UserHomeDir),
 		Account: app.AccountOrganizations{Client: signedIn}, DecisionMaxAge: maxAge,

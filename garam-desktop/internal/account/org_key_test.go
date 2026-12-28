@@ -27,7 +27,7 @@ func TestOrgKeys_ReadsEachModelRouteByNameWithItsState(t *testing.T) {
 				"ready": map[string]any{"status": "False", "reason": "KeyMissing", "message": "no Secret openai-key"}},
 		}})
 	}
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 
 	keys, err := c.OrgKeys(t.Context(), "acme")
 	require.NoError(t, err)
@@ -44,7 +44,7 @@ func TestOrgKeys_AnswersARefusal(t *testing.T) {
 	f.extra = func(w http.ResponseWriter, r *http.Request, path string) bool {
 		return path == "/v1/orgs/acme/model-routes" && answer(w, 503, map[string]any{"error": "down"})
 	}
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 	_, err := c.OrgKeys(t.Context(), "acme")
 	require.Error(t, err)
 }

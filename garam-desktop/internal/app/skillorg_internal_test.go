@@ -149,8 +149,7 @@ func orgSignedIn(t *testing.T) (*orgGaram, *account.Client) {
 		}
 	}))
 	t.Cleanup(g.srv.Close)
-	path, err := account.SessionPath(t.TempDir())
-	require.NoError(t, err)
+	path := filepath.Join(t.TempDir(), "credentials")
 	client := account.New(session.New(account.App, g.srv.URL, path, g.srv.Client()))
 	shown, err := client.StartSignIn(t.Context())
 	require.NoError(t, err)

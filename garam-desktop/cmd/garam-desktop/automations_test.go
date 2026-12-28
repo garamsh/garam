@@ -31,6 +31,10 @@ func (f *slowFire) Fire(ctx context.Context) error {
 
 func (f *slowFire) Run(context.Context, func(error)) {}
 
+// FireGitHub runs beside Fire and may run before or after the context
+// ends.
+func (f *slowFire) FireGitHub(context.Context) error { return nil }
+
 func TestSchedulerShutdownWaitsForAFiring(t *testing.T) {
 	fire := &slowFire{started: make(chan struct{})}
 	s := &scheduler{automations: fire}

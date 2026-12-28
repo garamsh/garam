@@ -37,7 +37,18 @@ func (o *oneRegistration) Save(_ context.Context, r registeredbot.Registration) 
 type touched struct {
 	registeredbot.Hub
 	done []string
+	// marked are the bots the hub was asked to require a sandbox of. It is
+	// apart from done: the mark is this PC's own and waits on no answer of
+	// garam's.
+	marked []string
 }
+
+func (h *touched) RequireSandbox(_ context.Context, bot string) error {
+	h.marked = append(h.marked, bot)
+	return nil
+}
+
+func (h *touched) DeveloperMode(context.Context) (on, known bool) { return false, true }
 
 func (h *touched) Tag(context.Context, string, string) error { return nil }
 
@@ -149,6 +160,7 @@ func TestSync_AnAnswerThatIsNotSureChangesNothing(t *testing.T) {
 			assert.Equal(t, registeredbot.StateActive, repository.r.State)
 			assert.Equal(t, "b1", repository.r.Bot)
 			assert.Empty(t, hub.done)
+			assert.Equal(t, []string{"b1"}, hub.marked, "a registered bot is marked whatever garam answers")
 		})
 	}
 }

@@ -129,6 +129,15 @@ void main() {
     expect(find.text('샘의 PC 꺼짐'), findsOneWidget);
   });
 
+  testWidgets('a PC to be added again takes no words', (tester) async {
+    usePhone(tester);
+    await _open(tester, ScriptedHost(_talk(1), pcOn: false, pcLost: true));
+
+    expect(find.text('이 PC와 다시 연결해 주세요.'), findsOneWidget);
+    expect(find.textContaining('PC에서 이 휴대폰을 뺀 뒤'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+  });
+
   testWidgets('sending clears the field and keeps the keyboard', (
     tester,
   ) async {

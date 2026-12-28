@@ -141,11 +141,26 @@ class HostViews {
     _changed.add(null);
   }
 
+  /// What was kept of the PC cannot be read, so nothing is said to it or
+  /// heard from it until the phone is added again.
+  void lost(Hash id) {
+    final host = _hosts[id];
+    if (host == null || host.lost) return;
+    host
+      ..answered()
+      ..lost = true;
+    _changed.add(null);
+  }
+
   /// Takes what a PC said. Every live word of it is to be given, since a
   /// gap in their numbers is how a lost `view` shows.
   void heard(Heard heard) {
     final host = _hosts[heard.from];
     if (host == null) return;
+    if (host.lost) {
+      host.lost = false;
+      _changed.add(null);
+    }
     final data = heard.word.name == 'view' ? heard.word.data! : null;
     if (heard.envelopeClass == EnvelopeClass.live) {
       final last = host.live;
@@ -248,7 +263,8 @@ class HostViews {
       state: host._state(bot),
       space: _space(bot?['space']),
       pc: host.name,
-      pcOn: host.on,
+      pcOn: host.on && !host.lost,
+      pcLost: host.lost,
       older: reading.pages.older,
       entries: [
         ...reading.pages.entries,
@@ -586,12 +602,16 @@ class HostViews {
     return HostHome(
       pcs: [
         for (final MapEntry(key: id, value: host) in _hosts.entries)
-          if (host.at case final at?)
+          if (host.at case final at? when !host.lost)
             host.view(id, at, _outbox.pending(id, pcOn: host.on)),
       ],
       missing: [
         for (final host in _hosts.values)
-          if (host.at == null) host.name,
+          if (host.at == null && !host.lost) host.name,
+      ],
+      lost: [
+        for (final host in _hosts.values)
+          if (host.lost) host.name,
       ],
     );
   }
@@ -628,6 +648,7 @@ class _Host {
 
   String name;
   var on = false;
+  var lost = false;
 
   /// The last view all pages of which came.
   int? number;

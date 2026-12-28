@@ -167,6 +167,39 @@ void main() {
     });
   }
 
+  test('a PC whose state cannot be read is to be connected again', () async {
+    phone.world.store.broken = phone.world.host;
+    // Before any stream says ready.
+    await _until(
+      () => switch (phone.home) {
+        HostHome(:final lost) => lost.join() == 'PC',
+        _ => false,
+      },
+    );
+  });
+
+  test('a word of a PC that cannot be read says the same', () async {
+    await _until(() => phone.posted == 1);
+    phone.say('ready', {'now': '2026-01-01T00:00:00Z', 'kept': <Object>[]});
+    await _until(() => phone.posted >= 2);
+    phone.world.store.broken = phone.world.host;
+
+    phone.say(
+      'envelope',
+      (await phone.world.from(
+        'list.confirmed',
+        data: {'entry': phone.world.list.newest.text},
+      )).json,
+    );
+
+    await _until(
+      () => switch (phone.home) {
+        HostHome(:final lost) => lost.join() == 'PC',
+        _ => false,
+      },
+    );
+  });
+
   test('nothing of a session is shown once it ended', () async {
     await _until(() => phone.posted == 1);
     // garam is slow to answer as the lost stream is opened again.

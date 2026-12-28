@@ -252,6 +252,7 @@ class PhoneHost implements HostPort {
       ),
       onHeard: (heard) async => _views.heard(heard),
       onPresence: _views.presence,
+      onLost: _views.lost,
       onReady: () => _ready(carrier, served),
       now: now,
     );

@@ -116,6 +116,15 @@ func (c *Client) BotAccess(ctx context.Context, org string, limit int) ([]admini
 
 // AuditRecords reads one page of org's audit records.
 func (c *Client) AuditRecords(ctx context.Context, org, token string) (administration.AuditPage, error) {
+	return c.auditRecords(ctx, org, "", token)
+}
+
+// RuleHistory reads one page of the records of one rule's writes.
+func (c *Client) RuleHistory(ctx context.Context, org, rule, token string) (administration.AuditPage, error) {
+	return c.auditRecords(ctx, org, rule, token)
+}
+
+func (c *Client) auditRecords(ctx context.Context, org, rule, token string) (administration.AuditPage, error) {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return administration.AuditPage{}, err
@@ -123,6 +132,9 @@ func (c *Client) AuditRecords(ctx context.Context, org, token string) (administr
 	params := &platformsdk.ListAuditRecordsParams{}
 	if token != "" {
 		params.PageToken = &token
+	}
+	if rule != "" {
+		params.Policy = &rule
 	}
 	resp, err := api.ListAuditRecordsWithResponse(ctx, org, params)
 	if err != nil {
@@ -138,7 +150,9 @@ func (c *Client) AuditRecords(ctx context.Context, org, token string) (administr
 	for _, r := range resp.JSON200.Records {
 		page.Records = append(page.Records, administration.AuditRecord{
 			ID: r.Id, Action: r.Action, Subject: r.Subject, Resource: r.Resource,
-			Outcome: r.Outcome, Kind: string(r.Kind), Count: r.Count, LastAt: r.LastAt,
+			Outcome: r.Outcome, Kind: string(r.Kind), Count: r.Count, LastAt: r.LastAt, FirstAt: r.FirstAt,
+			VersionFrom: int(r.VersionFrom), VersionTo: int(r.VersionTo),
+			NameFrom: text(r.NameFrom), NameTo: text(r.NameTo),
 		})
 	}
 	return page, nil

@@ -32,6 +32,20 @@ class FakeDevices implements DevicesPort, AddScan {
   }
 
   late List<Device> _list;
+
+  /// Turns the third device into one of [kind].
+  set kindOfNotebook(DeviceKind kind) => _list = [
+    for (final device in _list)
+      if (device.id != 'notebook')
+        device
+      else
+        Device(
+          id: device.id,
+          name: device.name,
+          kind: kind,
+          linkedAt: device.linkedAt,
+        ),
+  ];
   final _changes = StreamController<List<Device>>.broadcast();
 
   /// Whether the code is read, whether the person passes the phone's
@@ -55,6 +69,10 @@ class FakeDevices implements DevicesPort, AddScan {
   }
 
   /// What was asked, so a test reads it; each says [demoMarker].
+  /// What the PC that asks is: one that only chats, as drawn.
+  var newBots = false;
+  var newSees = true;
+
   final asked = <String>[];
 
   /// How many approvals were begun and then ended with nothing allowed.
@@ -89,8 +107,15 @@ class FakeDevices implements DevicesPort, AddScan {
     _changes.add(_list);
   }
 
+  /// What was last chosen to be added.
+  var adding = DeviceKind.computer;
+
   @override
-  Future<AddScan> add() async => this;
+  Future<AddScan> add(DeviceKind kind) async {
+    asked.add('$demoMarker add ${kind.name}');
+    adding = kind;
+    return this;
+  }
 
   @override
   Future<void> cancel() async => cancelled++;
@@ -115,10 +140,20 @@ class _FakeAsk implements AddAsk {
   final FakeDevices devices;
 
   @override
-  String get pcName => '샘의 사무실 PC';
+  DeviceKind get kind => devices.adding;
 
   @override
-  bool get hostsBots => true;
+  String get name => switch (kind) {
+    DeviceKind.phone => '샘의 새 휴대폰',
+    DeviceKind.computer => '샘의 사무실 PC',
+    DeviceKind.browser => 'Chrome, macOS',
+  };
+
+  @override
+  bool get hostsBots => devices.newBots;
+
+  @override
+  bool get seesChats => devices.newSees;
 
   /// Null [FakeDevices.allows] stands for an approval that fails.
   @override

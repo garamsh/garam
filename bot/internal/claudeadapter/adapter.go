@@ -172,7 +172,7 @@ func (s *session) start() (err error) {
 	if err != nil {
 		return err
 	}
-	// The file names loopback addresses only, so it holds no credential.
+	// The file holds the proxies' words and no credential.
 	if err := os.WriteFile(filepath.Join(s.dir, "mcp.json"), raw, 0o600); err != nil {
 		return err
 	}

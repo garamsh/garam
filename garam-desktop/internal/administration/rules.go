@@ -1,6 +1,9 @@
 package administration
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // The statuses a check or a trial of a rule's text ends in. Only StatusOK
 // carries an answer.
@@ -35,6 +38,8 @@ type RuleVersion struct {
 	Version   int      `json:"version"`
 	CreatedBy string   `json:"createdBy"`
 	Body      RuleBody `json:"body"`
+	// CreatedAt is when it was stored, absent where the service does not say.
+	CreatedAt *time.Time `json:"createdAt"`
 }
 
 // Rule is one permission rule with its versions.
@@ -94,7 +99,8 @@ type Checked struct {
 	Text     *string   `json:"text"`
 }
 
-// Trial is a text that is not in use, asked one question.
+// Trial is a text that is not in use, asked what some actions on one
+// resource come to.
 type Trial struct {
 	Kind string `json:"kind"`
 	Text string `json:"text"`
@@ -102,7 +108,7 @@ type Trial struct {
 	// not yet made.
 	Policy   string            `json:"policy"`
 	Subject  Entity            `json:"subject"`
-	Action   string            `json:"action"`
+	Actions  []string          `json:"actions"`
 	Resource Entity            `json:"resource"`
 	Context  map[string]string `json:"context"`
 }
@@ -118,12 +124,29 @@ type Decisions struct {
 type Tried struct {
 	Status   string    `json:"status"`
 	Problems []Problem `json:"problems"`
+	// Results are one for each action asked, in that order.
+	Results []TriedAction `json:"results"`
+}
+
+// TriedAction is what one action of a trial is answered.
+type TriedAction struct {
+	Action string `json:"action"`
 	// Needs are the context keys the question left out.
 	Needs []string `json:"needs"`
 	Decisions
 	// ForOwner is set for a bot a person owns, where acting for them
 	// decides something else.
 	ForOwner *Decisions `json:"forOwner"`
+	// Rules are those Now rests on, none for a denial no rule made, and
+	// null where the person may not be told them.
+	Rules []TriedRule `json:"rules"`
+}
+
+// TriedRule is a rule a decision rests on, without a name where it is one
+// of the system's.
+type TriedRule struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
 // Named is a thing of the organization by the name a person knows it.
@@ -218,4 +241,11 @@ func (s *service) DeleteRule(ctx context.Context, org, rule string) error {
 		return ErrSignedOut
 	}
 	return s.account.DeleteRule(ctx, org, rule)
+}
+
+func (s *service) RuleHistory(ctx context.Context, org, rule, token string) (AuditPage, error) {
+	if !s.account.SignedIn(ctx) {
+		return AuditPage{}, ErrSignedOut
+	}
+	return s.account.RuleHistory(ctx, org, rule, token)
 }

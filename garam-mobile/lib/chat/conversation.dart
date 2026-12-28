@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../design/measures.dart';
+import '../design/theme.dart';
 import '../host/host_port.dart';
+import '../l10n/app_localizations.dart';
+import 'more_row.dart';
 import 'owner_words.dart';
 import 'reply.dart';
 
@@ -15,12 +18,16 @@ class Conversation extends StatefulWidget {
     required this.now,
     required this.onTakeBack,
     required this.onSendAgain,
+    required this.onOlder,
+    required this.onRest,
   });
 
   final Chat chat;
   final DateTime Function() now;
   final void Function(String wordsId) onTakeBack;
   final void Function(String wordsId) onSendAgain;
+  final VoidCallback onOlder;
+  final void Function(String entryId) onRest;
 
   @override
   State<Conversation> createState() => _ConversationState();
@@ -29,7 +36,7 @@ class Conversation extends StatefulWidget {
 class _ConversationState extends State<Conversation> {
   final _scroll = ScrollController();
   final _centre = UniqueKey();
-  late final int _opened = _settled(widget.chat.entries);
+  late int _opened = _settled(widget.chat.entries);
 
   /// A reply still being written goes below the centre.
   static int _settled(List<ChatEntry> entries) {
@@ -47,9 +54,17 @@ class _ConversationState extends State<Conversation> {
   void didUpdateWidget(Conversation old) {
     super.didUpdateWidget(old);
     final entries = widget.chat.entries;
+    // Older entries go above what is held, and move nothing on screen.
+    final first = old.chat.entries.firstOrNull?.id;
+    final shift = first == null
+        ? 0
+        : entries.indexWhere((entry) => entry.id == first);
+    if (shift > 0) _opened += shift;
     final wrote =
         entries.length > old.chat.entries.length &&
-        entries.skip(old.chat.entries.length).any((e) => e is OwnerWords);
+        entries
+            .skip(old.chat.entries.length + (shift > 0 ? shift : 0))
+            .any((e) => e is OwnerWords);
     if (wrote || _readingTheEnd) _follow();
   }
 
@@ -74,30 +89,73 @@ class _ConversationState extends State<Conversation> {
   Widget build(BuildContext context) {
     final entries = widget.chat.entries;
     final above = _opened.clamp(0, entries.length);
+    Widget whole(ChatEntry entry, More rest, Widget said) => rest == More.none
+        ? said
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              said,
+              MoreRow(
+                rest,
+                label: Words.of(context).showRest,
+                onRead: () => widget.onRest(entry.id),
+              ),
+            ],
+          );
     Widget item(ChatEntry entry) => Padding(
       key: ValueKey(entry.id),
       padding: const EdgeInsets.symmetric(
         horizontal: ConversationMeasures.side,
       ),
       child: switch (entry) {
-        OwnerWords() => OwnerWordsView(
+        OwnerWords() => whole(
           entry,
-          onTakeBack: () => widget.onTakeBack(entry.id),
-          onSendAgain: () => widget.onSendAgain(entry.id),
+          entry.rest,
+          OwnerWordsView(
+            entry,
+            onTakeBack: () => widget.onTakeBack(entry.id),
+            onSendAgain: () => widget.onSendAgain(entry.id),
+          ),
         ),
-        BotReply() => ReplyView(
+        StaysOnHost() => Padding(
+          padding: const EdgeInsets.only(bottom: ConversationMeasures.gap),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: ConversationMeasures.keptLine,
+            ),
+            child: Center(
+              child: Text(
+                Words.of(context).staysOnHost,
+                textAlign: TextAlign.center,
+                style: ConversationMeasures.time.style(
+                  paletteOf(context).mutedForeground,
+                ),
+              ),
+            ),
+          ),
+        ),
+        BotReply() => whole(
           entry,
-          botName: widget.chat.botName,
-          now: widget.now,
+          entry.rest,
+          ReplyView(entry, botName: widget.chat.botName, now: widget.now),
         ),
       },
     );
-    return CustomScrollView(
+    final older = widget.chat.pcOn ? widget.chat.older : More.none;
+    final scroll = CustomScrollView(
       controller: _scroll,
       center: _centre,
       anchor: 1,
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       slivers: [
+        if (older != More.none)
+          SliverToBoxAdapter(
+            child: MoreRow(
+              older,
+              label: Words.of(context).olderChat,
+              onRead: widget.onOlder,
+            ),
+          ),
         SliverPadding(
           padding: const EdgeInsets.only(top: ConversationMeasures.gap),
           sliver: SliverList.builder(
@@ -111,6 +169,17 @@ class _ConversationState extends State<Conversation> {
           itemBuilder: (_, i) => item(entries[above + i]),
         ),
       ],
+    );
+    return NotificationListener<ScrollUpdateNotification>(
+      onNotification: (scrolled) {
+        // Read as the top is near. One that failed waits for a press.
+        if (older == More.there &&
+            scrolled.metrics.extentBefore < ConversationMeasures.olderWithin) {
+          widget.onOlder();
+        }
+        return false;
+      },
+      child: scroll,
     );
   }
 }

@@ -292,6 +292,59 @@ Future<void> _showChat(
   await tester.pump();
 }
 
+final _kept = <ChatEntry>[
+  const OwnerWords('a', '이번 주 일정을 정리해 줘.'),
+  BotReply(
+    'b',
+    '회의 네 개와 마감 두 개가 있습니다. 목요일 오후가 가장 바쁩니다.',
+    at: DateTime(demoNow.year, demoNow.month, demoNow.day, 11, 20),
+  ),
+  const StaysOnHost('c'),
+  const OwnerWords('d', '목요일 회의 하나를 금요일로 옮겨 줘.'),
+  BotReply(
+    'e',
+    '디자인 회의를 금요일 10시로 옮겼습니다.',
+    at: DateTime(demoNow.year, demoNow.month, demoNow.day, 14, 36),
+  ),
+];
+
+/// A chat that holds something read on the PC alone.
+Future<void> _showKept(
+  WidgetTester tester,
+  Phone phone, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  await _show(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    host: FakeHost(entries: _kept),
+  );
+  await tester.tap(find.text('진'));
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+}
+
+Map<String, Finder> _keptParts() {
+  Finder bubble(String said) => find
+      .ancestor(of: find.text(said), matching: find.byType(DecoratedBox))
+      .first;
+  final said = find.text('PC에서만 볼 수 있는 대화가 있습니다');
+  return {
+    'earlier bubble': bubble('이번 주 일정을 정리해 줘.'),
+    'earlier time': find.text('11:20'),
+    'line': find
+        .ancestor(of: said, matching: find.byType(ConstrainedBox))
+        .first,
+    'later bubble': bubble('목요일 회의 하나를 금요일로 옮겨 줘.'),
+    'later time': find.text('14:36'),
+  };
+}
+
 Future<void> _showSettings(
   WidgetTester tester,
   Phone phone, {
@@ -909,9 +962,13 @@ const _deviceStates = [
   'settings',
   'removed',
   'remove',
+  'add-kind',
   'add-scan',
   'add-confirm',
   'add-done',
+  'add-web-scan',
+  'add-web-confirm',
+  'add-web-done',
 ];
 
 /// The devices in the settings and allowing a new PC, by the states of
@@ -943,11 +1000,16 @@ Future<void> _showDevices(
   }
   if (state.startsWith('add')) {
     await _press(tester, find.text('기기 더하기'));
-    if (state != 'add-scan') {
+    if (state == 'add-kind') return;
+    await _press(
+      tester,
+      find.text(state.startsWith('add-web') ? '브라우저' : 'PC'),
+    );
+    if (!state.endsWith('scan')) {
       devices.see!('code');
       await tester.pumpAndSettle();
     }
-    if (state == 'add-done') await _press(tester, find.text('허용'));
+    if (state.endsWith('done')) await _press(tester, find.text('허용'));
   }
 }
 
@@ -1014,7 +1076,7 @@ Map<String, Finder> _addConfirmParts() {
     'tile': find.ancestor(of: icon, matching: find.byType(DecoratedBox)).first,
     'icon': icon,
     'title': find.textContaining('허용할까요?'),
-    'role': find.textContaining('봇이 도는 PC'),
+    'role': find.text('대화만 하는 PC'),
     'gives': find.textContaining('대화를 모두 읽고'),
     'unasked': find.textContaining('직접 시작한'),
     'cancel': _wideButton('취소'),
@@ -1030,6 +1092,58 @@ Map<String, Finder> _addDoneParts() {
     'icon': icon,
     'title': find.textContaining('허용했습니다'),
     'then': find.text('새 PC에서도 연결을 눌러 주세요.'),
+    'ok': _wideButton('확인'),
+  };
+}
+
+Map<String, Finder> _addKindParts() {
+  final sheet = find.byType(BottomSheet);
+  Finder line(LineIcon icon) => _within(
+    sheet,
+    find.byWidgetPredicate((w) => w is Line && w.icon == icon),
+  );
+  Finder row(String said) =>
+      find.ancestor(of: find.text(said), matching: find.byType(InkWell)).first;
+  return {
+    'grab': _within(sheet, find.byType(DecoratedBox)),
+    'title': find.text('무엇을 더할까요?'),
+    'pc row': row('PC'),
+    'pc icon': _within(row('PC'), find.byType(Line)),
+    'pc name': find.text('PC'),
+    'pc when': find.text('새 PC에서 garam 앱을 쓸 때'),
+    'browser row': row('브라우저'),
+    'browser icon': line(LineIcon.globe),
+    'browser chevron': find
+        .descendant(of: row('브라우저'), matching: find.byType(Line))
+        .last,
+  };
+}
+
+Map<String, Finder> _addWebConfirmParts() {
+  final screen = find.byType(AddConfirmScreen);
+  final icon = _within(screen, find.byType(Line).last);
+  return {
+    'back': _within(screen, find.byType(BackArrow)),
+    'tile': find.ancestor(of: icon, matching: find.byType(DecoratedBox)).first,
+    'icon': icon,
+    'title': find.textContaining('허용할까요?'),
+    'name': find.text('Chrome, macOS'),
+    'role': find.text('대화만 하는 브라우저'),
+    'gives': find.textContaining('켠 PC의 봇들과'),
+    'unasked': find.textContaining('직접 시작한'),
+    'cancel': _wideButton('취소'),
+    'allow': _wideButton('허용'),
+  };
+}
+
+Map<String, Finder> _addWebDoneParts() {
+  final screen = find.byType(AddDoneScreen);
+  final icon = _within(screen, find.byType(Line));
+  return {
+    'tile': find.ancestor(of: icon, matching: find.byType(DecoratedBox)).first,
+    'icon': icon,
+    'title': find.text('브라우저를 허용했습니다'),
+    'then': find.textContaining('"웹에서 쓰기"를 켜세요'),
     'ok': _wideButton('확인'),
   };
 }
@@ -1216,6 +1330,11 @@ void main() {
         await _showChat(tester, phone, theme: theme, textScale: phone.largest);
         expect(tester.takeException(), isNull);
         await _save(tester, '${phone.name}-talk-${theme.name}-largest');
+        await _showKept(tester, phone, theme: theme);
+        await _save(tester, '${phone.name}-kept-${theme.name}');
+        await _showKept(tester, phone, theme: theme, textScale: phone.largest);
+        expect(tester.takeException(), isNull);
+        await _save(tester, '${phone.name}-kept-${theme.name}-largest');
       }
       debugDefaultTargetPlatformOverride = null;
       tester.view.reset();
@@ -1381,6 +1500,13 @@ void main() {
       drawing.chatTexts,
       (phone) => _showChat(tester, phone, size: framed),
       _chatParts,
+    );
+    await measure(
+      'chat kept',
+      [(_iphone, drawing.keptIos), (_android, drawing.keptAndroid)],
+      drawing.keptTexts,
+      (phone) => _showKept(tester, phone, size: framed),
+      _keptParts,
     );
     await measure(
       'home',
@@ -1645,6 +1771,33 @@ void main() {
         [(_iphone, drawing.addDoneIos), (_android, drawing.addDoneAndroid)],
         drawing.addDoneTexts,
         _addDoneParts,
+      ),
+      (
+        'add kind',
+        'add-kind',
+        [(_iphone, drawing.addKindIos), (_android, drawing.addKindAndroid)],
+        drawing.addKindTexts,
+        _addKindParts,
+      ),
+      (
+        'add web confirm',
+        'add-web-confirm',
+        [
+          (_iphone, drawing.addWebConfirmIos),
+          (_android, drawing.addWebConfirmAndroid),
+        ],
+        drawing.addWebConfirmTexts,
+        _addWebConfirmParts,
+      ),
+      (
+        'add web done',
+        'add-web-done',
+        [
+          (_iphone, drawing.addWebDoneIos),
+          (_android, drawing.addWebDoneAndroid),
+        ],
+        drawing.addWebDoneTexts,
+        _addWebDoneParts,
       ),
     ]) {
       await measure(

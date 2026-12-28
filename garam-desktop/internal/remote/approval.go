@@ -49,6 +49,8 @@ const (
 
 // Approval is how an approval stands, for the screen (Section 6).
 type Approval struct {
+	// ID tells this approval from every other.
+	ID   format.RandomID
 	Side Side
 	Way  format.Way
 	Step Step
@@ -128,7 +130,7 @@ func (s *service) Approve(ctx context.Context, adds format.Kind, way format.Way)
 	if err != nil {
 		return Approval{}, err
 	}
-	if err := s.relay.BeginApproval(ctx, a.id, way); err != nil {
+	if err := s.relay.BeginApproval(ctx, a.id, adds, way); err != nil {
 		return Approval{}, err
 	}
 	return s.start(ctx, a), nil
@@ -180,7 +182,7 @@ func (s *service) numbersAsListed(ctx context.Context, a *approving, as format.A
 				}
 				return err
 			}
-			s.show(a, func(v *Approval) { v.Step = StepNumber })
+			s.show(a, func(v *Approval) { v.Step, v.Code = StepNumber, "" })
 			return nil
 		})
 		return nil
@@ -192,7 +194,7 @@ func (s *service) numbersAsListed(ctx context.Context, a *approving, as format.A
 func (s *service) found(a *approving, newcomer format.Newcomer, show string) {
 	other := newcomer.Device()
 	a.newcomer = newcomer
-	s.show(a, func(v *Approval) { v.Step, v.Show, v.Other = StepConfirm, show, &other })
+	s.show(a, func(v *Approval) { v.Step, v.Code, v.Show, v.Other = StepConfirm, "", show, &other })
 }
 
 // Join implements Service.
@@ -214,6 +216,8 @@ func (s *service) Join(ctx context.Context, name string, role format.Role) (Appr
 	if len(leaves) > 0 {
 		act = Act{Kind: ActLeave, Leaves: leaves}
 	}
+	ctx, _, done := s.errand(ctx)
+	defer done()
 	if err := s.confirmer.Confirm(ctx, act); err != nil {
 		return Approval{}, err
 	}
@@ -225,7 +229,13 @@ func (s *service) Join(ctx context.Context, name string, role format.Role) (Appr
 	if err != nil {
 		return Approval{}, err
 	}
-	return s.start(ctx, a), nil
+	view := s.start(ctx, a)
+	// Taken back while the other's part was being made.
+	if err := ctx.Err(); err != nil {
+		s.drop()
+		return Approval{}, err
+	}
+	return view, nil
 }
 
 func (s *service) join(ctx context.Context, name string, role format.Role, confirmed ActKind) (*approving, error) {
@@ -252,7 +262,7 @@ func (s *service) join(ctx context.Context, name string, role format.Role, confi
 		// It came into a list while the person was asked.
 		return nil, ErrListMoved
 	}
-	open, err := s.relay.OpenApproval(ctx)
+	open, err := s.forPC(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -324,7 +334,7 @@ func (s *service) numbersAsNew(a *approving, as format.AsNew, tries *format.Trie
 			}
 			return err
 		}
-		s.show(a, func(v *Approval) { v.Step, v.Show = StepNumber, first })
+		s.show(a, func(v *Approval) { v.Step, v.Code, v.Show = StepNumber, "", first })
 		return nil
 	})
 	return nil
@@ -334,7 +344,7 @@ func (s *service) numbersAsNew(a *approving, as format.AsNew, tries *format.Trie
 func (s *service) sponsored(a *approving, sponsor format.Sponsor) {
 	other := sponsor.Device()
 	a.sponsor = sponsor
-	s.show(a, func(v *Approval) { v.Step, v.Other = StepConfirm, &other })
+	s.show(a, func(v *Approval) { v.Step, v.Code, v.Other = StepConfirm, "", &other })
 }
 
 func (a *approving) waitFor(wants func(Carried) (*format.Signed, *format.Hash), came func(format.Signed, format.Hash) error) {
@@ -396,7 +406,7 @@ func (s *service) forgetApproval() {
 // that began it.
 func (s *service) start(ctx context.Context, a *approving) Approval {
 	lasts := format.ApprovalLasts
-	view := s.show(a, func(v *Approval) { v.Step, v.Ends = StepOther, s.now().Add(lasts) })
+	view := s.show(a, func(v *Approval) { v.ID, v.Step, v.Ends = a.id, StepOther, s.now().Add(lasts) })
 	a.seen = view.Ends.Add(-lasts)
 	if a.view.Side == SideNew {
 		lasts += joinGrace
@@ -522,14 +532,17 @@ func (s *service) drop() {
 
 // CancelApproval implements Service.
 func (s *service) CancelApproval(context.Context) error {
+	if err := s.takeBack(); err != nil {
+		return err
+	}
 	s.drop()
 	return nil
 }
 
 // TypeNumber implements Service.
-func (s *service) TypeNumber(ctx context.Context, number string) (Approval, error) {
+func (s *service) TypeNumber(ctx context.Context, id format.RandomID, number string) (Approval, error) {
 	a := s.ours()
-	if a == nil {
+	if a == nil || a.id != id {
 		return Approval{}, ErrNoApproval
 	}
 	a.steps.Lock()
@@ -560,9 +573,9 @@ func (s *service) TypeNumber(ctx context.Context, number string) (Approval, erro
 }
 
 // ConfirmApproval implements Service.
-func (s *service) ConfirmApproval(ctx context.Context) (Approval, error) {
+func (s *service) ConfirmApproval(ctx context.Context, id format.RandomID) (Approval, error) {
 	a := s.ours()
-	if a == nil {
+	if a == nil || a.id != id {
 		return Approval{}, ErrNoApproval
 	}
 	a.steps.Lock()
@@ -577,11 +590,14 @@ func (s *service) ConfirmApproval(ctx context.Context) (Approval, error) {
 		return Approval{}, format.ErrEnded
 	}
 	view = s.show(a, func(v *Approval) { v.Step = StepList })
+	// Begun before steps is free, so that a cancel finds it.
+	ctx, e, done := s.errand(ctx)
+	defer done()
 	a.steps.Unlock()
 	if view.Side == SideNew {
 		return view, nil
 	}
-	err := s.sign(ctx, nil, func(device) (Act, error) {
+	err := s.sign(ctx, e, nil, func(device) (Act, error) {
 		return Act{Kind: ActAdd, Devices: []format.Device{*view.Other}}, nil
 	}, func(d device, approval crypto.Signer) (format.Signed, error) {
 		if s.viewOf(a).Step != StepList {
@@ -591,13 +607,17 @@ func (s *service) ConfirmApproval(ctx context.Context) (Approval, error) {
 	})
 	a.steps.Lock()
 	defer a.steps.Unlock()
+	// The person took the confirmation back.
+	if err != nil && s.viewOf(a).Step == StepEnded {
+		err = format.ErrEnded
+	}
 	if errors.Is(err, format.ErrEnded) {
 		s.over(a, err)
 	}
 	return s.show(a, func(v *Approval) {
 		switch {
 		case err == nil:
-			v.Step, v.Show = StepDone, ""
+			v.Step, v.Show, v.Code = StepDone, "", ""
 		case v.Step == StepList:
 			// The person may confirm again within the time.
 			v.Step = StepConfirm

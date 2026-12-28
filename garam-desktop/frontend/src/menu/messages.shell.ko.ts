@@ -110,6 +110,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "브라우저에 garam 로그인 페이지를 열었습니다. 그곳에서 로그인하면 이 창이 이어서 진행합니다.",
   "signIn.waiting": "브라우저를 기다리는 중…",
   "signIn.openAgain": "페이지 다시 열기",
+  "signIn.copyAddress": "주소 복사",
+  "signIn.addressCopied": "주소를 복사했습니다",
   "signIn.cancel": "취소",
   "signIn.title": "garam에 로그인",
   "signIn.why":

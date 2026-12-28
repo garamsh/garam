@@ -121,11 +121,13 @@ so on each screen.
   nothing opens.
 - **Android libraries are pinned by version**, with no file of their
   hashes.
-- **The settings list the account's devices and allow a new PC**: each
-  device but this phone can be taken away once the person says so.
-  Allowing a PC reads its code, says what it is for and what it will
-  get, and signs only after the phone's own check; there is no way back
-  while that runs. All of it goes through one port, `DevicesPort`, which
+- **The settings list the account's devices and allow a new PC or a
+  browser**: each device but this phone can be taken away once the person
+  says so. The person first chooses which of the two is added, which the
+  phone's offer and the approval at garam name, and a code of another
+  kind of device is refused. Allowing reads the new device's code, says
+  what it is and what it will get, and signs only after the phone's own
+  check; there is no way back while that runs. All of it goes through one port, `DevicesPort`, which
   only a build with remote use has an implementation of (`PhoneDevices`).
 - **The device list is read off the kept list.** Names, kinds and when
   each was added come from its entries, and from garam only which are
@@ -199,6 +201,53 @@ so on each screen.
   `garam-mobile/device/` runs them on Android 11 and 13 emulators and in
   an iPhone simulator. A simulator has no Secure Enclave and asks for
   nobody, so that the iPhone asks is seen on a phone alone.
+- **What the phone and a PC tell each other goes in envelopes**
+  (`lib/host/link/`, `specs/remote-devices`). For each PC the phone keeps
+  the numbers it took and gave, the words it has yet to hand over and
+  the words it took that the app has not yet acted on. Each PC's state is
+  two files in the app's directory for what no backup takes, sealed
+  under a key in the Keychain or the Keystore's storage and written over
+  in turn: a send waits for the write, the Android storage plugin returns
+  before its own write is on the disk, and Dart cannot flush the
+  directory a rename would need. The first write fills both, so a torn one
+  takes nothing with it. A state that cannot be read, or is of a later
+  form, is an error that asks for the phone to be connected again, never
+  a fresh start, and no new key is made while a file is left.
+  Words to one PC go one at a time in number order. A word the phone
+  writes is stored before it is sent and sent oldest first until it
+  expires; what it says to a PC that is there is not stored. An envelope
+  refused for something that can pass, such as a locked phone or the
+  clock, is left to be opened again. Forgetting the phone, and beginning
+  new keys, delete what was kept, and a state of another device ID is
+  dropped.
+- **`lib/host/link/carrier.dart` carries the envelopes** over the routes
+  of `/v1/me/remote`: the phone's event stream, which it opens anew after
+  90 seconds of silence, the sending, and the naming of what was taken.
+  A live word is acted on as it comes. A kept or a latest one is stored
+  and acted on after garam has given all that waited, and what was left
+  undone is acted on first when the app starts again. Only what garam
+  refused counts as not having reached it. What did not reach garam is
+  given again while the stream holds, later each time up to 5 minutes.
+  Where garam has nothing for the phone as things stand, it looks again
+  after 15 minutes, or when a screen asks. Nothing of one session is sent
+  in another, and forgetting the phone waits for the requests that are
+  out. No screen starts it yet,
+  the phone does not replace its own keys, and no screen reads the lists
+  the PC confirms.
+- **The lists are put together from each PC's `view` words**
+  (`lib/host/link/views.dart`), held in memory and asked for whole as the
+  phone connects. While a screen watches them each PC is told every 30
+  seconds. A view with a page missing deletes nothing, and a gap
+  in a PC's live numbers asks it for the whole. A space the PC
+  does not say is shown as none, never as the owner's own. An open chat
+  is put together from its `chat.page` words (`pages.dart`), and asks
+  only for what changed where it was read before. What is older is asked
+  for near the top of the conversation and drawn from the lowest place
+  that runs on unbroken to the latest, and the rest of a cut text on its
+  own press. The owner's words show
+  from the moment they are written, with how far they got (`outbox.dart`). So does an answer to a card
+  until its receipt comes.
+  Nothing starts it yet.
 - **Colours are generated** from `lib/design`'s stylesheet and the
   desktop's primary colour into `lib/design/tokens.g.dart`, and
   `check-gen` keeps it current. Bot characters are copied from

@@ -4,9 +4,12 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"log/slog"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -219,6 +222,52 @@ func (s *DaemonService) Start(ctx context.Context) DaemonStart {
 		return DaemonStart{Outcome: SystemStateFound}
 	}
 	return s.start(ctx)
+}
+
+// unrunUnit is what systemd says of a unit that is set to run, is not
+// running, and has not been asked to start since the person's systemd
+// started. A unit that ran and was stopped, or whose start failed, has
+// its times set.
+var unrunUnit = map[string]string{
+	"LoadState":             "loaded",
+	"UnitFileState":         "enabled",
+	"ActiveState":           "inactive",
+	"ActiveEnterTimestamp":  "",
+	"InactiveExitTimestamp": "",
+}
+
+// StartUnrunDaemon starts the person's daemon where its unit is enabled
+// and was never started in this login, as right after the package's
+// install, which enables it from the next login (ADR-0359). One the
+// person stopped, disabled or masked, and one whose start failed, is
+// left for them to start, as is every case that cannot be read. It is a
+// function so that no screen is bound to it.
+func StartUnrunDaemon(ctx context.Context, s *DaemonService) {
+	args := []string{"--user", "show"}
+	for _, name := range slices.Sorted(maps.Keys(unrunUnit)) {
+		args = append(args, "--property="+name)
+	}
+	output, err := s.runner.Run(ctx, "systemctl", append(args, daemonUnit)...)
+	if err != nil {
+		slog.DebugContext(ctx, "the daemon's unit was not read", "error", err)
+		return
+	}
+	read := map[string]string{}
+	for line := range strings.Lines(string(output)) {
+		if name, value, ok := strings.Cut(strings.TrimSpace(line), "="); ok {
+			read[name] = value
+		}
+	}
+	for name, want := range unrunUnit {
+		if got, ok := read[name]; !ok || got != want {
+			return
+		}
+	}
+	// As the button starts it, enabling too: that has systemd reload, so
+	// that it keeps the unit's times after the person stops it.
+	if started := s.Start(ctx); started.Outcome == StartFailed {
+		slog.WarnContext(ctx, "the daemon did not start", "detail", started.Detail)
+	}
 }
 
 // StartLeavingSystemState starts the person's own daemon with its own

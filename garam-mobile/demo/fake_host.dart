@@ -14,7 +14,12 @@ const demoMarker = 'garam-demo-data';
 /// A made-up PC for development, tests and screenshots. It lives outside
 /// lib/, so no release build holds it.
 class FakeHost implements HostPort {
-  FakeHost({this.pcOn = true, HostHome? home}) : _home = home ?? demoHome;
+  FakeHost({this.pcOn = true, HostHome? home, List<ChatEntry>? entries})
+    : _home = home ?? demoHome,
+      _opening = entries ?? demoEntries;
+
+  /// What a chat holds when it is first read.
+  final List<ChatEntry> _opening;
 
   HostHome _home;
   final _homeChanges = StreamController<void>.broadcast();
@@ -89,6 +94,13 @@ class FakeHost implements HostPort {
   @override
   Future<void> takeBackAnswer(String cardId) async => _card(cardId);
 
+  /// The demo chats are held whole.
+  @override
+  Future<void> loadOlder(String chatId) async {}
+
+  @override
+  Future<void> loadRest(String chatId, String entryId) async {}
+
   @override
   Future<SendValue> openSend(String cardId) async {
     if (!pcOn) throw const HostRefusal(Refusal.unavailable);
@@ -131,7 +143,7 @@ class FakeHost implements HostPort {
   }
 
   List<ChatEntry> _of(String chatId) =>
-      _entries.putIfAbsent(chatId, () => [...demoEntries]);
+      _entries.putIfAbsent(chatId, () => [..._opening]);
 
   void _change(String chatId, ChatEntry entry) {
     final entries = _of(chatId);

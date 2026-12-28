@@ -36,6 +36,16 @@ class SignInFailed implements Exception {
   String toString() => 'sign-in failed: $why';
 }
 
+/// garam answered a request for a stream with something else.
+class StreamRefused implements Exception {
+  const StreamRefused(this.status);
+
+  final int status;
+
+  @override
+  String toString() => 'StreamRefused($status)';
+}
+
 /// The session of the person on this phone: keeping its tokens, renewing
 /// them and ending them.
 class Account extends ChangeNotifier implements DeletionPort {
@@ -49,6 +59,7 @@ class Account extends ChangeNotifier implements DeletionPort {
     this.deviceName = 'iPhone',
     this.patience = const Duration(seconds: 10),
     this.signInPatience = const Duration(seconds: 30),
+    this.openPatience = const Duration(seconds: 30),
     this.forgetDevice,
     this.sessionChanged,
   }) : endpoint = _origin(endpoint),
@@ -69,6 +80,9 @@ class Account extends ChangeNotifier implements DeletionPort {
 
   /// How long a sign-in is waited on before it is cut.
   final Duration signInPatience;
+
+  /// How long garam is waited for to open a stream.
+  final Duration openPatience;
 
   /// Deletes what makes this phone one of the person's devices, where the
   /// person signs out or deletes the account and on a new install.
@@ -99,6 +113,9 @@ class Account extends ChangeNotifier implements DeletionPort {
   /// Counts the sessions opened and ended, so that what was asked for one
   /// changes nothing of a later one.
   var _session = 0;
+
+  /// Another number once somebody signed out or in.
+  int get session => _session;
 
   /// The last change asked of the vault: they are made one at a time.
   Future<void> _vaultTurn = Future.value();
@@ -571,7 +588,8 @@ class Account extends ChangeNotifier implements DeletionPort {
   }
 
   /// Calls [path] of the API as the person signed in, with [body] as
-  /// JSON. The session's token is renewed once where garam answers 401.
+  /// JSON. Where garam says how long to wait before asking again, the
+  /// answer has it in seconds as `retryAfter`. The session's token is renewed once where garam answers 401.
   /// It fails where nobody is signed in, garam is not reached or another
   /// session takes the place of the one the call began in.
   Future<(int, Map<String, Object?>)> callApi(
@@ -608,6 +626,65 @@ class Account extends ChangeNotifier implements DeletionPort {
     return _call(method, path, renewed, body);
   }
 
+  /// Follows a stream of events as the person signed in, and ends where
+  /// garam ends it. It fails as [callApi] does, and with a
+  /// [StreamRefused] where garam gives no stream. The stream holds its
+  /// connection until it is cancelled.
+  Future<Stream<List<int>>> openStream(String path) async {
+    // Cut where it is given up on, with the connection it holds.
+    Future<HttpClientResponse> open(String access) {
+      HttpClientRequest? asked;
+      var givenUp = false;
+      Future<HttpClientResponse> ask() async {
+        final request = asked = await _http.getUrl(Uri.parse('$_issuer$path'));
+        if (givenUp) request.abort();
+        request.followRedirects = false;
+        request.headers
+          ..set(HttpHeaders.authorizationHeader, 'Bearer $access')
+          ..set(HttpHeaders.acceptHeader, 'text/event-stream');
+        return request.close();
+      }
+
+      return ask().timeout(
+        openPatience,
+        onTimeout: () {
+          givenUp = true;
+          asked?.abort();
+          throw const HttpException('no stream was opened in time');
+        },
+      );
+    }
+
+    // An answer that is not wanted is let go of unread: it may not end.
+    Future<void> drop(HttpClientResponse response) =>
+        response.listen(null).cancel();
+
+    final session = _session;
+    var access = await accessToken();
+    if (access == null) throw const SignInFailed('nobody is signed in');
+    var response = await open(access);
+    if (response.statusCode == HttpStatus.unauthorized) {
+      await drop(response);
+      final tokens = _tokens;
+      access = tokens == null || tokens.access != access
+          ? await accessToken()
+          : await _refreshOnce(tokens);
+      if (access == null || session != _session) {
+        throw const SignInFailed('the session has ended');
+      }
+      response = await open(access);
+    }
+    if (session != _session) {
+      await drop(response);
+      throw const SignInFailed('the session has ended');
+    }
+    if (response.statusCode != HttpStatus.ok) {
+      await drop(response);
+      throw StreamRefused(response.statusCode);
+    }
+    return response;
+  }
+
   /// Calls the API with [access]. The second is the answer's JSON object,
   /// empty where it has none.
   Future<(int, Map<String, Object?>)> _call(
@@ -639,9 +716,13 @@ class Account extends ChangeNotifier implements DeletionPort {
       } on FormatException {
         json = null;
       }
+      final answered = json is Map<String, Object?>
+          ? json
+          : const <String, Object?>{};
+      final wait = int.tryParse(response.headers.value('retry-after') ?? '');
       return (
         response.statusCode,
-        json is Map<String, Object?> ? json : const <String, Object?>{},
+        wait == null ? answered : {...answered, 'retryAfter': wait},
       );
     }
 

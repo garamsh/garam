@@ -34,10 +34,21 @@ Future<void> open(WidgetTester tester, FakeDevices? devices) async {
   await tester.pumpAndSettle();
 }
 
-/// From the settings to the question of the new PC.
-Future<void> reach(WidgetTester tester, FakeDevices devices) async {
+/// Chooses what is added, from the settings.
+Future<void> choose(WidgetTester tester, String kind) async {
   await tester.tap(find.text('기기 더하기'));
   await tester.pumpAndSettle();
+  await tester.tap(find.text(kind));
+  await tester.pumpAndSettle();
+}
+
+/// From the settings to the question of the new device.
+Future<void> reach(
+  WidgetTester tester,
+  FakeDevices devices, [
+  String kind = 'PC',
+]) async {
+  await choose(tester, kind);
   devices.see!('RD1.code');
   await tester.pumpAndSettle();
 }
@@ -104,7 +115,7 @@ void main() {
     await reach(tester, devices);
     expect(find.text(_ask), findsOneWidget);
     expect(find.text('직접 시작한 것이 아니면 취소하세요.'), findsOneWidget);
-    expect(devices.asked, hasLength(1));
+    expect(devices.asked.where((one) => !one.contains(' add ')), hasLength(1));
 
     await tester.tap(find.text('허용'));
     await tester.pumpAndSettle();
@@ -116,13 +127,78 @@ void main() {
     expect(devices.cancelled, 0);
   });
 
+  testWidgets('what is added is asked, and turning back begins nothing', (
+    tester,
+  ) async {
+    final devices = FakeDevices();
+    await open(tester, devices);
+    await tester.tap(find.text('기기 더하기'));
+    await tester.pumpAndSettle();
+    expect(find.text('무엇을 더할까요?'), findsOneWidget);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(find.text('무엇을 더할까요?'), findsNothing);
+    expect(devices.asked, isEmpty);
+
+    // And it is asked again the next time.
+    await choose(tester, 'PC');
+    expect(devices.asked.single, endsWith(' add computer'));
+  });
+
+  testWidgets('a browser in the list has its own mark', (tester) async {
+    await open(tester, FakeDevices()..kindOfNotebook = DeviceKind.browser);
+    Finder mark(LineIcon icon) =>
+        find.byWidgetPredicate((w) => w is Line && w.icon == icon);
+    expect(mark(LineIcon.globe), findsOneWidget);
+    await tester.tap(find.text('빼기').last);
+    await tester.pumpAndSettle();
+    expect(mark(LineIcon.globe), findsNWidgets(2));
+  });
+
+  testWidgets('a browser is named and told what it gets', (tester) async {
+    final devices = FakeDevices();
+    await open(tester, devices);
+    await choose(tester, '브라우저');
+    expect(devices.asked.single, endsWith(' add browser'));
+    expect(find.text('브라우저에 나온 QR을 맞춰 주세요'), findsOneWidget);
+    devices.see!('RD1.code');
+    await tester.pumpAndSettle();
+
+    expect(find.text('이 브라우저를\n허용할까요?'), findsOneWidget);
+    expect(find.text('Chrome, macOS'), findsOneWidget);
+    expect(find.text('대화만 하는 브라우저'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate((w) => w is Line && w.icon == LineIcon.globe),
+      findsOneWidget,
+    );
+    expect(find.textContaining('"웹에서 쓰기"를 켠 PC의 봇들과'), findsOneWidget);
+    expect(find.textContaining('대화를 모두 읽고'), findsNothing);
+    await tester.tap(find.text('허용'));
+    await tester.pumpAndSettle();
+    expect(find.text('브라우저를 허용했습니다'), findsOneWidget);
+    expect(find.textContaining('"웹에서 쓰기"를 켜세요'), findsOneWidget);
+    expect(find.textContaining('새 PC'), findsNothing);
+  });
+
+  testWidgets('a browser that is not allowed is told where to begin again', (
+    tester,
+  ) async {
+    final devices = FakeDevices()..allows = null;
+    await open(tester, devices);
+    await reach(tester, devices, '브라우저');
+    await tester.tap(find.text('허용'));
+    await tester.pumpAndSettle();
+    expect(find.text('허용하지 못했습니다. 브라우저에서 QR을 다시 띄워 주세요.'), findsOneWidget);
+    expect(tester.takeException(), isFormatException);
+  });
+
   testWidgets('cancelling allows nothing', (tester) async {
     final devices = FakeDevices();
     await open(tester, devices);
     await reach(tester, devices);
     await tester.tap(find.text('취소'));
     await tester.pumpAndSettle();
-    expect(devices.asked, hasLength(1));
+    expect(devices.asked.where((one) => !one.contains(' add ')), hasLength(1));
     expect(devices.cancelled, 1);
     expect(find.text('기기 더하기'), findsOneWidget);
     expect(find.textContaining('허용하지 못했습니다'), findsNothing);
@@ -158,12 +234,26 @@ void main() {
     });
   }
 
-  testWidgets('what the new PC is for is said', (tester) async {
-    final devices = FakeDevices();
-    await open(tester, devices);
-    await reach(tester, devices);
-    expect(find.text('봇이 도는 PC입니다.'), findsOneWidget);
-  });
+  for (final (kind, bots, sees, role, gives) in [
+    ('a PC that only chats', false, true, '대화만 하는 PC', '봇들과의 대화를 모두 읽고'),
+    ('a PC with bots that reads too', true, true, '봇이 있는 PC', '봇들과의 대화를 모두 읽고'),
+    ('a PC with bots alone', true, false, '봇이 있는 PC', '이 PC의 봇과 대화할 수'),
+  ]) {
+    testWidgets('what $kind is given is said', (tester) async {
+      final devices = FakeDevices()
+        ..newBots = bots
+        ..newSees = sees;
+      await open(tester, devices);
+      await reach(tester, devices);
+
+      expect(find.text(role), findsOneWidget);
+      expect(find.textContaining(gives), findsOneWidget);
+      expect(
+        find.textContaining('대화를 모두 읽고'),
+        sees ? findsOneWidget : findsNothing,
+      );
+    });
+  }
 
   testWidgets('there is no way back while it is allowed', (tester) async {
     final answer = Completer<bool>();

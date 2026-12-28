@@ -27,14 +27,23 @@ const rule = {
 
 type Core = Parameters<typeof Permissions>[0]["core"];
 
+// A space with no document.
+const coworkSpace = () =>
+  ({
+    pages: { list: async () => ({ pages: [], folders: true }) },
+    children: async () => [],
+  }) as unknown as ReturnType<Core["coworkSpace"]>;
+
 const answering: Core = {
   ...stubAdministration,
+  coworkSpace,
   policies: async () => [rule] as never,
   checkPermissions: async () => [],
 };
 const never = () => new Promise<never>(() => {});
 const silent: Core = {
   ...stubAdministration,
+  coworkSpace,
   policies: never,
   checkPermissions: never,
 };
@@ -82,6 +91,7 @@ describe("the permissions screen come back to", () => {
     await readOnce();
     const refused: Core = {
       ...stubAdministration,
+      coworkSpace,
       policies: () => Promise.reject(new Error("forbidden")),
       checkPermissions: never,
     };

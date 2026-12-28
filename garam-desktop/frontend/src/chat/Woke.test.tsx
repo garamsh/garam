@@ -71,3 +71,11 @@ test("a wake by the bot's own wait says its wait ended", () => {
 
   expect(screen.getByText("기다림이 끝나 시작했습니다")).toBeTruthy();
 });
+
+test("a message a stopped bot holds says it starts nothing", () => {
+  korean({ messages: 1, tasks: 0, names: ["Ada"], stopped: true });
+
+  expect(
+    screen.getByText("멈춰 있어 시작하지 않습니다: Ada의 메시지 1개"),
+  ).toBeTruthy();
+});

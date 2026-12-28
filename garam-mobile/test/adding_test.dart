@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/devices/adding.dart';
-import 'package:garam_mobile/devices/devices_port.dart' show ResultUnknown;
+import 'package:garam_mobile/devices/devices_port.dart'
+    show DeviceKind, ResultUnknown;
 import 'package:garam_mobile/devices/kept_list.dart';
 import 'package:garam_remote/garam_remote.dart';
 
@@ -17,7 +18,7 @@ void main() {
     final scan = await world.begin();
     final ask = await scan.read(await world.show());
 
-    expect(ask.pcName, '새 PC');
+    expect(ask.name, '새 PC');
     expect(world.appended, isNull);
     // What the phone gave is what the new PC takes.
     final sponsor = world.showing!.offer(
@@ -31,6 +32,38 @@ void main() {
     expect(world.keys.reason, '새 PC를 허용합니다');
     expect(world.list.devices.map((one) => one.name), contains('새 PC'));
   });
+
+  for (final (kind, made) in [
+    (DeviceKind.computer, Kind.pc),
+    (DeviceKind.phone, Kind.phone),
+    (DeviceKind.browser, Kind.browser),
+  ]) {
+    test('a new ${kind.name} is added as what was chosen', () async {
+      final scan = await world.begin(kind);
+      final ask = await scan.read(await world.show('새 기기', null, made));
+
+      expect(world.openAdds, made.name);
+      expect(ask.kind, kind);
+      expect(await ask.allow(), isTrue);
+      expect(world.list.devices.last.kind, made);
+    });
+
+    for (final other in [Kind.pc, Kind.phone, Kind.browser]) {
+      if (other == made) continue;
+      test(
+        'a ${other.name} is refused where a ${kind.name} was chosen',
+        () async {
+          final scan = await world.begin(kind);
+
+          await expectLater(
+            scan.read(await world.show('새 기기', null, other)),
+            throwsA(Refusal.kind),
+          );
+          expect(world.appended, isNull);
+        },
+      );
+    }
+  }
 
   test('a list that is not garam\'s latest begins no approval', () async {
     world.standing = Standing.forked;
@@ -268,10 +301,17 @@ void main() {
     expect(world.parts, isEmpty);
   });
 
-  test('the new PC is said to run bots', () async {
-    final scan = await world.begin();
-    final ask = await scan.read(await world.show());
+  for (final (role, bots, sees) in [
+    (Role.both, true, true),
+    (Role.host, true, false),
+    (Role.viewer, false, true),
+  ]) {
+    test('what a ${role.name} PC is for is read from its offer', () async {
+      final scan = await world.begin();
+      final ask = await scan.read(await world.show('새 PC', role));
 
-    expect(ask.hostsBots, isTrue);
-  });
+      expect(ask.hostsBots, bots);
+      expect(ask.seesChats, sees);
+    });
+  }
 }

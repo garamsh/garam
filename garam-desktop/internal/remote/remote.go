@@ -59,6 +59,8 @@ var (
 	ErrNoApproval = errorx.New(errorx.KindNotFound, "no approval is open: begin it on a device you use")
 	// ErrApprovalStep is a step the approval is not at.
 	ErrApprovalStep = errorx.New(errorx.KindFailedPrecondition, "the approval is not at this step")
+	// ErrSigning is a cancel that came after the signing began.
+	ErrSigning = errorx.New(errorx.KindFailedPrecondition, "it is being signed and can no longer be canceled")
 	// ErrWay is a way of approval that this PC cannot take with that
 	// device, since it has no camera.
 	ErrWay = errorx.New(errorx.KindInvalidArgument, "approve this device by two numbers")

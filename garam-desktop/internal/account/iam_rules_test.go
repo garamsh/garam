@@ -73,7 +73,7 @@ func TestCheckAndTryRule_SayWhyThereIsNoAnswer(t *testing.T) {
 
 			checked, err := client.CheckRule(t.Context(), "acme", administration.Draft{Kind: "permit"})
 			require.NoError(t, err)
-			tried, err := client.TryRule(t.Context(), "acme", administration.Trial{Kind: "permit", Text: "t", Action: "iam:org.read"})
+			tried, err := client.TryRule(t.Context(), "acme", administration.Trial{Kind: "permit", Text: "t", Actions: []string{"iam:org.read"}})
 			require.NoError(t, err)
 
 			assert.Equal(t, tt.check, checked.Status)
@@ -82,23 +82,33 @@ func TestCheckAndTryRule_SayWhyThereIsNoAnswer(t *testing.T) {
 	}
 }
 
-func TestTryRule_ReadsBothDecisionsAndTheOwners(t *testing.T) {
+func TestTryRule_ReadsEachActionsDecisionsOwnersAndRules(t *testing.T) {
 	client, calls := orgFake(t, func(w http.ResponseWriter, _ *http.Request) {
-		reply(w, http.StatusOK, `{"problems":[],"needs":[],"now":"deny","applied":"allow","forOwner":{"now":"allow","applied":"allow"}}`)
+		reply(w, http.StatusOK, `{"problems":[],"results":[`+
+			`{"action":"iam:org.read","needs":[],"now":"deny","applied":"allow","forOwner":{"now":"allow","applied":"allow"},"policies":[]},`+
+			`{"action":"iam:org.update","needs":["ip"],"policies":[{"id":"p1","name":"Admins"},{"id":"system.cedar"}]},`+
+			`{"action":"iam:org.delete","needs":[]}]}`)
 	})
 
 	got, err := client.TryRule(t.Context(), "acme", administration.Trial{
-		Kind: "permit", Text: "t", Policy: "p1", Action: "iam:org.read",
+		Kind: "permit", Text: "t", Policy: "p1", Actions: []string{"iam:org.read", "iam:org.update", "iam:org.delete"},
 		Subject:  administration.Entity{Type: "Iam::Bot", GRN: "grn:b"},
 		Resource: administration.Entity{Type: "Iam::Org", GRN: "grn:o/acme"},
 	})
 
 	require.NoError(t, err)
-	assert.Equal(t, "iam-policies/try", (*calls)[0].path)
-	assert.JSONEq(t, `{"kind":"permit","text":"t","policy":"p1","action":"iam:org.read",`+
+	assert.Equal(t, "iam-policies/test", (*calls)[0].path)
+	assert.JSONEq(t, `{"draft":{"kind":"permit","text":"t","policy":"p1"},`+
+		`"actions":["iam:org.read","iam:org.update","iam:org.delete"],`+
 		`"subject":{"type":"Iam::Bot","grn":"grn:b"},"resource":{"type":"Iam::Org","grn":"grn:o/acme"}}`, (*calls)[0].body)
-	assert.Equal(t, administration.Decisions{Now: "deny", Applied: "allow"}, got.Decisions)
-	assert.Equal(t, &administration.Decisions{Now: "allow", Applied: "allow"}, got.ForOwner)
+	require.Len(t, got.Results, 3)
+	assert.Equal(t, administration.Decisions{Now: "deny", Applied: "allow"}, got.Results[0].Decisions)
+	assert.Equal(t, &administration.Decisions{Now: "allow", Applied: "allow"}, got.Results[0].ForOwner)
+	// No rule made the denial, which is not the same as not being told.
+	assert.Equal(t, []administration.TriedRule{}, got.Results[0].Rules)
+	assert.Equal(t, []string{"ip"}, got.Results[1].Needs)
+	assert.Equal(t, []administration.TriedRule{{ID: "p1", Name: "Admins"}, {ID: "system.cedar"}}, got.Results[1].Rules)
+	assert.Nil(t, got.Results[2].Rules)
 }
 
 func TestRuleWrites_SendEachAndKeepTheRefusal(t *testing.T) {

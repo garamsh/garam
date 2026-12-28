@@ -192,3 +192,34 @@ func TestStopSwitch_IsTurnedAndReadUnderTheLockATaskStartsUnder(t *testing.T) {
 	}))
 	assert.ErrorIs(t, <-started, message.ErrStopped, "it reads the switch once it holds the lock")
 }
+
+// stoppedLines answers the lines of noor's chat that say what it does not start
+// on.
+func (h *hub) stoppedLines(t *testing.T) []*message.Woke {
+	t.Helper()
+	all, err := h.Conversation(t.Context(), participant.OwnerID, "noor")
+	require.NoError(t, err)
+	var held []*message.Woke
+	for _, e := range all {
+		if e.Woke != nil && e.Woke.Stopped {
+			held = append(held, e.Woke)
+		}
+	}
+	return held
+}
+
+func TestStopSwitch_SaysWhichMessagesStartNothingWhileItIsOn(t *testing.T) {
+	h, start := working(t)
+	h.flip(t, true)
+	h.mail(t, start, "one")
+	h.mail(t, start, "two")
+	h.deliver(t)
+
+	assert.Equal(t, []*message.Woke{{Messages: 2, Names: []string{"mira"}, Stopped: true}}, h.stoppedLines(t))
+	assert.Empty(t, h.wakes(t, "noor"))
+
+	h.flip(t, false)
+	h.deliver(t)
+	assert.Empty(t, h.stoppedLines(t))
+	assert.Len(t, h.wakes(t, "noor"), 1, "they wake it once the switch is off")
+}

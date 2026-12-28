@@ -109,7 +109,9 @@ var sendSchema = json.RawMessage(`{"type":"object","properties":{` +
 var messageTools = []Tool{
 	{
 		Name: SendChat,
-		Description: "Chat to a person: a chat to the owner notifies them. A chat to a bot is refused: " +
+		Description: "Chat to a person: a chat to the owner notifies them. Where this turn's final answer " +
+			"already goes into that chat, as in a turn their message there or a wake started, it shows " +
+			"there as it is: do not send the same words with this too. A chat to a bot is refused: " +
 			"bots reach each other by send_mail. It may be refused with the reason.",
 		Schema: sendSchema,
 	},

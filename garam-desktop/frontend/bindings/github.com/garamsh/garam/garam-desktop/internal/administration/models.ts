@@ -40,6 +40,16 @@ export interface AuditRecord {
     "kind": string;
     "count": number;
     "lastAt": string;
+    "firstAt": string;
+
+    /**
+     * The versions a write moved between and the names a rename did,
+     * zero and empty on any other record.
+     */
+    "versionFrom": number;
+    "versionTo": number;
+    "nameFrom": string;
+    "nameTo": string;
 }
 
 /**
@@ -183,6 +193,16 @@ export interface Decisions {
 }
 
 /**
+ * DocumentRule is what a sharing setting's rule covers: its kind, the
+ * people and bots it names and the actions, by the text's names.
+ */
+export interface DocumentRule {
+    "kind": string;
+    "principals": string[] | null;
+    "actions": string[] | null;
+}
+
+/**
  * Draft is a permit or guardrail to check: as its text, or as choices.
  */
 export interface Draft {
@@ -287,6 +307,38 @@ export interface Policy {
      * rule a person made.
      */
     "managedBy": string;
+
+    /**
+     * Choices is the version in force as picks, absent for one written
+     * as code and for a role link.
+     */
+    "choices": Choices | null;
+
+    /**
+     * Link is a role link's say, absent on any other rule, and Text the
+     * code of a permit or guardrail where the list answers it.
+     */
+    "link": RoleLink | null;
+    "text": string;
+
+    /**
+     * Resource is the one thing the rule's text is on, empty where it
+     * names none.
+     */
+    "resource": string;
+
+    /**
+     * DocumentRule is what a sharing setting's rule covers, where
+     * choices cannot say it.
+     */
+    "documentRule": DocumentRule | null;
+
+    /**
+     * UpdatedAt and UpdatedBy are when the rule last changed and who
+     * wrote the version in force, empty where the list does not say.
+     */
+    "updatedAt": string | null;
+    "updatedBy": string;
 }
 
 /**
@@ -369,6 +421,11 @@ export interface RuleVersion {
     "version": number;
     "createdBy": string;
     "body": RuleBody;
+
+    /**
+     * CreatedAt is when it was stored, absent where the service does not say.
+     */
+    "createdAt": string | null;
 }
 
 /**
@@ -381,7 +438,8 @@ export interface Target {
 }
 
 /**
- * Trial is a text that is not in use, asked one question.
+ * Trial is a text that is not in use, asked what some actions on one
+ * resource come to.
  */
 export interface Trial {
     "kind": string;
@@ -393,7 +451,7 @@ export interface Trial {
      */
     "policy": string;
     "subject": Entity;
-    "action": string;
+    "actions": string[] | null;
     "resource": Entity;
     "context": { [_ in string]?: string } | null;
 }
@@ -404,6 +462,18 @@ export interface Trial {
 export interface Tried {
     "status": string;
     "problems": Problem[] | null;
+
+    /**
+     * Results are one for each action asked, in that order.
+     */
+    "results": TriedAction[] | null;
+}
+
+/**
+ * TriedAction is what one action of a trial is answered.
+ */
+export interface TriedAction {
+    "action": string;
 
     /**
      * Needs are the context keys the question left out.
@@ -417,4 +487,19 @@ export interface Tried {
      * decides something else.
      */
     "forOwner": Decisions | null;
+
+    /**
+     * Rules are those Now rests on, none for a denial no rule made, and
+     * null where the person may not be told them.
+     */
+    "rules": TriedRule[] | null;
+}
+
+/**
+ * TriedRule is a rule a decision rests on, without a name where it is one
+ * of the system's.
+ */
+export interface TriedRule {
+    "id": string;
+    "name": string;
 }

@@ -4,6 +4,7 @@
 library;
 
 export 'src/approval.dart' hide checkNumber;
+export 'src/at_rest.dart';
 export 'src/codec.dart'
     show Hash, Json, RandomId, fromBase64, toBase64, validName;
 export 'src/device.dart';

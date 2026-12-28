@@ -41,6 +41,29 @@ func (d device) listed() ([]Listed, error) {
 	return devices, nil
 }
 
+// additions are the numbers, in the list, of the entries that added
+// device.
+func (d device) additions(device format.Hash) ([]int64, error) {
+	var numbers []int64
+	for i, entry := range d.entries {
+		of, err := entry.read()
+		if err != nil {
+			return nil, err
+		}
+		if of.Op != format.OpAdd {
+			continue
+		}
+		var one format.Device
+		if err := json.Unmarshal(of.Device, &one); err != nil {
+			return nil, errorx.Wrap(err, "read a device of the list")
+		}
+		if one.ID() == device {
+			numbers = append(numbers, int64(i)+1)
+		}
+	}
+	return numbers, nil
+}
+
 // follow takes the entries garam has after the last one d has, at the
 // place garam names, and keeps them (Section 5.3). change is held. It
 // answers ErrOff where they removed this PC, whose keys are then
@@ -261,7 +284,9 @@ func (s *service) learn(ctx context.Context) error {
 
 // Remove implements Service.
 func (s *service) Remove(ctx context.Context, id format.Hash) error {
-	err := s.sign(ctx, []format.Hash{id}, func(d device) (Act, error) {
+	ctx, e, done := s.errand(ctx)
+	defer done()
+	err := s.sign(ctx, e, []format.Hash{id}, func(d device) (Act, error) {
 		one, ok := d.list.Device(id)
 		if !ok {
 			return Act{}, format.ErrDeviceUnknown
@@ -291,7 +316,7 @@ func (s *service) Remove(ctx context.Context, id format.Hash) error {
 // and only then reads the approval key and gives garam the entry that
 // entry signs. Where the list changed while the person was asked it
 // answers ErrListMoved and signs nothing (Section 5.2).
-func (s *service) sign(ctx context.Context, removing []format.Hash, act func(device) (Act, error), entry func(device, crypto.Signer) (format.Signed, error)) error {
+func (s *service) sign(ctx context.Context, e *errand, removing []format.Hash, act func(device) (Act, error), entry func(device, crypto.Signer) (format.Signed, error)) error {
 	shown, err := s.newest(ctx, removing...)
 	if err != nil {
 		return err
@@ -311,6 +336,10 @@ func (s *service) sign(ctx context.Context, removing []format.Hash, act func(dev
 		return err
 	}
 	if err := s.confirmer.Confirm(ctx, asked); err != nil {
+		return err
+	}
+	// What is signed from here on reaches garam, or says why not.
+	if ctx, err = s.commit(ctx, e); err != nil {
 		return err
 	}
 	s.change.Lock()

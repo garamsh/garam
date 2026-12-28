@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../design/choice_buttons.dart';
-import '../design/icons.dart';
 import '../l10n/app_localizations.dart';
 import '../design/measures.dart';
+import 'device_icon.dart';
 import 'devices_port.dart';
 import 'link_page.dart';
 import 'page_tile.dart';
@@ -57,11 +57,24 @@ class _AddConfirmScreenState extends State<AddConfirmScreen> {
     return PopScope(
       canPop: !_busy,
       child: LinkPage(
-        middle: const PageTile(LineIcon.computer),
-        title: words.addAsk(ask.pcName, objectParticle(ask.pcName)),
+        middle: PageTile(deviceIcon(ask.kind)),
+        title: ask.kind == DeviceKind.browser
+            ? words.addAskBrowser
+            : words.addAsk(ask.name, objectParticle(ask.name)),
+        // A browser is named in a line of its own, as what it calls itself
+        // is nothing the owner chose.
+        named: ask.kind == DeviceKind.browser ? ask.name : null,
         lines: [
-          ask.hostsBots ? words.addBotPc : words.addViewerPc,
-          words.addGives,
+          switch (ask.kind) {
+            DeviceKind.browser => words.addViewerBrowser,
+            DeviceKind.phone => words.addViewerPhone,
+            DeviceKind.computer =>
+              ask.hostsBots ? words.addBotPc : words.addViewerPc,
+          },
+          if (ask.kind == DeviceKind.browser)
+            words.addGivesBrowser
+          else
+            ask.seesChats ? words.addGives : words.addGivesHost,
           words.addUnasked,
         ],
         foot: [

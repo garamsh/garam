@@ -290,8 +290,8 @@ func follow(ctx context.Context, tx *sql.Tx, folder string, added []remote.Entry
 }
 
 // Told implements remote.Repository.
-func (r *Repository) Told(ctx context.Context, folder string, through int64) error {
-	_, err := r.db.ExecContext(ctx, "UPDATE remote_entries SET told = 1 WHERE folder = ? AND sequence <= ?", folder, through)
+func (r *Repository) Told(ctx context.Context, folder string, sequence int64) error {
+	_, err := r.db.ExecContext(ctx, "UPDATE remote_entries SET told = 1 WHERE folder = ? AND sequence = ?", folder, sequence)
 	return errorx.Wrap(err, "keep that a new device was seen")
 }
 

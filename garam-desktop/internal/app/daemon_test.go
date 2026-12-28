@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -256,4 +257,70 @@ func TestSetDeveloperMode_KeepsTheSeatsBotsSandboxedFirst(t *testing.T) {
 			assert.Equal(t, c.asked, seats.asked)
 		})
 	}
+}
+
+// unitShown is what `systemctl show` prints of a unit that was enabled and
+// never started, with each of over in place of its line.
+func unitShown(over ...string) []byte {
+	lines := []string{
+		"LoadState=loaded", "UnitFileState=enabled", "ActiveState=inactive",
+		"ActiveEnterTimestamp=", "InactiveExitTimestamp=",
+	}
+	for _, one := range over {
+		name, _, _ := strings.Cut(one, "=")
+		for i, line := range lines {
+			if strings.HasPrefix(line, name+"=") {
+				lines[i] = one
+			}
+		}
+	}
+	return []byte(strings.Join(lines, "\n") + "\n")
+}
+
+var showUnit = []string{
+	"systemctl", "--user", "show", "--property=ActiveEnterTimestamp", "--property=ActiveState",
+	"--property=InactiveExitTimestamp", "--property=LoadState", "--property=UnitFileState",
+	"garam-bot-daemon.service",
+}
+
+func TestStartUnrunDaemon_StartsAnEnabledUnitNothingHasStarted(t *testing.T) {
+	runner := &fakeRunner{output: unitShown()}
+
+	app.StartUnrunDaemon(t.Context(), app.NewDaemonService(runner, app.DaemonFolders{}, nil))
+
+	assert.Equal(t, [][]string{showUnit, startUnit}, runner.all)
+}
+
+func TestStartUnrunDaemon_LeavesEveryOtherUnitAlone(t *testing.T) {
+	const then = "Mon 2026-12-28 09:00:00 KST"
+	cases := map[string]*fakeRunner{
+		"one the person stopped": {output: unitShown("ActiveEnterTimestamp="+then, "InactiveExitTimestamp="+then)},
+		"a running one":          {output: unitShown("ActiveState=active", "ActiveEnterTimestamp="+then, "InactiveExitTimestamp="+then)},
+		"a disabled one":         {output: unitShown("UnitFileState=disabled")},
+		"a masked one":           {output: unitShown("LoadState=masked", "UnitFileState=masked")},
+		"one whose start failed": {output: unitShown("ActiveState=failed", "InactiveExitTimestamp="+then)},
+		"a failed start reset":   {output: unitShown("InactiveExitTimestamp=" + then)},
+		"one that is starting":   {output: unitShown("ActiveState=activating", "InactiveExitTimestamp="+then)},
+		"one that did not load":  {output: unitShown("LoadState=error")},
+		"failed, with no times":  {output: unitShown("ActiveState=failed")},
+		"one that ran before":    {output: unitShown("ActiveEnterTimestamp=" + then)},
+		"no unit installed":      {output: unitShown("LoadState=not-found", "UnitFileState=")},
+		"an answer of nothing":   {},
+		"no bus to ask":          {output: unitShown(), err: errors.New("Failed to connect to bus")},
+	}
+	for name, runner := range cases {
+		t.Run(name, func(t *testing.T) {
+			app.StartUnrunDaemon(t.Context(), app.NewDaemonService(runner, app.DaemonFolders{}, nil))
+
+			assert.Equal(t, [][]string{showUnit}, runner.all, "it is asked after and nothing is started")
+		})
+	}
+}
+
+func TestStartUnrunDaemon_AsksBeforeMovingAnEarlierSystemServicesState(t *testing.T) {
+	runner := &fakeRunner{output: unitShown()}
+
+	app.StartUnrunDaemon(t.Context(), app.NewDaemonService(runner, folders(t), nil))
+
+	assert.Equal(t, [][]string{showUnit}, runner.all)
 }

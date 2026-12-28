@@ -8,6 +8,7 @@ export const stubAdministration: Pick<
   | "checkPermissions"
   | "rule"
   | "ruleNames"
+  | "ruleHistory"
   | "checkRule"
   | "tryRule"
   | "createRule"
@@ -36,12 +37,20 @@ export const stubAdministration: Pick<
       status: "draft",
       version: 1,
       managedBy: "",
+      choices: null,
+      link: null,
+      text: "",
+      resource: "",
+      documentRule: null,
+      updatedAt: null,
+      updatedBy: "",
     },
     versions: [
       {
         version: 1,
         createdBy: "grn:root/iam/user/u1",
         body: { kind: "permit", text: "permit;", roleLink: null },
+        createdAt: null,
       },
     ],
   }),
@@ -63,14 +72,8 @@ export const stubAdministration: Pick<
     choices: null,
     text: null,
   }),
-  tryRule: async () => ({
-    status: "ok",
-    problems: [],
-    needs: [],
-    now: "",
-    applied: "",
-    forOwner: null,
-  }),
+  tryRule: async () => ({ status: "ok", problems: [], results: [] }),
+  ruleHistory: async () => ({ records: [], next: "" }),
   createRule: async () => "new",
   saveRuleVersion: async () => {},
   activateRule: async () => {},

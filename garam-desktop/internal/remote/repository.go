@@ -57,9 +57,8 @@ type Repository interface {
 	// place of those kept, and forgets the key documents of the devices
 	// that are not in listed.
 	Follow(ctx context.Context, folder string, added []Entry, leavings []format.Signed, listed []format.Hash) error
-	// Told records that the person saw which devices were added, up to an
-	// entry.
-	Told(ctx context.Context, folder string, through int64) error
+	// Told records that the person saw which device an entry added.
+	Told(ctx context.Context, folder string, sequence int64) error
 	Documents(ctx context.Context, folder string) ([]Document, error)
 	KeepDocument(ctx context.Context, folder string, d Document) error
 

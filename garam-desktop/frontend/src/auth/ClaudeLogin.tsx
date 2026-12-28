@@ -27,6 +27,7 @@ import {
 } from "../core/place";
 import { failedSignIn } from "./accounts";
 import { OtherSignIn } from "./SignIns";
+import { CopyAddress } from "./CopyAddress";
 
 // How often a sign-in the daemon is still working on is read again.
 const FOLLOW_EVERY = 2_000;
@@ -130,6 +131,12 @@ export function ClaudeLogin({
   const login =
     answer?.state === "read" ? (answer.login ?? undefined) : undefined;
   const session = login?.session ?? undefined;
+  // That a sign-in expired is said where it was seen running, not by a
+  // screen opened afterwards, to which the daemon still answers it.
+  const [ran, setRan] = useState<string>();
+  if (running(session) && session!.id !== ran) setRan(session!.id);
+  const told =
+    session?.state === "expired" && session.id !== ran ? undefined : session;
   const needsSignIn =
     login?.state === "missing" ||
     login?.state === "expired" ||
@@ -289,13 +296,15 @@ export function ClaudeLogin({
           </label>
           {another && (
             <>
-              {session && sessionWords(t, session) && <Status login={login!} />}
+              {told && sessionWords(t, told) && (
+                <Status login={{ ...login!, session: told }} />
+              )}
               {signIn}
             </>
           )}
         </fieldset>
       ) : (
-        login && <Status login={login} />
+        login && <Status login={{ ...login, session: told ?? null }} />
       )}
       {session?.state === "waitingForCode" ? (
         <>
@@ -338,6 +347,7 @@ export function ClaudeLogin({
                 {t("claude.openAgain")}
               </Button>
             )}
+            {session.url && <CopyAddress url={session.url} />}
             <Button variant="ghost" size="sm" onClick={cancel} disabled={busy}>
               {t("claude.cancel")}
             </Button>

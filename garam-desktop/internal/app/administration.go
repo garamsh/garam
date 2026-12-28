@@ -125,6 +125,11 @@ func (s *AdministrationService) DeleteRule(ctx context.Context, id string, rule 
 	return s.administration.DeleteRule(ctx, id, rule)
 }
 
+// RuleHistory is administration.Service's RuleHistory.
+func (s *AdministrationService) RuleHistory(ctx context.Context, id, rule, token string) (administration.AuditPage, error) {
+	return s.administration.RuleHistory(ctx, id, rule, token)
+}
+
 // AccountAdministration is the signed-in account as the administration
 // reads it. A nil client is an account never signed in.
 type AccountAdministration struct {
@@ -143,15 +148,7 @@ func (a AccountAdministration) Policies(ctx context.Context, org string) ([]admi
 	if a.Client == nil {
 		return nil, administration.ErrSignedOut
 	}
-	policies, err := a.Client.Policies(ctx, org)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]administration.Policy, 0, len(policies))
-	for _, p := range policies {
-		out = append(out, administration.Policy{ID: p.ID, Name: p.Name, Kind: p.Kind, Status: p.Status, Version: p.Version, ManagedBy: p.ManagedBy})
-	}
-	return out, nil
+	return a.Client.Policies(ctx, org)
 }
 
 // Check implements administration.Account.
@@ -353,4 +350,12 @@ func (a AccountAdministration) DeleteRule(ctx context.Context, org string, rule 
 		return administration.ErrSignedOut
 	}
 	return a.Client.DeleteRule(ctx, org, rule)
+}
+
+// RuleHistory implements administration.Account.
+func (a AccountAdministration) RuleHistory(ctx context.Context, org, rule, token string) (administration.AuditPage, error) {
+	if a.Client == nil {
+		return administration.AuditPage{}, administration.ErrSignedOut
+	}
+	return a.Client.RuleHistory(ctx, org, rule, token)
 }

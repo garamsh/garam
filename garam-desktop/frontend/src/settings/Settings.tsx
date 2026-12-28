@@ -6,6 +6,7 @@ import {
   SettingsPage,
   useShownRow,
 } from "@garam/design/settings/frame";
+import { RemoteDevices } from "@garam/design/settings/remote-devices";
 import { SettingsEntries, SettingsFind } from "@garam/design/settings/menu";
 import { findRows } from "@garam/design/settings/rows";
 import {
@@ -16,7 +17,13 @@ import {
 import { SkillsProvider } from "@garam/design/skills/env";
 import { SkillsSettings } from "@garam/design/skills/screen";
 import { useHeldScroll } from "@garam/design/hooks/use-held";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 
 import { useReturnable } from "../menu/places";
 import { Advanced } from "../computer/Advanced";
@@ -28,7 +35,8 @@ import { Connectors } from "./Connectors";
 import { Groups } from "../orgs/Groups";
 import { HubSettings } from "./HubSettings";
 import { JoinOrg } from "../orgs/JoinOrg";
-import { useT } from "../i18n";
+import { message } from "../lib/message";
+import { useFormat, useT } from "../i18n";
 import { InColumn } from "../menu/ListColumn";
 import { InSettings } from "./InSettings";
 import { Look } from "./Look";
@@ -61,6 +69,16 @@ const MINE_SCREENS: SettingsKey[] = [
   "computer",
 ];
 
+// Whether the core has remote use, which only a build made with it
+// says: the call is refused elsewhere.
+export function useRemoteBuilt(core: Core) {
+  const [built, setBuilt] = useState(false);
+  useEffect(() => {
+    void core.remote?.built().then(setBuilt, () => setBuilt(false));
+  }, [core]);
+  return built;
+}
+
 // The organization's screens for the person's role in it: none while the
 // role is being read, so the menu never loses one, and its products alone
 // for a member. A role that could not be read hides none, since the
@@ -90,10 +108,13 @@ export function settingsScreens(
   org: Joined | undefined,
   role: { role: string; failure?: string } | undefined,
   mayApplySkills?: boolean,
+  remote = false,
 ) {
-  return org
-    ? [...MINE_SCREENS, ...organizationScreens(role, mayApplySkills)]
+  // Before "computer", where the menu has it.
+  const mine: SettingsKey[] = remote
+    ? [...MINE_SCREENS.slice(0, -1), "devices", "computer"]
     : MINE_SCREENS;
+  return org ? [...mine, ...organizationScreens(role, mayApplySkills)] : mine;
 }
 
 // Settings: its menu in the column and the chosen screen beside it.
@@ -147,7 +168,8 @@ export function Settings({
   const t = useT();
   const env = useMemo(() => ({ t }), [t]);
   const skills = useSkills(core.skills, account.person?.id, org?.id);
-  const screens = settingsScreens(org, role, skills.data?.mayApply);
+  const remote = useRemoteBuilt(core);
+  const screens = settingsScreens(org, role, skills.data?.mayApply, remote);
   // A screen the organization chosen does not offer gives way. One of
   // the organization's waits for the role rather than giving way, and
   // Skills for what the organization says of them.
@@ -325,6 +347,8 @@ function Page({
           <Secrets core={core} />
         </SettingsPage>
       );
+    case "devices":
+      return <Devices core={core} />;
     case "computer":
       return (
         <SettingsPage title={t(SECTION_WORDS.computer)}>
@@ -339,6 +363,35 @@ function Page({
     default:
       return null;
   }
+}
+
+// The mark over a dialog that covers the window, which leads nowhere
+// here.
+function Mark({
+  className,
+  children,
+}: {
+  className?: string;
+  children: ReactNode;
+}) {
+  return <span className={className}>{children}</span>;
+}
+
+function Devices({ core }: { core: Core }) {
+  const t = useT();
+  const format = useFormat();
+  if (!core.remote) return null;
+  return (
+    <RemoteDevices
+      port={core.remote}
+      t={t}
+      title={t(SECTION_WORDS.devices)}
+      message={(error) => message(error, t)}
+      problem={(code) => message(new Error(code, { cause: { code } }), t)}
+      formatDate={(at) => format.date(at, { month: "long", day: "numeric" })}
+      link={Mark}
+    />
+  );
 }
 
 function OrganizationPage({

@@ -27,9 +27,10 @@ export function wokeWords(woke: Woke, t: ReturnType<typeof useT>) {
       : woke.messages
         ? messages
         : tasks;
-  const seen = t("transcript.woke", {
-    what,
-    names: (woke.names ?? []).join(", "),
-  });
+  const names = (woke.names ?? []).join(", ");
+  if (woke.stopped) {
+    return t("transcript.woke.stopped", { what, names });
+  }
+  const seen = t("transcript.woke", { what, names });
   return woke.waits ? t("transcript.woke.andWait", { seen }) : seen;
 }

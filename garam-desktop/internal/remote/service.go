@@ -34,6 +34,13 @@ type Service interface {
 	// after somebody signed out or in as another.
 	AccountChanged()
 	Status(ctx context.Context) (Status, error)
+	// Elsewhere says that the account has a list of devices that this PC
+	// is not in, for a screen to lead to Join before the person is asked
+	// for anything.
+	Elsewhere(ctx context.Context) (bool, error)
+	// Approvable says that a device of the account began an approval that
+	// Join would take up.
+	Approvable(ctx context.Context) (bool, error)
 
 	// TurnOn turns remote use on, once the person confirmed it. The first
 	// time it begins the account's list with this PC, and answers
@@ -61,8 +68,8 @@ type Service interface {
 	// BeginWaiting begins the words of a message for the owner, who does
 	// not wait for the ones before them that did not come (Section 9.5).
 	BeginWaiting(ctx context.Context, message string) error
-	// Told records that the person saw every device added so far.
-	Told(ctx context.Context) error
+	// Told records that the person saw that device was added.
+	Told(ctx context.Context, device format.Hash) error
 
 	// Approve begins the approval of a new device on this listed PC.
 	Approve(ctx context.Context, adds format.Kind, way format.Way) (Approval, error)
@@ -70,10 +77,15 @@ type Service interface {
 	Join(ctx context.Context, name string, role format.Role) (Approval, error)
 	// Approval is the one that is under way or ended last, nil for none.
 	Approval() *Approval
-	// TypeNumber takes the number the other device shows.
-	TypeNumber(ctx context.Context, number string) (Approval, error)
-	// ConfirmApproval says that the person confirmed the other device.
-	ConfirmApproval(ctx context.Context) (Approval, error)
+	// TypeNumber takes the number the other device shows, in the approval
+	// of id.
+	TypeNumber(ctx context.Context, id format.RandomID, number string) (Approval, error)
+	// ConfirmApproval says that the person confirmed the other device of
+	// the approval of id.
+	ConfirmApproval(ctx context.Context, id format.RandomID) (Approval, error)
+	// CancelApproval takes back the step the person is being asked about
+	// and ends the approval there is. It answers ErrSigning where what
+	// they confirmed is being signed.
 	CancelApproval(ctx context.Context) error
 }
 
@@ -123,6 +135,8 @@ type service struct {
 	connected bool
 	problem   error
 	approving *approving
+	// errands are the steps the person may still take back.
+	errands map[*errand]struct{}
 	// apart says that garam's clock and this PC's do not agree.
 	apart bool
 }
@@ -293,6 +307,40 @@ func (s *service) Status(ctx context.Context) (Status, error) {
 	return status, nil
 }
 
+// Elsewhere implements Service.
+func (s *service) Elsewhere(ctx context.Context) (bool, error) {
+	if err := s.known(ctx); err != nil {
+		return false, err
+	}
+	if _, err := s.load(ctx); !none(err) {
+		return false, err
+	}
+	at, err := s.relay.Standing(ctx)
+	if err != nil {
+		return false, err
+	}
+	return at.List != nil, nil
+}
+
+// Approvable implements Service.
+func (s *service) Approvable(ctx context.Context) (bool, error) {
+	_, err := s.forPC(ctx)
+	if errors.Is(err, ErrNoApproval) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// forPC is the open approval that this PC may take up as the new device,
+// or ErrNoApproval: one that adds a phone or a browser is not its.
+func (s *service) forPC(ctx context.Context) (Carried, error) {
+	open, err := s.relay.OpenApproval(ctx)
+	if err == nil && open.Adds != "" && open.Adds != format.KindPC {
+		return Carried{}, ErrNoApproval
+	}
+	return open, err
+}
+
 // own says whether account is who is signed in.
 func (s *service) own(account string) (bool, error) {
 	if s.person == nil {
@@ -330,14 +378,23 @@ func (s *service) ServeWeb(ctx context.Context, on bool) error {
 }
 
 // Told implements Service.
-func (s *service) Told(ctx context.Context) error {
+func (s *service) Told(ctx context.Context, device format.Hash) error {
 	s.change.Lock()
 	defer s.change.Unlock()
 	d, err := s.load(ctx)
 	if err != nil {
 		return err
 	}
-	return s.repository.Told(ctx, d.Folder, int64(len(d.entries)))
+	additions, err := d.additions(device)
+	if err != nil {
+		return err
+	}
+	for _, sequence := range additions {
+		if err := s.repository.Told(ctx, d.Folder, sequence); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // ready has the keyring open for a step of the person's, and deletes
@@ -406,6 +463,8 @@ func (s *service) TurnOn(ctx context.Context, b Begin) error {
 		}
 		act = Act{Kind: ActAnew, Leaves: leaves}
 	}
+	ctx, e, done := s.errand(ctx)
+	defer done()
 	if err := s.confirmer.Confirm(ctx, act); err != nil {
 		return err
 	}
@@ -420,6 +479,9 @@ func (s *service) TurnOn(ctx context.Context, b Begin) error {
 		if account, err = s.freshly(ctx, func(at Standing, same bool) bool { return b.Anew || same && at.List == nil }); err != nil {
 			return err
 		}
+	}
+	if ctx, err = s.commit(ctx, e); err != nil {
+		return err
 	}
 	s.drop()
 	s.change.Lock()

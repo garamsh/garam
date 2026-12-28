@@ -276,13 +276,13 @@ func approve(t *testing.T, a, b *pc) {
 	require.NoError(t, err)
 	later(5 * time.Second)
 	require.Equal(t, remote.StepNumber, b.Approval().Step)
-	listed, err := a.TypeNumber(t.Context(), b.Approval().Show)
+	listed, err := a.TypeNumber(t.Context(), approvalID(a), b.Approval().Show)
 	require.NoError(t, err)
-	_, err = b.TypeNumber(t.Context(), listed.Show)
+	_, err = b.TypeNumber(t.Context(), approvalID(b), listed.Show)
 	require.NoError(t, err)
-	_, err = b.ConfirmApproval(t.Context())
+	_, err = b.ConfirmApproval(t.Context(), approvalID(b))
 	require.NoError(t, err)
-	_, err = a.ConfirmApproval(t.Context())
+	_, err = a.ConfirmApproval(t.Context(), approvalID(a))
 	require.NoError(t, err)
 	later(2 * time.Second)
 	require.Equal(t, remote.StepDone, b.Approval().Step, "%v", b.Approval().Err)
@@ -393,9 +393,9 @@ func (o other) tryAdd(t *testing.T, a *pc, want error) {
 	require.NoError(t, err)
 	require.NoError(t, a.relay.GiveOffer(t.Context(), carried.ID, remote.PartNewOffer, own))
 	later(2 * time.Second)
-	_, err = a.TypeNumber(t.Context(), first)
+	_, err = a.TypeNumber(t.Context(), approvalID(a), first)
 	require.NoError(t, err)
-	_, err = a.ConfirmApproval(t.Context())
+	_, err = a.ConfirmApproval(t.Context(), approvalID(a))
 	require.ErrorIs(t, err, want)
 	synctest.Wait()
 }
@@ -602,6 +602,7 @@ func TestApproval_ByNumbersBetweenTwoPCs(t *testing.T) {
 		require.Len(t, act.Devices, 1)
 		assert.Equal(t, "Laptop", act.Devices[0].Name)
 		assert.Equal(t, "Studio", b.Approval().Other.Name)
+		g.set(func() { assert.Equal(t, format.KindPC, g.adds, "garam is told what kind is being added") })
 
 		_, err := b.Join(t.Context(), "Laptop", format.RoleBoth)
 		assert.ErrorIs(t, err, remote.ErrBegun)
@@ -618,7 +619,7 @@ func TestApproval_ByACodeThatThisPCShows(t *testing.T) {
 		defer b.close()
 
 		scan := format.AsListed{List: g.list, Device: phone.Device, Identity: phone.identity, Adds: format.KindPC}.BeginScan(time.Now())
-		require.NoError(t, b.relay.BeginApproval(t.Context(), scan.ApprovalID(), format.WayQR))
+		require.NoError(t, b.relay.BeginApproval(t.Context(), scan.ApprovalID(), format.KindPC, format.WayQR))
 		shown, err := b.Join(t.Context(), "Laptop", format.RoleHost)
 		require.NoError(t, err)
 		later(2 * time.Second)
@@ -635,7 +636,7 @@ func TestApproval_ByACodeThatThisPCShows(t *testing.T) {
 		later(2 * time.Second)
 		require.Equal(t, remote.StepConfirm, b.Approval().Step)
 		assert.Equal(t, "Phone", b.Approval().Other.Name)
-		_, err = b.ConfirmApproval(t.Context())
+		_, err = b.ConfirmApproval(t.Context(), approvalID(b))
 		require.NoError(t, err)
 		later(5 * time.Second)
 		assert.False(t, b.status(t).On, "the phone has not added it yet")
@@ -661,7 +662,7 @@ func TestApproval_AddedByAnotherDeviceIsNotJoined(t *testing.T) {
 		defer b.close()
 
 		scan := format.AsListed{List: g.list, Device: phone.Device, Identity: phone.identity, Adds: format.KindPC}.BeginScan(time.Now())
-		require.NoError(t, b.relay.BeginApproval(t.Context(), scan.ApprovalID(), format.WayQR))
+		require.NoError(t, b.relay.BeginApproval(t.Context(), scan.ApprovalID(), format.KindPC, format.WayQR))
 		shown, err := b.Join(t.Context(), "Laptop", format.RoleHost)
 		require.NoError(t, err)
 		scanned, err := scan.Scan(shown.Code, time.Now())
@@ -674,7 +675,7 @@ func TestApproval_AddedByAnotherDeviceIsNotJoined(t *testing.T) {
 		require.NoError(t, b.relay.GiveOffer(t.Context(), carried.ID, remote.PartListedOffer, own))
 		require.NoError(t, b.relay.GiveHash(t.Context(), carried.ID, remote.PartProof, proof))
 		later(2 * time.Second)
-		_, err = b.ConfirmApproval(t.Context())
+		_, err = b.ConfirmApproval(t.Context(), approvalID(b))
 		require.NoError(t, err)
 		entry, err := g.list.SignAdd(newcomer, time.Now(), phone.approval)
 		require.NoError(t, err)
@@ -707,10 +708,44 @@ func TestApproval_ByACodeThatANewPhoneScans(t *testing.T) {
 		require.NoError(t, a.relay.GiveHash(t.Context(), carried.ID, remote.PartProof, proof))
 		later(2 * time.Second)
 		require.Equal(t, remote.StepConfirm, a.Approval().Step)
-		_, err = a.ConfirmApproval(t.Context())
+		_, err = a.ConfirmApproval(t.Context(), approvalID(a))
 		require.NoError(t, err)
 		assert.Equal(t, []string{"Studio", "Phone"}, a.names(t))
 	})
+}
+
+// A new PC takes part only where the listed device adds a PC, or says
+// nothing of what it adds.
+func TestApproval_OfAnotherKindIsNotTheNewPCs(t *testing.T) {
+	for adds, mine := range map[format.Kind]bool{format.KindPC: true, "": true, format.KindPhone: false, format.KindBrowser: false} {
+		around(t, func(t *testing.T, g *garam, a *pc) {
+			a.turnOn(t)
+			b := newPC(t, g, "Laptop")
+			defer b.close()
+			require.NoError(t, b.relay.BeginApproval(t.Context(), format.NewRandomID(), adds, format.WayNumbers))
+
+			open, err := b.Approvable(t.Context())
+			require.NoError(t, err)
+			assert.Equal(t, mine, open, "adds %q", adds)
+			_, err = b.Join(t.Context(), "Laptop", format.RoleHost)
+			if mine {
+				assert.NoError(t, err, "adds %q", adds)
+				return
+			}
+			assert.ErrorIs(t, err, remote.ErrNoApproval, "adds %q", adds)
+		})
+	}
+}
+
+func TestApprove_TellsGaramTheKindItAdds(t *testing.T) {
+	for adds, way := range map[format.Kind]format.Way{format.KindPhone: format.WayQR, format.KindBrowser: format.WayNumbers} {
+		around(t, func(t *testing.T, g *garam, a *pc) {
+			a.turnOn(t)
+			_, err := a.Approve(t.Context(), adds, way)
+			require.NoError(t, err)
+			g.set(func() { assert.Equal(t, adds, g.adds) })
+		})
+	}
 }
 
 func TestApproval_AWayThatNeedsACameraIsRefused(t *testing.T) {
@@ -723,6 +758,9 @@ func TestApproval_AWayThatNeedsACameraIsRefused(t *testing.T) {
 		_, err := a.Approve(t.Context(), format.KindPhone, format.WayQR)
 		require.NoError(t, err)
 		synctest.Wait()
+		// A garam that does not say what an approval adds: the way alone
+		// keeps a PC off one that shows a code.
+		g.set(func() { g.approval.Adds = "" })
 		b := newPC(t, g, "Laptop")
 		defer b.close()
 		_, err = b.Join(t.Context(), "Laptop", format.RoleHost)
@@ -744,9 +782,9 @@ func TestApproval_AWrongNumberEndsItAndIsCountedAcrossARestart(t *testing.T) {
 			later(5 * time.Second)
 			assert.Nil(t, a.Approval().Other, "nothing is said of a device that was not checked")
 			assert.Empty(t, a.Approval().Show, "the number it waits for is not shown")
-			_, err = a.TypeNumber(t.Context(), "no number")
+			_, err = a.TypeNumber(t.Context(), approvalID(a), "no number")
 			require.ErrorIs(t, err, format.ErrNumber)
-			_, err = a.TypeNumber(t.Context(), b.Approval().Show)
+			_, err = a.TypeNumber(t.Context(), approvalID(a), b.Approval().Show)
 			require.ErrorIs(t, err, remote.ErrApprovalStep, "there is no second try")
 			later(2 * time.Second)
 			assert.Equal(t, remote.StepEnded, b.Approval().Step)
@@ -774,19 +812,19 @@ func TestApproval_AddsNothingUnlessThePersonConfirms(t *testing.T) {
 		require.NoError(t, err)
 		_, err = b.Join(t.Context(), "Laptop", format.RoleHost)
 		require.NoError(t, err)
-		_, err = a.ConfirmApproval(t.Context())
+		_, err = a.ConfirmApproval(t.Context(), approvalID(a))
 		require.ErrorIs(t, err, remote.ErrApprovalStep)
 		later(5 * time.Second)
-		listed, err := a.TypeNumber(t.Context(), b.Approval().Show)
+		listed, err := a.TypeNumber(t.Context(), approvalID(a), b.Approval().Show)
 		require.NoError(t, err)
-		_, err = b.TypeNumber(t.Context(), listed.Show)
+		_, err = b.TypeNumber(t.Context(), approvalID(b), listed.Show)
 		require.NoError(t, err)
 
 		a.ring.mu.Lock()
 		a.ring.read = nil
 		a.ring.mu.Unlock()
 		a.person.refuse = errorx.New(errorx.KindPermissionDenied, "no")
-		_, err = a.ConfirmApproval(t.Context())
+		_, err = a.ConfirmApproval(t.Context(), approvalID(a))
 		require.ErrorIs(t, err, a.person.refuse)
 		assert.Zero(t, g.counted("append"))
 		for _, ref := range a.ring.read {
@@ -794,7 +832,7 @@ func TestApproval_AddsNothingUnlessThePersonConfirms(t *testing.T) {
 		}
 
 		a.person.refuse = nil
-		_, err = a.ConfirmApproval(t.Context())
+		_, err = a.ConfirmApproval(t.Context(), approvalID(a))
 		require.NoError(t, err, "they may confirm within the time")
 		later(5 * time.Second)
 		assert.Equal(t, remote.StepConfirm, b.Approval().Step)
@@ -812,12 +850,12 @@ func TestApproval_IsOverAfterTwoMinutes(t *testing.T) {
 		_, err = b.Join(t.Context(), "Laptop", format.RoleHost)
 		require.NoError(t, err)
 		later(5 * time.Second)
-		listed, err := a.TypeNumber(t.Context(), b.Approval().Show)
+		listed, err := a.TypeNumber(t.Context(), approvalID(a), b.Approval().Show)
 		require.NoError(t, err)
-		_, err = b.TypeNumber(t.Context(), listed.Show)
+		_, err = b.TypeNumber(t.Context(), approvalID(b), listed.Show)
 		require.NoError(t, err)
 		a.person.during = func() { time.Sleep(3 * time.Minute) }
-		_, err = a.ConfirmApproval(t.Context())
+		_, err = a.ConfirmApproval(t.Context(), approvalID(a))
 		assert.ErrorIs(t, err, format.ErrEnded)
 		assert.Zero(t, g.counted("append"))
 		assert.Equal(t, remote.StepEnded, a.Approval().Step)
@@ -836,11 +874,11 @@ func TestApproval_ThatOneSideEndsIsOverForTheOther(t *testing.T) {
 		_, err = b.Join(t.Context(), "Laptop", format.RoleHost)
 		require.NoError(t, err)
 		later(5 * time.Second)
-		_, err = a.TypeNumber(t.Context(), b.Approval().Show)
+		_, err = a.TypeNumber(t.Context(), approvalID(a), b.Approval().Show)
 		require.NoError(t, err)
 		require.NoError(t, b.CancelApproval(t.Context()))
 		later(2 * time.Second)
-		_, err = a.ConfirmApproval(t.Context())
+		_, err = a.ConfirmApproval(t.Context(), approvalID(a))
 		assert.ErrorIs(t, err, remote.ErrApprovalStep)
 		assert.Equal(t, []string{"Studio"}, a.names(t))
 		assert.Empty(t, b.ring.refs())
@@ -859,11 +897,11 @@ func TestApproval_TakesNoListButThatOfTheDeviceItChecked(t *testing.T) {
 		_, err = b.Join(t.Context(), "Laptop", format.RoleHost)
 		require.NoError(t, err)
 		later(5 * time.Second)
-		listed, err := a.TypeNumber(t.Context(), b.Approval().Show)
+		listed, err := a.TypeNumber(t.Context(), approvalID(a), b.Approval().Show)
 		require.NoError(t, err)
-		_, err = b.TypeNumber(t.Context(), listed.Show)
+		_, err = b.TypeNumber(t.Context(), approvalID(b), listed.Show)
 		require.NoError(t, err)
-		_, err = b.ConfirmApproval(t.Context())
+		_, err = b.ConfirmApproval(t.Context(), approvalID(b))
 		require.NoError(t, err)
 
 		false1 := newOther(t, format.KindPhone, "Phone")
@@ -877,7 +915,7 @@ func TestApproval_TakesNoListButThatOfTheDeviceItChecked(t *testing.T) {
 		later(10 * time.Second)
 		assert.False(t, b.status(t).On)
 		g.set(func() { g.place, g.served = nil, nil })
-		_, err = a.ConfirmApproval(t.Context())
+		_, err = a.ConfirmApproval(t.Context(), approvalID(a))
 		require.NoError(t, err)
 		later(2 * time.Second)
 		assert.True(t, b.status(t).Connected, "control")
@@ -1009,15 +1047,20 @@ func TestStatus_TellsOfANewDeviceUntilThePersonSawIt(t *testing.T) {
 		assert.False(t, b.status(t).Devices[0].New, "a new PC is not told of those that were there")
 		phone := newOther(t, format.KindPhone, "Phone")
 		phone.add(t, a)
+		tablet := newOther(t, format.KindPhone, "Tablet")
+		tablet.add(t, a)
 		for _, one := range []*pc{a, b} {
 			one.restart()
 			devices := one.status(t).Devices
-			require.Len(t, devices, 3)
+			require.Len(t, devices, 4)
 			assert.True(t, devices[2].New)
 			assert.Equal(t, a.self(t), devices[2].By)
 			assert.False(t, devices[2].Added.IsZero())
-			require.NoError(t, one.Told(t.Context()))
-			assert.False(t, one.status(t).Devices[2].New)
+			require.NoError(t, one.Told(t.Context(), devices[2].ID))
+			one.restart()
+			devices = one.status(t).Devices
+			assert.False(t, devices[2].New)
+			assert.True(t, devices[3].New, "the person said nothing of this one")
 		}
 	})
 }
@@ -1641,14 +1684,14 @@ func TestApproval_ANewDeviceThatWasRemovedAtOnceIsNone(t *testing.T) {
 		_, err = b.Join(t.Context(), "Laptop", format.RoleBoth)
 		require.NoError(t, err)
 		later(5 * time.Second)
-		listed, err := a.TypeNumber(t.Context(), b.Approval().Show)
+		listed, err := a.TypeNumber(t.Context(), approvalID(a), b.Approval().Show)
 		require.NoError(t, err)
-		_, err = b.TypeNumber(t.Context(), listed.Show)
+		_, err = b.TypeNumber(t.Context(), approvalID(b), listed.Show)
 		require.NoError(t, err)
-		added, err := a.ConfirmApproval(t.Context())
+		added, err := a.ConfirmApproval(t.Context(), approvalID(a))
 		require.NoError(t, err)
 		require.NoError(t, a.Remove(t.Context(), added.Other.ID()))
-		_, err = b.ConfirmApproval(t.Context())
+		_, err = b.ConfirmApproval(t.Context(), approvalID(b))
 		require.NoError(t, err)
 		later(5 * time.Minute)
 		assert.Equal(t, remote.StepEnded, b.Approval().Step)
@@ -1912,13 +1955,13 @@ func TestApproval_IsOverByTheWallClock(t *testing.T) {
 				_, err = b.Join(t.Context(), "Laptop", format.RoleBoth)
 				require.NoError(t, err)
 				later(5 * time.Second)
-				listed, err := a.TypeNumber(t.Context(), b.Approval().Show)
+				listed, err := a.TypeNumber(t.Context(), approvalID(a), b.Approval().Show)
 				require.NoError(t, err)
-				_, err = b.TypeNumber(t.Context(), listed.Show)
+				_, err = b.TypeNumber(t.Context(), approvalID(b), listed.Show)
 				require.NoError(t, err)
 				a.ahead.Store(int64(ahead))
 				b.ahead.Store(int64(ahead))
-				_, err = b.ConfirmApproval(t.Context())
+				_, err = b.ConfirmApproval(t.Context(), approvalID(b))
 				assert.ErrorIs(t, err, format.ErrEnded)
 				later(time.Second)
 				assert.Equal(t, remote.StepEnded, a.Approval().Step)
@@ -1972,4 +2015,12 @@ func TestJoin_LeavesNoListThePersonWasNotToldOf(t *testing.T) {
 		assert.Equal(t, []string{"Laptop"}, b.names(t))
 		assert.Len(t, b.ring.refs(), 4)
 	})
+}
+
+// approvalID is the approval p is at, or none.
+func approvalID(p interface{ Approval() *remote.Approval }) format.RandomID {
+	if a := p.Approval(); a != nil {
+		return a.ID
+	}
+	return format.RandomID{}
 }

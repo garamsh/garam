@@ -117,6 +117,9 @@ abstract final class ConversationMeasures {
 
   /// The action row of a reply hangs this far into the gap under it.
   static const double actionsHang = 8;
+
+  /// The line that says part of a chat is read on the PC alone.
+  static const double keptLine = 36;
   static const double bubbleWidth = 0.86;
   static const double bubbleRadius = 18;
   static const double bubbleSide = 16;
@@ -130,6 +133,8 @@ abstract final class ConversationMeasures {
   static const double statusGap = 6;
 
   /// How near the end still counts as reading the end.
+  static const double olderWithin = 300;
+  static const double moreHeight = 44;
   static const double followWithin = 40;
   static const text = TextSpec(size: 16, height: 1.55);
   static const time = TextSpec(size: 13.5, height: 1.55, tabular: true);
@@ -503,6 +508,7 @@ abstract final class LinkMeasures {
   );
   static const double lineTop = 6;
   static const line = TextSpec(size: 15.5);
+  static const named = TextSpec(size: 15.5, weight: 600);
   static const double tile = 88;
   static const double tileRadius = 26;
   static const double tileIcon = 40;
@@ -592,4 +598,8 @@ abstract final class SheetMeasures {
   static const double buttonGap = 10;
   static const double scrim = 0.45;
   static const double scrimDark = 0.6;
+
+  /// A sheet of rows to choose from: they reach both sides.
+  static const double rowsTop = 14;
+  static const double rowsBottom = 6;
 }

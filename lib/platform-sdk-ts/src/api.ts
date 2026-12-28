@@ -12123,6 +12123,8 @@ export interface components {
              */
             now: string;
             list?: components["schemas"]["RemoteList"];
+            /** @description The device the caller's session has claimed, as the paths under `/v1/me/remote/devices/{device}` name it. Absent where it has claimed none. A session is one device, so a page that holds no keys for this one signs out before it is approved again. */
+            device?: string;
         };
         /** @description The first entry of a new list. */
         RemoteListBegin: {
@@ -12239,6 +12241,11 @@ export interface components {
             approval: string;
             /** @enum {string} */
             way: "qr" | "numbers";
+            /**
+             * @description The kind of the device being added, which the listed device writes. A new device picks by it which approval to take part in; it is not trusted, and the offers' signatures and the proof are what is checked.
+             * @enum {string}
+             */
+            adds?: "phone" | "pc" | "browser";
         };
         /** @description One part. An offer has `document` and nothing else, and the other two `value`. */
         RemoteApprovalPart: {
@@ -12251,6 +12258,11 @@ export interface components {
             approval: string;
             /** @enum {string} */
             way: "qr" | "numbers";
+            /**
+             * @description As the listed device wrote it, absent where it wrote none. A browser takes part by itself where it is `browser`, and only after the person asks on the page where it is absent.
+             * @enum {string}
+             */
+            adds?: "phone" | "pc" | "browser";
             /** Format: date-time */
             endsAt: string;
             /** @description By numbers: the hash of the new device's offer, given first. */

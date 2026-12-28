@@ -79,8 +79,12 @@ type Name struct {
 
 // Carried is an approval with the parts that garam was given so far.
 type Carried struct {
-	ID          format.RandomID
-	Way         format.Way
+	ID  format.RandomID
+	Way format.Way
+	// Adds is the kind the listed device wrote that it adds, empty where
+	// it wrote none. garam carries it unsigned: a device chooses by it
+	// whether to take part, and believes nothing for it.
+	Adds        format.Kind
 	Commitment  *format.Hash
 	ListedOffer *format.Signed
 	NewOffer    *format.Signed
@@ -130,7 +134,9 @@ type Relay interface {
 	// Taken has garam delete envelopes that the device took.
 	Taken(ctx context.Context, device format.Hash, taken []Name) error
 
-	BeginApproval(ctx context.Context, id format.RandomID, way format.Way) error
+	// BeginApproval opens an approval of a device of the kind adds, which
+	// garam reads only to choose by: what is added is proved and signed.
+	BeginApproval(ctx context.Context, id format.RandomID, adds format.Kind, way format.Way) error
 	// OpenApproval answers ErrNoApproval where none is open.
 	OpenApproval(ctx context.Context) (Carried, error)
 	GiveOffer(ctx context.Context, id format.RandomID, part Part, offer format.Signed) error

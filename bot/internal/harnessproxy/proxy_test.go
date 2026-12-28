@@ -62,3 +62,39 @@ func TestEgressEnv_PassesOnTheProxyAndTheTrustedRoots(t *testing.T) {
 		assert.NotContains(t, entry, "secret", "a proxy address with a password is not passed on")
 	}
 }
+
+func TestProxy_AnswersOnlyARequestThatBeginsWithItsWord(t *testing.T) {
+	var reached []string
+	upstream := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		reached = append(reached, r.RequestURI)
+	}))
+	t.Cleanup(upstream.Close)
+	token := filepath.Join(t.TempDir(), "token")
+	require.NoError(t, os.WriteFile(token, []byte("garam-secret-token"), 0o600))
+	p, err := Start(upstream.URL+"/base", token, "", false, slog.New(slog.DiscardHandler))
+	require.NoError(t, err)
+	t.Cleanup(p.Close)
+	other, err := Start(upstream.URL, token, "", false, slog.New(slog.DiscardHandler))
+	require.NoError(t, err)
+	t.Cleanup(other.Close)
+	post := func(to string) int {
+		resp, err := http.Post(to, "application/json", http.NoBody)
+		require.NoError(t, err)
+		_ = resp.Body.Close()
+		return resp.StatusCode
+	}
+	address := "http://" + p.listener.Addr().String()
+
+	for name, to := range map[string]string{
+		"no word":              address + "/v1/messages",
+		"the root":             address + "/",
+		"another proxy's word": address + "/" + other.word + "/v1/messages",
+		"the word and more":    address + "/" + p.word + "x/v1/messages",
+	} {
+		assert.Equal(t, http.StatusForbidden, post(to), name)
+	}
+	assert.Empty(t, reached, "nothing was forwarded")
+
+	assert.Equal(t, http.StatusOK, post(p.URL()+"/v1/a%2Fb"), "control: its own URL")
+	assert.Equal(t, []string{"/base/v1/a%2Fb"}, reached, "the word is not sent on")
+}

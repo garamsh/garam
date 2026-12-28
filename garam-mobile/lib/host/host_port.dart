@@ -18,6 +18,13 @@ abstract interface class HostPort {
   /// written included.
   Stream<Chat> watchChat(String chatId);
 
+  /// Reads what was said before the chat's entries. It works only while
+  /// the PC is on; the chat's stream shows how it goes.
+  Future<void> loadOlder(String chatId);
+
+  /// Reads the rest of an entry whose text was cut, likewise.
+  Future<void> loadRest(String chatId, String entryId);
+
   /// Takes the owner's words for the chat. It completes once this phone
   /// holds them; the chat's stream shows how far they get.
   Future<void> send(String chatId, String text);
@@ -97,6 +104,12 @@ final class Organization extends Space {
   const Organization(this.name);
 
   final String name;
+}
+
+/// The PC does not say whose it is. Nothing marks it, so it is never shown
+/// as the owner's own.
+final class SpaceNotKnown extends Space {
+  const SpaceNotKnown();
 }
 
 /// What a chat's row shows under the bot's name.

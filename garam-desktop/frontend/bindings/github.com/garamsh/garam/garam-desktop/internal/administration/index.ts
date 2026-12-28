@@ -16,6 +16,7 @@ export type {
     Condition,
     Decision,
     Decisions,
+    DocumentRule,
     Draft,
     Entity,
     Invitation,
@@ -31,5 +32,7 @@ export type {
     RuleVersion,
     Target,
     Trial,
-    Tried
+    Tried,
+    TriedAction,
+    TriedRule
 } from "./models.js";

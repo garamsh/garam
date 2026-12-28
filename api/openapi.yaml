@@ -26747,6 +26747,13 @@ components:
             garam's time.
         list:
           $ref: '#/components/schemas/RemoteList'
+        device:
+          type: string
+          description: >-
+            The device the caller's session has claimed, as the paths under
+            `/v1/me/remote/devices/{device}` name it. Absent where it has
+            claimed none. A session is one device, so a page that holds no
+            keys for this one signs out before it is approved again.
     RemoteListBegin:
       type: object
       description: >-
@@ -26991,6 +26998,14 @@ components:
         way:
           type: string
           enum: [qr, numbers]
+        adds:
+          type: string
+          enum: [phone, pc, browser]
+          description: >-
+            The kind of the device being added, which the listed device
+            writes. A new device picks by it which approval to take part in;
+            it is not trusted, and the offers' signatures and the proof are
+            what is checked.
     RemoteApprovalPart:
       type: object
       description: >-
@@ -27016,6 +27031,13 @@ components:
         way:
           type: string
           enum: [qr, numbers]
+        adds:
+          type: string
+          enum: [phone, pc, browser]
+          description: >-
+            As the listed device wrote it, absent where it wrote none. A
+            browser takes part by itself where it is `browser`, and only
+            after the person asks on the page where it is absent.
         endsAt:
           type: string
           format: date-time

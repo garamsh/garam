@@ -2381,6 +2381,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/access-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an organization's access log, newest first. Requires `iam:audit.read`.
+         * @description One list of what was changed in the organization, what the policy service wrote of its rules, what was refused and which of its members' bots had a chat or a mailbox opened by their owner (garam-server ADR-0473). A read that was permitted is not in it, nor is a message sent (`listSendEvents`), a token issued to a bot (`listCredentialEvents`) or a rule tried without being stored (`listAuditRecords`).
+         *
+         *     `iam:audit.read` on the organization is decided by the policy service at each page. The lines of kind `opened` also require `iam:bot.register`; without it they are left out and `openedWithheld` is true.
+         *
+         *     Lines are ordered by `at`, then by the source of the line, then by its identifier within the source, all descending. A name is answered only where the caller may read the thing it names, and `q` finds nothing by a name the caller may not read.
+         *
+         *     A change can be undone from its line by `undoable`, `undoneBy` and `undoes`. In this version of the API no change can be undone: `undoable` is false and `undoneBy` and `undoes` are absent on every line.
+         *
+         *     Where one of the two databases the list is read from does not answer, the request is refused with 503 and no part of a page is answered.
+         */
+        get: operations["listAccessLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/apps": {
         parameters: {
             query?: never;
@@ -9544,6 +9572,148 @@ export interface components {
             by: string;
             now: components["schemas"]["IamPolicyTrialDecision"];
             applied: components["schemas"]["IamPolicyTrialDecision"];
+        };
+        /**
+         * @description What a line is about. `documents`, `tasks` and `chat` hold refusals alone. `opened` is a bot's chat or mailbox opened by its owner.
+         * @enum {string}
+         */
+        AccessLogKind: "members" | "teams" | "projects" | "rules" | "seats" | "bots" | "opened" | "skills" | "connectors" | "apps" | "clusters" | "products" | "organization" | "mail" | "documents" | "tasks" | "chat";
+        /** @enum {string} */
+        AccessLogResult: "allowed" | "denied";
+        /** @description A person, bot or thing a line names. `name` is the name it has now, or the one the line holds where it is gone; absent where none is known. */
+        AccessLogName: {
+            grn: string;
+            name?: string;
+        };
+        /** @description Who acted. A `machine` is a cluster, an operator or an app. `unknown` is a change whose actor was not recorded, and has no `grn`. */
+        AccessLogActor: {
+            /** @enum {string} */
+            kind: "person" | "bot" | "machine" | "garam" | "unknown";
+            grn?: string;
+            name?: string;
+        };
+        /** @description What a changed thing was before a change or is after it. Only what the change is about is present. */
+        AccessLogValues: {
+            role?: string;
+            /** @description The roles a team or project holds. */
+            roles?: string[];
+            state?: string;
+            /** @description Whether a switch was on. */
+            on?: boolean;
+            /**
+             * Format: int32
+             * @description The version of a rule or a skill.
+             */
+            version?: number;
+            name?: string;
+            place?: components["schemas"]["AccessLogName"];
+        };
+        /** @description The sign-in a person acted by. */
+        AccessLogSignIn: {
+            /** @enum {string} */
+            kind: "browser" | "cli" | "app" | "chat";
+            /**
+             * @description The way of signing in that was used, absent where the sign-in kept none.
+             * @enum {string}
+             */
+            method?: "google" | "apple" | "username" | "email";
+            /**
+             * Format: date-time
+             * @description When the sign-in was made.
+             */
+            at: string;
+        };
+        /** @description How the turn a bot acted in began, as the PC or the cluster it runs on reported it. */
+        AccessLogTurn: {
+            /** @enum {string} */
+            start: "owner_chat" | "other_chat" | "task" | "automation" | "wake";
+            /** @description Whether the turn bore the mark of outside content. */
+            outsideContent: boolean;
+        };
+        /** @description The line that undid a line. */
+        AccessLogUndo: {
+            id: string;
+            /** Format: date-time */
+            at: string;
+            who: components["schemas"]["AccessLogActor"];
+        };
+        /** @description The line that a line undid. */
+        AccessLogUndone: {
+            id: string;
+            /** Format: date-time */
+            at: string;
+            event: string;
+            before?: components["schemas"]["AccessLogValues"];
+            after?: components["schemas"]["AccessLogValues"];
+        };
+        AccessLogLine: {
+            /** @description Opaque; names the line's source and its identifier there. */
+            id: string;
+            /**
+             * Format: date-time
+             * @description When the change was made; of a refusal, when it first occurred; of an opening, when garam was told of it.
+             */
+            at: string;
+            who: components["schemas"]["AccessLogActor"];
+            /** @description Whose bot acted, where `who` is a member's bot. */
+            owner?: components["schemas"]["AccessLogName"];
+            /** @description Who asked an organization's bot, where `who` is one. */
+            askedBy?: components["schemas"]["AccessLogName"][];
+            kind: components["schemas"]["AccessLogKind"];
+            /** @description What was done. Of a change, the `operationId` of the operation that made it, or, where no operation is known, `org_created`, `member_added`, `member_removed`, `member_role_changed`, `member_suspended` or `member_resumed`. Of a rule's write, `rule.created`, `rule.version-added`, `rule.activated`, `rule.deactivated`, `rule.renamed`, `rule.rolled-back` or `rule.removed`. Of a refusal, the action that was denied, such as `iam:audit.read`. Of an opening, `bot.chat-opened` or `bot.mailbox-opened`. A reader shows an event it does not know by its `kind`. */
+            event: string;
+            /** @description What the event was done to. Absent where the caller may not read it, where the line is of the whole organization's setting and where no thing is known. */
+            item?: components["schemas"]["AccessLogName"];
+            /** @description Who was put into or taken out of the team or project `item` names. */
+            member?: components["schemas"]["AccessLogName"];
+            result: components["schemas"]["AccessLogResult"];
+            /** @description The names of the fields a change changed. No value of a text is kept. */
+            changed?: string[];
+            before?: components["schemas"]["AccessLogValues"];
+            after?: components["schemas"]["AccessLogValues"];
+            /**
+             * Format: int64
+             * @description How many times a refusal occurred within the hour; absent on other lines.
+             */
+            count?: number;
+            /**
+             * Format: date-time
+             * @description When a refusal last occurred; absent on other lines.
+             */
+            lastAt?: string;
+            /**
+             * Format: date-time
+             * @description When the owner's PC said the chat or mailbox was opened; absent on other lines.
+             */
+            openedAt?: string;
+            turn?: components["schemas"]["AccessLogTurn"];
+            /** @description Answered on the caller's own lines and those of their own bots alone, where the sign-in is still kept. */
+            signIn?: components["schemas"]["AccessLogSignIn"];
+            /** @description The name of the device that sign-in was made on, answered as `signIn` is. */
+            device?: string;
+            /** @description Whether the caller can undo this line now. False on every line in this version. */
+            undoable: boolean;
+            /** @description Absent on every line in this version. */
+            undoneBy?: components["schemas"]["AccessLogUndo"];
+            /** @description Absent on every line in this version. */
+            undoes?: components["schemas"]["AccessLogUndone"];
+        };
+        AccessLogPage: {
+            lines: components["schemas"]["AccessLogLine"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+            /**
+             * Format: int32
+             * @description How many lines of the conditions `automatic` leaves out, counted to 1000. Answered on the first page where `automatic` is false.
+             */
+            automaticCount?: number;
+            /**
+             * Format: date-time
+             * @description Since when refusals are held. Refusals before it are gone, so their absence does not mean there were none.
+             */
+            deniedSince: string;
+            /** @description Whether the lines of kind `opened` were left out because the caller may not read them. */
+            openedWithheld: boolean;
         };
         OrganizationPage: {
             organizations: components["schemas"]["Organization"][];
@@ -18770,6 +18940,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChangeEventPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listAccessLog: {
+        parameters: {
+            query?: {
+                /** @description The GRNs whose lines to read. A person's GRN also answers what their bots did for them and what an organization's bot did as they asked; a bot's answers that bot's lines alone. */
+                who?: string[];
+                /** @description With `who`, `person` leaves a person's own acts alone and `bot` their bots' acts alone. Without `who`, all people's or all bots' lines. */
+                whoKind?: "person" | "bot";
+                /** @description The kinds of line to read; every kind where absent. */
+                kind?: components["schemas"]["AccessLogKind"][];
+                result?: components["schemas"]["AccessLogResult"];
+                /** @description Lines at this time and later. Where `from` and `to` are both absent, the last 7 days are read. */
+                from?: string;
+                /** @description Lines before this time. */
+                to?: string;
+                /** @description At least 2 characters of a name. It finds the lines of the people, bots and things so named now, up to 50 of them, and the lines that hold such a name. */
+                q?: string;
+                /** @description Whether to answer the lines that nobody of the organization caused, such as a cluster's connector asking or garam's own upkeep. They are left out where absent. */
+                automatic?: boolean;
+                /** @description At most this many lines; 0 or absent mean 50. */
+                pageSize?: number;
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. The other parameters are sent as they were for the first page. A token that was altered, or is sent with other conditions, is refused with 400. */
+                pageToken?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the access log. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessLogPage"];
                 };
             };
             400: components["responses"]["Error"];

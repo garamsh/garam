@@ -518,6 +518,14 @@ and not in the same place on every surface.
   stores and filters nothing
   (garam-server's `audit.md` §The policy service's record). The CLI
   derives `garam audit-records list` from it.
+- **An organization's access log is one list on `iam:audit.read`.**
+  `listAccessLog` (`GET /v1/orgs/{org}/access-log`) answers its changes,
+  the policy service's writes and denials and the openings of its
+  members' bots, filtered and paged by one position (garam-server's
+  ADR-0473, decisions 11 to 15). Lines of the openings also require
+  `iam:bot.register`. Where one of the databases it reads does not
+  answer it is refused with 503. The CLI derives `garam access-log list`
+  from it.
 - **A team takes mail at its address**: `sendTeamMail` (`POST
   /v1/orgs/{org}/groups/{group}/mail`). The contact the team names
   receives it, else the nearest team's above, else the owners and

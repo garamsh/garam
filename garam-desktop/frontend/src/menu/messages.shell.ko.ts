@@ -213,6 +213,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "서버 주소에 사용자, 비밀번호, 쿼리 또는 프래그먼트가 들어 있습니다. 비밀 값은 토큰으로 주세요.",
   "error.automation.schedule":
     "일정은 N분 또는 N시간마다, 매일 정해진 시각에, 또는 매주 정해진 요일과 시각에 실행하도록 정해야 합니다.",
+  "error.automation.github_done":
+    "이미 닫혔거나 합쳐졌거나 끝나서 기다릴 것이 없습니다.",
   "error.automation.text": "자동화에는 지시가 필요합니다.",
   "error.automation.long": "지시가 봇에게 보낼 수 있는 메시지보다 깁니다.",
   "error.automation.bot": "자동화는 봇 하나에 대한 것입니다. 봇을 고르세요.",

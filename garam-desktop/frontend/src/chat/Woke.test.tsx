@@ -71,3 +71,35 @@ test("a wake by the bot's own wait says its wait ended", () => {
 
   expect(screen.getByText("기다림이 끝나 시작했습니다")).toBeTruthy();
 });
+
+test("what an automation sent is one line, not the owner's words", () => {
+  localStorage.setItem("garam-desktop:language", "ko");
+  const entry = {
+    id: "a",
+    sender: "owner",
+    recipient: "b",
+    body: "compare the screens\nand report",
+    repliedTo: "",
+    sentAt: new Date().toISOString(),
+    task: "done",
+    byAutomation: true,
+  } as never;
+  render(
+    <LanguageProvider
+      core={{ language: async () => "ko", setLanguage: async () => "ko" }}
+    >
+      <Transcript
+        entries={[entry]}
+        left="b"
+        names={(id) => id}
+        again={() => {}}
+        reply={() => {}}
+      />
+    </LanguageProvider>,
+  );
+
+  expect(
+    screen.getByText("자동화로 시작했습니다: compare the screens"),
+  ).toBeTruthy();
+  expect(screen.queryByText("and report", { exact: false })).toBeNull();
+});

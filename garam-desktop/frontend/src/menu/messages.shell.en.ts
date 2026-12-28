@@ -211,6 +211,8 @@ export const shellEn = {
     "The server address holds a user, a password, a query or a fragment. Give a secret as the token instead.",
   "error.automation.schedule":
     "A schedule is every N minutes or hours, daily at a time, or weekly on days at a time.",
+  "error.automation.github_done":
+    "It is closed, merged or finished already: there is nothing to wait for.",
   "error.automation.text": "An automation needs an instruction.",
   "error.automation.long":
     "The instruction is longer than a message to a bot takes.",

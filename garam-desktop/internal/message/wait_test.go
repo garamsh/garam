@@ -1,6 +1,7 @@
 package message_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -184,4 +185,41 @@ func TestAddWait_CarriesWhereTheTurnBeganToItsWake(t *testing.T) {
 	wakes := h.wakes(t, "mira")
 	require.Len(t, wakes, 1)
 	assert.Equal(t, message.MarkAway, h.marksOf(t, wakes[0].ID))
+}
+
+func TestAddWait_KeepsTheBotsNoteForTheOwnerAndSaysNoneOfItInTheWake(t *testing.T) {
+	h, start := working(t)
+	_, err := h.AddWait(t.Context(), "mira", start.ID,
+		message.When{After: time.Hour, Note: strings.Repeat("x", message.NoteRunes+1)})
+	require.Error(t, err)
+
+	wait, err := h.AddWait(t.Context(), "mira", start.ID,
+		message.When{After: time.Hour, Note: " merge it\n\u202enow "})
+	require.NoError(t, err)
+	assert.Equal(t, "merge it now", wait.Note)
+	held, err := h.HeldWaits(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, []message.Wait{wait}, held)
+	assert.Equal(t, "mira", held[0].Bot)
+	assert.False(t, held[0].Made.IsZero())
+
+	h.end(t, "mira", start.ID, v1alpha1.OutcomeDone)
+	h.later = time.Hour + time.Minute
+	h.deliver(t)
+	wakes := h.wakes(t, "mira")
+	require.Len(t, wakes, 1)
+	assert.NotContains(t, wakes[0].Body, "merge")
+}
+
+func TestDropWait_TheOwnerDropsAWaitWithNoTurn(t *testing.T) {
+	h, start := working(t)
+	wait, err := h.AddWait(t.Context(), "mira", start.ID, after(time.Hour))
+	require.NoError(t, err)
+
+	require.Error(t, h.DropWait(t.Context(), "noor", wait.ID), "not that bot's")
+	require.NoError(t, h.DropWait(t.Context(), "mira", wait.ID))
+
+	held, err := h.HeldWaits(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, held)
 }

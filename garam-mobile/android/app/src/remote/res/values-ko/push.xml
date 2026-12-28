@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="push_channel">메시지</string>
+    <string name="push_message">새 메시지</string>
+</resources>

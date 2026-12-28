@@ -179,6 +179,30 @@ class Relay {
     _expect(status, HttpStatus.noContent, body);
   }
 
+  /// Says where [device] is woken, from the session that claimed it.
+  /// garam words the push in [language], `ko` or `en`.
+  Future<void> givePushToken(
+    Hash device, {
+    required String platform,
+    required String token,
+    required String language,
+  }) async {
+    final (status, body) = await _call(
+      'PUT',
+      '$_root/devices/${device.text}/push-token',
+      {'platform': platform, 'token': token, 'language': language},
+    );
+    _expect(status, HttpStatus.noContent, body);
+  }
+
+  Future<void> dropPushToken(Hash device) async {
+    final (status, body) = await _call(
+      'DELETE',
+      '$_root/devices/${device.text}/push-token',
+    );
+    _expect(status, HttpStatus.noContent, body);
+  }
+
   Future<List<T>> _pages<T>(
     String path,
     String member,

@@ -429,6 +429,9 @@ Responsibility documents:
 - [mobile-app.md](./mobile-app.md) — the app for iPhone and Android in
   `garam-mobile/`: how it is built, checked and kept free of made-up
   data; built in part
+- [mobile-cryptography.md](./mobile-cryptography.md) — every use of
+  cryptography in the app for iPhone and Android: what for, which scheme
+  and key, whose implementation
 
 ADRs:
 
@@ -1041,7 +1044,7 @@ ADRs:
   own organization only, and no operation that issues a key, an
   invitation or an operation authority or approves an enrollment; not
   yet built;
-  superseded in part by 0476 and 0478
+  superseded in part by 0476 and 0480
 - [0124](./adr/0124-an-operator-is-registered-as-a-pair-in-one-step-and-its-control-service-names-its-manager.md)
   — an Operator is registered as a pair in one step, its cluster
   manager and its control service in one transaction, each keeping its
@@ -3399,9 +3402,10 @@ ADRs:
   sign-in, one account screen and the pages for anyone; an
   organization is managed there alone, and it is offered to whoever
   has something to do in it; a bot that manages does no more than who
-  asked, and a change takes that person's press; no browser talks with
-  a PC's bots; supersedes 0123, 0272, 0308, 0370, 0417, 0427 and 0457
-  in part, and not 0393 (its Errata); accepted, not built
+  asked, and a change takes that person's press, which 0480
+  supersedes; no browser talks with a PC's bots; supersedes 0123, 0272,
+  0308, 0370, 0417, 0427 and 0457 in part, and not 0393 (its Errata);
+  accepted, not built
 - [0478](./adr/0478-a-bot-reads-its-organizations-people-roles-and-teams-only-in-a-turn-its-owner-typed-at-that-pc-and-a-change-takes-the-owners-press.md)
   — a registered bot of a PC, where its owner turned it on, is given its
   organization's people, roles and teams, a few rows at a time, only in
@@ -3409,9 +3413,24 @@ ADRs:
   is guarded as a document the bot reads is, asked for the owner and the
   bot, recorded and said in the chat; a change to people or teams is
   proposed from a closed list and pressed; a cluster's bot, a task and a
-  command line come later; settles 0476's decision 8, supersedes 0123 in
-  part; accepted, not built
+  command line come later; superseded by 0480, never built
 - [0479](./adr/0479-a-desktop-has-one-sign-out-which-leaves-no-login-on-the-pc-whether-or-not-garam-was-reached.md)
   — the desktop has one sign-out, which deletes the login on the PC
   whether or not garam was reached and says which; supersedes 0373 in
   part
+- [0480](./adr/0480-a-bot-manages-its-organization-as-a-person-does-by-permission-alone-and-never-past-what-it-and-its-owner-hold.md)
+  — a bot does what the console does wherever it and its owner are
+  permitted, without asking, on a PC and on a cluster, whose bots have
+  the organization as owner; 173 operations take a bot's token, and
+  deleting the organization, handing it over and a person's own account
+  stay a person's, with why; an organization's bot does and reads only
+  what who asked it may, and a cluster's waits for 0450's rules; a
+  refusal goes on to a request for the right, which can be narrow; after
+  30 changes in an hour a person is asked once; nobody gives what they
+  do not hold or loosens a guardrail that is on them; the question and
+  the write are one step; one table makes the tools and the commands, by
+  a token for the one call; a secret is kept for a person to fetch; each
+  change stands beside people's in the access records and is undone
+  there;
+  supersedes 0478, and 0123, 0429 and 0476 in part, and not 0393;
+  accepted, not built

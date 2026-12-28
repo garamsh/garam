@@ -307,9 +307,6 @@ func (r Remote) Known(ctx context.Context) ([]devices.Known, error) {
 			if known.Document, err = signedOf(one.KeyDocument); err != nil {
 				return nil, err
 			}
-			if known.Leaving, err = signedOrNone(one.Leaving); err != nil {
-				return nil, err
-			}
 			all = append(all, known)
 		}
 		if text(page.NextPageToken) == "" {
@@ -422,12 +419,6 @@ func remoteEvent(event, data string) (e devices.Event, known bool, err error) {
 		e.Moved, err = placeOf(&l)
 	case "keys":
 		e.Keys = true
-	case "leaving":
-		var d platformsdk.RemoteSignedDocument
-		if err := json.Unmarshal([]byte(data), &d); err != nil {
-			return devices.Event{}, false, unread(what, err)
-		}
-		e.Leaving, err = signedOrNone(&d)
 	case "envelope":
 		var sealed platformsdk.RemoteEnvelope
 		if err := json.Unmarshal([]byte(data), &sealed); err != nil {

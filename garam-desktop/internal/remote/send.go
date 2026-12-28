@@ -11,7 +11,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/garamsh/garam/lib/errorx"
 	format "github.com/garamsh/garam/lib/remote"
 )
 
@@ -19,8 +18,7 @@ import (
 // device does.
 const factScope = "scope"
 
-// sendWithin is how long a send that a device let go, and telling the
-// person of it, may take once begun.
+// sendWithin is how long a send that a device let go may take once begun.
 const sendWithin = 30 * time.Second
 
 // opened names a send that a device looks at.
@@ -123,9 +121,6 @@ func (s *service) openSend(ctx context.Context, h *heard, id format.RandomID) er
 	if err := maySend(card, h.from); err != nil {
 		return err
 	}
-	if err := s.mayApprove(ctx, h); err != nil {
-		return err
-	}
 	// It is whole, as one that is not is answered here alone.
 	shown, _ := v.shown(card)
 	now := s.now()
@@ -151,19 +146,6 @@ func maySend(card entry, device format.Device) error {
 		return ErrAnswerHere
 	}
 	return nil
-}
-
-// mayApprove is errLimit for a browser that approved as many sends as it
-// may in a day.
-func (s *service) mayApprove(ctx context.Context, h *heard) error {
-	if h.from.Kind != format.KindBrowser {
-		return nil
-	}
-	took, err := s.repository.Approvals(ctx, h.d.Folder, h.from.ID(), h.took.Now-24*time.Hour.Milliseconds())
-	if err == nil && took >= format.BrowserSends {
-		err = errLimit
-	}
-	return err
 }
 
 // answerSend lets a held send go or refuses it, as a device approved for
@@ -211,23 +193,6 @@ func (s *service) answerSend(ctx context.Context, h *heard, id format.RandomID) 
 	stands := card.of
 	stands.State = EntryAnswered
 	stands.Answer = &format.EntryAnswer{Action: "accept", Pick: data.Button, At: s.now().UnixMilli(), Device: h.from.Name}
-	var untold *Untold
-	if h.from.Kind == format.KindBrowser {
-		if err := s.mayApprove(ctx, h); err != nil {
-			return err
-		}
-		if data.Button == format.ButtonAllowOnce {
-			untold = &Untold{Browser: h.from.Name, Device: h.from.ID(), Name: v.name(stands.Bot), Send: stands, At: h.took.Now}
-		}
-		// Before it is done, so that one cut short counts and is told of.
-		kept, err := s.repository.Approved(ctx, h.d.Folder, h.from.ID(), h.took.Now, untold)
-		if err != nil {
-			return err
-		}
-		if untold != nil {
-			untold.ID = kept
-		}
-	}
 	// What goes is told of also where garam ends the connection meanwhile.
 	done, cancel := context.WithTimeout(context.WithoutCancel(ctx), sendWithin)
 	defer cancel()
@@ -235,104 +200,8 @@ func (s *service) answerSend(ctx context.Context, h *heard, id format.RandomID) 
 		Card: stands.Key, Bot: stands.Bot, Digest: stands.Digest, Action: stands.Answer.Action, Pick: data.Button,
 		Device: h.from.Name, ID: pressOf(h.from, id),
 	})
-	if untold != nil {
-		s.settleSend(done, h.d, v, *untold, pressed)
-	}
 	if pressed != nil {
 		return pressed
 	}
 	return s.say(ctx, h.d, h.from.ID(), format.SaySendResult, &id, format.SendResultData{Entry: v.entry(stands).given(h.from)})
-}
-
-// settleSend tells the person of a send that a browser let go, by what
-// came of it. Nothing of it fails the answer: what is not told now is
-// told later.
-func (s *service) settleSend(ctx context.Context, d device, v served, one Untold, pressed error) {
-	var err error
-	switch {
-	case pressed == nil:
-		err = s.tellOfSend(ctx, d, v, one)
-	case errors.Is(pressed, ErrCardChanged), errors.Is(pressed, ErrAnswerHere), errors.Is(pressed, ErrNoBot), errors.Is(pressed, format.ErrWord):
-		// It did not go.
-		err = s.repository.DropUntold(ctx, one.ID)
-	default:
-		err = s.tellUntold(ctx, d, v)
-	}
-	if err != nil {
-		s.log.WarnContext(ctx, "the person is told later of a send that a browser approved", "err", err)
-	}
-}
-
-// tellUntold tells the person of each send that they were not told of.
-// One that still waits here did not go. change is held.
-func (s *service) tellUntold(ctx context.Context, d device, v served) error {
-	all, err := s.repository.Untold(ctx, d.Folder)
-	if err != nil || len(all) == 0 {
-		return err
-	}
-	waits, err := v.waits(ctx)
-	if err != nil {
-		return err
-	}
-	var failed error
-	for _, one := range all {
-		if waits[one.Send.Key] {
-			err = s.repository.DropUntold(ctx, one.ID)
-		} else {
-			err = s.tellOfSend(ctx, d, v, one)
-		}
-		// One that fails keeps none of the others from being told.
-		failed = errors.Join(failed, err)
-	}
-	return failed
-}
-
-// tellOfSend tells the person, at this PC and on their phones, that a
-// browser had a send go (Section 10.7). The phones are told of it only
-// where they may know of the card now. It is kept, and told at this PC
-// again, until this PC could raise it.
-func (s *service) tellOfSend(ctx context.Context, d device, v served, one Untold) error {
-	recipient := ""
-	for _, f := range one.Send.Facts {
-		if f.Name == "name" {
-			recipient = f.Value
-		}
-	}
-	unraised := s.notices.SendApproved(ctx, SendApproved{
-		Browser: one.Browser, Device: one.Device, Bot: one.Name, Recipient: recipient, At: time.UnixMilli(one.At),
-	})
-	if unraised != nil {
-		unraised = errorx.Wrap(unraised, "tell the person at this PC")
-	}
-	if !s.phonesTold[one.ID] {
-		if err := s.tellPhonesOfSend(ctx, d, v, one); err != nil {
-			return errors.Join(unraised, err)
-		}
-		s.phonesTold[one.ID] = true
-	}
-	if unraised != nil {
-		return unraised
-	}
-	delete(s.phonesTold, one.ID)
-	return s.repository.DropUntold(ctx, one.ID)
-}
-
-func (s *service) tellPhonesOfSend(ctx context.Context, d device, v served, one Untold) error {
-	cards, err := v.told(ctx, []Waiting{one.Send})
-	if err != nil {
-		return err
-	}
-	for _, card := range cards {
-		entry := card.data
-		if text, whole := cut(entry.Text, previewBytes); !whole {
-			entry.TextBytes = max(entry.TextBytes, int64(len(entry.Text)))
-			entry.Text = text
-		}
-		if err := s.tellPhones(ctx, d, format.NewsData{
-			About: "browser", Device: &one.Device, Bot: entry.Bot, Name: conceal(one.Name), Chat: entry.Chat, Entry: &entry, At: one.At,
-		}, one.Send.Also); err != nil {
-			return err
-		}
-	}
-	return nil
 }

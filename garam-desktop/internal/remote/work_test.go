@@ -384,7 +384,6 @@ func TestOpen_NothingMoreIsSentOnceItMayNotBe(t *testing.T) {
 	}{
 		"removed":    {format.KindPhone, func(t *testing.T, a *pc, v *viewer) { require.NoError(t, a.Remove(t.Context(), v.ID())) }},
 		"turned off": {format.KindPhone, func(t *testing.T, a *pc, v *viewer) { require.NoError(t, a.TurnOff(t.Context())) }},
-		"web off":    {format.KindBrowser, func(t *testing.T, a *pc, v *viewer) { require.NoError(t, a.ServeWeb(t.Context(), false)) }},
 		"hidden":     {format.KindPhone, func(t *testing.T, a *pc, v *viewer) { a.hub.hide("mira", true) }},
 		"hidden and shown again": {format.KindPhone, func(t *testing.T, a *pc, v *viewer) {
 			a.hub.hide("mira", true)
@@ -395,9 +394,6 @@ func TestOpen_NothingMoreIsSentOnceItMayNotBe(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			with(t, one.kind, func(t *testing.T, g *garam, a *pc, v *viewer) {
-				if one.kind == format.KindBrowser {
-					require.NoError(t, a.ServeWeb(t.Context(), true))
-				}
 				a.hub.say("noah", "hello", "hello", false)
 				a.hub.say("mira", "ask", "build it", true)
 				_, chat := v.of("Mira")

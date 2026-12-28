@@ -422,6 +422,21 @@ func (v *Vault) Exists(id string) (bool, error) {
 	return err == nil, err
 }
 
+// Blobs answers the names of the records that begin with prefix, sorted.
+func (v *Vault) Blobs(prefix string) ([]string, error) {
+	names, err := v.names()
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, n := range names {
+		if name, ok := strings.CutSuffix(n, ".blob"+ext); ok && strings.HasPrefix(name, prefix) {
+			out = append(out, name)
+		}
+	}
+	return out, nil
+}
+
 // PutBlob seals a named record that belongs to no page, such as the
 // shared pages' state.
 func (v *Vault) PutBlob(name string, data []byte) error {

@@ -5,8 +5,9 @@
 > 4), ADR-0308 (decision 3's screen under People), ADR-0370 (decision 2,
 > the console's `CoworkPort`), ADR-0417 (decision 10), ADR-0427
 > (decisions 1 to 3 and 6) and ADR-0457 (decisions 1 to 16); decision 8
-> settled by
-> [ADR-0478](./0478-a-bot-reads-its-organizations-people-roles-and-teams-only-in-a-turn-its-owner-typed-at-that-pc-and-a-change-takes-the-owners-press.md);
+> superseded by
+> [ADR-0480](./0480-a-bot-manages-its-organization-as-a-person-does-by-permission-alone-and-never-past-what-it-and-its-owner-hold.md)
+> (a bot is bounded by its owner and nobody presses);
 > ADR-0393 is not superseded (§Errata)
 > Date: 2026-12-28
 

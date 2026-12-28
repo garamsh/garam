@@ -18,6 +18,7 @@ class MainActivity : FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         QrScanner.register(this, flutterEngine)
+        Push.register(this, flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sh.garam.mobile/key")
             .setMethodCallHandler(DeviceKey)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sh.garam.mobile/device-keys")

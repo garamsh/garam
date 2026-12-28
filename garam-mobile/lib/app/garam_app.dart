@@ -9,6 +9,7 @@ import '../devices/devices_port.dart';
 import '../devices/link_port.dart';
 import '../host/host_port.dart';
 import '../l10n/app_localizations.dart';
+import '../notices/notices_port.dart';
 import 'tab_shell.dart';
 
 class GaramApp extends StatelessWidget {
@@ -19,6 +20,7 @@ class GaramApp extends StatelessWidget {
     required this.session,
     this.link,
     this.devices,
+    this.notices,
     this.startTab = AppTab.home,
     this.cowork = true,
     this.now = DateTime.now,
@@ -37,6 +39,9 @@ class GaramApp extends StatelessWidget {
   /// Null where this build cannot list the account's devices, which is
   /// every release until remote use ships.
   final DevicesPort? devices;
+
+  /// Null where this build sends no notifications.
+  final NoticesPort? notices;
   final AppTab startTab;
 
   /// Whether the menu has Cowork.
@@ -69,6 +74,7 @@ class GaramApp extends StatelessWidget {
         session: session,
         link: link,
         devices: devices,
+        notices: notices,
         startTab: startTab,
         cowork: cowork,
         now: now,

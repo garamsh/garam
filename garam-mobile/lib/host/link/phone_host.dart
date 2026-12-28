@@ -11,6 +11,7 @@ import 'package:garam_remote/garam_remote.dart' hide Refusal, SendButton;
 
 import '../../devices/kept_list.dart';
 import '../../devices/relay.dart';
+import '../../notices/phone_push.dart';
 import '../host_port.dart';
 import 'carrier.dart';
 import 'exchange.dart';
@@ -54,6 +55,7 @@ class PhoneHost implements HostPort {
     required this.connected,
     required this.keys,
     required this.store,
+    this.push,
     this.now = DateTime.now,
     this.look = _look,
   }) {
@@ -88,6 +90,9 @@ class PhoneHost implements HostPort {
   final Future<Set<String>> Function() connected;
   final HostKeys keys;
   final PeerStore store;
+
+  /// Null where this phone is never woken.
+  final PhonePush? push;
   final DateTime Function() now;
   final Duration look;
 
@@ -128,6 +133,8 @@ class PhoneHost implements HostPort {
           await _offline(session);
         }
       }
+      // Signed out: nothing wakes this phone.
+      if (signedIn() == false) unawaited(push?.out(signedOut: true));
       if (_disposed) return;
       final over = Completer<void>();
       final timer = Timer(wait, over.complete);
@@ -146,6 +153,7 @@ class PhoneHost implements HostPort {
         _views.none();
       } else if (_serves(held)) {
         _pcs(held);
+        unawaited(push?.linked(held.own));
       }
     } on Object catch (error) {
       debugPrint('kept list not read: ${error.runtimeType}');
@@ -198,6 +206,8 @@ class PhoneHost implements HostPort {
     if (over()) return true;
     if (followed == null) {
       _views.none();
+      // In no list, or no longer in it.
+      unawaited(push?.out());
       return true;
     }
     if (!_serves(followed)) {
@@ -206,6 +216,7 @@ class PhoneHost implements HostPort {
     }
     final account = followed.list.account;
     final own = followed.own;
+    unawaited(push?.linked(own));
     final self = followed.list.device(own)!;
     final receiving = <(int, int), AgreementKey>{};
     for (final key in KeyDocument.read(self.keyDocument, account, self).keys) {

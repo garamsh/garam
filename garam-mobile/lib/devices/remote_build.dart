@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 
 import '../host/link/carrier.dart';
 import '../host/link/peer_state.dart';
+import '../settings/licences.dart';
 import 'kept_list.dart';
 import 'phone_keys.dart';
 
@@ -41,19 +42,15 @@ void forgetConfirmed() {
   );
 }
 
-/// Adds what the Android build reads codes with to the app's licences.
-void registerScannerLicences() {
-  LicenseRegistry.addLicense(() async* {
-    for (final (package, holder) in const [
-      ('CameraX (androidx.camera)', 'The Android Open Source Project'),
-      ('ZXing core', 'ZXing authors'),
-    ]) {
-      yield LicenseEntryWithLineBreaks(
-        [package],
-        'Copyright $holder\n\n'
-        'Licensed under the Apache License, Version 2.0. You may obtain a '
-        'copy of the License at http://www.apache.org/licenses/LICENSE-2.0',
-      );
-    }
-  });
+/// Adds to the app's licences what only remote use brings: BoringSSL,
+/// and on Android what reads codes and is woken.
+void registerRemoteLicences() {
+  addLicenceFile(const ['BoringSSL'], 'assets/licenses/boringssl.txt');
+  if (defaultTargetPlatform == TargetPlatform.android) {
+    addApacheLicences(const {
+      'CameraX (androidx.camera)': 'The Android Open Source Project',
+      'ZXing core': 'ZXing authors',
+      'Firebase Cloud Messaging (com.google.firebase)': 'Google LLC',
+    });
+  }
 }

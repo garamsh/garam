@@ -1,16 +1,23 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../auth/lock_port.dart';
+import '../auth/session_port.dart';
 import '../deletion/delete_login_screen.dart';
 import '../deletion/deletion_port.dart';
-import '../design/back_arrow.dart';
+import '../design/icons.dart';
 import '../design/measures.dart';
+import '../design/small_button.dart';
+import '../design/sub_header.dart';
 import '../design/theme.dart';
 import '../devices/device_list.dart';
 import '../devices/devices_port.dart';
 import '../l10n/app_localizations.dart';
+import '../notices/notices_port.dart';
+import 'licences_screen.dart';
 
 /// What the person sets on this phone.
 class SettingsScreen extends StatefulWidget {
@@ -20,12 +27,16 @@ class SettingsScreen extends StatefulWidget {
     required this.session,
     required this.now,
     this.devices,
+    this.notices,
   });
 
   final LockPort lock;
 
   /// Null where this build cannot link devices.
   final DevicesPort? devices;
+
+  /// Null where this build sends no notifications.
+  final NoticesPort? notices;
   final DateTime Function() now;
   final DeletionPort session;
 
@@ -42,13 +53,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// has said, and not where it takes none. A read that failed keeps it.
   var _deletable = false;
 
+  /// The installed app's, null until the phone has told.
+  String? _version;
+
   @override
   void initState() {
     super.initState();
     unawaited(_readDeletion());
+    unawaited(_readVersion());
     widget.lock.isOn().then((on) {
       if (mounted) setState(() => _on = on);
     });
+  }
+
+  Future<void> _readVersion() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      if (mounted) setState(() => _version = info.version);
+    } on PlatformException catch (error) {
+      debugPrint('version not told: ${error.code}');
+    } on MissingPluginException {
+      // The row is left out.
+    }
   }
 
   Future<void> _readDeletion() async {
@@ -60,6 +86,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
     if (mounted) setState(() => _deletable = deletable);
   }
+
+  /// The page the sign-up screens open.
+  void _read(LegalPage page) => unawaited(
+    widget.session.read(
+      page,
+      korean: Localizations.localeOf(context).languageCode == 'ko',
+    ),
+  );
 
   /// Turning the lock off asks for the person once more.
   Future<void> _toggle(bool on) async {
@@ -79,111 +113,59 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final words = Words.of(context);
     final palette = paletteOf(context);
-    final muted = palette.mutedForeground;
     return Scaffold(
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              constraints: const BoxConstraints(
-                minHeight: ChatHeaderMeasures.minHeight,
-              ),
-              padding: const EdgeInsets.only(left: ChatHeaderMeasures.start),
-              child: Row(
-                children: [
-                  const BackArrow(),
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        words.settings,
-                        style: SettingsMeasures.title.style(palette.foreground),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            SubHeader(words.settings),
             Expanded(
               child: ListView(
                 children: [
                   if (widget.devices case final devices?)
                     DeviceList(port: devices, now: widget.now),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      SettingsMeasures.side,
-                      SettingsMeasures.sectionTop,
-                      SettingsMeasures.side,
-                      SettingsMeasures.sectionBottom,
-                    ),
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        words.security,
-                        style: SettingsMeasures.section.style(muted),
-                      ),
-                    ),
-                  ),
-                  if (_on case final on?)
-                    MergeSemantics(
-                      child: Semantics(
-                        toggled: on,
-                        child: InkWell(
-                          onTap: () => _toggle(!on),
-                          child: Container(
-                            constraints: const BoxConstraints(
-                              minHeight: SettingsMeasures.rowMin,
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: SettingsMeasures.side,
-                              vertical: SettingsMeasures.rowPad,
-                            ),
-                            child: Row(
-                              spacing: SettingsMeasures.gap,
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        words.appLock,
-                                        style: SettingsMeasures.name.style(
-                                          palette.foreground,
-                                        ),
-                                      ),
-                                      Text(
-                                        words.appLockSays,
-                                        style: SettingsMeasures.note.style(
-                                          muted,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                _Switch(on: on),
-                              ],
-                            ),
+                  ListenableBuilder(
+                    listenable: widget.notices ?? const _Still(),
+                    builder: (context, _) {
+                      final state = widget.notices?.state;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _Section(
+                            state == null
+                                ? words.security
+                                : words.notificationsAndSecurity,
                           ),
-                        ),
-                      ),
-                    ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      SettingsMeasures.side,
-                      SettingsMeasures.sectionTop,
-                      SettingsMeasures.side,
-                      SettingsMeasures.sectionBottom,
-                    ),
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        words.account,
-                        style: SettingsMeasures.section.style(muted),
-                      ),
-                    ),
+                          if (widget.notices case final notices?
+                              when state == Notices.blocked)
+                            _Row(
+                              name: words.notifications,
+                              note: words.notificationsBlocked,
+                              end: SmallButton(
+                                label: words.openSettings,
+                                onPressed: notices.openSettings,
+                              ),
+                            )
+                          else if (widget.notices case final notices?
+                              when state != null)
+                            _SwitchRow(
+                              name: words.notifications,
+                              note: words.notificationsSays,
+                              on: state == Notices.on,
+                              onTap: () => notices.turn(state != Notices.on),
+                            ),
+                          if (_on case final on?)
+                            _SwitchRow(
+                              name: words.appLock,
+                              note: words.appLockSays,
+                              on: on,
+                              onTap: () => _toggle(!on),
+                            ),
+                        ],
+                      );
+                    },
                   ),
+                  _Section(words.account),
                   _ActionRow(
                     words.signOut,
                     color: palette.foreground,
@@ -200,6 +182,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ),
                     ),
+                  _Section(words.about),
+                  _ActionRow(
+                    words.terms,
+                    color: palette.foreground,
+                    opens: true,
+                    onTap: () => _read(LegalPage.terms),
+                  ),
+                  _ActionRow(
+                    words.privacyPolicy,
+                    color: palette.foreground,
+                    opens: true,
+                    onTap: () => _read(LegalPage.privacy),
+                  ),
+                  _ActionRow(
+                    words.licences,
+                    color: palette.foreground,
+                    opens: true,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const LicencesScreen(),
+                      ),
+                    ),
+                  ),
+                  if (_version case final version?)
+                    _VersionRow(version: version),
                 ],
               ),
             ),
@@ -210,13 +217,128 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 }
 
-/// A row that is pressed for what it names.
+/// Where no notifications are sent there is nothing to listen to.
+class _Still implements Listenable {
+  const _Still();
+
+  @override
+  void addListener(VoidCallback listener) {}
+
+  @override
+  void removeListener(VoidCallback listener) {}
+}
+
+class _Section extends StatelessWidget {
+  const _Section(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      SettingsMeasures.side,
+      SettingsMeasures.sectionTop,
+      SettingsMeasures.side,
+      SettingsMeasures.sectionBottom,
+    ),
+    child: Semantics(
+      header: true,
+      child: Text(
+        label,
+        style: SettingsMeasures.section.style(
+          paletteOf(context).mutedForeground,
+        ),
+      ),
+    ),
+  );
+}
+
+/// A setting's name and what it does, with what changes it at the end.
+class _Row extends StatelessWidget {
+  const _Row({required this.name, required this.note, required this.end});
+
+  final String name;
+  final String note;
+  final Widget end;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = paletteOf(context);
+    return Container(
+      constraints: const BoxConstraints(minHeight: SettingsMeasures.rowMin),
+      padding: const EdgeInsets.symmetric(
+        horizontal: SettingsMeasures.side,
+        vertical: SettingsMeasures.rowPad,
+      ),
+      child: Row(
+        spacing: SettingsMeasures.gap,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  style: SettingsMeasures.name.style(palette.foreground),
+                ),
+                Text(
+                  note,
+                  style: SettingsMeasures.note.style(palette.mutedForeground),
+                ),
+              ],
+            ),
+          ),
+          end,
+        ],
+      ),
+    );
+  }
+}
+
+/// A setting that the whole row turns.
+class _SwitchRow extends StatelessWidget {
+  const _SwitchRow({
+    required this.name,
+    required this.note,
+    required this.on,
+    required this.onTap,
+  });
+
+  final String name;
+  final String note;
+  final bool on;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Semantics(
+      toggled: on,
+      child: InkWell(
+        onTap: onTap,
+        child: _Row(
+          name: name,
+          note: note,
+          end: _Switch(on: on),
+        ),
+      ),
+    ),
+  );
+}
+
+/// A row that is pressed for what it names, with a mark at the end where
+/// it opens a page.
 class _ActionRow extends StatelessWidget {
-  const _ActionRow(this.label, {required this.color, required this.onTap});
+  const _ActionRow(
+    this.label, {
+    required this.color,
+    required this.onTap,
+    this.opens = false,
+  });
 
   final String label;
   final Color color;
   final VoidCallback onTap;
+  final bool opens;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -233,10 +355,61 @@ class _ActionRow extends StatelessWidget {
           horizontal: SettingsMeasures.side,
           vertical: SettingsMeasures.rowPad,
         ),
-        child: Text(label, style: SettingsMeasures.action.style(color)),
+        child: Row(
+          spacing: SettingsMeasures.gap,
+          children: [
+            Expanded(
+              child: Text(label, style: SettingsMeasures.action.style(color)),
+            ),
+            if (opens)
+              Line(
+                LineIcon.chevronForward,
+                size: SettingsMeasures.chevron,
+                color: paletteOf(context).mutedForeground,
+              ),
+          ],
+        ),
       ),
     ),
   );
+}
+
+/// The app's version, which nothing is pressed on.
+class _VersionRow extends StatelessWidget {
+  const _VersionRow({required this.version});
+
+  final String version;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = paletteOf(context);
+    return MergeSemantics(
+      child: Container(
+        constraints: const BoxConstraints(
+          minHeight: SettingsMeasures.actionRow,
+        ),
+        padding: const EdgeInsets.symmetric(
+          horizontal: SettingsMeasures.side,
+          vertical: SettingsMeasures.rowPad,
+        ),
+        child: Row(
+          spacing: SettingsMeasures.gap,
+          children: [
+            Expanded(
+              child: Text(
+                Words.of(context).version,
+                style: SettingsMeasures.action.style(palette.foreground),
+              ),
+            ),
+            Text(
+              version,
+              style: SettingsMeasures.version.style(palette.mutedForeground),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// The drawing's switch; the row around it takes the press.

@@ -8,6 +8,7 @@ import 'package:garam_mobile/devices/kept_list.dart';
 import 'package:garam_mobile/devices/relay.dart';
 import 'package:garam_mobile/host/host_port.dart';
 import 'package:garam_mobile/host/link/phone_host.dart';
+import 'package:garam_mobile/notices/phone_push.dart';
 
 import 'host_world.dart';
 
@@ -47,6 +48,9 @@ class _Phone {
   var keeping = true;
   var keptStanding = Standing.latest;
 
+  /// What was last chosen about notifications.
+  PushChoice? choice = PushChoice.on;
+
   /// Set, garam tells of the connections only once this does.
   Completer<void>? counting;
 
@@ -55,6 +59,14 @@ class _Phone {
 
   late final host = PhoneHost(
     changes: changes,
+    push: PhonePush(
+      relay: Relay((method, path, [body]) async => (204, <String, Object?>{})),
+      system: _Silent(),
+      platform: 'android',
+      chosen: () async => choice,
+      keep: (next) async => choice = next,
+      language: () => 'ko',
+    ),
     session: () => session,
     signedIn: () => signedIn,
     call: (method, path, [body]) async {
@@ -124,6 +136,22 @@ class _Phone {
     await _watch?.cancel();
     await host.dispose();
   }
+}
+
+/// A build that wakes no phone.
+class _Silent implements PushSystem {
+  @override
+  Future<String> may() async => 'never';
+  @override
+  Future<bool> prompts() async => false;
+  @override
+  Future<bool> ask() async => false;
+  @override
+  Future<String?> start() async => null;
+  @override
+  Future<void> stop() async {}
+  @override
+  Future<void> openSettings() async {}
 }
 
 Future<void> _until(bool Function() done) async {
@@ -215,6 +243,15 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 20));
     expect(phone.home, isA<NoHomeHost>());
     expect(phone.streams, hasLength(1));
+  });
+
+  test('signing out forgets a yes to notifications', () async {
+    await _until(() => phone.streams.isNotEmpty);
+    expect(phone.choice, PushChoice.on);
+
+    phone.sign(in_: false);
+
+    await _until(() => phone.choice == null);
   });
 
   test('another session is served anew', () async {

@@ -13,6 +13,7 @@ import 'auth/token_vault.dart';
 import 'devices/phone_link.dart';
 import 'devices/remote_build.dart';
 import 'host/unlinked_host.dart';
+import 'settings/licences.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,8 +27,10 @@ void main() {
     sessionChanged: remoteBuilt ? forgetConfirmed : null,
   );
   unawaited(_open(account));
-  if (remoteBuilt) registerScannerLicences();
-  final pcs = remoteBuilt ? phoneHost(account) : null;
+  registerLicences();
+  if (remoteBuilt) registerRemoteLicences();
+  final push = remoteBuilt ? phonePush(account) : null;
+  final pcs = remoteBuilt ? phoneHost(account, push: push) : null;
   unawaited(pcs?.run());
   runApp(
     GaramApp(
@@ -44,6 +47,7 @@ void main() {
       devices: remoteBuilt ? phoneDevices(account.callApi) : null,
       // With a PC linked, Cowork has nothing to show until it is read.
       cowork: !remoteBuilt,
+      notices: push,
     ),
   );
 }

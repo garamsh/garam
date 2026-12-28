@@ -1165,7 +1165,7 @@ export interface RemoteDevice {
     "Name": string;
 
     /**
-     * Kind is "pc", "phone" or "browser".
+     * Kind is "pc" or "phone".
      */
     "Kind": string;
 
@@ -1182,13 +1182,9 @@ export interface RemoteDevice {
     "By": string;
 
     /**
-     * New is one the person has not yet said they saw, Left a browser
-     * that signed out, and Released one unused for so long that this PC
-     * serves it no more.
+     * New is one the person has not yet said they saw.
      */
     "New": boolean;
-    "Left": boolean;
-    "Released": boolean;
 }
 
 /**
@@ -1372,11 +1368,6 @@ export interface RemoteStatus {
      * Listed says that this PC is in a list of devices.
      */
     "Listed": boolean;
-
-    /**
-     * Web says that this PC serves the browsers of the list.
-     */
-    "Web": boolean;
 
     /**
      * Name is what the other devices call this PC.

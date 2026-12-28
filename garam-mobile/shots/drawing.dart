@@ -260,6 +260,68 @@ final resetTexts = <(String, double, int, int)>[
   ('hint', 14, 400, _muted),
 ];
 
+// The end of the settings (b-settings-end), scrolled as far as it goes,
+// the licences (b-licenses) and one licence (b-license).
+const aboutIos = <Drawn>[
+  ('section', 0, 605, 500, 41),
+  ('terms row', 0, 646, 500, 52),
+  ('name', 16, 659.6, null, 24.8),
+  ('chevron', 464, 662, 20, 20),
+  ('licences row', 0, 750, 500, 52),
+  ('version name', 16, 815.6, null, 24.8),
+  ('version', 452.6, 816, 31.4, 24),
+];
+
+const aboutAndroid = <Drawn>[
+  ('section', 0, 615, 500, 41),
+  ('terms row', 0, 656, 500, 52),
+  ('name', 16, 669.6, null, 24.8),
+  ('chevron', 464, 672, 20, 20),
+  ('licences row', 0, 760, 500, 52),
+  ('version name', 16, 825.6, null, 24.8),
+  ('version', 452.6, 826, 31.4, 24),
+];
+
+const licencesIos = <Drawn>[
+  ('title', 48, 64.8, null, 28.5),
+  ('first row', 0, 115, 500, 52),
+  ('name', 16, 128.6, null, 24.8),
+  ('chevron', 464, 131, 20, 20),
+];
+
+const licencesAndroid = <Drawn>[
+  ('title', 48, 57.8, null, 28.5),
+  ('first row', 0, 108, 500, 52),
+  ('name', 16, 121.6, null, 24.8),
+  ('chevron', 464, 124, 20, 20),
+];
+
+const licenceIos = <Drawn>[
+  ('title', 48, 64.8, null, 28.5),
+  ('first paragraph', 16, 119, 468, 23),
+];
+
+const licenceAndroid = <Drawn>[
+  ('title', 48, 57.8, null, 28.5),
+  ('first paragraph', 16, 112, 468, 23),
+];
+
+final aboutTexts = <(String, double, int, int)>[
+  ('name', 16.5, 500, _foreground),
+  ('version name', 16.5, 500, _foreground),
+  ('version', 16, 400, _muted),
+];
+
+final licencesTexts = <(String, double, int, int)>[
+  ('title', 19, 650, _foreground),
+  ('name', 16.5, 500, _foreground),
+];
+
+final licenceTexts = <(String, double, int, int)>[
+  ('title', 19, 650, _foreground),
+  ('first paragraph', 15, 400, _foreground),
+];
+
 // Signing in with a password, a wrong one said (b-login-password-wrong).
 const passwordIos = <Drawn>[
   ('back', 4, 57, 44, 44),
@@ -1247,4 +1309,60 @@ final addWebStopTexts = <(String, double, int, int)>[
   ('title', 23, 650, _foreground),
   ('then', 15.5, 400, _muted),
   ('close', 16, 600, _foreground),
+];
+
+// Asking about notifications (b-notify-ask-android) and their row in the
+// settings (b-settings-android, b-settings-notify-blocked-android).
+const notifyAskAndroid = <Drawn>[
+  ('tile', 206, 310.2, 88, 88),
+  ('icon', 229, 333.2, 42, 42),
+  ('title', null, 424.2, null, 31.1),
+  ('line', null, 461.3, null, 46.5),
+  ('decline', 24, 808, 220, 54),
+  ('accept', 256, 808, 220, 54),
+];
+
+final notifyAskTexts = <(String, double, int, int)>[
+  ('title', 23, 650, _foreground),
+  ('line', 15.5, 400, _muted),
+  ('decline', 16, 600, _foreground),
+  ('accept', 16, 600, _primaryInk),
+];
+
+const noticeRowAndroid = <Drawn>[
+  ('section', 0, 405, 500, 41),
+  ('row', 0, 446, 500, 68),
+  ('name', 16, 456.8, null, 24.8),
+  ('note', 16, 481.5, null, 21.8),
+  ('switch', 434, 465, 50, 30),
+  ('lock row', 0, 514, 500, 68),
+];
+
+const noticeBlockedAndroid = <Drawn>[
+  ('row', 0, 446, 500, 68),
+  ('name', 16, 456.8, null, 24.8),
+  ('note', 16, 481.5, null, 21.8),
+  ('open', 396.6, 458, 87.4, 44),
+];
+
+final noticeRowTexts = <(String, double, int, int)>[
+  ('name', 16.5, 600, _foreground),
+  ('note', 14.5, 400, _muted),
+];
+
+// The same rows on an iPhone (b-settings-ios, b-settings-notify-blocked-ios).
+const noticeRowIos = <Drawn>[
+  ('section', 0, 412, 500, 41),
+  ('row', 0, 453, 500, 68),
+  ('name', 16, 463.8, null, 24.8),
+  ('note', 16, 488.5, null, 21.8),
+  ('switch', 434, 472, 50, 30),
+  ('lock row', 0, 521, 500, 68),
+];
+
+const noticeBlockedIos = <Drawn>[
+  ('row', 0, 453, 500, 68),
+  ('name', 16, 463.8, null, 24.8),
+  ('note', 16, 488.5, null, 21.8),
+  ('open', 396.6, 465, 87.4, 44),
 ];

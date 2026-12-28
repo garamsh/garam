@@ -41,6 +41,7 @@ export function TasksScreen({
   const page = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const last = useRef<string>(undefined);
+  const create = useRef<HTMLDivElement>(null);
   const share = useShare((one, link) => port.share(one, link));
   // The focus goes to the page that opens, so its keys work at once, and
   // back to the task's line when it closes.
@@ -105,18 +106,21 @@ export function TasksScreen({
         open={writing}
         close={() => setWriting(false)}
         made={(id, unshared) => {
-          share.ask(id, unshared);
+          // Under "new task" where the list does not show the line.
+          share.ask(id, unshared, create.current);
           changed();
         }}
       >
         <ScreenHead title={t("taskPages.title")} lead={menu}>
           {!none && (
-            <Button
-              className="h-9 rounded-row px-3 text-sm font-semibold"
-              onClick={() => setWriting(true)}
-            >
-              {t("taskPages.new")}
-            </Button>
+            <div ref={create}>
+              <Button
+                className="h-9 rounded-row px-3 text-sm font-semibold"
+                onClick={() => setWriting(true)}
+              >
+                {t("taskPages.new")}
+              </Button>
+            </div>
           )}
         </ScreenHead>
       </NewTask>

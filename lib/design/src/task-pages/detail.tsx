@@ -131,7 +131,10 @@ export function TaskPage({
                 <Property name={t("taskPages.column.stage")}>
                   <StageMark stage={task.stage} />
                 </Property>
-                <Property name={t("taskPages.column.assignee")}>
+                <Property
+                  name={t("taskPages.column.assignee")}
+                  shareAt={task.id}
+                >
                   <Assignee port={port} task={task} move={move} />
                 </Property>
                 <Property name={t("taskPages.column.requester")}>
@@ -223,13 +226,28 @@ export function TaskPage({
   );
 }
 
-function Property({ name, children }: { name: string; children: ReactNode }) {
+function Property({
+  name,
+  shareAt,
+  children,
+}: {
+  name: string;
+  // The task whose share question stands under this value.
+  shareAt?: string;
+  children: ReactNode;
+}) {
   return (
     <>
       <dt className="flex min-h-9 items-center text-muted-foreground">
         {name}
       </dt>
-      <dd className="flex min-h-9 min-w-0 items-center">{children}</dd>
+      <dd
+        data-share-at={shareAt}
+        data-share-side={shareAt && "start"}
+        className="flex min-h-9 min-w-0 items-center"
+      >
+        {children}
+      </dd>
     </>
   );
 }

@@ -67,6 +67,8 @@ export interface TaskRead {
 export interface Unshared {
   link: string;
   title: string;
+  // The assignee's name, who would be given the page.
+  to: string;
 }
 
 export interface Draft {

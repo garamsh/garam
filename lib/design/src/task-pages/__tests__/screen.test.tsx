@@ -291,15 +291,21 @@ describe("TasksScreen", () => {
       if (fail) throw new Error("offline");
     });
     const one = detail({ moves: ["assign"] });
-    const move = vi.fn(async () => [{ link: "grn:page", title: "Plan" }]);
+    const move = vi.fn(async () => [
+      { link: "grn:page", title: "Plan", to: "Jin" },
+    ]);
     show([task()], { move, share }, one);
     await openTask();
     await userEvent.click(await button("Sam"));
     await userEvent.click(await screen.findByRole("menuitem", { name: /Jin/ }));
-    const ask = await screen.findByRole("alertdialog", {
-      name: "taskPages.share.title",
-    });
+    const ask = await screen.findByRole("dialog");
+    expect(ask).toHaveAccessibleName("taskPages.share.title Jin");
     expect(ask).toHaveTextContent("Plan");
+    expect(ask).toHaveTextContent("taskPages.share.role");
+    // Under the assignee of the open task, not the hidden list's line.
+    const marked = document.querySelectorAll("[data-asked]");
+    expect(marked).toHaveLength(1);
+    expect(marked[0].tagName).toBe("DD");
     const yes = within(ask).getByRole("button", {
       name: "taskPages.share.yes",
     });
@@ -308,6 +314,32 @@ describe("TasksScreen", () => {
     fail = false;
     await userEvent.click(yes);
     expect(share).toHaveBeenLastCalledWith(one.id, "grn:page");
-    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it.each([
+    ["Escape", () => userEvent.keyboard("{Escape}")],
+    ["a press elsewhere", () => userEvent.click(document.body)],
+    [
+      "the other button",
+      () =>
+        userEvent.click(
+          screen.getByRole("button", { name: "taskPages.share.no" }),
+        ),
+    ],
+  ])("closes the share question by %s and shares nothing", async (_, leave) => {
+    const share = vi.fn(async () => {});
+    const move = vi.fn(async () => [
+      { link: "grn:page", title: "Plan", to: "Jin" },
+    ]);
+    show([task()], { move, share }, detail({ moves: ["assign"] }));
+    await openTask();
+    await userEvent.click(await button("Sam"));
+    await userEvent.click(await screen.findByRole("menuitem", { name: /Jin/ }));
+    await screen.findByRole("dialog");
+    await leave();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(share).not.toHaveBeenCalled();
+    expect(document.querySelector("[data-asked]")).toBeNull();
   });
 });

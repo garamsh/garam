@@ -65,6 +65,7 @@ export type Word =
   | "taskPages.cancel"
   | "taskPages.create"
   | "taskPages.share.title"
+  | "taskPages.share.role"
   | "taskPages.share.yes"
   | "taskPages.share.no"
   | "taskPages.ofPage"

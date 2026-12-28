@@ -9,6 +9,7 @@ import type { TaskPort } from "../../task-pages/port";
 import { PageTasks } from "../lines";
 import { MakeTask } from "../make";
 import type { PageTaskPort } from "../port";
+import { useShare } from "../../task-pages/share";
 
 const env: TaskPagesEnv = {
   t: (word) => word,
@@ -133,5 +134,52 @@ describe("MakeTask", () => {
     await userEvent.click(await button("taskPages.cancel"));
     await userEvent.click(await button("line"));
     expect(title()).toHaveValue("");
+  });
+});
+
+describe("useShare beside a page's lines", () => {
+  function Given({ port }: { port: PageTaskPort }) {
+    const { ask, question } = useShare(port.share);
+    return (
+      <>
+        <button
+          onClick={() =>
+            ask(task().id, [{ link: "grn:page", title: "Plan", to: "Roa" }])
+          }
+        >
+          give
+        </button>
+        <PageTasks port={port} page="p" openTask={() => {}} />
+        {question}
+      </>
+    );
+  }
+
+  it("stands under the line of the task given", async () => {
+    draw(<Given port={fake()} />);
+    const line = await button(/Title/);
+    await userEvent.click(screen.getByRole("button", { name: "give" }));
+    await screen.findByRole("dialog", { name: "taskPages.share.title" });
+    expect(line).toHaveAttribute("data-asked");
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(line).toHaveFocus());
+  });
+
+  it("waits for a line that is read after the task is given", async () => {
+    let read = () => {};
+    const port = fake({
+      ofPage: vi.fn(
+        () =>
+          new Promise<ReturnType<typeof task>[]>((done) => {
+            read = () => done([task()]);
+          }),
+      ),
+    });
+    draw(<Given port={port} />);
+    await userEvent.click(screen.getByRole("button", { name: "give" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    read();
+    await screen.findByRole("dialog");
+    expect(await button(/Title/)).toHaveAttribute("data-asked");
   });
 });

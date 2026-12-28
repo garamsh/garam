@@ -43,7 +43,7 @@ export function PageTasks({
   if (read.data.length === 0) return null;
   return (
     <section aria-label={t("taskPages.ofPage")}>
-      <h2 className="mb-1 text-sm font-semibold text-muted-foreground">
+      <h2 className="mb-1.5 text-xs font-semibold text-muted-foreground">
         {t("taskPages.ofPage")}
       </h2>
       <ul>
@@ -51,20 +51,25 @@ export function PageTasks({
           <li key={task.id}>
             <button
               type="button"
+              data-share-at={task.id}
               aria-haspopup="dialog"
               aria-expanded={open === task.id}
-              className="flex h-10 w-full items-center gap-3 rounded-row px-3 text-left text-name outline-none hover:bg-foreground/6 focus-visible:ring-3 focus-visible:ring-ring/50 aria-expanded:bg-foreground/6 touch:h-11"
+              // The icon stands under the heading's first letter; only the
+              // ground of the line reaches outside.
+              className="-mx-3 flex h-10 w-[calc(100%+1.5rem)] items-center rounded-row px-3 text-left text-name outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 aria-expanded:bg-muted data-asked:bg-muted touch:h-11"
               onClick={(event) => {
                 at.current = event.currentTarget;
                 setOpen(open === task.id ? undefined : task.id);
               }}
             >
               <StageGlyph stage={task.stage} />
-              <span className="min-w-0 flex-1 truncate">{task.title}</span>
-              <span className="shrink-0 text-xs text-muted-foreground">
+              <span className="ml-3 min-w-0 flex-1 truncate pr-3">
+                {task.title}
+              </span>
+              <span className="w-16 shrink-0 truncate text-xs text-muted-foreground">
                 {t(`taskPages.stage.${task.stage}`)}
               </span>
-              <span className="ml-4 flex max-w-32 min-w-0 shrink-0 items-center gap-2 text-xs text-muted-foreground">
+              <span className="flex w-21 shrink-0 items-center gap-2 text-xs text-muted-foreground">
                 <Face sender={task.assignee} size={24} />
                 <span className="truncate">{task.assignee.name}</span>
               </span>

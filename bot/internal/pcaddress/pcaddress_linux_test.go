@@ -34,7 +34,7 @@ func holding(t *testing.T, left time.Duration, networks string) string {
 }
 
 func TestTold_RefusesThePCsOwnAddressesAndTheirNetworks(t *testing.T) {
-	pc := told(t, holding(t, 20*time.Second, `["93.184.216.34/24","2606:2800:220:1::5%en0/64"]`))
+	pc := told(t, holding(t, 20*time.Second, `["93.184.216.34/24","2606:2800:220:1::5/64"]`))
 	for _, own := range []string{"93.184.216.34", "::ffff:93.184.216.34", "2606:2800:220:1::5", "2606:2800:220:1::5%eth0", "64:ff9b::5db8:d822", "2002:5db8:d822::1",
 		"93.184.216.35", "::ffff:93.184.216.35", "2606:2800:220:1::6", "2606:2800:220:1::6%eth0", "64:ff9b::5db8:d823", "2002:5db8:d823::1"} {
 		require.ErrorContains(t, pc.Refuses(netip.MustParseAddr(own)), "the PC's own", own)
@@ -78,6 +78,7 @@ func TestTold_RefusesEverythingWhereNothingHolds(t *testing.T) {
 		"an address is wrong":     holding(t, 20*time.Second, `["93.184.216.34"]`),
 		"an address is empty":     holding(t, 20*time.Second, `["93.184.216.35/24",""]`),
 		"IPv4 is written as IPv6": holding(t, 20*time.Second, `["::ffff:93.184.216.35/120"]`),
+		"an address has a zone":   holding(t, 20*time.Second, `["93.184.216.35/24","fe80::1%en0/64"]`),
 		"an address is null":      holding(t, 20*time.Second, `[null]`),
 		"it is too large":         holding(t, 20*time.Second, `[]`) + strings.Repeat(" ", 64<<10),
 		"the clock went on":       pctoldtest.Content(t, `"networks":[]`, 20*time.Second, -3*time.Second),

@@ -79,6 +79,7 @@ function show(
           signIn: () => {},
           signOut: () => {},
           rename: async () => {},
+          openAccount: async () => {},
         }}
       />
     </UpdatesProvider>,

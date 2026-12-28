@@ -1,3 +1,9 @@
+//go:build !windows
+
+// The daemon these stand the app against names who calls it by the
+// socket's peer credentials, which Windows gives nobody, so it cannot
+// run there; the app offers no bot there either (ADR-0477).
+
 package account_test
 
 import (

@@ -172,18 +172,17 @@ func (b *Binder) Bind(ctx context.Context) error {
 }
 
 // Unbind takes every app away from the gateway and forgets the bots
-// bound, as a PC does that the person disconnected: nothing is bound
-// for a bot until the next sign-in binds it. Apps the gateway keeps
-// when it cannot be reached are the gateway's own to drop at its end.
+// bound, as a PC does that the person signed out of: nothing is bound
+// for a bot until the next sign-in binds it. The bots are forgotten
+// where the gateway could not be told too, so that no later binding
+// keeps what was theirs.
 func (b *Binder) Unbind(ctx context.Context) error {
-	if err := b.gateway.SetApps(ctx, nil); err != nil {
-		return err
-	}
+	err := b.gateway.SetApps(ctx, nil)
 	b.mu.Lock()
 	b.apps = nil
 	b.known = nil
 	b.mu.Unlock()
-	return nil
+	return err
 }
 
 // readPersonal declares the personal bots garam holds none for, then

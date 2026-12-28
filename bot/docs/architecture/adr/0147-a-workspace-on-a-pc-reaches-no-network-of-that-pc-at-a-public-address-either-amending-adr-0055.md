@@ -13,7 +13,7 @@
 
 1. **The PC's addresses are refused with the networks of its interfaces,** wherever ADR 0055 refuses the host's own: by the host sandbox's proxy, by the daemon where it resolves a declared host, and by the container provider's filter. An address that carries one for NAT64 is refused as the one it carries.
 2. **An interface whose prefix is shorter than 8 bits in IPv4 or 16 in IPv6 has no network here,** and its address alone is refused. A VPN that takes all traffic may have `/0` or `/1`, which would close the internet. The gateway has the same bounds.
-3. **The addresses are read at each connection and each resolution,** so Wi-Fi, a VPN or a container bridge that comes or goes counts at once. Where they cannot be read, nothing is reached and no declared host resolves.
+3. **The addresses are read at each connection, before and after it is made, and at each resolution,** so Wi-Fi, a VPN or a container bridge that comes or goes counts at once. Where they cannot be read, nothing is reached and no declared host resolves.
 4. **An open connection of the sandbox's proxy ends within a second once its address is in a network of the PC's.** Any other stays, and all stay while the addresses cannot be read.
 5. **A rule that names a private address is held to what it names.** The daemon writes none; another caller of interface 3 may. Developer mode has no sandbox and is held to nothing here on a PC that runs its bots itself.
 6. **The container provider's filter has the networks of the workspace's last start,** as it has the addresses (ADR 0055).

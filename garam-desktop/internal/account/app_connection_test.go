@@ -79,7 +79,7 @@ func TestAppConnections_AnswersEachConnectionWithItsAllowListAndItsProvidersHost
 		}
 		return true
 	}
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 
 	conns, err := account.RegisteredBots{Client: c}.AppConnections(t.Context(), "acme")
 

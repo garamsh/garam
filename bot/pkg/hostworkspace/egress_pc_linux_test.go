@@ -11,7 +11,9 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -76,6 +78,114 @@ func TestEgressProxy_ReachesNoAddressOfThePCAroundItsLinux(t *testing.T) {
 			require.NoError(t, far.SetReadDeadline(time.Now().Add(10*time.Second)))
 			_, err = far.Read(make([]byte, 1))
 			assert.ErrorIs(t, err, io.EOF, "the address became one of the PC's network")
+		})
+	}
+}
+
+// What the PC tells may change while a destination is slow to answer.
+func TestEgressProxy_KeepsNoConnectionWhoseAddressBecameThePCsWhileItWasDialled(t *testing.T) {
+	const own, others = `"networks":["93.184.216.34/24"]`, `"networks":["93.184.217.34/24"]`
+	for name, c := range map[string]struct {
+		meanwhile string
+		left      time.Duration
+		joined    string
+		kept      bool
+	}{
+		"nothing changes":                {others, 20 * time.Second, "93.184.217.34/24", true},
+		"the PC joins its network":       {own, 20 * time.Second, "", false},
+		"what was told runs out":         {others, -time.Second, "", false},
+		"this machine joins its network": {others, 20 * time.Second, "93.184.216.35/24", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			file := filepath.Join(t.TempDir(), "pc-addresses")
+			t.Setenv(pcaddress.Variable, file)
+			pctoldtest.Tell(t, file, others, 20*time.Second)
+			var far net.Conn
+			var dialled atomic.Bool
+			e, err := startEgress(filepath.Join(gatewayDir(t), "s"), newEgressRules(nil, true), slog.New(slog.DiscardHandler), hostnet.Net{
+				LookupIP: func(context.Context, string) ([]netip.Addr, error) { return []netip.Addr{publicAddr}, nil },
+				Here: func() ([]netip.Prefix, error) {
+					if c.joined == "" || !dialled.Load() {
+						return nil, nil
+					}
+					return []netip.Prefix{netip.MustParsePrefix(c.joined)}, nil
+				},
+				DialAddr: func(context.Context, netip.AddrPort) (net.Conn, error) {
+					dialled.Store(true)
+					pctoldtest.Tell(t, file, c.meanwhile, c.left)
+					var near net.Conn
+					near, far = net.Pipe()
+					return near, nil
+				},
+			})
+			require.NoError(t, err)
+			t.Cleanup(e.close)
+			conn, err := e.dial(t.Context(), "tcp", "site.test:443")
+			if c.kept {
+				require.NoError(t, err)
+				require.NoError(t, conn.Close())
+				return
+			}
+			require.ErrorIs(t, err, errRefused)
+			_ = far.SetReadDeadline(time.Now().Add(300 * time.Millisecond)) // an error where it is closed
+			_, err = far.Read(make([]byte, 1))
+			assert.ErrorIs(t, err, io.EOF)
+		})
+	}
+}
+
+// The log says once that the addresses of the PC or of this machine became unknown or known, and once of each
+// network that is ignored.
+func TestEgressProxy_LogsWhenThePCsAddressesAreUnknownAndWhichNetworkIsIgnored(t *testing.T) {
+	const networks = `"networks":["93.184.216.34/1","93.184.216.35/24"]`
+	for name, c := range map[string]struct {
+		told  bool
+		any   bool
+		of    string
+		lines int
+	}{
+		"told by the PC":          {true, false, "the PC", 3},
+		"of the machine":          {false, false, "this machine", 3},
+		"of it in developer mode": {false, true, "", 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			file := filepath.Join(t.TempDir(), "pc-addresses")
+			var known atomic.Bool
+			here := func() ([]netip.Prefix, error) {
+				switch {
+				case c.told:
+					return nil, nil
+				case !known.Load():
+					return nil, errors.New("the kernel does not say")
+				}
+				return []netip.Prefix{netip.MustParsePrefix("93.184.216.34/1"), netip.MustParsePrefix("93.184.216.35/24")}, nil
+			}
+			t.Setenv(pcaddress.Variable, file)
+			if !c.told {
+				require.NoError(t, os.Unsetenv(pcaddress.Variable))
+			}
+			log := &lockedBuffer{}
+			e := &egressProxy{
+				rules: egressRules{any: c.any}, net: hostnet.Net{Here: here}, pc: pcaddress.FromEnvironment(),
+				log: slog.New(slog.NewTextHandler(log, nil)), closed: make(chan struct{}),
+			}
+			done := make(chan struct{})
+			go func() { defer close(done); e.followPC(10 * time.Millisecond) }()
+			says := func(line string) {
+				t.Helper()
+				require.Eventually(t, func() bool { return c.lines == 0 || strings.Contains(log.String(), line) }, 5*time.Second, 5*time.Millisecond, line)
+			}
+			says("the addresses of " + c.of + " are not known")
+			time.Sleep(50 * time.Millisecond) // more looks, which say nothing
+			pctoldtest.Tell(t, file, networks, 20*time.Second)
+			known.Store(true)
+			says("the addresses of " + c.of + " are known")
+			says("a network of " + c.of + " is ignored")
+			time.Sleep(100 * time.Millisecond)
+			close(e.closed)
+			<-done
+			assert.Equal(t, c.lines, strings.Count(log.String(), "\n"), log.String())
+			assert.Equal(t, c.lines != 0, strings.Contains(log.String(), "network=93.184.216.34/1"))
 		})
 	}
 }

@@ -35,15 +35,6 @@ export function Bots(place: account$0.Place): $CancellablePromise<account$0.Bot[
 }
 
 /**
- * DisconnectDevice ends this device's session and deletes the session
- * and the device key from the keychain. The person signs in again to
- * use garam from it.
- */
-export function DisconnectDevice(): $CancellablePromise<$models.Disconnected> {
-    return $Call.ByID(1276591906);
-}
-
-/**
  * FinishSignIn waits for the browser to come back from the sign-in.
  */
 export function FinishSignIn(): $CancellablePromise<void> {
@@ -97,6 +88,20 @@ export function Rename(name: string): $CancellablePromise<string> {
 }
 
 /**
+ * RevokeSession signs one of the person's other sessions out.
+ */
+export function RevokeSession(id: string): $CancellablePromise<void> {
+    return $Call.ByID(4089204944, id);
+}
+
+/**
+ * Sessions lists the person's sign-ins.
+ */
+export function Sessions(): $CancellablePromise<account$0.Session[] | null> {
+    return $Call.ByID(2277516683);
+}
+
+/**
  * SetLanguage keeps the language the person chose with their account
  * and answers what it kept.
  */
@@ -113,9 +118,20 @@ export function SetNotification(kind: account$0.NotificationKind, on: boolean): 
 }
 
 /**
- * SignOut revokes the session.
+ * SignInWays reads how the person signs in.
  */
-export function SignOut(): $CancellablePromise<void> {
+export function SignInWays(): $CancellablePromise<account$0.SignInWays> {
+    return $Call.ByID(2083844612);
+}
+
+/**
+ * SignOut ends the session and deletes it and the device key from the
+ * keychain. It fails only where the session is still held, or where the
+ * keyring cannot be read and so cannot be said to hold nothing. What
+ * else is left to delete does not keep the person signed in: it is done
+ * again at the app's start and before the next sign-in.
+ */
+export function SignOut(): $CancellablePromise<$models.SignedOut> {
     return $Call.ByID(1599566469);
 }
 

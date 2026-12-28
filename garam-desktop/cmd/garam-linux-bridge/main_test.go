@@ -249,10 +249,23 @@ func TestBridge_StartsOnlyWithASocketHandedOverAndAFolderOfItsOwn(t *testing.T) 
 
 	require.NoError(t, os.Chmod(l.dir, 0o755)) //nolint:gosec // what is refused
 	_, err = listen(t.Context(), l.at("broker"))
-	require.ErrorContains(t, err, "not this account's alone")
-	out, err = l.command().CombinedOutput()
+	require.ErrorContains(t, err, "open to other accounts")
+	for what, folder := range map[string]string{"the PC's addresses": l.dir, "the gateway's lists": l.at("lists")} {
+		require.NoError(t, os.Chmod(folder, 0o770)) //nolint:gosec // what is refused
+		out, err = l.command().CombinedOutput()
+		require.Error(t, err)
+		assert.Contains(t, string(out), "the folder of "+what)
+		assert.Contains(t, string(out), "open to other accounts")
+		require.NoError(t, os.Chmod(folder, 0o755)) //nolint:gosec // no other writes it
+	}
+	out, err = l.command("--lists", l.at("none")).CombinedOutput()
 	require.Error(t, err)
-	assert.Contains(t, string(out), "of the PC's addresses is not this account's alone")
+	assert.Contains(t, string(out), "no such file")
+	command := l.command()
+	command.Stdin = strings.NewReader("")
+	out, err = command.CombinedOutput()
+	require.Error(t, err)
+	assert.Contains(t, string(out), "greet the other side", "the control: both folders are taken")
 	require.NoError(t, os.Chmod(l.dir, 0o700)) //nolint:gosec // the control
 	broker, err := listen(t.Context(), l.at("broker"))
 	require.NoError(t, err)

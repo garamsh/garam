@@ -241,24 +241,60 @@ func (e *egressProxy) heldToHere(addr netip.Addr) bool { return !e.rules.any && 
 func (e *egressProxy) followPC(every time.Duration) {
 	ticker := time.NewTicker(every)
 	defer ticker.Stop()
+	told := pcNetworks{of: "the PC", read: e.pc.Networks}
+	here := pcNetworks{of: "this machine", read: e.net.Addresses}
+	if e.rules.any {
+		here.read = func() ([]netip.Prefix, error) { return nil, nil }
+	}
 	for {
 		select {
 		case <-e.closed:
 			return
 		case <-ticker.C:
 		}
-		told, _ := e.pc.Networks()
-		here, _ := e.net.Addresses()
+		toldNow, hereNow := told.look(e.log), here.look(e.log)
 		e.mu.Lock()
 		var closed []*ruledConn
 		for conn := range e.open {
-			if to := conn.to.Addr(); pcaddress.LeadsInto(told, to) || e.heldToHere(to) && pcaddress.LeadsInto(here, to) {
+			if to := conn.to.Addr(); pcaddress.LeadsInto(toldNow, to) || e.heldToHere(to) && pcaddress.LeadsInto(hereNow, to) {
 				closed = append(closed, conn)
 			}
 		}
 		e.mu.Unlock()
 		e.closeAll(closed)
 	}
+}
+
+// pcNetworks are the networks of a PC as followPC reads them from one source, and what it logged of them.
+type pcNetworks struct {
+	of      string
+	read    func() ([]netip.Prefix, error)
+	unknown bool
+	wide    map[netip.Prefix]bool
+}
+
+// look gives the networks as they are now, none where they cannot be read. It logs once when they become unknown
+// or known, and once each network that is too wide to be one.
+func (n *pcNetworks) look(log *slog.Logger) []netip.Prefix {
+	networks, err := n.read()
+	switch {
+	case err != nil && !n.unknown:
+		log.Warn("the addresses of "+n.of+" are not known, so new connections are refused", "error", err)
+	case err == nil && n.unknown:
+		log.Info("the addresses of " + n.of + " are known")
+	}
+	n.unknown = err != nil
+	for _, p := range networks {
+		if pcaddress.TooWide(p) && !n.wide[p] {
+			if n.wide == nil {
+				n.wide = map[netip.Prefix]bool{}
+			}
+			n.wide[p] = true
+			log.Warn("a network of "+n.of+" is ignored: none is this wide", "network", p)
+		}
+	}
+
+	return networks
 }
 
 // allows reports whether the rules over addresses, narrowed or not, let a connection to addr on port through.
@@ -275,7 +311,7 @@ func (r egressRules) told() runnerEgressRules {
 	return runnerEgressRules{Rules: r.rules, Public: r.public}
 }
 
-// ruled keeps conn among the open ones, or closes it where the rules were narrowed while it was opened. The
+// ruled keeps conn among the open ones, or closes it where the rules were narrowed or its address became the PC's while it was opened. The
 // rules do not hold one to a login host.
 func (e *egressProxy) ruled(conn net.Conn, to netip.AddrPort, login bool) (net.Conn, error) {
 	c := &ruledConn{Conn: conn, proxy: e, to: to, login: login}
@@ -288,6 +324,11 @@ func (e *egressProxy) ruled(conn net.Conn, to netip.AddrPort, login bool) (net.C
 	if !login && !e.allows(to.Addr(), to.Port()) {
 		_ = c.Close()
 		return nil, fmt.Errorf("%w: %s", errRefused, to)
+	}
+	// The PC may have joined the address's network, or what it told may have run out, while it was dialled.
+	if err := e.refusesPC(to.Addr()); err != nil {
+		_ = c.Close()
+		return nil, fmt.Errorf("%w: %s: %w", errRefused, to, err)
 	}
 
 	return c, nil

@@ -14,7 +14,7 @@
 set -eu
 
 # The packages whose tests are each system's own, apart by a space.
-packages='./internal/secretservice/'
+packages='./internal/secretservice/ ./internal/folders/ ./internal/store/ ./internal/account/ ./internal/tokenbroker/ ./internal/document/disk/'
 
 fail() { echo "desktop-os: $*" >&2; exit 1; }
 
@@ -31,10 +31,13 @@ out=packaging/out
 mkdir -p "$out"
 
 # The Keychain waits on a person for as long as they take, so a prompt
-# ends as a failure and not as a job that hangs.
+# ends as a failure and not as a job that hangs. A Windows runner writes
+# to its disk slowly: the database's tests take over two minutes there.
 echo "desktop-os: testing $(echo "$packages" | wc -w | tr -d ' ') packages on $os: $packages"
 # shellcheck disable=SC2086
-go test -count=1 -timeout 3m $packages
+go test -count=1 -timeout 6m $packages
+# Cowork's files are written over one another by a rename.
+go test -count=1 -timeout 3m -run '^TestCoworkFiles' ./internal/app/
 
 if test "$os" = windows; then
 	CGO_ENABLED=0 go build -tags production -trimpath -buildvcs=false -ldflags='-w -s -H windowsgui' \

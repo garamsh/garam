@@ -23,7 +23,7 @@ func TestMyOrgMail_ReadsTheMailEveryMemberWasSent(t *testing.T) {
 			"senderName": "Sam", "subject": "Office closed", "body": "Closed on Friday.", "sentAt": "2026-12-13T09:00:00Z",
 		}}})
 	}
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 
 	page, err := c.MyOrgMail(t.Context(), "", "")
 	require.NoError(t, err)
@@ -46,7 +46,7 @@ func TestMyOrgMail_AnswersARefusal(t *testing.T) {
 	f.extra = func(w http.ResponseWriter, r *http.Request, path string) bool {
 		return path == "/v1/me/org-mail" && answer(w, 503, map[string]any{"error": "down"})
 	}
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 	_, err := c.MyOrgMail(t.Context(), "", "")
 	require.Error(t, err)
 }
@@ -62,7 +62,7 @@ func TestMyOrgMail_ReadsOneOrganizationAlone(t *testing.T) {
 		send(w, map[string]any{"mail": []any{}})
 		return true
 	}
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 
 	_, err := c.MyOrgMail(t.Context(), "acme", "")
 	require.NoError(t, err)
@@ -83,7 +83,7 @@ func TestMyOrgMail_SaysHowEachOrganizationWentWhereThePlatformDoes(t *testing.T)
 		}})
 		return true
 	}
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 
 	page, err := c.MyOrgMail(t.Context(), "", "")
 

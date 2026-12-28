@@ -344,9 +344,9 @@ type service struct {
 	botSlots map[string]*login
 	// forsaking are the identities of deleted Bots whose own logins could not be marked for removal yet.
 	forsaking map[string]bool
-	keys     []*signingKey
-	scanned  scanned
-	tools    tools
+	keys      []*signingKey
+	scanned   scanned
+	tools     tools
 	// environments holds each Bot's messages' variables, in memory alone and never in the state
 	// directory, a log or an answer of interface 12 (MSG-9).
 	environments map[string]map[string]map[string]string

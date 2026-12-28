@@ -306,5 +306,18 @@
   "addedThen": "Now choose Connect on the new PC.",
   "confirmed": "OK",
   "addFailed": "Could not allow it. Show the QR code on the new PC again.",
-  "staysOnHost": "Part of this is read on the PC alone"
+  "staysOnHost": "Part of this is read on the PC alone",
+  "addWhat": "What do you add?",
+  "kindPc": "PC",
+  "kindPcWhen": "To use the garam app on a new PC",
+  "kindBrowser": "Browser",
+  "kindBrowserWhen": "To chat on the web without the garam app",
+  "addAimBrowser": "Point at the QR code in the browser",
+  "addAskBrowser": "Allow this\nbrowser?",
+  "addViewerPhone": "A phone for chats only",
+  "addViewerBrowser": "A browser for chats only",
+  "addGivesBrowser": "It can chat with the bots of PCs that have \"Use on the web\" on.",
+  "addedBrowser": "The browser is allowed",
+  "addedBrowserThen": "To chat with a PC's bots, turn on \"Use on the web\"\nin that PC's garam settings.",
+  "addFailedBrowser": "Could not allow it. Show the QR code in the browser again."
 }

@@ -121,11 +121,13 @@ so on each screen.
   nothing opens.
 - **Android libraries are pinned by version**, with no file of their
   hashes.
-- **The settings list the account's devices and allow a new PC**: each
-  device but this phone can be taken away once the person says so.
-  Allowing a PC reads its code, says what it is for and what it will
-  get, and signs only after the phone's own check; there is no way back
-  while that runs. All of it goes through one port, `DevicesPort`, which
+- **The settings list the account's devices and allow a new PC or a
+  browser**: each device but this phone can be taken away once the person
+  says so. The person first chooses which of the two is added, which the
+  phone's offer and the approval at garam name, and a code of another
+  kind of device is refused. Allowing reads the new device's code, says
+  what it is and what it will get, and signs only after the phone's own
+  check; there is no way back while that runs. All of it goes through one port, `DevicesPort`, which
   only a build with remote use has an implementation of (`PhoneDevices`).
 - **The device list is read off the kept list.** Names, kinds and when
   each was added come from its entries, and from garam only which are

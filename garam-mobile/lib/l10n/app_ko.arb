@@ -220,5 +220,18 @@
   "addedThen": "새 PC에서도 연결을 눌러 주세요.",
   "confirmed": "확인",
   "addFailed": "허용하지 못했습니다. 새 PC에서 QR을 다시 띄워 주세요.",
-  "staysOnHost": "PC에서만 볼 수 있는 대화가 있습니다"
+  "staysOnHost": "PC에서만 볼 수 있는 대화가 있습니다",
+  "addWhat": "무엇을 더할까요?",
+  "kindPc": "PC",
+  "kindPcWhen": "새 PC에서 garam 앱을 쓸 때",
+  "kindBrowser": "브라우저",
+  "kindBrowserWhen": "garam 앱 없이 웹에서 채팅할 때",
+  "addAimBrowser": "브라우저에 나온 QR을 맞춰 주세요",
+  "addAskBrowser": "이 브라우저를\n허용할까요?",
+  "addViewerPhone": "대화만 하는 휴대폰",
+  "addViewerBrowser": "대화만 하는 브라우저",
+  "addGivesBrowser": "\"웹에서 쓰기\"를 켠 PC의 봇들과 채팅할 수 있습니다.",
+  "addedBrowser": "브라우저를 허용했습니다",
+  "addedBrowserThen": "PC의 봇과 채팅하려면 그 PC의 garam 설정에서\n\"웹에서 쓰기\"를 켜세요.",
+  "addFailedBrowser": "허용하지 못했습니다. 브라우저에서 QR을 다시 띄워 주세요."
 }

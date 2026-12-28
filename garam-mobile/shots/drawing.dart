@@ -901,3 +901,90 @@ const keptAndroid = <Drawn>[
 ];
 
 final keptTexts = <(String, double, int, int)>[('line', 13.5, 400, _muted)];
+
+// What is added (b-add-kind). The drawing has a row for a phone above
+// these two, so the grab bar and the title stand one row lower here.
+const addKindIos = <Drawn>[
+  ('grab', 231, 652, 38, 5),
+  ('title', null, 679, null, 31.1),
+  ('pc row', 0, 724, 500, 68),
+  ('pc icon', 16, 746, 24, 24),
+  ('pc name', 54, 734.8, null, 24.8),
+  ('pc when', 54, 759.5, null, 21.8),
+  ('browser row', 0, 792, 500, 68),
+  ('browser icon', 16, 814, 24, 24),
+  ('browser chevron', 464, 816, 20, 20),
+];
+
+const addKindAndroid = <Drawn>[
+  ('grab', 231, 662, 38, 5),
+  ('title', null, 689, null, 31.1),
+  ('pc row', 0, 734, 500, 68),
+  ('pc icon', 16, 756, 24, 24),
+  ('pc name', 54, 744.8, null, 24.8),
+  ('browser row', 0, 802, 500, 68),
+  ('browser icon', 16, 824, 24, 24),
+];
+
+final addKindTexts = <(String, double, int, int)>[
+  ('title', 23, 650, _foreground),
+  ('pc name', 16.5, 600, _foreground),
+  ('pc when', 14.5, 400, _muted),
+];
+
+// Allowing a browser (b-add-web-confirm, b-add-web-done).
+const addWebConfirmIos = <Drawn>[
+  ('back', 4, 57, 44, 44),
+  ('tile', 206, 293, 88, 88),
+  ('icon', 230, 317, 40, 40),
+  ('title', null, 407, null, 62.1),
+  ('name', null, 475, null, 23.3),
+  ('role', null, 504.3, null, 23.3),
+  ('gives', null, 533.5, null, 23.3),
+  ('unasked', null, 562.8, null, 23.3),
+  ('cancel', 24, 798, 220, 54),
+  ('allow', 256, 798, 220, 54),
+];
+
+const addWebConfirmAndroid = <Drawn>[
+  ('back', 4, 50, 44, 44),
+  ('tile', 206, 294.5, 88, 88),
+  ('icon', 230, 318.5, 40, 40),
+  ('title', null, 408.5, null, 62.1),
+  ('name', null, 476.5, null, 23.3),
+  ('role', null, 505.8, null, 23.3),
+  ('gives', null, 535, null, 23.3),
+  ('unasked', null, 564.3, null, 23.3),
+  ('cancel', 24, 808, 220, 54),
+  ('allow', 256, 808, 220, 54),
+];
+
+const addWebDoneIos = <Drawn>[
+  ('tile', 206, 308.7, 88, 88),
+  ('icon', 228, 330.7, 44, 44),
+  ('title', null, 422.7, null, 31.1),
+  ('then', null, 459.8, null, 46.5),
+  ('ok', 24, 798, 452, 54),
+];
+
+const addWebDoneAndroid = <Drawn>[
+  ('tile', 206, 310.2, 88, 88),
+  ('icon', 228, 332.2, 44, 44),
+  ('title', null, 424.2, null, 31.1),
+  ('then', null, 461.3, null, 46.5),
+  ('ok', 24, 808, 452, 54),
+];
+
+final addWebConfirmTexts = <(String, double, int, int)>[
+  ('title', 23, 650, _foreground),
+  ('name', 15.5, 600, _foreground),
+  ('role', 15.5, 400, _muted),
+  ('gives', 15.5, 400, _muted),
+  ('allow', 16, 600, _primaryInk),
+];
+
+final addWebDoneTexts = <(String, double, int, int)>[
+  ('title', 23, 650, _foreground),
+  ('then', 15.5, 400, _muted),
+  ('ok', 16, 600, _primaryInk),
+];

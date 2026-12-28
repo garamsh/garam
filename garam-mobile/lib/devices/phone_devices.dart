@@ -184,14 +184,14 @@ class PhoneDevices implements DevicesPort {
   }
 
   @override
-  Future<AddScan> add() => Adding(
+  Future<AddScan> add(DeviceKind kind) => Adding(
     relay: relay,
     store: store,
     follow: follow,
     keys: keys,
     now: now,
     reason: reason(),
-  ).begin(scanner: camera);
+  ).begin(kind: kind, scanner: camera);
 }
 
 /// The devices of [list], this phone's being [own], and after them those
@@ -228,9 +228,11 @@ List<Device> devicesOf(
       Device(
         id: device.id.text,
         name: device.name,
-        kind: device.kind == remote.Kind.phone
-            ? DeviceKind.phone
-            : DeviceKind.computer,
+        kind: switch (device.kind) {
+          remote.Kind.phone => DeviceKind.phone,
+          remote.Kind.browser => DeviceKind.browser,
+          _ => DeviceKind.computer,
+        },
         isThis: device.id == own,
         hostsBots: hosts(device),
         connected: connected.contains(device.id.text),

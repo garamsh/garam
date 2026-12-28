@@ -6,7 +6,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:garam_mobile/devices/adding.dart';
-import 'package:garam_mobile/devices/devices_port.dart' show AddScan;
+import 'package:garam_mobile/devices/devices_port.dart'
+    show AddScan, DeviceKind;
 import 'package:garam_mobile/devices/kept_list.dart';
 import 'package:garam_mobile/devices/phone_keys.dart';
 import 'package:garam_mobile/devices/relay.dart';
@@ -25,12 +26,14 @@ Device _device(
   String name, [
   Role? role,
 ]) => Device(
-  approvalKey: ApprovalKey.p256(approval.publicKey),
+  approvalKey: kind == Kind.browser
+      ? null
+      : ApprovalKey.p256(approval.publicKey),
   identityKey: identity.publicKey,
   keyDocument: keys,
   kind: kind,
   name: name,
-  role: role ?? (kind == Kind.phone ? Role.viewer : Role.both),
+  role: role ?? (kind == Kind.pc ? Role.both : Role.viewer),
   suites: kind == Kind.pc ? const [1, 2] : const [1],
 );
 
@@ -164,6 +167,9 @@ class World {
   var running = Duration.zero;
 
   String? open;
+
+  /// The kind the open approval says it adds.
+  String? openAdds;
   final parts = <String, Object?>{};
   final asked = <String>[];
   Signed? appended;
@@ -201,16 +207,14 @@ class World {
 
   Moment moment() => Moment(wall: wall, running: running);
 
-  /// The PC finds the approval and shows its code.
-  Future<String> show([String name = '새 PC', Role? role]) async {
+  /// The new device finds the approval and shows its code.
+  Future<String> show([
+    String name = '새 PC',
+    Role? role,
+    Kind kind = Kind.pc,
+  ]) async {
     final identity = SoftwareKey();
-    final device = await madeDevice(
-      identity,
-      SoftwareKey(),
-      Kind.pc,
-      name,
-      role,
-    );
+    final device = await madeDevice(identity, SoftwareKey(), kind, name, role);
     final answer = await AsNew(
       account: account,
       device: device,
@@ -234,7 +238,9 @@ class World {
       }
     }
     if (method == 'POST' && path == '/v1/me/remote/approvals') {
-      open = (body! as Map<String, Object?>)['approval']! as String;
+      final begun = body! as Map<String, Object?>;
+      open = begun['approval']! as String;
+      openAdds = begun['adds']! as String;
       return (201, <String, Object?>{});
     }
     if (method == 'GET' && path == '/v1/me/remote/approvals') {
@@ -294,10 +300,19 @@ class World {
     return (list: list, own: self.id, standing: standing);
   }
 
-  /// Allows a new PC and answers it.
-  Future<Device> added([String name = '새 PC']) async {
-    final scan = await begin();
-    final ask = await scan.read(await show(name));
+  /// Allows a new PC, or a device of [kind], and answers it.
+  Future<Device> added([
+    String name = '새 PC',
+    DeviceKind made = DeviceKind.computer,
+  ]) async {
+    final scan = await begin(made);
+    final ask = await scan.read(
+      await show(name, null, switch (made) {
+        DeviceKind.computer => Kind.pc,
+        DeviceKind.phone => Kind.phone,
+        DeviceKind.browser => Kind.browser,
+      }),
+    );
     await ask.allow();
     return list.devices.last;
   }
@@ -312,6 +327,6 @@ class World {
     timer: (_, over) => Timer(Duration.zero, over),
   );
 
-  Future<AddScan> begin() =>
-      adding().begin(scanner: (_) => const SizedBox.shrink());
+  Future<AddScan> begin([DeviceKind kind = DeviceKind.computer]) =>
+      adding().begin(kind: kind, scanner: (_) => const SizedBox.shrink());
 }

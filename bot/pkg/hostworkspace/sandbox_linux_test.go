@@ -9,9 +9,11 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -235,6 +237,50 @@ func httpListener(t *testing.T, addr netip.Addr) netip.AddrPort {
 
 // TestSandbox_SendsOutOnlyWhatItsRulesAllow holds NET-1 through the proxy: a tunnel and a plain HTTP
 // request reach a port a rule names, the proxy refuses another port of the same host, and nothing
+// The proxy of a workspace is at a port of the run's own and asks for a word of the run's own, which no
+// command line holds. A connection that does not show it is carried nowhere.
+func TestSandbox_TheProxyPortAsksForTheRunsOwnWord(t *testing.T) {
+	requireSandbox(t)
+	addr := hostAddr(t)
+	web := httpListener(t, addr)
+	p := newTestProvider(t, testConfig(t))
+	rule := v1alpha1.EgressRule{Prefix: netip.PrefixFrom(addr, addr.BitLen()), Protocol: v1alpha1.ProtocolTCP}
+	spec := v1alpha1.Spec{Egress: []v1alpha1.EgressRule{rule}}
+	running(t, p, "one", spec)
+	running(t, p, "two", spec)
+	named := func(name v1alpha1.Name) *url.URL {
+		_, out := run(t, p, name, "bash", "-c", `printf %s "$HTTP_PROXY"`)
+		proxy, err := url.Parse(out)
+		require.NoError(t, err)
+		require.NotNil(t, proxy.User, "the proxy variables name a word: %q", out)
+		return proxy
+	}
+
+	one, two := named("one"), named("two")
+
+	word, _ := one.User.Password()
+	other, _ := two.User.Password()
+	assert.GreaterOrEqual(t, len(word), 26)
+	assert.NotEqual(t, word, other)
+	assert.NotEqual(t, strconv.Itoa(guest.ProxyPort), one.Port())
+	for pid := range sandboxProcesses(t, runOf(p, "one")) {
+		line, err := os.ReadFile(fmt.Sprintf("/proc/%d/cmdline", pid))
+		if err == nil {
+			assert.NotContains(t, string(line), word)
+		}
+	}
+	through := func(proxy string) string {
+		_, out := run(t, p, "one", "bash", "-c", `curl -s -o /dev/null -w '%{http_code}' -x "$1" "$2"`, "-", proxy, "http://"+web.String()+"/")
+		return out
+	}
+	assert.Equal(t, "407", through("http://"+one.Host))
+	assert.Equal(t, "407", through("http://garam:"+other+"@"+one.Host))
+	assert.Equal(t, "200", through(one.String()))
+	// As git asks: first with nothing, then again with the word.
+	_, out := run(t, p, "one", "bash", "-c", `curl -s -o /dev/null -w '%{http_code}' --proxy-anyauth "$1"`, "-", "http://"+web.String()+"/")
+	assert.Equal(t, "200", out)
+}
+
 // leaves the workspace except through the proxy.
 func TestSandbox_SendsOutOnlyWhatItsRulesAllow(t *testing.T) {
 	requireSandbox(t)

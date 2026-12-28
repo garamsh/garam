@@ -20,8 +20,9 @@
 // with Config.StartRunner, outlives it, and a provider made anew takes it over.
 // A browser has a runner of its own where BrowserRunners starts it, which holds the browser's pipe as well.
 //
-// The workspace sends out only through an HTTP proxy of its runner, reached at
-// guest.ProxyPort on the workspace's loopback and named by its HTTP_PROXY and HTTPS_PROXY. The proxy
+// The workspace sends out only through an HTTP proxy of its runner, reached at a
+// port on the workspace's loopback that the kernel picks for the run, with a word made for it, both
+// named by its HTTP_PROXY and HTTPS_PROXY. The proxy
 // resolves each destination and allows an address that the spec's Egress rules allow, or, with no
 // rule and Config.PublicNetwork on, a public address alone, as package publicaddr decides it
 // (NET-1). UDP leaves no workspace.

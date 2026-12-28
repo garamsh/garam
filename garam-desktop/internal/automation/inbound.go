@@ -20,6 +20,8 @@ const (
 	ReasonOrganization = "organization"
 	ReasonSubscription = "subscription"
 	ReasonUnisolated   = "unisolated"
+	// ReasonDeveloperMode is what the errands say of the mode too.
+	ReasonDeveloperMode = "developerMode"
 	// ReasonModel is a bot on a model its key does not allow. It is also
 	// the Status.Error of a firing not run for it.
 	ReasonModel = "model"
@@ -114,12 +116,14 @@ func (s *service) outsideBot(ctx context.Context, bot string) error {
 	if s.unisolated == nil {
 		return nil
 	}
-	unisolated, err := s.unisolated(ctx, bot)
-	if err != nil {
+	unisolated, named, err := s.unisolated(ctx, bot)
+	switch {
+	case err != nil:
 		return errorx.Wrap(err, "read whether the bot is isolated")
-	}
-	if unisolated {
+	case named:
 		return ErrWebhookUnisolated
+	case unisolated:
+		return ErrWebhookDeveloperMode
 	}
 	return nil
 }
@@ -132,6 +136,8 @@ func refusedAs(err error) (string, bool) {
 		return ReasonOrganization, true
 	case errors.Is(err, ErrWebhookUnisolated):
 		return ReasonUnisolated, true
+	case errors.Is(err, ErrWebhookDeveloperMode):
+		return ReasonDeveloperMode, true
 	}
 	return "", false
 }
@@ -359,8 +365,13 @@ func (s *service) settleWaiting(ctx context.Context, asked map[string]bool) erro
 	return errors.Join(failed...)
 }
 
+// lasts says whether a refusal of reason is for good, which deletes the
+// webhook: developer mode is turned off again, and an address once
+// deleted cannot be had back.
+func lasts(reason string) bool { return reason != ReasonDeveloperMode }
+
 // purgeRefused deletes the webhook of every automation whose bot takes
-// no request from outside, where this PC made it: a copy of another PC's
+// no request from outside for good, where this PC made it: a copy of another PC's
 // folder deletes none of that PC's. It asks by the automation and not
 // by what garam lists, which may no longer show it.
 func (s *service) purgeRefused(ctx context.Context, o *Outside) error {
@@ -377,7 +388,7 @@ func (s *service) purgeRefused(ctx context.Context, o *Outside) error {
 		reason, refused := refusedAs(err)
 		switch {
 		case refused:
-			if r.HookedBy == o.PC {
+			if r.HookedBy == o.PC && lasts(reason) {
 				if err := s.unhook(ctx, r.ID); err != nil {
 					failed = append(failed, err)
 					continue
@@ -421,6 +432,10 @@ func (s *service) fetch(ctx context.Context, o *Outside, request Request) (waits
 		reason, refused := refusedAs(err)
 		if !refused {
 			return false, err
+		}
+		// What may end waits at garam, and runs once it has.
+		if !lasts(reason) {
+			return true, s.waiting(ctx, r.ID, reason)
 		}
 		if err := s.unhook(ctx, r.ID); err != nil {
 			return false, err

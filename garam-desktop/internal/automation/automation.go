@@ -17,6 +17,10 @@ var (
 	// administrator says who outside may write to it.
 	ErrWebhookBot = errorx.NewWithCode(errorx.KindInvalidArgument, "automation.webhook_bot",
 		"a bot in an organization cannot be started by a request from outside", nil)
+	// ErrWebhookDeveloperMode is a webhook for a bot of a PC in developer
+	// mode, which no request from outside starts while the mode is on.
+	ErrWebhookDeveloperMode = errorx.NewWithCode(errorx.KindFailedPrecondition, "automation.webhook_developer_mode",
+		"no request from outside starts a bot while developer mode is on", nil)
 	// ErrWebhookUnisolated is a webhook for a bot that runs with no
 	// sandbox, which no request from outside wakes (ADR-0451 decision 11).
 	ErrWebhookUnisolated = errorx.NewWithCode(errorx.KindInvalidArgument, "automation.webhook_unisolated",

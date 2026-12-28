@@ -316,11 +316,14 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
     "{name}{topic} {why} 외부 요청을 선택할 수 없습니다.",
   "automations.unableWhy.subscription": "구독 계정을 쓰는 봇이라",
   "automations.unableWhy.organization": "조직에 있는 봇이라",
+  "automations.unableWhy.developerMode": "개발자 모드가 켜져 있어",
   "automations.unableWhy.unisolated": "격리를 끈 봇이라",
   "automations.unableSignedOut":
     "garam에 로그인하면 외부 요청을 쓸 수 있습니다.",
   "automations.unable.subscription": "구독 계정은 외부 요청을 쓸 수 없음",
   "automations.unable.organization": "조직 봇은 외부 요청을 쓸 수 없음",
+  "automations.unable.developerMode":
+    "개발자 모드 중에는 외부 요청을 받지 않음",
   "automations.unable.unisolated": "격리를 끈 봇은 외부 요청을 쓸 수 없음",
   "automations.unable.signedOut": "garam에 로그인하면 쓸 수 있습니다",
   "automations.madeBy": "만든 봇",

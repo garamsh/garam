@@ -429,7 +429,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	cloud.secrets = secrets
 	automations, err := automationsOf(ctx, db, parts.Automations, participants, messages, runs, parts.Now,
 		automation.WithRegistrations(registeredBots{registered}.Registered),
-		automation.WithUnisolated(unisolatedBots(parts.Seats)))
+		automation.WithUnisolated(namedUnisolated(parts.Seats)))
 	if err != nil {
 		return Hub{}, err
 	}

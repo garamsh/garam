@@ -125,6 +125,7 @@ type hub struct {
 	// unisolated are the bots that run with no sandbox; untold fails
 	// telling.
 	unisolated map[string]bool
+	developer  bool
 	untold     error
 	automation.Service
 }
@@ -173,8 +174,8 @@ func (h *hub) service() automation.Service {
 		automation.WithRegistrations(func(_ context.Context, bot string) (bool, error) {
 			return h.registered[bot], h.unread
 		}),
-		automation.WithUnisolated(func(_ context.Context, bot string) (bool, error) {
-			return h.unisolated[bot], h.untold
+		automation.WithUnisolated(func(_ context.Context, bot string) (bool, bool, error) {
+			return h.unisolated[bot] || h.developer, h.unisolated[bot], h.untold
 		}))
 }
 

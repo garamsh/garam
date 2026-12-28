@@ -100,6 +100,22 @@ func unisolatedBots(seats SeatPlace) func(ctx context.Context, bot string) (bool
 	}
 }
 
+// namedUnisolated is unisolatedBots that also says whether the daemon
+// names the bot itself, and does not only run every bot so in developer
+// mode.
+func namedUnisolated(seats SeatPlace) func(ctx context.Context, bot string) (unisolated, named bool, err error) {
+	if seats == nil {
+		return nil
+	}
+	return func(ctx context.Context, bot string) (bool, bool, error) {
+		daemon, known := registeredHub{seats: seats}.daemon(ctx)
+		if !known {
+			return false, false, errIsolationUnknown
+		}
+		return daemon.Unsandboxed(bot), slices.Contains(daemon.Unisolated, bot), nil
+	}
+}
+
 // isolatedBots says whether a bot of this PC runs isolated now, each by
 // its own (ADR-0451 decision 26). A daemon that cannot be read, or that
 // does not say, leaves it unknown, which counts as not (ADR-0453).

@@ -450,6 +450,33 @@ func TestWebhook_ABotNowWithoutASandboxLosesItsWebhookAndNoneIsMade(t *testing.T
 	assert.ErrorIs(t, err, automation.ErrWebhookUnisolated)
 }
 
+// A PC in developer mode keeps its webhooks: the mode is turned off
+// again, and an address once deleted cannot be had back.
+func TestWebhook_DeveloperModeRefusesAndDeletesNothing(t *testing.T) {
+	in := newInbound(t)
+	a := in.hooked()
+	in.request(a)
+	in.developer = true
+	in.Purge()
+
+	in.fetch()
+
+	assert.Empty(t, in.sender.sent)
+	assert.Empty(t, in.garam.deleted)
+	assert.Empty(t, in.garam.taken)
+	assert.Equal(t, automation.ReasonDeveloperMode, in.status(a.ID).Waiting)
+	why, err := in.Unusable(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.Equal(t, automation.ReasonDeveloperMode, why)
+	_, err = in.Hook(t.Context(), a.ID)
+	assert.ErrorIs(t, err, automation.ErrWebhookDeveloperMode)
+
+	in.developer = false
+	in.fetch()
+
+	assert.Len(t, in.sender.sent, 1, "what waited runs")
+}
+
 func TestWebhook_ABotWhoseIsolationCannotBeToldKeepsItsWebhook(t *testing.T) {
 	in := newInbound(t)
 	a := in.hooked()

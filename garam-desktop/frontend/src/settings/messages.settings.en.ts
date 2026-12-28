@@ -316,12 +316,15 @@ export const settingsEn = {
     "{name} {why}, so an outside request cannot be chosen.",
   "automations.unableWhy.subscription": "runs on a subscription",
   "automations.unableWhy.organization": "is in an organization",
+  "automations.unableWhy.developerMode": "developer mode is on",
   "automations.unableWhy.unisolated": "runs without isolation",
   "automations.unableSignedOut": "Sign in to garam to use outside requests.",
   "automations.unable.subscription":
     "Outside requests need more than a subscription",
   "automations.unable.organization":
     "Organization bots take no outside requests",
+  "automations.unable.developerMode":
+    "No outside requests while developer mode is on",
   "automations.unable.unisolated":
     "A bot without isolation takes no outside requests",
   "automations.unable.signedOut": "Sign in to garam to use this",

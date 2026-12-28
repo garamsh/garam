@@ -124,7 +124,7 @@ type service struct {
 	// registered says whether a bot is in an organization; nil allows no
 	// webhook.
 	registered func(ctx context.Context, bot string) (bool, error)
-	unisolated func(ctx context.Context, bot string) (bool, error)
+	unisolated func(ctx context.Context, bot string) (unisolated, named bool, err error)
 	outside    atomic.Pointer[Outside]
 	github     atomic.Pointer[GitHub]
 	touch      chan struct{}
@@ -145,8 +145,9 @@ func WithRegistrations(registered func(ctx context.Context, bot string) (bool, e
 }
 
 // WithUnisolated tells which bots run with no sandbox, none of which a
-// request from outside starts.
-func WithUnisolated(unisolated func(ctx context.Context, bot string) (bool, error)) Option {
+// request from outside starts: named says it is that bot's own setting,
+// and not developer mode, which runs them all so.
+func WithUnisolated(unisolated func(ctx context.Context, bot string) (unisolated, named bool, err error)) Option {
 	return func(s *service) { s.unisolated = unisolated }
 }
 

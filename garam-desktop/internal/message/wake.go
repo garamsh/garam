@@ -120,6 +120,8 @@ type WakeEvent struct {
 	// Note and Made are a wait's (Wait), kept with it and read by no wake.
 	Note string
 	Made time.Time
+	// Isolation is a wait's (Wait).
+	Isolation string
 	// Pressed is a request the owner starts by a press, and Unfinished a
 	// held one whose turn did not end.
 	Pressed, Unfinished bool
@@ -167,6 +169,45 @@ func WithOwnWakes(may func(ctx context.Context, bot string) (bool, error)) Optio
 	return func(s *service) { s.own = may }
 }
 
+// WithIsolation says how bot's isolation stands: the same answer only
+// while it was not switched, and empty where it never was. A wait made
+// under another answer is dropped. Without it no bot's is switched.
+func WithIsolation(of func(ctx context.Context, bot string) (string, error)) Option {
+	return func(s *service) { s.isolation = of }
+}
+
+// isolationOf is WithIsolation's answer for bot, ErrUnreachable where it
+// cannot be read.
+func (s *service) isolationOf(ctx context.Context, bot string) (string, error) {
+	if s.isolation == nil {
+		return "", nil
+	}
+	now, err := s.isolation(ctx, bot)
+	if err != nil {
+		return "", fmt.Errorf("%w: read the isolation of %s: %w", ErrUnreachable, bot, err)
+	}
+	return now, nil
+}
+
+// forgetSwitched drops the waits made under another isolation than their
+// bot's now. One whose bot's cannot be read is kept and wakes nobody.
+func (s *service) forgetSwitched(ctx context.Context) error {
+	waits, err := s.repository.HeldWaits(ctx)
+	if err != nil {
+		return err
+	}
+	for _, w := range waits {
+		now, err := s.isolationOf(ctx, w.Bot)
+		if err != nil || now == w.Isolation {
+			continue
+		}
+		if _, err := s.repository.CancelWait(ctx, w.Bot, w.ID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // wakesItself is WithOwnWakes' answer for bot.
 func (s *service) wakesItself(ctx context.Context, bot string) (bool, error) {
 	switch {
@@ -196,6 +237,9 @@ func (s *service) wake(ctx context.Context) error {
 		return err
 	}
 	if err := s.forgetPresses(ctx); err != nil {
+		return err
+	}
+	if err := s.forgetSwitched(ctx); err != nil {
 		return err
 	}
 	if err := s.holdWhatWaits(ctx); err != nil {
@@ -461,6 +505,13 @@ func (s *service) mayWake(ctx context.Context, e WakeEvent) (Message, bool, erro
 	if m.Marks.Away() {
 		open, err := s.unsandboxed(ctx, e.Bot)
 		if err != nil || open {
+			return m, false, err
+		}
+	}
+	// A wake already announced for a wait is judged by this again.
+	if !e.Due.IsZero() {
+		now, err := s.isolationOf(ctx, e.Bot)
+		if err != nil || now != e.Isolation {
 			return m, false, err
 		}
 	}

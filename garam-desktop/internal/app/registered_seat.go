@@ -25,6 +25,7 @@ type SeatPlace interface {
 	Daemon(ctx context.Context) (place.DaemonStatus, error)
 	StartOwed(ctx context.Context, name string) error
 	RequireSandbox(ctx context.Context, name string) error
+	Isolation(ctx context.Context, name string) (string, error)
 }
 
 var _ SeatPlace = (*place.Client)(nil)
@@ -113,6 +114,19 @@ func namedUnisolated(seats SeatPlace) func(ctx context.Context, bot string) (uni
 			return false, false, errIsolationUnknown
 		}
 		return daemon.Unsandboxed(bot), slices.Contains(daemon.Unisolated, bot), nil
+	}
+}
+
+// isolationOf says how a bot's isolation stands. It is nil on a PC with
+// no daemon.
+func isolationOf(seats SeatPlace) func(ctx context.Context, bot string) (string, error) {
+	if seats == nil {
+		return nil
+	}
+	return func(ctx context.Context, bot string) (string, error) {
+		ctx, cancel := context.WithTimeout(ctx, listWait)
+		defer cancel()
+		return seats.Isolation(ctx, bot)
 	}
 }
 

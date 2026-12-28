@@ -117,6 +117,62 @@ func TestDeliver_AWaitOfABotNoLongerWokenWakesNobody(t *testing.T) {
 	assert.Empty(t, h.wakes(t, "mira"))
 }
 
+// A wait is good for the isolation its bot made it under (ADR-0451).
+func TestDeliver_AWaitMadeUnderAnotherIsolationIsDropped(t *testing.T) {
+	h, start := working(t)
+	h.switched = map[string]string{"mira": "first"}
+	_, err := h.AddWait(t.Context(), "mira", start.ID, after(time.Hour))
+	require.NoError(t, err)
+	h.end(t, "mira", start.ID, v1alpha1.OutcomeDone)
+
+	h.deliver(t)
+	held, err := h.HeldWaits(t.Context())
+	require.NoError(t, err)
+	require.Len(t, held, 1, "not switched")
+
+	h.switched["mira"] = "second"
+	h.deliver(t)
+
+	held, err = h.HeldWaits(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, held, "before its time")
+	h.later = 2 * time.Hour
+	h.deliver(t)
+	assert.Empty(t, h.wakes(t, "mira"))
+}
+
+func TestDeliver_AWaitsWakeSwitchedBeforeItIsGivenIsTakenBack(t *testing.T) {
+	h, start := working(t)
+	_, err := h.AddWait(t.Context(), "mira", start.ID, after(time.Hour))
+	require.NoError(t, err)
+	h.end(t, "mira", start.ID, v1alpha1.OutcomeDone)
+
+	// The pass reads it once for the held waits and once to announce.
+	h.later, h.reads, h.sameFor = 2*time.Hour, 0, 2
+	h.deliver(t)
+	h.deliver(t)
+
+	assert.Empty(t, h.wakes(t, "mira"))
+}
+
+func TestDeliver_AWaitWhoseBotsIsolationCannotBeReadWaits(t *testing.T) {
+	h, start := working(t)
+	_, err := h.AddWait(t.Context(), "mira", start.ID, after(time.Hour))
+	require.NoError(t, err)
+	h.noIsolation = true
+	_, err = h.AddWait(t.Context(), "mira", start.ID, after(time.Hour))
+	require.Error(t, err)
+	h.end(t, "mira", start.ID, v1alpha1.OutcomeDone)
+
+	h.later = 2 * time.Hour
+	h.deliver(t)
+	assert.Empty(t, h.wakes(t, "mira"))
+
+	h.noIsolation = false
+	h.deliver(t)
+	assert.Len(t, h.wakes(t, "mira"), 1)
+}
+
 func TestEndWatch_WakesTheBotWithHowItsWaitEnded(t *testing.T) {
 	cases := []struct {
 		name, how, line string

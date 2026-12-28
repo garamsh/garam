@@ -69,6 +69,9 @@ type Wait struct {
 	// Bot made it, at Made, which is zero for a wait of before.
 	Bot  string    `json:"bot,omitempty"`
 	Made time.Time `json:"made,omitzero"`
+	// Isolation is how the bot's isolation stood when it made it
+	// (WithIsolation).
+	Isolation string `json:"-"`
 }
 
 // AddWait implements Service.
@@ -109,6 +112,10 @@ func (s *service) AddWait(ctx context.Context, bot, task string, when When) (Wai
 		return Wait{}, errorx.New(errorx.KindInvalidArgument,
 			fmt.Sprintf("you hold %d waits, the most at once: cancel one first", WaitsHeld))
 	}
+	isolation, err := s.isolationOf(ctx, bot)
+	if err != nil {
+		return Wait{}, errorx.New(errorx.KindUnavailable, "garam could not read how you run: try again")
+	}
 	note := oneLine(when.Note)
 	if blank(note) {
 		note = ""
@@ -120,7 +127,7 @@ func (s *service) AddWait(ctx context.Context, bot, task string, when When) (Wai
 	// Rounded up to the second, so that it is never early.
 	w := Wait{
 		ID: rand.Text(), At: at.Add(time.Second - 1).UTC().Truncate(time.Second),
-		Bot: bot, Made: now.UTC().Truncate(time.Millisecond), Note: note,
+		Bot: bot, Made: now.UTC().Truncate(time.Millisecond), Note: note, Isolation: isolation,
 	}
 	var watched Watched
 	if when.Watch != nil {
@@ -130,7 +137,7 @@ func (s *service) AddWait(ctx context.Context, bot, task string, when When) (Wai
 	// ends at the chain's depth.
 	return w, s.repository.AddWait(ctx, WakeEvent{
 		Bot: bot, Sender: bot, Ref: w.ID, Due: w.At, Watch: watched.Data, About: watched.About,
-		Note: w.Note, Made: w.Made,
+		Note: w.Note, Made: w.Made, Isolation: w.Isolation,
 		// The turn's marks go on to the wake it asked for (decision 13).
 		Origin: Origin{Chain: running.Message.Chain, Depth: running.Message.Depth + 1, Marks: running.Sends()},
 	})

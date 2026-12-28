@@ -52,6 +52,12 @@ type hub struct {
 	// unanswered has it not say so that many times.
 	unsure     bool
 	unanswered int
+	// switched is how each bot's isolation stands. After sameFor reads,
+	// where set, it reads as switched; noIsolation has none readable.
+	switched    map[string]string
+	sameFor     int
+	reads       int
+	noIsolation bool
 	// lost drops the answer of that many gives, which the daemon took.
 	lost int
 	// cut fails every stop before it reaches the daemon, and lostStops
@@ -211,6 +217,16 @@ func (h *hub) start(t *testing.T) {
 	h.Service = message.NewService(settings{kept, h}, participants, h.permissions, h, h.now, message.WithRegistrar(&h.applications),
 		message.WithKeptHere(func(_ context.Context, bot string) (bool, error) { return h.keptHere == bot, h.keptUnknown }),
 		message.WithEngines(h),
+		message.WithIsolation(func(_ context.Context, bot string) (string, error) {
+			if h.noIsolation {
+				return "", errors.New("unread")
+			}
+			h.reads++
+			if h.sameFor > 0 && h.reads > h.sameFor {
+				return "switched", nil
+			}
+			return h.switched[bot], nil
+		}),
 		message.WithOwnWakes(func(_ context.Context, bot string) (bool, error) {
 			return !h.unwakeable[bot], nil
 		}),

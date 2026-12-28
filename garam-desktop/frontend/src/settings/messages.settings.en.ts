@@ -596,6 +596,7 @@ export const settingsEn = {
   "remote.stopped": "Remote use is stopped",
   "remote.clockWrong": "This PC's clock is wrong",
   "remote.failed": "Remote use failed",
+  "error.remote_too_long": "This message is too long to send.",
   "error.remote_not_confirmed": "Not confirmed, so nothing was done.",
   "error.remote_cannot_confirm": "This PC cannot ask for your password.",
   "error.remote_not_asked":

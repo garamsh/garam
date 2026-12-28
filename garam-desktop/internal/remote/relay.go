@@ -43,6 +43,8 @@ type Known struct {
 	Document format.Signed
 	// Leaving is a browser's, once it signed out.
 	Leaving *format.Signed
+	// Connected says that it has a connection to garam now.
+	Connected bool
 }
 
 // Event is one thing the connection told. One of its members is set.

@@ -357,6 +357,7 @@ var remoteCodes = []struct {
 	err  error
 	code string
 }{
+	{remote.ErrTooLong, "remote_too_long"},
 	{remote.ErrNotConfirmed, "remote_not_confirmed"},
 	{remote.ErrCannotConfirm, "remote_cannot_confirm"},
 	{remote.ErrNotAsked, "remote_not_asked"},

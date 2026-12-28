@@ -1312,6 +1312,22 @@ export interface RemoteFarItem {
 }
 
 /**
+ * RemoteFarLost is a text said from here to another PC that was not
+ * delivered and has no chat left to show in.
+ */
+export interface RemoteFarLost {
+    "ID": string;
+
+    /**
+     * PC is that PC's ID, and Name the name it had.
+     */
+    "PC": string;
+    "Name": string;
+    "Text": string;
+    "At": number;
+}
+
+/**
  * RemoteFarPC is another PC of the owner's that runs bots.
  */
 export interface RemoteFarPC {

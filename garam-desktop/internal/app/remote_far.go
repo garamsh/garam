@@ -110,17 +110,29 @@ type RemoteFarWrote struct {
 	At     int64
 }
 
-// Fars are the other PCs that run bots, none where remote use is off or
-// this PC does not view them. Asking keeps them saying what they have.
-func (s *RemoteScreenService) Fars(ctx context.Context) ([]RemoteFarPC, error) {
-	err := s.remote.ShowFars(ctx)
-	var fars []remote.Far
-	if err == nil {
-		fars, err = s.remote.Fars(ctx)
+// noneToShow says whether err is a state in which there is nothing of
+// another PC to show.
+func noneToShow(err error) bool {
+	return errors.Is(err, remote.ErrOff) || errors.Is(err, remote.ErrOtherAccount) || errors.Is(err, remote.ErrSignedOut) ||
+		errors.Is(err, remote.ErrStopped)
+}
+
+// ShowFars says that the other PCs' lists are on the screen, which keeps
+// them saying what they have for a minute. The page calls it as it opens
+// them and on a timer, never on a change.
+func (s *RemoteScreenService) ShowFars(ctx context.Context) error {
+	if err := s.remote.ShowFars(ctx); !noneToShow(err) {
+		return worded(err)
 	}
+	return nil
+}
+
+// Fars are the other PCs that run bots, as held, none where remote use is
+// off or this PC does not view them. It asks nothing of them.
+func (s *RemoteScreenService) Fars(ctx context.Context) ([]RemoteFarPC, error) {
+	fars, err := s.remote.Fars(ctx)
 	switch {
-	case errors.Is(err, remote.ErrOff), errors.Is(err, remote.ErrOtherAccount), errors.Is(err, remote.ErrSignedOut),
-		errors.Is(err, remote.ErrStopped):
+	case noneToShow(err):
 		return []RemoteFarPC{}, nil
 	case err != nil:
 		return nil, worded(err)
@@ -130,6 +142,44 @@ func (s *RemoteScreenService) Fars(ctx context.Context) ([]RemoteFarPC, error) {
 		out[i] = farPCOf(one)
 	}
 	return out, nil
+}
+
+// RemoteFarLost is a text said from here to another PC that was not
+// delivered and has no chat left to show in.
+type RemoteFarLost struct {
+	ID string
+	// PC is that PC's ID, and Name the name it had.
+	PC   string
+	Name string
+	Text string
+	At   int64
+}
+
+// LostFar are those, the first first.
+func (s *RemoteScreenService) LostFar(ctx context.Context) ([]RemoteFarLost, error) {
+	all, err := s.remote.Lost(ctx)
+	switch {
+	case noneToShow(err):
+		return []RemoteFarLost{}, nil
+	case err != nil:
+		return nil, worded(err)
+	}
+	out := make([]RemoteFarLost, len(all))
+	for i, one := range all {
+		out[i] = RemoteFarLost{
+			ID: hex.EncodeToString(one.ID[:]), PC: hex.EncodeToString(one.Host[:]), Name: one.PC, Text: one.Text, At: one.At,
+		}
+	}
+	return out, nil
+}
+
+// ForgetLostFar deletes one of them.
+func (s *RemoteScreenService) ForgetLostFar(ctx context.Context, word string) error {
+	id, err := approvalOf(word)
+	if err != nil {
+		return err
+	}
+	return worded(s.remote.ForgetLost(ctx, id))
 }
 
 func farPCOf(one remote.Far) RemoteFarPC {
@@ -166,21 +216,21 @@ func working(works []format.Work, of func(format.Work) bool) (bool, string) {
 
 // OpenFar is a chat of a PC, asked for anew; the page calls it while the
 // chat shows, which keeps that PC saying what changes.
-func (s *RemoteScreenService) OpenFar(ctx context.Context, pc, chat string) (RemoteFarChat, error) {
+func (s *RemoteScreenService) OpenFar(ctx context.Context, pc, chat, bot string) (RemoteFarChat, error) {
 	host, err := deviceID(pc)
 	if err != nil {
 		return RemoteFarChat{}, err
 	}
-	return farChatOf(s.remote.OpenFar(ctx, host, chat))
+	return farChatOf(s.remote.OpenFar(ctx, host, chat, bot))
 }
 
 // HeldFar is that chat as it is held, asking nothing.
-func (s *RemoteScreenService) HeldFar(ctx context.Context, pc, chat string) (RemoteFarChat, error) {
+func (s *RemoteScreenService) HeldFar(ctx context.Context, pc, chat, bot string) (RemoteFarChat, error) {
 	host, err := deviceID(pc)
 	if err != nil {
 		return RemoteFarChat{}, err
 	}
-	return farChatOf(s.remote.Held(ctx, host, chat))
+	return farChatOf(s.remote.Held(ctx, host, chat, bot))
 }
 
 func farChatOf(chat remote.FarChat, err error) (RemoteFarChat, error) {

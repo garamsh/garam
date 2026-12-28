@@ -595,6 +595,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "remote.stopped": "원격 사용이 멈춰 있습니다",
   "remote.clockWrong": "이 PC의 시계가 맞지 않습니다",
   "remote.failed": "원격 연결에 실패했습니다",
+  "error.remote_too_long": "글이 너무 길어 보낼 수 없습니다.",
   "error.remote_not_confirmed": "확인하지 않아 그만두었습니다.",
   "error.remote_cannot_confirm": "이 PC에서는 비밀번호를 물을 수 없습니다.",
   "error.remote_not_asked": "비밀번호를 물을 수 없었거나 허용되지 않았습니다.",

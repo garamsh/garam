@@ -290,7 +290,7 @@ func (r sessionOf) Known(context.Context) ([]remote.Known, error) {
 	}
 	var all []remote.Known
 	for _, id := range r.list.Devices() {
-		one := remote.Known{Device: id, Document: r.documents[id]}
+		one := remote.Known{Device: id, Document: r.documents[id], Connected: r.streams[id] != nil}
 		if leaving, ok := r.leavings[id]; ok {
 			one.Leaving = &leaving
 		}
@@ -363,11 +363,11 @@ func (r sessionOf) Follow(ctx context.Context, id format.Hash, on func(remote.Ev
 			stream <- remote.Event{Ended: &e}
 		}
 		stream <- remote.Event{Ready: r.ready(id)}
-		// Each connected device is told of the others.
+		// Each connected device is told that this one came; this one reads
+		// who is on already, as garam says only what changes.
 		for other, to := range r.streams {
 			if other != id {
 				to <- remote.Event{Present: &remote.Presence{Device: id, On: true}}
-				stream <- remote.Event{Present: &remote.Presence{Device: other, On: true}}
 			}
 		}
 	}

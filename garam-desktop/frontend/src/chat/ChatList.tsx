@@ -1,3 +1,4 @@
+import { SendIcon } from "lucide-react";
 import {
   ChatList as SharedChatList,
   type ListedChat,
@@ -20,7 +21,7 @@ import { InColumn } from "../menu/ListColumn";
 import { useFormat, useT } from "../i18n";
 import { sentWhen } from "../lib/sentWhen";
 import { FarPlace, FarStatusFace } from "./far/FarFace";
-import type { FarBot } from "./far/useFars";
+import { atDate, type FarBot, LOST } from "./far/useFars";
 import { drawnWork, useSay, listable } from "./works";
 
 // What a row says of a chat besides its name: when it was last said,
@@ -58,6 +59,8 @@ export function ChatList({
   openWork,
   far = [],
   chooseFar,
+  lost = 0,
+  chooseLost,
 }: {
   // Those with a chat, in the order shown.
   chats: Participant[];
@@ -85,6 +88,10 @@ export function ChatList({
   // The bots of the owner's other PCs, and opening the chat with one.
   far?: readonly FarBot[];
   chooseFar?: (one: FarBot) => void;
+  // How many texts for those PCs were not delivered and have no chat left,
+  // and opening them.
+  lost?: number;
+  chooseLost?: () => void;
 }) {
   const t = useT();
   const format = useFormat();
@@ -168,7 +175,7 @@ export function ChatList({
       face: <FarStatusFace of={of} size={28} />,
       when:
         of.bot.LastAt > 0 &&
-        sentWhen(new Date(of.bot.LastAt).toISOString(), new Date(), format),
+        sentWhen(atDate(of.bot.LastAt).toISOString(), new Date(), format),
       unread: of.bot.Unread,
       off: !of.pc.On,
       under: (doing) => <FarPlace of={of} doing={doing || of.bot.Doing} />,
@@ -211,6 +218,24 @@ export function ChatList({
           : [],
     ),
     ...latest.map((one) => one.chat),
+    ...(lost > 0
+      ? [
+          {
+            id: LOST,
+            name: t("far.lost"),
+            own: t("far.lost"),
+            face: (
+              <span className="grid size-7 place-items-center rounded-full border">
+                <SendIcon aria-hidden className="size-3.5" />
+              </span>
+            ),
+            unread: 0,
+            fixed: true,
+            deletable: false,
+            under: () => <span>{t("far.lostCount", { count: lost })}</span>,
+          },
+        ]
+      : []),
     ...archived.map((one) => listedAs(one, { archived: true })),
   ];
   // What is done to chats is done to this PC's and the organizations'.
@@ -233,9 +258,11 @@ export function ChatList({
             type="button"
             aria-current={current || undefined}
             onClick={() =>
-              "far" in chat
-                ? chooseFar?.(chat.far as FarBot)
-                : choose(own(chat))
+              chat.id === LOST
+                ? chooseLost?.()
+                : "far" in chat
+                  ? chooseFar?.(chat.far as FarBot)
+                  : choose(own(chat))
             }
             className={className}
           >

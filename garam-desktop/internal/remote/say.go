@@ -103,6 +103,13 @@ func (s *service) flush(ctx context.Context, d device, to format.Hash) error {
 			Class: format.ClassKept, Number: q.Number, At: at, Until: q.Until,
 		}, word)
 		switch {
+		case errors.Is(err, format.ErrSize):
+			// It will never fit, and holds up none of those after it.
+			s.log.WarnContext(ctx, "a word too long to be sent was dropped", "to", to, "word", q.Name)
+			if err := s.repository.Unsendable(ctx, d.Folder, to, q.ID); err != nil {
+				return err
+			}
+			s.farChanged()
 		case errors.Is(err, errAside):
 			// The next may be one that a browser is told all the same.
 		case err != nil:

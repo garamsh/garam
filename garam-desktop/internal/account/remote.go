@@ -300,7 +300,7 @@ func (r Remote) Known(ctx context.Context) ([]devices.Known, error) {
 			return nil, unread("the devices' keys", errNoBody)
 		}
 		for _, one := range page.Devices {
-			var known devices.Known
+			known := devices.Known{Connected: one.Connected}
 			if err := known.Device.UnmarshalText([]byte(one.Device)); err != nil {
 				return nil, unread("a device's ID", err)
 			}

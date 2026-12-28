@@ -16,4 +16,7 @@ export const farEn = {
   "far.offTitle": "{name} is off",
   "far.offLine": "Its bots and chats show here once it is on.",
   "far.use": "Use the bots of another PC",
+  "far.lost": "Not delivered",
+  "far.lostCount": "{count} not sent",
+  "far.forget": "Delete",
 };

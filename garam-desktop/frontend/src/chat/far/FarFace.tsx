@@ -4,6 +4,7 @@ import { parseBotLook } from "@garam/design/lib/bot-look";
 import { MonitorIcon } from "lucide-react";
 
 import { useT } from "../../i18n";
+import { Named } from "./Named";
 import type { FarBot } from "./useFars";
 
 export function FarAvatar({ of, size }: { of: FarBot; size: number }) {
@@ -37,13 +38,17 @@ export function FarStatusFace({ of, size }: { of: FarBot; size: number }) {
 // Which PC a bot is of: its name, and that it is off where it is; doing
 // is said in its place while the bot works.
 export function FarPlace({ of, doing }: { of: FarBot; doing?: string }) {
-  const t = useT();
   return (
     <>
       <MonitorIcon aria-hidden className="size-3.5 shrink-0" />
       <span className="truncate">
-        {doing ||
-          (of.pc.On ? of.pc.Name : t("far.pcOff", { name: of.pc.Name }))}
+        {doing ? (
+          <bdi>{doing}</bdi>
+        ) : of.pc.On ? (
+          <bdi>{of.pc.Name}</bdi>
+        ) : (
+          <Named word="far.pcOff" name={of.pc.Name} />
+        )}
       </span>
     </>
   );

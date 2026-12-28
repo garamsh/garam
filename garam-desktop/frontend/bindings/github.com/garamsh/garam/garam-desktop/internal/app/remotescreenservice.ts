@@ -76,11 +76,18 @@ export function Elsewhere(): $CancellablePromise<boolean> {
 }
 
 /**
- * Fars are the other PCs that run bots, none where remote use is off or
- * this PC does not view them. Asking keeps them saying what they have.
+ * Fars are the other PCs that run bots, as held, none where remote use is
+ * off or this PC does not view them. It asks nothing of them.
  */
 export function Fars(): $CancellablePromise<$models.RemoteFarPC[] | null> {
     return $Call.ByID(1946105617);
+}
+
+/**
+ * ForgetLostFar deletes one of them.
+ */
+export function ForgetLostFar(word: string): $CancellablePromise<void> {
+    return $Call.ByID(1647507985, word);
 }
 
 /**
@@ -93,8 +100,8 @@ export function GoOn(): $CancellablePromise<void> {
 /**
  * HeldFar is that chat as it is held, asking nothing.
  */
-export function HeldFar(pc: string, chat: string): $CancellablePromise<$models.RemoteFarChat> {
-    return $Call.ByID(3629956989, pc, chat);
+export function HeldFar(pc: string, chat: string, bot: string): $CancellablePromise<$models.RemoteFarChat> {
+    return $Call.ByID(3629956989, pc, chat, bot);
 }
 
 /**
@@ -102,6 +109,13 @@ export function HeldFar(pc: string, chat: string): $CancellablePromise<$models.R
  */
 export function Join(): $CancellablePromise<$models.RemoteApproval> {
     return $Call.ByID(370100675);
+}
+
+/**
+ * LostFar are those, the first first.
+ */
+export function LostFar(): $CancellablePromise<$models.RemoteFarLost[] | null> {
+    return $Call.ByID(2368791018);
 }
 
 /**
@@ -115,8 +129,8 @@ export function OlderFar(pc: string, chat: string): $CancellablePromise<void> {
  * OpenFar is a chat of a PC, asked for anew; the page calls it while the
  * chat shows, which keeps that PC saying what changes.
  */
-export function OpenFar(pc: string, chat: string): $CancellablePromise<$models.RemoteFarChat> {
-    return $Call.ByID(594311236, pc, chat);
+export function OpenFar(pc: string, chat: string, bot: string): $CancellablePromise<$models.RemoteFarChat> {
+    return $Call.ByID(594311236, pc, chat, bot);
 }
 
 /**
@@ -152,6 +166,15 @@ export function Seen(device: string): $CancellablePromise<void> {
  */
 export function ServeWeb(on: boolean): $CancellablePromise<void> {
     return $Call.ByID(324731300, on);
+}
+
+/**
+ * ShowFars says that the other PCs' lists are on the screen, which keeps
+ * them saying what they have for a minute. The page calls it as it opens
+ * them and on a timer, never on a change.
+ */
+export function ShowFars(): $CancellablePromise<void> {
+    return $Call.ByID(2061672176);
 }
 
 /**

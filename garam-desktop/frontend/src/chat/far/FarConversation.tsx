@@ -27,7 +27,8 @@ import { message } from "../../lib/message";
 import { useWindowInUse } from "../useWindowInUse";
 import { FarCard } from "./FarCard";
 import { FarPlace, FarStatusFace } from "./FarFace";
-import { ga, type FarBot } from "./useFars";
+import { Named } from "./Named";
+import { atDate, ga, isolated, type FarBot } from "./useFars";
 
 // How often an open chat is asked for, which keeps its PC saying what
 // changes in it.
@@ -68,18 +69,18 @@ export function FarConversation({
     const take = (got: app.RemoteFarChat) => {
       if (!left) setChat(got);
     };
-    const ask = () => void calls.open(pc.ID, id).then(take, failed);
+    const ask = () => void calls.open(pc.ID, id, bot.ID).then(take, failed);
     ask();
     const timer = setInterval(ask, ASK_EVERY_MS);
     const off = calls.onChange(
-      () => void calls.held(pc.ID, id).then(take, failed),
+      () => void calls.held(pc.ID, id, bot.ID).then(take, failed),
     );
     return () => {
       left = true;
       clearInterval(timer);
       off();
     };
-  }, [calls, pc.ID, id, failed]);
+  }, [calls, pc.ID, id, bot.ID, failed]);
 
   const items = chat?.Items ?? [];
   const wrote = chat?.Wrote ?? [];
@@ -117,7 +118,7 @@ export function FarConversation({
   };
 
   const stamped = (at: number) => {
-    const date = new Date(at);
+    const date = atDate(at);
     const sentAt = date.toISOString();
     return {
       sentAt,
@@ -143,7 +144,7 @@ export function FarConversation({
         mine: item.Mine,
         name: bot.Name,
         body: item.Kept ? (
-          t("far.kept", { name: pc.Name })
+          <Named word="far.kept" name={pc.Name} />
         ) : item.Mine ? (
           <span className="whitespace-pre-wrap">{item.Text}</span>
         ) : (
@@ -166,7 +167,11 @@ export function FarConversation({
             )}
             {item.Files > 0 && (
               <p className="text-xs text-muted-foreground">
-                {t("far.files", { count: item.Files, name: pc.Name })}
+                <Named
+                  word="far.files"
+                  name={pc.Name}
+                  values={{ count: item.Files }}
+                />
               </p>
             )}
             {card && (
@@ -198,12 +203,15 @@ export function FarConversation({
             )}
             {card?.Open && failedPress && (
               <p role="status" className="text-xs text-muted-foreground">
-                {t(
-                  failedPress.State === "refused"
-                    ? "far.refused"
-                    : "far.undelivered",
-                  { name: pc.Name, ga: ga(pc.Name) },
-                )}
+                <Named
+                  word={
+                    failedPress.State === "refused"
+                      ? "far.refused"
+                      : "far.undelivered"
+                  }
+                  name={pc.Name}
+                  values={{ ga: ga(pc.Name) }}
+                />
               </p>
             )}
           </div>
@@ -227,12 +235,17 @@ export function FarConversation({
             {one.State === "waiting" ? (
               <>
                 <ClockIcon aria-hidden className="size-3.5 shrink-0" />
-                {pc.On
-                  ? t("far.sending")
-                  : t("far.willSend", {
-                      name: pc.Name,
-                      ga: ga(pc.Name),
-                    })}
+                {pc.On ? (
+                  t("far.sending")
+                ) : (
+                  <span>
+                    <Named
+                      word="far.willSend"
+                      name={pc.Name}
+                      values={{ ga: ga(pc.Name) }}
+                    />
+                  </span>
+                )}
                 <Button
                   type="button"
                   variant="ghost"
@@ -244,10 +257,15 @@ export function FarConversation({
                 </Button>
               </>
             ) : (
-              t(one.State === "refused" ? "far.refused" : "far.undelivered", {
-                name: pc.Name,
-                ga: ga(pc.Name),
-              })
+              <span>
+                <Named
+                  word={
+                    one.State === "refused" ? "far.refused" : "far.undelivered"
+                  }
+                  name={pc.Name}
+                  values={{ ga: ga(pc.Name) }}
+                />
+              </span>
             )}
           </p>
         ),
@@ -261,7 +279,7 @@ export function FarConversation({
           <FarStatusFace of={of} size={CHAT_FACE} />
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <h1 className="truncate text-sm leading-5 font-semibold">
-              {bot.Name}
+              <bdi>{bot.Name}</bdi>
             </h1>
             <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
               <FarPlace of={of} />
@@ -325,8 +343,12 @@ export function FarConversation({
           >
             <MessageBox
               autoFocus
-              aria-label={t("conversation.messageTo", { name: bot.Name })}
-              placeholder={t("conversation.messageTo", { name: bot.Name })}
+              aria-label={t("conversation.messageTo", {
+                name: isolated(bot.Name),
+              })}
+              placeholder={t("conversation.messageTo", {
+                name: isolated(bot.Name),
+              })}
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               send={{

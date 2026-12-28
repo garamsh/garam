@@ -171,6 +171,7 @@ export type {
     RemoteFarChat,
     RemoteFarFact,
     RemoteFarItem,
+    RemoteFarLost,
     RemoteFarPC,
     RemoteFarWrote,
     RemoteOther,

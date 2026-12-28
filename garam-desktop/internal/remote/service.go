@@ -67,8 +67,12 @@ type Service interface {
 	ShowFars(ctx context.Context) error
 	// OpenFar says that a chat of one is on the screen, for a minute, and
 	// answers what is held of it, as Held does without saying so.
-	OpenFar(ctx context.Context, host format.Hash, chat string) (FarChat, error)
-	Held(ctx context.Context, host format.Hash, chat string) (FarChat, error)
+	OpenFar(ctx context.Context, host format.Hash, chat, bot string) (FarChat, error)
+	Held(ctx context.Context, host format.Hash, chat, bot string) (FarChat, error)
+	// Lost is what was said to another PC, will not be done, and has no
+	// chat left to be shown in; ForgetLost deletes one.
+	Lost(ctx context.Context) ([]Wrote, error)
+	ForgetLost(ctx context.Context, word format.RandomID) error
 	// OlderFar asks for what is before a chat's items, and RestFar for the
 	// rest of a text that was cut.
 	OlderFar(ctx context.Context, host format.Hash, chat string) error
@@ -160,6 +164,8 @@ type service struct {
 	// what is held of them changes. change guards them.
 	fars    map[format.Hash]*far
 	changed func()
+	// shown is when the other PCs' lists were last on the screen.
+	shown time.Time
 
 	mu        sync.Mutex
 	hangUp    context.CancelFunc

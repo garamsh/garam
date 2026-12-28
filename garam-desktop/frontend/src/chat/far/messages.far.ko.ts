@@ -17,4 +17,7 @@ export const farKo: Record<keyof typeof farEn, string> = {
   "far.offTitle": "{name}{ga} 꺼져 있습니다",
   "far.offLine": "켜지면 그 PC의 봇과 채팅이 여기에 보입니다.",
   "far.use": "다른 PC의 봇 쓰기",
+  "far.lost": "전달하지 못한 글",
+  "far.lostCount": "{count}개",
+  "far.forget": "지우기",
 };

@@ -456,6 +456,18 @@ The app around them is [desktop-app.md](./desktop-app.md).
     and presses said from here are kept in `hub.db`, with their text,
     until a chat there shows them or a receipt says what became of them,
     so they reach a PC that is off and can be taken back.
+  - **Looking and asking are apart.** A screen asks a PC for its bots
+    when it opens and on a timer, and only reads on what changed, since
+    every `view.open` is answered. Which PCs are on is read from the
+    relay's list each time this PC connects, as its stream tells only
+    changes.
+  - **A word lasts seven days from when it was written.** One that was
+    not delivered by then, or whose PC left the list, keeps its text for
+    eight days more, where its chat was or in the chat list, until the
+    owner deletes it. One too long for an envelope is refused before it
+    is kept.
+  - **What another PC sends is bounded** in its parts, its items and its
+    texts, and what it said to erase is remembered for eight days.
   - **Served so far:** all a viewer may ask but what goes between PCs: a
     letter is answered as unavailable.
   - A test holds that the package reaches none of those that hold a

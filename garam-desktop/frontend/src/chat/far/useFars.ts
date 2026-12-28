@@ -10,6 +10,26 @@ import type * as app from "../../../bindings/github.com/garamsh/garam/garam-desk
 import type { RemoteCalls, RemoteFarCalls } from "../../core/remote";
 import { subjectParticle } from "../../lib/josa";
 
+// The id of the chat list's row for what was not delivered and has no
+// chat left.
+export const LOST = "far:lost";
+
+// A time another PC said, or the start of 1970 where no date is that far.
+export const atDate = (at: number) => {
+  const date = new Date(at);
+  return Number.isNaN(date.getTime()) ? new Date(0) : date;
+};
+
+const turns =
+  /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc\u200e\u200f\u202a-\u202e\u2066-\u2069]/;
+
+// A name for where only text goes, set apart so that it turns nothing
+// but itself.
+export const isolated = (name: string) =>
+  turns.test(name)
+    ? `\u2068${name.replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "")}\u2069`
+    : name;
+
 // How often the other PCs are asked for what they have, which also keeps
 // them saying what changes.
 const ASK_EVERY_MS = 30_000;
@@ -32,11 +52,13 @@ export interface Fars {
   // Undefined until the first answer of a build that may have them.
   pcs?: readonly app.RemoteFarPC[];
   bots: readonly FarBot[];
+  lost: readonly app.RemoteFarLost[];
   // Whether this build has remote use.
   built: boolean;
 }
 
 const NONE: readonly app.RemoteFarPC[] = [];
+const NOTHING: readonly app.RemoteFarLost[] = [];
 
 // The other PCs of the owner's and their bots; none in a build without
 // remote use.
@@ -47,13 +69,29 @@ export function useFars({ remote, remoteFar }: FarPart): Fars {
     if (!remote || !remoteFar) return;
     void remote.built().then(setBuilt, () => setBuilt(false));
   }, [remote, remoteFar]);
+  const [lost, setLost] = useState(NOTHING);
+  // Reads what is held, asking nothing of the other PCs.
   const read = useCallback(() => {
-    void remoteFar?.fars().then(setPCs, () => setPCs((held) => held ?? NONE));
+    if (!remoteFar) return;
+    void Promise.all([
+      remoteFar.fars().catch(() => undefined),
+      remoteFar.lost().catch(() => undefined),
+    ]).then(([pcs, lost]) => {
+      setPCs((held) => pcs ?? held ?? NONE);
+      if (lost) setLost(lost);
+    });
   }, [remoteFar]);
   useEffect(() => {
     if (!built || !remoteFar) return;
-    read();
-    const timer = setInterval(read, ASK_EVERY_MS);
+    // Showing asks the other PCs, whose answers are changes; a change
+    // only reads, or each answer would ask again.
+    const show = () =>
+      void remoteFar
+        .show()
+        .catch(() => {})
+        .finally(read);
+    show();
+    const timer = setInterval(show, ASK_EVERY_MS);
     const off = remoteFar.onChange(read);
     return () => {
       clearInterval(timer);
@@ -73,9 +111,10 @@ export function useFars({ remote, remoteFar }: FarPart): Fars {
       calls: built ? remoteFar : undefined,
       pcs: held,
       bots,
+      lost,
       built: !!built,
     }),
-    [built, remoteFar, held, bots],
+    [built, remoteFar, held, bots, lost],
   );
 }
 
@@ -88,5 +127,6 @@ export const ga = (name: string) =>
 export const FarsContext = createContext<Fars>({
   pcs: NONE,
   bots: [],
+  lost: [],
   built: false,
 });

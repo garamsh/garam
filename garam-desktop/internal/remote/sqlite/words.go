@@ -247,9 +247,9 @@ func queue(ctx context.Context, tx *sql.Tx, folder string, to format.Hash, word 
 	if err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, "INSERT INTO remote_outbox (folder, device, number, word, name, answers, data, names) "+
-		"SELECT folder, device, kept, ?, ?, ?, ?, ? FROM remote_peers WHERE folder = ? AND device = ?",
-		word.ID[:], word.Name, idBytes(word.Answers), string(word.Data), string(names), folder, to[:])
+	_, err = tx.ExecContext(ctx, "INSERT INTO remote_outbox (folder, device, number, word, name, answers, data, names, until) "+
+		"SELECT folder, device, kept, ?, ?, ?, ?, ?, ? FROM remote_peers WHERE folder = ? AND device = ?",
+		word.ID[:], word.Name, idBytes(word.Answers), string(word.Data), string(names), word.Until, folder, to[:])
 	return err
 }
 

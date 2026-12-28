@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -11,9 +12,13 @@ import type * as app from "../../../bindings/github.com/garamsh/garam/garam-desk
 import type { RemoteFarCalls } from "../../core/remote";
 import { FarConversation } from "./FarConversation";
 import { FarPlace } from "./FarFace";
-import { farID } from "./useFars";
+import { FarLost } from "./FarLost";
+import { farID, isolated, useFars } from "./useFars";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const bot = {
   ID: "haru",
@@ -47,8 +52,14 @@ const calls = (held: app.RemoteFarChat) =>
     takeBack: vi.fn(async () => {}),
     answer: vi.fn(async () => {}),
     read: vi.fn(async () => {}),
+    show: vi.fn(async () => {}),
     onChange: () => () => {},
   }) as unknown as RemoteFarCalls;
+
+// A sentence with a name in it is in more than one element.
+const said = (text: string) => (_: string, element: Element | null) =>
+  ["SPAN", "P"].includes(element?.tagName ?? "") &&
+  element?.textContent === text;
 
 const word = (State: string) =>
   ({
@@ -67,7 +78,9 @@ test("holds what is said to a PC that is off, and takes it back", async () => {
     <FarConversation calls={far} of={of(false)} draft="" setDraft={() => {}} />,
   );
 
-  expect(await screen.findByText("Sends when Study PC is on")).toBeDefined();
+  expect(
+    await screen.findByText(said("Sends when Study PC is on")),
+  ).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Undo" }));
   expect(far.takeBack).toHaveBeenCalledWith("pc1", "w1");
 });
@@ -137,7 +150,9 @@ test("answers a card only where this PC may", async () => {
       setDraft={() => {}}
     />,
   );
-  expect(await screen.findByText("Answer this on Study PC")).toBeDefined();
+  expect(
+    await screen.findByText(said("Answer this on Study PC")),
+  ).toBeDefined();
   expect(screen.queryByRole("button", { name: "Allow" })).toBeNull();
   cleanup();
 
@@ -153,4 +168,77 @@ test("answers a card only where this PC may", async () => {
 test("names the PC of a bot that is at no work", () => {
   render(<FarPlace of={of(true)} doing="" />);
   expect(screen.getByText("Study PC")).toBeDefined();
+});
+
+test("asks the other PCs as it opens and on the timer, never on a change", async () => {
+  vi.useFakeTimers();
+  let changed = () => {};
+  // What that PC answers to being asked is a change.
+  const show = vi.fn(async () => changed());
+  const fars = vi.fn(async () => []);
+  const remoteFar = {
+    show,
+    fars,
+    lost: vi.fn(async () => []),
+    onChange: (then: () => void) => {
+      changed = then;
+      return () => {};
+    },
+  } as unknown as RemoteFarCalls;
+  const remote = { built: async () => true } as never;
+  const Page = () => {
+    useFars({ remote, remoteFar });
+    return null;
+  };
+  render(<Page />);
+  const pass = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  await pass(1_000);
+  await pass(1_000);
+  act(() => changed());
+  await pass(1_000);
+  expect(show).toHaveBeenCalledTimes(1);
+  expect(fars.mock.calls.length).toBeGreaterThan(1);
+  await pass(30_000);
+  expect(show).toHaveBeenCalledTimes(2);
+});
+
+test("shows what was not delivered, to be copied or deleted", () => {
+  const forgetLost = vi.fn(async () => {});
+  render(
+    <FarLost
+      calls={{ forgetLost } as unknown as RemoteFarCalls}
+      words={[
+        {
+          ID: "w9",
+          PC: "pc1",
+          Name: "Study PC",
+          Text: "for a bot that goes",
+          At: 9e18,
+        },
+      ]}
+    />,
+  );
+
+  expect(screen.getByText("for a bot that goes")).toBeDefined();
+  expect(screen.getByText("Study PC").tagName).toBe("BDI");
+  expect(screen.getByRole("button", { name: "Copy" })).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+  expect(forgetLost).toHaveBeenCalledWith("w9");
+});
+
+test("draws a message of a time no date reaches", async () => {
+  const far = calls(chat({ Wrote: [{ ...word("received"), At: 9e18 }] }));
+  render(
+    <FarConversation calls={far} of={of(true)} draft="" setDraft={() => {}} />,
+  );
+
+  expect(await screen.findByText("shop names only")).toBeDefined();
+});
+
+test("sets apart a name that turns the direction of a text", () => {
+  expect(isolated("Haru")).toBe("Haru");
+  expect(isolated("\u202eHaru\u2069")).toBe("\u2068Haru\u2069");
 });

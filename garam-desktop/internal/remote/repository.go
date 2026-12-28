@@ -123,6 +123,17 @@ type WordStore interface {
 	// Undelivered sets apart the words that will not be done, without the
 	// bot they named.
 	Undelivered(ctx context.Context, folder string, to format.Hash, words []format.RandomID) error
+	// Unsendable drops a word that waits and can never be sent, and sets
+	// it apart.
+	Unsendable(ctx context.Context, folder string, to format.Hash, word format.RandomID) error
+	// Age sets apart what was written longer than waiting before now and
+	// still waits, which is then sent no more, and deletes what was kept
+	// long enough, of every folder.
+	Age(ctx context.Context, now int64, waiting time.Duration) error
+	// Lost is every text of this PC's that will not be done, to whatever
+	// PC, the first first; ForgetLost deletes one.
+	Lost(ctx context.Context, folder string) ([]Wrote, error)
+	ForgetLost(ctx context.Context, folder string, word format.RandomID) error
 
 	// Word is how far a word of a device is, by its ID.
 	Word(ctx context.Context, folder string, from format.Hash, word format.RandomID) (WordState, error)

@@ -19,7 +19,16 @@ import { LooksContext } from "../components/HubAvatar";
 import { useT } from "../i18n";
 import { parseBotLook } from "@garam/design/lib/bot-look";
 import { FarConversation } from "./far/FarConversation";
-import { ga, type FarBot, farID, FarsContext, isFar } from "./far/useFars";
+import { FarLost } from "./far/FarLost";
+import { Named } from "./far/Named";
+import {
+  ga,
+  type FarBot,
+  farID,
+  FarsContext,
+  isFar,
+  LOST,
+} from "./far/useFars";
 import { ChatList } from "./ChatList";
 import { ChatPanel, type PanelView } from "./ChatPanel";
 import { declaredAI, useAIWords } from "../bots/botAI";
@@ -315,12 +324,21 @@ export function Chat({
     states,
     far.bots,
   ]);
+  // What was not delivered shows where the chat it was said in stood.
+  const lostHere =
+    open && isFar(open.id) && !farOpen
+      ? far.lost.filter(
+          (one) => open.id === LOST || open.id.startsWith(farID(one.PC, "")),
+        )
+      : [];
   // A PC that left the list takes its chat with it.
   const farLeft =
     !!open &&
     isFar(open.id) &&
     !!far.pcs &&
-    !far.pcs.some((pc) => open.id.startsWith(farID(pc.ID, "")));
+    !lostHere.length &&
+    (open.id === LOST ||
+      !far.pcs.some((pc) => open.id.startsWith(farID(pc.ID, ""))));
   useEffect(() => {
     if (farLeft) setOpen(undefined);
   }, [farLeft, setOpen]);
@@ -382,6 +400,8 @@ export function Chat({
 
   const pane = () => {
     if (open && isFar(open.id)) {
+      if (lostHere.length && far.calls)
+        return <FarLost calls={far.calls} words={lostHere} />;
       return (
         farOpen &&
         far.calls && (
@@ -563,18 +583,26 @@ export function Chat({
     }
     // Where an organization did not answer, whether there is a bot is
     // not known.
-    if (bots?.length === 0 && failed.length === 0 && !far.bots.length) {
+    if (
+      bots?.length === 0 &&
+      failed.length === 0 &&
+      !far.bots.length &&
+      !far.lost.length
+    ) {
       const off = far.pcs?.find((pc) => !pc.On);
       return (
         <EmptyPane
           heading
           line={
-            off
-              ? t("far.offTitle", {
-                  name: off.Name,
-                  ga: ga(off.Name),
-                })
-              : t("chat.noneTitle")
+            off ? (
+              <Named
+                word="far.offTitle"
+                name={off.Name}
+                values={{ ga: ga(off.Name) }}
+              />
+            ) : (
+              t("chat.noneTitle")
+            )
           }
           about={off && t("far.offLine")}
           action={{ label: t("chat.newBot"), run: newBot }}
@@ -610,6 +638,16 @@ export function Chat({
         choose={choose}
         far={far.bots}
         chooseFar={(of) => choose(asParticipant(of))}
+        lost={far.lost.length}
+        chooseLost={() =>
+          choose({
+            id: LOST,
+            kind: Kind.KindBot,
+            name: t("far.lost"),
+            role: "",
+            look: "",
+          })
+        }
         reading={
           !failure &&
           (!bots || !chatsRead.data || (bots.length === 0 && pending))

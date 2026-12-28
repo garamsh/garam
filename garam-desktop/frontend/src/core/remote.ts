@@ -96,11 +96,20 @@ export type RemoteCalls = typeof remoteCore;
 // The bots of the owner's other PCs, and the chats with them. A field
 // that lists nothing answers an empty list, never null.
 export const remoteFarCore = {
+  // Says that the other PCs' lists are on the screen, which keeps them
+  // saying what they have for a minute. Not to be called on a change.
+  show: async () => {
+    await RemoteScreenService.ShowFars();
+  },
   fars: async () => (await RemoteScreenService.Fars()) ?? [],
-  open: async (pc: string, chat: string) =>
-    await RemoteScreenService.OpenFar(pc, chat),
-  held: async (pc: string, chat: string) =>
-    await RemoteScreenService.HeldFar(pc, chat),
+  lost: async () => (await RemoteScreenService.LostFar()) ?? [],
+  forgetLost: async (word: string) => {
+    await RemoteScreenService.ForgetLostFar(word);
+  },
+  open: async (pc: string, chat: string, bot: string) =>
+    await RemoteScreenService.OpenFar(pc, chat, bot),
+  held: async (pc: string, chat: string, bot: string) =>
+    await RemoteScreenService.HeldFar(pc, chat, bot),
   older: async (pc: string, chat: string) => {
     await RemoteScreenService.OlderFar(pc, chat);
   },

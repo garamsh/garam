@@ -3,6 +3,7 @@ import { CheckIcon } from "lucide-react";
 
 import type * as app from "../../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import { useT } from "../../i18n";
+import { Named } from "./Named";
 
 // What a bot of another PC asks, in that PC's words. Pressed says that a
 // press from here is on its way.
@@ -46,7 +47,7 @@ export function FarCard({
         </p>
       ) : !card.Here || !card.Buttons?.length ? (
         <p className="text-sm text-muted-foreground">
-          {t("far.answerThere", { name })}
+          <Named word="far.answerThere" name={name} />
         </p>
       ) : (
         <div className="flex flex-wrap gap-2">

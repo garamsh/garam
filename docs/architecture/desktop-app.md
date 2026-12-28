@@ -1221,6 +1221,16 @@ session by the PC's host name. That session is the device a bot's token
 is obtained from, lapses after 90 days unused, and is revoked to cut
 this PC alone. The CLI's session is not bound and stays in its file.
 
+**Where a secret is kept follows the system** (ADR-0477). What this
+document and the hub's call the Secret Service keyring is that on
+Linux, the Keychain on macOS (generic passwords of the service
+`garam-desktop`, which iCloud does not carry) and, on Windows, a file a
+reference under `%LOCALAPPDATA%\garam\desktop\secrets\`, named by the
+reference's hash and locked with DPAPI for the account, the Credential
+Manager holding no value past 2560 bytes. Neither macOS nor Windows has
+a keyring the app unlocks: where the Keychain is locked macOS asks the
+person itself, and a refusal is read as a locked keyring.
+
 The local hub changes this: it keeps its own records
 in the person's data directory and its connectors' tokens in the
 keyring, and calls the connectors' servers itself.

@@ -1,6 +1,8 @@
-// Package keyring keeps connectors' tokens in the Secret Service
-// keyring over D-Bus. Where no Secret Service answers it refuses; it
-// never falls back to a file (ADR-0219 decision 16).
+// Package keyring keeps connectors' tokens in the system's own store
+// (internal/secretservice). Where no Secret Service answers on Linux it
+// refuses; it never falls back to a file (ADR-0219 decision 16). What
+// Windows keeps is a file, its value locked with DPAPI for the account
+// (ADR-0477).
 package keyring
 
 import (
@@ -12,7 +14,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/secretservice"
 )
 
-// Keyring is the connectors.Keyring over the Secret Service.
+// Keyring is the connectors.Keyring over internal/secretservice.
 type Keyring struct{}
 
 var _ connectors.Keyring = Keyring{}

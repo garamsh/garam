@@ -429,6 +429,9 @@ Responsibility documents:
 - [mobile-app.md](./mobile-app.md) — the app for iPhone and Android in
   `garam-mobile/`: how it is built, checked and kept free of made-up
   data; built in part
+- [mobile-cryptography.md](./mobile-cryptography.md) — every use of
+  cryptography in the app for iPhone and Android: what for, which scheme
+  and key, whose implementation
 
 ADRs:
 

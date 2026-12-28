@@ -12,6 +12,7 @@ import {
   ShieldCheckIcon,
   SmartphoneIcon,
   UserIcon,
+  ZapIcon,
 } from "lucide-react";
 
 import type { Word } from "./words";
@@ -23,6 +24,7 @@ export const MINE = [
   "notifications",
   "look",
   "connectors",
+  "automations",
   // Only a build that has remote use offers it.
   "devices",
   "computer",
@@ -49,6 +51,7 @@ export const SECTION_WORDS: Record<SettingsKey, Word> = {
   notifications: "prefs.notifications",
   look: "prefs.look",
   connectors: "prefs.connectors",
+  automations: "prefs.automations",
   devices: "prefs.devices",
   computer: "prefs.computer",
   general: "prefs.general",
@@ -66,6 +69,7 @@ export const SECTION_ICONS: Record<SettingsKey, LucideIcon> = {
   notifications: BellIcon,
   look: ContrastIcon,
   connectors: PlugIcon,
+  automations: ZapIcon,
   devices: SmartphoneIcon,
   computer: MonitorIcon,
   general: HouseIcon,

@@ -451,13 +451,13 @@ The app around them is [desktop-app.md](./desktop-app.md).
   `sqlite/` only reads the `automations` table of before, which
   `ConvertLegacy` moves into files once at the start, allowing every
   tool as those did. `internal/app/` binds creating, reading, listing,
-  changing and removing them to the page, and names the folder. The
-  page's automations screen says where the files are and lists each
-  one's bot, schedule in words, instruction, last firing, next firing,
-  which the hub works out as it answers and keeps nowhere, and why its
-  last firing failed or its file holds no automation; it creates one
-  for a chosen bot with the outputs and tools its task may call,
-  changes it, turns it off and on, and removes it once the owner
+  changing and removing them to the page, and names the folder, which
+  no screen shows. Settings' Automations screen, and a bot's own page
+  for that bot, list every row ADR-0474's one list holds: what starts
+  it, what it does, its state and its next run, which the hub works out
+  as it answers and keeps nowhere. A row's page creates or changes an
+  automation or a bot's new messages, or shows a bot's wait; a row is
+  turned off and on, and removed or its wait dropped once the owner
   confirms. An instruction longer than a message to a bot takes is
   refused when it is set, since every firing of it would fail. While
   the app runs it looks for due ones every 5 seconds and sends each as
@@ -511,8 +511,7 @@ The app around them is [desktop-app.md](./desktop-app.md).
   automations, each bot's setting of new messages and the waits held,
   with the owner's dropping of a wait and the tools an automation may be
   allowed. A wait carries the bot's one-line note, and a chat shows what
-  an automation sent as one line that says so (ADR-0474). No screen
-  shows the list yet.
+  an automation sent as one line that says so (ADR-0474).
 - `internal/document/` holds the documents, with its SQLite code in
   `sqlite/`: a title, a description, content in `md`, `html` or `txt`,
   the folder it is in, the participant that created it and the one
@@ -1311,8 +1310,8 @@ goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-tur
   23): an automation's due time, a request from outside and a meeting's
   start, and a wake.
   - The app's page alone reads and turns it, through
-    `StopSwitchService`: Settings draws it under This computer, and a
-    bot's automations say that it is on and lead there.
+    `StopSwitchService`: Settings draws it on its Automations screen,
+    and a bot's Automations tab says that it is on and leads there.
   - `message.Service.Send` is the one way a task starts by itself. It
     reads the switch and keeps the message under one lock, and refuses
     with `ErrStopped`. No wake is made while it is on.

@@ -487,7 +487,7 @@ function Screens({ core }: { core: Core }) {
   const openAccounts = () =>
     enter(screenOf("settings"), { drill: true, section: "ai" });
   const openStopSwitch = () => {
-    enter(screenOf("settings"), { drill: true, section: "computer" });
+    enter(screenOf("settings"), { drill: true, section: "automations" });
     setSought("stop-switch");
   };
   const openConnectors = () =>
@@ -1189,6 +1189,8 @@ function Screens({ core }: { core: Core }) {
                       openPage={openCowork}
                       sought={sought}
                       reached={reached}
+                      openChat={chatWith}
+                      newBot={newBot}
                       overview={overview}
                       changed={readOrganizations}
                       account={{

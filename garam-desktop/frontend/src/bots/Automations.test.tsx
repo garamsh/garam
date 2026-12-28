@@ -9,336 +9,184 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
+import { type Automation, type AutomationRow, Kind } from "../core/hub";
+import { LanguageProvider } from "../i18n";
+import { StopSwitchOpener } from "../lib/stopSwitchOpener";
 import { Automations } from "./Automations";
 import {
-  type Automation,
-  type AutomationDraft,
-  Every,
-  type HubCore,
-  Kind,
-  type Participant,
-  type Schedule,
-} from "../core/hub";
-import { translate } from "../i18n";
-import { StopSwitchOpener } from "../lib/stopSwitchOpener";
-import { scheduleWords } from "./schedule";
-import { stubHub } from "../testing/stubHub";
-import { stubOrganization } from "../testing/stubOrganization";
-import { stubRegisteredBots } from "../testing/stubRegisteredBots";
+  choose,
+  daily,
+  hubWith,
+  line,
+  listed,
+  openNew,
+  org,
+  pick,
+  rowOf,
+  who,
+} from "../testing/automations";
 
 afterEach(() => {
   cleanup();
   forgetHeld();
+  localStorage.clear();
 });
 
-const who = (id: string, kind: Participant["kind"], name: string) => ({
-  id,
-  kind,
-  name,
-  role: "",
-  look: "",
-});
+const job = () => screen.getByRole("textbox", { name: "Job" });
+const create = () => screen.getByRole("button", { name: "Create" });
+const save = () => screen.getByRole("button", { name: "Save" });
 
-const org = { scope: "org", senders: null, contains: null };
-
-const daily: Automation = {
-  id: "a1",
-  spec: {
-    bot: "ada",
-    schedule: { every: Every.EveryDay, interval: 0, at: "09:00", days: null },
-    on: true,
-    when: org,
-    allow: { tools: ["list_inbox"], outputs: ["mail"] },
-  },
-  instruction: "Summarise yesterday's mail",
-  status: {
-    lastFiredAt: "2026-12-11T09:00:00",
-    nextAt: "2026-12-12T09:00:00",
-    error: "",
-    held: false,
-    unchecked: false,
-    restart: false,
-    checkKey: false,
-    address: "",
-    waiting: "",
-  },
-};
-
-// A hub that keeps automations as the core does: a change or a turn
-// answers when it fires next, which is none while off.
-function hubWith(first: Automation[], over: Partial<HubCore> = {}) {
-  let all = first;
-  let made = 0;
-  const kept = (id: string, draft: AutomationDraft): Automation => ({
-    ...draft,
-    id,
-    status: {
-      lastFiredAt: all.find((one) => one.id === id)?.status.lastFiredAt ?? null,
-      nextAt: draft.spec.on ? "2026-12-14T08:30:00" : null,
-      error: "",
-      held: false,
-      unchecked: false,
-      restart: false,
-      checkKey: false,
-      // As the core's list fills it for one a request starts.
-      address: draft.spec.webhook ? `https://garam.sh/h/${id}` : "",
-      waiting: "",
-    },
-  });
-  const core: HubCore = {
-    ...stubHub,
-    ...stubOrganization,
-    ...stubRegisteredBots,
-    participants: async () => [
-      who("owner", Kind.KindPerson, "Sam"),
-      who("ada", Kind.KindBot, "Ada"),
-      who("bo", Kind.KindBot, "Bo"),
-    ],
-    automations: async () => all,
-    automationFolder: async () => "/home/sam/.local/share/garam/automations",
-    createAutomation: vi.fn(async (draft: AutomationDraft) => {
-      const one = kept(`new${++made}`, draft);
-      all = [...all, one];
-      return one;
-    }),
-    changeAutomation: vi.fn(async (id: string, draft: AutomationDraft) => {
-      const one = kept(id, draft);
-      all = all.map((old) => (old.id === id ? one : old));
-      return one;
-    }),
-    removeAutomation: vi.fn(async (id: string) => {
-      all = all.filter((one) => one.id !== id);
-    }),
-    ...over,
-  };
-  return core;
-}
-
-test("with no bot, says once that a bot comes first and offers no automation to make", async () => {
-  // Control: with a bot, the empty list says so and offers making one.
-  render(<Automations core={hubWith([])} />);
+test("with no bot, offers making one and no automation", async () => {
+  // Control: with a bot, the empty list offers making an automation.
+  render(<Automations core={hubWith()} newBot={() => {}} />);
   await screen.findByText("No automations yet.");
   expect(screen.getByRole("button", { name: "New automation" })).toBeDefined();
   cleanup();
 
+  const newBot = vi.fn();
   render(
     <Automations
       core={hubWith([], {
         participants: async () => [who("owner", Kind.KindPerson, "Sam")],
       })}
+      newBot={newBot}
     />,
   );
 
-  await screen.findByText("An automation runs a bot. Make a bot first.");
-  expect(screen.queryByText("No automations yet.")).toBeNull();
+  fireEvent.click(await screen.findByRole("button", { name: "New bot" }));
+  expect(newBot).toHaveBeenCalledOnce();
   expect(screen.queryByRole("button", { name: "New automation" })).toBeNull();
 });
 
-test("creates a weekly automation for the chosen bot and lists it", async () => {
-  const core = hubWith([]);
+test("starts a new one at 09:00 and allows nothing that is not ticked", async () => {
+  const core = hubWith();
   render(<Automations core={core} />);
-  await screen.findByText("No automations yet.");
-  const create = screen.getByRole("button", { name: "New automation" });
-  await waitFor(() => expect(create).toHaveProperty("disabled", false));
-  fireEvent.click(create);
+  await openNew();
 
-  fireEvent.change(screen.getByLabelText("Bot"), { target: { value: "bo" } });
-  fireEvent.change(screen.getByLabelText("Repeats"), {
-    target: { value: "weekly" },
+  expect((screen.getByLabelText("At") as HTMLInputElement).value).toBe("09:00");
+  expect(create()).toHaveProperty("disabled", true);
+  fireEvent.change(job(), { target: { value: "Plan the day" } });
+  fireEvent.click(create());
+
+  await waitFor(() =>
+    expect(core.createAutomation).toHaveBeenCalledWith({
+      spec: {
+        bot: "ada",
+        schedule: {
+          every: "daily",
+          interval: 0,
+          at: "09:00",
+          days: null,
+        },
+        on: true,
+        when: org,
+        allow: { tools: [], outputs: [], all: false },
+      },
+      instruction: "Plan the day",
+    }),
+  );
+});
+
+test("makes a weekly one for the chosen bot with what was ticked and added", async () => {
+  const core = hubWith([], {
+    automationTools: async () => [{ name: "list_inbox", description: "" }],
   });
+  render(<Automations core={core} />);
+  await openNew();
+
+  choose("Bot", "Bo");
+  choose("Repeats", "On days of the week");
   fireEvent.change(screen.getByLabelText("At"), {
     target: { value: "08:30" },
   });
-  fireEvent.click(screen.getByLabelText("Friday"));
-  fireEvent.click(screen.getByLabelText("Monday"));
-  const save = screen.getByRole("button", { name: "Create automation" });
-  expect(save).toHaveProperty("disabled", true);
-  fireEvent.change(screen.getByLabelText("Instruction"), {
-    target: { value: "Plan the week" },
+  fireEvent.change(job(), { target: { value: "Plan the week" } });
+  // A week with no day starts nothing.
+  expect(create()).toHaveProperty("disabled", true);
+  fireEvent.click(screen.getByRole("button", { name: "Friday" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: /^Messages/ }));
+  fireEvent.keyDown(screen.getByRole("button", { name: "Add" }), {
+    key: "Enter",
   });
-  fireEvent.click(screen.getByLabelText("Mail"));
-  fireEvent.change(screen.getByLabelText("Other tools"), {
-    target: { value: "list_inbox, read_mail ," },
-  });
-  fireEvent.click(save);
+  fireEvent.click(await screen.findByRole("menuitem", { name: "list_inbox" }));
+  fireEvent.click(create());
 
-  expect(core.createAutomation).toHaveBeenCalledWith({
-    spec: {
-      bot: "bo",
-      schedule: {
-        every: Every.EveryWeek,
-        interval: 0,
-        at: "08:30",
-        days: [5, 1],
+  await waitFor(() =>
+    expect(core.createAutomation).toHaveBeenCalledWith({
+      spec: {
+        bot: "bo",
+        schedule: { every: "weekly", interval: 0, at: "08:30", days: [5] },
+        on: true,
+        when: org,
+        allow: { tools: ["list_inbox"], outputs: ["mail"], all: false },
       },
-      on: true,
-      when: org,
-      allow: {
-        tools: ["list_inbox", "read_mail"],
-        outputs: ["mail"],
-        all: false,
-      },
-    },
-    instruction: "Plan the week",
-  });
-  const row = within(
-    await screen.findByRole("list", { name: "Automations" }),
-  ).getByRole("listitem", { name: "Bo" });
-  expect(
-    within(row).getByText("Every Monday and Friday at 08:30"),
-  ).toBeTruthy();
-  expect(within(row).getByText("Plan the week")).toBeTruthy();
-  expect(within(row).getByText("Never")).toBeTruthy();
-  expect(within(row).getByText(/Mon, Dec 14,? 08:30/)).toBeTruthy();
+      instruction: "Plan the week",
+    }),
+  );
 });
 
-test("says in one line why a held automation does not run", async () => {
-  const why = "Not run by itself: this bot does not run on an API key.";
-  render(<Automations core={hubWith([daily])} />);
-  await screen.findByRole("list", { name: "Automations" });
-  expect(screen.queryByText(why)).toBeNull();
-  cleanup();
-
-  const held = { ...daily, status: { ...daily.status, held: true } };
-  render(<Automations core={hubWith([held])} />);
-
-  expect(await screen.findByText(why)).toBeTruthy();
-  expect(screen.queryByText("Next")).toBeNull();
-  cleanup();
-
-  const unread = { ...held, status: { ...held.status, unchecked: true } };
-  render(<Automations core={hubWith([unread])} />);
-
-  expect(
-    await screen.findByText(
-      "Not run by itself: could not check how this bot signs in.",
-    ),
-  ).toBeTruthy();
-  expect(screen.queryByText(why)).toBeNull();
-  cleanup();
-
-  const given = { ...held, status: { ...held.status, restart: true } };
-  render(<Automations core={hubWith([given])} />);
-
-  expect(await screen.findByText(/Restart the bot to run this\./)).toBeTruthy();
-  expect(screen.queryByText(why)).toBeNull();
-  cleanup();
-
-  const broken = { ...held, status: { ...held.status, checkKey: true } };
-  render(<Automations core={hubWith([broken])} />);
-
-  expect(await screen.findByText(/Check the key’s value/)).toBeTruthy();
-  expect(screen.queryByText(why)).toBeNull();
-});
-
-test("keeps the form and says why when the hub refuses the text", async () => {
+test("keeps the form and says why when saving is refused", async () => {
   const core = hubWith([], {
     createAutomation: async () => {
-      throw new Error("the text is longer than a message to a bot takes");
+      throw new Error("too long");
     },
   });
   render(<Automations core={core} />);
-  const create = await screen.findByRole("button", { name: "New automation" });
-  await waitFor(() => expect(create).toHaveProperty("disabled", false));
-  fireEvent.click(create);
-  fireEvent.change(screen.getByLabelText("Repeats"), {
-    target: { value: "minutes" },
-  });
-  fireEvent.change(screen.getByLabelText("Minutes between"), {
-    target: { value: "15" },
-  });
-  fireEvent.change(screen.getByLabelText("Instruction"), {
-    target: { value: "A very long text" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Create automation" }));
+  await openNew();
+  fireEvent.change(job(), { target: { value: "A very long text" } });
+  fireEvent.click(create());
 
   expect((await screen.findByRole("alert")).textContent).toBe(
-    "Couldn’t save the automation: the text is longer than a message to a bot takes",
+    "Couldn’t save it: too long",
   );
-  expect(
-    (screen.getByLabelText("Instruction") as HTMLTextAreaElement).value,
-  ).toBe("A very long text");
+  expect((job() as HTMLTextAreaElement).value).toBe("A very long text");
 });
 
-test("shows an automation's last firing and its next one", async () => {
-  render(<Automations core={hubWith([daily])} />);
-  const row = await screen.findByRole("listitem", { name: "Ada" });
-  expect(within(row).getByText("Every day at 09:00")).toBeTruthy();
-  expect(within(row).getByText(/Fri, Dec 11,? 09:00/)).toBeTruthy();
-  expect(within(row).getByText(/Sat, Dec 12,? 09:00/)).toBeTruthy();
+test.each([
+  [{ held: true }, "Not run by itself: this bot does not run on an API key."],
+  [
+    { held: true, unchecked: true },
+    "Not run: how the bot signs in could not be read.",
+  ],
+  [{ held: true, restart: true }, "It runs once the bot is started again."],
+  [{ held: true, checkKey: true }, "Check the bot’s model key."],
+  [{ error: "model" }, "Not run: the bot’s key cannot use this model."],
+  [{ error: "boom" }, "The last run failed: boom"],
+])("says on its page why %o does not run", async (over, words) => {
+  const one = { ...daily, status: { ...daily.status, ...over } };
+  render(<Automations core={hubWith([one])} />);
+  expect(screen.queryByText(words)).toBeNull();
+  await pick(await listed(daily.instruction), "Edit");
+
+  expect(screen.getByText(words)).toBeTruthy();
 });
 
-test("says why an automation's last firing failed", async () => {
-  const failed: Automation = {
-    ...daily,
-    status: { ...daily.status, error: "the daemon is not running" },
-  };
-  render(<Automations core={hubWith([failed])} />);
-  const row = await screen.findByRole("listitem", { name: "Ada" });
-  expect(within(row).getByRole("alert").textContent).toBe(
-    "The last firing failed: the daemon is not running",
-  );
-});
-
-test("says in the line that a bot's model keeps it from running", async () => {
-  const unfit: Automation = {
-    ...daily,
-    status: { ...daily.status, error: "model" },
-  };
-  render(<Automations core={hubWith([unfit])} />);
-  const row = await screen.findByRole("listitem", { name: "Ada" });
-  expect(within(row).getByRole("alert").textContent).toBe(
-    "Not run: the key doesn’t allow this bot’s model. Choose one in its chat.",
-  );
-});
-
-test("an automation from before keeps allowing every tool until that is unticked", async () => {
+test("one from before keeps allowing every tool until that is unticked", async () => {
   const before: Automation = {
     ...daily,
     spec: { ...daily.spec, allow: { tools: null, outputs: null, all: true } },
   };
   const core = hubWith([before]);
   render(<Automations core={core} />);
-  const row = await screen.findByRole("listitem", { name: "Ada" });
-  fireEvent.click(within(row).getByRole("button", { name: "Change" }));
-  const every = screen.getByLabelText(
-    "Allow every tool, as this automation did before it was a file",
-  );
-  expect(screen.queryByLabelText("Mail")).toBeNull();
+  await pick(await listed(daily.instruction), "Edit");
+
+  const every = screen.getByRole("checkbox", { name: /^Every tool/ });
+  expect(screen.queryByRole("checkbox", { name: /^Messages/ })).toBeNull();
   fireEvent.click(every);
-  fireEvent.click(screen.getByLabelText("Chat"));
-  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: /^Chat/ }));
+  fireEvent.click(save());
 
-  expect(core.changeAutomation).toHaveBeenCalledWith("a1", {
-    spec: {
-      ...before.spec,
-      allow: { tools: [], outputs: ["chat"], all: false },
-    },
-    instruction: before.instruction,
-  });
+  await waitFor(() =>
+    expect(core.changeAutomation).toHaveBeenCalledWith("a1", {
+      spec: {
+        ...before.spec,
+        allow: { tools: [], outputs: ["chat"], all: false },
+      },
+      instruction: before.instruction,
+    }),
+  );
 });
 
-test("changes an automation's text and keeps the rest", async () => {
-  const core = hubWith([daily]);
-  render(<Automations core={core} />);
-  const row = await screen.findByRole("listitem", { name: "Ada" });
-  fireEvent.click(within(row).getByRole("button", { name: "Change" }));
-  fireEvent.change(screen.getByLabelText("Instruction"), {
-    target: { value: "Summarise today's mail" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Save" }));
-
-  expect(core.changeAutomation).toHaveBeenCalledWith("a1", {
-    spec: {
-      ...daily.spec,
-      allow: { tools: ["list_inbox"], outputs: ["mail"], all: false },
-    },
-    instruction: "Summarise today's mail",
-  });
-  expect(await screen.findByText("Summarise today's mail")).toBeTruthy();
-});
-
-test("saves only what the person changed over what was changed while the form was left", async () => {
+test("saves only what the person changed over what changed while the form was left", async () => {
   const core = hubWith([daily]);
   const screenOf = (
     <HeldFor account="sam">
@@ -346,7 +194,7 @@ test("saves only what the person changed over what was changed while the form wa
     </HeldFor>
   );
   const first = render(screenOf);
-  fireEvent.click(await screen.findByRole("button", { name: "Change" }));
+  await pick(await listed(daily.instruction), "Edit");
   fireEvent.change(screen.getByLabelText("At"), {
     target: { value: "10:30" },
   });
@@ -359,163 +207,167 @@ test("saves only what the person changed over what was changed while the form wa
   await core.changeAutomation("a1", { spec, instruction: "Said elsewhere" });
 
   render(screenOf);
-  const text = await screen.findByLabelText<HTMLTextAreaElement>("Instruction");
-  expect(text.value).toBe("Said elsewhere");
-  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(await screen.findByDisplayValue("Said elsewhere")).toBeTruthy();
+  fireEvent.click(save());
 
-  expect(core.changeAutomation).toHaveBeenLastCalledWith("a1", {
-    spec: {
-      ...spec,
-      schedule: { ...daily.spec.schedule, at: "10:30" },
-      allow: { ...spec.allow, all: false },
-    },
-    instruction: "Said elsewhere",
-  });
+  await waitFor(() =>
+    expect(core.changeAutomation).toHaveBeenLastCalledWith("a1", {
+      spec: {
+        ...spec,
+        schedule: { ...daily.spec.schedule, at: "10:30" },
+        allow: { ...spec.allow, all: false },
+      },
+      instruction: "Said elsewhere",
+    }),
+  );
 });
 
-test("turns an automation off and on again", async () => {
+test("turns one off and on again from its row", async () => {
   const core = hubWith([daily]);
   render(<Automations core={core} />);
-  fireEvent.click(await screen.findByRole("button", { name: "Turn off" }));
+  await pick(await listed(daily.instruction), "Turn off");
 
-  expect(core.changeAutomation).toHaveBeenCalledWith("a1", {
-    spec: { ...daily.spec, on: false },
-    instruction: daily.instruction,
-  });
-  const row = screen.getByRole("listitem", { name: "Ada" });
-  expect(await within(row).findByText("Off")).toBeTruthy();
-  expect(within(row).getByText("None while off")).toBeTruthy();
-
-  fireEvent.click(within(row).getByRole("button", { name: "Turn on" }));
+  await waitFor(() =>
+    expect(core.changeAutomation).toHaveBeenCalledWith("a1", {
+      spec: { ...daily.spec, on: false },
+      instruction: daily.instruction,
+    }),
+  );
+  const row = await listed(daily.instruction);
+  await waitFor(() => expect(within(row).getByText("Off")).toBeTruthy());
+  await pick(row, "Turn on");
   await waitFor(() => expect(within(row).queryByText("Off")).toBeNull());
 });
 
-test("removes an automation only once the owner confirms", async () => {
-  const kept: Automation = {
-    ...daily,
-    id: "a2",
-    spec: { ...daily.spec, bot: "bo" },
-    instruction: "Tidy",
-  };
-  const core = hubWith([daily, kept]);
+test("removes one only once the owner confirms", async () => {
+  const core = hubWith([daily]);
   render(<Automations core={core} />);
-  const row = await screen.findByRole("listitem", { name: "Ada" });
-
-  fireEvent.click(within(row).getByRole("button", { name: "Remove" }));
+  await pick(await listed(daily.instruction), "Delete");
   fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   expect(core.removeAutomation).not.toHaveBeenCalled();
 
-  fireEvent.click(within(row).getByRole("button", { name: "Remove" }));
+  await pick(await listed(daily.instruction), "Delete");
   const dialog = await screen.findByRole("alertdialog");
-  fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
+  fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
 
-  expect(core.removeAutomation).toHaveBeenCalledWith("a1");
-  await waitFor(() =>
-    expect(screen.queryByRole("listitem", { name: "Ada" })).toBeNull(),
-  );
-  expect(screen.getByRole("listitem", { name: "Bo" })).toBeTruthy();
+  await waitFor(() => expect(core.removeAutomation).toHaveBeenCalledWith("a1"));
+  expect(await screen.findByText("No automations yet.")).toBeTruthy();
 });
 
-test("says a schedule in words", () => {
-  const of = (schedule: Partial<Schedule>) =>
-    scheduleWords((word, values) => translate("en", word, values), {
-      every: Every.EveryDay,
-      interval: 0,
-      at: "",
-      days: null,
-      ...schedule,
-    });
-  expect(of({ every: Every.EveryMinutes, interval: 1 })).toBe("Every minute");
-  expect(of({ every: Every.EveryMinutes, interval: 15 })).toBe(
-    "Every 15 minutes",
+test("cancels a bot's wait only once the owner confirms", async () => {
+  const wait: AutomationRow = {
+    kind: "wait",
+    bot: "ada",
+    state: "waiting",
+    wait: { id: "w1", at: "2027-01-02T09:00:00", note: "Check the build" },
+  };
+  const cancelBotWait = vi.fn(async () => {});
+  render(<Automations core={hubWith([], { cancelBotWait }, [wait])} />);
+  await pick(await listed("Check the build"), "Cancel the wait");
+  const dialog = await screen.findByRole("alertdialog");
+  expect(cancelBotWait).not.toHaveBeenCalled();
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Cancel the wait" }),
   );
-  expect(of({ every: Every.EveryHours, interval: 1 })).toBe("Every hour");
-  expect(of({ every: Every.EveryHours, interval: 6 })).toBe("Every 6 hours");
-  expect(of({ at: "07:45" })).toBe("Every day at 07:45");
-  expect(of({ every: Every.EveryWeek, at: "09:00", days: [0] })).toBe(
-    "Every Sunday at 09:00",
-  );
-  expect(of({ every: Every.EveryWeek, at: "09:00", days: [0, 3, 5] })).toBe(
-    "Every Wednesday, Friday and Sunday at 09:00",
-  );
+
+  await waitFor(() => expect(cancelBotWait).toHaveBeenCalledWith("ada", "w1"));
 });
 
-const outside: Automation = {
-  ...daily,
-  id: "a3",
-  spec: {
-    ...daily.spec,
-    schedule: null,
-    webhook: true,
-    allow: { tools: [], outputs: [] },
-  },
-  instruction: "Read the request",
-  status: {
-    ...daily.status,
-    nextAt: null,
-    address: "https://garam.sh/h/A3",
-  },
+const messageRow: AutomationRow = {
+  kind: "message",
+  bot: "ada",
+  state: "off",
 };
 
-async function openNew() {
-  const create = await screen.findByRole("button", { name: "New automation" });
-  await waitFor(() => expect(create).toHaveProperty("disabled", false));
-  fireEvent.click(create);
-  fireEvent.change(screen.getByLabelText("Repeats"), {
-    target: { value: "webhook" },
-  });
-  fireEvent.change(screen.getByLabelText("Instruction"), {
-    target: { value: "Read the request" },
-  });
-}
+test("turns on a bot's new messages from their page", async () => {
+  const setBotWaking = vi.fn(async () => {});
+  render(<Automations core={hubWith([], { setBotWaking }, [messageRow])} />);
+  await pick(await listed("The bot reads it and decides"), "Edit");
+  expect(line("Allowed").getByText("The bot’s own permissions")).toBeTruthy();
+  fireEvent.click(screen.getByRole("switch", { name: "Turn on" }));
+  await waitFor(() => expect(save()).toHaveProperty("disabled", false));
+  fireEvent.click(save());
+
+  await waitFor(() => expect(setBotWaking).toHaveBeenCalledWith("ada", true));
+});
+
+test.each([
+  ["registered", /organization/],
+  ["notIsolated", /No message wakes it/],
+])("does not turn on new messages of a %s bot", async (barrier, why) => {
+  const setBotWaking = vi.fn(async () => {});
+  render(
+    <Automations
+      core={hubWith([], {
+        botWaking: async () => ({ barrier, on: false }),
+        setBotWaking,
+      })}
+    />,
+  );
+  await openNew();
+  fireEvent.click(screen.getByRole("radio", { name: "New message" }));
+
+  expect((await screen.findByRole("alert")).textContent).toMatch(why);
+  expect(save()).toHaveProperty("disabled", true);
+  fireEvent.click(save());
+  expect(setBotWaking).not.toHaveBeenCalled();
+});
 
 test.each([
   ["signedOut", "Sign in to garam to use this"],
-  ["organization", "A bot in an organization cannot be used"],
-  ["subscription", "A bot on a subscription cannot be used"],
-  ["noModelKey", "This bot has no API key to use"],
-])("says why no request can start one: %s", async (word, words) => {
+  ["organization", "Organization bots take no outside requests"],
+  ["subscription", "Outside requests need more than a subscription"],
+])("offers no outside request to a bot: %s", async (word, words) => {
   render(
     <Automations
       core={hubWith([], { automationUnusable: async () => word })}
     />,
   );
   await openNew();
+  fireEvent.click(screen.getByRole("radio", { name: "Outside request" }));
+  await screen.findByRole("status");
+  fireEvent.change(job(), { target: { value: "Read it" } });
 
-  expect(await screen.findByText(words)).toBeTruthy();
-  expect(
-    screen.getByRole("button", { name: "Create automation" }),
-  ).toHaveProperty("disabled", true);
+  expect(create()).toHaveProperty("disabled", true);
+  fireEvent.keyDown(screen.getByRole("button", { name: "Bot" }), {
+    key: "Enter",
+  });
+  const option = screen.getByRole("menuitemradio", { name: /Bo/ });
+  expect(option.textContent).toContain(words);
+  expect(option.getAttribute("aria-disabled")).toBe("true");
 });
 
-test("saves one a request starts with no schedule, and shows its secret once", async () => {
+test("gives an outside request no tool, and shows its secret once", async () => {
   const hookAutomation = vi.fn(async () => ({
     address: "https://garam.sh/h/new1",
-    secret: "s3cret-once",
+    secret: "s3cret",
   }));
-  const replaceAutomationSecret = vi.fn(async () => "s3cret-next");
-  const core = hubWith([], { hookAutomation, replaceAutomationSecret });
-  const screens = () => (
+  const replaceAutomationSecret = vi.fn(async () => "s3cret-2");
+  const core = hubWith([], {
+    hookAutomation,
+    replaceAutomationSecret,
+    automationTools: async () => [{ name: "list_inbox", description: "" }],
+  });
+  const screenOf = (
     <HeldFor account="me">
       <Automations core={core} />
     </HeldFor>
   );
-  const shown = render(screens());
+  const shown = render(screenOf);
   await openNew();
+  // A tool added before the kind was changed goes with it.
+  fireEvent.keyDown(screen.getByRole("button", { name: "Add" }), {
+    key: "Enter",
+  });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "list_inbox" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Outside request" }));
+  expect(screen.queryByRole("button", { name: "Add" })).toBeNull();
+  fireEvent.change(job(), { target: { value: "Read the request" } });
+  await waitFor(() => expect(create()).toHaveProperty("disabled", false));
+  fireEvent.click(create());
 
-  expect(screen.queryByLabelText("At")).toBeNull();
-  expect(screen.queryByLabelText("Other tools")).toBeNull();
-  expect(
-    screen.getByText(
-      "The bot reads a request as material alone, with no files, commands or internet.",
-    ),
-  ).toBeTruthy();
-  const save = screen.getByRole("button", { name: "Create automation" });
-  await waitFor(() => expect(save).toHaveProperty("disabled", false));
-  fireEvent.click(save);
-
-  expect(await screen.findByText("s3cret-once")).toBeTruthy();
+  expect(await screen.findByText("s3cret")).toBeTruthy();
   expect(core.createAutomation).toHaveBeenCalledWith({
     spec: {
       bot: "ada",
@@ -527,73 +379,92 @@ test("saves one a request starts with no schedule, and shows its secret once", a
     },
     instruction: "Read the request",
   });
-  expect(hookAutomation).toHaveBeenCalledWith("new1");
   expect(screen.getByText("https://garam.sh/h/new1")).toBeTruthy();
-  expect(screen.getByText("Shown only now")).toBeTruthy();
 
-  // Left and come back to.
   shown.unmount();
-  render(screens());
+  render(screenOf);
   expect(
     await screen.findByRole("button", { name: "Replace secret" }),
   ).toBeTruthy();
-  expect(screen.queryByText("s3cret-once")).toBeNull();
-  expect(screen.queryByText("Shown only now")).toBeNull();
+  expect(screen.queryByText("s3cret")).toBeNull();
 
   fireEvent.click(screen.getByRole("button", { name: "Replace secret" }));
   const dialog = await screen.findByRole("alertdialog");
-  expect(
-    within(dialog).getByText("The current secret stops working at once."),
-  ).toBeTruthy();
   expect(replaceAutomationSecret).not.toHaveBeenCalled();
   fireEvent.click(
     within(dialog).getByRole("button", { name: "Replace secret" }),
   );
-  expect(await screen.findByText("s3cret-next")).toBeTruthy();
+  expect(await screen.findByText("s3cret-2")).toBeTruthy();
 });
 
 test("offers to make the address of one that has none", async () => {
+  const bare: Automation = {
+    ...daily,
+    spec: {
+      ...daily.spec,
+      schedule: null,
+      webhook: true,
+      allow: { tools: [], outputs: [] },
+    },
+  };
   const hookAutomation = vi.fn(async () => ({
-    address: "https://garam.sh/h/A3",
+    address: "https://garam.sh/h/a1",
     secret: "s3cret",
   }));
-  const bare = { ...outside, status: { ...outside.status, address: "" } };
   render(<Automations core={hubWith([bare], { hookAutomation })} />);
-  fireEvent.click(await screen.findByRole("button", { name: "Change" }));
+  await pick(await listed(daily.instruction), "Edit");
 
   expect(screen.queryByRole("button", { name: "Replace secret" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Make the address" }));
-  expect(await screen.findByText("https://garam.sh/h/A3")).toBeTruthy();
+  expect(await screen.findByText("https://garam.sh/h/a1")).toBeTruthy();
 });
 
-test("lists one a request starts with no next firing", async () => {
-  render(<Automations core={hubWith([outside])} />);
-  const row = await screen.findByRole("listitem", { name: "Ada" });
-
-  expect(within(row).getByText("When a request comes in")).toBeTruthy();
-  expect(within(row).queryByText("Next")).toBeNull();
-});
-
-test("says on a bot that the stop switch holds it", async () => {
+test("shows one bot's rows alone and says the stop switch holds them", async () => {
+  const other: Automation = {
+    ...daily,
+    id: "a2",
+    spec: { ...daily.spec, bot: "bo" },
+    instruction: "Tidy",
+  };
   const open = vi.fn();
+  const counted = vi.fn();
   render(
     <StopSwitchOpener.Provider value={open}>
       <Automations
-        core={{
-          ...stubHub,
-          participants: async () => [who("ada", Kind.KindBot, "Ada")],
-          automations: async () => [daily],
-          stopSwitch: async () => ({ on: true }),
-        }}
+        core={hubWith([], { stopSwitch: async () => ({ on: true }) }, [
+          rowOf(daily, { state: "stopped" }),
+          rowOf(other),
+        ])}
         bot="ada"
+        counted={counted}
       />
     </StopSwitchOpener.Provider>,
   );
 
-  expect(await screen.findByText("None while stopped")).toBeTruthy();
-  expect(screen.getByText(/You have stopped what starts/)).toBeTruthy();
-  // Each automation is still turned off and on by itself.
-  expect(screen.getByRole("button", { name: "Turn off" })).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Turn off in Settings" }));
+  const row = await listed(daily.instruction);
+  expect(within(row).getByText("Stopped")).toBeTruthy();
+  expect(screen.queryByText("Tidy")).toBeNull();
+  expect(screen.queryByRole("switch")).toBeNull();
+  expect(counted).toHaveBeenLastCalledWith(1);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "See it in Settings" }),
+  );
   expect(open).toHaveBeenCalledOnce();
+});
+
+test("is in Korean, and calls a request from outside 외부 요청", async () => {
+  localStorage.setItem("garam-desktop:language", "ko");
+  render(
+    <LanguageProvider
+      core={{ language: async () => "ko", setLanguage: async () => "ko" }}
+    >
+      <Automations core={hubWith()} />
+    </LanguageProvider>,
+  );
+  const button = await screen.findByRole("button", { name: "새 자동화" });
+  await waitFor(() => expect(button).toHaveProperty("disabled", false));
+  fireEvent.click(button);
+
+  expect(screen.getByRole("radio", { name: "외부 요청" })).toBeTruthy();
+  expect(document.body.textContent).not.toContain("바깥 요청");
 });

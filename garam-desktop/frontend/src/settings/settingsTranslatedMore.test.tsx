@@ -1,8 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
-import { AutomationForm } from "../bots/AutomationForm";
-import { Automations } from "../bots/Automations";
 import { ClaudeLogin } from "../auth/ClaudeLogin";
 import { Connectors } from "./Connectors";
 import { HubSettings } from "./HubSettings";
@@ -73,52 +71,6 @@ test("Connectors is in Korean", async () => {
   expect(
     screen.getByRole("button", { name: "고급: MCP 서버를 직접 추가" }),
   ).toBeTruthy();
-});
-
-test("Automations is in Korean, with its schedule in Korean words", async () => {
-  korean(
-    <Automations
-      core={
-        {
-          stopSwitch: async () => ({ on: false }),
-          participants: async () => [{ id: "b", name: "Ada", kind: "bot" }],
-          automations: async () => [
-            {
-              id: "a",
-              spec: {
-                bot: "b",
-                on: true,
-                schedule: {
-                  every: "weekly",
-                  interval: 0,
-                  at: "09:00",
-                  days: [1, 5],
-                },
-                when: { scope: "org", senders: null, contains: null },
-                allow: { tools: null, outputs: null },
-              },
-              instruction: "Hi",
-              status: {
-                lastFiredAt: "",
-                nextAt: "",
-                error: "",
-                held: false,
-                unchecked: false,
-                restart: false,
-                checkKey: false,
-              },
-            },
-          ],
-          automationFolder: async () => "/자동화",
-        } as never
-      }
-    />,
-  );
-
-  expect(screen.getByRole("heading", { name: "자동화" })).toBeTruthy();
-  expect(await screen.findByText("매주 월요일 및 금요일 09:00")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "끄기" })).toBeTruthy();
-  expect(screen.getByText("없음")).toBeTruthy();
 });
 
 test("Bot-to-bot limits is in Korean", async () => {
@@ -224,28 +176,6 @@ test("the default workspace is in Korean", async () => {
     await screen.findByText("봇은 이 PC의 OS 샌드박스에서 일합니다."),
   ).toBeTruthy();
   expect(screen.queryByRole("combobox")).toBeNull();
-});
-
-test("the automation form is in Korean", () => {
-  korean(
-    <AutomationForm
-      about={{ org: "", screen: "automationForm" }}
-      bots={[{ id: "b", name: "Ada" } as never]}
-      save={async () => {}}
-      cancel={() => {}}
-      unusable={async () => ""}
-    />,
-  );
-
-  expect(screen.getByRole("heading", { name: "새 자동화" })).toBeTruthy();
-  expect(screen.getByLabelText("봇")).toBeTruthy();
-  expect(screen.getByLabelText("반복")).toBeTruthy();
-  expect(screen.getByLabelText("시각")).toBeTruthy();
-  expect(screen.getByLabelText("지시")).toBeTruthy();
-  expect(screen.getByLabelText("메일")).toBeTruthy();
-  expect(screen.getByLabelText("다른 도구")).toBeTruthy();
-  expect(screen.getByRole("option", { name: "요일별" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "자동화 만들기" })).toBeTruthy();
 });
 
 test("a bot's workspace setting is in Korean", async () => {

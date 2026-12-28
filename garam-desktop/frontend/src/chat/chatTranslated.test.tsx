@@ -241,7 +241,7 @@ test("a request from outside is drawn as the words it is", () => {
       names={(id) => id}
     />,
   );
-  fireEvent.click(screen.getByRole("button", { name: "바깥 요청" }));
+  fireEvent.click(screen.getByRole("button", { name: "외부 요청" }));
 
   expect(screen.getByText(/<img src=x>/).textContent).toBe(fired.outside);
   expect(container.querySelector("img[src=x]")).toBeNull();
@@ -277,7 +277,7 @@ test.each([
       names={(id) => id}
     />,
   );
-  fireEvent.click(screen.getByRole("button", { name: "바깥 요청" }));
+  fireEvent.click(screen.getByRole("button", { name: "외부 요청" }));
 
   expect(
     screen.queryAllByText("요청이 길어 앞부분만 봇에게 전했습니다."),

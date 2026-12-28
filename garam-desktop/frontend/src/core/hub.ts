@@ -1,5 +1,6 @@
 import {
   AccountService,
+  AutomationListService,
   AutomationService,
   BotPermissionService,
   ChangeService,
@@ -85,6 +86,9 @@ export type { Sender } from "../../bindings/github.com/garamsh/garam/garam-deskt
 export type Schedule = automation.Schedule;
 export type AutomationDraft = automation.Draft;
 export type Automation = automation.Resource;
+export type AutomationRow = app.AutomationRow;
+export type AutomationTool = app.AutomationTool;
+export type BotWait = message.Wait;
 export type AutomationSpec = automation.Spec;
 export type AutomationAllow = automation.Allow;
 // The organization one mail belongs to, as the bots that handled it
@@ -382,6 +386,19 @@ export const hubCore = {
     await AutomationService.ReplaceAutomationSecret(id),
   automationUnusable: async (bot: string) =>
     await AutomationService.AutomationUnusable(bot),
+  // The one list of what starts the bots by themselves, and what the
+  // form of an automation picks from (ADR-0474).
+  automationRows: async () =>
+    (await AutomationListService.AutomationRows()) ?? [],
+  cancelBotWait: async (bot: string, id: string) => {
+    await AutomationListService.CancelBotWait(bot, id);
+  },
+  automationTools: async (bot: string) =>
+    (await AutomationListService.AutomationTools(bot)) ?? [],
+  gitHubRepositories: async (bot: string) =>
+    (await AutomationListService.GitHubRepositories(bot)) ?? [],
+  gitHubPullRequests: async (bot: string, repository: string) =>
+    (await AutomationListService.GitHubPullRequests(bot, repository)) ?? [],
   // The images of a canvas, kept by the hub under the ID of the canvas
   // node a canvas document became (ADR-0238, ADR-0300), and one put in
   // it.

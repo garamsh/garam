@@ -56,7 +56,7 @@ test("Korean says every word English does", () => {
     // A particle follows the word before it, which English has none of.
     const holes = (s: string) =>
       (s.match(/\{\w+\}/g) ?? [])
-        .filter((hole) => !["{ga}", "{eul}", "{wa}"].includes(hole))
+        .filter((hole) => !["{ga}", "{eul}", "{wa}", "{topic}"].includes(hole))
         .sort();
     expect(holes(text), word).toEqual(holes(en[word as keyof typeof en]));
   }

@@ -6,6 +6,7 @@ export type Word =
   | "botProfile.label"
   | "botProfile.title"
   | "botProfile.doing"
+  | "botProfile.automations"
   | "botProfile.skills"
   | "botProfile.settings"
   | "bots.ai"

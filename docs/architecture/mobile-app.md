@@ -120,7 +120,12 @@ until Cowork is read there.
   so what it shows is what garam holds. A provider's account is
   connected after the person is asked, and an address by the code
   mailed to it, with a new password where the account has no username.
-  No username is added on the phone.
+  No username is added on the phone. A kind is said to be connected
+  only where the list read back holds it. An address connected already
+  is not said to be added; where an earlier try's answer was lost, the
+  person is told the password may be the first one typed. A request a
+  401 refuses with a reason is not sent again, and what `/v1/me`
+  answers after another has signed in is dropped.
 - **Home is not drawn for an account that may be being deleted.** After
   a sign-in, or once such an account was shown, the app waits for the
   read and offers to try again where it fails. A deployment that refuses

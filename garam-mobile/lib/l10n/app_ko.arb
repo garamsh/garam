@@ -345,5 +345,12 @@
   "connectThen": "다음부터 {way}로도 로그인할 수 있습니다.",
   "connectDecline": "연결하지 않기",
   "connectEmail": "이메일 연결",
-  "connecting": "연결하는 중…"
+  "connecting": "연결하는 중…",
+  "emailElsewhere": "다른 계정에서 쓰는 주소입니다.",
+  "addressRefused": "이 이메일 주소는 쓸 수 없습니다.",
+  "addressOrPasswordRefused": "이 이메일 주소나 비밀번호는 쓸 수 없습니다.",
+  "emailAlready": "이미 이메일이 연결돼 있습니다. 넣은 주소는 연결하지 않았습니다.",
+  "emailFirstPassword": "이메일 로그인이 연결돼 있습니다. 비밀번호는 처음 넣은 것일 수 있습니다.",
+  "changePasswordWeb": "garam.sh에서 비밀번호 바꾸기",
+  "offersUnread": "연결할 수 있는 방법을 읽지 못했습니다."
 }

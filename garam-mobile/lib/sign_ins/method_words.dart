@@ -18,5 +18,12 @@ String methodRefusalWords(Words words, MethodRefusal why) => switch (why) {
   MethodRefusal.notTaken => words.notTaken,
   MethodRefusal.mailOff => words.mailOff,
   MethodRefusal.mailSuppressed => words.mailSuppressed,
-  _ => words.unreachable,
+  MethodRefusal.notAddress => words.emailRefused,
+  MethodRefusal.signInAgain => words.methodsSignInAgain,
+  MethodRefusal.elsewhere => words.emailElsewhere,
+  MethodRefusal.otherWay ||
+  MethodRefusal.addedRecently ||
+  MethodRefusal.last ||
+  MethodRefusal.exists ||
+  MethodRefusal.unreachable => words.unreachable,
 };

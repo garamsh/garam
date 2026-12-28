@@ -678,7 +678,12 @@ class Account extends ChangeNotifier implements WaysPort {
     final access = await renewing(accessToken);
     if (access == null) throw const SignInFailed('nobody is signed in');
     final answer = await _call(method, path, access, body);
-    if (answer.$1 != HttpStatus.unauthorized) return answer;
+    // A 401 that names its reason refuses what was sent, a mailed code
+    // or a provider's token, and sending it again would spend another
+    // try. One that names none says the session's token ran out.
+    if (answer.$1 != HttpStatus.unauthorized || answer.$2['reason'] != null) {
+      return answer;
+    }
     final tokens = _tokens;
     final renewed = await renewing(
       tokens == null || tokens.access != access
@@ -864,7 +869,7 @@ class Account extends ChangeNotifier implements WaysPort {
       );
     }
     throw MethodRefused(switch (status) {
-      HttpStatus.badRequest => MethodRefusal.notTaken,
+      HttpStatus.badRequest => MethodRefusal.notAddress,
       HttpStatus.tooManyRequests => MethodRefusal.tooMany,
       HttpStatus.conflict when body['reason'] == 'mail_suppressed' =>
         MethodRefusal.mailSuppressed,
@@ -1015,7 +1020,10 @@ class Account extends ChangeNotifier implements WaysPort {
       );
       if (read.dueAt == null && _who == null) {
         try {
-          _who = await _whoIs(access);
+          final asked = _session;
+          final who = await _whoIs(access);
+          // Another may have signed in meanwhile.
+          if (asked == _session) _who = who;
         } on Exception catch (error) {
           debugPrint('person unread: ${error.runtimeType}');
         }
@@ -1053,8 +1061,10 @@ class Account extends ChangeNotifier implements WaysPort {
   Future<String> _same() async {
     if (_who == null) {
       try {
+        final asked = _session;
         final (status, body, _) = await _get('/v1/me');
-        _who = _person(status, body);
+        // Another may have signed in meanwhile.
+        if (asked == _session) _who = _person(status, body);
       } on Exception catch (error) {
         debugPrint('person unread: ${error.runtimeType}');
       }
@@ -1149,6 +1159,14 @@ class Account extends ChangeNotifier implements WaysPort {
     } else {
       throw const DeletionRefused(DeletionRefusal.unreachable);
     }
+  }
+
+  @override
+  Future<void> openProfile() async {
+    await launchUrl(
+      endpoint.replace(pathSegments: ['console', 'settings', 'profile']),
+      mode: LaunchMode.externalApplication,
+    );
   }
 
   @override

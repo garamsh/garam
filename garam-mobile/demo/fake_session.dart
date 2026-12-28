@@ -83,6 +83,13 @@ class FakeSession with ChangeNotifier implements WaysPort {
   /// What adding a way is refused with, the first first.
   final addRefusals = <MethodRefusal>[];
 
+  /// Set, the next way added is taken and its answer lost.
+  bool addLost = false;
+
+  /// How many codes to add an address were mailed, and which was spent.
+  var waysMailed = 0;
+  int? waySpent;
+
   /// What a provider calls the person who proves a way, and whether
   /// they give up there.
   String? provenName = '샘';
@@ -171,7 +178,7 @@ class FakeSession with ChangeNotifier implements WaysPort {
   @override
   Future<MailedWay> mailWayCode(String email) async {
     asked.add('$demoMarker mail a code to add $email');
-    return _DemoMailedWay(this);
+    return _DemoMailedWay(this, ++waysMailed);
   }
 
   void _add(String kind, String how) {
@@ -180,7 +187,16 @@ class FakeSession with ChangeNotifier implements WaysPort {
       throw MethodRefused(addRefusals.removeAt(0));
     }
     methods = [...methods, SignInMethod(kind)];
+    if (addLost) {
+      addLost = false;
+      throw const MethodRefused(MethodRefusal.unreachable);
+    }
   }
+
+  var profileOpened = 0;
+
+  @override
+  Future<void> openProfile() async => profileOpened++;
 
   @override
   Future<void> removeSignInMethod(String kind) async {
@@ -296,13 +312,17 @@ class _DemoProven implements ProvenWay {
 }
 
 class _DemoMailedWay implements MailedWay {
-  _DemoMailedWay(this._session);
+  _DemoMailedWay(this._session, this._number);
 
   final FakeSession _session;
+  final int _number;
 
   @override
-  Future<void> add(String code, {String? password}) async => _session._add(
-    'email',
-    'email $code${password == null ? '' : ' with a password'}',
-  );
+  Future<void> add(String code, {String? password}) async {
+    _session.waySpent = _number;
+    _session._add(
+      'email',
+      'email $code${password == null ? '' : ' with a password'}',
+    );
+  }
 }

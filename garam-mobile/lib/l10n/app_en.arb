@@ -483,5 +483,12 @@
   "@connectThen": {"placeholders": {"way": {"type": "String"}}},
   "connectDecline": "Don't connect",
   "connectEmail": "Connect email",
-  "connecting": "Connecting…"
+  "connecting": "Connecting…",
+  "emailElsewhere": "Another account uses this address.",
+  "addressRefused": "This email address can't be used.",
+  "addressOrPasswordRefused": "This email address or password can't be used.",
+  "emailAlready": "An email is already connected. The address you typed was not added.",
+  "emailFirstPassword": "Email sign-in is connected. Its password may be the first one you typed.",
+  "changePasswordWeb": "Change the password on garam.sh",
+  "offersUnread": "The ways you can connect weren't read."
 }

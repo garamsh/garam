@@ -36,6 +36,9 @@ enum MethodRefusal {
   /// It is the account's only way.
   last,
 
+  /// The address is none that garam mails.
+  notAddress,
+
   /// The way to add leads to another account.
   elsewhere,
 
@@ -107,4 +110,8 @@ abstract interface class WaysPort implements DeletionPort {
   /// Takes the way of [kind] off, which signs out whoever signed in by it.
   /// A way already gone is no refusal. Throws [MethodRefused].
   Future<void> removeSignInMethod(String kind);
+
+  /// Opens the person's profile on the web, where a password is
+  /// changed.
+  Future<void> openProfile();
 }

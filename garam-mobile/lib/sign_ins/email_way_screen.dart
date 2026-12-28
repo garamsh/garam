@@ -20,7 +20,20 @@ typedef SendFresh = Future<bool> Function(Future<void> Function() send);
 
 const _digits = 8;
 
-/// The address to connect. It pops true once connected.
+/// What became of connecting an address.
+enum EmailAdded {
+  /// garam took it.
+  connected,
+
+  /// An address was connected already after a try whose answer was lost:
+  /// if that try was taken, the password is the one typed then.
+  firstPassword,
+
+  /// An address was connected already, and this one was not added.
+  already,
+}
+
+/// The address to connect. It pops what became of it.
 class EmailWayScreen extends StatefulWidget {
   const EmailWayScreen({
     super.key,
@@ -65,7 +78,7 @@ class _EmailWayScreenState extends State<EmailWayScreen> {
       final code = await widget.port.mailWayCode(email);
       if (!mounted) return;
       setState(() => _busy = false);
-      final added = await Navigator.of(context).push<bool>(
+      final added = await Navigator.of(context).push<EmailAdded>(
         MaterialPageRoute(
           builder: (_) => _WayCodeScreen(
             port: widget.port,
@@ -76,7 +89,7 @@ class _EmailWayScreenState extends State<EmailWayScreen> {
           ),
         ),
       );
-      if ((added ?? false) && mounted) Navigator.of(context).pop(true);
+      if (added != null && mounted) Navigator.of(context).pop(added);
     } on MethodRefused catch (refusal) {
       if (!mounted) return;
       setState(() {
@@ -143,6 +156,7 @@ class _WayCodeScreen extends StatefulWidget {
 class _WayCodeScreenState extends State<_WayCodeScreen> {
   final _typed = TextEditingController();
   final _password = TextEditingController();
+  late final _address = TextEditingController(text: widget.email);
   late var _code = widget.code;
   var _again = false;
   var _busy = false;
@@ -151,10 +165,14 @@ class _WayCodeScreenState extends State<_WayCodeScreen> {
   String? _passwordError;
   MethodRefusal? _refused;
 
+  /// Whether an earlier try got no answer, so garam may have taken it.
+  var _lost = false;
+
   @override
   void dispose() {
     _typed.dispose();
     _password.dispose();
+    _address.dispose();
     super.dispose();
   }
 
@@ -188,14 +206,18 @@ class _WayCodeScreenState extends State<_WayCodeScreen> {
         return;
       }
       TextInput.finishAutofillContext();
-      Navigator.of(context).pop(true);
+      Navigator.of(context).pop(EmailAdded.connected);
     } on MethodRefused catch (refusal) {
       if (!mounted) return;
-      // The list says what became of these.
       if (refusal.why == MethodRefusal.exists) {
-        Navigator.of(context).pop(true);
+        Navigator.of(context).pop(switch ((_lost, widget.asksPassword)) {
+          (false, _) => EmailAdded.already,
+          (true, false) => EmailAdded.connected,
+          (true, true) => EmailAdded.firstPassword,
+        });
         return;
       }
+      _lost |= refusal.why == MethodRefusal.unreachable;
       setState(() {
         _busy = false;
         _refused = refusal.why;
@@ -271,6 +293,22 @@ class _WayCodeScreenState extends State<_WayCodeScreen> {
                 : null,
             text: CodeMeasures.code,
           ),
+          // The address the new password is kept under.
+          if (widget.asksPassword)
+            Offstage(
+              child: ExcludeFocus(
+                child: ExcludeSemantics(
+                  child: TextField(
+                    controller: _address,
+                    readOnly: true,
+                    autofillHints: const [
+                      AutofillHints.username,
+                      AutofillHints.email,
+                    ],
+                  ),
+                ),
+              ),
+            ),
           if (widget.asksPassword)
             FormInput(
               label: words.newPasswordField,
@@ -285,7 +323,12 @@ class _WayCodeScreenState extends State<_WayCodeScreen> {
             ),
           if (refused != null && !atField)
             FormRefusal(
-              methodRefusalWords(words, refused),
+              // A request this app checked is refused for what it says.
+              refused == MethodRefusal.notTaken
+                  ? widget.asksPassword
+                        ? words.addressOrPasswordRefused
+                        : words.addressRefused
+                  : methodRefusalWords(words, refused),
               top: FormMeasures.refusalTop,
             ),
           const SizedBox(height: FormMeasures.buttonTop),

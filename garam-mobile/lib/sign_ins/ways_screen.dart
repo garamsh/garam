@@ -37,8 +37,14 @@ class _WaysScreenState extends State<WaysScreen> {
   /// The kinds this phone can add, as garam offers them.
   var _offered = const <String>[];
 
-  /// What was connected last, said under the list.
+  /// The kind connected last, said under the list once the list has it.
   String? _added;
+
+  /// What became of an address that was not simply connected.
+  EmailAdded? _email;
+
+  /// Set, what can be connected was not read.
+  var _offersUnread = false;
 
   @override
   void initState() {
@@ -58,15 +64,17 @@ class _WaysScreenState extends State<WaysScreen> {
     try {
       final offers = await widget.port.offers();
       if (!mounted) return;
-      setState(
-        () => _offered = [
+      setState(() {
+        _offersUnread = false;
+        _offered = [
           for (final way in SignInWith.values)
             if (offers.ways.contains(way)) way.name,
           if (offers.email) 'email',
-        ],
-      );
+        ];
+      });
     } on SignInRefused {
-      // What cannot be offered is left out: taking off still works.
+      // Taking off still works.
+      if (mounted) setState(() => _offersUnread = true);
     }
   }
 
@@ -90,25 +98,26 @@ class _WaysScreenState extends State<WaysScreen> {
       _busy = true;
       _refused = null;
       _added = null;
+      _email = null;
     });
     final words = Words.of(context);
     final name = methodName(words, kind);
     var added = false;
+    var lost = false;
     try {
       if (kind == 'email') {
-        added =
-            await Navigator.of(context).push<bool>(
-              MaterialPageRoute(
-                builder: (_) => EmailWayScreen(
-                  port: widget.port,
-                  asksPassword:
-                      !(_read?.ways.any((way) => way.kind == 'username') ??
-                          false),
-                  send: _fresh,
-                ),
-              ),
-            ) ??
-            false;
+        final became = await Navigator.of(context).push<EmailAdded>(
+          MaterialPageRoute(
+            builder: (_) => EmailWayScreen(
+              port: widget.port,
+              asksPassword:
+                  !(_read?.ways.any((way) => way.kind == 'username') ?? false),
+              send: _fresh,
+            ),
+          ),
+        );
+        added = became == EmailAdded.connected;
+        if (mounted && !added) setState(() => _email = became);
       } else {
         final proven = await widget.port.proveProvider(
           SignInWith.values.byName(kind),
@@ -122,6 +131,7 @@ class _WaysScreenState extends State<WaysScreen> {
       if (refusal.why == MethodRefusal.elsewhere) {
         await _elsewhere(name);
       } else if (refusal.why != MethodRefusal.exists) {
+        lost = refusal.why == MethodRefusal.unreachable;
         setState(() => _refused = refusal.why);
       }
     }
@@ -130,7 +140,12 @@ class _WaysScreenState extends State<WaysScreen> {
     if (!mounted) return;
     setState(() {
       _busy = false;
-      if (added) _added = name;
+      // The list, read again, says what a lost answer was.
+      if (lost && (_read?.ways.any((way) => way.kind == kind) ?? false)) {
+        added = true;
+        _refused = null;
+      }
+      if (added) _added = kind;
     });
   }
 
@@ -158,6 +173,7 @@ class _WaysScreenState extends State<WaysScreen> {
       _busy = true;
       _refused = null;
       _added = null;
+      _email = null;
     });
     final words = Words.of(context);
     final name = methodName(words, kind);
@@ -168,7 +184,11 @@ class _WaysScreenState extends State<WaysScreen> {
       action: words.disconnect,
       danger: true,
     )) {
-      await _send(kind, mayAsk: true);
+      try {
+        await _send(kind, mayAsk: true);
+      } on MethodRefused catch (refusal) {
+        if (mounted) setState(() => _refused = refusal.why);
+      }
       if (mounted) await _load();
     }
     if (mounted) setState(() => _busy = false);
@@ -214,13 +234,13 @@ class _WaysScreenState extends State<WaysScreen> {
   }
 
   /// Whether the person signed in again by a way other than [without].
+  /// Throws [MethodRefused] where the ways to do it cannot be read.
   Future<bool> _again({required String? without}) async {
     final Offers offers;
     try {
       offers = await widget.port.offers();
     } on SignInRefused {
-      if (mounted) setState(() => _refused = MethodRefusal.unreachable);
-      return false;
+      throw const MethodRefused(MethodRefusal.unreachable);
     }
     if (!mounted) return false;
     final kinds = {
@@ -316,9 +336,32 @@ class _WaysScreenState extends State<WaysScreen> {
                           named: words.connectNamed,
                           onPressed: () => _connect(kind),
                         ),
+                    if (_offersUnread)
+                      Padding(
+                        padding: const EdgeInsets.all(SettingsMeasures.side),
+                        child: Column(
+                          children: [
+                            FormRefusal(words.offersUnread),
+                            WideButton(label: words.retry, onPressed: _load),
+                          ],
+                        ),
+                      ),
                     if (read.ways.length < 2) _note(words.onlyMethod, muted),
-                    if (_added case final name?)
-                      _note(words.connected(name), palette.foreground),
+                    if (_added case final kind?
+                        when read.ways.any((way) => way.kind == kind))
+                      _note(
+                        words.connected(methodName(words, kind)),
+                        palette.foreground,
+                      ),
+                    if (_email == EmailAdded.already)
+                      _note(words.emailAlready, palette.danger),
+                    if (_email == EmailAdded.firstPassword) ...[
+                      _note(words.emailFirstPassword, palette.foreground),
+                      FormLink(
+                        words.changePasswordWeb,
+                        onPressed: widget.port.openProfile,
+                      ),
+                    ],
                   ],
                   if (_refused case final why?)
                     _note(methodRefusalWords(words, why), palette.danger),

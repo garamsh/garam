@@ -210,4 +210,133 @@ void main() {
 
     expect(find.byType(TextField), findsOneWidget);
   });
+
+  Future<void> typeAddress(WidgetTester tester, FakeSession session) async {
+    await open(tester, session);
+    await press(tester, find.bySemanticsLabel('이메일 연결'));
+    await tester.enterText(find.byType(TextField), 'sam@example.com');
+    await press(tester, find.text('코드 보내기'));
+    await tester.enterText(find.byType(TextField).first, '12345678');
+    if (!session.methods.any((way) => way.kind == 'username')) {
+      await tester.enterText(find.byType(TextField).last, 'long enough for it');
+    }
+  }
+
+  Future<void> connect(WidgetTester tester) =>
+      press(tester, find.text('이메일 연결'));
+
+  for (final (why, username, says) in const [
+    (MethodRefusal.elsewhere, false, '다른 계정에서 쓰는 주소입니다.'),
+    (MethodRefusal.notTaken, false, '이 이메일 주소나 비밀번호는 쓸 수 없습니다.'),
+    (MethodRefusal.notTaken, true, '이 이메일 주소는 쓸 수 없습니다.'),
+  ]) {
+    testWidgets('an address refused as ${why.name}, username $username, '
+        'says what', (tester) async {
+      final session = offering()..addRefusals.add(why);
+      if (username) {
+        session.methods = const [SignInMethod('username', current: true)];
+      }
+      await typeAddress(tester, session);
+
+      await connect(tester);
+
+      expect(find.text(says), findsOneWidget);
+    });
+  }
+
+  testWidgets('an address connected already is not said to be added', (
+    tester,
+  ) async {
+    final session = offering()..addRefusals.add(MethodRefusal.exists);
+    await typeAddress(tester, session);
+
+    await connect(tester);
+
+    expect(find.textContaining('넣은 주소는 연결하지 않았습니다'), findsOneWidget);
+    expect(find.textContaining('연결했습니다'), findsNothing);
+  });
+
+  testWidgets('after a lost answer the password may be the first one', (
+    tester,
+  ) async {
+    final session = offering()..addLost = true;
+    await typeAddress(tester, session);
+    await connect(tester);
+    session.addRefusals.add(MethodRefusal.exists);
+
+    await connect(tester);
+
+    expect(find.textContaining('처음 넣은 것일 수 있습니다'), findsOneWidget);
+    await press(tester, find.text('garam.sh에서 비밀번호 바꾸기'));
+    expect(session.profileOpened, 1);
+  });
+
+  testWidgets('a lost answer that was taken is said as connected', (
+    tester,
+  ) async {
+    final session = offering()..addLost = true;
+    await open(tester, session);
+
+    await press(tester, find.bySemanticsLabel('Apple 연결'));
+    await press(tester, find.text('연결'));
+
+    expect(find.text('Apple 로그인을 연결했습니다.'), findsOneWidget);
+    expect(find.textContaining('연결할 수 없습니다'), findsNothing);
+  });
+
+  testWidgets('a code sent again is the one spent', (tester) async {
+    final session = offering();
+    await typeAddress(tester, session);
+    await press(tester, find.text('다시 보내기'));
+    await tester.enterText(find.byType(TextField).first, '12345678');
+
+    await connect(tester);
+
+    expect((session.waysMailed, session.waySpent), (2, 2));
+  });
+
+  testWidgets('a second refusal for an old sign-in is not sent again', (
+    tester,
+  ) async {
+    final session = offering()
+      ..addRefusals.addAll([
+        MethodRefusal.signInAgain,
+        MethodRefusal.signInAgain,
+      ]);
+    await open(tester, session);
+
+    await press(tester, find.bySemanticsLabel('Apple 연결'));
+    await press(tester, find.text('연결'));
+    await press(tester, find.text('Google 계정으로 로그인'));
+
+    expect(session.asked.where((a) => a.contains('add apple')), hasLength(2));
+    expect(find.textContaining('연결했습니다'), findsNothing);
+  });
+
+  testWidgets('what can be connected is read again', (tester) async {
+    final session = offering()..unreached = true;
+    await open(tester, session);
+    expect(find.text('연결할 수 있는 방법을 읽지 못했습니다.'), findsOneWidget);
+    session.unreached = false;
+
+    await press(tester, find.text('다시 시도'));
+
+    expect(find.bySemanticsLabel('Apple 연결'), findsOneWidget);
+    expect(find.text('연결할 수 있는 방법을 읽지 못했습니다.'), findsNothing);
+  });
+
+  testWidgets('signing in again that cannot be offered is said', (
+    tester,
+  ) async {
+    final session = offering()..addRefusals.add(MethodRefusal.signInAgain);
+    await open(tester, session);
+    await press(tester, find.bySemanticsLabel('Apple 연결'));
+    session.unreached = true;
+    final before = session.asked.length;
+
+    await press(tester, find.text('연결'));
+
+    expect(session.asked, hasLength(before + 1));
+    expect(find.textContaining('garam에 연결할 수 없습니다'), findsOneWidget);
+  });
 }

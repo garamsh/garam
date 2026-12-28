@@ -70,7 +70,7 @@ class HostViews {
     });
     _read.removeWhere((_, reading) {
       final dropped = !names.containsKey(reading.host);
-      if (dropped) reading.timer?.cancel();
+      if (dropped) reading.drop();
       return dropped;
     });
     _outbox.forgetAllBut(names.keys.toSet());
@@ -136,6 +136,7 @@ class HostViews {
     }
     if (data != null && host.take(data)) _changed.add(null);
     if (heard.word.name == 'chat.page') _page(heard);
+    if (heard.word.name == 'message.part') _part(heard);
     if (heard.word.name == 'receipt') {
       _outbox.receipt(heard.from, heard.word.answers!, heard.word.data!);
       // The card as it now stands, ahead of the next view.
@@ -212,6 +213,7 @@ class HostViews {
       space: _space(bot?['space']),
       pc: host.name,
       pcOn: host.on,
+      older: reading.pages.older,
       entries: [
         ...reading.pages.entries,
         ..._outbox.of(
@@ -230,7 +232,84 @@ class HostViews {
     if (reading == null) return;
     final more = reading.pages.take(page, answers: heard.word.answers);
     if (more) _get(reading);
+    if (reading.pages.older != More.loading) reading.olderWait?.cancel();
     _changed.add(null);
+  }
+
+  void _part(Heard heard) {
+    final part = heard.word.data!;
+    final reading = _read['${heard.from.text}/${part['chat']}'];
+    if (reading == null) return;
+    final id = part['message']! as String;
+    final more = reading.pages.takePart(part);
+    if (reading.pages.restOf(id) != More.loading) {
+      reading.restWaits.remove(id)?.cancel();
+    }
+    if (more) _readOn(reading, id);
+    _changed.add(null);
+  }
+
+  /// Asks for what is before the chat's entries, unless that is asked.
+  Future<void> loadOlder(String chatId) async {
+    final reading = _read[chatId];
+    if (reading == null || !(_hosts[reading.host]?.on ?? false)) return;
+    final before = reading.pages.before;
+    if (before == null || reading.pages.older == More.loading) return;
+    void failed() {
+      reading.olderWait?.cancel();
+      if (reading.pages.older != More.loading) return;
+      reading.pages.older = More.failed;
+      _changed.add(null);
+    }
+
+    reading.pages.older = More.loading;
+    reading.olderWait = Timer(_awaited, failed);
+    _changed.add(null);
+    try {
+      reading.pages.askedForOlder(
+        await say(reading.host, 'chat.get', {
+          'chat': reading.chat,
+          'before': before,
+        }),
+      );
+    } on Object catch (error) {
+      debugPrint('chat.get not said: ${error.runtimeType}');
+      failed();
+    }
+  }
+
+  /// Reads the text of a cut entry to its end.
+  Future<void> loadRest(String chatId, String entryId) async {
+    final reading = _read[chatId];
+    if (reading == null || !(_hosts[reading.host]?.on ?? false)) return;
+    if (reading.pages.from(entryId) == null) return;
+    if (reading.pages.restOf(entryId) == More.loading) return;
+    reading.pages.rest(entryId, More.loading);
+    _changed.add(null);
+    await _readOn(reading, entryId);
+  }
+
+  /// Asks for the next part of a cut entry. Each has its own time.
+  Future<void> _readOn(_Reading reading, String id) async {
+    void failed() {
+      reading.restWaits.remove(id)?.cancel();
+      if (reading.pages.restOf(id) != More.loading) return;
+      reading.pages.rest(id, More.failed);
+      _changed.add(null);
+    }
+
+    reading.restWaits.remove(id)?.cancel();
+    reading.restWaits[id] = Timer(_awaited, failed);
+    try {
+      await say(reading.host, 'message.get', {
+        'chat': reading.chat,
+        'message': id,
+        'from': reading.pages.from(id),
+      });
+    } on Object catch (error) {
+      debugPrint('message.get not said: ${error.runtimeType}');
+      failed();
+    }
   }
 
   /// Asks the chats on the screen for what a lost word may have held.
@@ -364,7 +443,7 @@ class HostViews {
     }
     _hosts.clear();
     for (final reading in _read.values) {
-      reading.timer?.cancel();
+      reading.drop();
     }
     _read.clear();
     _outbox.clear();
@@ -448,6 +527,18 @@ class _Reading {
   final pages = ChatPages();
   var watching = 0;
   Timer? timer;
+
+  /// Run while an older page or a part is awaited.
+  Timer? olderWait;
+  final restWaits = <String, Timer>{};
+
+  void drop() {
+    timer?.cancel();
+    olderWait?.cancel();
+    for (final wait in restWaits.values) {
+      wait.cancel();
+    }
+  }
 }
 
 /// What is held of one PC, as its words had it.

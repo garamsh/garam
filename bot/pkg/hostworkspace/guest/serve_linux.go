@@ -15,6 +15,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 )
 
 // listFlag is a flag given once for each value.
@@ -34,12 +36,15 @@ type serveConfig struct {
 	socketDirs listFlag
 	noLinks    listFlag
 	egress     string
-	proxyPort  int
-	workdir    string
-	umask      string
-	inherit    int
-	callback   int
-	entrypoint []string
+	// agentSocket is where the entrypoint serves interface 2 instead of
+	// at its port; empty, it serves at the port.
+	agentSocket string
+	proxyPort   int
+	workdir     string
+	umask       string
+	inherit     int
+	callback    int
+	entrypoint  []string
 }
 
 func parseServe(args []string) (serveConfig, error) {
@@ -51,6 +56,7 @@ func parseServe(args []string) (serveConfig, error) {
 	flags.Var(&cfg.socketDirs, "socket-dir", "a directory of the caller's sockets the workspace connects to, repeated for each (interface 3's SOCK-1)")
 	flags.Var(&cfg.noLinks, "no-links", "a directory that is refused unless the kernel follows no link in it, repeated for each")
 	flags.StringVar(&cfg.egress, "egress", "", "the egress proxy's socket; unset, nothing listens at the proxy port")
+	flags.StringVar(&cfg.agentSocket, "agent-socket", "", "the socket the entrypoint serves interface 2 at, which a dial of its port reaches; unset, it serves at the port")
 	flags.IntVar(&cfg.proxyPort, "proxy-port", ProxyPort, "the loopback port the egress proxy is reached at")
 	flags.StringVar(&cfg.workdir, "workdir", "/workspace", "the directory commands run in")
 	flags.StringVar(&cfg.umask, "umask", "", "run stage: the octal file-creation mask the command starts with; unset, the one the helper has")
@@ -107,6 +113,10 @@ func serve(args []string) error {
 		// workspace ends where either does (garam ADR-0472).
 		entrypoint = g.command(context.Background(), cfg.entrypoint)
 		entrypoint.Stdout, entrypoint.Stderr = stdio, stdio
+		if cfg.agentSocket != "" {
+			// The entrypoint alone: no other command serves interface 2.
+			entrypoint.Env = append(entrypoint.Environ(), agent.SocketVariable+"="+cfg.agentSocket)
+		}
 		if err := entrypoint.Start(); err != nil {
 			return fmt.Errorf("serve: start the entrypoint: %w", err)
 		}

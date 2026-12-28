@@ -30,6 +30,8 @@ type Service interface {
 	Versions() v1alpha1.Versions
 	// Place is the place's answer (PLACE-1).
 	Place() v1alpha1.Place
+	// Unisolated reports whether the Bot of the identity uid runs with no sandbox of its own.
+	Unisolated(uid string) bool
 
 	// Objects lists the objects of kind, or of every kind where kind is empty (OBJ-1).
 	Objects(kind string) ([]v1alpha1.Entry, error)
@@ -260,6 +262,8 @@ type Service interface {
 	// SetAccountSwitchers records the providers that seed a running workspace from another engine
 	// account.
 	SetAccountSwitchers(switchers []AccountSwitcher)
+	// SetOpenRuns names the providers asked whether a run goes on with no sandbox.
+	SetOpenRuns(providers []OpenRuns)
 	// SetLoginFolders has the place's Bots run on the login folders of the provider p under its guard,
 	// and serves the sign-ins to them.
 	SetLoginFolders(p *WorkspaceProvider)
@@ -314,6 +318,8 @@ type service struct {
 	hostReason string
 	workspaces map[string]v1alpha1.Workspace
 	botUIDs    map[string]string
+	// unisolated names the Bots that ran with no sandbox of their own when watchIsolationLocked last looked.
+	unisolated map[string]bool
 	// homes are, by kind and name, where each Bot's workspaces are made (homeLocked).
 	homes map[string]keptHome
 	// botConfined names the Bots of botUIDs that are confined, and withheld those that a declaration file
@@ -373,6 +379,8 @@ type service struct {
 	wakes        map[string]int64
 	// switchers are the providers whose running workspaces move to the next account.
 	switchers []AccountSwitcher
+	// openRuns are the providers asked whether a run of a Bot's goes on with no sandbox.
+	openRuns []OpenRuns
 	// moves brought the place to its login folders, and modelKeys is the folder of the egress gateway
 	// that lists the Bots' model keys. They are set with guard, or modelKeys with loginless.
 	moves     *LoginMoves
@@ -575,6 +583,7 @@ func (s *service) Run(ctx context.Context) {
 			s.completeStopsLocked()
 			s.ageLoginsLocked()
 			s.refreshAccountBotsLocked()
+			s.watchIsolationLocked()
 			s.mu.Unlock()
 		}
 	}

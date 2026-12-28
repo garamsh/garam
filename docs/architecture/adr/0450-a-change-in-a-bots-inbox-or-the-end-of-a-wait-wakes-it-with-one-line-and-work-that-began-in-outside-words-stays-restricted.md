@@ -7,7 +7,10 @@
 > (who may ask a bot that runs without isolation, and the press that
 > starts a marked request there); decision 6's sentence on the hold
 > amended by
-> [ADR-0453](./0453-a-letter-between-the-owners-bots-on-one-pc-goes-with-no-allow.md)
+> [ADR-0453](./0453-a-letter-between-the-owners-bots-on-one-pc-goes-with-no-allow.md); decision
+> 22 amended by
+> [ADR-0474](./0474-the-owner-makes-a-one-time-automation-on-a-pull-request-or-a-ci-run-and-what-starts-a-bot-is-read-as-one-list.md)
+> (a pull request's title is shown to the owner who picks one)
 > Date: 2026-12-27
 
 ## Contents

@@ -32,6 +32,20 @@ class FakeDevices implements DevicesPort, AddScan {
   }
 
   late List<Device> _list;
+
+  /// Turns the third device into one of [kind].
+  set kindOfNotebook(DeviceKind kind) => _list = [
+    for (final device in _list)
+      if (device.id != 'notebook')
+        device
+      else
+        Device(
+          id: device.id,
+          name: device.name,
+          kind: kind,
+          linkedAt: device.linkedAt,
+        ),
+  ];
   final _changes = StreamController<List<Device>>.broadcast();
 
   /// Whether the code is read, whether the person passes the phone's
@@ -93,11 +107,28 @@ class FakeDevices implements DevicesPort, AddScan {
     _changes.add(_list);
   }
 
+  /// What was last chosen to be added.
+  var adding = DeviceKind.computer;
+
   @override
-  Future<AddScan> add() async => this;
+  Future<AddStart> add(DeviceKind kind) async {
+    asked.add('$demoMarker add ${kind.name}');
+    adding = kind;
+    return kind == DeviceKind.phone ? _FakeShow(this) : this;
+  }
 
   @override
   Future<void> cancel() async => cancelled++;
+
+  /// How long a shown code still holds, and what comes of the scan.
+  var remains = const Duration(minutes: 1, seconds: 52);
+  var shown = Completer<AddAsk>();
+
+  /// Set, the approval is over, as garam or the clock says.
+  Exception? over;
+
+  /// A new phone scans the shown code.
+  void scanShown() => shown.complete(_FakeAsk(this));
 
   @override
   Widget scanner(ValueChanged<String> onCode) {
@@ -113,13 +144,43 @@ class FakeDevices implements DevicesPort, AddScan {
   }
 }
 
+class _FakeShow implements AddShow {
+  _FakeShow(this.devices);
+
+  final FakeDevices devices;
+
+  @override
+  String get code =>
+      'RD1.AQICAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4v'
+      'MDEyMzQ1Njc4OTo7PD0-P0BBQkNERUZHSElKS0xNTk9Q';
+
+  @override
+  Future<Duration> left() async => devices.remains;
+
+  @override
+  Future<AddAsk> scanned() {
+    devices.asked.add('$demoMarker show');
+    return devices.shown.future;
+  }
+
+  @override
+  Future<void> cancel() async => devices.cancelled++;
+}
+
 class _FakeAsk implements AddAsk {
   _FakeAsk(this.devices);
 
   final FakeDevices devices;
 
   @override
-  String get pcName => '샘의 사무실 PC';
+  DeviceKind get kind => devices.adding;
+
+  @override
+  String get name => switch (kind) {
+    DeviceKind.phone => '샘의 새 휴대폰',
+    DeviceKind.computer => '샘의 사무실 PC',
+    DeviceKind.browser => 'Chrome, macOS',
+  };
 
   @override
   bool get hostsBots => devices.newBots;
@@ -127,12 +188,18 @@ class _FakeAsk implements AddAsk {
   @override
   bool get seesChats => devices.newSees;
 
+  @override
+  Future<void> check() async {
+    if (devices.over case final over?) throw over;
+  }
+
   /// Null [FakeDevices.allows] stands for an approval that fails.
   @override
   Future<bool> allow() async {
     devices.asked.add('$demoMarker allow');
     final allows = devices.allows;
     if (devices.held case final held?) return held;
+    if (devices.over case final over?) throw over;
     if (allows == null) throw const FormatException('not reached');
     if (!devices.known) throw devices._unknown;
     return allows;

@@ -1,0 +1,76 @@
+package hostworkspace
+
+import (
+	"errors"
+	"time"
+
+	v1alpha1 "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+)
+
+// LabelUnisolated is the label of a workspace of a Bot whose owner turned its isolation off at this PC
+// (garam ADR-0451). It asks for a run with no sandbox, which it has only while Config.Unisolates says
+// so of the Bot its LabelBotUID names: the label alone, which a workspace's record keeps, opens nothing.
+const LabelUnisolated = "bot.garam.sh/unisolated"
+
+// errIsolated is a workspace made with no sandbox whose Bot's isolation is on again.
+var errIsolated = errors.New("the bot's isolation is on: this workspace is made again with a sandbox before it runs")
+
+// asksOpen reports whether spec was made to run with no sandbox.
+func asksOpen(spec v1alpha1.Spec) bool { return spec.Labels[LabelUnisolated] != "" }
+
+// opened reports whether spec is one Bot's run with no sandbox that the PC still allows. One that names an
+// engine account is not: its login folder is one that workspaces in a sandbox write too.
+func (p *Provider) opened(spec v1alpha1.Spec) bool {
+	return asksOpen(spec) && spec.Labels[LabelAccount] == "" && p.cfg.Unisolates != nil && p.cfg.Unisolates(spec.Labels[LabelBotUID])
+}
+
+// unsandboxed reports whether a run of spec has no sandbox: the place's developer mode, or its Bot's own
+// isolation turned off.
+func (p *Provider) unsandboxed(spec v1alpha1.Spec) bool { return p.cfg.Unsandboxed || p.opened(spec) }
+
+// RunsOpen reports whether a run of a workspace of the Bot of identity goes on with no sandbox.
+func (p *Provider) RunsOpen(identity string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for _, run := range p.live {
+		if run.bot == identity && run.made.Unsandboxed && run.alive() {
+			return true
+		}
+	}
+
+	return false
+}
+
+// Isolate stops, at once, each workspace that runs with no sandbox, or is made to, for a Bot that keep does
+// not name by its identity. It leaves their data. keep is asked with no lock of the provider's held.
+func (p *Provider) Isolate(keep func(uid string) bool) error {
+	type open struct {
+		name v1alpha1.Name
+		run  *process
+		bot  string
+	}
+	p.mu.Lock()
+	var found []open
+	for name, run := range p.live {
+		rec, err := p.cfg.load(name)
+		switch {
+		case run.made.Unsandboxed && run.alive():
+			// What runs is asked about, whatever the record holds by now.
+			found = append(found, open{name, run, run.bot})
+		case err == nil && asksOpen(rec.Spec):
+			found = append(found, open{name, run, rec.Spec.Labels[LabelBotUID]})
+		}
+	}
+	p.mu.Unlock()
+	var failed []error
+	for _, one := range found {
+		if keep(one.bot) {
+			continue
+		}
+		if _, err := p.stopRun(one.name, one.run, time.Duration(0), false); err != nil {
+			failed = append(failed, err)
+		}
+	}
+
+	return errors.Join(failed...)
+}

@@ -1,5 +1,6 @@
 /// The account's devices as this phone knows them: names and kinds from the
-/// list it took, and from garam only which are connected.
+/// list it took, from garam only which are connected, and from each PC which
+/// entries it said it acts by.
 library;
 
 import 'dart:async';
@@ -26,6 +27,7 @@ class PhoneDevices implements DevicesPort {
     required this.now,
     required this.reason,
     required this.camera,
+    required this.confirms,
     this.timer = Timer.periodic,
   });
 
@@ -42,6 +44,9 @@ class PhoneDevices implements DevicesPort {
 
   /// The camera's view that takes a new device's code.
   final Widget Function(ValueChanged<String>) camera;
+
+  /// The entries that the PC of that ID said it acts by.
+  final Future<List<remote.Hash>> Function(remote.Hash host) confirms;
   final Timer Function(Duration, void Function(Timer)) timer;
 
   final _changed = StreamController<void>.broadcast();
@@ -130,8 +135,18 @@ class PhoneDevices implements DevicesPort {
         debugPrint('connections not read: ${error.runtimeType}');
       }
     }
+    final confirmed = <String, Set<remote.Hash>>{};
+    for (final device in followed.list.devices) {
+      if (device.role == remote.Role.viewer) continue;
+      try {
+        confirmed[device.id.text] = {...await confirms(device.id)};
+      } on Exception catch (error) {
+        // It is still waited for.
+        debugPrint('confirmations not read: ${error.runtimeType}');
+      }
+    }
     return (
-      devices: devicesOf(followed.list, followed.own, connected),
+      devices: devicesOf(followed.list, followed.own, connected, confirmed),
       state: state,
     );
   }
@@ -184,14 +199,19 @@ class PhoneDevices implements DevicesPort {
   }
 
   @override
-  Future<AddScan> add() => Adding(
-    relay: relay,
-    store: store,
-    follow: follow,
-    keys: keys,
-    now: now,
-    reason: reason(),
-  ).begin(scanner: camera);
+  Future<AddStart> add(DeviceKind kind) async {
+    final adding = Adding(
+      relay: relay,
+      store: store,
+      follow: follow,
+      keys: keys,
+      now: now,
+      reason: reason(),
+    );
+    return kind == DeviceKind.phone
+        ? adding.show()
+        : adding.scan(kind: kind, scanner: camera);
+  }
 }
 
 /// The devices of [list], this phone's being [own], and after them those
@@ -200,9 +220,10 @@ List<Device> devicesOf(
   remote.DeviceList list,
   remote.Hash own,
   Set<String> connected,
+  Map<String, Set<remote.Hash>> confirmed,
 ) {
   final added = <String, ({remote.Device device, int at, int place})>{};
-  final gone = <({String id, int place, String signer})>[];
+  final gone = <({String id, int place, String signer, remote.Hash hash})>[];
   var joined = false;
   for (final (place, entry) in list.entries.indexed) {
     final json =
@@ -220,6 +241,7 @@ List<Device> devicesOf(
         id: json['device']! as String,
         place: place,
         signer: json['signer']! as String,
+        hash: list.hashOf(place),
       ));
     }
   }
@@ -228,9 +250,11 @@ List<Device> devicesOf(
       Device(
         id: device.id.text,
         name: device.name,
-        kind: device.kind == remote.Kind.phone
-            ? DeviceKind.phone
-            : DeviceKind.computer,
+        kind: switch (device.kind) {
+          remote.Kind.phone => DeviceKind.phone,
+          remote.Kind.browser => DeviceKind.browser,
+          _ => DeviceKind.computer,
+        },
         isThis: device.id == own,
         hostsBots: hosts(device),
         connected: connected.contains(device.id.text),
@@ -241,15 +265,17 @@ List<Device> devicesOf(
       );
   // A PC that was added since never knew the device, and the one that
   // signed its removal knows.
-  List<String> awaited(int removed, String signer) => [
+  List<String> awaited(int removed, String signer, remote.Hash entry) => [
     for (final device in list.devices.where(hosts))
-      if (added[device.id.text]!.place < removed && device.id.text != signer)
+      if (added[device.id.text]!.place < removed &&
+          device.id.text != signer &&
+          !(confirmed[device.id.text]?.contains(entry) ?? false))
         device.name,
   ];
   return [
     for (final device in list.devices) shown(device),
     for (final one in gone)
-      if (awaited(one.place, one.signer) case final awaiting
+      if (awaited(one.place, one.signer, one.hash) case final awaiting
           when awaiting.isNotEmpty)
         shown(added[one.id]!.device, awaiting: awaiting),
   ];

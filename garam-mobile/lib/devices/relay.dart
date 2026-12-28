@@ -131,11 +131,13 @@ class Relay {
     _expect(status, HttpStatus.created, body);
   }
 
-  /// Begins an approval by QR code under the ID [approval].
-  Future<void> beginApproval(String approval) async {
+  /// Begins an approval by QR code under the ID [approval]. A new device
+  /// picks the approval it takes part in by the kind [adds] it names.
+  Future<void> beginApproval(String approval, Kind adds) async {
     final (status, body) = await _call('POST', '$_root/approvals', {
       'approval': approval,
       'way': 'qr',
+      'adds': adds.name,
     });
     _expect(status, HttpStatus.created, body);
   }

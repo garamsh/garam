@@ -102,30 +102,44 @@ func scanEvent(rows *sql.Rows) (message.WakeEvent, error) {
 // AddWait implements message.Repository.
 func (r *Repository) AddWait(ctx context.Context, e message.WakeEvent) error {
 	if _, err := r.db.ExecContext(ctx,
-		"INSERT INTO wake_events (bot, sender, ref, chain, depth, marks, due, watch, about) "+
-			"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		"INSERT INTO wake_events (bot, sender, ref, chain, depth, marks, due, watch, about, note, made) "+
+			"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 		e.Bot, e.Sender, e.Ref, e.Origin.Chain, e.Origin.Depth, e.Origin.Marks, e.Due.UnixMilli(),
-		e.Watch, e.About); err != nil {
+		e.Watch, e.About, e.Note, e.Made.UnixMilli()); err != nil {
 		return errorx.Wrap(err, "keep the wait")
 	}
 	return nil
 }
 
 // Waits implements message.Repository.
-func (r *Repository) Waits(ctx context.Context, bot string) (all []message.Wait, err error) {
+func (r *Repository) Waits(ctx context.Context, bot string) ([]message.Wait, error) {
+	return r.waits(ctx, "bot = ? AND ", bot)
+}
+
+// HeldWaits implements message.Repository.
+func (r *Repository) HeldWaits(ctx context.Context) ([]message.Wait, error) {
+	return r.waits(ctx, "")
+}
+
+// waits lists the waits not yet announced that where holds for.
+func (r *Repository) waits(ctx context.Context, where string, args ...any) (all []message.Wait, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT ref, due, about FROM wake_events WHERE bot = ? AND due > 0 AND wake = '' ORDER BY due, id", bot)
+		"SELECT ref, bot, due, about, note, made FROM wake_events WHERE "+where+
+			"due > 0 AND wake = '' ORDER BY due, id", args...)
 	if err != nil {
-		return nil, errorx.Wrap(err, "list a bot's waits")
+		return nil, errorx.Wrap(err, "list the waits")
 	}
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
 		var w message.Wait
-		var due int64
-		if err := rows.Scan(&w.ID, &due, &w.For); err != nil {
-			return nil, errorx.Wrap(err, "list a bot's waits")
+		var due, made int64
+		if err := rows.Scan(&w.ID, &w.Bot, &due, &w.For, &w.Note, &made); err != nil {
+			return nil, errorx.Wrap(err, "list the waits")
 		}
 		w.At = time.UnixMilli(due).UTC()
+		if made > 0 {
+			w.Made = time.UnixMilli(made).UTC()
+		}
 		all = append(all, w)
 	}
 	return all, rows.Err()

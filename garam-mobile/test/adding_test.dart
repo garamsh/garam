@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/devices/adding.dart';
-import 'package:garam_mobile/devices/devices_port.dart' show ResultUnknown;
+import 'package:garam_mobile/devices/devices_port.dart'
+    show AddAsk, AddEnded, AddShow, AddTimedOut, DeviceKind, ResultUnknown;
 import 'package:garam_mobile/devices/kept_list.dart';
+import 'package:garam_mobile/devices/relay.dart';
 import 'package:garam_remote/garam_remote.dart';
 
 import 'device_world.dart';
@@ -17,7 +19,7 @@ void main() {
     final scan = await world.begin();
     final ask = await scan.read(await world.show());
 
-    expect(ask.pcName, '새 PC');
+    expect(ask.name, '새 PC');
     expect(world.appended, isNull);
     // What the phone gave is what the new PC takes.
     final sponsor = world.showing!.offer(
@@ -30,6 +32,113 @@ void main() {
     expect(await ask.allow(), isTrue);
     expect(world.keys.reason, '새 PC를 허용합니다');
     expect(world.list.devices.map((one) => one.name), contains('새 PC'));
+  });
+
+  for (final (kind, made) in [
+    (DeviceKind.computer, Kind.pc),
+    (DeviceKind.browser, Kind.browser),
+  ]) {
+    test('a new ${kind.name} is added as what was chosen', () async {
+      final scan = await world.begin(kind);
+      final ask = await scan.read(await world.show('새 기기', null, made));
+
+      expect(world.openAdds, made.name);
+      expect(ask.kind, kind);
+      expect(await ask.allow(), isTrue);
+      expect(world.list.devices.last.kind, made);
+    });
+
+    for (final other in [Kind.pc, Kind.phone, Kind.browser]) {
+      if (other == made) continue;
+      test(
+        'a ${other.name} is refused where a ${kind.name} was chosen',
+        () async {
+          final scan = await world.begin(kind);
+
+          await expectLater(
+            scan.read(await world.show('새 기기', null, other)),
+            throwsA(Refusal.kind),
+          );
+          expect(world.appended, isNull);
+        },
+      );
+    }
+  }
+
+  test('a new phone that scanned this one\'s code is added', () async {
+    final show = await world.shows();
+    expect(world.openAdds, Kind.phone.name);
+    // What garam has when the new phone reads it.
+    expect(world.parts, contains('listed-offer'));
+    expect(await show.left(), approvalLasts);
+
+    await world.scan(show.code);
+    final ask = await show.scanned();
+
+    expect(ask.kind, DeviceKind.phone);
+    expect(ask.name, '새 휴대폰');
+    expect(ask.seesChats, isTrue);
+    expect(world.appended, isNull);
+    expect(await ask.allow(), isTrue);
+    expect(world.list.devices.last.kind, Kind.phone);
+  });
+
+  test('a shown code is not followed by a proof alone', () async {
+    final show = await world.shows();
+    await world.scan(show.code);
+    world.scannedProof = null;
+
+    final scanned = show.scanned();
+    var answered = false;
+    unawaited(scanned.then((_) => answered = true, onError: (_) => true));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(answered, isFalse);
+    await show.cancel();
+    await expectLater(scanned, throwsA(isA<AddRefused>()));
+  });
+
+  test('a proof that is not of the shown code is refused', () async {
+    final show = await world.shows();
+    await world.scan(show.code);
+    final proof = world.scannedProof!;
+    world.scannedProof =
+        (proof.startsWith('A') ? 'B' : 'A') + proof.substring(1);
+
+    await expectLater(show.scanned(), throwsA(Refusal.proof));
+    expect(world.appended, isNull);
+  });
+
+  test('a shown code is over after two minutes', () async {
+    final show = await world.shows();
+    await world.scan(show.code);
+    world.running += approvalLasts + const Duration(seconds: 1);
+
+    expect(await show.left(), Duration.zero);
+    await expectLater(show.scanned(), throwsA(isA<AddTimedOut>()));
+  });
+
+  test('a phone that was not allowed in time is not added', () async {
+    final show = await world.shows();
+    await world.scan(show.code);
+    final ask = await show.scanned();
+    world.running += approvalLasts;
+
+    await expectLater(ask.allow(), throwsA(isA<AddTimedOut>()));
+    expect(world.appended, isNull);
+  });
+
+  test('an offer garam does not take ends the approval', () async {
+    world.refusesParts = true;
+
+    await expectLater(world.shows(), throwsA(isA<RelayRefused>()));
+    expect(world.open, isNull);
+  });
+
+  test('a list that is not garam\'s latest shows no code', () async {
+    world.standing = Standing.forked;
+
+    await expectLater(world.shows(), throwsA(isA<AddRefused>()));
+    expect(world.open, isNull);
   });
 
   test('a list that is not garam\'s latest begins no approval', () async {
@@ -82,9 +191,85 @@ void main() {
     final code = await world.show();
     world.open = 'another';
 
-    await expectLater(scan.read(code), throwsA(isA<AddRefused>()));
+    await expectLater(scan.read(code), throwsA(isA<AddEnded>()));
     expect(world.parts, isEmpty);
   });
+
+  for (final (name, end) in <(String, void Function(World))>[
+    ('the new device ends it', (world) => world.open = null),
+    ('another is begun', (world) => world.open = 'another'),
+  ]) {
+    test('where $name after its offer, nobody is asked for', () async {
+      final ask = await (await world.shows()).scannedBy(world);
+      await ask.check();
+      var prompts = 0;
+      world.keys.held.asking = () => prompts++;
+      end(world);
+
+      await expectLater(ask.check(), throwsA(isA<AddEnded>()));
+      await expectLater(ask.allow(), throwsA(isA<AddEnded>()));
+      expect(prompts, 0);
+      expect(world.appended, isNull);
+    });
+
+    test('where $name while the prompt is up, nothing is given', () async {
+      final ask = await (await world.shows()).scannedBy(world);
+      world.keys.held.asking = () => end(world);
+
+      await expectLater(ask.allow(), throwsA(isA<AddEnded>()));
+      expect(world.appended, isNull);
+    });
+
+    test('where $name, a PC that showed its code is not added', () async {
+      final scan = await world.begin();
+      final ask = await scan.read(await world.show());
+      world.keys.held.asking = () => end(world);
+
+      await expectLater(ask.allow(), throwsA(isA<AddEnded>()));
+      expect(world.appended, isNull);
+    });
+  }
+
+  test('a look that is not answered says nothing', () async {
+    final ask = await (await world.shows()).scannedBy(world);
+    world.fails['GET /v1/me/remote/approvals'] = 1;
+
+    await ask.check();
+  });
+
+  test('a look after the time says it is over', () async {
+    final ask = await (await world.shows()).scannedBy(world);
+    world.running += approvalLasts;
+
+    await expectLater(ask.check(), throwsA(isA<AddTimedOut>()));
+  });
+
+  test('another offer under the same proof is refused', () async {
+    final show = await world.shows();
+    await world.scan(show.code);
+    final proof = world.scannedProof;
+    await world.scan(show.code, '다른 휴대폰');
+    world.scannedProof = proof;
+
+    await expectLater(show.scanned(), throwsA(Refusal.proof));
+    expect(world.appended, isNull);
+  });
+
+  for (final kind in [Kind.pc, Kind.browser]) {
+    test('a ${kind.name} that scanned a phone\'s code is refused', () async {
+      final show = await world.shows();
+      Object? refused;
+      try {
+        await world.scan(show.code, '새 기기', kind);
+        await show.scanned();
+      } on Object catch (error) {
+        refused = error;
+      }
+
+      expect(refused, Refusal.kind);
+      expect(world.appended, isNull);
+    });
+  }
 
   test('a cancelled approval is ended and adds nothing', () async {
     final scan = await world.begin();
@@ -280,5 +465,12 @@ void main() {
       expect(ask.hostsBots, bots);
       expect(ask.seesChats, sees);
     });
+  }
+}
+
+extension on AddShow {
+  Future<AddAsk> scannedBy(World world) async {
+    await world.scan(code);
+    return scanned();
   }
 }

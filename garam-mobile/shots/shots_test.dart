@@ -1,5 +1,6 @@
 // Draws the screens on a made-up PC into build/shots/ and measures the
 // chat list against the approved drawing: `make shots`.
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -12,6 +13,9 @@ import 'package:garam_mobile/app/garam_app.dart';
 import 'package:garam_mobile/app/tab_shell.dart';
 import 'package:garam_mobile/auth/lock_port.dart';
 import 'package:garam_mobile/design/crew.dart';
+import 'package:garam_mobile/devices/qr_card.dart';
+import 'package:garam_mobile/devices/add_show_screen.dart';
+import 'package:garam_mobile/devices/add_late_screen.dart';
 import 'package:garam_mobile/devices/add_confirm_screen.dart';
 import 'package:garam_mobile/devices/add_done_screen.dart';
 import 'package:garam_mobile/devices/device_list.dart';
@@ -879,8 +883,12 @@ Future<void> _showLink(
   Size? size,
   ThemeMode theme = ThemeMode.light,
   double textScale = 1,
+  bool onPhone = false,
 }) async {
-  final link = FakeLink();
+  final link = FakeLink(
+    pcName: onPhone ? '샘의 Galaxy' : '샘의 PC',
+    onPhone: onPhone,
+  );
   await _show(
     tester,
     phone,
@@ -914,7 +922,7 @@ Map<String, Finder> _linkStartParts() => {
   'says': find.text('휴대폰으로 찍어 주세요'),
   'code': _within(find.byType(PcDrawing), find.byType(CustomPaint)),
   'title': find.textContaining('찍어 주세요').last,
-  'line': find.text('PC의 설정, 기기에 있습니다.'),
+  'line': find.textContaining('PC는 설정의 기기에서'),
   'scan': _wideButton('QR 찍기'),
 };
 
@@ -929,6 +937,35 @@ Map<String, Finder> _linkConfirmParts() {
     'line': find.text('PC에서도 허용을 눌러 주세요.'),
     'cancel': _wideButton('취소'),
     'connect': _wideButton('연결'),
+  };
+}
+
+Map<String, Finder> _linkPhoneParts() => {
+  ..._linkConfirmParts(),
+  'title': find.textContaining('연결할까요?'),
+  'line': find.text('쓰던 휴대폰에서도 허용을 눌러 주세요.'),
+};
+
+Map<String, Finder> _addPhoneCodeParts() {
+  final screen = find.byType(AddShowScreen);
+  return {
+    'back': _within(screen, find.byType(BackArrow)),
+    'title': find.text('새 휴대폰으로 찍어 주세요'),
+    'how': find.textContaining('로그인한 뒤'),
+    'card': find.byType(QrCard),
+    'left': find.textContaining('남음'),
+    'cancel': _wideButton('취소'),
+  };
+}
+
+Map<String, Finder> _addPhoneLateParts() {
+  final screen = find.byType(AddLateScreen);
+  return {
+    'back': _within(screen, find.byType(BackArrow)),
+    'title': find.textContaining('멈췄습니다'),
+    'then': find.text('다시 시작하면 새 QR이 나옵니다.'),
+    'close': _wideButton('닫기'),
+    'again': _wideButton('다시 시작'),
   };
 }
 
@@ -955,16 +992,24 @@ Map<String, Finder> _linkScanParts() => {
   'frame': find.byWidgetPredicate(
     (w) => w is CustomPaint && w.size == const Size.square(220),
   ),
-  'aim': find.text('PC의 QR을 맞춰 주세요'),
+  'aim': find.text('쓰던 PC나 휴대폰의 QR을 맞춰 주세요'),
 };
 
 const _deviceStates = [
   'settings',
   'removed',
   'remove',
+  'add-kind',
+  'add-phone-code',
+  'add-phone-confirm',
+  'add-phone-done',
+  'add-phone-late',
   'add-scan',
   'add-confirm',
   'add-done',
+  'add-web-scan',
+  'add-web-confirm',
+  'add-web-done',
 ];
 
 /// The devices in the settings and allowing a new PC, by the states of
@@ -996,11 +1041,28 @@ Future<void> _showDevices(
   }
   if (state.startsWith('add')) {
     await _press(tester, find.text('기기 더하기'));
-    if (state != 'add-scan') {
+    if (state == 'add-kind') return;
+    if (state.startsWith('add-phone')) {
+      await _press(tester, find.text('휴대폰'));
+      if (state == 'add-phone-late') {
+        devices.shown.completeError(AddTimedOut());
+        devices.shown = Completer();
+      } else if (state != 'add-phone-code') {
+        devices.scanShown();
+      }
+      await tester.pumpAndSettle();
+      if (state == 'add-phone-done') await _press(tester, find.text('허용'));
+      return;
+    }
+    await _press(
+      tester,
+      find.text(state.startsWith('add-web') ? '브라우저' : 'PC'),
+    );
+    if (!state.endsWith('scan')) {
       devices.see!('code');
       await tester.pumpAndSettle();
     }
-    if (state == 'add-done') await _press(tester, find.text('허용'));
+    if (state.endsWith('done')) await _press(tester, find.text('허용'));
   }
 }
 
@@ -1083,6 +1145,59 @@ Map<String, Finder> _addDoneParts() {
     'icon': icon,
     'title': find.textContaining('허용했습니다'),
     'then': find.text('새 PC에서도 연결을 눌러 주세요.'),
+    'ok': _wideButton('확인'),
+  };
+}
+
+Map<String, Finder> _addKindParts() {
+  final sheet = find.byType(BottomSheet);
+  Finder line(LineIcon icon) => _within(
+    sheet,
+    find.byWidgetPredicate((w) => w is Line && w.icon == icon),
+  );
+  Finder row(String said) =>
+      find.ancestor(of: find.text(said), matching: find.byType(InkWell)).first;
+  return {
+    'grab': _within(sheet, find.byType(DecoratedBox)),
+    'title': find.text('무엇을 더할까요?'),
+    'phone row': row('휴대폰'),
+    'pc row': row('PC'),
+    'pc icon': _within(row('PC'), find.byType(Line)),
+    'pc name': find.text('PC'),
+    'pc when': find.text('새 PC에서 garam 앱을 쓸 때'),
+    'browser row': row('브라우저'),
+    'browser icon': line(LineIcon.globe),
+    'browser chevron': find
+        .descendant(of: row('브라우저'), matching: find.byType(Line))
+        .last,
+  };
+}
+
+Map<String, Finder> _addWebConfirmParts() {
+  final screen = find.byType(AddConfirmScreen);
+  final icon = _within(screen, find.byType(Line).last);
+  return {
+    'back': _within(screen, find.byType(BackArrow)),
+    'tile': find.ancestor(of: icon, matching: find.byType(DecoratedBox)).first,
+    'icon': icon,
+    'title': find.textContaining('허용할까요?'),
+    'name': find.text('Chrome, macOS'),
+    'role': find.text('대화만 하는 브라우저'),
+    'gives': find.textContaining('켠 PC의 봇들과'),
+    'unasked': find.textContaining('직접 시작한'),
+    'cancel': _wideButton('취소'),
+    'allow': _wideButton('허용'),
+  };
+}
+
+Map<String, Finder> _addWebDoneParts() {
+  final screen = find.byType(AddDoneScreen);
+  final icon = _within(screen, find.byType(Line));
+  return {
+    'tile': find.ancestor(of: icon, matching: find.byType(DecoratedBox)).first,
+    'icon': icon,
+    'title': find.text('브라우저를 허용했습니다'),
+    'then': find.textContaining('"웹에서 쓰기"를 켜세요'),
     'ok': _wideButton('확인'),
   };
 }
@@ -1261,6 +1376,19 @@ void main() {
               '${phone.name}-link-${steps[step]}-${theme.name}$size',
             );
           }
+          await _showLink(
+            tester,
+            phone,
+            2,
+            theme: theme,
+            textScale: scale,
+            onPhone: true,
+          );
+          expect(tester.takeException(), isNull);
+          await _save(
+            tester,
+            '${phone.name}-link-confirm-phone-${theme.name}$size',
+          );
         }
       }
       for (final theme in [ThemeMode.light, ThemeMode.dark]) {
@@ -1666,6 +1794,13 @@ void main() {
       _linkConfirmParts,
     );
     await measure(
+      'link confirm phone',
+      [(_iphone, drawing.linkPhoneIos), (_android, drawing.linkPhoneAndroid)],
+      drawing.linkConfirmTexts,
+      (phone) => _showLink(tester, phone, 2, size: framed, onPhone: true),
+      _linkPhoneParts,
+    );
+    await measure(
       'link done',
       [(_iphone, drawing.linkDoneIos), (_android, drawing.linkDoneAndroid)],
       drawing.linkDoneTexts,
@@ -1710,6 +1845,53 @@ void main() {
         [(_iphone, drawing.addDoneIos), (_android, drawing.addDoneAndroid)],
         drawing.addDoneTexts,
         _addDoneParts,
+      ),
+      (
+        'add phone code',
+        'add-phone-code',
+        [
+          (_iphone, drawing.addPhoneCodeIos),
+          (_android, drawing.addPhoneCodeAndroid),
+        ],
+        drawing.addPhoneCodeTexts,
+        _addPhoneCodeParts,
+      ),
+      (
+        'add phone late',
+        'add-phone-late',
+        [
+          (_iphone, drawing.addPhoneLateIos),
+          (_android, drawing.addPhoneLateAndroid),
+        ],
+        drawing.addPhoneLateTexts,
+        _addPhoneLateParts,
+      ),
+      (
+        'add kind',
+        'add-kind',
+        [(_iphone, drawing.addKindIos), (_android, drawing.addKindAndroid)],
+        drawing.addKindTexts,
+        _addKindParts,
+      ),
+      (
+        'add web confirm',
+        'add-web-confirm',
+        [
+          (_iphone, drawing.addWebConfirmIos),
+          (_android, drawing.addWebConfirmAndroid),
+        ],
+        drawing.addWebConfirmTexts,
+        _addWebConfirmParts,
+      ),
+      (
+        'add web done',
+        'add-web-done',
+        [
+          (_iphone, drawing.addWebDoneIos),
+          (_android, drawing.addWebDoneAndroid),
+        ],
+        drawing.addWebDoneTexts,
+        _addWebDoneParts,
       ),
     ]) {
       await measure(

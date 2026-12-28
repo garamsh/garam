@@ -165,6 +165,7 @@ func TestServer(t *testing.T) {
 	t.Run("server/logins/are-the-place-owners-alone", since040(loginsAreTheOwnersAlone))
 	t.Run("server/objects/report-each-bots-auth-kind", since040(objectsReportTheAuthKind))
 	t.Run("server/objects/report-a-declared-subscription", since0170(objectsReportADeclaredSubscription))
+	t.Run("server/objects/answer-each-bots-identity", sinceBotIdentity(objectsAnswerTheIdentity))
 }
 
 // answer is one answer of the daemon.
@@ -1374,6 +1375,34 @@ func sinceDeveloperMode(test func(t *testing.T)) func(*testing.T) {
 		}
 		test(t)
 	}
+}
+
+// sinceBotIdentity skips a test of a Bot's identity, release 0.57.0's, against a daemon that serves an
+// earlier one.
+func sinceBotIdentity(test func(t *testing.T)) func(*testing.T) {
+	return func(t *testing.T) {
+		var versions v1alpha1.Versions
+		do(t, socket, http.MethodGet, v1alpha1.VersionsPath, nil).unmarshal(t, &versions)
+		for _, v := range versions.Versions {
+			if v.Version == v1alpha1.Version && !atLeast(v.SpecRelease, 57) {
+				t.Skipf("the daemon serves %s %s, before 0.57.0", v.Version, v.SpecRelease)
+			}
+		}
+		test(t)
+	}
+}
+
+// objectsAnswerTheIdentity holds OBJ-12's identity, of a place where no Bot's isolation was turned off.
+func objectsAnswerTheIdentity(t *testing.T) {
+	name := unique("mira")
+	first := putBot(t, name, "")
+	assert.Regexp(t, `^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`, first.Identity)
+	assert.False(t, first.Unisolated, "a Bot nobody turned the isolation of off is isolated")
+	replaced := api(t, http.MethodPut, "/objects/Bot/"+name, bot(name, "", "Game Designer"))
+	require.Equal(t, http.StatusOK, replaced.status, replaced.raw)
+	assert.Equal(t, first.Identity, getEntry(t, "Bot", name).Identity, "it stays the Bot's while the place holds it")
+	require.Equal(t, http.StatusNoContent, api(t, http.MethodDelete, "/objects/Bot/"+name, nil).status)
+	assert.NotEqual(t, first.Identity, putBot(t, name, "").Identity, "no other Bot is given it")
 }
 
 // placeSetsBotsMemory holds PLACE-4, of a place that limits its Bots together.

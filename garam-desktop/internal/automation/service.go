@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/garamsh/garam/garam-desktop/internal/githubwait"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/lib/errorx"
@@ -63,6 +64,9 @@ type Service interface {
 	Change(ctx context.Context, id string, d Draft) (Resource, error)
 	// Remove forgets the automation id.
 	Remove(ctx context.Context, id string) error
+	// FireGitHub is Fire for the automations an event of GitHub starts,
+	// apart so that a slow answer of GitHub's holds no schedule back.
+	FireGitHub(ctx context.Context) error
 	// Fire chats each due automation's instruction to its bot as the
 	// owner, in a task marked as the automation's, whatever the bot's
 	// engine signs in with (ADR-0450 decision 24). A due time is
@@ -98,6 +102,9 @@ type Service interface {
 	// that came before the switch was turned off, the latest starts it
 	// and the others are taken and start nothing.
 	Fetch(ctx context.Context) (waits bool, err error)
+	// Watch has githubwait read the events of GitHub automations. Until
+	// then none is made and none is read.
+	Watch(g GitHub)
 	// Run fetches until ctx ends, and reports each failure once by
 	// failed.
 	Run(ctx context.Context, failed func(error))
@@ -118,6 +125,7 @@ type service struct {
 	// webhook.
 	registered func(ctx context.Context, bot string) (bool, error)
 	outside    atomic.Pointer[Outside]
+	github     atomic.Pointer[GitHub]
 	touch      chan struct{}
 	// purge says the webhooks of organizations' bots are yet to delete.
 	purge atomic.Bool
@@ -159,8 +167,12 @@ func (s *service) Create(ctx context.Context, d Draft) (Resource, error) {
 	if d.Spec.Allow.All {
 		return Resource{}, ErrAllow
 	}
+	read, err := s.readable(ctx, d.Spec)
+	if err != nil {
+		return Resource{}, err
+	}
 	now := s.now()
-	r := Resource{ID: rand.Text(), Spec: d.Spec, Instruction: d.Instruction, Since: now, Created: now}
+	r := Resource{ID: rand.Text(), Spec: d.Spec, Instruction: d.Instruction, Since: now, Created: now, Read: read}
 	if err := s.repository.Add(ctx, r); err != nil {
 		return Resource{}, err
 	}
@@ -201,6 +213,15 @@ func (s *service) Change(ctx context.Context, id string, d Draft) (Resource, err
 	if errors.Is(err, ErrUnknown) {
 		return Resource{}, err
 	}
+	// A GitHub automation turned on, or given another event or bot, is
+	// read anew, which must find something to wait for.
+	anew := d.Spec.GitHub != nil && (err != nil || rearmed(old.Spec, d.Spec))
+	var read githubwait.Reading
+	if anew {
+		if read, err = s.readable(ctx, d.Spec); err != nil {
+			return Resource{}, err
+		}
+	}
 	// The webhook goes before the schedule takes its place.
 	if err == nil && old.Spec.Webhook && !d.Spec.Webhook && (!d.Spec.Allow.All || old.Spec.Allow.All) {
 		if err := s.unhook(ctx, id); err != nil {
@@ -215,6 +236,9 @@ func (s *service) Change(ctx context.Context, id string, d Draft) (Resource, err
 		}
 		if !sameSchedule(r.Spec.Schedule, d.Spec.Schedule) || d.Spec.On && !r.Spec.On {
 			r.Since = s.now()
+		}
+		if anew || rearmed(r.Spec, d.Spec) {
+			r.Since, r.Read, r.Status.Error, r.Status.LastFiredAt = s.now(), read, "", nil
 		}
 		// Why the last bot's requests waited says nothing of another's.
 		if r.Spec.Bot != d.Spec.Bot {
@@ -286,7 +310,7 @@ func sameSchedule(a, b *Schedule) bool {
 // firing.
 func (s *service) shown(ctx context.Context, r Resource) Resource {
 	r.Status.NextAt, r.Status.Held, r.Status.Unchecked = nil, false, false
-	r.Status.Restart, r.Status.CheckKey = false, false
+	r.Status.Restart, r.Status.CheckKey, r.Status.Until = false, false, nil
 	if r.Spec.On && r.Spec.Bot != "" {
 		runs, err := s.engines.RunsUnattended(ctx, r.Spec.Bot)
 		r.Status.Held, r.Status.Unchecked = err != nil || !runs, err != nil
@@ -294,7 +318,7 @@ func (s *service) shown(ctx context.Context, r Resource) Resource {
 			given, err := s.engines.GivenKey(ctx, r.Spec.Bot)
 			// A schedule fires a bot that signs in without a key too
 			// (ADR-0450 decision 24); a webhook's request does not.
-			r.Status.Held = r.Spec.Schedule == nil || err != nil || given
+			r.Status.Held = r.Spec.Webhook || err != nil || given
 			works := false
 			if err == nil && given {
 				works, err = s.engines.KeyWorks(ctx, r.Spec.Bot)
@@ -306,6 +330,10 @@ func (s *service) shown(ctx context.Context, r Resource) Resource {
 	if r.Spec.On && !r.Status.Held && r.Spec.Schedule != nil {
 		next := r.Spec.Schedule.upcoming(r.Since, s.now())
 		r.Status.NextAt = &next
+	}
+	if r.Spec.On && r.Spec.GitHub != nil {
+		until := r.Spec.GitHub.until(r.Since)
+		r.Status.Until = &until
 	}
 	return r
 }
@@ -345,12 +373,25 @@ func (s *service) allowOf(ctx context.Context, id string) (Allow, error) {
 }
 
 // valid answers d with its schedule, condition and allow list
-// normalized, or why it cannot be kept. A schedule or a request from
-// outside starts an automation, one of the two, and no message does
-// (ADR-0320 §Errata, ADR-0428).
+// normalized, or why it cannot be kept. A schedule, a request from
+// outside or an event of GitHub starts an automation, one of the three,
+// and no message does (ADR-0320 §Errata, ADR-0428, ADR-0474).
 func (s *service) valid(ctx context.Context, d Draft) (Draft, error) {
-	if d.Spec.Webhook == (d.Spec.Schedule != nil) {
+	starts := 0
+	for _, one := range []bool{d.Spec.Webhook, d.Spec.Schedule != nil, d.Spec.GitHub != nil} {
+		if one {
+			starts++
+		}
+	}
+	if starts != 1 {
 		return Draft{}, ErrSchedule
+	}
+	if d.Spec.GitHub != nil {
+		event, err := d.Spec.GitHub.normalized()
+		if err != nil {
+			return Draft{}, err
+		}
+		d.Spec.GitHub = &event
 	}
 	if d.Spec.Schedule != nil {
 		schedule, err := d.Spec.Schedule.normalized()

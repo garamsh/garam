@@ -1,10 +1,10 @@
-/// The devices of the owner's account, and allowing a new PC from this
+/// The devices of the owner's account, and allowing a new one from this
 /// phone (specs/remote-devices §6.3).
 library;
 
 import 'package:flutter/widgets.dart';
 
-enum DeviceKind { phone, computer }
+enum DeviceKind { phone, computer, browser }
 
 class Device {
   const Device({
@@ -68,33 +68,71 @@ abstract interface class DevicesPort {
   /// [ResultUnknown] where whether it did cannot be read.
   Future<void> remove(String id);
 
-  /// Begins to allow a new PC, which shows its code once this has.
-  Future<AddScan> add();
+  /// Begins to allow a new device of [kind]: an [AddShow] for a phone,
+  /// which scans this one's code, and an [AddScan] for the others, which
+  /// show their own. A device of another kind is refused.
+  Future<AddStart> add(DeviceKind kind);
 }
 
-/// An approval this phone began, until the new PC's code is read.
-abstract interface class AddScan {
-  /// The camera's view. It hands [onCode] the text of the first code of a
-  /// new device that it reads, and asks for the camera itself.
-  Widget scanner(ValueChanged<String> onCode);
+/// The approval could not be finished within the time it lasts.
+class AddTimedOut implements Exception {
+  @override
+  String toString() => 'AddTimedOut';
+}
 
-  /// What the new PC behind [code] asks. It fails where the code is none
-  /// of this approval or the time is over.
-  Future<AddAsk> read(String code);
+/// garam no longer has the approval open: the new device ended it, or
+/// another of the account's devices did.
+class AddEnded implements Exception {
+  const AddEnded();
 
+  @override
+  String toString() => 'AddEnded';
+}
+
+/// An approval this phone began.
+sealed class AddStart {
   /// Ends the approval where nothing was allowed.
   Future<void> cancel();
 }
 
-/// A new PC that this phone may allow.
+/// An approval in which the new phone scans the code this one shows.
+abstract interface class AddShow implements AddStart {
+  /// The text of the code. Its secret never goes to garam.
+  String get code;
+
+  /// How long the approval still lasts.
+  Future<Duration> left();
+
+  /// What the new phone asks, once it has scanned. It throws
+  /// [AddTimedOut] where the time is over first.
+  Future<AddAsk> scanned();
+}
+
+/// An approval in which this phone scans the new device's code.
+abstract interface class AddScan implements AddStart {
+  /// The camera's view. It hands [onCode] the text of the first code of a
+  /// new device that it reads, and asks for the camera itself.
+  Widget scanner(ValueChanged<String> onCode);
+
+  /// What the new device behind [code] asks. It fails where the code is none
+  /// of this approval or the time is over.
+  Future<AddAsk> read(String code);
+}
+
+/// A new device that this phone may allow.
 abstract interface class AddAsk {
-  String get pcName;
+  DeviceKind get kind;
+  String get name;
 
   /// Whether the owner's bots run on it.
   bool get hostsBots;
 
   /// Whether it reads the chats with the bots of the owner's other PCs.
   bool get seesChats;
+
+  /// Looks whether it may still be allowed. It throws [AddEnded] or
+  /// [AddTimedOut] where it no longer may.
+  Future<void> check();
 
   /// Signs the approval, which asks for the person first. It answers
   /// false where the person turned back from that, fails where the

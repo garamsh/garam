@@ -98,6 +98,9 @@ final class DeviceList {
   /// The entries as they were signed.
   List<Signed> get entries => List.unmodifiable(_entries);
 
+  /// The hash of the entry at [place] of [entries].
+  Hash hashOf(int place) => _hashes[place];
+
   /// The leavings of the listed browsers that left, as they were signed.
   List<Signed> get leavings => List.unmodifiable(_left.values);
 

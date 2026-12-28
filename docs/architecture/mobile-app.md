@@ -106,8 +106,9 @@ so on each screen.
 - **A chat says how far the owner's words got** (ADR-0447 §5) until the
   PC has them.
 - **A phone that no PC has approved is led to linking once**
-  (`lib/devices/`): the camera reads the PC's code, the person confirms
-  the PC it names, and the PC allows it too. Linking goes through one
+  (`lib/devices/`): the camera reads the code a PC or another phone
+  shows, the person confirms the device it names, and that one allows it
+  too. Linking goes through one
   port, `LinkPort`, which only a build with remote use has an
   implementation of (`PhoneLink`), so a release shows none of these
   screens.
@@ -121,11 +122,18 @@ so on each screen.
   nothing opens.
 - **Android libraries are pinned by version**, with no file of their
   hashes.
-- **The settings list the account's devices and allow a new PC**: each
-  device but this phone can be taken away once the person says so.
-  Allowing a PC reads its code, says what it is for and what it will
-  get, and signs only after the phone's own check; there is no way back
-  while that runs. All of it goes through one port, `DevicesPort`, which
+- **The settings list the account's devices and allow a new PC or a
+  browser**: each device but this phone can be taken away once the person
+  says so. The person first chooses a phone, a PC or a browser, which the
+  phone's offer and the approval at garam name, and a code of another
+  kind of device is refused. For a PC or a browser this phone reads the
+  new device's code; for a phone it shows one, with the time it has left,
+  and the new phone reads it. Either way it says what the device is and
+  what it will get, and signs only after the phone's own check; there is
+  no way back while that runs. While it asks, the phone keeps looking
+  at garam, and an approval that is over there closes the question; it
+  looks again before the check and before it gives the entry. A code
+  whose time is over, or that was read, is shown no longer. All of it goes through one port, `DevicesPort`, which
   only a build with remote use has an implementation of (`PhoneDevices`).
 - **The device list is read off the kept list.** Names, kinds and when
   each was added come from its entries, and from garam only which are
@@ -230,8 +238,9 @@ so on each screen.
   after 15 minutes, or when a screen asks. Nothing of one session is sent
   in another, and forgetting the phone waits for the requests that are
   out. No screen starts it yet,
-  the phone does not replace its own keys, and no screen reads the lists
-  the PC confirms.
+  and the phone does not replace its own keys. The device list waits on a
+  removal for each PC until the phone has kept that PC's word that it acts
+  by the entry.
 - **The lists are put together from each PC's `view` words**
   (`lib/host/link/views.dart`), held in memory and asked for whole as the
   phone connects. While a screen watches them each PC is told every 30
@@ -239,7 +248,10 @@ so on each screen.
   in a PC's live numbers asks it for the whole. A space the PC
   does not say is shown as none, never as the owner's own. An open chat
   is put together from its `chat.page` words (`pages.dart`), and asks
-  only for what changed where it was read before. The owner's words show
+  only for what changed where it was read before. What is older is asked
+  for near the top of the conversation and drawn from the lowest place
+  that runs on unbroken to the latest, and the rest of a cut text on its
+  own press. The owner's words show
   from the moment they are written, with how far they got (`outbox.dart`). So does an answer to a card
   until its receipt comes.
   Nothing starts it yet.

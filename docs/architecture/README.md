@@ -3262,7 +3262,7 @@ ADRs:
   a turn that read it, sends is marked; limits, waits and one stop
   switch; a subscription bot is woken too, but by no webhook;
   supersedes 0321 and 0377 in part, amends 0320 and 0446; amended by
-  0451; accepted, not built
+  0451 and 0474; accepted, not built
 - [0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-turns-it-on-at-that-pc-with-the-systems-password-and-this-replaces-developer-mode.md)
   — a personal bot has a setting, isolated or not; the owner alone turns
   isolation off, in the app at that PC and with the system's password,
@@ -3371,3 +3371,7 @@ ADRs:
   with no limit, and the engine joins the conversation's before it
   starts, so that what the conversation's limit ends never ends the
   workspace; supersedes 0469 in part; accepted, built
+- [0474](./adr/0474-the-owner-makes-a-one-time-automation-on-a-pull-request-or-a-ci-run-and-what-starts-a-bot-is-read-as-one-list.md)
+  — the owner makes an automation that runs once when a pull request or
+  a CI run ends; what starts a bot is read as one list; a bot may note
+  its wait; amends 0450; accepted, built in part

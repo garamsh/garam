@@ -25,6 +25,7 @@ import (
 
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/agentserver"
 	"github.com/garamsh/garam/bot/internal/botsession"
 	"github.com/garamsh/garam/bot/internal/hostnet"
 )
@@ -77,7 +78,12 @@ const adapterState = "/workspace/session"
 func testAdapter() int {
 	stops := make(chan os.Signal, 1)
 	signal.Notify(stops, syscall.SIGTERM)
-	server := &http.Server{ReadHeaderTimeout: time.Second, Addr: "127.0.0.1:7700", Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	// At the socket a run names to it, and at the port where it names none, as an adapter does.
+	network, address := "tcp", "127.0.0.1:7700"
+	if socket := agentserver.TakeSocket(); socket != "" {
+		network, address = "unix", socket
+	}
+	server := &http.Server{ReadHeaderTimeout: time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		state, err := os.ReadFile(adapterState)
 		switch {
 		case r.Header.Get("Authorization") != "Bearer token":
@@ -107,7 +113,17 @@ func testAdapter() int {
 			writeJSON(w, session)
 		}
 	})}
-	go func() { _ = server.ListenAndServe() }()
+	var listener net.Listener
+	var err error
+	if network == "unix" {
+		listener, err = agentserver.Listen(context.Background(), address)
+	} else {
+		listener, err = net.Listen(network, address)
+	}
+	if err != nil {
+		return exitFailed
+	}
+	go func() { _ = server.Serve(listener) }()
 	<-stops
 	time.Sleep(time.Second)
 
@@ -794,6 +810,59 @@ func TestBefore_ARunIsOfTheVersionBeforeWhileTheProgramIsOnTrial(t *testing.T) {
 	assert.True(t, runs(cfg.Helper))
 	assert.False(t, runs(before))
 	assert.Equal(t, "1.0", runOf(p, "one").made.Version)
+}
+
+// toPort is what a run's shell prints of the port and of the socket its adapter is served at.
+const toPort = "(exec 3<>/dev/tcp/127.0.0.1/7700) 2>/dev/null && echo open || echo shut; stat -c '%F %a' /run/garam-bot/agent/adapter.sock 2>/dev/null || echo none"
+
+// reached is what a run of p says of its adapter once the adapter answers it.
+func reached(t *testing.T, p *Provider, name v1alpha1.Name) string {
+	t.Helper()
+	says(t, p, name, agent.SessionWorking)
+	require.Equal(t, botsession.Working, p.Work(t.Context(), name), "the provider's dial reaches the adapter")
+	result, err := p.Exec(t.Context(), name, v1alpha1.ExecRequest{Command: []string{"bash", "-c", toPort}})
+	require.NoError(t, err)
+
+	return string(result.Stdout)
+}
+
+func TestAdapter_IsServedAtASocketItsOwnAccountAloneOpensAndAtNoPort(t *testing.T) {
+	cfg, _ := outlivedConfig(t)
+	cfg.StartRunner = (&units{}).start(t, &cfg)
+	p := newTestProvider(t, cfg)
+	running(t, p, "one", v1alpha1.Spec{Ports: []uint16{agent.Port}})
+
+	said := reached(t, p, "one")
+
+	assert.Equal(t, "shut\nsocket 600\n", said)
+	conn, err := p.Dial(t.Context(), "one", agent.Port)
+	require.NoError(t, err)
+	require.NoError(t, conn.Close())
+}
+
+// A run made by a version that names no socket has its adapter at the port, and the provider that takes it
+// over dials it as it did.
+func TestTakeOver_ARunWhoseAdapterServesAtThePortIsStillReached(t *testing.T) {
+	cfg, _ := outlivedConfig(t)
+	own, started := cfg, cfg
+	folder := t.TempDir()
+	program, err := os.ReadFile(cfg.Helper)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(folder, filepath.Base(cfg.Helper)), program, 0o700)) //nolint:gosec // a program
+	own.Before = func() (string, string) { return "0.9", folder }
+	u := &units{}
+	own.StartRunner = u.start(t, &started)
+	first := newTestProvider(t, own)
+	running(t, first, "one", v1alpha1.Spec{})
+	require.Equal(t, "open\nnone\n", reached(t, first, "one"), "control: it was given no socket")
+	require.NoError(t, first.Close())
+
+	next := started
+	next.StartRunner = own.StartRunner
+	p := newTestProvider(t, next)
+	t.Cleanup(func() { _ = p.Delete(context.Background(), "one") })
+
+	assert.Equal(t, "open\nnone\n", reached(t, p, "one"))
 }
 
 // The restart of a runner's unit ends the runner of before, which the limit

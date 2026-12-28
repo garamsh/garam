@@ -5,29 +5,15 @@ import '../design/measures.dart';
 import '../design/theme.dart';
 import '../design/wide_button.dart';
 import '../l10n/app_localizations.dart';
+import 'device_icon.dart';
 import 'devices_port.dart';
+import 'sheet.dart';
 import 'pc_words.dart';
 
 /// Asks before [device] is taken away. It answers true where the person
 /// says so.
 Future<bool> askRemove(BuildContext context, Device device) async {
-  final dark = Theme.of(context).brightness == Brightness.dark;
-  return await showModalBottomSheet<bool>(
-        context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        backgroundColor: paletteOf(context).popover,
-        barrierColor: Colors.black.withValues(
-          alpha: dark ? SheetMeasures.scrimDark : SheetMeasures.scrim,
-        ),
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(
-            top: Radius.circular(SheetMeasures.radius),
-          ),
-        ),
-        builder: (_) => _RemoveSheet(device),
-      ) ??
-      false;
+  return await showSheet<bool>(context, (_) => _RemoveSheet(device)) ?? false;
 }
 
 class _RemoveSheet extends StatelessWidget {
@@ -51,17 +37,7 @@ class _RemoveSheet extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: Container(
-                width: SheetMeasures.grabWidth,
-                height: SheetMeasures.grabHeight,
-                margin: const EdgeInsets.only(bottom: SheetMeasures.grabBottom),
-                decoration: ShapeDecoration(
-                  color: palette.input,
-                  shape: const StadiumBorder(),
-                ),
-              ),
-            ),
+            const SheetGrab(),
             Center(
               child: Container(
                 width: SheetMeasures.tile,
@@ -72,9 +48,7 @@ class _RemoveSheet extends StatelessWidget {
                 ),
                 child: Center(
                   child: Line(
-                    device.kind == DeviceKind.phone
-                        ? LineIcon.phone
-                        : LineIcon.computer,
+                    deviceIcon(device.kind),
                     size: SheetMeasures.tileIcon,
                     color: palette.foreground,
                   ),

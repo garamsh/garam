@@ -334,6 +334,31 @@ describe("how far allowing a send for good reaches", () => {
     expect(screen.queryByRole("button", { name: "card.send" })).toBeNull();
   });
 
+  test("marks each hidden character where it stands, and says so", () => {
+    const { container } = draw({
+      ...CARDS.send,
+      facts: [
+        { name: "name", value: `Kim${RTL}moc` },
+        { name: "scope", value: "organization" },
+        { name: "organization", value: "Ac\u200bme" },
+        { name: "title", value: "a\nb" },
+        { name: "text", value: "line\nhi\u{e0041} 👩\u200d💻 ❤\ufe0f" },
+      ],
+    });
+    screen.getByText("card.send.hidden");
+    const marks = [...container.querySelectorAll("[data-hidden-mark]")].map(
+      (one) => one.textContent,
+    );
+    expect(marks).toEqual(["[U+202E]", "[U+000A]", "[U+E0041]"]);
+    expect(container.textContent).not.toContain(RTL);
+  });
+
+  test("says nothing of a text with nothing hidden", () => {
+    const { container } = draw(sending("one\ntwo\t👩\u200d💻"));
+    expect(screen.queryByText("card.send.hidden")).toBeNull();
+    expect(container.querySelector("[data-hidden-mark]")).toBeNull();
+  });
+
   test("shows what else is sent", () => {
     draw(
       reaching(

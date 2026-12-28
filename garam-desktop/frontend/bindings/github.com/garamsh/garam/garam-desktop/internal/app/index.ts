@@ -3,6 +3,7 @@
 
 import * as AccountService from "./accountservice.js";
 import * as AdministrationService from "./administrationservice.js";
+import * as AutomationListService from "./automationlistservice.js";
 import * as AutomationService from "./automationservice.js";
 import * as BotPermissionService from "./botpermissionservice.js";
 import * as BotStatusService from "./botstatusservice.js";
@@ -54,6 +55,7 @@ import * as WakingService from "./wakingservice.js";
 export {
     AccountService,
     AdministrationService,
+    AutomationListService,
     AutomationService,
     BotPermissionService,
     BotStatusService,
@@ -120,6 +122,8 @@ export {
 
 export type {
     AccountsAnswer,
+    AutomationRow,
+    AutomationTool,
     BotIsolation,
     BotPermissions,
     BotWaking,

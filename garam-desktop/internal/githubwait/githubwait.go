@@ -73,27 +73,33 @@ var (
 	errStopped = errorx.New(errorx.KindFailedPrecondition, "everything is stopped")
 )
 
-// Target is what a wait is for: the pull request PullRequest of
-// Repository, or the CI of its commit Ref.
+// Target is what is waited for: the pull request PullRequest of
+// Repository, or the CI of its commit Ref, or with Checks the CI of the
+// commit that pull request stands at when it is read.
 type Target struct {
 	Repository  string
 	PullRequest int
 	Ref         string
+	Checks      bool
 }
 
 func (t Target) about() string {
 	if t.Ref != "" {
 		return fmt.Sprintf("the CI run of %s at %s", t.Repository, t.Ref)
 	}
+	if t.Checks {
+		return fmt.Sprintf("the CI run of %s#%d", t.Repository, t.PullRequest)
+	}
 	return fmt.Sprintf("pull request %s#%d", t.Repository, t.PullRequest)
 }
 
-func (t Target) check() error {
+// Check says whether t names something of GitHub's.
+func (t Target) Check() error {
 	_, name, _ := strings.Cut(t.Repository, "/")
 	if !repositoryName.MatchString(t.Repository) || name == "." || name == ".." {
 		return errorx.New(errorx.KindInvalidArgument, "repository is owner/name")
 	}
-	if (t.PullRequest > 0) == (t.Ref != "") || t.PullRequest < 0 {
+	if (t.PullRequest > 0) == (t.Ref != "") || t.PullRequest < 0 || t.Checks && t.PullRequest == 0 {
 		return errorx.New(errorx.KindInvalidArgument, "give pull_request or checks_of, one of them")
 	}
 	if t.Ref != "" && (!refName.MatchString(t.Ref) ||
@@ -108,11 +114,14 @@ type watched struct {
 	Repository  string `json:"repository"`
 	PullRequest int    `json:"pullRequest,omitempty"`
 	Ref         string `json:"ref,omitempty"`
+	Checks      bool   `json:"checks,omitempty"`
 	// ETag makes the next request conditional, State is what the last
 	// answer held, and Read when GitHub was last asked, in milliseconds.
 	ETag  string `json:"etag,omitempty"`
 	State string `json:"state,omitempty"`
 	Read  int64  `json:"read"`
+	// Ended is when a final State was reached.
+	Ended time.Time `json:"ended,omitzero"`
 }
 
 func (w watched) String() string {
@@ -147,10 +156,10 @@ type PermitsInTask func(ctx context.Context, task, id string) (bool, error)
 // reading is the last answer about one thing, which every wait for it
 // shares, so that it is asked about once a minute whoever waits.
 type reading struct {
-	mu          sync.Mutex
-	at          time.Time
-	state, etag string
-	err         error
+	mu   sync.Mutex
+	at   time.Time
+	last Reading
+	err  error
 }
 
 // Service makes and watches the waits for GitHub.
@@ -192,7 +201,7 @@ func New(
 func (s *Service) Wait(
 	ctx context.Context, bot, task string, target Target, when message.When,
 ) (message.Wait, error) {
-	if err := target.check(); err != nil {
+	if err := target.Check(); err != nil {
 		return message.Wait{}, err
 	}
 	connector, err := s.given(ctx, bot)
@@ -218,10 +227,10 @@ func (s *Service) Wait(
 	if err != nil {
 		return message.Wait{}, err
 	}
-	at, state, etag, err := s.ask(ctx, connector, w)
-	if err == nil && final(state) {
+	at, got, err := s.ask(ctx, connector, w)
+	if err == nil && got.Done() {
 		err = errorx.New(errorx.KindFailedPrecondition,
-			fmt.Sprintf("%s is %s already: read it now", target.about(), state))
+			fmt.Sprintf("%s is %s already: read it now", target.about(), got.State))
 	}
 	// What follows holds although the call is cut off: a wait left with
 	// nothing read would watch from whatever it found later.
@@ -229,7 +238,7 @@ func (s *Service) Wait(
 	if err != nil {
 		return message.Wait{}, errors.Join(err, s.messages.CancelWait(ctx, bot, task, made.ID))
 	}
-	w.State, w.ETag = state, etag
+	w.State, w.ETag = got.State, got.ETag
 	return made, s.messages.Watching(ctx, made.ID, w.String(), at)
 }
 
@@ -300,7 +309,7 @@ func (s *Service) look(ctx context.Context, one message.Watch) error {
 		return nil
 	}
 	w.Read = now.UnixMilli()
-	at, state, etag, err := s.ask(ctx, connector, w)
+	at, got, err := s.ask(ctx, connector, w)
 	switch {
 	case errors.Is(err, errStopped):
 		return nil
@@ -310,10 +319,10 @@ func (s *Service) look(ctx context.Context, one message.Watch) error {
 		return errors.Join(err, s.messages.Watching(ctx, one.ID, w.String(), time.Time{}))
 	// Where the first read never finished, only a final state says that
 	// something came of it.
-	case (w.State != "" && state != w.State) || (w.State == "" && final(state)):
+	case (w.State != "" && got.State != w.State) || (w.State == "" && got.Done()):
 		return s.messages.EndWatch(ctx, one.ID, message.EndChanged)
 	}
-	w.State, w.ETag = state, etag
+	w.State, w.ETag = got.State, got.ETag
 	return s.messages.Watching(ctx, one.ID, w.String(), at)
 }
 
@@ -335,8 +344,8 @@ func (s *Service) prune() {
 // within the last minute, and else what it answers now.
 func (s *Service) ask(
 	ctx context.Context, connector string, w watched,
-) (at time.Time, state, etag string, err error) {
-	key := fmt.Sprintf("%s %s %d %s", connector, w.Repository, w.PullRequest, w.Ref)
+) (at time.Time, last Reading, err error) {
+	key := fmt.Sprintf("%s %s %d %s %t", connector, w.Repository, w.PullRequest, w.Ref, w.Checks)
 	s.guard.Lock()
 	r := s.readings[key]
 	if r == nil {
@@ -350,27 +359,28 @@ func (s *Service) ask(
 	defer r.mu.Unlock()
 	now := s.now()
 	if !r.at.IsZero() && now.Sub(r.at) < between {
-		return r.at, r.state, r.etag, r.err
+		return r.at, r.last, r.err
 	}
 	if now.Before(until) {
-		return time.Time{}, "", "", errLater
+		return time.Time{}, Reading{}, errLater
 	}
 	stop, err := s.messages.StopSwitch(ctx)
 	if err != nil {
-		return time.Time{}, "", "", err
+		return time.Time{}, Reading{}, err
 	}
 	if stop.On {
-		return time.Time{}, "", "", errStopped
+		return time.Time{}, Reading{}, errStopped
 	}
-	if r.etag != "" {
-		w.State, w.ETag = r.state, r.etag
+	if r.last.ETag != "" {
+		w.State, w.ETag, w.Ended = r.last.State, r.last.ETag, r.last.Ended
 	}
 	r.at = now
-	state, etag, r.err = s.read(ctx, connector, w)
+	var got Reading
+	got, r.err = s.read(ctx, connector, w)
 	if r.err == nil {
-		r.state, r.etag = state, etag
+		r.last = got
 	}
-	return r.at, r.state, r.etag, r.err
+	return r.at, r.last, r.err
 }
 
 // block keeps GitHub from being asked with connector's sign-in until the
@@ -420,18 +430,63 @@ func (s *Service) given(ctx context.Context, bot string) (string, error) {
 }
 
 // read asks GitHub for the state of w, conditionally where w holds an
-// ETag: an unchanged answer is the state w holds.
-func (s *Service) read(ctx context.Context, connector string, w watched) (state, etag string, err error) {
+// ETag: an unchanged answer is the state w holds. The CI of a pull
+// request is read at the commit the pull request stands at now, which
+// is asked first.
+func (s *Service) read(ctx context.Context, connector string, w watched) (got Reading, err error) {
+	if w.Checks {
+		var pull struct {
+			Head struct {
+				SHA string `json:"sha"`
+			} `json:"head"`
+		}
+		path := []string{"repos", w.Repository, "pulls", fmt.Sprint(w.PullRequest)}
+		if _, _, err := s.get(ctx, connector, path, "", "", decoded(&pull)); err != nil {
+			return Reading{}, err
+		}
+		if !refName.MatchString(pull.Head.SHA) {
+			return Reading{}, errLater
+		}
+		w.Ref = pull.Head.SHA
+	}
+	path, query := []string{"repos", w.Repository, "pulls", fmt.Sprint(w.PullRequest)}, ""
+	if w.Ref != "" {
+		path = []string{"repos", w.Repository, "commits", w.Ref, "check-suites"}
+		query = fmt.Sprintf("per_page=%d", suitesRead)
+	}
+	etag, unchanged, err := s.get(ctx, connector, path, query, w.ETag, func(body io.Reader) (err error) {
+		got, err = stateOf(w, body)
+		return err
+	})
+	if unchanged {
+		return Reading{State: w.State, ETag: w.ETag, Ended: w.Ended}, nil
+	}
+	got.ETag = etag
+	return got, err
+}
+
+// decoded reads an answer into v.
+func decoded(v any) func(io.Reader) error {
+	return func(body io.Reader) error {
+		if err := json.NewDecoder(body).Decode(v); err != nil {
+			return errLater
+		}
+		return nil
+	}
+}
+
+// get asks GitHub for path with connector's sign-in and has take read
+// the answer. With etag the request is conditional, and unchanged says
+// that GitHub answered that nothing changed, which take does not see.
+func (s *Service) get(
+	ctx context.Context, connector string, path []string, query, etag string, take func(io.Reader) error,
+) (answered string, unchanged bool, err error) {
 	at, err := url.Parse(s.api)
 	if err != nil {
-		return "", "", errorx.Wrap(err, "read GitHub's address")
+		return "", false, errorx.Wrap(err, "read GitHub's address")
 	}
-	if w.Ref != "" {
-		at = at.JoinPath("repos", w.Repository, "commits", w.Ref, "check-suites")
-		at.RawQuery = fmt.Sprintf("per_page=%d", suitesRead)
-	} else {
-		at = at.JoinPath("repos", w.Repository, "pulls", fmt.Sprint(w.PullRequest))
-	}
+	at = at.JoinPath(path...)
+	at.RawQuery = query
 	err = s.connectors.WithToken(ctx, connector, func(token connectors.Token) error {
 		request, err := http.NewRequestWithContext(ctx, http.MethodGet, at.String(), nil)
 		if err != nil {
@@ -439,8 +494,8 @@ func (s *Service) read(ctx context.Context, connector string, w watched) (state,
 		}
 		request.Header.Set("Accept", "application/vnd.github+json")
 		request.Header.Set("Authorization", "Bearer "+string(token))
-		if w.ETag != "" {
-			request.Header.Set("If-None-Match", w.ETag)
+		if etag != "" {
+			request.Header.Set("If-None-Match", etag)
 		}
 		answer, err := s.client.Do(request)
 		if err != nil {
@@ -449,13 +504,12 @@ func (s *Service) read(ctx context.Context, connector string, w watched) (state,
 		defer func() { _ = answer.Body.Close() }()
 		s.block(connector, answer.Header)
 		switch {
-		case answer.StatusCode == http.StatusNotModified && w.ETag != "":
-			state, etag = w.State, w.ETag
+		case answer.StatusCode == http.StatusNotModified && etag != "":
+			unchanged = true
 			return nil
 		case answer.StatusCode == http.StatusOK:
-			etag = answer.Header.Get("ETag")
-			state, err = stateOf(w, io.LimitReader(answer.Body, answerLimit))
-			return err
+			answered = answer.Header.Get("ETag")
+			return take(io.LimitReader(answer.Body, answerLimit))
 		case answer.StatusCode == http.StatusUnauthorized:
 			return connectors.ErrSignInAgain
 		// A rate limit answers 403 or 429, as a refusal does 403.
@@ -467,63 +521,71 @@ func (s *Service) read(ctx context.Context, connector string, w watched) (state,
 		}
 		return errUnreadable
 	})
-	return state, etag, err
+	return answered, unchanged, err
 }
 
-// stateOf takes the state of w out of body and leaves the rest.
-func stateOf(w watched, body io.Reader) (string, error) {
+// stateOf takes the state of w, and when it was reached where it is
+// final, out of body and leaves the rest.
+func stateOf(w watched, body io.Reader) (Reading, error) {
 	var a struct {
-		State  string  `json:"state"`
-		Merged bool    `json:"merged"`
-		Draft  bool    `json:"draft"`
-		Total  int     `json:"total_count"`
-		Suites []suite `json:"check_suites"`
+		State    string    `json:"state"`
+		Merged   bool      `json:"merged"`
+		Draft    bool      `json:"draft"`
+		MergedAt time.Time `json:"merged_at"`
+		ClosedAt time.Time `json:"closed_at"`
+		Total    int       `json:"total_count"`
+		Suites   []suite   `json:"check_suites"`
 	}
 	if err := json.NewDecoder(body).Decode(&a); err != nil {
-		return "", errLater
+		return Reading{}, errLater
 	}
 	if w.Ref != "" {
 		if a.Total > suitesRead {
-			return "", errUnreadable
+			return Reading{}, errUnreadable
 		}
 		return stateOfChecks(a.Suites), nil
 	}
 	switch {
 	case a.Merged:
-		return stateMerged, nil
+		return Reading{State: stateMerged, Ended: a.MergedAt}, nil
 	case a.State == stateClosed:
-		return stateClosed, nil
+		return Reading{State: stateClosed, Ended: a.ClosedAt}, nil
 	case a.State != stateOpen:
-		return "", errLater
+		return Reading{}, errLater
 	case a.Draft:
-		return stateDraft, nil
+		return Reading{State: stateDraft}, nil
 	}
-	return stateOpen, nil
+	return Reading{State: stateOpen}, nil
 }
 
 // suite is one app's check suite of a commit.
 type suite struct {
-	Status string `json:"status"`
-	Runs   int    `json:"latest_check_runs_count"`
-	App    struct {
+	Status    string    `json:"status"`
+	UpdatedAt time.Time `json:"updated_at"`
+	Runs      int       `json:"latest_check_runs_count"`
+	App       struct {
 		Slug string `json:"slug"`
 	} `json:"app"`
 }
 
 // stateOfChecks is finished once every suite that counts has completed,
-// which a suite has not while a later job of it is still to be made. A
-// suite with no run counts for GitHub's own CI alone: another app is
-// given one for every commit, and may leave it queued for good.
-func stateOfChecks(suites []suite) string {
-	state := stateRunning
+// which a suite has not while a later job of it is still to be made, at
+// the time the last of them did. A suite with no run counts for GitHub's
+// own CI alone: another app is given one for every commit, and may leave
+// it queued for good.
+func stateOfChecks(suites []suite) Reading {
+	got := Reading{State: stateRunning}
 	for _, s := range suites {
 		if s.Runs == 0 && s.App.Slug != actions {
 			continue
 		}
 		if s.Status != "completed" {
-			return stateRunning
+			return Reading{State: stateRunning}
 		}
-		state = stateFinished
+		got.State = stateFinished
+		if s.UpdatedAt.After(got.Ended) {
+			got.Ended = s.UpdatedAt
+		}
 	}
-	return state
+	return got
 }

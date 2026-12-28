@@ -85,65 +85,65 @@ export function Advanced({
           )}
           {packaged && (
             <>
-          <SettingsRow id="updates" title={t("advanced.checks")}>
-            <SettingsSwitch
-              label={t("advanced.checks")}
-              checked={checks}
-              onChange={setChecks}
-            />
-          </SettingsRow>
-          {checks && (
-            <SettingsRow
-              title={
-                <div aria-live="polite">
-                  {status && <p role="status">{status}</p>}
-                  {checked?.state === "failed" && (
-                    <p role="alert" className="text-xs text-danger">
-                      {t("advanced.checkFailed", {
-                        reason: message(checked.reason, t),
-                      })}
-                    </p>
-                  )}
-                </div>
-              }
-              detail={
-                found?.available && (
-                  <div aria-live="polite" className="flex flex-col gap-1">
-                    <Brought />
-                    {fromPackage && (
-                      <p>
-                        {t(
-                          packageHow(found) === "update.install"
-                            ? "update.verify"
-                            : packageHow(found),
+              <SettingsRow id="updates" title={t("advanced.checks")}>
+                <SettingsSwitch
+                  label={t("advanced.checks")}
+                  checked={checks}
+                  onChange={setChecks}
+                />
+              </SettingsRow>
+              {checks && (
+                <SettingsRow
+                  title={
+                    <div aria-live="polite">
+                      {status && <p role="status">{status}</p>}
+                      {checked?.state === "failed" && (
+                        <p role="alert" className="text-xs text-danger">
+                          {t("advanced.checkFailed", {
+                            reason: message(checked.reason, t),
+                          })}
+                        </p>
+                      )}
+                    </div>
+                  }
+                  detail={
+                    found?.available && (
+                      <div aria-live="polite" className="flex flex-col gap-1">
+                        <Brought />
+                        {fromPackage && (
+                          <p>
+                            {t(
+                              packageHow(found) === "update.install"
+                                ? "update.verify"
+                                : packageHow(found),
+                            )}
+                          </p>
                         )}
-                      </p>
-                    )}
-                  </div>
-                )
-              }
-              wrap
-            >
-              <div className="flex gap-2">
-                {found?.available &&
-                  fromPackage &&
-                  packageHow(found) === "update.install" && (
-                    <SettingsButton
-                      variant="default"
-                      onClick={() => core.openLink(found.downloadUrl)}
-                    >
-                      {t("advanced.download")}
-                    </SettingsButton>
-                  )}
-                <SettingsButton
-                  disabled={checked?.state === "checking"}
-                  onClick={() => checkNow()}
+                      </div>
+                    )
+                  }
+                  wrap
                 >
-                  {t("advanced.checkNow")}
-                </SettingsButton>
-              </div>
-            </SettingsRow>
-          )}
+                  <div className="flex gap-2">
+                    {found?.available &&
+                      fromPackage &&
+                      packageHow(found) === "update.install" && (
+                        <SettingsButton
+                          variant="default"
+                          onClick={() => core.openLink(found.downloadUrl)}
+                        >
+                          {t("advanced.download")}
+                        </SettingsButton>
+                      )}
+                    <SettingsButton
+                      disabled={checked?.state === "checking"}
+                      onClick={() => checkNow()}
+                    >
+                      {t("advanced.checkNow")}
+                    </SettingsButton>
+                  </div>
+                </SettingsRow>
+              )}
             </>
           )}
         </SettingsGroup>

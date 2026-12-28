@@ -26,9 +26,7 @@ export function MenuEntries({
   return entries.map((e, at) => {
     const Icon = e.icon;
     const keys = e.key && {
-      "aria-keyshortcuts": ariaKeys(
-        `Control+Alt+${e.key.toUpperCase()}`,
-      ),
+      "aria-keyshortcuts": ariaKeys(`Control+Alt+${e.key.toUpperCase()}`),
     };
     const words = (
       <>

@@ -60,8 +60,7 @@ export const OS_WORDS: Record<
         "키체인에는 보관했지만 출구 게이트웨이가 변경을 받지 않았습니다: {detail}. garam이 다음에 시작할 때 다시 시도합니다.",
       "secrets.removeWarn":
         "{name}을(를) 삭제할까요? 모든 봇이 이 값을 잃고, 값은 키체인에서 지워집니다.",
-      "secrets.kept":
-        "이 Mac의 키체인에 보관합니다. 봇은 값을 보지 못합니다.",
+      "secrets.kept": "이 Mac의 키체인에 보관합니다. 봇은 값을 보지 못합니다.",
       "connectors.noKeyring":
         "이 Mac의 키체인을 쓸 수 없어 커넥터의 토큰을 보관할 수 없습니다. 다시 시도해 주세요.",
       "connectors.signInAgain":
@@ -114,8 +113,7 @@ export const OS_WORDS: Record<
         "{name} refused its token, or this PC no longer holds it. Sign in again: the bots given it keep it.",
       "connectors.tokenKept":
         "Kept on this PC, locked by Windows, and sent only to this server.",
-      "error.remote_keyring_locked":
-        "Windows didn’t open the keys. Try again.",
+      "error.remote_keyring_locked": "Windows didn’t open the keys. Try again.",
       "error.remote_no_keyring": "Windows can’t lock the keys here.",
       "error.remote_keyring_refused": "Windows refused to open the keys.",
       "error.secret.no_keyring":

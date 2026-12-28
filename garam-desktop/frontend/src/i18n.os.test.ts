@@ -10,9 +10,9 @@ const every = (language: "en" | "ko") =>
   (Object.keys(en) as Word[]).map((word) => translate(language, word));
 
 it("calls the computer a Mac with the particle that fits it", () => {
-  expect(
-    macWords("이 PC가 이 PC는 이 PC를 이 PC와 이 PC로 이 PC에서"),
-  ).toBe("이 Mac이 이 Mac은 이 Mac을 이 Mac과 이 Mac으로 이 Mac에서");
+  expect(macWords("이 PC가 이 PC는 이 PC를 이 PC와 이 PC로 이 PC에서")).toBe(
+    "이 Mac이 이 Mac은 이 Mac을 이 Mac과 이 Mac으로 이 Mac에서",
+  );
   expect(macWords("This PC, this PC and your PC, not another PC")).toBe(
     "This Mac, this Mac and your Mac, not another PC",
   );

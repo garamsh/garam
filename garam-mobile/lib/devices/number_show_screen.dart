@@ -29,6 +29,7 @@ class NumberShowScreen extends StatefulWidget {
 class _NumberShowScreenState extends State<NumberShowScreen> {
   Timer? _tick;
   Duration? _left;
+  var _looking = false;
 
   /// What ended the approval, kept while another screen is in front.
   Object? _ended;
@@ -49,10 +50,14 @@ class _NumberShowScreenState extends State<NumberShowScreen> {
   Future<void> _look() async {
     final left = await widget.numbers.left();
     if (mounted) setState(() => _left = left);
+    if (_looking) return;
+    _looking = true;
     try {
       await widget.numbers.check();
     } on Exception catch (error) {
       _ended = error;
+    } finally {
+      _looking = false;
     }
     if (_ended != null) _go(_ended);
   }

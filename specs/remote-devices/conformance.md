@@ -54,6 +54,7 @@ These are the checkable statements for each role in [spec.md](spec.md). IDs are 
 - **APP-6.** A new device refuses a list that does not hold the hash it was told, and one in which its own entry is signed by another device or holds another object.
 - **APP-7.** A new device of another kind than the person chose is refused.
 - **APP-8.** No step of an approval is taken before the one before it, or twice. The listed device's offer by numbers is not made before the commitment came.
+- **APP-9.** By numbers, a new device whose open approval gives way to another stops, and takes no part in the new one until the person asks.
 
 ## Host (HST)
 

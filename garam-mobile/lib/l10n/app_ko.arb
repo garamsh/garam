@@ -249,6 +249,7 @@
   "lateThen": "다시 시작하면 새 QR이 나옵니다.",
   "startAgain": "다시 시작",
   "addedThenPhone": "새 휴대폰이 곧 연결됩니다.",
+  "addFailedNumbers": "추가하지 못했습니다. 브라우저에서 처음부터 다시 해 주세요.",
   "addEnded": "이미 끝난 요청이라 허용하지 않았습니다.",
   "addFailedPhone": "허용하지 못했습니다. QR을 다시 띄워 주세요.",
   "linkAskPhone": "{name}{joiner}\n연결할까요?",

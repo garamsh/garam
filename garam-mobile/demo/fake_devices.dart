@@ -123,6 +123,12 @@ class FakeDevices implements DevicesPort, AddScan {
   /// The number the demo's browser shows; another one is wrong.
   static const browserNumber = '482913';
 
+  /// Set, a typed number or a look at the approval is not answered until
+  /// it completes.
+  Completer<void>? typing;
+  Completer<void>? looking;
+  var looks = 0;
+
   /// Set, no number is taken.
   var blocked = false;
 
@@ -191,13 +197,16 @@ class _FakeNumbers implements AddNumbers {
 
   @override
   Future<void> check() async {
+    devices.looks++;
+    await devices.looking?.future;
     if (devices.over case final over?) throw over;
   }
 
   @override
   Future<({String number, AddAsk ask})> type(String number) async {
     devices.asked.add('$demoMarker type $number');
-    await check();
+    await devices.typing?.future;
+    if (devices.over case final over?) throw over;
     if (number != FakeDevices.browserNumber) throw WrongNumber();
     return (number: '706254', ask: _FakeAsk(devices));
   }

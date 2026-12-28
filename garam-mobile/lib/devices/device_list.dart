@@ -304,6 +304,7 @@ class _DeviceListState extends State<DeviceList> {
             note(switch (failed) {
               _Failed.remove => words.removeFailed,
               _Failed.ended => words.addEnded,
+              _Failed.add when _byNumbers => words.addFailedNumbers,
               _Failed.add when _kind == DeviceKind.browser =>
                 words.addFailedBrowser,
               _Failed.add when _kind == DeviceKind.phone =>

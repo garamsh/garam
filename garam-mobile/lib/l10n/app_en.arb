@@ -335,6 +335,7 @@
   "lateThen": "Start again for a new QR code.",
   "startAgain": "Start again",
   "addedThenPhone": "The new phone connects shortly.",
+  "addFailedNumbers": "Could not add it. Start again from the beginning in the browser.",
   "addEnded": "That request had ended, so nothing was allowed.",
   "addFailedPhone": "Could not allow it. Show a new QR code.",
   "linkAskPhone": "Connect to {name}?",

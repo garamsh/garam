@@ -129,7 +129,7 @@ class Adding {
     final (:listed, :account, :list) = await _listed(Kind.browser);
     final ListedNumbers first;
     try {
-      first = listed.beginNumbers(await now(), await tries.read());
+      first = listed.beginNumbers(await now(), await _wrongOnes());
     } on Refusal catch (refused) {
       if (refused == Refusal.tries) throw NumbersBlocked();
       rethrow;
@@ -141,6 +141,17 @@ class Adding {
       way: Way.numbers,
     );
     return _Numbers(this, first, began, account, list);
+  }
+
+  /// The wrong numbers typed so far. A count that cannot be read allows
+  /// nothing, and is not taken for none.
+  Future<Tries> _wrongOnes() async {
+    try {
+      return await tries.read();
+    } on Object catch (error) {
+      debugPrint('wrong numbers not read: ${error.runtimeType}');
+      throw const AddRefused('tries');
+    }
   }
 
   Future<({AsListed listed, String account, Hash list})> _listed(
@@ -412,7 +423,7 @@ class _Numbers extends _Approval implements AddNumbers {
     final typing = await _exchanged;
     // Not taken where the browser ended the approval meanwhile.
     await _now();
-    final tries = await _adding.tries.read();
+    final tries = await _adding._wrongOnes();
     final now = await _adding.now();
     try {
       final (:second, :newcomer) = typing.typed(number, now, tries);

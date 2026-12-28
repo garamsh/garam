@@ -146,6 +146,9 @@ class WorldStore implements ListStore {
 class WorldTries implements TriesStore {
   Map<String, Object?>? kept;
 
+  /// Set, a write is not done until it completes.
+  Completer<void>? writing;
+
   @override
   Future<Tries> read() async => switch (kept) {
     null => Tries(),
@@ -153,7 +156,10 @@ class WorldTries implements TriesStore {
   };
 
   @override
-  Future<void> write(Tries tries) async => kept = tries.json;
+  Future<void> write(Tries tries) async {
+    await writing?.future;
+    kept = tries.json;
+  }
 }
 
 class World {

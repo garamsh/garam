@@ -25,6 +25,7 @@ class _NumberEntryScreenState extends State<NumberEntryScreen> {
   final _typed = TextEditingController();
   Timer? _tick;
   var _sent = false;
+  var _checking = false;
 
   /// What came of it, kept while another screen is in front.
   Object? _answer;
@@ -47,13 +48,16 @@ class _NumberEntryScreenState extends State<NumberEntryScreen> {
 
   Future<void> _check() async {
     // What the typed number comes to says the rest.
-    if (_sent) return;
+    if (_sent || _checking) return;
+    _checking = true;
     try {
       await widget.numbers.check();
     } on Exception catch (error) {
       if (_sent) return;
       _answer = error;
       _hand();
+    } finally {
+      _checking = false;
     }
   }
 

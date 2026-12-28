@@ -564,6 +564,64 @@ void main() {
     await expectLater(numbers.type('123456'), throwsA(Refusal.commit));
     await expectLater(numbers.check(), throwsA(Refusal.commit));
   });
+
+  test('a wrong number is told only once it is stored', () async {
+    final numbers = await byNumbers();
+    final writing = world.tries.writing = Completer<void>();
+    Object? told;
+    final typed = numbers
+        .type(other(world.browserShows!))
+        .then<void>((_) {}, onError: (Object error) => told = error);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(told, isNull);
+
+    writing.complete();
+    await typed;
+    expect(told, isA<WrongNumber>());
+  });
+
+  test('a count that cannot be read allows nothing', () async {
+    final numbers = await byNumbers();
+    final number = world.browserShows!;
+    world.tries.kept = {'wrong': 'none', 'until': 0};
+    world.asked.clear();
+
+    await expectLater(numbers.type(number), throwsA(isA<AddRefused>()));
+    await expectLater(world.adding().numbers(), throwsA(isA<AddRefused>()));
+    expect(world.asked, isNot(contains('POST /v1/me/remote/approvals')));
+    expect(world.tries.kept!['wrong'], 'none');
+  });
+
+  /// The question of a browser connected by numbers.
+  Future<AddAsk> asked() async {
+    final numbers = await byNumbers();
+    return (await numbers.type(world.browserShows!)).ask;
+  }
+
+  test('a browser that was not allowed in time is not added', () async {
+    final ask = await asked();
+    world.running += approvalLasts;
+
+    await expectLater(ask.allow(), throwsA(isA<AddTimedOut>()));
+    expect(world.appended, isNull);
+  });
+
+  test('signing out keeps a browser from being added', () async {
+    final ask = await asked();
+    await world.store.clear();
+
+    await expectLater(ask.allow(), throwsA(isA<AddRefused>()));
+    expect(world.appended, isNull);
+  });
+
+  test('an approval by numbers that was left adds nothing', () async {
+    final numbers = await byNumbers();
+    final ask = (await numbers.type(world.browserShows!)).ask;
+    await numbers.cancel();
+
+    await expectLater(ask.allow(), throwsA(isA<AddRefused>()));
+    expect(world.appended, isNull);
+  });
 }
 
 extension on AddShow {

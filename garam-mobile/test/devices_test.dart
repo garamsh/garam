@@ -742,6 +742,126 @@ void main() {
     expect(devices.cancelled, 2);
   });
 
+  /// From the settings to the number this phone shows.
+  Future<void> shownNumber(WidgetTester tester, FakeDevices devices) async {
+    await byNumbers(tester, devices);
+    await tester.enterText(find.byType(TextField), '482913');
+    await tester.pumpAndSettle();
+    expect(find.text('706'), findsOneWidget);
+  }
+
+  Future<void> second(WidgetTester tester) async {
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('cancelling on the shown number allows nothing', (tester) async {
+    final devices = FakeDevices();
+    await shownNumber(tester, devices);
+    await tester.tap(find.text('취소'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('706'), findsNothing);
+    expect(find.text('허용'), findsNothing);
+    expect(devices.cancelled, 2);
+  });
+
+  testWidgets('the system\'s back from the shown number allows nothing', (
+    tester,
+  ) async {
+    final devices = FakeDevices();
+    await shownNumber(tester, devices);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.text('706'), findsNothing);
+    expect(find.text('허용'), findsNothing);
+    expect(devices.cancelled, 2);
+  });
+
+  testWidgets('the time ending on the shown number is said', (tester) async {
+    final devices = FakeDevices();
+    await shownNumber(tester, devices);
+    devices.over = AddTimedOut();
+    await second(tester);
+
+    expect(find.text('2분이 지나\n연결을 멈췄습니다'), findsOneWidget);
+    expect(find.text('허용'), findsNothing);
+  });
+
+  for (final shown in [false, true]) {
+    final on = shown ? 'shown' : 'typed';
+    testWidgets('an end waits for the screen over the $on number', (
+      tester,
+    ) async {
+      final devices = FakeDevices();
+      await (shown ? shownNumber : byNumbers)(tester, devices);
+      final navigator = tester.state<NavigatorState>(
+        find.byType(Navigator).first,
+      );
+      unawaited(
+        navigator.push(
+          MaterialPageRoute<void>(builder: (_) => const Text('over it')),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      devices.over = const AddEnded();
+      await second(tester);
+      expect(find.text('over it'), findsOneWidget);
+
+      navigator.pop();
+      await tester.pumpAndSettle();
+      await second(tester);
+      expect(find.text('706'), findsNothing);
+      expect(find.byType(TextField), findsNothing);
+    });
+
+    testWidgets('the $on number\'s look is not asked twice at once', (
+      tester,
+    ) async {
+      final devices = FakeDevices();
+      await (shown ? shownNumber : byNumbers)(tester, devices);
+      final held = devices.looking = Completer<void>();
+      devices.looks = 0;
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(devices.looks, 1);
+
+      held.complete();
+      await tester.pumpAndSettle();
+    });
+  }
+
+  testWidgets('a number typed again meanwhile is not sent again', (
+    tester,
+  ) async {
+    final devices = FakeDevices();
+    await byNumbers(tester, devices);
+    final held = devices.typing = Completer<void>();
+    await tester.enterText(find.byType(TextField), '482913');
+    await tester.pump();
+    final field = tester.widget<TextField>(find.byType(TextField));
+    field.onChanged!('482913');
+    await tester.pump();
+
+    expect(devices.asked.where((one) => one.contains(' type ')), hasLength(1));
+    held.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('706'), findsOneWidget);
+  });
+
+  testWidgets('a failure by numbers says where to begin again', (tester) async {
+    final devices = FakeDevices();
+    await byNumbers(tester, devices);
+    devices.over = const FormatException('another offer');
+    await second(tester);
+    expect(tester.takeException(), isA<FormatException>());
+
+    expect(find.text('추가하지 못했습니다. 브라우저에서 처음부터 다시 해 주세요.'), findsOneWidget);
+  });
+
   testWidgets('only a browser is offered the numbers', (tester) async {
     await open(tester, FakeDevices());
     await choose(tester, 'PC');

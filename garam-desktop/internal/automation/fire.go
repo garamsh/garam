@@ -11,9 +11,22 @@ import (
 	"github.com/garamsh/garam/lib/errorx"
 )
 
-// Fire implements Service. One automation's failure does not hold up
-// another's firing.
+// Fire implements Service.
 func (s *service) Fire(ctx context.Context) error {
+	return s.pass(ctx, false, s.fire)
+}
+
+// FireGitHub implements Service.
+func (s *service) FireGitHub(ctx context.Context) error {
+	return s.pass(ctx, true, s.fireGitHub)
+}
+
+// pass has one act on each automation that is on, of GitHub's or not as
+// github says. One automation's failure does not hold up another's
+// firing.
+func (s *service) pass(
+	ctx context.Context, github bool, one func(context.Context, Resource) error,
+) error {
 	if held, err := s.sender.StopSwitch(ctx); err != nil || held.On {
 		return err
 	}
@@ -24,10 +37,10 @@ func (s *service) Fire(ctx context.Context) error {
 	var failed []error
 	for _, r := range all {
 		// One turned off, or whose file cannot be read, is not due.
-		if !r.Spec.On {
+		if !r.Spec.On || (r.Spec.GitHub != nil) != github {
 			continue
 		}
-		if err := s.fire(ctx, r); err != nil {
+		if err := one(ctx, r); err != nil {
 			failed = append(failed, errorx.Wrap(err, fmt.Sprintf("fire the automation %s to %s", r.ID, r.Spec.Bot)))
 		}
 	}

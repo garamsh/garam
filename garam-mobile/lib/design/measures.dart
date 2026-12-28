@@ -674,3 +674,24 @@ abstract final class SheetMeasures {
   static const double rowsTop = 14;
   static const double rowsBottom = 6;
 }
+
+abstract final class WaysMeasures {
+  static const double accountTop = 16;
+  static const double accountBottom = 4;
+  static const account = TextSpec(size: 14, height: 1.5);
+  static const note = TextSpec(size: 14.5, height: 1.5);
+  static const double markBox = 24;
+  static const double mark = 22;
+  static const double appleWidth = 17;
+  static const double appleHeight = 20;
+  static const name = TextSpec(size: 16.5, weight: 600, height: 1.5);
+  static const double buttonWidth = 64;
+  static const sheetTitle = TextSpec(
+    size: 23,
+    weight: 650,
+    height: 1.35,
+    letterSpacing: -0.02,
+  );
+  static const double textTop = 6;
+  static const sheetText = TextSpec(size: 15.5, height: 1.5);
+}

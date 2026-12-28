@@ -3,11 +3,12 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:garam_mobile/auth/session_port.dart';
 import 'package:garam_mobile/deletion/deletion_port.dart';
+import 'package:garam_mobile/sign_ins/ways_port.dart';
 
 import 'fake_host.dart';
 
 /// A session made up: it refuses what it was told to.
-class FakeSession with ChangeNotifier implements DeletionPort {
+class FakeSession with ChangeNotifier implements WaysPort {
   @override
   bool get leaving => false;
 
@@ -70,6 +71,18 @@ class FakeSession with ChangeNotifier implements DeletionPort {
   /// The password the last mailed code was used with.
   String? used;
 
+  /// The account's ways to sign in.
+  var methods = const [
+    SignInMethod('google', current: true),
+    SignInMethod('email'),
+  ];
+
+  /// What taking a way off is refused with, one for each time asked.
+  final removalRefusals = <MethodRefusal>[];
+
+  /// Whether the ways cannot be read.
+  bool methodsUnread = false;
+
   /// What was asked, so a test reads it; each says [demoMarker].
   final asked = <String>[];
 
@@ -131,6 +144,26 @@ class FakeSession with ChangeNotifier implements DeletionPort {
 
   @override
   Future<bool> inOrganization() async => member;
+
+  @override
+  Future<SignInMethods> signInMethods() async {
+    if (methodsUnread) {
+      throw const MethodRefused(MethodRefusal.unreachable);
+    }
+    return SignInMethods(nickname: account.nickname, ways: methods);
+  }
+
+  @override
+  Future<void> removeSignInMethod(String kind) async {
+    asked.add('$demoMarker take off $kind');
+    if (removalRefusals.isNotEmpty) {
+      throw MethodRefused(removalRefusals.removeAt(0));
+    }
+    methods = [
+      for (final way in methods)
+        if (way.kind != kind) way,
+    ];
+  }
 
   @override
   Future<void> signInAgain(String username, String password) async {

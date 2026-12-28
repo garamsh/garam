@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../auth/lock_port.dart';
-import '../deletion/deletion_port.dart';
 import '../chat/chat_list_screen.dart';
 import '../chat/chat_screen.dart';
 import '../cowork/cowork_screen.dart';
@@ -21,6 +20,7 @@ import '../notices/notices_port.dart';
 import '../notices/notify_ask_screen.dart';
 import '../settings/settings_screen.dart';
 import 'bottom_menu.dart';
+import '../sign_ins/ways_port.dart';
 
 enum AppTab { home, chat, cowork }
 
@@ -42,7 +42,7 @@ class TabShell extends StatefulWidget {
 
   final HostPort host;
   final LockPort lock;
-  final DeletionPort session;
+  final WaysPort session;
   final LinkPort? link;
   final DevicesPort? devices;
   final NoticesPort? notices;

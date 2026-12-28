@@ -1366,3 +1366,45 @@ const noticeBlockedIos = <Drawn>[
   ('note', 16, 488.5, null, 21.8),
   ('open', 396.6, 465, 87.4, 44),
 ];
+
+// The account's ways to sign in (b-ways), the sheet that asks before
+// one goes (b-ways-remove) and the one way left (b-ways-one). The
+// button's words are longer than the drawing's, so its width is free.
+const waysIos = <Drawn>[
+  ('back', 4, 57, 44, 44),
+  ('account', 0, 111, 500, 41),
+  ('name', 54, 173.6, null, 24.8),
+  ('button', null, 164, null, 44),
+  ('second name', 54, 241.6, null, 24.8),
+];
+
+const waysAndroid = <Drawn>[
+  ('back', 4, 50, 44, 44),
+  ('account', 0, 104, 500, 41),
+  ('name', 54, 166.6, null, 24.8),
+  ('button', null, 157, null, 44),
+  ('second name', 54, 234.6, null, 24.8),
+];
+
+final waysTexts = <(String, double, int, int)>[
+  ('name', 16.5, 600, _foreground),
+];
+
+const waysRemoveIos = <Drawn>[
+  ('title', 20, 719.7, 460, 31.1),
+  ('line', 20, 756.8, 460, 23.3),
+  ('cancel', 20, 804, 225, 54),
+  ('remove', 255, 804, 225, 54),
+];
+
+const waysRemoveAndroid = <Drawn>[
+  ('title', 20, 729.7, 460, 31.1),
+  ('line', 20, 766.8, 460, 23.3),
+  ('cancel', 20, 814, 225, 54),
+  ('remove', 255, 814, 225, 54),
+];
+
+final waysRemoveTexts = <(String, double, int, int)>[
+  ('title', 23, 650, _foreground),
+  ('line', 15.5, 400, _muted),
+];

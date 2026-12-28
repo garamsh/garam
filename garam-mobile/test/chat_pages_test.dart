@@ -61,17 +61,22 @@ void main() {
   late List<Chat> shown;
   late StreamSubscription<Chat> watching;
 
+  /// What happens while a word is still being said.
+  void Function(String name, RandomId id)? early;
+
   setUp(() {
     said = [];
     shown = [];
+    early = null;
     views = HostViews(
       approvalKey: (_, _) => throw StateError('no key'),
       write: (host, name, {data}) async => RandomId.random(),
       waiting: (host) async => [],
-      say: (host, name, data) async {
-        final id = RandomId.random();
-        said.add((name, data, id));
-        return id;
+      say: (host, name, data, {id}) async {
+        final sent = id ?? RandomId.random();
+        said.add((name, data, sent));
+        early?.call(name, sent);
+        return sent;
       },
     )..pcs({_pc: 'Studio'});
     views.presence(_pc, true);
@@ -178,6 +183,40 @@ void main() {
     expect(texts(), ['text of two']);
   });
 
+  test('a page of only what is gone is read on from its change', () async {
+    await watch();
+    await answer(
+      (id) => page([
+        message('one', 1, from: 'owner'),
+        message('two', 2),
+      ], answers: id),
+    );
+    await watching.cancel();
+    said.clear();
+    await watch();
+
+    await answer(
+      (id) => page([], change: 14, gone: ['one'], more: true, answers: id),
+    );
+
+    final next = said.lastWhere((word) => word.$1 == 'chat.get');
+    expect(next.$2['after'], 14);
+    expect(texts(), ['text of two']);
+  });
+
+  test('an answer that comes before its word was said is taken', () async {
+    early = (name, id) {
+      if (name == 'chat.get') {
+        views.heard(page([message('one', 1)], answers: id, more: true));
+      }
+    };
+
+    await watch();
+
+    expect(texts(), ['text of one']);
+    expect(shown.last.older, More.there);
+  });
+
   test('a text that was cut shows that it goes on', () async {
     await watch();
     await answer(
@@ -203,7 +242,8 @@ void main() {
       (id) => page(
         [message('two', 2, change: 5)],
         answers: id,
-        change: 9,
+        // Of a page with more after it, the last change it brought.
+        change: 5,
         more: true,
       ),
     );

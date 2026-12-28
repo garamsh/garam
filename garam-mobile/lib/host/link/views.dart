@@ -50,7 +50,13 @@ class HostViews {
   late final Sends _sends;
 
   /// Sends a word that is worth something now.
-  final Future<RandomId> Function(Hash host, String name, Json data) say;
+  final Future<RandomId> Function(
+    Hash host,
+    String name,
+    Json data, {
+    RandomId? id,
+  })
+  say;
 
   /// Keeps a word that has to arrive, and gives it to garam.
   final Future<RandomId> Function(Hash host, String name, {Json? data}) write;
@@ -318,12 +324,13 @@ class HostViews {
     reading.olderWait = Timer(_awaited, failed);
     _changed.add(null);
     try {
-      reading.pages.askedForOlder(
-        await say(reading.host, 'chat.get', {
-          'chat': reading.chat,
-          'before': before,
-        }),
-      );
+      // Told before it is said: the answer may come before say ends.
+      final id = RandomId.random();
+      reading.pages.askedForOlder(id);
+      await say(reading.host, 'chat.get', {
+        'chat': reading.chat,
+        'before': before,
+      }, id: id);
     } on Object catch (error) {
       debugPrint('chat.get not said: ${error.runtimeType}');
       failed();
@@ -373,12 +380,14 @@ class HostViews {
 
   void _get(_Reading reading) => unawaited(() async {
     try {
-      reading.pages.asked(
-        await say(reading.host, 'chat.get', {
-          'chat': reading.chat,
-          'after': ?reading.pages.held,
-        }),
-      );
+      // Told before it is said, as for what is older.
+      final id = RandomId.random();
+      final after = reading.pages.held;
+      reading.pages.asked(id);
+      await say(reading.host, 'chat.get', {
+        'chat': reading.chat,
+        'after': ?after,
+      }, id: id);
     } on Object catch (error) {
       debugPrint('chat.get not said: ${error.runtimeType}');
     }

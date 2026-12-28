@@ -78,11 +78,9 @@ class ChatPages {
   /// Takes a page. It returns true where more of what changed is to be
   /// asked for.
   bool take(Json page, {RandomId? answers}) {
-    var highest = 0;
     for (final item in (page['items']! as List<Object?>).cast<Json>()) {
       final id = item['id'] as String? ?? 'line ${item['place']}';
       final change = item['change']! as int;
-      if (change > highest) highest = change;
       final old = _items[id];
       if (old == null || (old['change']! as int) <= change) {
         // What was read on of a text that changed is of the old one.
@@ -106,7 +104,9 @@ class ChatPages {
       _asked = null;
       // More of a latest page is what came before it.
       if (_behind && page['more']! as bool) {
-        held = highest;
+        // The page's change is the last one it brought, of what is gone
+        // too.
+        held = change;
         return true;
       }
       // The latest page says whether anything is before it.

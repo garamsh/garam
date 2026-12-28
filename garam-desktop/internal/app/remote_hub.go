@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -30,6 +31,7 @@ type chatRecord interface {
 	UnreadIn(ctx context.Context, recipient, sender string) ([]string, error)
 	LastPlace(ctx context.Context) (int64, error)
 	Chains(ctx context.Context, messages []string) ([]string, error)
+	LastChange(ctx context.Context) (int64, error)
 }
 
 // daemonStatus is what the bots' daemon says of itself. place.Client is
@@ -90,6 +92,10 @@ func (h *RemoteHub) Shown(ctx context.Context) (remote.Shown, error) {
 			continue
 		}
 		shown.All = append(shown.All, one.ID)
+		if shown.Names == nil {
+			shown.Names = map[string]string{}
+		}
+		shown.Names[one.ID] = one.Name
 		gaps := place.IsolationOf(place.WorkspaceKind(one.WorkspaceKind), daemon).Gaps
 		if slices.Contains(gaps, place.GapUnknown) {
 			return remote.Shown{}, errIsolationUnknown
@@ -176,15 +182,37 @@ func (h *RemoteHub) Changes(ctx context.Context, bot string, after int64, limit 
 	if err != nil {
 		return nil, 0, false, err
 	}
+	// A work that ended changes its message too: a device is given how it
+	// ended with the message, also where it was away.
+	var ended []string
+	for _, one := range page.Changes {
+		if one.Kind == message.ChangeWork && one.Work != nil && one.Work.EndedAt != nil {
+			ended = append(ended, one.ID)
+		}
+	}
+	placed := map[string]message.PlacedEntry{}
+	if len(ended) > 0 {
+		entries, err := h.record.ChatEntries(ctx, participant.OwnerID, bot, ended)
+		if err != nil {
+			return nil, 0, false, err
+		}
+		for _, one := range entries {
+			placed[one.ID] = one
+		}
+	}
 	through = after
 	for _, one := range page.Changes {
 		through = one.Number
-		if one.Kind != message.ChangeMessage {
-			continue
-		}
 		change := remote.MessageChange{Number: one.Number, Message: one.ID, Gone: one.Gone}
-		if one.Message != nil {
-			change.Place, change.At = one.Message.Place, one.Message.SentAt
+		switch entry, over := placed[one.ID]; {
+		case one.Kind == message.ChangeMessage:
+			if one.Message != nil {
+				change.Place, change.At = one.Message.Place, one.Message.SentAt
+			}
+		case one.Kind == message.ChangeWork && over:
+			change.Place, change.At = entry.Place, entry.SentAt
+		default:
+			continue
 		}
 		changes = append(changes, change)
 	}
@@ -237,6 +265,75 @@ func (h *RemoteHub) MarkRead(ctx context.Context, bot string, place int64) error
 // Chains implements remote.Hub.
 func (h *RemoteHub) Chains(ctx context.Context, messages []string) ([]string, error) {
 	return h.record.Chains(ctx, messages)
+}
+
+// Works implements remote.Hub.
+func (h *RemoteHub) Works(ctx context.Context) ([]remote.Work, error) {
+	all, err := h.messages.Works(ctx)
+	return worksOf(all), err
+}
+
+// WorksOf implements remote.Hub.
+func (h *RemoteHub) WorksOf(ctx context.Context, messages []string) ([]remote.Work, error) {
+	all, err := h.messages.WorksOf(ctx, messages)
+	return worksOf(all), err
+}
+
+func worksOf(all []message.Work) []remote.Work {
+	works := make([]remote.Work, len(all))
+	for i, one := range all {
+		works[i] = remote.Work{
+			Message: one.Message, Bot: one.Bot, Name: one.Name, Done: one.Done, Total: one.Total,
+			State: string(one.State), StartedAt: timeOf(one.StartedAt), EndedAt: timeOf(one.EndedAt), Steps: one.Steps,
+		}
+	}
+	return works
+}
+
+func timeOf(at *time.Time) time.Time {
+	if at == nil {
+		return time.Time{}
+	}
+	return *at
+}
+
+// Steps implements remote.Hub. A step says what this PC's own screen says
+// of it.
+func (h *RemoteHub) Steps(ctx context.Context, id string) ([]remote.WorkStep, error) {
+	all, err := h.messages.WorkSteps(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	steps := make([]remote.WorkStep, len(all))
+	for i, one := range all {
+		steps[i] = remote.WorkStep{
+			ID: one.ID, Parent: one.Parent, Name: one.Name, Tool: one.Tool, Kind: one.Kind,
+			Title: cmp.Or(one.Label, one.Title), Command: cmp.Or(one.Command, one.Subject),
+			State: one.State, Output: one.Output, ExitCode: one.ExitCode,
+			StartedAt: one.StartedAt, EndedAt: timeOf(one.EndedAt),
+		}
+		if one.OutputCut != nil {
+			steps[i].OutputBytes = one.OutputCut.Bytes
+		}
+	}
+	return steps, nil
+}
+
+// Stop implements remote.Hub.
+func (h *RemoteHub) Stop(ctx context.Context, id string) error {
+	switch err := h.messages.StopWork(ctx, id); {
+	case errors.Is(err, message.ErrEnded):
+		return remote.ErrWorkEnded
+	case errors.Is(err, message.ErrStopRefused), errors.Is(err, message.ErrNoStop):
+		return remote.ErrStopHere
+	default:
+		return err
+	}
+}
+
+// LastChange implements remote.Hub.
+func (h *RemoteHub) LastChange(ctx context.Context) (int64, error) {
+	return h.record.LastChange(ctx)
 }
 
 // KeptHere says of a bot whether the owner's other devices may not know of

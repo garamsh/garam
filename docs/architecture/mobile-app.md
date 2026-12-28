@@ -186,7 +186,14 @@ so on each screen.
 - **Home is drawn from each PC's latest view** and its waiting entries
   (`specs/remote-devices`). A card offers its buttons only where this
   phone may answer it. A `send` is read whole from the PC before a
-  button is offered, and nothing of it is held for a PC that is off.
+  button is offered, and nothing of it is held for a PC that is off. A press
+  signs the last read of the card with the approval key
+  (`lib/host/link/sends.dart`), no value is read while the person is
+  asked, and a space the PC does not know is said to be unknown.
+  The screen sends only what was scrolled to its end, draws a mark at each
+  invisible character, and leaves to the PC a message with a fact it has
+  no words for. An answer that was signed and given, and not heard of
+  again, is said to be unknown and never to have failed.
 - **A release holds nothing of `demo/`.** `test/` walks what
   `lib/main.dart` reaches, and `make check-android` searches the built
   app, as `make build-android` searches the bundle to be handed out.

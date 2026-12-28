@@ -213,6 +213,15 @@ func (r *Repository) ChatWorks(ctx context.Context, bot string) ([]message.Work,
 	return r.works(ctx, "t.bot = ?", bot)
 }
 
+// WorksOf implements message.Repository.
+func (r *Repository) WorksOf(ctx context.Context, messages []string) ([]message.Work, error) {
+	ids, err := json.Marshal(messages)
+	if err != nil {
+		return nil, fmt.Errorf("list the works: %w", err)
+	}
+	return r.works(ctx, "t.message IN (SELECT value FROM json_each(?))", string(ids))
+}
+
 // works answers the works where holds, in the order of their messages.
 func (r *Repository) works(ctx context.Context, where string, args ...any) (all []message.Work, err error) {
 	rows, err := r.db.QueryContext(ctx,

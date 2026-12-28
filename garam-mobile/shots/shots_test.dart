@@ -258,6 +258,12 @@ Map<String, Finder> _sendParts() {
     'title': _within(screen, find.text('메시지를 보내도 될까요?')),
     'to face': _within(screen, find.byType(InitialAvatar)),
     'to name': _within(screen, find.text('이지민')),
+    // The recipient's, not the heading's.
+    'space mark': _within(
+      find.ancestor(of: find.text('가람'), matching: find.byType(Wrap)).first,
+      find.byType(SpaceMark),
+    ),
+    'space': _within(screen, find.text('가람')),
     'body': find
         .ancestor(
           of: find.textContaining('지민 님'),

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -93,6 +94,17 @@ var errLater = errors.New("the word waits")
 // keptWord does what a kept word asks and writes its receipt into h. All
 // of it is stored at once.
 func (s *service) keptWord(ctx context.Context, h *heard, id format.RandomID) error {
+	if h.word.Name == format.SayChatWrite || h.word.Name == format.SayCardAnswer {
+		// What the device took back is not done, though it comes later
+		// (Section 10.5).
+		state, err := s.repository.Word(ctx, h.d.Folder, h.from.ID(), id)
+		if err != nil {
+			return err
+		}
+		if state.TakenBack {
+			return h.receipt(id, format.ReceiptData{Outcome: format.OutcomeTakenBack})
+		}
+	}
 	switch h.word.Name {
 	case format.SayErased:
 		var data format.ErasedData
@@ -125,10 +137,63 @@ func (s *service) keptWord(ctx context.Context, h *heard, id format.RandomID) er
 		}
 		h.took.Receipt.Names = names
 		return nil
-	case format.SayChatTakeBack, format.SayLetter:
+	case format.SayChatTakeBack:
+		return s.takeBackWord(ctx, h, id)
+	case format.SayLetter:
 		return h.receipt(id, format.ReceiptData{Outcome: format.OutcomeRefused, Reason: format.ReasonUnavailable})
 	}
 	return nil
+}
+
+// takeBackWord takes back a word of the device's that has not begun:
+// one that waits to go into its chat, or one that has not come.
+func (s *service) takeBackWord(ctx context.Context, h *heard, id format.RandomID) error {
+	var data format.ChatTakeBackData
+	if err := h.word.Read(&data); err != nil {
+		return h.receipt(id, format.ReceiptData{Outcome: format.OutcomeRefused, Reason: refusedFor(err)})
+	}
+	state, err := s.repository.Word(ctx, h.d.Folder, h.from.ID(), data.Sent)
+	if err != nil {
+		return err
+	}
+	reached, err := s.reached(ctx, h, data.Sent, state)
+	if away(err) {
+		return errLater
+	}
+	if err != nil {
+		return err
+	}
+	if reached {
+		return h.receipt(id, format.ReceiptData{Outcome: format.OutcomeRefused, Reason: format.ReasonTooLate})
+	}
+	h.took.TakeBack = &data.Sent
+	return h.receipt(id, format.ReceiptData{Outcome: format.OutcomeTakenBack})
+}
+
+// reached says whether a word of the device's has begun. A run that ended
+// between the hub taking it and this PC keeping that it did left it as one
+// that waits, so the hub is asked.
+func (s *service) reached(ctx context.Context, h *heard, word format.RandomID, state WordState) (bool, error) {
+	switch {
+	case state.TakenBack || state.Said == SaidUndelivered:
+		return false, nil
+	case state.Used && state.Said != SaidWaiting:
+		return true, nil
+	}
+	v, err := s.serve(ctx, h.d)
+	if err != nil {
+		return false, err
+	}
+	if state.Said != SaidWaiting {
+		// A press that is held goes to its card before its number is used.
+		return v.pressed(ctx, pressOf(h.from, word))
+	}
+	found, err := v.messages(ctx, state.Bot, []string{state.Message})
+	// Where its bot is shown no more, nothing says that it did not begin.
+	if errors.Is(err, ErrNoBot) {
+		return true, nil
+	}
+	return len(found) > 0, err
 }
 
 // write takes the owner's words to a bot. They are in the receipt's
@@ -260,10 +325,16 @@ func (s *service) request(ctx context.Context, h *heard, id format.RandomID) err
 		return nil
 	case format.SayResend:
 		return s.resend(ctx, h)
-	case format.SayViewGet, format.SayViewOpen:
-		return s.view(ctx, h, id)
-	case format.SayChatGet, format.SayChatOpen:
-		return s.page(ctx, h, id)
+	case format.SayViewGet:
+		_, err := s.view(ctx, h, &id, nil)
+		return err
+	case format.SayViewOpen:
+		return s.openView(ctx, h, id)
+	case format.SayChatGet:
+		_, _, err := s.page(ctx, h, id)
+		return err
+	case format.SayChatOpen:
+		return s.openChat(ctx, h, id)
 	case format.SayChatRead:
 		return s.read(ctx, h)
 	case format.SayMessageGet:
@@ -272,8 +343,10 @@ func (s *service) request(ctx context.Context, h *heard, id format.RandomID) err
 		return s.openSend(ctx, h, id)
 	case format.SaySendAnswer:
 		return s.answerSend(ctx, h, id)
-	case format.SayStepsGet, format.SayWorkStop:
-		return refusal{format.ReasonUnavailable}
+	case format.SayStepsGet:
+		return s.steps(ctx, h, id)
+	case format.SayWorkStop:
+		return s.stop(ctx, h, id)
 	}
 	return nil
 }
@@ -330,15 +403,17 @@ func (s *service) resend(ctx context.Context, h *heard) error {
 	return s.flush(ctx, h.d, h.from.ID())
 }
 
-// view answers all that a device may keep of the bots and their chats.
-func (s *service) view(ctx context.Context, h *heard, id format.RandomID) error {
+// view gives all that a device may keep of the bots and their chats, in
+// answer to answers. One that answers nothing is not sent where it would
+// say what the view of the digest last said. It returns its digest.
+func (s *service) view(ctx context.Context, h *heard, answers *format.RandomID, last []byte) ([]byte, error) {
 	v, err := s.serve(ctx, h.d)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	chats, err := v.conversations(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	var parts []func(*format.ViewData)
 	add := func(part func(*format.ViewData)) { parts = append(parts, part) }
@@ -349,14 +424,14 @@ func (s *service) view(ctx context.Context, h *heard, id format.RandomID) error 
 	for _, bot := range v.bots {
 		// Counted as told of it from now on.
 		if told[bot.ID], err = s.follows(ctx, h, v, bot.ID); err != nil {
-			return err
+			return nil, err
 		}
 		state := bot.State
 		if bot.Work != "" {
 			// A work of what stays on this PC is none to the device.
 			knows, err := s.repository.ToldOf(ctx, h.d.Folder, h.from.ID(), bot.ID, []string{bot.Work})
 			if err != nil {
-				return err
+				return nil, err
 			}
 			if knows[bot.Work] {
 				state = "working"
@@ -369,19 +444,19 @@ func (s *service) view(ctx context.Context, h *heard, id format.RandomID) error 
 	left := len(chats)
 	if left > 0 {
 		if left, err = s.allowed(ctx, h, left); err != nil && !errors.Is(err, errLimit) {
-			return err
+			return nil, err
 		}
 	}
 	given := 0
 	for _, chat := range chats {
 		last, counts, err := s.preview(ctx, h, v, chat.Bot, told[chat.Bot], given < left)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		given += counts
 		unread, err := s.repository.ToldOf(ctx, h.d.Folder, h.from.ID(), chat.Bot, chat.Unread)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		title := chat.Name
 		if title == "" {
@@ -396,7 +471,7 @@ func (s *service) view(ctx context.Context, h *heard, id format.RandomID) error 
 	}
 	entries, err := v.entries(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	total := int64(len(entries))
 	for i, one := range entries {
@@ -411,22 +486,39 @@ func (s *service) view(ctx context.Context, h *heard, id format.RandomID) error 
 		// Also one that is not given now may be kept from before.
 		have(one.kind, one.data.ID)
 	}
-	if err := s.gave(ctx, h, given); err != nil {
-		return err
-	}
-	number, pages, err := s.viewPages(ctx, h, parts)
+	works, err := s.inHand(ctx, h, v, chats)
 	if err != nil {
-		return err
+		return nil, err
 	}
+	worksTotal := int64(len(works))
+	for i, one := range works {
+		if i < mostWorks {
+			add(func(p *format.ViewData) { p.Works = append(p.Works, one) })
+		}
+		have("work", one.ID)
+	}
+	if err := s.gave(ctx, h, given); err != nil {
+		return nil, err
+	}
+	pages := viewPages(parts)
+	said, err := json.Marshal(pages)
+	if err != nil {
+		return nil, err
+	}
+	sum := sha256.Sum256(said)
+	if answers == nil && bytes.Equal(sum[:], last) {
+		return last, nil
+	}
+	number := s.rising()
 	for i, page := range pages {
 		page.Number, page.Whole, page.At = number, true, h.took.Now
 		page.Page, page.Pages = int64(i+1), int64(len(pages))
-		page.EntriesTotal = &total
-		if err := s.say(ctx, h.d, h.from.ID(), format.SayView, &id, page); err != nil {
-			return err
+		page.EntriesTotal, page.WorksTotal = &total, &worksTotal
+		if err := s.say(ctx, h.d, h.from.ID(), format.SayView, answers, page); err != nil {
+			return nil, err
 		}
 	}
-	return nil
+	return sum[:], nil
 }
 
 // preview is the beginning of the last message of a chat that the device
@@ -469,15 +561,14 @@ func (v served) name(bot string) string {
 	return v.bots[at].Name
 }
 
-// viewPages puts parts into as few pages as hold them, under the number
-// of the word that asks, which rises.
-func (s *service) viewPages(_ context.Context, h *heard, parts []func(*format.ViewData)) (int64, []format.ViewData, error) {
+// viewPages puts parts into as few pages as hold them.
+func viewPages(parts []func(*format.ViewData)) []format.ViewData {
 	pages := []format.ViewData{{}}
 	for _, part := range parts {
 		last := &pages[len(pages)-1]
 		grown := *last
 		part(&grown)
-		if !fits(grown) && (len(last.Bots) > 0 || len(last.Chats) > 0 || len(last.Entries) > 0 || len(last.Have) > 0) {
+		if !fits(grown) && (len(last.Bots) > 0 || len(last.Chats) > 0 || len(last.Entries) > 0 || len(last.Works) > 0 || len(last.Have) > 0) {
 			var next format.ViewData
 			part(&next)
 			pages = append(pages, next)
@@ -485,7 +576,14 @@ func (s *service) viewPages(_ context.Context, h *heard, parts []func(*format.Vi
 		}
 		*last = grown
 	}
-	return h.head.Number, pages, nil
+	return pages
+}
+
+// rising is a number above every one it gave before, also before a
+// restart: it follows the clock. change is held.
+func (s *service) rising() int64 {
+	s.numbered = max(s.numbered+1, s.now().UnixMilli())
+	return s.numbered
 }
 
 // room is what is left of a word for its data beside its frame.
@@ -537,34 +635,52 @@ func (s *service) number(ctx context.Context, folder string, to format.Hash, bot
 	return s.repository.Number(ctx, folder, to, bot, all, through)
 }
 
-// page answers a page of a chat.
-func (s *service) page(ctx context.Context, h *heard, id format.RandomID) error {
+// page answers a page of a chat, and says which bot's it was.
+func (s *service) page(ctx context.Context, h *heard, id format.RandomID) (format.ChatPageData, string, error) {
 	v, err := s.serve(ctx, h.d)
 	if err != nil {
-		return err
+		return format.ChatPageData{}, "", err
 	}
 	var data format.ChatGetData
 	if err := h.word.Read(&data); err != nil {
-		return err
+		return format.ChatPageData{}, "", err
 	}
 	bot, err := v.bot("", data.Chat)
 	if err != nil {
-		return err
+		return format.ChatPageData{}, "", err
 	}
+	page, messages, err := s.pageOf(ctx, h, v, bot, data)
+	if err != nil {
+		return format.ChatPageData{}, "", err
+	}
+	if data.After != nil {
+		if err := s.repository.Heard(ctx, h.d.Folder, h.from.ID(), bot, *data.After); err != nil {
+			return format.ChatPageData{}, "", err
+		}
+	}
+	if err := s.gave(ctx, h, messages); err != nil {
+		return format.ChatPageData{}, "", err
+	}
+	return page, bot, s.say(ctx, h.d, h.from.ID(), format.SayChatPage, &id, page)
+}
+
+// pageOf puts a page of a chat together, and counts the messages in it.
+func (s *service) pageOf(ctx context.Context, h *heard, v served, bot string, data format.ChatGetData) (format.ChatPageData, int, error) {
 	limit := pageItems
 	if data.Limit > 0 {
 		limit = int(min(data.Limit, pageItems))
 	}
-	if limit, err = s.allowed(ctx, h, limit); err != nil {
-		return err
+	limit, err := s.allowed(ctx, h, limit)
+	if err != nil {
+		return format.ChatPageData{}, 0, err
 	}
 	told, err := s.follows(ctx, h, v, bot)
 	if err != nil {
-		return err
+		return format.ChatPageData{}, 0, err
 	}
 	items, err := s.repository.Items(ctx, h.d.Folder, h.from.ID(), bot, ItemQuery{After: data.After, Before: data.Before, Limit: limit + 1})
 	if err != nil {
-		return err
+		return format.ChatPageData{}, 0, err
 	}
 	page := format.ChatPageData{Chat: data.Chat, Change: told.Change}
 	if len(items) > limit {
@@ -576,11 +692,16 @@ func (s *service) page(ctx context.Context, h *heard, id format.RandomID) error 
 	}
 	found, err := v.messages(ctx, bot, ids)
 	if err != nil {
-		return err
+		return format.ChatPageData{}, 0, err
 	}
+	works, inHand, err := s.worksOfChat(ctx, h, v, bot, data.Chat, ids)
+	if err != nil {
+		return format.ChatPageData{}, 0, err
+	}
+	page.Works = inHand
 	away, err := s.repository.SaidIn(ctx, ids)
 	if err != nil {
-		return err
+		return format.ChatPageData{}, 0, err
 	}
 	answered := make([]string, 0, len(found))
 	for _, one := range found {
@@ -588,7 +709,7 @@ func (s *service) page(ctx context.Context, h *heard, id format.RandomID) error 
 	}
 	knows, err := s.repository.ToldOf(ctx, h.d.Folder, h.from.ID(), bot, answered)
 	if err != nil {
-		return err
+		return format.ChatPageData{}, 0, err
 	}
 	messages, last := 0, int64(0)
 	for _, one := range items {
@@ -604,7 +725,7 @@ func (s *service) page(ctx context.Context, h *heard, id format.RandomID) error 
 				message.RepliesTo = ""
 			}
 			counts = 1
-			item := h.item(v, bot, one, message, away)
+			item := h.item(v, bot, one, message, away, works)
 			for size := textBytes; ; size /= 2 {
 				grown.Items = append(slices.Clone(page.Items), item(size))
 				if len(page.Items)+len(page.Gone) > 0 || size < 64 || fits(grown) {
@@ -621,20 +742,12 @@ func (s *service) page(ctx context.Context, h *heard, id format.RandomID) error 
 	if data.After != nil && page.More {
 		page.Change = last
 	}
-	if data.After != nil {
-		if err := s.repository.Heard(ctx, h.d.Folder, h.from.ID(), bot, *data.After); err != nil {
-			return err
-		}
-	}
-	if err := s.gave(ctx, h, messages); err != nil {
-		return err
-	}
-	return s.say(ctx, h.d, h.from.ID(), format.SayChatPage, &id, page)
+	return page, messages, nil
 }
 
 // item is a message as the device is given it, with its text cut to a
 // size.
-func (h *heard) item(v served, bot string, told ToldItem, m Message, away map[string]Said) func(size int) format.Item {
+func (h *heard) item(v served, bot string, told ToldItem, m Message, away map[string]Said, works map[string]format.Work) func(size int) format.Item {
 	text := conceal(m.Text)
 	one := format.Item{
 		Place: told.Place, Change: told.Change, ID: m.ID, From: v.names.Bot[bot],
@@ -642,6 +755,9 @@ func (h *heard) item(v served, bot string, told ToldItem, m Message, away map[st
 	}
 	if m.FromOwner {
 		one.From = "owner"
+	}
+	if work, ok := works[m.ID]; ok {
+		one.Work = &work
 	}
 	if said, ok := away[m.ID]; ok {
 		one.Device = conceal(said.Name)

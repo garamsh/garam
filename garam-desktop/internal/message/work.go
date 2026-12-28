@@ -142,6 +142,12 @@ func (s *service) ChatWorks(ctx context.Context, bot string) ([]Work, error) {
 	return s.withStopFailures(works), err
 }
 
+// WorksOf implements Service.
+func (s *service) WorksOf(ctx context.Context, messages []string) ([]Work, error) {
+	works, err := s.repository.WorksOf(ctx, messages)
+	return s.withStopFailures(works), err
+}
+
 // withStopFailures says of each work why its kept stop was refused.
 func (s *service) withStopFailures(works []Work) []Work {
 	for i := range works {

@@ -3416,10 +3416,14 @@ ADRs:
   permitted, without asking, on a PC and on a cluster, whose bots have
   the organization as owner; 173 operations take a bot's token, and
   deleting the organization, handing it over and a person's own account
-  stay a person's, with why; nobody gives what they do not hold or
-  loosens a guardrail that is on them; the question and the write are
-  one step; one table makes the tools and the commands, by a token for
-  the one call; a secret is kept for a person to fetch; each change
-  stands beside people's in the access records and is undone there;
+  stay a person's, with why; an organization's bot does and reads only
+  what who asked it may, and a cluster's waits for 0450's rules; a
+  refusal goes on to a request for the right, which can be narrow; after
+  30 changes in an hour a person is asked once; nobody gives what they
+  do not hold or loosens a guardrail that is on them; the question and
+  the write are one step; one table makes the tools and the commands, by
+  a token for the one call; a secret is kept for a person to fetch; each
+  change stands beside people's in the access records and is undone
+  there;
   supersedes 0478, and 0123, 0429 and 0476 in part, and not 0393;
   accepted, not built

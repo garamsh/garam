@@ -251,6 +251,8 @@ export const settingsEn = {
   "automations.when.minutes": "Every {count} min",
   "automations.when.hours": "Every {count} h",
   "automations.when.weekly": "{days} {at}",
+  "automations.when.weekdays": "Weekdays {at}",
+  "automations.when.weekends": "Weekends {at}",
   "automations.when.daily": "Daily {at}",
   "automations.whenCi": "When CI of {repository} #{number} finishes",
   "automations.whenPull": "When {repository} #{number} is merged or closed",

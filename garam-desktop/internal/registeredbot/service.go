@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
@@ -107,6 +108,13 @@ type Service interface {
 	// before this PC is made to run bots with none. It refuses with
 	// ErrDaemonOld where the daemon would run them all the same.
 	SandboxRegistered(ctx context.Context) error
+	// HoldSeats has every registered bot require a sandbox, and stops
+	// and pauses the seats' bots. Until release is called, once, none of
+	// them starts, as on a PC that runs bots with none: the owner is
+	// about to turn a bot's isolation off (ADR-0451 decision 21). Where
+	// resume says that did not happen, release takes the pause back and
+	// the caller starts what was running. An error holds nothing.
+	HoldSeats(ctx context.Context) (release func(resume bool) error, err error)
 	// LeftAtGaram says garam still keeps memory of bot that this PC was
 	// not brought.
 	LeftAtGaram(bot string) bool
@@ -128,6 +136,9 @@ type service struct {
 	now           func() time.Time
 	// pc is this PC, which a seat names its bot's by.
 	pc PC
+	// holds counts the switches of isolation under way, during which the
+	// PC is taken to run bots with no sandbox.
+	holds atomic.Int32
 	// turn holds one value while a Sync, an End or a Leave runs.
 	turn chan struct{}
 	// brought holds the registrations whose memory there is no more to

@@ -1,0 +1,223 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/garam-desktop/internal/place"
+	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
+)
+
+// switching is a PC with the bot "ada", which has its own login, a
+// seat's bot "seat" that runs, and a program that writes at once. did is
+// what was done, in order.
+type switching struct {
+	did        []string
+	facts      map[string]place.SwitchFacts
+	accounts   []place.EngineAccount
+	unisolated []string
+	registered bool
+	// deaf is a daemon that reads no entry.
+	deaf      bool
+	password  error
+	removeErr error
+	held      bool
+}
+
+type exitCode int
+
+func (e exitCode) Error() string { return "exit" }
+func (e exitCode) ExitCode() int { return int(e) }
+
+func (s *switching) Run(_ context.Context, _ string, args ...string) ([]byte, error) {
+	verb := args[1]
+	if verb == "isolation-off" && s.password != nil {
+		return nil, s.password
+	}
+	s.did = append(s.did, verb)
+	switch {
+	case s.deaf:
+	case verb == "isolation-off":
+		s.unisolated = []string{"ada"}
+	default:
+		s.unisolated = nil
+	}
+	return nil, nil
+}
+
+func (s *switching) SwitchFacts(_ context.Context, bot string) (place.SwitchFacts, error) {
+	return s.facts[bot], nil
+}
+
+func (s *switching) Daemon(context.Context) (place.DaemonStatus, error) {
+	return place.DaemonStatus{Unisolated: s.unisolated}, nil
+}
+
+func (s *switching) Stop(_ context.Context, bot string, _ place.StopMode) (place.Bot, error) {
+	s.did = append(s.did, "stop "+bot)
+	return place.Bot{}, nil
+}
+
+func (s *switching) Start(_ context.Context, bot string) (place.Bot, error) {
+	s.did = append(s.did, "start "+bot)
+	return place.Bot{}, nil
+}
+
+func (s *switching) OwnAccounts(_ context.Context, harness string) ([]place.EngineAccount, error) {
+	if harness != "claude-code" {
+		return nil, place.ErrNoAccounts
+	}
+	return slices.Clone(s.accounts), nil
+}
+
+func (s *switching) RemoveEngineAccount(_ context.Context, _, id string) ([]place.EngineAccount, error) {
+	s.did = append(s.did, "remove "+id)
+	return nil, s.removeErr
+}
+
+func (s *switching) Standing(context.Context, string) (string, registeredbot.State, bool, error) {
+	return "", registeredbot.StateActive, s.registered, nil
+}
+
+func (s *switching) List(context.Context) ([]registeredbot.Registration, error) {
+	return []registeredbot.Registration{{Seat: "s1", Bot: "seat", State: registeredbot.StateActive}}, nil
+}
+
+func (s *switching) HoldSeats(context.Context) (func(bool) error, error) {
+	s.did, s.held = append(s.did, "hold"), true
+	return func(resume bool) error {
+		s.held = false
+		if resume {
+			s.did = append(s.did, "resume")
+		} else {
+			s.did = append(s.did, "release")
+		}
+		return nil
+	}, nil
+}
+
+func aSwitch() (*switching, *IsolationSwitchService) {
+	pc := &switching{
+		facts: map[string]place.SwitchFacts{
+			"ada":  {Identity: "id-ada", Harness: "claude-code"},
+			"seat": {Identity: "id-seat"},
+		},
+		accounts: []place.EngineAccount{{ID: "other", BotIdentity: "id-ben"}, {ID: "own", BotIdentity: "id-ada"}},
+	}
+	return pc, &IsolationSwitchService{
+		runner: pc, place: pc, seats: pc, wait: 20 * time.Millisecond, look: time.Millisecond,
+		name:  func(context.Context, string) (string, error) { return "Ada\nLovelace", nil },
+		purge: func() { pc.did = append(pc.did, "purge") },
+	}
+}
+
+func TestIsolationSwitch_OffKeepsTheOrder(t *testing.T) {
+	pc, service := aSwitch()
+	ada := pc.facts["ada"]
+	ada.Busy = true
+	pc.facts["ada"] = ada
+
+	got := service.Off(t.Context(), []string{"ada"}, true)
+
+	assert.Equal(t, IsolationSwitch{Outcome: Switched}, got)
+	assert.Equal(t, []string{"stop ada", "hold", "isolation-off", "purge", "release", "start ada"}, pc.did)
+}
+
+func TestIsolationSwitch_OffGivesTheProgramTheNameAndTheIdentity(t *testing.T) {
+	_, service := aSwitch()
+	runner := &ranArgs{}
+	service.runner = runner
+
+	service.Off(t.Context(), []string{"ada"}, false)
+
+	require.NotEmpty(t, runner.all)
+	assert.Equal(t, []string{"pkexec", "garam-bot", "isolation-off", "AdaLovelace=id-ada"}, runner.all[0])
+}
+
+type ranArgs struct{ all [][]string }
+
+func (r *ranArgs) Run(_ context.Context, name string, args ...string) ([]byte, error) {
+	r.all = append(r.all, append([]string{name}, args...))
+	return nil, nil
+}
+
+func TestIsolationSwitch_OffAsksForNoPasswordWhereItMayNotSwitch(t *testing.T) {
+	for name, c := range map[string]struct {
+		change func(*switching)
+		want   SwitchOutcome
+	}{
+		"a registered bot": {func(s *switching) { s.registered = true }, SwitchNotAllowed},
+		"a confined bot": {func(s *switching) {
+			s.facts["ada"] = place.SwitchFacts{Identity: "id-ada", Confined: true, APIKey: true}
+		}, SwitchNotAllowed},
+		"no login of its own": {func(s *switching) { s.accounts = s.accounts[:1] }, SwitchNeedsSignIn},
+		"a task in hand": {func(s *switching) {
+			s.facts["ada"] = place.SwitchFacts{Identity: "id-ada", Busy: true, APIKey: true}
+		}, SwitchBusy},
+		"a daemon with no identity": {func(s *switching) { s.facts["ada"] = place.SwitchFacts{APIKey: true} }, SwitchFailed},
+	} {
+		t.Run(name, func(t *testing.T) {
+			pc, service := aSwitch()
+			c.change(pc)
+
+			got := service.Off(t.Context(), []string{"ada"}, false)
+
+			assert.Equal(t, c.want, got.Outcome)
+			assert.Empty(t, pc.did)
+		})
+	}
+}
+
+func TestIsolationSwitch_OffGoesOnAsItWasWhereAStepFails(t *testing.T) {
+	for name, c := range map[string]struct {
+		change func(*switching)
+		want   SwitchOutcome
+		did    []string
+	}{
+		"the password is not given": {
+			func(s *switching) { s.password = exitCode(pkexecDismissed) },
+			SwitchRefused,
+			[]string{"hold", "resume", "start seat"},
+		},
+		"the daemon reads no entry": {
+			func(s *switching) { s.deaf = true },
+			SwitchFailed,
+			[]string{"hold", "isolation-off", "isolation-on", "resume", "start seat"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			pc, service := aSwitch()
+			c.change(pc)
+
+			got := service.Off(t.Context(), []string{"ada"}, false)
+
+			assert.Equal(t, c.want, got.Outcome)
+			assert.Equal(t, c.did, pc.did)
+		})
+	}
+}
+
+func TestIsolationSwitch_OnRemovesTheBotsOwnLoginAlone(t *testing.T) {
+	pc, service := aSwitch()
+	pc.unisolated = []string{"ada"}
+
+	got := service.On(t.Context(), []string{"ada"})
+
+	assert.Equal(t, IsolationSwitch{Outcome: Switched}, got)
+	assert.Equal(t, []string{"isolation-on", "remove own"}, pc.did)
+}
+
+func TestIsolationSwitch_OnSaysWhichLoginItLeft(t *testing.T) {
+	pc, service := aSwitch()
+	pc.removeErr = errors.New("no daemon")
+
+	got := service.On(t.Context(), []string{"ada"})
+
+	assert.Equal(t, IsolationSwitch{Outcome: Switched, LoginLeft: []string{"ada"}}, got)
+}

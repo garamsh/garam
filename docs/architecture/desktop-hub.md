@@ -1232,6 +1232,15 @@ refuse such a bot when they are built (decision 16).
   it runs so ([ADR-0457](./adr/0457-an-approved-browser-talks-with-the-bots-of-the-owners-pc-and-a-bot-without-isolation-is-used-and-known-only-at-its-pc.md)).
 - A PC in developer mode comes up with every bot isolated, and the app
   asks once which should not be.
+- One service switches a bot's isolation, so every way of switching
+  takes the same steps. Turning it off asks for no password where the
+  bot may not run so or has neither a login of its own nor a key, and
+  stops a bot with a task in hand only on the owner's word. It holds the
+  seats' bots stopped before the password, runs the package's program
+  under it, waits for the daemon to say the bot runs so, and then ends
+  the bot's webhooks. A step that fails leaves each bot as it was.
+  Turning it on asks for nothing, then signs out and removes the bot's
+  own login.
 
 ## Chat, mail and permission
 

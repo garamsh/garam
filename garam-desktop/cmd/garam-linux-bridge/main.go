@@ -66,6 +66,9 @@ func run(ctx context.Context, c config, log *slog.Logger) error {
 			return fmt.Errorf("--%s is not set", name)
 		}
 	}
+	if !ours(c.told) {
+		return fmt.Errorf("the folder %s of the PC's addresses is not this account's alone", c.told)
+	}
 	if !c.vsock {
 		return serve(ctx, stdio{}, c, log)
 	}
@@ -177,11 +180,17 @@ func serve(ctx context.Context, stream io.ReadWriteCloser, c config, log *slog.L
 	}
 }
 
+// ours reports whether folder is one that no other account opens.
+func ours(folder string) bool {
+	info, err := os.Stat(folder)
+	return err == nil && info.Mode().Perm()&0o077 == 0
+}
+
 // listen serves a Unix socket at path, in a folder that this account
 // alone opens, in the place of one of an earlier bridge. It is renamed over
 // that one, so that no program finds the path without a socket meanwhile.
 func listen(ctx context.Context, path string) (net.Listener, error) {
-	if info, err := os.Stat(filepath.Dir(path)); err != nil || info.Mode().Perm()&0o077 != 0 {
+	if !ours(filepath.Dir(path)) {
 		return nil, fmt.Errorf("the folder %s of the token broker's socket is not this account's alone", filepath.Dir(path))
 	}
 	beside := path + "." + strconv.Itoa(os.Getpid())

@@ -250,6 +250,9 @@ func TestBridge_StartsOnlyWithASocketHandedOverAndAFolderOfItsOwn(t *testing.T) 
 	require.NoError(t, os.Chmod(l.dir, 0o755)) //nolint:gosec // what is refused
 	_, err = listen(t.Context(), l.at("broker"))
 	require.ErrorContains(t, err, "not this account's alone")
+	out, err = l.command().CombinedOutput()
+	require.Error(t, err)
+	assert.Contains(t, string(out), "of the PC's addresses is not this account's alone")
 	require.NoError(t, os.Chmod(l.dir, 0o700)) //nolint:gosec // the control
 	broker, err := listen(t.Context(), l.at("broker"))
 	require.NoError(t, err)

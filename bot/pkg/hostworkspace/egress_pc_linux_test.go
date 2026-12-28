@@ -24,9 +24,9 @@ import (
 )
 
 // TestEgressProxy_ReachesNoAddressOfThePCAroundItsLinux holds that no rule lets a workspace in garam's Linux
-// on a PC reach that PC, or anything while the PC's addresses are not told.
+// on a PC reach that PC or its networks, or anything while the PC's addresses are not told.
 func TestEgressProxy_ReachesNoAddressOfThePCAroundItsLinux(t *testing.T) {
-	const own, others = `["93.184.216.34/24"]`, `["93.184.216.35/24"]`
+	const own, neighbours, others = `["93.184.216.34/24"]`, `["93.184.216.35/24"]`, `["93.184.217.34/24"]`
 	login := newEgressRules(nil, false)
 	login.login = []string{"site.test"}
 	for name, rules := range map[string]egressRules{
@@ -58,6 +58,8 @@ func TestEgressProxy_ReachesNoAddressOfThePCAroundItsLinux(t *testing.T) {
 			refused("nothing is told yet")
 			pctoldtest.Tell(t, file, `"networks":`+own, 20*time.Second)
 			refused("it is the PC's own")
+			pctoldtest.Tell(t, file, `"networks":`+neighbours, 20*time.Second)
+			refused("it is in the PC's network")
 			pctoldtest.Tell(t, file, `"networks":`+others, 20*time.Second)
 			conn, err := e.dial(t.Context(), "tcp", "site.test:443")
 			require.NoError(t, err)
@@ -69,10 +71,10 @@ func TestEgressProxy_ReachesNoAddressOfThePCAroundItsLinux(t *testing.T) {
 			_, err = far.Read(make([]byte, 1))
 			require.ErrorIs(t, err, os.ErrDeadlineExceeded, "the open connection stays")
 
-			pctoldtest.Tell(t, file, `"networks":`+own, 20*time.Second)
+			pctoldtest.Tell(t, file, `"networks":`+neighbours, 20*time.Second)
 			require.NoError(t, far.SetReadDeadline(time.Now().Add(10*time.Second)))
 			_, err = far.Read(make([]byte, 1))
-			assert.ErrorIs(t, err, io.EOF, "the address became the PC's")
+			assert.ErrorIs(t, err, io.EOF, "the address became one of the PC's network")
 		})
 	}
 }

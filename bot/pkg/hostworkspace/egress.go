@@ -232,7 +232,7 @@ func (e *egressProxy) closeAll(conns []*ruledConn) {
 	}
 }
 
-// followPC closes every open connection to an address that became the PC's, until the proxy closes. Where the
+// followPC closes every open connection to an address that became the PC's or one of its networks', until the proxy closes. Where the
 // addresses are told no more, the open connections stay and dial opens none.
 func (e *egressProxy) followPC(every time.Duration) {
 	ticker := time.NewTicker(every)
@@ -250,7 +250,7 @@ func (e *egressProxy) followPC(every time.Duration) {
 		e.mu.Lock()
 		var closed []*ruledConn
 		for conn := range e.open {
-			if pcaddress.LeadsTo(networks, conn.to.Addr()) {
+			if pcaddress.LeadsInto(networks, conn.to.Addr()) {
 				closed = append(closed, conn)
 			}
 		}

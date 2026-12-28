@@ -7,7 +7,8 @@
 //	{"until": 1234.5, "wall": 1767225600.5, "networks": ["192.168.0.4/24", "2001:db8::5/64"]}
 //
 // "networks" are the PC's addresses, each with its network's prefix length and, where it had a zone, without
-// it. An empty list says that the PC has no address, so whoever cannot tell writes no file.
+// it. An IPv4 address is written as one, not mapped into IPv6. An empty list says that the PC has no address, so
+// whoever cannot tell writes no file.
 package pcaddress
 
 import (
@@ -74,6 +75,9 @@ func read(file pctold.File) ([]netip.Prefix, error) {
 		if err != nil {
 			return nil, err
 		}
+		if network.Addr().Is4In6() {
+			return nil, fmt.Errorf("%s is an IPv4 address written as an IPv6 one", said)
+		}
 		networks = append(networks, network)
 	}
 	slices.SortFunc(networks, func(a, b netip.Prefix) int {
@@ -83,15 +87,15 @@ func read(file pctold.File) ([]netip.Prefix, error) {
 	return networks, nil
 }
 
-// Refuses is nil where addr may be reached as far as the PC goes: it is none of the PC's addresses. It is
-// ErrNotTold where that cannot be told.
+// Refuses is nil where addr may be reached as far as the PC goes: it is none of the PC's addresses and
+// in none of their networks. It is ErrNotTold where that cannot be told.
 func (t Told) Refuses(addr netip.Addr) error {
 	networks, err := t.Networks()
 	if err != nil {
 		return err
 	}
-	if LeadsTo(networks, addr) {
-		return fmt.Errorf("%s is the PC's own", addr)
+	if LeadsInto(networks, addr) {
+		return fmt.Errorf("%s is the PC's own or in a network of the PC's", addr)
 	}
 
 	return nil
@@ -106,6 +110,28 @@ var (
 // LeadsTo reports whether addr leads to the address of one of networks: it is that address, whatever its zone,
 // or carries it, mapped into IPv6 or for a NAT64 or 6to4 gateway.
 func LeadsTo(networks []netip.Prefix, addr netip.Addr) bool {
+	leads := leadsTo(addr)
+
+	return slices.ContainsFunc(networks, func(p netip.Prefix) bool { return slices.Contains(leads, p.Addr().WithZone("").Unmap()) })
+}
+
+// LeadsInto reports whether addr leads, as LeadsTo has it, to the address of one of networks or to another of
+// its network. A prefix length that no network has, below 8 in IPv4 or 16 in IPv6, stands for the address
+// alone: it would take in every address there is.
+func LeadsInto(networks []netip.Prefix, addr netip.Addr) bool {
+	leads := leadsTo(addr)
+
+	return LeadsTo(networks, addr) || slices.ContainsFunc(networks, func(p netip.Prefix) bool {
+		widest := 8
+		if p.Addr().Is6() {
+			widest = 16
+		}
+		return p.Bits() >= widest && slices.ContainsFunc(leads, p.Contains)
+	})
+}
+
+// leadsTo are the addresses that addr leads to: itself, and the IPv4 address it carries.
+func leadsTo(addr netip.Addr) []netip.Addr {
 	addr = addr.WithZone("").Unmap()
 	leads := []netip.Addr{addr}
 	if b := addr.As16(); nat64.Contains(addr) {
@@ -114,5 +140,5 @@ func LeadsTo(networks []netip.Prefix, addr netip.Addr) bool {
 		leads = append(leads, netip.AddrFrom4([4]byte(b[2:6])))
 	}
 
-	return slices.ContainsFunc(networks, func(p netip.Prefix) bool { return slices.Contains(leads, p.Addr().WithZone("").Unmap()) })
+	return leads
 }

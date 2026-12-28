@@ -18,6 +18,7 @@ import 'outbox.dart';
 import 'pages.dart';
 import 'peer_state.dart';
 import 'sends.dart';
+import 'steps.dart';
 
 /// How often a PC is told that its lists are on the screen. It counts for
 /// 60 seconds.
@@ -27,6 +28,9 @@ const _again = Duration(seconds: 30);
 /// waited for before another may be made.
 const _apart = Duration(seconds: 2);
 const _awaited = Duration(seconds: 10);
+
+/// How often a work's steps are asked for while they are on the screen.
+const _stepsAgain = Duration(seconds: 2);
 
 /// The states of a work that is no longer in hand.
 const _over = {'done', 'failed', 'stopped'};
@@ -78,6 +82,9 @@ class HostViews {
   /// The chats that were opened, kept so that one opened again asks only
   /// what changed.
   final _read = <String, _Reading>{};
+
+  /// The works whose steps are on the screen.
+  final _steps = <StepsReading>{};
   final _outbox = Outbox();
 
   /// The PCs of the list by their names. What was held of another is
@@ -189,6 +196,7 @@ class HostViews {
       _sends.heard(heard.from, heard.word.answers!, heard.word);
     }
     if (heard.word.name == 'message.part') _part(heard);
+    if (heard.word.name == 'steps') _takeSteps(heard);
     if (heard.word.name == 'receipt') {
       _outbox.receipt(heard.from, heard.word.answers!, heard.word.data!);
       // The card as it now stands, ahead of the next view.
@@ -247,6 +255,59 @@ class HostViews {
       if (reading != null && --reading.watching == 0) reading.timer?.cancel();
     };
   });
+
+  /// The steps of the work [work] of a chat that is read, asked for until
+  /// it has ended and all of them came. Nothing comes before the PC has
+  /// answered.
+  Stream<List<WorkStep>> watchSteps(String chatId, String work) =>
+      Stream.multi((listener) {
+        final chat = _reading(chatId);
+        if (chat == null) {
+          unawaited(listener.close());
+          return;
+        }
+        final reading = StepsReading(chat.host, chat.chat, work);
+        _steps.add(reading);
+        final changes = _changed.stream.listen((_) {
+          if (_steps.contains(reading) && reading.whole) {
+            listener.add(reading.steps);
+          }
+        });
+        _askSteps(reading);
+        final timer = Timer.periodic(_stepsAgain, (_) {
+          // One that ended and was told whole changes no more.
+          if (reading.whole && !chat.pages.inHand(work)) return;
+          _askSteps(reading);
+        });
+        listener.onCancel = () {
+          timer.cancel();
+          changes.cancel();
+          _steps.remove(reading);
+        };
+      });
+
+  void _askSteps(StepsReading reading) {
+    if (!(_hosts[reading.host]?.on ?? false)) return;
+    final id = RandomId.random();
+    final data = reading.ask(id);
+    unawaited(() async {
+      try {
+        await say(reading.host, 'steps.get', data, id: id);
+      } on Object catch (error) {
+        debugPrint('steps.get not said: ${error.runtimeType}');
+      }
+    }());
+  }
+
+  void _takeSteps(Heard heard) {
+    final data = heard.word.data!;
+    for (final reading in _steps.toList()) {
+      if (reading.host != heard.from || reading.work != data['work']) continue;
+      if (!reading.take(data, answers: heard.word.answers!)) continue;
+      if (!reading.whole) _askSteps(reading);
+      _changed.add(null);
+    }
+  }
 
   _Reading? _reading(String chatId) {
     final chat = _thing(chatId);

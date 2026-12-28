@@ -310,7 +310,11 @@ workflows that build and test them (ADR-0334).
   `.github/workflows/cache.yml` runs on a push to `dev` and saves the Go
   caches that `ci.yml` and `bot-ci.yml` restore, and fills the one
   `ci.yml` restores from an empty runner, so it holds what one build of
-  `dev` leaves. No pnpm store is cached: restoring it took as long as
+  `dev` leaves. It also saves what Gradle downloads for the phone app's
+  Android builds, which `mobile-android` restores and the signing
+  workflow does not. Where a server still refuses such a download with
+  429 or 403, the build waits and runs again, and no other failure does
+  (`tooling/ci/retry-refused.sh`). No pnpm store is cached: restoring it took as long as
   installing without it. `tooling/ci/cache-key.sh` names their folders
   and keys. The split between the two runs is
   [ADR-0460](./adr/0460-a-pull-request-runs-the-fast-checks-and-the-run-on-dev-takes-the-whole-set.md).

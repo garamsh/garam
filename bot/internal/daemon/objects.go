@@ -226,6 +226,8 @@ func (s *service) PutObject(kind, name string, body []byte, pre Precondition) (v
 }
 
 func (s *service) DeleteObject(kind, name, owner string, pre Precondition) error {
+	// After the lock is let go, since removing a login takes it.
+	defer s.sweepOwnLogins()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	key := kind + "/" + name

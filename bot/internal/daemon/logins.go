@@ -301,9 +301,7 @@ func (s *service) ownAccountOf(harness, name string) (account, uid string, err e
 	if !ok {
 		return "", "", fmt.Errorf("%w: no Bot %s", ErrNotFound, name)
 	}
-	if harness != hostworkspace.ClaudeHarness || bot.Spec.Agent.Harness != harness || sandboxRequired(bot) ||
-		s.providerOfLocked(bot) != s.opts.HostProvider || s.opts.Unisolates == nil || s.opts.UnsandboxedProvider != "" ||
-		!s.usesLoginLocked(bot) {
+	if harness != hostworkspace.ClaudeHarness || !s.takesOwnLoginLocked(bot) {
 		return "", "", fmt.Errorf("%w: Bot %s takes no login of its own", ErrInvalidRequest, name)
 	}
 	if uid, err = s.identifyLocked(name, bot); err != nil {
@@ -318,6 +316,72 @@ func (s *service) ownAccountOf(harness, name string) (account, uid string, err e
 	}
 
 	return own[0].ID, uid, nil
+}
+
+// takesOwnLoginLocked reports whether the Bot may be given a login of its own: it is one whose isolation
+// can be turned off, and it runs on a login. s.mu is held.
+func (s *service) takesOwnLoginLocked(bot *declaration.Bot) bool {
+	return bot.Spec.Agent.Harness == hostworkspace.ClaudeHarness && !sandboxRequired(bot) &&
+		s.providerOfLocked(bot) == s.opts.HostProvider && s.opts.Unisolates != nil && s.opts.UnsandboxedProvider == "" &&
+		s.usesLoginLocked(bot)
+}
+
+// takesOwnLogin reports whether the place holds a Bot of the identity uid that may be given a login of its
+// own.
+func (s *service) takesOwnLogin(harness, uid string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for name, held := range s.botUIDs {
+		if held == uid {
+			bot, ok := s.botLocked(name)
+
+			return ok && bot.Spec.Agent.Harness == harness && s.takesOwnLoginLocked(bot)
+		}
+	}
+
+	return false
+}
+
+// forsakeOwnLoginLocked has the own login of a deleted Bot be run on by none, and removed at the next
+// sweep. s.mu is held.
+func (s *service) forsakeOwnLoginLocked(uid string) {
+	if uid == "" || !s.accountEngine(hostworkspace.ClaudeHarness) {
+		return
+	}
+	if err := s.opts.Accounts.Forsake(hostworkspace.ClaudeHarness, uid); err != nil {
+		s.log.Warn("the login of a deleted bot was not marked for removal", "error", err)
+		if s.forsaking == nil {
+			s.forsaking = map[string]bool{}
+		}
+		s.forsaking[uid] = true
+	}
+}
+
+// sweepOwnLogins signs out and removes the own logins of deleted Bots, and leaves what it cannot for the
+// next time.
+func (s *service) sweepOwnLogins() {
+	harness := hostworkspace.ClaudeHarness
+	s.mu.Lock()
+	if !s.accountEngine(harness) {
+		s.mu.Unlock()
+		return
+	}
+	for uid := range s.forsaking {
+		if s.opts.Accounts.Forsake(harness, uid) == nil {
+			delete(s.forsaking, uid)
+		}
+	}
+	s.mu.Unlock()
+	gone, err := s.opts.Accounts.Gone(harness)
+	if err != nil {
+		s.log.Warn("the logins of deleted bots could not be read", "error", err)
+		return
+	}
+	for _, account := range gone {
+		if err := s.RemoveAccount(harness, account); err != nil {
+			s.log.Warn("the login of a deleted bot was not removed", "account", account, "error", err)
+		}
+	}
 }
 
 // StartBotLogin starts a session that signs in the workspace of bot, which is a Bot of claude-code

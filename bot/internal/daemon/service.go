@@ -342,6 +342,8 @@ type service struct {
 	logins        map[string]*login
 	// botSlots hold the session of each Bot's workspace sign-in, by Bot (LOGIN-11).
 	botSlots map[string]*login
+	// forsaking are the identities of deleted Bots whose own logins could not be marked for removal yet.
+	forsaking map[string]bool
 	keys     []*signingKey
 	scanned  scanned
 	tools    tools
@@ -587,6 +589,7 @@ func (s *service) Run(ctx context.Context) {
 			s.refreshAccountBotsLocked()
 			s.watchIsolationLocked()
 			s.mu.Unlock()
+			s.sweepOwnLogins()
 		}
 	}
 }

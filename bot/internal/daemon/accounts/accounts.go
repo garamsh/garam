@@ -154,6 +154,26 @@ type meta struct {
 	// Removed is set on an adopted account the person removed, whose earlier folder may still be there
 	// and is not adopted again.
 	Removed bool `json:"removed,omitempty"`
+	// Gone is set on the own login of a Bot that was deleted, until it is removed.
+	Gone bool `json:"gone,omitempty"`
+	// own is set where the record's name says it is a Bot's own login, and broken where the record could
+	// not be read. Neither is in the record.
+	own, broken bool
+}
+
+// ownRecord ends the name of the record of a Bot's own login, before ".json". The record's name says whose
+// kind it is, so an earlier daemon, which lists no record with a dot in its id, and a record that cannot be
+// read both leave the login to no other Bot.
+const ownRecord = ".own"
+
+// recordIn is the path of the record of the account id in the folder dir, and whether it is a Bot's own.
+func recordIn(dir, id string) (string, bool) {
+	own := filepath.Join(dir, id+ownRecord+".json")
+	if _, err := os.Lstat(own); !errors.Is(err, fs.ErrNotExist) {
+		return own, true
+	}
+
+	return filepath.Join(dir, id+".json"), false
 }
 
 // Store is a place's accounts of the engines with login folders (bot ADR 0109), Claude Code and Codex.
@@ -208,16 +228,29 @@ func (s *Store) known(harness string) error {
 	return nil
 }
 
-func (s *Store) metaPath(harness, id string) string { return filepath.Join(s.Dir(harness), id+".json") }
+func (s *Store) metaPath(harness, id string) string {
+	path, _ := recordIn(s.Dir(harness), id)
+
+	return path
+}
 
 func (s *Store) readMeta(harness, id string) meta { return metaIn(s.Dir(harness), id) }
 
-// metaIn is what is known of the account id in the folder dir of records.
+// metaIn is what is known of the account id in the folder dir of records. A record that is there and cannot
+// be read is broken, but for the default account's, which is the engine's own login whatever its record says.
 func metaIn(dir, id string) meta {
 	var m meta
-	if raw, err := os.ReadFile(filepath.Join(dir, id+".json")); err == nil {
-		_ = json.Unmarshal(raw, &m)
+	path, own := recordIn(dir, id)
+	raw, err := os.ReadFile(path)
+	if err == nil {
+		err = json.Unmarshal(raw, &m)
 	}
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		m = meta{broken: id != DefaultID}
+	}
+	m.own = own
+	// The daemon made every folder of a Bot's own login.
+	m.Made = m.Made || own
 	if m.State == "" {
 		m.State = StateReady
 	}
@@ -226,6 +259,9 @@ func metaIn(dir, id string) meta {
 }
 
 func (s *Store) writeMeta(harness, id string, m meta) error {
+	if m.broken {
+		return fmt.Errorf("accounts: the record of %s of %s cannot be read", id, harness)
+	}
 	raw, err := json.Marshal(m)
 	if err != nil {
 		return err
@@ -233,8 +269,12 @@ func (s *Store) writeMeta(harness, id string, m meta) error {
 	if err := os.MkdirAll(s.Dir(harness), 0o700); err != nil {
 		return err
 	}
+	path := filepath.Join(s.Dir(harness), id+".json")
+	if m.own || m.Bot != "" {
+		path = filepath.Join(s.Dir(harness), id+ownRecord+".json")
+	}
 
-	return writeWhole(s.metaPath(harness, id), raw)
+	return writeWhole(path, raw)
 }
 
 // writeWhole writes the file so that a reader finds the old or the new one whole.
@@ -281,7 +321,7 @@ func (s *Store) listLocked(harness string) ([]Account, error) {
 	}
 	for _, id := range ids {
 		m := s.readMeta(harness, id)
-		if m.Pending || m.Removed {
+		if m.Pending || !m.usable() {
 			continue
 		}
 		all = append(all, s.build(harness, id, "Account "+id[:min(4, len(id))], KindSubscription))
@@ -308,7 +348,8 @@ func (s *Store) furtherIDs(harness string) ([]string, error) {
 	var ids []string
 	for _, e := range entries {
 		id, account := strings.CutSuffix(e.Name(), ".json")
-		if account && id != DefaultID && !strings.Contains(id, ".") {
+		id = strings.TrimSuffix(id, ownRecord)
+		if account && id != DefaultID && !strings.Contains(id, ".") && !slices.Contains(ids, id) {
 			ids = append(ids, id)
 		}
 	}
@@ -395,7 +436,7 @@ func (s *Store) Holds(harness, id string) bool {
 	}
 	ids, err := s.furtherIDs(harness)
 
-	return err == nil && slices.Contains(ids, id) && !s.readMeta(harness, id).Removed
+	return err == nil && slices.Contains(ids, id) && s.readMeta(harness, id).usable()
 }
 
 // Known are the accounts the place holds, and apart from them those whose sign-in has not completed.
@@ -409,6 +450,9 @@ func (s *Store) Known(harness string) (held, pending []string, err error) {
 	held = []string{DefaultID}
 	for _, id := range ids {
 		switch m := s.readMeta(harness, id); {
+		case m.Gone:
+			// Its folder stays until it is removed.
+			held = append(held, id)
 		case m.Pending:
 			pending = append(pending, id)
 		case !m.Removed:
@@ -417,6 +461,43 @@ func (s *Store) Known(harness string) (held, pending []string, err error) {
 	}
 
 	return held, pending, nil
+}
+
+// usable reports whether the record is of an account the place still holds and can read.
+func (m meta) usable() bool { return !m.Removed && !m.Gone && !m.broken && (!m.own || m.Bot != "") }
+
+// Forsake marks the own logins of the Bot of the identity bot gone: no Bot runs on one from here on, and
+// Gone answers each until it is removed.
+func (s *Store) Forsake(harness, bot string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.known(harness); err != nil {
+		return err
+	}
+	ids, err := s.furtherIDs(harness)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if m := s.readMeta(harness, id); m.own && !m.broken && m.Bot == bot && !m.Gone {
+			m.Gone = true
+			err = errors.Join(err, s.writeMeta(harness, id, m))
+		}
+	}
+
+	return err
+}
+
+// Gone are the own logins of deleted Bots that are not removed yet.
+func (s *Store) Gone(harness string) ([]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ids, err := s.furtherIDs(harness)
+	if err != nil {
+		return nil, err
+	}
+
+	return slices.DeleteFunc(ids, func(id string) bool { return !s.readMeta(harness, id).Gone }), nil
 }
 
 // newID is a random id of an account.
@@ -787,6 +868,10 @@ func (s *Store) Renewed(harness, id string) error {
 	return s.readyLocked(harness, id, StateExpired)
 }
 
+// nobody is the owner of an account no Bot runs on, since its record does not say whose it is. No Bot's
+// identity holds its first byte.
+const nobody = "\x00nobody"
+
 // Owner is the identity of the Bot whose own login the account is, empty for one of the place.
 func (s *Store) Owner(harness, id string) string {
 	s.mu.Lock()
@@ -795,7 +880,12 @@ func (s *Store) Owner(harness, id string) string {
 		return ""
 	}
 
-	return s.readMeta(harness, id).Bot
+	m := s.readMeta(harness, id)
+	if m.broken || m.own && m.Bot == "" {
+		return nobody
+	}
+
+	return m.Bot
 }
 
 // LoginOf is the kind of the account's login, empty where none is kept.

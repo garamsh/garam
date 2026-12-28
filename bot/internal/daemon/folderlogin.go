@@ -493,6 +493,14 @@ func (s *service) folderSignInLocked(harness, account, method, ownerUID string) 
 				}
 				return nil
 			}
+			// The Bot may have been deleted, or be one that runs isolated whatever is asked, since the
+			// session began. What it was signed in with is then thrown away.
+			if ownerUID != "" && !s.takesOwnLogin(harness, ownerUID) {
+				if err := guard.forget(harness, id, func() error { return store.Remove(harness, id) }); err != nil {
+					return err
+				}
+				return errors.New("the bot takes no login of its own any more")
+			}
 			if err := s.signedIn(harness, id, guard); err != nil {
 				return err
 			}

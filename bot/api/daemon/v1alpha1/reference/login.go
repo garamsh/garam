@@ -175,8 +175,8 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if body.OfBot != "" {
-		if body.Bot != "" || body.Account != "" {
-			fail(w, http.StatusBadRequest, v1alpha1.ErrInvalidRequest, "a Bot's own login names no account and no Bot's workspace")
+		if body.Bot != "" || body.Account != v1alpha1.OwnAccount {
+			fail(w, http.StatusBadRequest, v1alpha1.ErrInvalidRequest, "a Bot's own login names the account \"own\" and no Bot's workspace")
 			return
 		}
 		// The stand-in login's harness keeps no accounts (ACCT-5).

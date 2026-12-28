@@ -3,6 +3,7 @@ package accounts
 import (
 	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -93,4 +94,96 @@ func writeOrder(s *Store, order []string) error {
 	}
 
 	return os.WriteFile(s.orderPath(claude), raw, 0o600)
+}
+
+// listedBefore are the ids an earlier daemon lists from the records: it takes a name ending ".json" and no
+// id with a dot.
+func listedBefore(t *testing.T, s *Store) []string {
+	t.Helper()
+	entries, err := os.ReadDir(s.Dir(claude))
+	require.NoError(t, err)
+	var listed []string
+	for _, e := range entries {
+		if id, account := strings.CutSuffix(e.Name(), ".json"); account && !strings.Contains(id, ".") {
+			listed = append(listed, id)
+		}
+	}
+
+	return listed
+}
+
+func TestOwnLogin_IsListedByNoEarlierDaemon(t *testing.T) {
+	s, further, own := withOwn(t)
+
+	assert.Contains(t, listedBefore(t, s), further, "control")
+	assert.NotContains(t, listedBefore(t, s), own)
+
+	// Written again, as after a return to this daemon.
+	require.NoError(t, s.SignedIn(claude, own))
+	require.NoError(t, s.Rest(claude, own, s.now().Add(DefaultRest)))
+	assert.NotContains(t, listedBefore(t, s), own)
+	assert.Equal(t, "uid-a", s.Owner(claude, own))
+}
+
+func TestARecordThatCannotBeRead_IsNoBotsToRunOn(t *testing.T) {
+	for name, content := range map[string]string{"empty": "", "cut short": `{"bot":"ui`, "not a record": "[]"} {
+		for _, kind := range []string{"a bot's own", "of the place"} {
+			t.Run(name+", "+kind, func(t *testing.T) {
+				s, further, own := withOwn(t)
+				id, wanted := own, OwnLogin("uid-a")
+				if kind == "of the place" {
+					id, wanted = further, []string{further}
+				}
+				path := s.metaPath(claude, id)
+				require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
+
+				list, err := s.List(claude)
+				require.NoError(t, err)
+				assert.NotContains(t, ids(list), id)
+				ordered, err := s.Ordered(claude, wanted, "")
+				require.NoError(t, err)
+				assert.NotContains(t, ids(ordered), id)
+				assert.False(t, s.Holds(claude, id))
+				assert.NotEmpty(t, s.Owner(claude, id), "no run is given its folder")
+				held, _, err := s.Known(claude)
+				require.NoError(t, err)
+				assert.Contains(t, held, id, "its folder is not swept away")
+				assert.Error(t, s.SetLogin(claude, id, Login("x")), "nothing is written over it")
+				kept, err := os.ReadFile(path)
+				require.NoError(t, err)
+				assert.Equal(t, content, string(kept))
+				require.NoError(t, s.Remove(claude, id))
+				assert.NoFileExists(t, path)
+			})
+		}
+	}
+}
+
+func TestForsake_LeavesTheLoginToNoBotUntilItIsRemoved(t *testing.T) {
+	s, further, own := withOwn(t)
+	pending, err := s.CreatePendingOwn("uid-b")
+	require.NoError(t, err)
+
+	require.NoError(t, s.Forsake(claude, "uid-a"))
+	require.NoError(t, s.Forsake(claude, "uid-b"))
+
+	gone, err := s.Gone(claude)
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []string{own, pending}, gone)
+	ordered, err := s.Ordered(claude, OwnLogin("uid-a"), "")
+	require.NoError(t, err)
+	assert.NotContains(t, ids(ordered), own)
+	list, err := s.List(claude)
+	require.NoError(t, err)
+	assert.Contains(t, ids(list), further)
+	assert.NotContains(t, ids(list), own)
+	held, _, err := s.Known(claude)
+	require.NoError(t, err)
+	assert.Subset(t, held, []string{own, pending}, "its folder stays until it is removed, signed in or not")
+	for _, id := range gone {
+		require.NoError(t, s.Remove(claude, id))
+	}
+	gone, err = s.Gone(claude)
+	require.NoError(t, err)
+	assert.Empty(t, gone)
 }

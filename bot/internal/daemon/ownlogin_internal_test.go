@@ -3,6 +3,8 @@ package daemon
 import (
 	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -192,4 +194,84 @@ func TestStartOwnLogin_IsRefusedForABotThatTakesNone_LOGIN15(t *testing.T) {
 	s, _, _ := ownPlace(t)
 	_, err := s.StartOwnLogin(t.Context(), hostworkspace.ClaudeHarness, "nobody", "")
 	assert.ErrorIs(t, err, ErrNotFound)
+}
+
+func ownFolder(s *service, account string) string {
+	return filepath.Join(s.opts.StateDir, "logins", hostworkspace.ClaudeHarness, account)
+}
+
+func TestOwnLogin_GoesWhenItsBotIsDeleted_LOGIN15(t *testing.T) {
+	s, _, _ := ownPlace(t)
+	require.Equal(t, v1alpha1.SessionSucceeded, signInOwn(t, s, "ada", "good").State)
+	id := ownAccounts(t, s)[0].ID
+	require.NoError(t, os.MkdirAll(ownFolder(s, id), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(ownFolder(s, id), "login"), []byte("x"), 0o600))
+
+	// The folder cannot be removed at first.
+	require.NoError(t, os.Chmod(filepath.Dir(ownFolder(s, id)), 0o500))
+	t.Cleanup(func() { _ = os.Chmod(filepath.Dir(ownFolder(s, id)), 0o700) })
+	require.NoError(t, s.DeleteObject(v1alpha1.KindBot, "ada", "", Precondition{}))
+
+	assert.Empty(t, ownAccounts(t, s), "no Bot's from the deletion on")
+	gone, err := s.opts.Accounts.Gone(hostworkspace.ClaudeHarness)
+	require.NoError(t, err)
+	assert.Equal(t, []string{id}, gone)
+
+	require.NoError(t, os.Chmod(filepath.Dir(ownFolder(s, id)), 0o700))
+	s.sweepOwnLogins()
+
+	gone, err = s.opts.Accounts.Gone(hostworkspace.ClaudeHarness)
+	require.NoError(t, err)
+	assert.Empty(t, gone)
+	assert.NoDirExists(t, ownFolder(s, id))
+}
+
+func TestOwnLogin_IsThrownAwayWhereItsBotTakesNoneWhenTheSignInEnds_LOGIN15(t *testing.T) {
+	cases := map[string]func(t *testing.T, s *service){
+		"deleted": func(t *testing.T, s *service) {
+			require.NoError(t, s.DeleteObject(v1alpha1.KindBot, "ada", "", Precondition{}))
+		},
+		"a sandbox required": func(t *testing.T, s *service) {
+			putBot(t, s, "ada", `,"annotations":{"`+v1alpha1.SandboxAnnotation+`":"true"}`, `"harness":"claude-code"`, "")
+		},
+	}
+	for why, change := range cases {
+		t.Run(why, func(t *testing.T) {
+			s, _, _ := ownPlace(t)
+			l, err := s.StartOwnLogin(t.Context(), hostworkspace.ClaudeHarness, "ada", "")
+			require.NoError(t, err)
+			require.Equal(t, v1alpha1.SessionWaitingForCode, l.Session.State, l.Session.Message)
+			change(t, s)
+
+			l, err = s.AnswerLoginCode(t.Context(), hostworkspace.ClaudeHarness, l.Session.ID, "good")
+
+			require.NoError(t, err)
+			assert.Equal(t, v1alpha1.SessionFailed, l.Session.State)
+			assert.Empty(t, ownAccounts(t, s))
+			held, pending, err := s.opts.Accounts.Known(hostworkspace.ClaudeHarness)
+			require.NoError(t, err)
+			assert.Equal(t, []string{accounts.DefaultID}, held)
+			assert.Empty(t, pending)
+		})
+	}
+}
+
+func TestOwnLogin_ThatExpiredIsNoOtherBotsReason_LOGIN15(t *testing.T) {
+	s, _, open := ownPlace(t)
+	require.Equal(t, v1alpha1.SessionSucceeded, signInOwn(t, s, "ada", "good").State)
+	id := ownAccounts(t, s)[0].ID
+	// bo runs on none of the place's accounts, for a reason that is no expired login.
+	putBot(t, s, "bo", "", `"harness":"claude-code","accounts":["ffffffffffff"]`, "")
+	turn(s, open, true)
+	require.NoError(t, s.opts.Accounts.Expire(hostworkspace.ClaudeHarness, id))
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	bo, _ := s.botLocked("bo")
+	ada, _ := s.botLocked("ada")
+	why, exhausted := s.authExhaustedLocked(bo)
+	own, _ := s.authExhaustedLocked(ada)
+
+	assert.False(t, exhausted, why)
+	assert.NotEmpty(t, own, "control: it is ada's reason")
 }

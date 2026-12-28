@@ -502,13 +502,14 @@ func loginsRefuseAnOwnLogin(t *testing.T, _ string) {
 		path := "/logins/" + l.Harness + "/session"
 		before := loginOf(t, l.Harness)
 		for why, start := range map[string]v1alpha1.LoginSessionStart{
-			"beside an account": {OfBot: "no-such-bot", Account: v1alpha1.NewAccount},
-			"beside a Bot":      {OfBot: "no-such-bot", Bot: "no-such-bot"},
+			"with no account":      {OfBot: "no-such-bot"},
+			"with another account": {OfBot: "no-such-bot", Account: v1alpha1.NewAccount},
+			"beside a Bot":         {OfBot: "no-such-bot", Account: v1alpha1.OwnAccount, Bot: "no-such-bot"},
 		} {
 			body, _ := json.Marshal(start)
 			assert.Equal(t, http.StatusBadRequest, api(t, http.MethodPost, path, body).status, l.Harness+" "+why)
 		}
-		unknown, _ := json.Marshal(v1alpha1.LoginSessionStart{OfBot: "no-such-bot"})
+		unknown, _ := json.Marshal(v1alpha1.LoginSessionStart{OfBot: "no-such-bot", Account: v1alpha1.OwnAccount})
 		got := api(t, http.MethodPost, path, unknown)
 		assert.Equal(t, http.StatusNotFound, got.status, l.Harness+" a Bot the place does not hold: "+string(got.raw))
 		// Control: the refusals started no session.

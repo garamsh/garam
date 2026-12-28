@@ -226,7 +226,9 @@ func (s *service) authExhaustedLocked(bot *declaration.Bot) (string, bool) {
 		return "auth exhausted, resumes " + choice.ResumesAt.UTC().Format(time.RFC3339), true
 	}
 	list, err := s.opts.Accounts.List(bot.Spec.Agent.Harness)
-	if err != nil || !slices.ContainsFunc(list, func(a accounts.Account) bool { return a.State == accounts.StateExpired }) {
+	// Another Bot's own login that expired says nothing of this one.
+	mine, _ := s.ownLoginLocked(bot)
+	if err != nil || !slices.ContainsFunc(list, func(a accounts.Account) bool { return a.Bot == mine && a.State == accounts.StateExpired }) {
 		return "", false
 	}
 

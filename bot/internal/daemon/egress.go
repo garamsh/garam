@@ -16,6 +16,7 @@ import (
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/garamsh/garam/bot/api/publicaddr"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/pcaddress"
 )
 
 // ConditionEgressNarrowed is the Bot condition the daemon writes for a Bot that declares
@@ -60,6 +61,34 @@ type egressEntry struct {
 	err      error
 	attempts int
 	retryAt  time.Time
+	// pc are the addresses of the PC around this Linux it was resolved with.
+	pc []netip.Prefix
+}
+
+// stands reports whether the entry is still what hosts resolve to at now: one that failed is until its
+// backoff has passed, and one that left a host out, which could be for an address of the PC around this
+// Linux, until the PC has others.
+func (e egressEntry) stands(hosts []string, now time.Time) bool {
+	switch {
+	case !slices.Equal(e.hosts, hosts):
+		return false
+	case len(e.failed) > 0:
+		return now.Before(e.retryAt)
+	case len(e.dropped) > 0:
+		pc, err := pcaddress.FromEnvironment().Networks()
+		return err != nil || slices.Equal(pc, e.pc)
+	}
+
+	return true
+}
+
+// attemptsFor are the resolutions of hosts that failed one after another.
+func (e egressEntry) attemptsFor(hosts []string) int {
+	if !slices.Equal(e.hosts, hosts) {
+		return 0
+	}
+
+	return e.attempts
 }
 
 // egressResolver answers a declared egress host's addresses, the place's own resolver where the
@@ -89,11 +118,11 @@ func defaultEgressResolver(host string) ([]netip.Addr, error) {
 func (s *service) egressLocked(bot *declaration.Bot) egressEntry {
 	hosts := egressHosts(bot.Spec.Permissions.Egress)
 	previous := 0
-	if held, ok := s.egress[bot.Name]; ok && slices.Equal(held.hosts, hosts) {
-		if len(held.failed) == 0 || s.opts.Now().Before(held.retryAt) {
+	if held, ok := s.egress[bot.Name]; ok {
+		if held.stands(hosts, s.opts.Now()) {
 			return held
 		}
-		previous = held.attempts
+		previous = held.attemptsFor(hosts)
 	}
 	entry := s.resolveEntry(bot.Spec.Permissions.Egress, previous)
 	s.egress[bot.Name] = entry
@@ -125,11 +154,11 @@ func (s *service) prepareEgress(name string, body []byte) {
 	s.mu.Lock()
 	held, ok := s.egress[name]
 	s.mu.Unlock()
-	if ok && slices.Equal(held.hosts, hosts) {
-		if len(held.failed) == 0 || s.opts.Now().Before(held.retryAt) {
+	if ok {
+		if held.stands(hosts, s.opts.Now()) {
 			return
 		}
-		previous = held.attempts
+		previous = held.attemptsFor(hosts)
 	}
 	entry := s.resolveEntry(egress, previous)
 	s.mu.Lock()
@@ -140,7 +169,12 @@ func (s *service) prepareEgress(name string, body []byte) {
 // resolveEntry resolves a declaration, scheduling the retry of a failure.
 func (s *service) resolveEntry(egress []declaration.EgressPermission, previous int) egressEntry {
 	entry := egressEntry{hosts: egressHosts(egress)}
-	entry.rules, entry.dropped, entry.failed, entry.err = s.resolveEgress(egress)
+	entry.pc, entry.err = pcaddress.FromEnvironment().Networks()
+	if entry.err != nil {
+		entry.failed = entry.hosts
+	} else {
+		entry.rules, entry.dropped, entry.failed, entry.err = s.resolveEgress(egress, entry.pc)
+	}
 	if len(entry.failed) == 0 {
 		return entry
 	}
@@ -176,9 +210,12 @@ func egressHosts(egress []declaration.EgressPermission) []string {
 
 // resolveEgress resolves each declared host and keeps only the addresses the place's rule allows,
 // answering one rule per kept address (TCP, every port), the hosts that yielded none, and the hosts
-// that did not resolve.
-func (s *service) resolveEgress(egress []declaration.EgressPermission) ([]workspace.EgressRule, []string, []string, error) {
+// that did not resolve. pc are the addresses of a PC around this Linux, which are the host's own too.
+func (s *service) resolveEgress(egress []declaration.EgressPermission, pc []netip.Prefix) ([]workspace.EgressRule, []string, []string, error) {
 	host := hostAddresses()
+	for _, network := range pc {
+		host = append(host, network.Addr().Unmap())
+	}
 	resolve := s.egressResolver()
 	var rules []workspace.EgressRule
 	var dropped, failed []string

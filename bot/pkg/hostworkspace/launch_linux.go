@@ -3,6 +3,7 @@ package hostworkspace
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"net"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/pcaddress"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
 )
 
@@ -80,17 +82,30 @@ func (p *Provider) startRunner(name v1alpha1.Name, release release) (*runnerClie
 }
 
 // limitUnit holds the unit of the workspace's next runner to what its Bot
-// has of this PC. p.mu is not held.
-func (p *Provider) limitUnit(name v1alpha1.Name, bot Bound, release release) {
+// has of this PC. Its error is why the workspace is not to start, which it
+// is not only where limits are required. p.mu is not held.
+func (p *Provider) limitUnit(name v1alpha1.Name, bot Bound, release release) error {
 	if !p.limited(release) || p.cfg.LimitUnit == nil {
-		return
+		if p.cfg.LimitsRequired {
+			return errUnlimited
+		}
+		return nil
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), runnerStarts)
 	defer cancel()
 	if err := p.cfg.LimitUnit(ctx, p.cfg.runnerID(name), bot); err != nil {
+		if p.cfg.LimitsRequired {
+			return fmt.Errorf("%w: %w", errUnlimited, err)
+		}
 		p.log.Warn("the workspace's unit has no limit", "workspace", name, "error", err)
 	}
+
+	return nil
 }
+
+// errUnlimited is a workspace that would run with no limit where one is
+// required.
+var errUnlimited = errors.New("no limit holds the workspace's memory and CPU, and none starts without")
 
 // launch is what a run of the workspace's sandbox is, of the files of release, for its runner to start. p.mu is held.
 func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec, limits Limits, release release) (runnerLaunch, error) {
@@ -170,6 +185,7 @@ func (p *Provider) egress(name v1alpha1.Name, spec v1alpha1.Spec, sb sandboxSpec
 		Dir:               hostText(dir),
 		Any:               sb.unsandboxed,
 		Login:             sb.loginHosts,
+		PCTold:            pcaddress.FromEnvironment().Set(),
 	}
 	if account := profileOf(spec).Account.kept(sb.login); account != nil && sb.login != "" {
 		renews := p.renewing(*account, name, sb.login)

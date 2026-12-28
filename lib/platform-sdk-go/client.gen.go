@@ -41,6 +41,165 @@ func (e AccessEntryStanding) Valid() bool {
 	}
 }
 
+// Defines values for AccessLogActorKind.
+const (
+	AccessLogActorBot     AccessLogActorKind = "bot"
+	AccessLogActorGaram   AccessLogActorKind = "garam"
+	AccessLogActorMachine AccessLogActorKind = "machine"
+	AccessLogActorPerson  AccessLogActorKind = "person"
+	AccessLogActorUnknown AccessLogActorKind = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the AccessLogActorKind enum.
+func (e AccessLogActorKind) Valid() bool {
+	switch e {
+	case AccessLogActorBot:
+		return true
+	case AccessLogActorGaram:
+		return true
+	case AccessLogActorMachine:
+		return true
+	case AccessLogActorPerson:
+		return true
+	case AccessLogActorUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AccessLogKind.
+const (
+	AccessLogKindApps         AccessLogKind = "apps"
+	AccessLogKindBots         AccessLogKind = "bots"
+	AccessLogKindChat         AccessLogKind = "chat"
+	AccessLogKindClusters     AccessLogKind = "clusters"
+	AccessLogKindConnectors   AccessLogKind = "connectors"
+	AccessLogKindDocuments    AccessLogKind = "documents"
+	AccessLogKindMail         AccessLogKind = "mail"
+	AccessLogKindMembers      AccessLogKind = "members"
+	AccessLogKindOpened       AccessLogKind = "opened"
+	AccessLogKindOrganization AccessLogKind = "organization"
+	AccessLogKindProducts     AccessLogKind = "products"
+	AccessLogKindProjects     AccessLogKind = "projects"
+	AccessLogKindRules        AccessLogKind = "rules"
+	AccessLogKindSeats        AccessLogKind = "seats"
+	AccessLogKindSkills       AccessLogKind = "skills"
+	AccessLogKindTasks        AccessLogKind = "tasks"
+	AccessLogKindTeams        AccessLogKind = "teams"
+)
+
+// Valid indicates whether the value is a known member of the AccessLogKind enum.
+func (e AccessLogKind) Valid() bool {
+	switch e {
+	case AccessLogKindApps:
+		return true
+	case AccessLogKindBots:
+		return true
+	case AccessLogKindChat:
+		return true
+	case AccessLogKindClusters:
+		return true
+	case AccessLogKindConnectors:
+		return true
+	case AccessLogKindDocuments:
+		return true
+	case AccessLogKindMail:
+		return true
+	case AccessLogKindMembers:
+		return true
+	case AccessLogKindOpened:
+		return true
+	case AccessLogKindOrganization:
+		return true
+	case AccessLogKindProducts:
+		return true
+	case AccessLogKindProjects:
+		return true
+	case AccessLogKindRules:
+		return true
+	case AccessLogKindSeats:
+		return true
+	case AccessLogKindSkills:
+		return true
+	case AccessLogKindTasks:
+		return true
+	case AccessLogKindTeams:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AccessLogResult.
+const (
+	AccessLogResultAllowed AccessLogResult = "allowed"
+	AccessLogResultDenied  AccessLogResult = "denied"
+)
+
+// Valid indicates whether the value is a known member of the AccessLogResult enum.
+func (e AccessLogResult) Valid() bool {
+	switch e {
+	case AccessLogResultAllowed:
+		return true
+	case AccessLogResultDenied:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AccessLogSignInKind.
+const (
+	AccessLogSignInApp     AccessLogSignInKind = "app"
+	AccessLogSignInBrowser AccessLogSignInKind = "browser"
+	AccessLogSignInChat    AccessLogSignInKind = "chat"
+	AccessLogSignInCli     AccessLogSignInKind = "cli"
+)
+
+// Valid indicates whether the value is a known member of the AccessLogSignInKind enum.
+func (e AccessLogSignInKind) Valid() bool {
+	switch e {
+	case AccessLogSignInApp:
+		return true
+	case AccessLogSignInBrowser:
+		return true
+	case AccessLogSignInChat:
+		return true
+	case AccessLogSignInCli:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AccessLogTurnStart.
+const (
+	AccessLogTurnAutomation AccessLogTurnStart = "automation"
+	AccessLogTurnOtherChat  AccessLogTurnStart = "other_chat"
+	AccessLogTurnOwnerChat  AccessLogTurnStart = "owner_chat"
+	AccessLogTurnTask       AccessLogTurnStart = "task"
+	AccessLogTurnWake       AccessLogTurnStart = "wake"
+)
+
+// Valid indicates whether the value is a known member of the AccessLogTurnStart enum.
+func (e AccessLogTurnStart) Valid() bool {
+	switch e {
+	case AccessLogTurnAutomation:
+		return true
+	case AccessLogTurnOtherChat:
+		return true
+	case AccessLogTurnOwnerChat:
+		return true
+	case AccessLogTurnTask:
+		return true
+	case AccessLogTurnWake:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AccessSourceKind.
 const (
 	AccessFromGroup      AccessSourceKind = "group"
@@ -3782,6 +3941,24 @@ func (e PutMyRemoteApprovalPartParamsPart) Valid() bool {
 	}
 }
 
+// Defines values for ListAccessLogParamsWhoKind.
+const (
+	ListAccessLogWhoKindBot    ListAccessLogParamsWhoKind = "bot"
+	ListAccessLogWhoKindPerson ListAccessLogParamsWhoKind = "person"
+)
+
+// Valid indicates whether the value is a known member of the ListAccessLogParamsWhoKind enum.
+func (e ListAccessLogParamsWhoKind) Valid() bool {
+	switch e {
+	case ListAccessLogWhoKindBot:
+		return true
+	case ListAccessLogWhoKindPerson:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListContactsParamsStates.
 const (
 	ListContactsParamsStatesContactPresenceWorking ListContactsParamsStates = "working"
@@ -3871,6 +4048,185 @@ type AccessEntry struct {
 
 // AccessEntryStanding `held` where the member holds the role. A registered bot's entry from a team is `ownerNotInTeam`, and from a project `ownerNotInProject`, and not held, while its owner is not in that team or project (garam-server ADR-0363). `suspended` is every entry of a suspended member, and of a registered bot whose owner is suspended, none of which is held until the member is resumed.
 type AccessEntryStanding string
+
+// AccessLogActor Who acted. A `machine` is a cluster, an operator or an app. `unknown` is a change whose actor was not recorded. `garam`, `unknown` and, on an opening, a personal bot of the owner have no `grn`; which personal bot it was is not recorded. `name` follows the rule of `AccessLogName`.
+type AccessLogActor struct {
+	Grn  *string            `json:"grn,omitempty"`
+	Kind AccessLogActorKind `json:"kind"`
+	Name *string            `json:"name,omitempty"`
+}
+
+// AccessLogActorKind defines model for AccessLogActor.Kind.
+type AccessLogActorKind string
+
+// AccessLogKind What a line is about. `documents`, `tasks` and `chat` hold refusals alone. `opened` is a bot's chat or mailbox opened by its owner or by a personal bot of theirs.
+type AccessLogKind string
+
+// AccessLogLine One line of the access log. A value may be added to `kind`, `who.kind`, `turn.start`, `signIn.kind` and `signIn.method`: a client that reads one it does not know shows the line by a general name and goes on.
+type AccessLogLine struct {
+	// After What a changed thing was before a change or is after it. Only what the change is about is present. A name in it follows the rule of `AccessLogName`.
+	After *AccessLogValues `json:"after,omitempty"`
+
+	// AskedBy Who asked an organization's bot, where `who` is one.
+	AskedBy *[]AccessLogName `json:"askedBy,omitempty"`
+
+	// At When the change was made; of a refusal, when it first occurred; of an opening, when garam was told of it.
+	At time.Time `json:"at"`
+
+	// Before What a changed thing was before a change or is after it. Only what the change is about is present. A name in it follows the rule of `AccessLogName`.
+	Before *AccessLogValues `json:"before,omitempty"`
+
+	// Changed The fields of the operation's request body that the change changed, by their names there. No value of a text is kept.
+	Changed *[]string `json:"changed,omitempty"`
+
+	// Count How many times a refusal occurred within the hour; absent on other lines.
+	Count *int64 `json:"count,omitempty"`
+
+	// Device The name of the device that sign-in was made on, answered as `signIn` is.
+	Device *string `json:"device,omitempty"`
+
+	// Event What was done. Of a change, the `operationId` of the operation that made it. Where no operation is known: `org_created`, `member_added`, `member_removed`, `member_role_changed`, `member_suspended` or `member_resumed`; of a connection, `connected`, `reconnected`, `disconnected`, `allow_list_changed` or `reconnect_needed`; of a skill, `skill_applied`, `skill_changed` or `skill_deleted`; of what a bot reaches, `bot_reach_changed`; of what garam did by itself, `invitation_expired`. Of a line that undid another, the event names what was done, and `undoes` says that it undid. Of a rule's write, `rule.created`, `rule.version-added`, `rule.activated`, `rule.deactivated`, `rule.renamed`, `rule.rolled-back` or `rule.removed`. Of a refusal, the action that was denied, such as `iam:audit.read`. Of an opening, `bot.chat-opened` or `bot.mailbox-opened`. A reader shows an event it does not know by its `kind`.
+	Event string `json:"event"`
+
+	// Id Opaque; names the line's source and its identifier there, and does not change while the line is kept.
+	Id string `json:"id"`
+
+	// Item What the event was done to; of a line about the whole organization, the organization itself. Absent only where the caller may not read the thing or none is known; a reader then shows the `kind`.
+	Item *AccessLogName `json:"item,omitempty"`
+
+	// Kind What a line is about. `documents`, `tasks` and `chat` hold refusals alone. `opened` is a bot's chat or mailbox opened by its owner or by a personal bot of theirs.
+	Kind AccessLogKind `json:"kind"`
+
+	// LastAt When a refusal last occurred; absent on other lines.
+	LastAt *time.Time `json:"lastAt,omitempty"`
+
+	// Member Who was put into or taken out of the team or project `item` names.
+	Member *AccessLogName `json:"member,omitempty"`
+
+	// OpenedAt When the owner's PC said the chat or mailbox was opened; absent on other lines.
+	OpenedAt *time.Time `json:"openedAt,omitempty"`
+
+	// Owner Whose bot acted, where `who` is a member's bot.
+	Owner  *AccessLogName  `json:"owner,omitempty"`
+	Result AccessLogResult `json:"result"`
+
+	// SignIn Answered on the caller's own lines and those of their own bots alone, where the sign-in is still kept.
+	SignIn *AccessLogSignIn `json:"signIn,omitempty"`
+
+	// Turn How the turn a bot acted in began, as the PC or the cluster it runs on reported it.
+	Turn *AccessLogTurn `json:"turn,omitempty"`
+
+	// Undoable Whether the caller can undo this line now. False on every line in this version.
+	Undoable bool `json:"undoable"`
+
+	// Undoes Absent on every line in this version.
+	Undoes *AccessLogUndone `json:"undoes,omitempty"`
+
+	// UndoneBy Absent on every line in this version.
+	UndoneBy *AccessLogUndo `json:"undoneBy,omitempty"`
+
+	// Who Who acted. A `machine` is a cluster, an operator or an app. `unknown` is a change whose actor was not recorded. `garam`, `unknown` and, on an opening, a personal bot of the owner have no `grn`; which personal bot it was is not recorded. `name` follows the rule of `AccessLogName`.
+	Who AccessLogActor `json:"who"`
+}
+
+// AccessLogName A person, bot or thing a line names. `name` is the name it has now, or the one the line holds where it is gone. Absent where the caller may not read the thing or no name is known. The same holds of `before`, `after`, `place`, `member` and `undoes`. A thing that is gone is named only where the caller may read every thing of its kind in the organization; `q` finds by the same rule.
+type AccessLogName struct {
+	Grn  string  `json:"grn"`
+	Name *string `json:"name,omitempty"`
+}
+
+// AccessLogPage defines model for AccessLogPage.
+type AccessLogPage struct {
+	// AutomaticCount How many lines of the conditions nobody of the organization caused, counted to 1000. Answered on every first page, whatever `automatic` is.
+	AutomaticCount *int32 `json:"automaticCount,omitempty"`
+
+	// DeniedIncomplete Whether some refusals of the time read were counted and not kept, more having been made than are held; absent means false.
+	DeniedIncomplete *bool `json:"deniedIncomplete,omitempty"`
+
+	// DeniedSince Since when refusals are held. Refusals before it are gone, so their absence does not mean there were none. Where none has been removed, it is when the organization was created.
+	DeniedSince time.Time       `json:"deniedSince"`
+	Lines       []AccessLogLine `json:"lines"`
+
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
+
+	// OpenedIncomplete Whether the access record of a bot the conditions reach is full (its registration's `traceFullAt`), so that lines of it are missing; absent means false.
+	OpenedIncomplete *bool `json:"openedIncomplete,omitempty"`
+
+	// OpenedWithheld Whether the lines of kind `opened` were left out because the caller may not read them; false where `kind` does not ask for them.
+	OpenedWithheld bool `json:"openedWithheld"`
+
+	// QHasMore Whether `q` found more than the search reads, so that lines of the others are missing; absent means false.
+	QHasMore *bool `json:"qHasMore,omitempty"`
+}
+
+// AccessLogResult defines model for AccessLogResult.
+type AccessLogResult string
+
+// AccessLogSignIn The sign-in a person acted by.
+type AccessLogSignIn struct {
+	// At When the sign-in was made.
+	At   time.Time           `json:"at"`
+	Kind AccessLogSignInKind `json:"kind"`
+
+	// Method The way of signing in that was used, absent where the sign-in kept none.
+	Method *SignInKind `json:"method,omitempty"`
+}
+
+// AccessLogSignInKind defines model for AccessLogSignIn.Kind.
+type AccessLogSignInKind string
+
+// AccessLogTurn How the turn a bot acted in began, as the PC or the cluster it runs on reported it.
+type AccessLogTurn struct {
+	// OutsideContent Whether the turn bore the mark of outside content.
+	OutsideContent bool               `json:"outsideContent"`
+	Start          AccessLogTurnStart `json:"start"`
+}
+
+// AccessLogTurnStart defines model for AccessLogTurn.Start.
+type AccessLogTurnStart string
+
+// AccessLogUndo The line that undid a line.
+type AccessLogUndo struct {
+	At time.Time `json:"at"`
+	Id string    `json:"id"`
+
+	// Who Who acted. A `machine` is a cluster, an operator or an app. `unknown` is a change whose actor was not recorded. `garam`, `unknown` and, on an opening, a personal bot of the owner have no `grn`; which personal bot it was is not recorded. `name` follows the rule of `AccessLogName`.
+	Who AccessLogActor `json:"who"`
+}
+
+// AccessLogUndone The line that a line undid.
+type AccessLogUndone struct {
+	// After What a changed thing was before a change or is after it. Only what the change is about is present. A name in it follows the rule of `AccessLogName`.
+	After *AccessLogValues `json:"after,omitempty"`
+	At    time.Time        `json:"at"`
+
+	// Before What a changed thing was before a change or is after it. Only what the change is about is present. A name in it follows the rule of `AccessLogName`.
+	Before *AccessLogValues `json:"before,omitempty"`
+	Event  string           `json:"event"`
+	Id     string           `json:"id"`
+}
+
+// AccessLogValues What a changed thing was before a change or is after it. Only what the change is about is present. A name in it follows the rule of `AccessLogName`.
+type AccessLogValues struct {
+	Name *string `json:"name,omitempty"`
+
+	// On Whether a switch was on.
+	On *bool `json:"on,omitempty"`
+
+	// Place The organization or project a thing is in, or where a team's role applies.
+	Place *AccessLogName `json:"place,omitempty"`
+	Role  *string        `json:"role,omitempty"`
+
+	// Roles The roles a team or project holds.
+	Roles *[]string `json:"roles,omitempty"`
+
+	// State The state by the value the thing's own schema gives it, such as a `BotSeatState` or a registration's `state`; a member's is `active` or `suspended`.
+	State *string `json:"state,omitempty"`
+
+	// Version The version of a rule or a skill.
+	Version *int32 `json:"version,omitempty"`
+}
 
 // AccessSource defines model for AccessSource.
 type AccessSource struct {
@@ -12479,6 +12835,40 @@ type DeleteOrgParams struct {
 	Confirmation *string `form:"confirmation,omitempty" json:"confirmation,omitempty"`
 }
 
+// ListAccessLogParams defines parameters for ListAccessLog.
+type ListAccessLogParams struct {
+	// Who The GRNs whose lines to read. A person's GRN also answers what their bots did for them and what an organization's bot did as they asked; a bot's answers that bot's lines alone.
+	Who *[]string `form:"who,omitempty" json:"who,omitempty"`
+
+	// WhoKind With `who`, `person` leaves a person's own acts alone and `bot` their bots' acts alone. Without `who`, all people's or all bots' lines.
+	WhoKind *ListAccessLogParamsWhoKind `form:"whoKind,omitempty" json:"whoKind,omitempty"`
+
+	// Kind The kinds of line to read; every kind where absent.
+	Kind   *[]AccessLogKind `form:"kind,omitempty" json:"kind,omitempty"`
+	Result *AccessLogResult `form:"result,omitempty" json:"result,omitempty"`
+
+	// From Lines at this time and later. `from` and `to` may each be given alone: `from` alone reads from it until now, `to` alone all that is kept before it. Where both are absent, the last 7 days are read. A `from` later than `to` is refused with 400.
+	From *time.Time `form:"from,omitempty" json:"from,omitempty"`
+
+	// To Lines before this time.
+	To *time.Time `form:"to,omitempty" json:"to,omitempty"`
+
+	// Q At least 2 characters of a name. It finds the lines of the people, bots and things so named now, up to 50 of them, and the lines that hold such a name. Where there are more, `qHasMore` says so.
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Automatic Whether to answer the lines that nobody of the organization caused, such as a cluster's connector asking or garam's own upkeep. They are left out where absent. A line whose actor is not known is always answered.
+	Automatic *bool `form:"automatic,omitempty" json:"automatic,omitempty"`
+
+	// PageSize At most this many lines; 0 or absent mean 50, and anything above 100 means 100.
+	PageSize *int32 `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. The other parameters are sent as they were for the first page, except `pageSize`, which may differ from page to page. A token that was altered, is sent with other conditions or was signed with a key since replaced is refused with 400: the reader starts again from the first page.
+	PageToken *string `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
+// ListAccessLogParamsWhoKind defines parameters for ListAccessLog.
+type ListAccessLogParamsWhoKind string
+
 // ListAuditRecordsParams defines parameters for ListAuditRecords.
 type ListAuditRecordsParams struct {
 	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
@@ -15475,6 +15865,21 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /v1/orgs/{org} (the `UpdateOrg` operationId).
 	UpdateOrg(ctx context.Context, org Org, body UpdateOrgJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListAccessLog Read an organization's access log, newest first. Requires `iam:audit.read`.
+	//
+	// One list of what was changed in the organization, what the policy service wrote of its rules, what was refused and which of its members' bots had a chat or a mailbox opened by their owner or a personal bot of theirs (garam-server ADR-0473). A read that was permitted is not in it, nor is a message sent (`listSendEvents`), a token issued to a bot (`listCredentialEvents`) or a rule tried without being stored (`listAuditRecords`).
+	//
+	// `iam:audit.read` on the organization is decided by the policy service at each page. The lines of kind `opened` also require `iam:bot.register`; without it they are left out and `openedWithheld` is true.
+	//
+	// Lines are ordered by `at`, then by the source of the line, then by its identifier within the source, all descending. A name is answered only where the caller may read the thing it names, and `q` finds nothing by a name the caller may not read.
+	//
+	// A change can be undone from its line by `undoable`, `undoneBy` and `undoes`. In this version of the API no change can be undone: `undoable` is false and `undoneBy` and `undoes` are absent on every line.
+	//
+	// Where one of the two databases the list is read from does not answer, the request is refused with 503 and no part of a page is answered.
+	//
+	// Corresponds with GET /v1/orgs/{org}/access-log (the `ListAccessLog` operationId).
+	ListAccessLog(ctx context.Context, org Org, params *ListAccessLogParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListApps List the apps an organization may install. Requires the `member` role.
 	//
@@ -23176,6 +23581,31 @@ func (c *Client) UpdateOrgWithBody(ctx context.Context, org Org, contentType str
 // Corresponds with PATCH /v1/orgs/{org} (the `UpdateOrg` operationId).
 func (c *Client) UpdateOrg(ctx context.Context, org Org, body UpdateOrgJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateOrgRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListAccessLog Read an organization's access log, newest first. Requires `iam:audit.read`.
+//
+// One list of what was changed in the organization, what the policy service wrote of its rules, what was refused and which of its members' bots had a chat or a mailbox opened by their owner or a personal bot of theirs (garam-server ADR-0473). A read that was permitted is not in it, nor is a message sent (`listSendEvents`), a token issued to a bot (`listCredentialEvents`) or a rule tried without being stored (`listAuditRecords`).
+//
+// `iam:audit.read` on the organization is decided by the policy service at each page. The lines of kind `opened` also require `iam:bot.register`; without it they are left out and `openedWithheld` is true.
+//
+// Lines are ordered by `at`, then by the source of the line, then by its identifier within the source, all descending. A name is answered only where the caller may read the thing it names, and `q` finds nothing by a name the caller may not read.
+//
+// A change can be undone from its line by `undoable`, `undoneBy` and `undoes`. In this version of the API no change can be undone: `undoable` is false and `undoneBy` and `undoes` are absent on every line.
+//
+// Where one of the two databases the list is read from does not answer, the request is refused with 503 and no part of a page is answered.
+//
+// Corresponds with GET /v1/orgs/{org}/access-log (the `ListAccessLog` operationId).
+func (c *Client) ListAccessLog(ctx context.Context, org Org, params *ListAccessLogParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListAccessLogRequest(c.Server, org, params)
 	if err != nil {
 		return nil, err
 	}
@@ -38396,6 +38826,175 @@ func NewUpdateOrgRequestWithBody(server string, org Org, contentType string, bod
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListAccessLogRequest constructs an http.Request for the ListAccessLog method
+func NewListAccessLogRequest(server string, org Org, params *ListAccessLogParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/access-log"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Who != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "who", *params.Who, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.WhoKind != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "whoKind", *params.WhoKind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Kind != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "kind", *params.Kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Result != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "result", *params.Result, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.From != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "from", *params.From, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.To != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "to", *params.To, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Q != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", *params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Automatic != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "automatic", *params.Automatic, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -59909,6 +60508,23 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /v1/orgs/{org} (the `UpdateOrg` operationId).
 	UpdateOrgWithResponse(ctx context.Context, org Org, body UpdateOrgJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateOrgResponse, error)
 
+	// ListAccessLogWithResponse Read an organization's access log, newest first. Requires `iam:audit.read`.
+	//
+	// One list of what was changed in the organization, what the policy service wrote of its rules, what was refused and which of its members' bots had a chat or a mailbox opened by their owner or a personal bot of theirs (garam-server ADR-0473). A read that was permitted is not in it, nor is a message sent (`listSendEvents`), a token issued to a bot (`listCredentialEvents`) or a rule tried without being stored (`listAuditRecords`).
+	//
+	// `iam:audit.read` on the organization is decided by the policy service at each page. The lines of kind `opened` also require `iam:bot.register`; without it they are left out and `openedWithheld` is true.
+	//
+	// Lines are ordered by `at`, then by the source of the line, then by its identifier within the source, all descending. A name is answered only where the caller may read the thing it names, and `q` finds nothing by a name the caller may not read.
+	//
+	// A change can be undone from its line by `undoable`, `undoneBy` and `undoes`. In this version of the API no change can be undone: `undoable` is false and `undoneBy` and `undoes` are absent on every line.
+	//
+	// Where one of the two databases the list is read from does not answer, the request is refused with 503 and no part of a page is answered.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/access-log (the `ListAccessLog` operationId).
+	ListAccessLogWithResponse(ctx context.Context, org Org, params *ListAccessLogParams, reqEditors ...RequestEditorFn) (*ListAccessLogResponse, error)
+
 	// ListAppsWithResponse List the apps an organization may install. Requires the `member` role.
 	//
 	// The organization's own apps and every public one, ordered by GRN (ADR-0192 decision 3). Authorized as `iam:app.read` on the organization.
@@ -72583,6 +73199,75 @@ func (r UpdateOrgResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateOrgResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListAccessLogResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AccessLogPage
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListAccessLogResponse) GetJSON200() *AccessLogPage {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListAccessLogResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListAccessLogResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListAccessLogResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListAccessLogResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListAccessLogResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListAccessLogResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListAccessLogResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListAccessLogResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -103433,6 +104118,29 @@ func (c *ClientWithResponses) UpdateOrgWithResponse(ctx context.Context, org Org
 	return ParseUpdateOrgResponse(rsp)
 }
 
+// ListAccessLogWithResponse Read an organization's access log, newest first. Requires `iam:audit.read`.
+//
+// One list of what was changed in the organization, what the policy service wrote of its rules, what was refused and which of its members' bots had a chat or a mailbox opened by their owner or a personal bot of theirs (garam-server ADR-0473). A read that was permitted is not in it, nor is a message sent (`listSendEvents`), a token issued to a bot (`listCredentialEvents`) or a rule tried without being stored (`listAuditRecords`).
+//
+// `iam:audit.read` on the organization is decided by the policy service at each page. The lines of kind `opened` also require `iam:bot.register`; without it they are left out and `openedWithheld` is true.
+//
+// Lines are ordered by `at`, then by the source of the line, then by its identifier within the source, all descending. A name is answered only where the caller may read the thing it names, and `q` finds nothing by a name the caller may not read.
+//
+// A change can be undone from its line by `undoable`, `undoneBy` and `undoes`. In this version of the API no change can be undone: `undoable` is false and `undoneBy` and `undoes` are absent on every line.
+//
+// Where one of the two databases the list is read from does not answer, the request is refused with 503 and no part of a page is answered.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/access-log (the `ListAccessLog` operationId).
+func (c *ClientWithResponses) ListAccessLogWithResponse(ctx context.Context, org Org, params *ListAccessLogParams, reqEditors ...RequestEditorFn) (*ListAccessLogResponse, error) {
+	rsp, err := c.ListAccessLog(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListAccessLogResponse(rsp)
+}
+
 // ListAppsWithResponse List the apps an organization may install. Requires the `member` role.
 //
 // The organization's own apps and every public one, ordered by GRN (ADR-0192 decision 3). Authorized as `iam:app.read` on the organization.
@@ -117741,6 +118449,60 @@ func ParseUpdateOrgResponse(rsp *http.Response) (*UpdateOrgResponse, error) {
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListAccessLogResponse parses an HTTP response from a ListAccessLogWithResponse call
+func ParseListAccessLogResponse(rsp *http.Response) (*ListAccessLogResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListAccessLogResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AccessLogPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
 
 	}
 

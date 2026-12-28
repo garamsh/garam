@@ -57,7 +57,9 @@ func runBrowser(args []string, dir string, spec BrowserSpec) (*Browser, error) {
 	}
 	var err error
 	log := slog.New(slog.DiscardHandler)
-	if b.egress, err = startEgress(filepath.Join(dir, egressSocketName), newBrowserRules(spec.Hosts), log, spec.Network); err != nil {
+	rules := newBrowserRules(spec.Hosts)
+	rules.pcTold = spec.pcTold
+	if b.egress, err = startEgress(filepath.Join(dir, egressSocketName), rules, log, spec.Network); err != nil {
 		return fail(fmt.Errorf("hostworkspace: the browser's egress proxy: %w", err))
 	}
 

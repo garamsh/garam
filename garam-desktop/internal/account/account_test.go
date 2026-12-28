@@ -679,7 +679,8 @@ func TestSignIn_OpensTheIssuersPageAndKeepsTheVerifierInTheCore(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
 
-	require.NoError(t, c.SignOut(context.Background()))
+	_, err = c.SignOut(context.Background())
+	require.NoError(t, err)
 	assert.False(t, c.SignedIn(context.Background()))
 }
 

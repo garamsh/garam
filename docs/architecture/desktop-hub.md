@@ -275,7 +275,7 @@ The app around them is [desktop-app.md](./desktop-app.md).
     Where a PC has not both files, as where its package is older than the
     app that updated itself, the app runs `pkexec /usr/bin/true` as
     before and polkit words the question for that program.
-  - **Signing out or disconnecting deletes this PC's keys and list,**
+  - **Signing out deletes this PC's keys and list,**
     with no password asked, once the session is known to be over: one
     behind a locked keyring is not. A sign-in that garam ended deletes
     nothing, and nothing kept of one person's devices is told, changed
@@ -2275,10 +2275,10 @@ signs.
   it, and a deletion that fails is kept in a list and retried at the
   next start and sign-in (`internal/app/personal_bot.go`). Its on/off
   switch is garam's alone,
-  read from the list and set with the switch routes. "Disconnect this
-  device" revokes the session and empties the keychain of the session
-  and the device key whether or not garam answers
-  ([ADR-0373](./adr/0373-a-personal-bot-is-declared-to-garam-as-it-is-made-and-deleted-with-it-its-switch-is-garams-alone-and-disconnecting-a-device-empties-its-keychain.md)).
+  read from the list and set with the switch routes. Signing out
+  revokes the session and empties the keychain of the session and the
+  device key whether or not garam answers
+  ([ADR-0479](./adr/0479-a-desktop-has-one-sign-out-which-leaves-no-login-on-the-pc-whether-or-not-garam-was-reached.md)).
 - A request for a service is answered by the exchange the session's key
   signs, with the gateway's `proof_jwk` as `cnf.jwk`, and refused
   unless the token lives at most 600 seconds, is DPoP, is bound to that
@@ -2391,6 +2391,9 @@ signs.
   — a personal bot is declared as it is made and deleted with it, its
   switch is garam's alone, and disconnecting a device empties its
   keychain
+- [ADR-0479](./adr/0479-a-desktop-has-one-sign-out-which-leaves-no-login-on-the-pc-whether-or-not-garam-was-reached.md)
+  — one sign-out, which leaves no login on the PC whether or not garam
+  was reached
 - [ADR-0372](./adr/0372-the-desktops-token-broker-exchanges-the-sessions-key-signed-bot-assertion-for-the-services-it-is-given-and-binds-them-to-every-bot-of-the-pc-the-personal-ones-included.md)
   — the broker exchanges the services it is given and binds them to
   every bot of the PC

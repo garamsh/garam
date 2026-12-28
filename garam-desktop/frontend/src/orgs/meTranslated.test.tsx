@@ -102,6 +102,7 @@ test("the settings' menu is named in Korean", () => {
         signIn: () => {},
         signOut: () => {},
         rename: async () => {},
+        openAccount: async () => {},
       }}
     />,
   );

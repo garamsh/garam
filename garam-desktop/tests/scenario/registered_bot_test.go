@@ -1035,11 +1035,14 @@ func TestRegisteredBot_TheOwnersConnectorsAndSecretsAreTakenFromItAndTheOwnersBo
 type developing struct {
 	app.SeatPlace
 	on *bool
+	// named are the bots whose own setting it is.
+	named []string
 }
 
 func (d developing) Daemon(ctx context.Context) (place.DaemonStatus, error) {
 	status, err := d.SeatPlace.Daemon(ctx)
 	status.DeveloperModeKnown, status.DeveloperMode = true, *d.on
+	status.Unisolated = d.named
 	return status, err
 }
 

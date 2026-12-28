@@ -230,6 +230,10 @@ export const shellEn = {
     "Only an automation made in the app can start from a request. Make a new one.",
   "error.automation.webhook_bot":
     "A bot in an organization cannot be used. Choose another bot.",
+  "error.automation.webhook_developer_mode":
+    "No outside request starts a bot while developer mode is on.",
+  "error.automation.webhook_unisolated":
+    "A bot without isolation cannot be used. Choose another bot.",
   "error.automation.not_webhook":
     "This automation is not started by a request from outside.",
   "error.automation.unserved": "This cannot be used now. Try again later.",

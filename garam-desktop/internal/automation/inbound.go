@@ -19,6 +19,9 @@ const (
 	ReasonSignedOut    = "signedOut"
 	ReasonOrganization = "organization"
 	ReasonSubscription = "subscription"
+	ReasonUnisolated   = "unisolated"
+	// ReasonDeveloperMode is what the errands say of the mode too.
+	ReasonDeveloperMode = "developerMode"
 	// ReasonModel is a bot on a model its key does not allow. It is also
 	// the Status.Error of a firing not run for it.
 	ReasonModel = "model"
@@ -97,8 +100,8 @@ func (s *service) webhook(ctx context.Context, id string) (Resource, *Outside, e
 	return r, o, nil
 }
 
-// outsideBot refuses a bot that is in an organization, and one of which
-// that cannot be told.
+// outsideBot refuses a bot that is in an organization or runs with no
+// sandbox, and one of which either cannot be told.
 func (s *service) outsideBot(ctx context.Context, bot string) error {
 	if s.registered == nil {
 		return ErrWebhookBot
@@ -110,7 +113,33 @@ func (s *service) outsideBot(ctx context.Context, bot string) error {
 	if registered {
 		return ErrWebhookBot
 	}
+	if s.unisolated == nil {
+		return nil
+	}
+	unisolated, named, err := s.unisolated(ctx, bot)
+	switch {
+	case err != nil:
+		return errorx.Wrap(err, "read whether the bot is isolated")
+	case named:
+		return ErrWebhookUnisolated
+	case unisolated:
+		return ErrWebhookDeveloperMode
+	}
 	return nil
+}
+
+// refusedAs is why err has a bot take no request from outside at all,
+// and false where err is no such refusal.
+func refusedAs(err error) (string, bool) {
+	switch {
+	case errors.Is(err, ErrWebhookBot):
+		return ReasonOrganization, true
+	case errors.Is(err, ErrWebhookUnisolated):
+		return ReasonUnisolated, true
+	case errors.Is(err, ErrWebhookDeveloperMode):
+		return ReasonDeveloperMode, true
+	}
+	return "", false
 }
 
 // Hook implements Service.
@@ -155,10 +184,10 @@ func (s *service) Unusable(ctx context.Context, bot string) (string, error) {
 	if err != nil || o.Webhooks.SignedIn(ctx) != nil {
 		return ReasonSignedOut, nil
 	}
-	switch err := s.outsideBot(ctx, bot); {
-	case errors.Is(err, ErrWebhookBot):
-		return ReasonOrganization, nil
-	case err != nil:
+	if err := s.outsideBot(ctx, bot); err != nil {
+		if reason, refused := refusedAs(err); refused {
+			return reason, nil
+		}
 		return ReasonChecking, nil
 	}
 	runs, err := s.engines.RunsUnattended(ctx, bot)
@@ -266,7 +295,7 @@ func (s *service) Fetch(ctx context.Context) (waits bool, err error) {
 	defer s.fetching.Unlock()
 	var failed []error
 	if s.purge.Swap(false) {
-		if err := s.purgeRegistered(ctx, o); err != nil {
+		if err := s.purgeRefused(ctx, o); err != nil {
 			s.purge.Store(true)
 			failed = append(failed, err)
 		}
@@ -322,9 +351,11 @@ func (s *service) settleWaiting(ctx context.Context, asked map[string]bool) erro
 		if !r.Spec.Webhook || r.Status.Waiting == "" || asked[r.ID] {
 			continue
 		}
-		switch err := s.outsideBot(ctx, r.Spec.Bot); {
-		case errors.Is(err, ErrWebhookBot):
-			failed = append(failed, s.waiting(ctx, r.ID, ReasonOrganization))
+		err := s.outsideBot(ctx, r.Spec.Bot)
+		reason, refused := refusedAs(err)
+		switch {
+		case refused:
+			failed = append(failed, s.waiting(ctx, r.ID, reason))
 		case err != nil:
 			failed = append(failed, err)
 		default:
@@ -334,11 +365,16 @@ func (s *service) settleWaiting(ctx context.Context, asked map[string]bool) erro
 	return errors.Join(failed...)
 }
 
-// purgeRegistered deletes the webhook of every automation whose bot is
-// in an organization, where this PC made it: a copy of another PC's
+// lasts says whether a refusal of reason is for good, which deletes the
+// webhook: developer mode is turned off again, and an address once
+// deleted cannot be had back.
+func lasts(reason string) bool { return reason != ReasonDeveloperMode }
+
+// purgeRefused deletes the webhook of every automation whose bot takes
+// no request from outside for good, where this PC made it: a copy of another PC's
 // folder deletes none of that PC's. It asks by the automation and not
 // by what garam lists, which may no longer show it.
-func (s *service) purgeRegistered(ctx context.Context, o *Outside) error {
+func (s *service) purgeRefused(ctx context.Context, o *Outside) error {
 	all, err := s.repository.List(ctx)
 	if err != nil {
 		return err
@@ -348,15 +384,17 @@ func (s *service) purgeRegistered(ctx context.Context, o *Outside) error {
 		if !r.Spec.Webhook {
 			continue
 		}
-		switch err := s.outsideBot(ctx, r.Spec.Bot); {
-		case errors.Is(err, ErrWebhookBot):
-			if r.HookedBy == o.PC {
+		err := s.outsideBot(ctx, r.Spec.Bot)
+		reason, refused := refusedAs(err)
+		switch {
+		case refused:
+			if r.HookedBy == o.PC && lasts(reason) {
 				if err := s.unhook(ctx, r.ID); err != nil {
 					failed = append(failed, err)
 					continue
 				}
 			}
-			failed = append(failed, s.waiting(ctx, r.ID, ReasonOrganization))
+			failed = append(failed, s.waiting(ctx, r.ID, reason))
 		case err != nil:
 			failed = append(failed, err)
 		}
@@ -390,14 +428,19 @@ func (s *service) fetch(ctx context.Context, o *Outside, request Request) (waits
 	if !r.Spec.On || request.ReceivedAt.Before(r.Since) || slices.Contains(r.Requests, request.ID) {
 		return false, errors.Join(s.waiting(ctx, r.ID, ""), o.Webhooks.Take(ctx, request.ID))
 	}
-	switch err := s.outsideBot(ctx, r.Spec.Bot); {
-	case errors.Is(err, ErrWebhookBot):
+	if err := s.outsideBot(ctx, r.Spec.Bot); err != nil {
+		reason, refused := refusedAs(err)
+		if !refused {
+			return false, err
+		}
+		// What may end waits at garam, and runs once it has.
+		if !lasts(reason) {
+			return true, s.waiting(ctx, r.ID, reason)
+		}
 		if err := s.unhook(ctx, r.ID); err != nil {
 			return false, err
 		}
-		return false, s.waiting(ctx, r.ID, ReasonOrganization)
-	case err != nil:
-		return false, err
+		return false, s.waiting(ctx, r.ID, reason)
 	}
 	reason, err := o.Owners.Unable(ctx, r.Spec.Bot)
 	if err != nil {

@@ -28,6 +28,7 @@ class SessionGate extends StatefulWidget {
 
 class _SessionGateState extends State<SessionGate> {
   late bool? _signedIn = widget.session.signedIn;
+  late var _leaving = widget.session.leaving;
 
   /// The deletion that was asked for, while there is one.
   AccountDeletion? _closing;
@@ -58,6 +59,13 @@ class _SessionGateState extends State<SessionGate> {
   /// A screen opened on one side of a sign-in does not stay over the
   /// other.
   void _changed() {
+    final leaving = widget.session.leaving;
+    if (leaving != _leaving) {
+      if (leaving) Navigator.of(context).popUntil((route) => route.isFirst);
+      setState(() => _leaving = leaving);
+    }
+    // Nothing is read for a session that is ending.
+    if (leaving) return;
     final signedIn = widget.session.signedIn;
     if (signedIn != _signedIn) {
       Navigator.of(context).popUntil((route) => route.isFirst);
@@ -107,6 +115,7 @@ class _SessionGateState extends State<SessionGate> {
     final blank = ColoredBox(color: paletteOf(context).background);
     return switch (_signedIn) {
       null => blank,
+      true when _leaving => blank,
       false => StartScreen(
         session: widget.session,
         unsure: widget.session.deletionUnsure,

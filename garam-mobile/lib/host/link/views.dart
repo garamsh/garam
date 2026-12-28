@@ -36,7 +36,8 @@ class HostViews {
     required this.say,
     required this.write,
     required this.waiting,
-    required Future<SigningKey> Function() approvalKey,
+    required Future<SigningKey> Function(String recipient, SendButton button)
+    approvalKey,
     this.now = DateTime.now,
     this.again = _again,
   }) {
@@ -62,6 +63,10 @@ class HostViews {
   final _hosts = <Hash, _Host>{};
   final _changed = StreamController<void>.broadcast(sync: true);
   var _watching = 0;
+
+  /// Set once it is known which PCs there are, none included. Until then
+  /// no list is told, so that nothing takes an unread one for an empty one.
+  var _known = false;
   Timer? _timer;
 
   /// The chats that were opened, kept so that one opened again asks only
@@ -72,6 +77,7 @@ class HostViews {
   /// The PCs of the list by their names. What was held of another is
   /// dropped.
   void pcs(Map<Hash, String> names) {
+    _known = true;
     _hosts.removeWhere((id, host) {
       final dropped = !names.containsKey(id);
       if (dropped) host.drop();
@@ -94,6 +100,18 @@ class HostViews {
       _ask(id, 'view.get');
     }
     _changed.add(null);
+  }
+
+  /// The phone is connected to no PC it could show.
+  void none() {
+    _known = true;
+    clear();
+  }
+
+  /// Drops everything, and which PCs there are with it.
+  void forget() {
+    clear();
+    _known = false;
   }
 
   /// A new connection: what changed while there was none is not told, so
@@ -179,13 +197,18 @@ class HostViews {
   Stream<Home> watchHome() => _watch(_home);
 
   /// The chat [chatId] as far as it is held, and again as it changes.
-  /// Nothing comes before its PC has answered, unless the PC is off.
+  /// Nothing comes before its PC has answered, unless the PC is off. It
+  /// ends once what is held of the chat is dropped.
   Stream<Chat> watchChat(String chatId) => Stream.multi((listener) {
+    final reading = _reading(chatId);
     void give() {
-      if (_chat(chatId) case final chat?) listener.add(chat);
+      if (reading != null && !identical(_read[chatId], reading)) {
+        unawaited(listener.close());
+      } else if (_chat(chatId) case final chat?) {
+        listener.add(chat);
+      }
     }
 
-    final reading = _reading(chatId);
     give();
     final changes = _changed.stream.listen((_) => give());
     if (reading != null && reading.watching++ == 0) {
@@ -505,8 +528,12 @@ class HostViews {
   }
 
   Stream<T> _watch<T>(T Function() read) => Stream.multi((listener) {
-    listener.add(read());
-    final changes = _changed.stream.listen((_) => listener.add(read()));
+    void give() {
+      if (_known) listener.add(read());
+    }
+
+    give();
+    final changes = _changed.stream.listen((_) => give());
     if (_watching++ == 0) {
       _open();
       _timer = Timer.periodic(again, (_) => _open());

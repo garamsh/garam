@@ -58,6 +58,9 @@ class Garam {
   var error = false;
   final presence = <(Hash, bool)>[];
 
+  /// Set, no pause ends before this completes.
+  Completer<void>? pausing;
+
   Carrier carrier({
     Duration quiet = const Duration(seconds: 5),
     Duration steady = Duration.zero,
@@ -121,6 +124,7 @@ class Garam {
     jitter: () => 0,
     wait: (time) async {
       waits.add(time);
+      await pausing?.future;
       await Future<void>.delayed(const Duration(milliseconds: 1));
     },
   );
@@ -420,17 +424,15 @@ void main() {
     expect([for (final wait in garam.waits) wait.inSeconds], [1, 2, 4]);
   });
 
-  test('where garam has nothing for the phone it looks again later', () async {
+  test('where garam has nothing for the phone it ends', () async {
     garam.standing = Standing.off;
+    final held = Carrier.running;
 
-    unawaited(carrier.run());
-    await until(() => garam.waits.isNotEmpty);
-    expect(garam.waits.first, const Duration(minutes: 15));
+    await carrier.run();
+
     expect(garam.streams, isEmpty);
-
-    garam.standing = Standing.latest;
-    carrier.wake();
-    await until(() => garam.streams.isNotEmpty);
+    expect(garam.waits, isEmpty);
+    expect(Carrier.running, held - 1);
   });
 
   test('a stop as the stream is opened leaves it closed', () async {
@@ -511,6 +513,26 @@ void main() {
     expect(garam.sent, hasLength(1));
   });
 
+  // A sign-out stops the carrier before the phone is forgotten.
+  test('forgetting waits for what a stopped carrier has out', () async {
+    await connect();
+    final held = garam.holding = Completer<void>();
+    final written = carrier.exchange.write(
+      world.host,
+      'chat.write',
+      data: write(),
+    );
+    await settle();
+    var halted = false;
+    final stopped = carrier.stop();
+
+    final halt = Carrier.haltAll().then((_) => halted = true);
+    await settle();
+    expect(halted, isFalse);
+    held.complete();
+    await Future.wait([halt, stopped, written]);
+  });
+
   test('nothing of one session is sent with another', () async {
     await connect();
     garam.session = 2;
@@ -557,15 +579,40 @@ void main() {
     expect(garam.closed, isEmpty);
   });
 
-  test('a list that parted ends the stream and opens none', () async {
+  for (final standing in [
+    Standing.forked,
+    Standing.otherList,
+    Standing.otherAccount,
+    Standing.off,
+  ]) {
+    test('a list that turned ${standing.name} ends it, and nothing '
+        'more is sent', () async {
+      final held = Carrier.running;
+      await connect();
+      garam.standing = standing;
+
+      garam.say('list', {'id': 'i', 'hash': 'h', 'sequence': 3});
+      await carrier.run();
+      await carrier.exchange.write(world.host, 'chat.write', data: write());
+
+      expect(garam.closed, [0]);
+      expect(garam.streams, hasLength(1));
+      expect(garam.sent, isEmpty);
+      expect(Carrier.running, held - 1);
+    });
+  }
+
+  test('a list that turned sends nothing from that moment on', () async {
     await connect();
+    final pausing = garam.pausing = Completer<void>();
     garam.standing = Standing.forked;
 
     garam.say('list', {'id': 'i', 'hash': 'h', 'sequence': 3});
+    await settle();
+    await carrier.exchange.write(world.host, 'chat.write', data: write());
 
-    await until(() => garam.waits.length > 2);
-    expect(garam.closed, [0]);
-    expect(garam.streams, hasLength(1));
+    expect(garam.sent, isEmpty);
+    pausing.complete();
   });
 
   test('a phone in no list connects to nothing', () async {

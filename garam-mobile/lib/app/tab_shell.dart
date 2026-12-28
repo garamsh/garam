@@ -60,17 +60,17 @@ class _TabShellState extends State<TabShell> {
   StreamSubscription<Home>? _unlinked;
 
   /// A phone that no PC has approved is led to linking once, and the way
-  /// back leads home.
+  /// back leads home. The first word of the PCs decides, which comes once
+  /// it is known whether there are any.
   @override
   void initState() {
     super.initState();
     final link = widget.link;
     if (link == null) return;
     _unlinked = _homes.listen((home) {
-      if (home is! NoHomeHost) return;
       unawaited(_unlinked?.cancel());
       _unlinked = null;
-      _push(LinkStartScreen(link: link));
+      if (home is NoHomeHost) _push(LinkStartScreen(link: link));
     });
   }
 

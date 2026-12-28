@@ -1,11 +1,16 @@
-/// Linking and the device list by the phone's own camera, keys and clock.
+/// Linking, the device list and the PCs by the phone's own camera, keys
+/// and clock.
 library;
 
 import 'dart:ui';
 
 import 'package:flutter/widgets.dart';
-import 'package:garam_remote/garam_remote.dart';
+import 'package:garam_remote/garam_remote.dart' hide SendButton;
 
+import '../auth/account.dart';
+import '../home/hidden_marks.dart';
+import '../host/host_port.dart' show SendButton;
+import '../host/link/phone_host.dart';
 import '../l10n/app_localizations.dart';
 import 'adding.dart';
 import 'devices_port.dart';
@@ -20,17 +25,23 @@ import 'relay.dart';
 import 'remote_build.dart';
 
 class PhoneLink implements LinkPort {
-  PhoneLink({required ApiCall call, required String name})
-    : _joining = Joining(
-        relay: Relay(call),
-        store: SecureListStore(),
-        keys: const PhoneJoiningKeys(),
-        forgetPeers: forgetPeers,
-        name: name,
-        now: phoneMoment,
-      );
+  PhoneLink({
+    required ApiCall call,
+    required String name,
+    required this.onLinked,
+  }) : _joining = Joining(
+         relay: Relay(call),
+         store: SecureListStore(),
+         keys: const PhoneJoiningKeys(),
+         forgetPeers: forgetPeers,
+         name: name,
+         now: phoneMoment,
+       );
 
   final Joining _joining;
+
+  /// Told once this phone is in a PC's list.
+  final VoidCallback onLinked;
 
   @override
   Widget scanner(ValueChanged<String> onCode) => PhoneScanner(
@@ -39,7 +50,33 @@ class PhoneLink implements LinkPort {
   );
 
   @override
-  Future<LinkAsk> read(String code) => _joining.read(code);
+  Future<LinkAsk> read(String code) async =>
+      _Told(await _joining.read(code), onLinked);
+}
+
+class _Told implements LinkAsk {
+  _Told(this._ask, this._linked);
+
+  final LinkAsk _ask;
+  final VoidCallback _linked;
+
+  @override
+  String get name => _ask.name;
+
+  @override
+  bool get onPhone => _ask.onPhone;
+
+  @override
+  bool get erasesOther => _ask.erasesOther;
+
+  @override
+  Future<void> connect() async {
+    await _ask.connect();
+    _linked();
+  }
+
+  @override
+  Future<void> cancel() => _ask.cancel();
 }
 
 class _PhoneAllowingKeys implements AllowingKeys {
@@ -53,6 +90,79 @@ class _PhoneAllowingKeys implements AllowingKeys {
       PhoneKeys(account).approval(reason);
 }
 
+/// The words of the phone's language, for what the system itself shows.
+Words _words() => lookupWords(
+  basicLocaleListResolution(
+    PlatformDispatcher.instance.locales,
+    Words.supportedLocales,
+  ),
+);
+
+ListFollower _follower(Relay relay, ListStore store) => ListFollower(
+  relay: relay,
+  store: store,
+  identity: (account) => PhoneKeys(account).identity(),
+  destroyKeys: (account) => PhoneKeys(account).destroy(),
+  forgetPeers: forgetPeers,
+);
+
+/// The most characters of a name the system's prompt is given.
+const _longestName = 60;
+
+/// What the system's prompt says as [button] is signed. The name is a
+/// word's, so it is shown as the screen of the approval shows it: hidden
+/// characters marked, set apart from the words beside it, and cut where
+/// it is long.
+String sendReason(Words words, String recipient, SendButton button) {
+  final String name;
+  if (seen(recipient).isEmpty) {
+    name = words.recipientNotKnown;
+  } else {
+    var shown = marked(
+      recipient,
+      lines: false,
+    ).map((piece) => piece.text).join().characters;
+    if (shown.length > _longestName) {
+      // Both ends: an address is told apart by either.
+      shown =
+          '${shown.take(_longestName * 2 ~/ 3)}…'
+                  '${shown.takeLast(_longestName ~/ 3)}'
+              .characters;
+    }
+    // Isolated: a mark in [shown] is all that is left of one that would
+    // have ended it.
+    name = '\u2068$shown\u2069';
+  }
+  return switch (button) {
+    SendButton.allowOnce => words.sendReasonAllow(name),
+    SendButton.rejectOnce => words.sendReasonReject(name),
+  };
+}
+
+/// The PCs of the person signed in to [account].
+PhoneHost phoneHost(Account account) {
+  final relay = Relay(account.callApi);
+  final follower = _follower(relay, SecureListStore());
+  return PhoneHost(
+    changes: account,
+    session: () => account.session,
+    // Nobody is, from the moment a sign-out is pressed.
+    signedIn: () => account.leaving ? false : account.signedIn,
+    call: account.callApi,
+    open: account.openStream,
+    follow: follower.follow,
+    kept: follower.held,
+    connected: relay.connected,
+    keys: (
+      identity: (id) => PhoneKeys(id).identity(),
+      receiving: (id, number) => PhoneKeys(id).receiving(number),
+      approval: (id, recipient, button) =>
+          PhoneKeys(id).approval(sendReason(_words(), recipient, button)),
+    ),
+    store: phonePeers(),
+  );
+}
+
 /// The device list of the person signed in, over [call].
 DevicesPort phoneDevices(ApiCall call) {
   final relay = Relay(call);
@@ -60,23 +170,11 @@ DevicesPort phoneDevices(ApiCall call) {
   return PhoneDevices(
     relay: relay,
     store: store,
-    follow: ListFollower(
-      relay: relay,
-      store: store,
-      identity: (account) => PhoneKeys(account).identity(),
-      destroyKeys: (account) => PhoneKeys(account).destroy(),
-      forgetPeers: forgetPeers,
-    ).follow,
+    follow: _follower(relay, store).follow,
     keys: const _PhoneAllowingKeys(),
     tries: SecureTriesStore(),
     now: phoneMoment,
-    reason: () {
-      final shown = basicLocaleListResolution(
-        PlatformDispatcher.instance.locales,
-        Words.supportedLocales,
-      );
-      return lookupWords(shown).signReason;
-    },
+    reason: () => _words().signReason,
     camera: (onCode) => PhoneScanner(
       accepts: (text) => isCode(text, byNew: true),
       onCode: onCode,

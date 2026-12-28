@@ -25,10 +25,13 @@ typedef RelayState = ({
 
 /// garam answered other than the request asks for.
 class RelayRefused implements Exception {
-  const RelayRefused(this.status, [this.reason]);
+  const RelayRefused(this.status, [this.reason, this.retryAfter]);
 
   final int status;
   final Object? reason;
+
+  /// How long garam asked to be left alone, where it did.
+  final Duration? retryAfter;
 
   @override
   String toString() => 'RelayRefused($status, $reason)';
@@ -210,6 +213,10 @@ class Relay {
   }
 
   void _expect(int status, int wanted, Map<String, Object?> body) {
-    if (status != wanted) throw RelayRefused(status, body['reason']);
+    if (status == wanted) return;
+    throw RelayRefused(status, body['reason'], switch (body['retryAfter']) {
+      final int seconds => Duration(seconds: seconds),
+      _ => null,
+    });
   }
 }

@@ -21,7 +21,8 @@ so on each screen.
   English words.
 - **Every screen reaches a PC's data through one port,**
   `HostPort` (`lib/host/`). `lib/main.dart` is the composition site and
-  gives it the implementation of a phone that no PC has approved.
+  gives it the implementation of a phone that no PC has approved, or in
+  a build with remote use `PhoneHost` (`lib/host/link/phone_host.dart`).
   `demo/main.dart` gives it made-up data, for development and pictures.
 - **A person signs in on the app's own screens** (ADR-0452 of
   garam-server), and nothing of the app is shown before. The password is
@@ -249,13 +250,27 @@ so on each screen.
   undone is acted on first when the app starts again. Only what garam
   refused counts as not having reached it. What did not reach garam is
   given again while the stream holds, later each time up to 5 minutes.
-  Where garam has nothing for the phone as things stand, it looks again
-  after 15 minutes, or when a screen asks. Nothing of one session is sent
-  in another, and forgetting the phone waits for the requests that are
-  out. No screen starts it yet,
-  and the phone does not replace its own keys. The device list waits on a
+  It ends where the list is no longer one the phone is served by: another
+  account's or another list, one that parted, or no remote use. Nothing is
+  sent from then on, and the screens are emptied. Nothing of one session
+  is sent in another, and forgetting the phone waits for the requests that
+  are out. The phone does not replace its own keys. The device list waits on a
   removal for each PC until the phone has kept that PC's word that it acts
   by the entry.
+- **`PhoneHost` puts them together** while somebody is signed in and the
+  phone is in that account's list, which it looks for every 30 seconds,
+  and at once after a sign-in or a link. After garam's 429 or 5xx it waits
+  as long as was asked, and longer each time up to 5 minutes; a list the
+  phone is not served by is looked at again after 15 minutes. Nothing is
+  said of the PCs until the list was read, and where garam is not reached
+  the kept list names them, so a connected phone is not led to linking. As
+  a stream holds anew it reads which PCs are connected and asks for their
+  lists whole. A sign-out takes what was on the screen with it as it is
+  pressed, and ends while the screen is empty.
+- **The system's prompt names who is sent to** as the approval's screen
+  does: hidden characters marked, the name set apart from the words beside
+  it and cut where long, in a sentence that says whether the send is
+  allowed or refused.
 - **The lists are put together from each PC's `view` words**
   (`lib/host/link/views.dart`), held in memory and asked for whole as the
   phone connects. While a screen watches them each PC is told every 30
@@ -269,7 +284,6 @@ so on each screen.
   own press. The owner's words show
   from the moment they are written, with how far they got (`outbox.dart`). So does an answer to a card
   until its receipt comes.
-  Nothing starts it yet.
 - **Colours are generated** from `lib/design`'s stylesheet and the
   desktop's primary colour into `lib/design/tokens.g.dart`, and
   `check-gen` keeps it current. Bot characters are copied from

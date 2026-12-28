@@ -194,6 +194,25 @@ class ListFollower {
   /// answers out of form, and what was kept stays.
   Future<Followed?> follow() => inListTurn(_follow);
 
+  /// The kept list as it was last taken, without garam: null where the
+  /// phone is in none. Its standing is [Standing.otherAccount] where garam
+  /// has not named its account in this session.
+  Future<Followed?> held() => inListTurn(() async {
+    final kept = await store.read();
+    if (kept == null) return null;
+    final list = DeviceList.read(kept.account, kept.entries, kept.leavings);
+    if (list.device(kept.own) == null) return null;
+    return (
+      list: list,
+      own: kept.own,
+      standing: await store.confirmed() != kept.account
+          ? Standing.otherAccount
+          : kept.forked
+          ? Standing.forked
+          : Standing.latest,
+    );
+  });
+
   Future<Followed?> _follow() async {
     final kept = await store.read();
     if (kept == null) return null;

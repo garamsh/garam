@@ -32,7 +32,7 @@ void main() {
     tried = true;
     failing = false;
     views = HostViews(
-      approvalKey: () => throw StateError('no key'),
+      approvalKey: (_, _) => throw StateError('no key'),
       say: (host, name, data) async {
         final id = RandomId.random();
         if (name == 'chat.get') asked = id;

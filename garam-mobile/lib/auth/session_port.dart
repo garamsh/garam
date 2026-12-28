@@ -112,6 +112,9 @@ abstract interface class SessionPort implements Listenable {
   /// Null until the phone has told whether it keeps a session.
   bool? get signedIn;
 
+  /// Set from the moment a sign-out is pressed until it is done.
+  bool get leaving;
+
   /// Signs in with a username or an email address. Throws
   /// [SignInRefused]. The password is sent once and kept nowhere.
   Future<void> signIn(String username, String password);

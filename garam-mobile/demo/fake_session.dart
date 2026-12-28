@@ -8,6 +8,9 @@ import 'fake_host.dart';
 
 /// A session made up: it refuses what it was told to.
 class FakeSession with ChangeNotifier implements DeletionPort {
+  @override
+  bool get leaving => false;
+
   FakeSession({
     this.signedIn = true,
     this.refusal,

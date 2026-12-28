@@ -36,7 +36,10 @@ class _ChatScreenState extends State<ChatScreen> {
         child: StreamBuilder<Chat>(
           stream: _chat,
           builder: (context, snapshot) {
-            final chat = snapshot.data;
+            // Nothing stays of a chat the phone holds no more.
+            final chat = snapshot.connectionState == ConnectionState.done
+                ? null
+                : snapshot.data;
             return Column(
               children: [
                 ChatHeader(chat),

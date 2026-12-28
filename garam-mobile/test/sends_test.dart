@@ -109,7 +109,9 @@ class _Phone {
       },
       write: (host, name, {data}) async => RandomId.random(),
       waiting: (host) async => [],
-      approvalKey: () async {
+      approvalKey: (recipient, button) async {
+        phone.named.add(recipient);
+        phone.pressed.add(button);
         await phone.prompt?.call();
         phone.signed++;
         return phone.key = _Recorded(world.phone.approval);
@@ -192,6 +194,10 @@ class _Phone {
     if (heard != null) views.heard(heard);
   }
 
+  /// Who each prompt for the key named.
+  final pressed = <SendButton>[];
+  final named = <String>[];
+
   /// What the PC read of approving a send.
   List<String> get asked => [
     for (final one in read)
@@ -247,6 +253,7 @@ void main() {
 
     await phone.views.answerSend(value, SendButton.rejectOnce, stands: _stands);
 
+    expect(phone.named, ['이지민']);
     final data = phone.word('send.answer').data!;
     expect(data['card'], 'k');
     expect(data['digest'], _digest);
@@ -415,7 +422,7 @@ void main() {
       },
       write: (host, name, {data}) async => RandomId.random(),
       waiting: (host) async => [],
-      approvalKey: () async => phone.world.phone.approval,
+      approvalKey: (_, _) async => phone.world.phone.approval,
     )..pcs({phone.world.host: 'Studio'});
     views.presence(phone.world.host, true);
     SendValue? value;

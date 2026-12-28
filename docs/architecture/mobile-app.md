@@ -106,8 +106,9 @@ so on each screen.
 - **A chat says how far the owner's words got** (ADR-0447 §5) until the
   PC has them.
 - **A phone that no PC has approved is led to linking once**
-  (`lib/devices/`): the camera reads the PC's code, the person confirms
-  the PC it names, and the PC allows it too. Linking goes through one
+  (`lib/devices/`): the camera reads the code a PC or another phone
+  shows, the person confirms the device it names, and that one allows it
+  too. Linking goes through one
   port, `LinkPort`, which only a build with remote use has an
   implementation of (`PhoneLink`), so a release shows none of these
   screens.
@@ -123,11 +124,16 @@ so on each screen.
   hashes.
 - **The settings list the account's devices and allow a new PC or a
   browser**: each device but this phone can be taken away once the person
-  says so. The person first chooses which of the two is added, which the
+  says so. The person first chooses a phone, a PC or a browser, which the
   phone's offer and the approval at garam name, and a code of another
-  kind of device is refused. Allowing reads the new device's code, says
-  what it is and what it will get, and signs only after the phone's own
-  check; there is no way back while that runs. All of it goes through one port, `DevicesPort`, which
+  kind of device is refused. For a PC or a browser this phone reads the
+  new device's code; for a phone it shows one, with the time it has left,
+  and the new phone reads it. Either way it says what the device is and
+  what it will get, and signs only after the phone's own check; there is
+  no way back while that runs. While it asks, the phone keeps looking
+  at garam, and an approval that is over there closes the question; it
+  looks again before the check and before it gives the entry. A code
+  whose time is over, or that was read, is shown no longer. All of it goes through one port, `DevicesPort`, which
   only a build with remote use has an implementation of (`PhoneDevices`).
 - **The device list is read off the kept list.** Names, kinds and when
   each was added come from its entries, and from garam only which are

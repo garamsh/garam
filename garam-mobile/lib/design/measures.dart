@@ -516,6 +516,17 @@ abstract final class LinkMeasures {
   static const double crewBottom = 30;
 }
 
+/// The code this phone shows.
+abstract final class QrMeasures {
+  static const double card = 248;
+  static const double pad = 18;
+  static const double radius = 20;
+  static const double top = 26;
+  static const double bottom = 12;
+  static const paper = Color(0xFFFFFFFF);
+  static const ink = Color(0xFF000000);
+}
+
 /// The PC drawn showing its code.
 abstract final class PcDrawingMeasures {
   static const double width = 236;

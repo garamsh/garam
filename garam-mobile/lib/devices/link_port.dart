@@ -1,4 +1,4 @@
-/// Linking this phone to the owner's PC by the code the PC shows
+/// Linking this phone by the code that a PC or phone of the owner's shows
 /// (specs/remote-devices §6.3).
 library;
 
@@ -14,9 +14,13 @@ abstract interface class LinkPort {
   Future<LinkAsk> read(String code);
 }
 
-/// A PC that this phone may be linked to.
+/// A device that this phone may be linked to.
 abstract interface class LinkAsk {
-  String get pcName;
+  /// What the device that showed the code is called.
+  String get name;
+
+  /// Whether that device is a phone, and no PC.
+  bool get onPhone;
 
   /// Whether connecting deletes another account's connection that is left
   /// on this phone.

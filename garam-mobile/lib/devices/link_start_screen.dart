@@ -11,8 +11,8 @@ import 'link_port.dart';
 import 'pc_drawing.dart';
 import 'scan_screen.dart';
 
-/// Where a phone that no PC has approved is led: scan the PC's code,
-/// confirm which PC it is, and wait for the PC to allow it too.
+/// Where a phone that no device has approved is led: scan the code of a PC
+/// or phone, confirm which it is, and wait for it to allow this one too.
 class LinkStartScreen extends StatefulWidget {
   const LinkStartScreen({super.key, required this.link});
 
@@ -53,7 +53,7 @@ class _LinkStartScreenState extends State<LinkStartScreen> {
       if (linked == true) {
         await navigator.pushReplacement(
           MaterialPageRoute<void>(
-            builder: (_) => LinkDoneScreen(pcName: ask.pcName),
+            builder: (_) => LinkDoneScreen(name: ask.name),
           ),
         );
         return;

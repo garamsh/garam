@@ -25,7 +25,11 @@ class AddDoneScreen extends StatelessWidget {
           ? words.addedBrowser
           : words.added(name, objectParticle(name)),
       lines: [
-        kind == DeviceKind.browser ? words.addedBrowserThen : words.addedThen,
+        switch (kind) {
+          DeviceKind.browser => words.addedBrowserThen,
+          DeviceKind.phone => words.addedThenPhone,
+          DeviceKind.computer => words.addedThen,
+        },
       ],
       foot: [
         WideButton(

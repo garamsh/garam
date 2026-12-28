@@ -111,14 +111,24 @@ class FakeDevices implements DevicesPort, AddScan {
   var adding = DeviceKind.computer;
 
   @override
-  Future<AddScan> add(DeviceKind kind) async {
+  Future<AddStart> add(DeviceKind kind) async {
     asked.add('$demoMarker add ${kind.name}');
     adding = kind;
-    return this;
+    return kind == DeviceKind.phone ? _FakeShow(this) : this;
   }
 
   @override
   Future<void> cancel() async => cancelled++;
+
+  /// How long a shown code still holds, and what comes of the scan.
+  var remains = const Duration(minutes: 1, seconds: 52);
+  var shown = Completer<AddAsk>();
+
+  /// Set, the approval is over, as garam or the clock says.
+  Exception? over;
+
+  /// A new phone scans the shown code.
+  void scanShown() => shown.complete(_FakeAsk(this));
 
   @override
   Widget scanner(ValueChanged<String> onCode) {
@@ -132,6 +142,29 @@ class FakeDevices implements DevicesPort, AddScan {
     if (!reads) throw const FormatException('no code of garam');
     return _FakeAsk(this);
   }
+}
+
+class _FakeShow implements AddShow {
+  _FakeShow(this.devices);
+
+  final FakeDevices devices;
+
+  @override
+  String get code =>
+      'RD1.AQICAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4v'
+      'MDEyMzQ1Njc4OTo7PD0-P0BBQkNERUZHSElKS0xNTk9Q';
+
+  @override
+  Future<Duration> left() async => devices.remains;
+
+  @override
+  Future<AddAsk> scanned() {
+    devices.asked.add('$demoMarker show');
+    return devices.shown.future;
+  }
+
+  @override
+  Future<void> cancel() async => devices.cancelled++;
 }
 
 class _FakeAsk implements AddAsk {
@@ -155,12 +188,18 @@ class _FakeAsk implements AddAsk {
   @override
   bool get seesChats => devices.newSees;
 
+  @override
+  Future<void> check() async {
+    if (devices.over case final over?) throw over;
+  }
+
   /// Null [FakeDevices.allows] stands for an approval that fails.
   @override
   Future<bool> allow() async {
     devices.asked.add('$demoMarker allow');
     final allows = devices.allows;
     if (devices.held case final held?) return held;
+    if (devices.over case final over?) throw over;
     if (allows == null) throw const FormatException('not reached');
     if (!devices.known) throw devices._unknown;
     return allows;

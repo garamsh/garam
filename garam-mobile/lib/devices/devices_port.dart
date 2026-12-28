@@ -68,13 +68,48 @@ abstract interface class DevicesPort {
   /// [ResultUnknown] where whether it did cannot be read.
   Future<void> remove(String id);
 
-  /// Begins to allow a new device of [kind], which shows its code once
-  /// this has. A code of another kind of device is refused.
-  Future<AddScan> add(DeviceKind kind);
+  /// Begins to allow a new device of [kind]: an [AddShow] for a phone,
+  /// which scans this one's code, and an [AddScan] for the others, which
+  /// show their own. A device of another kind is refused.
+  Future<AddStart> add(DeviceKind kind);
 }
 
-/// An approval this phone began, until the new PC's code is read.
-abstract interface class AddScan {
+/// The approval could not be finished within the time it lasts.
+class AddTimedOut implements Exception {
+  @override
+  String toString() => 'AddTimedOut';
+}
+
+/// garam no longer has the approval open: the new device ended it, or
+/// another of the account's devices did.
+class AddEnded implements Exception {
+  const AddEnded();
+
+  @override
+  String toString() => 'AddEnded';
+}
+
+/// An approval this phone began.
+sealed class AddStart {
+  /// Ends the approval where nothing was allowed.
+  Future<void> cancel();
+}
+
+/// An approval in which the new phone scans the code this one shows.
+abstract interface class AddShow implements AddStart {
+  /// The text of the code. Its secret never goes to garam.
+  String get code;
+
+  /// How long the approval still lasts.
+  Future<Duration> left();
+
+  /// What the new phone asks, once it has scanned. It throws
+  /// [AddTimedOut] where the time is over first.
+  Future<AddAsk> scanned();
+}
+
+/// An approval in which this phone scans the new device's code.
+abstract interface class AddScan implements AddStart {
   /// The camera's view. It hands [onCode] the text of the first code of a
   /// new device that it reads, and asks for the camera itself.
   Widget scanner(ValueChanged<String> onCode);
@@ -82,9 +117,6 @@ abstract interface class AddScan {
   /// What the new device behind [code] asks. It fails where the code is none
   /// of this approval or the time is over.
   Future<AddAsk> read(String code);
-
-  /// Ends the approval where nothing was allowed.
-  Future<void> cancel();
 }
 
 /// A new device that this phone may allow.
@@ -97,6 +129,10 @@ abstract interface class AddAsk {
 
   /// Whether it reads the chats with the bots of the owner's other PCs.
   bool get seesChats;
+
+  /// Looks whether it may still be allowed. It throws [AddEnded] or
+  /// [AddTimedOut] where it no longer may.
+  Future<void> check();
 
   /// Signs the approval, which asks for the person first. It answers
   /// false where the person turned back from that, fails where the

@@ -11,6 +11,8 @@ import '../l10n/app_localizations.dart';
 import 'add_confirm_screen.dart';
 import 'add_done_screen.dart';
 import 'add_kind_sheet.dart';
+import 'add_late_screen.dart';
+import 'add_show_screen.dart';
 import 'device_icon.dart';
 import 'devices_port.dart';
 import 'pc_words.dart';
@@ -18,7 +20,7 @@ import 'remove_sheet.dart';
 import 'scan_screen.dart';
 
 /// The devices of the account, each but this one with the way to take it
-/// away, and the way to allow a new PC.
+/// away, and the way to allow a new one.
 class DeviceList extends StatefulWidget {
   const DeviceList({super.key, required this.port, required this.now});
 
@@ -29,7 +31,7 @@ class DeviceList extends StatefulWidget {
   State<DeviceList> createState() => _DeviceListState();
 }
 
-enum _Failed { add, remove }
+enum _Failed { add, ended, remove }
 
 class _DeviceListState extends State<DeviceList> {
   late final Stream<Devices> _devices = widget.port.watch();
@@ -84,36 +86,58 @@ class _DeviceListState extends State<DeviceList> {
     if (_adding) return;
     _adding = true;
     _clear();
-    final kind = await askKind(context);
-    if (kind == null || !mounted) {
+    try {
+      final kind = await askKind(context);
+      if (kind == null || !mounted) return;
+      _kind = kind;
+      // Begun again for as long as the person starts over.
+      while (await _addOnce(kind)) {}
+    } finally {
       _adding = false;
-      return;
     }
-    _kind = kind;
+  }
+
+  /// One approval of a device of [kind]. It answers true where the time was
+  /// over and the person starts again.
+  Future<bool> _addOnce(DeviceKind kind) async {
     final navigator = Navigator.of(context);
-    AddScan? scan;
+    AddStart? begun;
     Object? allowed;
     try {
-      final begun = scan = await widget.port.add(kind);
-      if (!mounted) return;
-      final code = await navigator.push<String>(
-        MaterialPageRoute(
-          builder: (context) => ScanScreen(
-            scanner: begun.scanner,
-            aim: kind == DeviceKind.browser
-                ? Words.of(context).addAimBrowser
-                : Words.of(context).addAim,
-          ),
-        ),
-      );
-      if (code == null || !mounted) return;
-      final ask = await begun.read(code);
-      if (!mounted) return;
+      final start = begun = await widget.port.add(kind);
+      if (!mounted) return false;
+      final AddAsk ask;
+      switch (start) {
+        case AddShow():
+          final answer = await navigator.push<Object>(
+            MaterialPageRoute(builder: (_) => AddShowScreen(show: start)),
+          );
+          if (answer == null || !mounted) return false;
+          if (answer is Exception) throw answer;
+          ask = answer as AddAsk;
+        case AddScan():
+          final code = await navigator.push<String>(
+            MaterialPageRoute(
+              builder: (context) => ScanScreen(
+                scanner: start.scanner,
+                aim: kind == DeviceKind.browser
+                    ? Words.of(context).addAimBrowser
+                    : Words.of(context).addAim,
+              ),
+            ),
+          );
+          if (code == null || !mounted) return false;
+          ask = await start.read(code);
+      }
+      if (!mounted) return false;
       allowed = await navigator.push<Object>(
         MaterialPageRoute(builder: (_) => AddConfirmScreen(ask: ask)),
       );
-      if (!mounted) return;
+      if (!mounted) return false;
       switch (allowed) {
+        // Thrown to be told as one that ended on the way here.
+        case final Exception over when over is! ResultUnknown:
+          throw over;
         case true:
           await _done(ask);
         case false:
@@ -123,15 +147,28 @@ class _DeviceListState extends State<DeviceList> {
             () => _unknown = (result: result, what: _Failed.add, added: ask),
           );
       }
+    } on AddTimedOut catch (error, stack) {
+      if (!mounted) return false;
+      // Only a shown code is started again from a screen of its own.
+      if (kind != DeviceKind.phone) {
+        _report(error, stack, _Failed.add);
+        return false;
+      }
+      return await navigator.push<bool>(
+            MaterialPageRoute(builder: (_) => const AddLateScreen()),
+          ) ??
+          false;
+    } on AddEnded {
+      if (mounted) setState(() => _failed = _Failed.ended);
     } on Exception catch (error, stack) {
       _report(error, stack, _Failed.add);
     } finally {
-      // The new PC may still be reading what was allowed.
+      // The new device may still be reading what was allowed.
       if (allowed != true && allowed is! ResultUnknown) {
-        unawaited(scan?.cancel());
+        unawaited(begun?.cancel());
       }
-      _adding = false;
     }
+    return false;
   }
 
   Future<void> _remove(Device device) async {
@@ -198,8 +235,11 @@ class _DeviceListState extends State<DeviceList> {
           if (_failed case final failed?)
             note(switch (failed) {
               _Failed.remove => words.removeFailed,
+              _Failed.ended => words.addEnded,
               _Failed.add when _kind == DeviceKind.browser =>
                 words.addFailedBrowser,
+              _Failed.add when _kind == DeviceKind.phone =>
+                words.addFailedPhone,
               _Failed.add => words.addFailed,
             }, palette.danger),
           if (_unknown != null) ...[

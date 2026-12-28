@@ -19,16 +19,16 @@ const _wall = 1800000000000;
 class _Device {
   _Device._(this.identity, this.approval, this.device);
 
-  static Future<_Device> pc(String name) async {
+  static Future<_Device> pc(String name, [Kind kind = Kind.pc]) async {
     final identity = SoftwareKey();
     final approval = SoftwareKey();
     Device device(Signed keys) => Device(
       approvalKey: ApprovalKey.p256(approval.publicKey),
       identityKey: identity.publicKey,
       keyDocument: keys,
-      kind: Kind.pc,
+      kind: kind,
       name: name,
-      role: Role.both,
+      role: kind == Kind.pc ? Role.both : Role.viewer,
       suites: const [1, 2],
     );
     final id = device(Signed(Uint8List(0), Uint8List(0))).id;
@@ -62,8 +62,8 @@ class _Device {
 class _Pc {
   _Pc._(this.list, this.self, this.showing) : listedOffer = showing.own;
 
-  static Future<_Pc> start() async {
-    final self = await _Device.pc('작업실 노트북');
+  static Future<_Pc> start([Kind kind = Kind.pc]) async {
+    final self = await _Device.pc('작업실 노트북', kind);
     final list = await DeviceList.begin(
       _account,
       _wall,
@@ -370,9 +370,28 @@ void main() {
   test('a scanned code names the PC and gives garam nothing yet', () async {
     final ask = await joining().read(pc.showing.next.code);
 
-    expect(ask.pcName, '작업실 노트북');
+    expect(ask.name, '작업실 노트북');
     expect(garam.parts, isEmpty);
     expect(store.kept, isNull);
+  });
+
+  test(
+    'a phone that shows the code is named as one and adds this one',
+    () async {
+      pc = await _Pc.start(Kind.phone);
+      garam = _Garam(pc);
+      final ask = await joining().read(pc.showing.next.code);
+      expect(ask.onPhone, isTrue);
+
+      await ask.connect();
+
+      expect(store.kept!.entries, hasLength(2));
+    },
+  );
+
+  test('a PC that shows the code is not taken for a phone', () async {
+    final ask = await joining().read(pc.showing.next.code);
+    expect(ask.onPhone, isFalse);
   });
 
   test('new keys are made only once the old PCs are forgotten', () async {

@@ -47,7 +47,7 @@ Future<void> scan(WidgetTester tester, FakeLink link) async {
   await tester.pumpAndSettle();
 }
 
-const _title = 'PC에서 QR을 띄우고\n찍어 주세요';
+const _title = '쓰던 PC나 휴대폰에서\nQR을 띄우고 찍어 주세요';
 
 void main() {
   testWidgets('a build that cannot link shows none of it', (tester) async {
@@ -93,6 +93,18 @@ void main() {
     // Led there once: the app is not sent back to it.
     expect(find.text(_title), findsNothing);
     expect(find.text('시작하기'), findsNothing);
+  });
+
+  testWidgets('a phone that shows the code is told what to press there', (
+    tester,
+  ) async {
+    final link = FakeLink(pcName: '샘의 Galaxy', onPhone: true);
+    await open(tester, link);
+    await scan(tester, link);
+
+    expect(find.text('샘의 Galaxy와\n연결할까요?'), findsOneWidget);
+    expect(find.text('쓰던 휴대폰에서도 허용을 눌러 주세요.'), findsOneWidget);
+    expect(find.text('PC에서도 허용을 눌러 주세요.'), findsNothing);
   });
 
   testWidgets('cancel links nothing', (tester) async {

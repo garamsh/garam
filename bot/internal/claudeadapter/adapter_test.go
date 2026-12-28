@@ -1126,3 +1126,16 @@ func TestAdapter_GivesTheHarnessThePersonsHomeAndItsOwnConfigurationFolder(t *te
 		assert.NotContains(t, env, "DBUS_SESSION_BUS_ADDRESS")
 	})
 }
+
+// A task's reason is shown in the chat: where the harness's words hold the word of the run's proxy, it is
+// starred out. The word here is one the harness is known to say.
+func TestAdapter_StarsTheProxysWordOutOfATasksReason(t *testing.T) {
+	t.Setenv("HTTPS_PROXY", "http://garam:gateway@127.0.0.1:40000")
+	t.Setenv("GARAM_BOT_PROXY_ASKS", "1")
+	r := newRig(t)
+	r.start("s")
+
+	end := done(t, r.run("s", "one", askFail))
+
+	assert.Equal(t, "the model ******* refused", end.Reason)
+}

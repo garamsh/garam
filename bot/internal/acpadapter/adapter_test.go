@@ -974,3 +974,16 @@ func TestAdapter_NamesTheBotToGitWhereThePlaceNamesIt(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, string(written), `email = "dodam@users.noreply.garam.sh"`)
 }
+
+// A task's reason is shown in the chat: where the agent's words hold the word of the run's proxy, it is
+// starred out. The word here is one the agent is known to say.
+func TestAdapter_StarsTheProxysWordOutOfATasksReason(t *testing.T) {
+	t.Setenv("HTTPS_PROXY", "http://garam:provider@127.0.0.1:40000")
+	t.Setenv("GARAM_BOT_PROXY_ASKS", "1")
+	r := newRig(t, fakeProfile())
+	r.start("s", r.spec)
+
+	refused := done(t, r.run("s", "error", askError))
+
+	assert.Contains(t, refused.Reason, "the ******** is down")
+}

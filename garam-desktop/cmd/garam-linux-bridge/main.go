@@ -1,5 +1,3 @@
-//go:build linux
-
 // Command garam-linux-bridge is the end of the bridge (package bridge)
 // in a Linux of garam's own on a PC. With --vsock-port it takes the
 // stream from the PC over virtio-vsock, as on macOS. Without it the
@@ -139,16 +137,20 @@ func serve(ctx context.Context, stream io.ReadWriteCloser, c config, log *slog.L
 	}
 }
 
-// listen serves a Unix socket at path that this account alone opens, in
-// the place of one that an earlier bridge left.
+// listen serves a Unix socket at path, in a folder that this account
+// alone opens, in the place of one that an earlier bridge left.
 func listen(ctx context.Context, path string) (net.Listener, error) {
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, fmt.Errorf("remove the socket of an earlier bridge: %w", err)
 	}
-	mask := syscall.Umask(0o177)
-	defer syscall.Umask(mask)
 	l, err := (&net.ListenConfig{}).Listen(ctx, "unix", path)
+	if err == nil {
+		err = os.Chmod(path, 0o600)
+	}
 	if err != nil {
+		if l != nil {
+			err = errors.Join(err, l.Close())
+		}
 		return nil, fmt.Errorf("serve the token broker's socket: %w", err)
 	}
 	return l, nil

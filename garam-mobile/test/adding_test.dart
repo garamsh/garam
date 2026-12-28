@@ -39,7 +39,8 @@ void main() {
     expect(sponsor.device.id, world.self.id);
 
     expect(await ask.allow(), isTrue);
-    expect(world.keys.reason, '새 PC를 허용합니다');
+    // The system's prompt says which device is added.
+    expect(world.keys.reason, '새 PC 허용합니다');
     expect(world.list.devices.map((one) => one.name), contains('새 PC'));
   });
 

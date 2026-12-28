@@ -9,6 +9,7 @@ export const farEn = {
   "far.older": "Earlier messages",
   "far.rest": "Show the rest",
   "far.files": "{count} files, on {name}",
+  "far.filesOne": "1 file, on {name}",
   "far.kept": "Something here is read on {name} only",
   "far.answerThere": "Answer this on {name}",
   "far.allowThere": "Allow this on {name}",

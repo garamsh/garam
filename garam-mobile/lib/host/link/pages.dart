@@ -150,8 +150,43 @@ class ChatPages {
                 (a.value['place']! as int).compareTo(b.value['place']! as int),
           );
     return [
-      for (final MapEntry(key: id, value: item) in items) _entry(id, item),
+      for (final MapEntry(key: id, value: item) in items) ...[
+        _entry(id, item),
+        if (item['work'] case final Json work) ?_line(work),
+      ],
     ];
+  }
+
+  /// Whether the work [id] of one of the items has not ended.
+  bool inHand(String id) => _items.values.any(
+    (item) => switch (item['work']) {
+      final Json work => work['id'] == id && _state(work).inHand,
+      _ => false,
+    },
+  );
+
+  static WorkState _state(Json work) =>
+      WorkState.values.asNameMap()[work['state']] ?? WorkState.unknown;
+
+  /// Null for one that ended well without a step, of which there is
+  /// nothing to tell.
+  static WorkLine? _line(Json work) {
+    final state = _state(work);
+    final steps = work['steps'] as int? ?? 0;
+    if (steps == 0 && (state == WorkState.done || state == WorkState.unknown)) {
+      return null;
+    }
+    DateTime? at(Object? time) => time is int && time > 0
+        ? DateTime.fromMillisecondsSinceEpoch(time)
+        : null;
+    return WorkLine(
+      'work ${work['id']}',
+      work: work['id']! as String,
+      state: state,
+      steps: steps,
+      startedAt: at(work['startedAt']),
+      endedAt: at(work['endedAt']),
+    );
   }
 
   ChatEntry _entry(String id, Json item) {

@@ -25,7 +25,8 @@ class PhoneDevices implements DevicesPort {
     required this.follow,
     required this.keys,
     required this.now,
-    required this.reason,
+    required this.addReason,
+    required this.removeReason,
     required this.camera,
     required this.confirms,
     required this.tries,
@@ -41,7 +42,7 @@ class PhoneDevices implements DevicesPort {
   final Future<remote.Moment> Function() now;
 
   /// What the phone's own check says it is asked for.
-  final String Function() reason;
+  final String Function(String name) addReason, removeReason;
 
   /// The camera's view that takes a new device's code.
   final Widget Function(ValueChanged<String>) camera;
@@ -171,7 +172,10 @@ class PhoneDevices implements DevicesPort {
     if (device == followed.own || list.device(device) == null) {
       throw const AddRefused('device');
     }
-    final key = await keys.approval(list.account, reason());
+    final key = await keys.approval(
+      list.account,
+      removeReason(list.device(device)!.name),
+    );
     final remote.Signed entry;
     try {
       entry = await list.signRemove(
@@ -217,7 +221,7 @@ class PhoneDevices implements DevicesPort {
     follow: follow,
     keys: keys,
     now: now,
-    reason: reason(),
+    reason: addReason,
     tries: tries,
   );
 }

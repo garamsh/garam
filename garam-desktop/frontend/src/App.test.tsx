@@ -357,23 +357,15 @@ test("goes back to the chat from its sign-in", async () => {
   expect(await screen.findByRole("button", { name: "New bot" })).toBeDefined();
 });
 
-test("disconnecting this device empties the account and asks to sign in again", async () => {
-  const disconnectDevice = vi.fn(async () => ({ revoked: true }));
-  render(<App core={{ ...coreOf(async () => []), disconnectDevice }} />);
+test("signing out without reaching garam says so on the profile", async () => {
+  const signOut = vi.fn(async () => ({ revoked: false }));
+  render(<App core={{ ...coreOf(async () => []), signOut }} />);
 
   fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Disconnect this device" }),
-  );
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Disconnect this device" }),
-  );
+  fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
 
-  await screen.findByText(/This device is disconnected\./);
-  expect(disconnectDevice).toHaveBeenCalledOnce();
-  expect(
-    screen.queryByRole("button", { name: "Disconnect this device" }),
-  ).toBeNull();
+  await screen.findByText(/garam wasn’t reached/);
+  expect(signOut).toHaveBeenCalledOnce();
 });
 
 test("deleting the account opens the page of garam that does it, in the browser", async () => {
@@ -388,7 +380,7 @@ test("deleting the account opens the page of garam that does it, in the browser"
 
   await waitFor(() =>
     expect(openLink).toHaveBeenCalledExactlyOnceWith(
-      "https://garam.example/console/sessions",
+      "https://garam.example/console/sessions?account=grn%3Auser%3Asam",
     ),
   );
 });

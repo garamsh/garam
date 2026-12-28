@@ -314,6 +314,7 @@ func daemonOptions(cfg daemonConfig) (daemon.Options, error) {
 	if containerSet(cfg) == 3 {
 		opts.WorkspaceProviders[containerProvider] = cfg.workspaceImages
 	}
+	opts.OpenRunsNamedLater = true
 	sandbox, _, err := hostSandboxOf(cfg)
 	if err != nil {
 		return daemon.Options{}, err

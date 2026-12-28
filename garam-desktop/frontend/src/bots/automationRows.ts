@@ -68,8 +68,39 @@ function watched(t: Say, about: string): string {
   return about;
 }
 
+// Several days read as one word where they have one, and by their short
+// names otherwise.
+function weekly(
+  t: Say,
+  format: Format,
+  days: readonly number[],
+  at: string,
+): string {
+  const chosen = WEEKDAYS.filter(([day]) => days.includes(day));
+  if (chosen.length === 1)
+    return t("automations.when.weekly", { days: t(chosen[0][1]), at });
+  if (chosen.length === WEEKDAYS.length)
+    return t("automations.when.daily", { at });
+  const weekend = (day: number) => day === 6 || day === 0;
+  if (chosen.length === 5 && !chosen.some(([day]) => weekend(day)))
+    return t("automations.when.weekdays", { at });
+  if (chosen.length === 2 && chosen.every(([day]) => weekend(day)))
+    return t("automations.when.weekends", { at });
+  return t("automations.when.weekly", {
+    days: chosen
+      .map(([day]) => shortWeekday(format, day))
+      .join(t("schedule.comma")),
+    at,
+  });
+}
+
+// 1 January 2024 was a Monday.
+export const shortWeekday = (format: Format, day: number) =>
+  format.date(new Date(2024, 0, day || 7), { weekday: "short" });
+
 function scheduleShort(
   t: Say,
+  format: Format,
   { every, interval, at, days }: Schedule,
 ): string {
   switch (every) {
@@ -78,12 +109,7 @@ function scheduleShort(
     case Every.EveryHours:
       return t("automations.when.hours", { count: interval });
     case Every.EveryWeek:
-      return t("automations.when.weekly", {
-        days: WEEKDAYS.filter(([day]) => days?.includes(day))
-          .map(([, name]) => t(name))
-          .join(t("schedule.comma")),
-        at,
-      });
+      return weekly(t, format, days ?? [], at);
     default:
       return t("automations.when.daily", { at });
   }
@@ -133,7 +159,7 @@ export function whenWords(t: Say, format: Format, row: AutomationRow): string {
       values,
     );
   }
-  if (spec.schedule) return scheduleShort(t, spec.schedule);
+  if (spec.schedule) return scheduleShort(t, format, spec.schedule);
   return t("automations.kind.request");
 }
 

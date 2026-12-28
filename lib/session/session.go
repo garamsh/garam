@@ -200,6 +200,31 @@ type renewals struct {
 	mu     sync.Mutex
 	closed bool
 	under  sync.WaitGroup
+	// given ends where the refreshes under way are given up, which
+	// giveUp does.
+	given  context.Context
+	giveUp context.CancelFunc
+}
+
+// until is what ends where the refreshes under way are given up.
+func (r *renewals) until() context.Context {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.given == nil {
+		r.given, r.giveUp = context.WithCancel(context.Background())
+	}
+	return r.given
+}
+
+// abandon gives up the refreshes under way, for a session that is being
+// forgotten whatever they answer.
+func (r *renewals) abandon() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.giveUp != nil {
+		r.giveUp()
+		r.given, r.giveUp = nil, nil
+	}
 }
 
 // start counts one more refresh, which under.Done ends, unless ctx
@@ -278,9 +303,11 @@ func (s *Session) Bearer(ctx context.Context) (string, error) {
 //
 // It goes on where ctx ends, renewLimit at most: a refresh token the
 // issuer has taken and whose answer is not kept signs the person out.
+// Only Disconnect, which forgets the session, gives one up sooner.
 func (s *Session) renew(ctx context.Context, e *Entry, now time.Time) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cmp.Or(s.RenewLimit, renewLimit))
 	defer cancel()
+	defer context.AfterFunc(s.renewals.until(), cancel)()
 	if s.App.Client != "" {
 		key, err := s.deviceKeyOf(e)
 		if err != nil {
@@ -430,8 +457,10 @@ func (s *Session) Logout(ctx context.Context) (signedIn bool, err error) {
 // key whatever the issuer answered, so a device that cannot reach the
 // issuer is still cut off here. revoked says the issuer ended the
 // session; where it did not, err says why, and the session lapses at
-// the issuer on its own.
+// the issuer on its own. Where ctx ends first, a refresh under way, which
+// holds the session, is given up so that forgetting does not wait for it.
 func (s *Session) Disconnect(ctx context.Context) (revoked bool, err error) {
+	defer context.AfterFunc(ctx, s.renewals.abandon)()
 	revoked, err = s.Logout(ctx)
 	if err == nil {
 		return revoked, nil

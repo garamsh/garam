@@ -310,7 +310,11 @@ workflows that build and test them (ADR-0334).
   `.github/workflows/cache.yml` runs on a push to `dev` and saves the Go
   caches that `ci.yml` and `bot-ci.yml` restore, and fills the one
   `ci.yml` restores from an empty runner, so it holds what one build of
-  `dev` leaves. No pnpm store is cached: restoring it took as long as
+  `dev` leaves. It also saves what Gradle downloads for the phone app's
+  Android builds, which `mobile-android` restores and the signing
+  workflow does not. Where a server still refuses such a download with
+  429 or 403, the build waits and runs again, and no other failure does
+  (`tooling/ci/retry-refused.sh`). No pnpm store is cached: restoring it took as long as
   installing without it. `tooling/ci/cache-key.sh` names their folders
   and keys. The split between the two runs is
   [ADR-0460](./adr/0460-a-pull-request-runs-the-fast-checks-and-the-run-on-dev-takes-the-whole-set.md).
@@ -3422,6 +3426,10 @@ ADRs:
   bot, recorded and said in the chat; a change to people or teams is
   proposed from a closed list and pressed; a cluster's bot, a task and a
   command line come later; superseded by 0480, never built
+- [0479](./adr/0479-a-desktop-has-one-sign-out-which-leaves-no-login-on-the-pc-whether-or-not-garam-was-reached.md)
+  — the desktop has one sign-out, which deletes the login on the PC
+  whether or not garam was reached and says which; supersedes 0373 in
+  part
 - [0480](./adr/0480-a-bot-manages-its-organization-as-a-person-does-by-permission-alone-and-never-past-what-it-and-its-owner-hold.md)
   — a bot does what the console does wherever it and its owner are
   permitted, without asking, on a PC and on a cluster, whose bots have

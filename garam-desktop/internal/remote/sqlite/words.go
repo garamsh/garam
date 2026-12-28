@@ -307,6 +307,12 @@ func (r *Repository) Said(ctx context.Context, state remote.SaidState) ([]remote
 		"SELECT "+saidColumns+" FROM remote_said WHERE state = ? ORDER BY rowid", state)
 }
 
+// list is the values as json_each reads them: none is an empty array,
+// never null, which it reads as one value that is null.
+func list(values []string) []string {
+	return append([]string{}, values...)
+}
+
 // SetSaid implements remote.Repository.
 func (r *Repository) SetSaid(ctx context.Context, message string, state remote.SaidState) error {
 	_, err := r.db.ExecContext(ctx, "UPDATE remote_said SET state = ?1, body = CASE ?1 WHEN 'waiting' THEN body ELSE '' END WHERE message = ?2 AND state = 'waiting'", state, message)
@@ -323,7 +329,7 @@ func (r *Repository) Began(ctx context.Context) ([]string, error) {
 
 // Drop implements remote.Repository.
 func (r *Repository) Drop(ctx context.Context, kept []string) error {
-	all, err := json.Marshal(slices.Concat([]string{}, kept))
+	all, err := json.Marshal(list(kept))
 	if err == nil {
 		_, err = r.db.ExecContext(ctx, "DELETE FROM remote_said WHERE state = 'begun' AND message NOT IN (SELECT value FROM json_each(?)) "+
 			"OR state = 'undelivered' AND NOT EXISTS (SELECT 1 FROM remote_peers p WHERE p.device = remote_said.device)", string(all))
@@ -333,7 +339,7 @@ func (r *Repository) Drop(ctx context.Context, kept []string) error {
 
 // SaidIn implements remote.Repository.
 func (r *Repository) SaidIn(ctx context.Context, messages []string) (map[string]remote.Said, error) {
-	asked, err := json.Marshal(messages)
+	asked, err := json.Marshal(list(messages))
 	if err != nil {
 		return nil, err
 	}
@@ -354,7 +360,7 @@ func (r *Repository) Name(ctx context.Context, now remote.Shown, at int64) (name
 		shown[i] = one.ID
 	}
 	err = r.within(ctx, "name the bots for the devices", func(tx *sql.Tx) error {
-		all, err := json.Marshal(slices.Concat([]string{}, shown))
+		all, err := json.Marshal(list(shown))
 		if err != nil {
 			return err
 		}
@@ -465,7 +471,7 @@ func look(ctx context.Context, tx *sql.Tx, shown remote.Shown, at int64, spans m
 		}
 		spans[bot.ID] = append(has, one)
 	}
-	all, err := json.Marshal(slices.Concat([]string{}, shown.All))
+	all, err := json.Marshal(list(shown.All))
 	if err != nil {
 		return err
 	}
@@ -567,7 +573,7 @@ func (r *Repository) Number(ctx context.Context, folder string, to format.Hash, 
 
 // ToldOf implements remote.Repository.
 func (r *Repository) ToldOf(ctx context.Context, folder string, to format.Hash, bot string, messages []string) (map[string]bool, error) {
-	asked, err := json.Marshal(slices.Concat([]string{}, messages))
+	asked, err := json.Marshal(list(messages))
 	if err != nil {
 		return nil, err
 	}

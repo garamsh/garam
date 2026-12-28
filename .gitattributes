@@ -1,0 +1,4 @@
+# Every text file is checked out with LF on every system, whatever its
+# git is set to: tests compare answers with files recorded here, and the
+# programs carry files of this tree inside them.
+* text=auto eol=lf

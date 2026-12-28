@@ -269,6 +269,69 @@ test("shows what was not delivered, to be copied or deleted", () => {
   expect(forgetLost).toHaveBeenCalledWith("w9");
 });
 
+// A line for what stays on that PC carries no time (Section 10).
+test("dates no line that stands for what stays on that PC", async () => {
+  const item = (ID: string, At: number, Kept: boolean) =>
+    ({
+      ID,
+      Place: 1,
+      Mine: true,
+      At,
+      Text: ID,
+      Cut: false,
+      Files: 0,
+      Kept,
+      Quoted: "",
+    }) as unknown as app.RemoteFarItem;
+  const day = Date.UTC(2026, 2, 5, 12);
+  const draw = (Items: app.RemoteFarItem[]) =>
+    render(
+      <FarConversation
+        calls={calls(chat({ Items }))}
+        of={of(true)}
+        draft=""
+        setDraft={() => {}}
+      />,
+    );
+  for (const items of [
+    [item("kept", 0, true)],
+    [item("kept", 0, true), item("said", day, false)],
+    [item("said", day, false), item("kept", 0, true)],
+  ]) {
+    draw(items);
+    await screen.findByText(said("Something here is read on Study PC only"));
+    expect(screen.queryByText("January 1")).toBeNull();
+    expect(screen.queryAllByText("March 5")).toHaveLength(items.length - 1);
+    cleanup();
+  }
+});
+
+test("counts one file as one", async () => {
+  const item = (ID: string, Files: number) =>
+    ({
+      ID,
+      Place: Files,
+      Mine: true,
+      At: 0,
+      Text: ID,
+      Cut: false,
+      Files,
+      Kept: false,
+      Quoted: "",
+    }) as unknown as app.RemoteFarItem;
+  render(
+    <FarConversation
+      calls={calls(chat({ Items: [item("a", 1), item("b", 2)] }))}
+      of={of(true)}
+      draft=""
+      setDraft={() => {}}
+    />,
+  );
+
+  await screen.findByText(said("1 file, on Study PC"));
+  expect(screen.getByText(said("2 files, on Study PC"))).toBeDefined();
+});
+
 test("draws a message of a time no date reaches", async () => {
   const far = calls(chat({ Wrote: [{ ...word("received"), At: 9e18 }] }));
   render(

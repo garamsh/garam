@@ -81,7 +81,8 @@ class Adding {
   final Future<Moment> Function() now;
 
   /// What the phone's own check says it is asked for.
-  final String reason;
+  /// What the system's prompt says as the device [name] is added.
+  final String Function(String name) reason;
   final TriesStore tries;
   final Duration pause;
   final Timer Function(Duration, void Function()) timer;
@@ -270,7 +271,10 @@ abstract class _Approval {
     await _inTime();
     final followed = await _adding._list();
     if (followed.list.id != _list) throw const AddRefused('list');
-    final key = await _adding.keys.approval(_account, _adding.reason);
+    final key = await _adding.keys.approval(
+      _account,
+      _adding.reason(newcomer.device.name),
+    );
     // Nobody is asked for where the person turned back while the list was
     // read, or garam has ended the approval.
     await _now();

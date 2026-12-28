@@ -231,6 +231,52 @@ const BY_REASON: Record<string, () => string> = {
   "skill.too_many": () => "50 skills are on. Switch one off first.",
   suspend_self: () =>
     "You can't suspend yourself. Ask another owner or admin to do it.",
+  "cowork.tasks_moving": () =>
+    "This organization's tasks are being moved. Try again in a moment.",
+  "inbox.your_turn": () =>
+    "This still waits for your answer. Answer it before you put it away.",
+  "org.services_busy": () =>
+    "Some of the organization's services are still erasing it. Delete it again in a moment.",
+  "org.tasks_not_moved": () =>
+    "This organization's tasks haven't been moved yet, so its services can't be switched.",
+  "service.off": () =>
+    "This service is switched off for the organization. An owner or admin can switch it on.",
+  "task.answer": () =>
+    "Pick one of the buttons, or write an answer of up to 2,000 characters.",
+  "task.answered": () => "This was already answered.",
+  "task.changed": () => "The task changed meanwhile. Read what's there now.",
+  "task.comment": () => "Write a comment of up to 8 KiB of text.",
+  "task.comment_author": () =>
+    "Only its writer can change a comment. Its writer or whoever asked for the task can delete it.",
+  "task.comments": () => "This task holds as many comments as it can.",
+  "task.due": () => "Enter a day, or a day with a time.",
+  "task.errand_bot_off": () =>
+    "That bot is switched off. Switch it on, then give it the task.",
+  "task.errand_forbidden": () =>
+    "You aren't allowed to give this organization's tasks to your own bot.",
+  "task.errand_live": () =>
+    "Another of your bots has this task. Take it back from that one first.",
+  "task.errand_off": () =>
+    "This organization doesn't let your own bot do its tasks.",
+  "task.links": () => "A task holds a limited number of links, each once.",
+  "task.mention": () => "You can mention only someone who is in the task.",
+  "task.move": () => "The task can't do that now. Look at where it stands.",
+  "task.moved": () => "The task has moved on. Look at where it stands.",
+  "task.no_assignee": () => "Choose who the task is assigned to.",
+  "task.no_person": () => "At least one person has to be in a task.",
+  "task.org": () => "That person or bot isn't in the organization.",
+  "task.party": () => "That step is for someone else in this task.",
+  "task.question": () =>
+    "Ask in up to 200 characters, with no more than 6 buttons that each read differently.",
+  "task.question_withdrawn": () => "This question was taken back.",
+  "task.readers": () =>
+    "A task has a limited number of added readers, each once.",
+  "task.text": () => "A task's text can't hold a file.",
+  "task.text_long": () =>
+    "The text is too long. Put the rest in a page and link it.",
+  "task.title": () =>
+    "Give the task a title on one line, up to 100 characters.",
+  "task.to": () => "Choose someone else to give the task to.",
   way_added_recently: () =>
     "A method can remove others seven days after it was added.",
   way_elsewhere: () =>
@@ -260,6 +306,9 @@ export const MAPPED_REASONS: readonly string[] = Object.keys(BY_REASON);
  * `remote.other_list` tells of a newer device list,
  * for which a device shows nothing on garam's word alone.
  *
+ * `task.id`, `task.note` and `task.origin` refuse a request an app made
+ * wrongly.
+ *
  * `id_token_rejected`, `invalid_dpop_proof` and `use_dpop_nonce` answer
  * garam's own app's sign-in, which no web screen calls.
  */
@@ -280,6 +329,9 @@ export const UNMAPPED_REASONS: readonly string[] = [
   "remote.push",
   "remote.reader",
   "remote.sequence",
+  "task.id",
+  "task.note",
+  "task.origin",
   "use_dpop_nonce",
 ];
 

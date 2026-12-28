@@ -9,6 +9,7 @@ import 'fake_host.dart';
 import 'fake_link.dart';
 import 'fake_lock.dart';
 import 'fake_session.dart';
+import 'fake_tasks.dart';
 
 const _tab = String.fromEnvironment('GARAM_TAB', defaultValue: 'chat');
 const _link = bool.fromEnvironment('GARAM_LINK');
@@ -19,6 +20,7 @@ void main() => runApp(
     lock: FakeLock(on: false),
     session: FakeSession(),
     link: _link ? FakeLink() : null,
+    tasks: _link ? null : FakeTasks(),
     startTab: AppTab.values.byName(_tab),
     now: () => demoNow,
   ),

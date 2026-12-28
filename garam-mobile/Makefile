@@ -30,11 +30,14 @@ AAB := build/app/outputs/bundle/release/app-release.aab
 # release or profile build links only the BoringSSL functions its entry
 # point calls (ADR-0461), and Flutter does not link again for another
 # one, so a build after it would miss functions and fail on the phone.
-FLUTTER_BUILD := rm -rf .dart_tool/flutter_build && flutter build
+# A download a server refuses is asked for again after a wait; no other
+# failure is run twice.
+RETRY := $(CURDIR)/../tooling/ci/retry-refused.sh
+FLUTTER_BUILD := rm -rf .dart_tool/flutter_build && $(RETRY) flutter build
 
 .PHONY: ci assets install format lint test build gen check-gen
 .PHONY: build-android check-android build-ios build-ios-demo shots shots-ios
-.PHONY: check-keys-android check-keys-ios testing-android testing-ios
+.PHONY: build-keys-android check-keys-android check-keys-ios testing-android testing-ios
 
 ci: install format lint check-gen test
 
@@ -166,9 +169,11 @@ build-ios-demo: install
 # simulator.
 # Exported, since a value written before $(FLUTTER_BUILD) reaches its
 # first command alone and the build would hold no project.
-check-keys-android: export GARAM_FIREBASE_CONFIG := $(CURDIR)/device/firebase.json
-check-keys-android: install
+build-keys-android: export GARAM_FIREBASE_CONFIG := $(CURDIR)/device/firebase.json
+build-keys-android: install
 	$(FLUTTER_BUILD) apk --profile --target-platform android-x64 -t device/main.dart $(REMOTE)
+
+check-keys-android: build-keys-android
 	device/android.sh $(APK)
 
 check-keys-ios: install

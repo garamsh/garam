@@ -94,6 +94,10 @@ type Config struct {
 	// PersonHome is the home of the person whose own choice about an engine's statistics and error reports
 	// each start follows (bot ADR 0109 decision 23). Empty, none is read.
 	PersonHome string
+	// PersonSession are the variables by which a program reaches the services of the person's own session,
+	// such as its bus and its ssh agent. A run of a Bot whose isolation is off is given them, with PersonHome
+	// as the HOME of its harness, and no other run is.
+	PersonSession map[string]string
 	// Hidden are further folders of the person's, there or not yet, that no workspace is shown: their
 	// engines', and those garam's versions, their launcher's state and the egress gateway are in.
 	Hidden []string

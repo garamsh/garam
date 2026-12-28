@@ -466,6 +466,11 @@ func (s *session) harnessEnv(taskEnv map[string]string) []string {
 				env = append(env, name+"="+value)
 			}
 		}
+		// Where the place names no configuration folder, it is the one of the adapter's HOME, which the
+		// person's takes the place of below.
+		if os.Getenv(personHomeVariable) != "" && os.Getenv("CLAUDE_CONFIG_DIR") == "" {
+			env = append(env, "CLAUDE_CONFIG_DIR="+filepath.Join(os.Getenv("HOME"), ".claude"))
+		}
 	} else {
 		env = append(env,
 			"HOME="+s.homeDir(),
@@ -479,7 +484,35 @@ func (s *session) harnessEnv(taskEnv map[string]string) []string {
 	// (SVC-1). It is given no exchange setting of its own.
 	env = append(append(env, s.services...), s.identity...)
 
+	env = append(env, personEnv()...)
+
 	return append(append(env, harnessproxy.EgressEnv()...), s.cfg.Env...)
+}
+
+// personHomeVariable is the place's, which spells it for itself: the HOME of the person, in a run of a Bot
+// whose isolation is off.
+const personHomeVariable = "GARAM_BOT_PERSON_HOME"
+
+// sessionNames lead to the services of that person's session, where the place sets them.
+var sessionNames = []string{"DBUS_SESSION_BUS_ADDRESS", "SSH_AUTH_SOCK", "XDG_RUNTIME_DIR", "DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY"}
+
+// personEnv is what a harness has of the person, where the place names their HOME, and nothing elsewhere.
+// It follows the adapter's own HOME, so it is the one the harness is given. The harness keeps to the
+// configuration folder CLAUDE_CONFIG_DIR names, which is set whether or not the place or the adapter did,
+// so that it reads and writes nothing of the person's own.
+func personEnv() []string {
+	person := os.Getenv(personHomeVariable)
+	if person == "" {
+		return nil
+	}
+	env := []string{"HOME=" + person}
+	for _, name := range sessionNames {
+		if value := os.Getenv(name); value != "" {
+			env = append(env, name+"="+value)
+		}
+	}
+
+	return env
 }
 
 // hasUserHome reports whether the adapter runs with a home directory a user's login can be in.

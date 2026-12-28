@@ -2,6 +2,7 @@ package hostworkspace
 
 import (
 	"errors"
+	"maps"
 	"time"
 
 	v1alpha1 "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
@@ -22,6 +23,23 @@ func asksOpen(spec v1alpha1.Spec) bool { return spec.Labels[LabelUnisolated] != 
 // engine account is not: its login folder is one that workspaces in a sandbox write too.
 func (p *Provider) opened(spec v1alpha1.Spec) bool {
 	return asksOpen(spec) && spec.Labels[LabelAccount] == "" && p.cfg.Unisolates != nil && p.cfg.Unisolates(spec.Labels[LabelBotUID])
+}
+
+// personHomeVariable names to an adapter the person's HOME, which it gives its harness in place of its own,
+// with the engine kept to its own configuration folder. The adapters spell it for themselves.
+const personHomeVariable = "GARAM_BOT_PERSON_HOME"
+
+// person is what a run with no sandbox of one Bot's has of the person (garam ADR-0451 decision 9).
+func (p *Provider) person() map[string]string {
+	env := maps.Clone(p.cfg.PersonSession)
+	if env == nil {
+		env = map[string]string{}
+	}
+	if p.cfg.PersonHome != "" {
+		env[personHomeVariable] = p.cfg.PersonHome
+	}
+
+	return env
 }
 
 // unsandboxed reports whether a run of spec has no sandbox: the place's developer mode, or its Bot's own

@@ -133,6 +133,10 @@ func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout, rel
 	for _, path := range p.cfg.ReadOnly {
 		s.binds = append(s.binds, "--ro-bind", path, path)
 	}
+	if p.opened(spec) {
+		// Last, so that a spec sets none of these.
+		s.env = append(s.env, p.person())
+	}
 	p.adapterMount(&s)
 	if p.grouped(spec, release) {
 		// Its commands ask the runner for a group of their own.

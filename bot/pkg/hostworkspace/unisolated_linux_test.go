@@ -68,6 +68,28 @@ func TestUnisolated_TheOneBotsWorkspaceRunsOnTheHostAndNoOtherDoes(t *testing.T)
 	assert.False(t, runOf(p, "other").made.Unsandboxed)
 }
 
+// The run with no sandbox is named the person's HOME and the services of their session, over what its spec
+// sets, and no workspace beside it is.
+func TestUnisolated_AloneIsGivenThePersonsHomeAndSession(t *testing.T) {
+	requireSandbox(t)
+	cfg := testConfig(t)
+	opening(&cfg)
+	cfg.PersonHome = t.TempDir()
+	cfg.PersonSession = map[string]string{"DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/the-bus"}
+	p := newTestProvider(t, cfg)
+	spec := unisolatedSpec(openBot)
+	spec.Env = map[string]string{"GARAM_BOT_PERSON_HOME": "/elsewhere"}
+
+	running(t, p, "open", spec)
+	running(t, p, "other", v1alpha1.Spec{Labels: map[string]string{LabelBotUID: "another"}})
+
+	const print = `printf '%s %s' "${GARAM_BOT_PERSON_HOME-none}" "${DBUS_SESSION_BUS_ADDRESS-none}"`
+	_, open := run(t, p, "open", "bash", "-c", print)
+	_, other := run(t, p, "other", "bash", "-c", print)
+	assert.Equal(t, cfg.PersonHome+" unix:path=/run/the-bus", open)
+	assert.Equal(t, "none none", other)
+}
+
 func TestUnisolated_AWorkspaceNotMadeSoStaysInItsSandbox(t *testing.T) {
 	requireSandbox(t)
 	cfg := testConfig(t)

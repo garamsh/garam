@@ -84,6 +84,8 @@ type sandboxConfig struct {
 	chosen func(workspacev1alpha1.Spec) workspacev1alpha1.Resources
 	// personHome is the home of the person whose own service the daemon is, empty where it is no one's.
 	personHome string
+	// personSession are the variables of that person's session (hostworkspace.Config.PersonSession).
+	personSession map[string]string
 }
 
 // unlimitedBy answers, each time it is asked, why the host sandbox's Bots
@@ -319,6 +321,7 @@ func personsOwn(cfg daemonConfig, uid int) daemonConfig {
 	}
 	cfg.sandbox.claudeCommand = filepath.Join(home, engineprograms.ClaudeInstalled)
 	cfg.sandbox.personHome = home
+	cfg.sandbox.personSession = sessionVariables(os.LookupEnv)
 
 	return cfg
 }
@@ -372,6 +375,7 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 			LoginDir:       cfg.userLoginDir,
 			ClaudeAccounts: cfg.claudeAccountsDir,
 			PersonHome:     sb.personHome,
+			PersonSession:  sb.personSession,
 			Logins:         cfg.loginsDir,
 			LoginStops:     loginStops,
 			ClaudeCommand:  sb.claudeCommand,
@@ -476,4 +480,20 @@ func egressGatewayOf(cfg daemonConfig) string {
 	}
 
 	return egresssocket.DefaultDir()
+}
+
+// sessionNames are the variables that lead to the services of a person's own session. No other of the
+// daemon's environment is a Bot's, whose isolation is off or not.
+var sessionNames = []string{"DBUS_SESSION_BUS_ADDRESS", "SSH_AUTH_SOCK", "XDG_RUNTIME_DIR", "DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY"}
+
+// sessionVariables are those of sessionNames that lookup answers.
+func sessionVariables(lookup func(string) (string, bool)) map[string]string {
+	env := map[string]string{}
+	for _, name := range sessionNames {
+		if value, ok := lookup(name); ok && value != "" {
+			env[name] = value
+		}
+	}
+
+	return env
 }

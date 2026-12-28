@@ -77,18 +77,19 @@ func TestAskTool_TakesOnlyWhatItsKindsDo(t *testing.T) {
 	}
 	enum, arguments := schema(hubtool.AskChoose, hubtool.AskContact)
 	assert.Equal(t, []string{"choose", "contact"}, enum)
-	assert.Equal(t, []string{"choices", "contacts", "kind", "question", "task"}, arguments)
+	assert.Equal(t, []string{"choices", "contacts", "kind", "question"}, arguments)
 
 	enum, arguments = schema(hubtool.AskChoose, hubtool.AskContact, hubtool.AskSkill, hubtool.AskConnector)
 	assert.Equal(t, []string{"choose", "contact", "skill", "connector"}, enum)
-	assert.Equal(t, []string{"choices", "connector", "contacts", "kind", "question", "skills", "task"}, arguments)
+	assert.Equal(t, []string{"choices", "connector", "contacts", "kind", "question", "skills"}, arguments)
 }
 
 func TestAskInChat_RefusesAnotherKindsArgument(t *testing.T) {
 	for _, arguments := range []string{
 		`{"kind":"choose","question":"?","contacts":["x"]}`,
 		`{"kind":"contact","question":"?","contacts":["x"],"skills":["y"]}`,
-		`{"kind":"contact","question":"?","contacts":["x"],"task":{"id":"t","over":"1"}}`,
+		`{"kind":"contact","question":"?","contacts":["x"],"choices":[{"label":"A"}]}`,
+		`{"kind":"choose","question":"?","task":{"id":"t","over":"1"}}`,
 		`{"kind":"skill","question":"?","connector":"c"}`,
 		`{"kind":"connector","question":"?","connector":"c","choices":[{"label":"A"}]}`,
 	} {

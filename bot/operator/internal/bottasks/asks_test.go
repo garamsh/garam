@@ -36,7 +36,6 @@ func TestService_AsksWithACardAsTheBot(t *testing.T) {
 	// one is a kind a bot on a cluster does not ask.
 	sent := []string{
 		`{"kind":"choose","message":"Which day?","choices":[{"label":"Monday","note":"early"},{"label":"Friday"}]}`,
-		`{"kind":"choose","message":"Go on?","choices":[{"label":"Yes"}],"task":{"id":"t1","over":"3"}}`,
 		`{"kind":"contact","message":"Which Kim?","contacts":["grn:acme/iam/user/kim","grn:acme/iam/user/lee"]}`,
 		"",
 		"",
@@ -63,11 +62,7 @@ func TestService_AsksWithACardAsTheBot(t *testing.T) {
 			require.Contains(t, garam.took[0], route)
 			assert.JSONEq(t, sent[i], garam.took[0][len(route):])
 			require.Len(t, d.exchanges(), 1)
-			want := []string{sendScope}
-			if example.Draft.Task != nil {
-				want = []string{sendScope, "iam:document.write"}
-			}
-			assert.ElementsMatch(t, want, d.exchanges()[0].scope)
+			assert.ElementsMatch(t, []string{sendScope}, d.exchanges()[0].scope)
 		})
 	}
 }

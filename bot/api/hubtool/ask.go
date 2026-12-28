@@ -32,20 +32,12 @@ type AskDraft struct {
 	Contacts  []string    `json:"contacts"`
 	Skills    []string    `json:"skills"`
 	Connector string      `json:"connector"`
-	// Task is the task in hand the question is about, nil for none.
-	Task *AskTask `json:"task"`
 }
 
 // AskChoice is one label of a choose card and the line on it.
 type AskChoice struct {
 	Label string `json:"label"`
 	Note  string `json:"note"`
-}
-
-// AskTask is the task a question is about, and its over as the bot last read it.
-type AskTask struct {
-	ID   string `json:"id"`
-	Over string `json:"over"`
 }
 
 // Asks is the asking one bot does of the person it works for.
@@ -58,7 +50,7 @@ type Asks interface {
 var (
 	errNoAsks   = errors.New("the hub asks nobody for you: ask in your reply")
 	errNotAsked = errors.New("nobody was asked: ask in your reply")
-	errAskKind  = errors.New("choices and task are for choose, contacts for contact, skills for skill and " +
+	errAskKind  = errors.New("choices are for choose, contacts for contact, skills for skill and " +
 		"connector for connector: give only what your kind takes")
 )
 
@@ -96,13 +88,6 @@ func AskTool(kinds ...string) Tool {
 		if a, ok := askArguments[kind]; ok {
 			properties = append(properties, `"`+a.name+`":`+a.schema)
 		}
-		if kind == AskChoose {
-			properties = append(properties, `"task":{"type":"object","description":"For choose, where the question is `+
-				`about a task you have in hand: it is asked on that task","properties":{`+
-				`"id":{"type":"string","description":"The task's id"},`+
-				`"over":{"type":"string","description":"The task's over as you last read it"}},`+
-				`"required":["id","over"],"additionalProperties":false}`)
-		}
 	}
 	return Tool{
 		Name: AskInChat,
@@ -137,7 +122,7 @@ func callAsk(ctx context.Context, asks Asks, arguments json.RawMessage) (Answer,
 // own, which a place would otherwise drop without saying.
 func (d AskDraft) takesItsOwn() bool {
 	given := map[string]bool{
-		AskChoose:    d.Choices != nil || d.Task != nil,
+		AskChoose:    d.Choices != nil,
 		AskContact:   d.Contacts != nil,
 		AskSkill:     d.Skills != nil,
 		AskConnector: d.Connector != "",

@@ -1004,9 +1004,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
     apart, and a unique index holds a bot to one.
   - `choose` carries the bot's labels, `contact` IDs among those the bot
     can write to, and `connector` points at the request for that
-    connector. A registered bot is offered `choose` and `contact`, on no
-    task. With a `task` the question is asked on the task page (ADR 0377
-    decision 4), and the card draws that question.
+    connector. A registered bot is offered `choose` and `contact`. No
+    card names a task (ADR 0475 decision 8).
   - `skill` offers one to three skills the asking bot is not given: the
     owner's own and those of garam's public list, which `find_skills`
     finds by the words of a piece of work and answers without their

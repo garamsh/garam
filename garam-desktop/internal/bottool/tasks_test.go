@@ -14,7 +14,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
@@ -682,16 +681,16 @@ func TestTasks_ARegisteredBotWorksItsOrganizationsInAndOutOfItsOwnersChat(t *tes
 	assert.Len(t, org.given, 2)
 }
 
-func TestAskInChat_AQuestionOnATaskKeepsItsButtonsNotes(t *testing.T) {
+func TestCall_AnOldAskToolOnATaskKeepsItsButtonsNotes(t *testing.T) {
 	cards := &cardsKept{}
 	s, tasks, _, sent := tasksOfMira(t, bottool.WithCards(cards))
 	sent.owners = "t1"
 	given, err := tasks.Give(t.Context(), participant.OwnerID, document.TaskDraft{Title: "Ship", Assignee: "mira"})
 	require.NoError(t, err)
 
-	a := s.Call(t.Context(), call(hubtool.AskInChat, fmt.Sprintf(
-		`{"kind":"choose","question":"Which day?","choices":[{"label":"Monday","note":"before the fair"}],`+
-			`"task":{"id":%q,"over":%q}}`, given.Page, given.Last.ID)))
+	a := s.Call(t.Context(), call(bottool.AskOwner, fmt.Sprintf(
+		`{"question":"Which day?","buttons":[{"label":"Monday","note":"before the fair"}],"id":%q,"over":%q}`,
+		given.Page, given.Last.ID)))
 
 	require.False(t, a.Failed, a.Text)
 	assert.Equal(t, []card.Choice{{Title: "Monday", Note: "before the fair"}}, cards.buttons)

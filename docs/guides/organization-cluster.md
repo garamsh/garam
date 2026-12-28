@@ -73,7 +73,7 @@ garam runs no model gateway (garam-bot ADR 0096).
 
 ## 3. Register the cluster in garam
 
-In garam's console, in your organization:
+In the garam console, in your organization:
 
 1. Open **Connectors** and, under **Bot clusters**, choose **Register a
    bot cluster**. The first time, this installs the connector program:

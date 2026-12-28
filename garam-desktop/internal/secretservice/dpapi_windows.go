@@ -69,9 +69,11 @@ func Get(ref string) (string, error) {
 	var out windows.DataBlob
 	if err := windows.CryptUnprotectData(blob(locked), nil, blob(entropy(ref)), 0, nil,
 		windows.CRYPTPROTECT_UI_FORBIDDEN, &out); err != nil {
-		return "", errorx.Wrap(err, "open the locked value")
+		return "", errorx.Wrap(ErrUnreadable, "open the locked value ("+err.Error()+")")
 	}
-	return string(take(out)), nil
+	opened := take(out)
+	defer clear(opened)
+	return string(opened), nil
 }
 
 // Set keeps value under ref. An error holds no part of value.
@@ -82,8 +84,10 @@ func Set(ref, value string) error {
 	if err != nil {
 		return err
 	}
+	plain := []byte(value)
+	defer clear(plain)
 	var out windows.DataBlob
-	if err := windows.CryptProtectData(blob([]byte(value)), nil, blob(entropy(ref)), 0, nil,
+	if err := windows.CryptProtectData(blob(plain), nil, blob(entropy(ref)), 0, nil,
 		windows.CRYPTPROTECT_UI_FORBIDDEN, &out); err != nil {
 		return errorx.Wrap(err, "lock the value")
 	}
@@ -95,7 +99,8 @@ func replace(file string, data []byte) (err error) {
 	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
 		return err
 	}
-	temp, err := os.CreateTemp(filepath.Dir(file), "new-*")
+	sweep(file)
+	temp, err := os.CreateTemp(filepath.Dir(file), temps(file)+"*")
 	if err != nil {
 		return err
 	}
@@ -123,11 +128,28 @@ func Delete(ref string) error {
 	if err != nil {
 		return err
 	}
+	sweep(file)
 	err = os.Remove(file)
 	if errors.Is(err, fs.ErrNotExist) {
 		return ErrNotFound
 	}
 	return errorx.Wrap(err, "delete the locked value")
+}
+
+// temps is how the name of each file begins that is written to take
+// file's place.
+func temps(file string) string { return "new-" + filepath.Base(file) + "-" }
+
+// sweep removes what a write of file left behind that ended before its
+// rename. A failure leaves it for the next write.
+func sweep(file string) {
+	left, err := filepath.Glob(filepath.Join(filepath.Dir(file), temps(file)+"*"))
+	if err != nil {
+		return
+	}
+	for _, name := range left {
+		_ = os.Remove(name)
+	}
 }
 
 // blob is data as DPAPI takes it, which needs an address even where there
@@ -139,8 +161,12 @@ func blob(data []byte) *windows.DataBlob {
 	return &windows.DataBlob{Size: uint32(len(data)), Data: &data[0]}
 }
 
-// take copies what DPAPI answered and frees it.
+// take copies what DPAPI answered, overwrites it and frees it.
 func take(out windows.DataBlob) []byte {
-	defer func() { _, _ = windows.LocalFree(windows.Handle(unsafe.Pointer(out.Data))) }()
-	return append([]byte{}, unsafe.Slice(out.Data, out.Size)...)
+	held := unsafe.Slice(out.Data, out.Size)
+	defer func() {
+		clear(held)
+		_, _ = windows.LocalFree(windows.Handle(unsafe.Pointer(out.Data)))
+	}()
+	return append([]byte{}, held...)
 }

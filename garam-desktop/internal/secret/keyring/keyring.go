@@ -77,6 +77,8 @@ func refused(what string, err error) error {
 		return nil
 	case errors.Is(err, secretservice.ErrLocked):
 		return errorx.Wrap(secret.ErrKeyringLocked, what)
+	case errors.Is(err, secretservice.ErrUnreadable):
+		return errorx.Wrap(secret.ErrUnreadable, what)
 	case errors.Is(err, secretservice.ErrNoKeyring):
 		return errorx.Wrap(secret.ErrNoKeyring, what)
 	}

@@ -1230,6 +1230,12 @@ reference's hash and locked with DPAPI for the account, the Credential
 Manager holding no value past 2560 bytes. Neither macOS nor Windows has
 a keyring the app unlocks: where the Keychain is locked macOS asks the
 person itself, and a refusal is read as a locked keyring.
+After a refusal the app asks again only at a step of the person's own,
+as with a locked keyring on Linux. A Keychain item that others than the
+app may read is made anew before a value is written to it. Windows keeps
+the value from other accounts only: any program the same account runs
+can open the files. A value that is kept and cannot be opened is said to
+be so and is not written over until the person signs in again.
 
 The local hub changes this: it keeps its own records
 in the person's data directory and its connectors' tokens in the

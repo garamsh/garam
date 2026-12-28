@@ -205,6 +205,7 @@ export const shellEn = {
     "This PC has no Secret Service keyring, and a secret is kept only with one.",
   "error.secret.keyring_locked": "The Secret Service keyring is locked.",
   "error.secret.keyring_refused": "The Secret Service keyring refused.",
+  "error.secret.unreadable": "The saved value can’t be read. Sign in again.",
   "error.secret.site":
     "A site is a host name or address, or *. and a domain, with :port where it is not 443; at most 64.",
   "error.connector.no_keyring":
@@ -252,6 +253,8 @@ export const shellEn = {
   "error.cowork.locked": "Unlock this PC's keyring to use your Cowork.",
   "error.cowork.key_lost":
     "The keyring no longer holds the key, so your Cowork stays sealed.",
+  "error.cowork.key_unreadable":
+    "The saved key can’t be read, so your Cowork stays sealed. Sign in to this PC again, then reopen garam.",
   "error.cowork.name":
     "A name is 1 to {max} characters on one line, holds no slash and does not start with a dot.",
   "error.cowork.type":

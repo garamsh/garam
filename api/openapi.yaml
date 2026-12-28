@@ -5423,7 +5423,7 @@ paths:
         One list of what was changed in the organization, what the
         policy service wrote of its rules, what was refused and which of
         its members' bots had a chat or a mailbox opened by their owner
-        (garam-server ADR-0473). A read that was permitted is not in it,
+        or a personal bot of theirs (garam-server ADR-0473). A read that was permitted is not in it,
         nor is a message sent (`listSendEvents`), a token issued to a
         bot (`listCredentialEvents`) or a rule tried without being
         stored (`listAuditRecords`).
@@ -5487,8 +5487,10 @@ paths:
         - name: from
           in: query
           description: >-
-            Lines at this time and later. Where `from` and `to` are both
-            absent, the last 7 days are read.
+            Lines at this time and later. `from` and `to` may each be
+            given alone: `from` alone reads from it until now, `to` alone
+            all that is kept before it. Where both are absent, the last 7
+            days are read. A `from` later than `to` is refused with 400.
           schema:
             type: string
             format: date-time
@@ -5503,7 +5505,8 @@ paths:
           description: >-
             At least 2 characters of a name. It finds the lines of the
             people, bots and things so named now, up to 50 of them, and
-            the lines that hold such a name.
+            the lines that hold such a name. Where there are more,
+            `qHasMore` says so.
           schema:
             type: string
             minLength: 2
@@ -5513,29 +5516,33 @@ paths:
           description: >-
             Whether to answer the lines that nobody of the organization
             caused, such as a cluster's connector asking or garam's own
-            upkeep. They are left out where absent.
+            upkeep. They are left out where absent. A line whose actor is
+            not known is always answered.
           schema:
             type: boolean
             default: false
         - name: pageSize
           in: query
-          description: At most this many lines; 0 or absent mean 50.
+          description: >-
+            At most this many lines; 0 or absent mean 50, and anything
+            above 100 means 100.
           schema:
             type: integer
             format: int32
             minimum: 0
-            maximum: 100
             default: 0
         - name: pageToken
           in: query
           description: >-
             The previous page's `nextPageToken`, opaque; absent for the
             first page. The other parameters are sent as they were for
-            the first page. A token that was altered, or is sent with
-            other conditions, is refused with 400.
+            the first page, except `pageSize`, which may differ from page
+            to page. A token that was altered, is sent with other
+            conditions or was signed with a key since replaced is refused
+            with 400: the reader starts again from the first page.
           schema:
             type: string
-            maxLength: 8192
+            maxLength: 4096
       responses:
         '200':
           description: A page of the access log.
@@ -21647,7 +21654,7 @@ components:
       description: >-
         What a line is about. `documents`, `tasks` and `chat` hold
         refusals alone. `opened` is a bot's chat or mailbox opened by
-        its owner.
+        its owner or by a personal bot of theirs.
       enum: [members, teams, projects, rules, seats, bots, opened, skills, connectors, apps, clusters, products, organization, mail, documents, tasks, chat]
       x-enum-varnames: [AccessLogKindMembers, AccessLogKindTeams, AccessLogKindProjects, AccessLogKindRules, AccessLogKindSeats, AccessLogKindBots, AccessLogKindOpened, AccessLogKindSkills, AccessLogKindConnectors, AccessLogKindApps, AccessLogKindClusters, AccessLogKindProducts, AccessLogKindOrganization, AccessLogKindMail, AccessLogKindDocuments, AccessLogKindTasks, AccessLogKindChat]
     AccessLogResult:
@@ -21658,8 +21665,11 @@ components:
       type: object
       description: >-
         A person, bot or thing a line names. `name` is the name it has
-        now, or the one the line holds where it is gone; absent where
-        none is known.
+        now, or the one the line holds where it is gone. Absent where the
+        caller may not read the thing or no name is known. The same holds
+        of `before`, `after`, `place`, `member` and `undoes`. A thing
+        that is gone is named only where the caller may read every thing
+        of its kind in the organization; `q` finds by the same rule.
       required: [grn]
       properties:
         grn:
@@ -21670,8 +21680,10 @@ components:
       type: object
       description: >-
         Who acted. A `machine` is a cluster, an operator or an app.
-        `unknown` is a change whose actor was not recorded, and has no
-        `grn`.
+        `unknown` is a change whose actor was not recorded. `garam`,
+        `unknown` and, on an opening, a personal bot of the owner have no
+        `grn`; which personal bot it was is not recorded. `name` follows
+        the rule of `AccessLogName`.
       required: [kind]
       properties:
         kind:
@@ -21686,7 +21698,8 @@ components:
       type: object
       description: >-
         What a changed thing was before a change or is after it. Only
-        what the change is about is present.
+        what the change is about is present. A name in it follows the
+        rule of `AccessLogName`.
       properties:
         role:
           type: string
@@ -21697,6 +21710,10 @@ components:
             type: string
         state:
           type: string
+          description: >-
+            The state by the value the thing's own schema gives it, such
+            as a `BotSeatState` or a registration's `state`; a member's is
+            `active` or `suspended`.
         "on":
           type: boolean
           description: Whether a switch was on.
@@ -21708,6 +21725,9 @@ components:
           type: string
         place:
           $ref: '#/components/schemas/AccessLogName'
+          description: >-
+            The organization or project a thing is in, or where a team's
+            role applies.
     AccessLogSignIn:
       type: object
       description: The sign-in a person acted by.
@@ -21718,10 +21738,8 @@ components:
           enum: [browser, cli, app, chat]
           x-enum-varnames: [AccessLogSignInBrowser, AccessLogSignInCli, AccessLogSignInApp, AccessLogSignInChat]
         method:
-          type: string
+          $ref: '#/components/schemas/SignInKind'
           description: The way of signing in that was used, absent where the sign-in kept none.
-          enum: [google, apple, username, email]
-          x-enum-varnames: [AccessLogSignInGoogle, AccessLogSignInApple, AccessLogSignInUsername, AccessLogSignInEmail]
         at:
           type: string
           format: date-time
@@ -21770,11 +21788,18 @@ components:
           $ref: '#/components/schemas/AccessLogValues'
     AccessLogLine:
       type: object
+      description: >-
+        One line of the access log. A value may be added to `kind`,
+        `who.kind`, `turn.start`, `signIn.kind` and `signIn.method`: a
+        client that reads one it does not know shows the line by a general
+        name and goes on.
       required: [id, at, who, kind, event, result, undoable]
       properties:
         id:
           type: string
-          description: Opaque; names the line's source and its identifier there.
+          description: >-
+            Opaque; names the line's source and its identifier there, and
+            does not change while the line is kept.
         at:
           type: string
           format: date-time
@@ -21797,22 +21822,29 @@ components:
           type: string
           description: >-
             What was done. Of a change, the `operationId` of the
-            operation that made it, or, where no operation is known,
+            operation that made it. Where no operation is known:
             `org_created`, `member_added`, `member_removed`,
             `member_role_changed`, `member_suspended` or
-            `member_resumed`. Of a rule's write, `rule.created`,
-            `rule.version-added`, `rule.activated`, `rule.deactivated`,
-            `rule.renamed`, `rule.rolled-back` or `rule.removed`. Of a
-            refusal, the action that was denied, such as
-            `iam:audit.read`. Of an opening, `bot.chat-opened` or
-            `bot.mailbox-opened`. A reader shows an event it does not
-            know by its `kind`.
+            `member_resumed`; of a connection, `connected`,
+            `reconnected`, `disconnected`, `allow_list_changed` or
+            `reconnect_needed`; of a skill, `skill_applied`,
+            `skill_changed` or `skill_deleted`; of what a bot reaches,
+            `bot_reach_changed`; of what garam did by itself,
+            `invitation_expired`. Of a line that undid another, the event
+            names what was done, and `undoes` says that it undid. Of a
+            rule's write, `rule.created`, `rule.version-added`,
+            `rule.activated`, `rule.deactivated`, `rule.renamed`,
+            `rule.rolled-back` or `rule.removed`. Of a refusal, the action
+            that was denied, such as `iam:audit.read`. Of an opening,
+            `bot.chat-opened` or `bot.mailbox-opened`. A reader shows an
+            event it does not know by its `kind`.
         item:
           $ref: '#/components/schemas/AccessLogName'
           description: >-
-            What the event was done to. Absent where the caller may not
-            read it, where the line is of the whole organization's
-            setting and where no thing is known.
+            What the event was done to; of a line about the whole
+            organization, the organization itself. Absent only where the
+            caller may not read the thing or none is known; a reader then
+            shows the `kind`.
         member:
           $ref: '#/components/schemas/AccessLogName'
           description: Who was put into or taken out of the team or project `item` names.
@@ -21820,7 +21852,9 @@ components:
           $ref: '#/components/schemas/AccessLogResult'
         changed:
           type: array
-          description: The names of the fields a change changed. No value of a text is kept.
+          description: >-
+            The fields of the operation's request body that the change
+            changed, by their names there. No value of a text is kept.
           items:
             type: string
         before:
@@ -21877,20 +21911,39 @@ components:
           minimum: 0
           maximum: 1000
           description: >-
-            How many lines of the conditions `automatic` leaves out,
-            counted to 1000. Answered on the first page where
-            `automatic` is false.
+            How many lines of the conditions nobody of the organization
+            caused, counted to 1000. Answered on every first page,
+            whatever `automatic` is.
         deniedSince:
           type: string
           format: date-time
           description: >-
             Since when refusals are held. Refusals before it are gone,
-            so their absence does not mean there were none.
+            so their absence does not mean there were none. Where none
+            has been removed, it is when the organization was created.
         openedWithheld:
           type: boolean
           description: >-
             Whether the lines of kind `opened` were left out because the
-            caller may not read them.
+            caller may not read them; false where `kind` does not ask for
+            them.
+        deniedIncomplete:
+          type: boolean
+          description: >-
+            Whether some refusals of the time read were counted and not
+            kept, more having been made than are held; absent means
+            false.
+        openedIncomplete:
+          type: boolean
+          description: >-
+            Whether the access record of a bot the conditions reach is
+            full (its registration's `traceFullAt`), so that lines of it
+            are missing; absent means false.
+        qHasMore:
+          type: boolean
+          description: >-
+            Whether `q` found more than the search reads, so that lines of
+            the others are missing; absent means false.
     OrganizationPage:
       type: object
       required: [organizations]

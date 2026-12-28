@@ -1090,7 +1090,7 @@ var apiOperations = []apiOperation{
 			{Name: "to", In: "query", Kind: "string", Required: false, Help: "Lines before this time."},
 			{Name: "q", In: "query", Kind: "string", Required: false, Help: "At least 2 characters of a name."},
 			{Name: "automatic", In: "query", Kind: "boolean", Required: false, Help: "Whether to answer the lines that nobody of the organization caused, such as a cluster's connector asking or garam's own upkeep."},
-			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many lines; 0 or absent mean 50."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many lines; 0 or absent mean 50, and anything above 100 means 100."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
 		Columns: []string{"id", "at", "who.kind", "who.grn", "who.name", "owner.grn", "owner.name", "kind", "event", "item.grn", "item.name", "member.grn", "member.name", "result", "before.role", "before.state", "before.on", "before.version", "before.name", "after.role", "after.state", "after.on", "after.version", "after.name", "count", "lastAt", "openedAt", "turn.start", "turn.outsideContent", "signIn.kind", "signIn.method", "signIn.at", "device", "undoable", "undoneBy.id", "undoneBy.at", "undoes.id", "undoes.at", "undoes.event"},

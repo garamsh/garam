@@ -173,30 +173,6 @@ func (e AccessLogSignInKind) Valid() bool {
 	}
 }
 
-// Defines values for AccessLogSignInMethod.
-const (
-	AccessLogSignInApple    AccessLogSignInMethod = "apple"
-	AccessLogSignInEmail    AccessLogSignInMethod = "email"
-	AccessLogSignInGoogle   AccessLogSignInMethod = "google"
-	AccessLogSignInUsername AccessLogSignInMethod = "username"
-)
-
-// Valid indicates whether the value is a known member of the AccessLogSignInMethod enum.
-func (e AccessLogSignInMethod) Valid() bool {
-	switch e {
-	case AccessLogSignInApple:
-		return true
-	case AccessLogSignInEmail:
-		return true
-	case AccessLogSignInGoogle:
-		return true
-	case AccessLogSignInUsername:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for AccessLogTurnStart.
 const (
 	AccessLogTurnAutomation AccessLogTurnStart = "automation"
@@ -4073,7 +4049,7 @@ type AccessEntry struct {
 // AccessEntryStanding `held` where the member holds the role. A registered bot's entry from a team is `ownerNotInTeam`, and from a project `ownerNotInProject`, and not held, while its owner is not in that team or project (garam-server ADR-0363). `suspended` is every entry of a suspended member, and of a registered bot whose owner is suspended, none of which is held until the member is resumed.
 type AccessEntryStanding string
 
-// AccessLogActor Who acted. A `machine` is a cluster, an operator or an app. `unknown` is a change whose actor was not recorded, and has no `grn`.
+// AccessLogActor Who acted. A `machine` is a cluster, an operator or an app. `unknown` is a change whose actor was not recorded. `garam`, `unknown` and, on an opening, a personal bot of the owner have no `grn`; which personal bot it was is not recorded. `name` follows the rule of `AccessLogName`.
 type AccessLogActor struct {
 	Grn  *string            `json:"grn,omitempty"`
 	Kind AccessLogActorKind `json:"kind"`
@@ -4083,12 +4059,12 @@ type AccessLogActor struct {
 // AccessLogActorKind defines model for AccessLogActor.Kind.
 type AccessLogActorKind string
 
-// AccessLogKind What a line is about. `documents`, `tasks` and `chat` hold refusals alone. `opened` is a bot's chat or mailbox opened by its owner.
+// AccessLogKind What a line is about. `documents`, `tasks` and `chat` hold refusals alone. `opened` is a bot's chat or mailbox opened by its owner or by a personal bot of theirs.
 type AccessLogKind string
 
-// AccessLogLine defines model for AccessLogLine.
+// AccessLogLine One line of the access log. A value may be added to `kind`, `who.kind`, `turn.start`, `signIn.kind` and `signIn.method`: a client that reads one it does not know shows the line by a general name and goes on.
 type AccessLogLine struct {
-	// After What a changed thing was before a change or is after it. Only what the change is about is present.
+	// After What a changed thing was before a change or is after it. Only what the change is about is present. A name in it follows the rule of `AccessLogName`.
 	After *AccessLogValues `json:"after,omitempty"`
 
 	// AskedBy Who asked an organization's bot, where `who` is one.
@@ -4097,10 +4073,10 @@ type AccessLogLine struct {
 	// At When the change was made; of a refusal, when it first occurred; of an opening, when garam was told of it.
 	At time.Time `json:"at"`
 
-	// Before What a changed thing was before a change or is after it. Only what the change is about is present.
+	// Before What a changed thing was before a change or is after it. Only what the change is about is present. A name in it follows the rule of `AccessLogName`.
 	Before *AccessLogValues `json:"before,omitempty"`
 
-	// Changed The names of the fields a change changed. No value of a text is kept.
+	// Changed The fields of the operation's request body that the change changed, by their names there. No value of a text is kept.
 	Changed *[]string `json:"changed,omitempty"`
 
 	// Count How many times a refusal occurred within the hour; absent on other lines.
@@ -4109,16 +4085,16 @@ type AccessLogLine struct {
 	// Device The name of the device that sign-in was made on, answered as `signIn` is.
 	Device *string `json:"device,omitempty"`
 
-	// Event What was done. Of a change, the `operationId` of the operation that made it, or, where no operation is known, `org_created`, `member_added`, `member_removed`, `member_role_changed`, `member_suspended` or `member_resumed`. Of a rule's write, `rule.created`, `rule.version-added`, `rule.activated`, `rule.deactivated`, `rule.renamed`, `rule.rolled-back` or `rule.removed`. Of a refusal, the action that was denied, such as `iam:audit.read`. Of an opening, `bot.chat-opened` or `bot.mailbox-opened`. A reader shows an event it does not know by its `kind`.
+	// Event What was done. Of a change, the `operationId` of the operation that made it. Where no operation is known: `org_created`, `member_added`, `member_removed`, `member_role_changed`, `member_suspended` or `member_resumed`; of a connection, `connected`, `reconnected`, `disconnected`, `allow_list_changed` or `reconnect_needed`; of a skill, `skill_applied`, `skill_changed` or `skill_deleted`; of what a bot reaches, `bot_reach_changed`; of what garam did by itself, `invitation_expired`. Of a line that undid another, the event names what was done, and `undoes` says that it undid. Of a rule's write, `rule.created`, `rule.version-added`, `rule.activated`, `rule.deactivated`, `rule.renamed`, `rule.rolled-back` or `rule.removed`. Of a refusal, the action that was denied, such as `iam:audit.read`. Of an opening, `bot.chat-opened` or `bot.mailbox-opened`. A reader shows an event it does not know by its `kind`.
 	Event string `json:"event"`
 
-	// Id Opaque; names the line's source and its identifier there.
+	// Id Opaque; names the line's source and its identifier there, and does not change while the line is kept.
 	Id string `json:"id"`
 
-	// Item What the event was done to. Absent where the caller may not read it, where the line is of the whole organization's setting and where no thing is known.
+	// Item What the event was done to; of a line about the whole organization, the organization itself. Absent only where the caller may not read the thing or none is known; a reader then shows the `kind`.
 	Item *AccessLogName `json:"item,omitempty"`
 
-	// Kind What a line is about. `documents`, `tasks` and `chat` hold refusals alone. `opened` is a bot's chat or mailbox opened by its owner.
+	// Kind What a line is about. `documents`, `tasks` and `chat` hold refusals alone. `opened` is a bot's chat or mailbox opened by its owner or by a personal bot of theirs.
 	Kind AccessLogKind `json:"kind"`
 
 	// LastAt When a refusal last occurred; absent on other lines.
@@ -4149,11 +4125,11 @@ type AccessLogLine struct {
 	// UndoneBy Absent on every line in this version.
 	UndoneBy *AccessLogUndo `json:"undoneBy,omitempty"`
 
-	// Who Who acted. A `machine` is a cluster, an operator or an app. `unknown` is a change whose actor was not recorded, and has no `grn`.
+	// Who Who acted. A `machine` is a cluster, an operator or an app. `unknown` is a change whose actor was not recorded. `garam`, `unknown` and, on an opening, a personal bot of the owner have no `grn`; which personal bot it was is not recorded. `name` follows the rule of `AccessLogName`.
 	Who AccessLogActor `json:"who"`
 }
 
-// AccessLogName A person, bot or thing a line names. `name` is the name it has now, or the one the line holds where it is gone; absent where none is known.
+// AccessLogName A person, bot or thing a line names. `name` is the name it has now, or the one the line holds where it is gone. Absent where the caller may not read the thing or no name is known. The same holds of `before`, `after`, `place`, `member` and `undoes`. A thing that is gone is named only where the caller may read every thing of its kind in the organization; `q` finds by the same rule.
 type AccessLogName struct {
 	Grn  string  `json:"grn"`
 	Name *string `json:"name,omitempty"`
@@ -4161,18 +4137,27 @@ type AccessLogName struct {
 
 // AccessLogPage defines model for AccessLogPage.
 type AccessLogPage struct {
-	// AutomaticCount How many lines of the conditions `automatic` leaves out, counted to 1000. Answered on the first page where `automatic` is false.
+	// AutomaticCount How many lines of the conditions nobody of the organization caused, counted to 1000. Answered on every first page, whatever `automatic` is.
 	AutomaticCount *int32 `json:"automaticCount,omitempty"`
 
-	// DeniedSince Since when refusals are held. Refusals before it are gone, so their absence does not mean there were none.
+	// DeniedIncomplete Whether some refusals of the time read were counted and not kept, more having been made than are held; absent means false.
+	DeniedIncomplete *bool `json:"deniedIncomplete,omitempty"`
+
+	// DeniedSince Since when refusals are held. Refusals before it are gone, so their absence does not mean there were none. Where none has been removed, it is when the organization was created.
 	DeniedSince time.Time       `json:"deniedSince"`
 	Lines       []AccessLogLine `json:"lines"`
 
 	// NextPageToken Reads the next page; absent at the end.
 	NextPageToken *string `json:"nextPageToken,omitempty"`
 
-	// OpenedWithheld Whether the lines of kind `opened` were left out because the caller may not read them.
+	// OpenedIncomplete Whether the access record of a bot the conditions reach is full (its registration's `traceFullAt`), so that lines of it are missing; absent means false.
+	OpenedIncomplete *bool `json:"openedIncomplete,omitempty"`
+
+	// OpenedWithheld Whether the lines of kind `opened` were left out because the caller may not read them; false where `kind` does not ask for them.
 	OpenedWithheld bool `json:"openedWithheld"`
+
+	// QHasMore Whether `q` found more than the search reads, so that lines of the others are missing; absent means false.
+	QHasMore *bool `json:"qHasMore,omitempty"`
 }
 
 // AccessLogResult defines model for AccessLogResult.
@@ -4185,14 +4170,11 @@ type AccessLogSignIn struct {
 	Kind AccessLogSignInKind `json:"kind"`
 
 	// Method The way of signing in that was used, absent where the sign-in kept none.
-	Method *AccessLogSignInMethod `json:"method,omitempty"`
+	Method *SignInKind `json:"method,omitempty"`
 }
 
 // AccessLogSignInKind defines model for AccessLogSignIn.Kind.
 type AccessLogSignInKind string
-
-// AccessLogSignInMethod The way of signing in that was used, absent where the sign-in kept none.
-type AccessLogSignInMethod string
 
 // AccessLogTurn How the turn a bot acted in began, as the PC or the cluster it runs on reported it.
 type AccessLogTurn struct {
@@ -4209,36 +4191,38 @@ type AccessLogUndo struct {
 	At time.Time `json:"at"`
 	Id string    `json:"id"`
 
-	// Who Who acted. A `machine` is a cluster, an operator or an app. `unknown` is a change whose actor was not recorded, and has no `grn`.
+	// Who Who acted. A `machine` is a cluster, an operator or an app. `unknown` is a change whose actor was not recorded. `garam`, `unknown` and, on an opening, a personal bot of the owner have no `grn`; which personal bot it was is not recorded. `name` follows the rule of `AccessLogName`.
 	Who AccessLogActor `json:"who"`
 }
 
 // AccessLogUndone The line that a line undid.
 type AccessLogUndone struct {
-	// After What a changed thing was before a change or is after it. Only what the change is about is present.
+	// After What a changed thing was before a change or is after it. Only what the change is about is present. A name in it follows the rule of `AccessLogName`.
 	After *AccessLogValues `json:"after,omitempty"`
 	At    time.Time        `json:"at"`
 
-	// Before What a changed thing was before a change or is after it. Only what the change is about is present.
+	// Before What a changed thing was before a change or is after it. Only what the change is about is present. A name in it follows the rule of `AccessLogName`.
 	Before *AccessLogValues `json:"before,omitempty"`
 	Event  string           `json:"event"`
 	Id     string           `json:"id"`
 }
 
-// AccessLogValues What a changed thing was before a change or is after it. Only what the change is about is present.
+// AccessLogValues What a changed thing was before a change or is after it. Only what the change is about is present. A name in it follows the rule of `AccessLogName`.
 type AccessLogValues struct {
 	Name *string `json:"name,omitempty"`
 
 	// On Whether a switch was on.
 	On *bool `json:"on,omitempty"`
 
-	// Place A person, bot or thing a line names. `name` is the name it has now, or the one the line holds where it is gone; absent where none is known.
+	// Place The organization or project a thing is in, or where a team's role applies.
 	Place *AccessLogName `json:"place,omitempty"`
 	Role  *string        `json:"role,omitempty"`
 
 	// Roles The roles a team or project holds.
 	Roles *[]string `json:"roles,omitempty"`
-	State *string   `json:"state,omitempty"`
+
+	// State The state by the value the thing's own schema gives it, such as a `BotSeatState` or a registration's `state`; a member's is `active` or `suspended`.
+	State *string `json:"state,omitempty"`
 
 	// Version The version of a rule or a skill.
 	Version *int32 `json:"version,omitempty"`
@@ -12863,22 +12847,22 @@ type ListAccessLogParams struct {
 	Kind   *[]AccessLogKind `form:"kind,omitempty" json:"kind,omitempty"`
 	Result *AccessLogResult `form:"result,omitempty" json:"result,omitempty"`
 
-	// From Lines at this time and later. Where `from` and `to` are both absent, the last 7 days are read.
+	// From Lines at this time and later. `from` and `to` may each be given alone: `from` alone reads from it until now, `to` alone all that is kept before it. Where both are absent, the last 7 days are read. A `from` later than `to` is refused with 400.
 	From *time.Time `form:"from,omitempty" json:"from,omitempty"`
 
 	// To Lines before this time.
 	To *time.Time `form:"to,omitempty" json:"to,omitempty"`
 
-	// Q At least 2 characters of a name. It finds the lines of the people, bots and things so named now, up to 50 of them, and the lines that hold such a name.
+	// Q At least 2 characters of a name. It finds the lines of the people, bots and things so named now, up to 50 of them, and the lines that hold such a name. Where there are more, `qHasMore` says so.
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 
-	// Automatic Whether to answer the lines that nobody of the organization caused, such as a cluster's connector asking or garam's own upkeep. They are left out where absent.
+	// Automatic Whether to answer the lines that nobody of the organization caused, such as a cluster's connector asking or garam's own upkeep. They are left out where absent. A line whose actor is not known is always answered.
 	Automatic *bool `form:"automatic,omitempty" json:"automatic,omitempty"`
 
-	// PageSize At most this many lines; 0 or absent mean 50.
+	// PageSize At most this many lines; 0 or absent mean 50, and anything above 100 means 100.
 	PageSize *int32 `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 
-	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. The other parameters are sent as they were for the first page. A token that was altered, or is sent with other conditions, is refused with 400.
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. The other parameters are sent as they were for the first page, except `pageSize`, which may differ from page to page. A token that was altered, is sent with other conditions or was signed with a key since replaced is refused with 400: the reader starts again from the first page.
 	PageToken *string `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
@@ -15884,7 +15868,7 @@ type ClientInterface interface {
 
 	// ListAccessLog Read an organization's access log, newest first. Requires `iam:audit.read`.
 	//
-	// One list of what was changed in the organization, what the policy service wrote of its rules, what was refused and which of its members' bots had a chat or a mailbox opened by their owner (garam-server ADR-0473). A read that was permitted is not in it, nor is a message sent (`listSendEvents`), a token issued to a bot (`listCredentialEvents`) or a rule tried without being stored (`listAuditRecords`).
+	// One list of what was changed in the organization, what the policy service wrote of its rules, what was refused and which of its members' bots had a chat or a mailbox opened by their owner or a personal bot of theirs (garam-server ADR-0473). A read that was permitted is not in it, nor is a message sent (`listSendEvents`), a token issued to a bot (`listCredentialEvents`) or a rule tried without being stored (`listAuditRecords`).
 	//
 	// `iam:audit.read` on the organization is decided by the policy service at each page. The lines of kind `opened` also require `iam:bot.register`; without it they are left out and `openedWithheld` is true.
 	//
@@ -23609,7 +23593,7 @@ func (c *Client) UpdateOrg(ctx context.Context, org Org, body UpdateOrgJSONReque
 
 // ListAccessLog Read an organization's access log, newest first. Requires `iam:audit.read`.
 //
-// One list of what was changed in the organization, what the policy service wrote of its rules, what was refused and which of its members' bots had a chat or a mailbox opened by their owner (garam-server ADR-0473). A read that was permitted is not in it, nor is a message sent (`listSendEvents`), a token issued to a bot (`listCredentialEvents`) or a rule tried without being stored (`listAuditRecords`).
+// One list of what was changed in the organization, what the policy service wrote of its rules, what was refused and which of its members' bots had a chat or a mailbox opened by their owner or a personal bot of theirs (garam-server ADR-0473). A read that was permitted is not in it, nor is a message sent (`listSendEvents`), a token issued to a bot (`listCredentialEvents`) or a rule tried without being stored (`listAuditRecords`).
 //
 // `iam:audit.read` on the organization is decided by the policy service at each page. The lines of kind `opened` also require `iam:bot.register`; without it they are left out and `openedWithheld` is true.
 //
@@ -60526,7 +60510,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListAccessLogWithResponse Read an organization's access log, newest first. Requires `iam:audit.read`.
 	//
-	// One list of what was changed in the organization, what the policy service wrote of its rules, what was refused and which of its members' bots had a chat or a mailbox opened by their owner (garam-server ADR-0473). A read that was permitted is not in it, nor is a message sent (`listSendEvents`), a token issued to a bot (`listCredentialEvents`) or a rule tried without being stored (`listAuditRecords`).
+	// One list of what was changed in the organization, what the policy service wrote of its rules, what was refused and which of its members' bots had a chat or a mailbox opened by their owner or a personal bot of theirs (garam-server ADR-0473). A read that was permitted is not in it, nor is a message sent (`listSendEvents`), a token issued to a bot (`listCredentialEvents`) or a rule tried without being stored (`listAuditRecords`).
 	//
 	// `iam:audit.read` on the organization is decided by the policy service at each page. The lines of kind `opened` also require `iam:bot.register`; without it they are left out and `openedWithheld` is true.
 	//
@@ -104136,7 +104120,7 @@ func (c *ClientWithResponses) UpdateOrgWithResponse(ctx context.Context, org Org
 
 // ListAccessLogWithResponse Read an organization's access log, newest first. Requires `iam:audit.read`.
 //
-// One list of what was changed in the organization, what the policy service wrote of its rules, what was refused and which of its members' bots had a chat or a mailbox opened by their owner (garam-server ADR-0473). A read that was permitted is not in it, nor is a message sent (`listSendEvents`), a token issued to a bot (`listCredentialEvents`) or a rule tried without being stored (`listAuditRecords`).
+// One list of what was changed in the organization, what the policy service wrote of its rules, what was refused and which of its members' bots had a chat or a mailbox opened by their owner or a personal bot of theirs (garam-server ADR-0473). A read that was permitted is not in it, nor is a message sent (`listSendEvents`), a token issued to a bot (`listCredentialEvents`) or a rule tried without being stored (`listAuditRecords`).
 //
 // `iam:audit.read` on the organization is decided by the policy service at each page. The lines of kind `opened` also require `iam:bot.register`; without it they are left out and `openedWithheld` is true.
 //

@@ -32,3 +32,6 @@ Runner/GeneratedPluginRegistrant.*
 !default.mode2v3
 !default.pbxuser
 !default.perspectivev3
+
+# Written and removed by tool/testing-ios.sh.
+Flutter/Signing.xcconfig

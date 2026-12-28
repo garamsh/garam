@@ -1,0 +1,33 @@
+#!/bin/sh
+# The test build for Android: the release bundle with remote use, signed
+# with the upload key. It is read and thrown away, never handed out. What
+# is secret comes from the environment, and every file made from it is
+# removed however this ends.
+set -eu
+cd "$(dirname "$0")/.."
+tool/require-env.sh NUMBER GARAM_UPLOAD_KEYSTORE_BASE64 \
+	GARAM_UPLOAD_KEYSTORE_PASSWORD GARAM_UPLOAD_KEY_ALIAS \
+	GARAM_UPLOAD_KEY_PASSWORD GARAM_FIREBASE_CONFIG_JSON
+version=$(tool/version.sh)
+
+umask 077
+work=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/signing.XXXXXX")
+trap 'rm -rf "$work" build/app .dart_tool/flutter_build' EXIT
+trap 'exit 1' INT TERM
+printf '%s' "$GARAM_UPLOAD_KEYSTORE_BASE64" | base64 --decode >"$work/upload.keystore"
+printf '%s' "$GARAM_FIREBASE_CONFIG_JSON" >"$work/google-services.json"
+
+rm -rf .dart_tool/flutter_build
+env -u GARAM_UPLOAD_KEYSTORE_BASE64 -u GARAM_FIREBASE_CONFIG_JSON \
+	GARAM_UPLOAD_KEYSTORE="$work/upload.keystore" \
+	GARAM_FIREBASE_CONFIG="$work/google-services.json" \
+	flutter build appbundle --release --dart-define=GARAM_REMOTE=true \
+	--build-name="$version" --build-number="$NUMBER"
+
+aab=build/app/outputs/bundle/release/app-release.aab
+unzip -p "$aab" 'base/lib/*/libapp.so' >"$work/libapp.so"
+grep -aqF sh.garam.mobile/device-keys "$work/libapp.so" \
+	|| { echo 'testing-android: the bundle holds no remote use' >&2; exit 1; }
+! grep -aqF garam-demo-data "$work/libapp.so" \
+	|| { echo 'testing-android: the bundle holds the demo data' >&2; exit 1; }
+echo "testing-android: signed $version ($NUMBER)"

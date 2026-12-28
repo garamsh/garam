@@ -20,6 +20,8 @@ var (
 func TestAsks_ATaskIsAnothersByWhoAskedAndWhoHandedItOn(t *testing.T) {
 	assign := func(by tasktool.Person) tasktool.Move { return tasktool.Move{Move: tasktool.MoveAssign, By: by} }
 	note := tasktool.Move{Move: tasktool.MoveProgress, By: mira}
+	// A change of values hands the task on where it names an assignee.
+	reassign := func(by tasktool.Person) tasktool.Move { return tasktool.Move{Move: "change", By: by, To: &noor} }
 	for name, one := range map[string]struct {
 		page  tasktool.Page
 		given bool
@@ -29,6 +31,9 @@ func TestAsks_ATaskIsAnothersByWhoAskedAndWhoHandedItOn(t *testing.T) {
 		"given in the owner's name": {tasktool.Page{Moves: []tasktool.Move{assign(mira)}}, false},
 		"the owner handed it on":    {tasktool.Page{Moves: []tasktool.Move{assign(mira), assign(owners)}}, true},
 		"never handed on":           {tasktool.Page{}, true},
+		"the owner reassigned it":   {tasktool.Page{Moves: []tasktool.Move{assign(mira), reassign(owners)}}, true},
+		"a bot reassigned it":       {tasktool.Page{Moves: []tasktool.Move{assign(owners), reassign(mira)}}, false},
+		"a bot changed its values":  {tasktool.Page{Moves: []tasktool.Move{assign(owners), {Move: "change", By: mira}}}, true},
 		"the hand-over is unread":   {tasktool.Page{More: true, Moves: []tasktool.Move{note}}, false},
 	} {
 		one.page.Task.RequestedBy = owners

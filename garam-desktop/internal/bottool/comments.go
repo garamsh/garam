@@ -128,6 +128,9 @@ func (a commentsAs) comment(c document.Comment, unshared bool) hubtool.Comment {
 
 // List implements hubtool.Comments.
 func (a commentsAs) List(ctx context.Context, on hubtool.CommentedPage, q hubtool.CommentQuery) (hubtool.CommentList, error) {
+	if err := a.mayRead(ctx, on.Page); err != nil {
+		return hubtool.CommentList{}, err
+	}
 	l, err := a.comments.List(ctx, a.call.Bot, a.on(on), document.CommentQuery(q))
 	if err != nil {
 		return hubtool.CommentList{}, err
@@ -158,6 +161,15 @@ func (a commentsAs) List(ctx context.Context, on hubtool.CommentedPage, q hubtoo
 		shared = shared || !t.Unshared
 	}
 	return out, a.service.took(ctx, a.call, a.limited || shared)
+}
+
+// mayRead is errWaiting where page is a task that the bot is not given:
+// what is said on it quotes its title and its lines.
+func (a commentsAs) mayRead(ctx context.Context, page string) error {
+	if a.limited {
+		return nil
+	}
+	return a.service.notAnothers(ctx, a.call, page)
 }
 
 // Blocks implements hubtool.Comments.

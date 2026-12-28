@@ -51,25 +51,35 @@ var errNotWoken = errorx.New(errorx.KindPermissionDenied,
 	"a turn that garam started does not have this tool. Ask your owner about it.")
 
 // wokenMay is why a call of a woken turn is refused before it is made,
-// nil for one that is not.
+// nil for one that is not. A bot with no sandbox has its targets judged
+// so in every turn, as the answer to a write carries what they say
+// (ADR-0451 decision 12).
 func (s *service) wokenMay(ctx context.Context, c Call) error {
 	woken, err := s.messages.Woken(ctx, c.Bot, c.Task)
-	if err != nil || !woken {
+	if err != nil {
 		return err
 	}
 	if _, _, ok := connectorTool(c.Name); ok {
 		return nil
 	}
 	keys, known := wokenTargets[c.Name]
-	if !known {
+	if woken && !known {
 		return errNotWoken
 	}
 	if len(keys) == 0 {
 		return nil
 	}
+	if !woken {
+		if open, err := s.open(ctx, c); err != nil || !open {
+			return err
+		}
+	}
 	named, err := targetsOf(c.Arguments, keys)
 	if err != nil {
-		return err
+		if woken {
+			return err
+		}
+		return errArguments
 	}
 	var targets []string
 	for _, key := range keys {
@@ -83,11 +93,23 @@ func (s *service) wokenMay(ctx context.Context, c Call) error {
 		}
 		targets = append(append(targets, id), of...)
 	}
-	// A call that names no target it must is one this could not judge.
+	// A call that names no target it must is one this could not judge. A
+	// turn that no wake started leaves it to the tool to answer.
 	if len(targets) == 0 {
-		return errNotWoken
+		if woken {
+			return errNotWoken
+		}
+		return nil
 	}
-	return s.took(ctx, c, false, targets...)
+	if err := s.took(ctx, c, false, targets...); err != nil {
+		return err
+	}
+	for _, id := range targets {
+		if err := s.notAnothers(ctx, c, id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // targetsOf is what arguments name under keys, read as the tools read

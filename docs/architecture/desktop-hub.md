@@ -1147,8 +1147,9 @@ shows the bot to another device, runs an errand by it or lets a letter go
 to it with no allow, and a seat's bot, which asks of the whole PC, runs
 on no PC with one such bot. The bot's Inbox, task and search tools say
 that something waits for its owner in place of another bot's mail and
-task, and of what bears the outside mark among them; no bot is chosen for
-it yet and no request is started. They do not reach what the bot itself
+task, and of what bears the outside mark among them; a write to such a
+task and what is said on it are refused. No bot is chosen for it yet and
+no request is started. They do not reach what the bot itself
 once answered, which a new conversation of its engine is given again.
 The switch and its screens are not built.
 The daemon says neither when a bot's isolation last changed nor, for the

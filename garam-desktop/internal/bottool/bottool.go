@@ -42,6 +42,8 @@ type Call struct {
 	Task      string
 	Name      string
 	Arguments json.RawMessage
+	// seen keeps what one call has already asked of a bot with no sandbox.
+	seen *seen
 }
 
 // Answer is what a call is answered. A failed one tells the bot why,

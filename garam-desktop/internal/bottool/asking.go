@@ -24,12 +24,27 @@ const waiting = "[Something waits for your owner. You are not given it.]"
 var errWaiting = errorx.New(errorx.KindPermissionDenied,
 	"something waits for your owner, and you are not given it")
 
+// seen is what one call has asked, so that a list asks each but once.
+type seen struct {
+	// open is whether the bot runs with no sandbox, nil until asked.
+	open *bool
+	// anothers says of each item asked about whether it is another's task.
+	anothers map[string]bool
+}
+
 // open says whether c's bot runs with no sandbox.
 func (s *service) open(ctx context.Context, c Call) (bool, error) {
 	if s.unisolated == nil {
 		return false, nil
 	}
-	return s.unisolated(ctx, c.Bot)
+	if c.seen != nil && c.seen.open != nil {
+		return *c.seen.open, nil
+	}
+	open, err := s.unisolated(ctx, c.Bot)
+	if err == nil && c.seen != nil {
+		c.seen.open = &open
+	}
+	return open, err
 }
 
 // mayAsk says whether words of who reach a bot with no sandbox: its
@@ -39,26 +54,29 @@ func mayAsk(c Call, who string) bool { return who == participant.OwnerID || who 
 // asks says whether p is a task that c's bot, which runs with no sandbox,
 // may be given: one asked for, and last handed on, by who may ask it. A
 // bot that gives one in the owner's chat gives it in the owner's name, so
-// the name it was asked in does not do alone. Where the moves read hold no
-// hand-over and there were earlier ones, it cannot be told.
+// the name it was asked in does not do alone. A task is handed on by an
+// assign, and by a change of its values that names a new assignee. Where
+// the moves read hold no hand-over and there were earlier ones, it cannot
+// be told.
 func asks(c Call, p tasktool.Page) bool {
 	if !mayAsk(c, p.Task.RequestedBy.ID) {
 		return false
 	}
 	for _, m := range slices.Backward(p.Moves) {
-		if m.Move == tasktool.MoveAssign {
+		if m.Move == tasktool.MoveAssign || m.Move == moveChange && m.To != nil {
 			return mayAsk(c, m.By.ID)
 		}
 	}
 	return !p.More
 }
 
+// moveChange is the record of a task's values written by something that is
+// no move, which no tool of a task makes.
+const moveChange = "change"
+
 // personalTask is the task of this PC that id names, and false where it
 // names none.
 func (s *service) personalTask(ctx context.Context, c Call, id string) (tasktool.Page, bool, error) {
-	if s.coworks.PersonalTasks == nil {
-		return tasktool.Page{}, false, nil
-	}
 	page, err := s.coworks.PersonalTasks.As(c.Bot, "").Read(ctx, id)
 	if errors.Is(err, cowork.ErrTask) || errorx.IsKind(err, errorx.KindNotFound) {
 		return tasktool.Page{}, false, nil
@@ -67,14 +85,55 @@ func (s *service) personalTask(ctx context.Context, c Call, id string) (tasktool
 }
 
 // anothersTask says whether id is a task of this PC that c's bot, which
-// runs with no sandbox, is not given.
+// runs with no sandbox, is not given. Of an isolated bot nothing is read.
 func (s *service) anothersTask(ctx context.Context, c Call, id string) (bool, error) {
-	page, is, err := s.personalTask(ctx, c, id)
-	if err != nil || !is || asks(c, page) {
+	if s.coworks.PersonalTasks == nil {
+		return false, nil
+	}
+	if open, err := s.open(ctx, c); err != nil || !open {
 		return false, err
 	}
-	// The daemon is asked only of a task that it would hide.
-	return s.open(ctx, c)
+	if c.seen != nil {
+		if anothers, ok := c.seen.anothers[id]; ok {
+			return anothers, nil
+		}
+	}
+	page, is, err := s.personalTask(ctx, c, id)
+	if err != nil {
+		return false, err
+	}
+	anothers := is && !asks(c, page)
+	if c.seen != nil {
+		c.seen.anothers[id] = anothers
+	}
+	return anothers, nil
+}
+
+// notAnothers is errWaiting where id is a task that c's bot is not given.
+func (s *service) notAnothers(ctx context.Context, c Call, id string) error {
+	if anothers, err := s.anothersTask(ctx, c, id); err != nil {
+		return err
+	} else if anothers {
+		return errWaiting
+	}
+	return nil
+}
+
+// shownTask is t, a task of this PC that a call of c's is answered with
+// outside a read of it, as c's bot is given it.
+func (s *service) shownTask(ctx context.Context, c Call, t tasktool.Task) (tasktool.Task, error) {
+	if open, err := s.open(ctx, c); err != nil || !open {
+		return t, err
+	}
+	instead, err := s.withheld(ctx, c, t.ID)
+	if err != nil {
+		return tasktool.Task{}, err
+	}
+	if instead != "" {
+		t.Title, t.Last.Note = instead, ""
+		return t, nil
+	}
+	return askedLast(c, t), nil
 }
 
 // askedLast is t without a note another wrote with its last move.
@@ -107,16 +166,17 @@ func askedPage(c Call, p tasktool.Page) tasktool.Page {
 	return p
 }
 
+// askedQuestions is questions of a page as c's bot, which runs with no
+// sandbox, is given them.
+func askedQuestions(c Call, questions []tasktool.Question) []tasktool.Question {
+	return askedPage(c, tasktool.Page{Questions: questions}).Questions
+}
+
 // mayWrite is errWaiting where c's bot is not given the task of id, which
 // it is about to write.
 func (t markedTasks) mayWrite(ctx context.Context, id string) error {
 	if t.limited {
 		return nil
 	}
-	if anothers, err := t.service.anothersTask(ctx, t.call, id); err != nil {
-		return err
-	} else if anothers {
-		return errWaiting
-	}
-	return nil
+	return t.service.notAnothers(ctx, t.call, id)
 }

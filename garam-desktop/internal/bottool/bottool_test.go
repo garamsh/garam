@@ -37,6 +37,8 @@ type messages struct {
 	markFails error
 	exchanged []message.Mail
 	inbox     []message.Mail
+	// read holds what was marked read.
+	read []string
 	// kept guards what calls at once record.
 	kept   sync.Mutex
 	drafts []message.Draft
@@ -189,7 +191,10 @@ func (m *messages) Exchanged(context.Context, string) ([]message.Mail, error) {
 	return m.exchanged, nil
 }
 
-func (m *messages) MarkRead(context.Context, string, string) error { return nil }
+func (m *messages) MarkRead(_ context.Context, _, id string) error {
+	m.read = append(m.read, id)
+	return nil
+}
 
 type participants struct{}
 

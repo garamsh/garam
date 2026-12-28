@@ -222,7 +222,7 @@ func (m messagesAs) Inbox(ctx context.Context) ([]hubtool.Mail, error) {
 	out := make([]hubtool.Mail, 0, len(all))
 	given, marks := m.gives(), message.Marks(0)
 	open := false
-	if !m.limited && slices.ContainsFunc(all, func(one message.Mail) bool { return !mayAsk(m.call, one.Sender) || one.Marks.Outside() }) {
+	if !m.limited && slices.ContainsFunc(all, func(one message.Mail) bool { return notAsked(m.call, one) }) {
 		if open, err = m.service.open(ctx, m.call); err != nil {
 			return nil, err
 		}
@@ -235,7 +235,7 @@ func (m messagesAs) Inbox(ctx context.Context) ([]hubtool.Mail, error) {
 		case !given(one):
 			// The answer leaves it out.
 			body = ""
-		case open && !one.Marks.Away() && (!mayAsk(m.call, one.Sender) || one.Marks.Outside()):
+		case open && notAsked(m.call, one):
 			body = waiting
 		case m.limited:
 			marks |= one.Marks | message.MarkOutside
@@ -260,6 +260,26 @@ func (m messagesAs) Inbox(ctx context.Context) ([]hubtool.Mail, error) {
 		return out, err
 	}
 	return out, m.service.tookMarked(ctx, m.call, marks)
+}
+
+// notAsked says whether one is mail that a bot with no sandbox is not
+// given. What began away is held by its own rule.
+func notAsked(c Call, one message.Mail) bool {
+	return !one.Marks.Away() && (!mayAsk(c, one.Sender) || one.Marks.Outside())
+}
+
+// withheldMail says whether id is mail that c's bot, which runs with no
+// sandbox, is not given.
+func (m messagesAs) withheldMail(ctx context.Context, id string) (bool, error) {
+	all, err := m.service.messages.Inbox(ctx, m.call.Bot)
+	if err != nil {
+		return false, err
+	}
+	i := slices.IndexFunc(all, func(one message.Mail) bool { return one.ID == id })
+	if i < 0 || !notAsked(m.call, all[i]) {
+		return false, nil
+	}
+	return m.service.open(ctx, m.call)
 }
 
 // gives says of each mail of the inbox whether the call answers with
@@ -296,8 +316,15 @@ func (m messagesAs) teamOf(one message.Mail) *hubtool.MailTeam {
 	return &hubtool.MailTeam{ID: team, State: hubtool.TeamMailAnswer}
 }
 
-// MarkRead implements hubtool.Messages.
+// MarkRead implements hubtool.Messages. Mail that a bot with no sandbox is
+// not given stays unread.
 func (m messagesAs) MarkRead(ctx context.Context, id string) error {
+	if !m.limited {
+		withheld, err := m.withheldMail(ctx, id)
+		if err != nil || withheld {
+			return err
+		}
+	}
 	return m.service.messages.MarkRead(ctx, m.call.Bot, id)
 }
 
@@ -397,10 +424,8 @@ func (a coworkAs) gaveNode(ctx context.Context, outside bool, n document.Node, e
 	if err != nil {
 		return hubNode(n), err
 	}
-	if anothers, err := a.service.anothersTask(ctx, a.call, n.ID); err != nil {
+	if err := a.service.notAnothers(ctx, a.call, n.ID); err != nil {
 		return hubtool.Node{}, err
-	} else if anothers {
-		return hubtool.Node{}, errWaiting
 	}
 	if err := a.service.took(ctx, a.call, outside, n.ID); err != nil || outside {
 		return hubNode(n), err
@@ -502,6 +527,15 @@ func (a coworkAs) Questions(ctx context.Context, id string) ([]tasktool.Question
 	if err != nil {
 		slog.WarnContext(ctx, "the questions of a page were not read", "bot", a.call.Bot, "error", err)
 		return nil, fmt.Errorf("read the page's questions: %w", err)
+	}
+	if !a.limited {
+		open, err := a.service.open(ctx, a.call)
+		if err != nil {
+			return nil, err
+		}
+		if open {
+			questions = askedQuestions(a.call, questions)
+		}
 	}
 	return questions, nil
 }

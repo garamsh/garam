@@ -13,6 +13,7 @@ import 'auth/token_vault.dart';
 import 'devices/phone_link.dart';
 import 'devices/remote_build.dart';
 import 'host/unlinked_host.dart';
+import 'settings/licences.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,6 +27,7 @@ void main() {
     sessionChanged: remoteBuilt ? forgetConfirmed : null,
   );
   unawaited(_open(account));
+  registerLicences();
   if (remoteBuilt) registerRemoteLicences();
   final push = remoteBuilt ? phonePush(account) : null;
   final pcs = remoteBuilt ? phoneHost(account, push: push) : null;

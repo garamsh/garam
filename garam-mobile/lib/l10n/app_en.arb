@@ -392,5 +392,8 @@
   "notifyAsk": "Get notifications?",
   "notifyAskSays": "We'll tell you when a new message arrives.\nNotifications never show what was said.",
   "notifyDecline": "Don't allow",
-  "notifyAccept": "Allow"
+  "notifyAccept": "Allow",
+  "about": "About",
+  "licences": "Open source licenses",
+  "version": "Version"
 }

@@ -331,6 +331,21 @@ abstract final class SettingsMeasures {
   static const section = TextSpec(size: 14);
   static const name = TextSpec(size: 16.5, weight: 600);
   static const note = TextSpec(size: 14.5);
+  static const version = TextSpec(size: 16);
+  static const double chevron = 24;
+}
+
+/// The licences of what the app holds, by name and then in words.
+abstract final class LicenceMeasures {
+  static const double listTop = 4;
+  static const double side = 16;
+  static const double top = 8;
+  static const double bottom = 24;
+  static const double paragraph = 14;
+
+  /// What one step of a paragraph's indent takes.
+  static const double indent = 16;
+  static const text = TextSpec(size: 15, height: 23 / 15);
 }
 
 /// Deleting the account, and an account being deleted.

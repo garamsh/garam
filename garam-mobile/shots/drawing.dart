@@ -1248,3 +1248,42 @@ final addWebStopTexts = <(String, double, int, int)>[
   ('then', 15.5, 400, _muted),
   ('close', 16, 600, _foreground),
 ];
+
+// Asking about notifications (b-notify-ask-android) and their row in the
+// settings (b-settings-android, b-settings-notify-blocked-android).
+const notifyAskAndroid = <Drawn>[
+  ('tile', 206, 310.2, 88, 88),
+  ('icon', 229, 333.2, 42, 42),
+  ('title', null, 424.2, null, 31.1),
+  ('line', null, 461.3, null, 46.5),
+  ('decline', 24, 808, 220, 54),
+  ('accept', 256, 808, 220, 54),
+];
+
+final notifyAskTexts = <(String, double, int, int)>[
+  ('title', 23, 650, _foreground),
+  ('line', 15.5, 400, _muted),
+  ('decline', 16, 600, _foreground),
+  ('accept', 16, 600, _primaryInk),
+];
+
+const noticeRowAndroid = <Drawn>[
+  ('section', 0, 405, 500, 41),
+  ('row', 0, 446, 500, 68),
+  ('name', 16, 456.8, null, 24.8),
+  ('note', 16, 481.5, null, 21.8),
+  ('switch', 434, 465, 50, 30),
+  ('lock row', 0, 514, 500, 68),
+];
+
+const noticeBlockedAndroid = <Drawn>[
+  ('row', 0, 446, 500, 68),
+  ('name', 16, 456.8, null, 24.8),
+  ('note', 16, 481.5, null, 21.8),
+  ('open', 396.6, 458, 87.4, 44),
+];
+
+final noticeRowTexts = <(String, double, int, int)>[
+  ('name', 16.5, 600, _foreground),
+  ('note', 14.5, 400, _muted),
+];

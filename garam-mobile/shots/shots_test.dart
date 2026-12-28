@@ -9,6 +9,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:garam_mobile/devices/page_tile.dart';
+import 'package:garam_mobile/notices/notices_port.dart';
+import 'package:garam_mobile/notices/notify_ask_screen.dart';
 import 'package:garam_mobile/app/garam_app.dart';
 import 'package:garam_mobile/app/tab_shell.dart';
 import 'package:garam_mobile/auth/lock_port.dart';
@@ -60,6 +63,7 @@ import '../demo/fake_host.dart';
 import '../demo/fake_devices.dart';
 import '../demo/fake_link.dart';
 import '../demo/fake_lock.dart';
+import '../demo/fake_notices.dart';
 import '../demo/fake_session.dart';
 import 'drawing.dart' as drawing;
 
@@ -105,6 +109,7 @@ Future<void> _show(
   DeletionPort? session,
   LinkPort? link,
   DevicesPort? devices,
+  NoticesPort? notices,
 }) async {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = (size ?? phone.size) * 2;
@@ -122,6 +127,7 @@ Future<void> _show(
         session: session ?? FakeSession(),
         link: link,
         devices: devices,
+        notices: notices,
         startTab: tab,
         themeMode: theme,
         locale: const Locale('ko'),
@@ -1163,6 +1169,7 @@ Future<void> _showDevices(
   Size? size,
   ThemeMode theme = ThemeMode.light,
   double textScale = 1,
+  NoticesPort? notices,
 }) async {
   final devices = FakeDevices(now: demoNow);
   await _show(
@@ -1174,6 +1181,7 @@ Future<void> _showDevices(
     tab: AppTab.home,
     lock: FakeLock(),
     devices: devices,
+    notices: notices,
   );
   await tester.tap(find.byTooltip('설정'));
   await tester.pumpAndSettle();
@@ -1225,6 +1233,72 @@ Future<void> _showDevices(
     }
     if (state.endsWith('done')) await _press(tester, find.text('허용'));
   }
+}
+
+/// Asking whether to be told of new messages, as Android 11 and 12 do.
+Future<void> _showNotifyAsk(
+  WidgetTester tester,
+  Phone phone, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  await _show(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    tab: AppTab.home,
+    notices: FakeNotices(due: true),
+  );
+  await tester.pump(const Duration(seconds: 1));
+}
+
+Map<String, Finder> _notifyAskParts() {
+  final screen = find.byType(NotifyAskScreen);
+  Finder button(String label) => find
+      .ancestor(of: find.text(label), matching: find.byType(ConstrainedBox))
+      .first;
+  return {
+    'tile': _within(find.byType(PageTile), find.byType(DecoratedBox)),
+    'icon': _within(screen, find.byType(Line)),
+    'title': find.text('알림을 받을까요?'),
+    'line': find.textContaining('새 메시지가 오면'),
+    'decline': button('받지 않기'),
+    'accept': button('받기'),
+  };
+}
+
+Map<String, Finder> _noticeRowParts() {
+  Finder row(String said) => find
+      .ancestor(of: find.text(said), matching: find.byType(Container))
+      .first;
+  return {
+    'section': find
+        .ancestor(of: find.text('알림과 보안'), matching: find.byType(Padding))
+        .first,
+    'row': row('알림'),
+    'name': find.text('알림'),
+    'note': find.text('새 메시지가 오면 알려 줍니다'),
+    'switch': _within(row('알림'), find.byType(AnimatedContainer)),
+    'lock row': row('앱 잠금'),
+  };
+}
+
+Map<String, Finder> _noticeBlockedParts() {
+  final row = find
+      .ancestor(
+        of: find.text('휴대폰 설정에서 꺼져 있습니다'),
+        matching: find.byType(Container),
+      )
+      .first;
+  return {
+    'row': row,
+    'name': find.text('알림'),
+    'note': find.text('휴대폰 설정에서 꺼져 있습니다'),
+    'open': _within(row, find.byType(InkWell)),
+  };
 }
 
 Map<String, Finder> _devicesParts() {
@@ -1372,6 +1446,33 @@ void main() {
     await (FontLoader(
       fontFamily,
     )..addFont(rootBundle.load('assets/fonts/PretendardVariable.ttf'))).load();
+  });
+
+  testWidgets('notification screens', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    for (final theme in [ThemeMode.light, ThemeMode.dark]) {
+      for (final (size, scale) in [('', 1.0), ('-largest', _android.largest)]) {
+        await _showNotifyAsk(tester, _android, theme: theme, textScale: scale);
+        expect(tester.takeException(), isNull);
+        await _save(tester, 'android-notify-ask-${theme.name}$size');
+        for (final state in Notices.values) {
+          await _showDevices(
+            tester,
+            _android,
+            'settings',
+            theme: theme,
+            textScale: scale,
+            notices: FakeNotices(state: state),
+          );
+          expect(tester.takeException(), isNull);
+          await _save(
+            tester,
+            'android-settings-notify-${state.name}-${theme.name}$size',
+          );
+        }
+      }
+    }
+    debugDefaultTargetPlatformOverride = null;
   });
 
   for (final phone in [_iphone, _android]) {
@@ -1996,6 +2097,43 @@ void main() {
       (phone) => _showSettings(tester, phone, size: framed),
       _settingsParts,
     );
+    await measure(
+      'notify ask',
+      [(_android, drawing.notifyAskAndroid)],
+      drawing.notifyAskTexts,
+      (phone) => _showNotifyAsk(tester, phone, size: framed),
+      _notifyAskParts,
+    );
+    for (final (screen, state, drawn, texts, parts) in [
+      (
+        'notification row',
+        Notices.on,
+        drawing.noticeRowAndroid,
+        drawing.noticeRowTexts,
+        _noticeRowParts,
+      ),
+      (
+        'notification blocked',
+        Notices.blocked,
+        drawing.noticeBlockedAndroid,
+        drawing.noticeRowTexts,
+        _noticeBlockedParts,
+      ),
+    ]) {
+      await measure(
+        screen,
+        [(_android, drawn)],
+        texts,
+        (phone) => _showDevices(
+          tester,
+          phone,
+          'settings',
+          size: framed,
+          notices: FakeNotices(state: state),
+        ),
+        parts,
+      );
+    }
     await measure(
       'link start',
       [(_iphone, drawing.linkStartIos), (_android, drawing.linkStartAndroid)],

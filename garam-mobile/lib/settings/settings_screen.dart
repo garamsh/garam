@@ -7,10 +7,12 @@ import '../deletion/delete_login_screen.dart';
 import '../deletion/deletion_port.dart';
 import '../design/back_arrow.dart';
 import '../design/measures.dart';
+import '../design/small_button.dart';
 import '../design/theme.dart';
 import '../devices/device_list.dart';
 import '../devices/devices_port.dart';
 import '../l10n/app_localizations.dart';
+import '../notices/notices_port.dart';
 
 /// What the person sets on this phone.
 class SettingsScreen extends StatefulWidget {
@@ -20,12 +22,16 @@ class SettingsScreen extends StatefulWidget {
     required this.session,
     required this.now,
     this.devices,
+    this.notices,
   });
 
   final LockPort lock;
 
   /// Null where this build cannot link devices.
   final DevicesPort? devices;
+
+  /// Null where this build sends no notifications.
+  final NoticesPort? notices;
   final DateTime Function() now;
   final DeletionPort session;
 
@@ -79,7 +85,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final words = Words.of(context);
     final palette = paletteOf(context);
-    final muted = palette.mutedForeground;
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -110,80 +115,48 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 children: [
                   if (widget.devices case final devices?)
                     DeviceList(port: devices, now: widget.now),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      SettingsMeasures.side,
-                      SettingsMeasures.sectionTop,
-                      SettingsMeasures.side,
-                      SettingsMeasures.sectionBottom,
-                    ),
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        words.security,
-                        style: SettingsMeasures.section.style(muted),
-                      ),
-                    ),
-                  ),
-                  if (_on case final on?)
-                    MergeSemantics(
-                      child: Semantics(
-                        toggled: on,
-                        child: InkWell(
-                          onTap: () => _toggle(!on),
-                          child: Container(
-                            constraints: const BoxConstraints(
-                              minHeight: SettingsMeasures.rowMin,
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: SettingsMeasures.side,
-                              vertical: SettingsMeasures.rowPad,
-                            ),
-                            child: Row(
-                              spacing: SettingsMeasures.gap,
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        words.appLock,
-                                        style: SettingsMeasures.name.style(
-                                          palette.foreground,
-                                        ),
-                                      ),
-                                      Text(
-                                        words.appLockSays,
-                                        style: SettingsMeasures.note.style(
-                                          muted,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                _Switch(on: on),
-                              ],
-                            ),
+                  ListenableBuilder(
+                    listenable: widget.notices ?? const _Still(),
+                    builder: (context, _) {
+                      final state = widget.notices?.state;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _Section(
+                            state == null
+                                ? words.security
+                                : words.notificationsAndSecurity,
                           ),
-                        ),
-                      ),
-                    ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      SettingsMeasures.side,
-                      SettingsMeasures.sectionTop,
-                      SettingsMeasures.side,
-                      SettingsMeasures.sectionBottom,
-                    ),
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        words.account,
-                        style: SettingsMeasures.section.style(muted),
-                      ),
-                    ),
+                          if (widget.notices case final notices?
+                              when state == Notices.blocked)
+                            _Row(
+                              name: words.notifications,
+                              note: words.notificationsBlocked,
+                              end: SmallButton(
+                                label: words.openSettings,
+                                onPressed: notices.openSettings,
+                              ),
+                            )
+                          else if (widget.notices case final notices?
+                              when state != null)
+                            _SwitchRow(
+                              name: words.notifications,
+                              note: words.notificationsSays,
+                              on: state == Notices.on,
+                              onTap: () => notices.turn(state != Notices.on),
+                            ),
+                          if (_on case final on?)
+                            _SwitchRow(
+                              name: words.appLock,
+                              note: words.appLockSays,
+                              on: on,
+                              onTap: () => _toggle(!on),
+                            ),
+                        ],
+                      );
+                    },
                   ),
+                  _Section(words.account),
                   _ActionRow(
                     words.signOut,
                     color: palette.foreground,
@@ -208,6 +181,114 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
   }
+}
+
+/// Where no notifications are sent there is nothing to listen to.
+class _Still implements Listenable {
+  const _Still();
+
+  @override
+  void addListener(VoidCallback listener) {}
+
+  @override
+  void removeListener(VoidCallback listener) {}
+}
+
+class _Section extends StatelessWidget {
+  const _Section(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      SettingsMeasures.side,
+      SettingsMeasures.sectionTop,
+      SettingsMeasures.side,
+      SettingsMeasures.sectionBottom,
+    ),
+    child: Semantics(
+      header: true,
+      child: Text(
+        label,
+        style: SettingsMeasures.section.style(
+          paletteOf(context).mutedForeground,
+        ),
+      ),
+    ),
+  );
+}
+
+/// A setting's name and what it does, with what changes it at the end.
+class _Row extends StatelessWidget {
+  const _Row({required this.name, required this.note, required this.end});
+
+  final String name;
+  final String note;
+  final Widget end;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = paletteOf(context);
+    return Container(
+      constraints: const BoxConstraints(minHeight: SettingsMeasures.rowMin),
+      padding: const EdgeInsets.symmetric(
+        horizontal: SettingsMeasures.side,
+        vertical: SettingsMeasures.rowPad,
+      ),
+      child: Row(
+        spacing: SettingsMeasures.gap,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  style: SettingsMeasures.name.style(palette.foreground),
+                ),
+                Text(
+                  note,
+                  style: SettingsMeasures.note.style(palette.mutedForeground),
+                ),
+              ],
+            ),
+          ),
+          end,
+        ],
+      ),
+    );
+  }
+}
+
+/// A setting that the whole row turns.
+class _SwitchRow extends StatelessWidget {
+  const _SwitchRow({
+    required this.name,
+    required this.note,
+    required this.on,
+    required this.onTap,
+  });
+
+  final String name;
+  final String note;
+  final bool on;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Semantics(
+      toggled: on,
+      child: InkWell(
+        onTap: onTap,
+        child: _Row(
+          name: name,
+          note: note,
+          end: _Switch(on: on),
+        ),
+      ),
+    ),
+  );
 }
 
 /// A row that is pressed for what it names.

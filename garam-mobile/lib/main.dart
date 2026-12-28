@@ -26,8 +26,9 @@ void main() {
     sessionChanged: remoteBuilt ? forgetConfirmed : null,
   );
   unawaited(_open(account));
-  if (remoteBuilt) registerScannerLicences();
-  final pcs = remoteBuilt ? phoneHost(account) : null;
+  if (remoteBuilt) registerRemoteLicences();
+  final push = remoteBuilt ? phonePush(account) : null;
+  final pcs = remoteBuilt ? phoneHost(account, push: push) : null;
   unawaited(pcs?.run());
   runApp(
     GaramApp(
@@ -44,6 +45,7 @@ void main() {
       devices: remoteBuilt ? phoneDevices(account.callApi) : null,
       // With a PC linked, Cowork has nothing to show until it is read.
       cowork: !remoteBuilt,
+      notices: push,
     ),
   );
 }

@@ -17,6 +17,7 @@ SCANNER_MARKER := com/google/zxing/
 # A manifest in an APK keeps its names as UTF-16 or UTF-8.
 MANIFEST := unzip -p $(APK) AndroidManifest.xml | tr -d '\000'
 CAMERA_MARKER := android.permission.CAMERA
+PUSH_MARKER := com/google/firebase/
 AAB := build/app/outputs/bundle/release/app-release.aab
 
 # Every build starts without what Flutter kept of the one before. A
@@ -110,11 +111,19 @@ check-android: install
 		|| { echo 'check-android: a build with the switch holds no $(SCANNER_MARKER), so this check proves nothing' >&2; exit 1; }
 	@$(MANIFEST) | grep -aqF $(CAMERA_MARKER) \
 		|| { echo 'check-android: a build with the switch asks no $(CAMERA_MARKER), so this check proves nothing' >&2; exit 1; }
+	@unzip -p $(APK) 'classes*.dex' | grep -aqF $(PUSH_MARKER) \
+		|| { echo 'check-android: a build with the switch holds no $(PUSH_MARKER), so this check proves nothing' >&2; exit 1; }
+	@$(MANIFEST) | grep -aqF sh.garam.mobile.PushStart \
+		|| { echo 'check-android: a build with the switch starts no push, so this check proves nothing' >&2; exit 1; }
+	@! $(MANIFEST) | grep -aqF FirebaseInitProvider \
+		|| { echo 'check-android: Firebase begins by itself' >&2; exit 1; }
 	$(FLUTTER_BUILD) apk --profile --target-platform android-arm64
 	@! unzip -p $(APK) 'classes*.dex' | grep -aqF $(SCANNER_MARKER) \
 		|| { echo 'check-android: the app holds the code reader without the switch' >&2; exit 1; }
 	@! $(MANIFEST) | grep -aqF $(CAMERA_MARKER) \
 		|| { echo 'check-android: the app asks for the camera without the switch' >&2; exit 1; }
+	@! unzip -p $(APK) 'classes*.dex' | grep -aqF $(PUSH_MARKER) \
+		|| { echo 'check-android: the app holds Firebase without the switch' >&2; exit 1; }
 	@echo 'check-android: no remote use without the switch'
 	@if $(NO_UPLOAD_KEY) sh -c '$(FLUTTER_BUILD) apk --release --target-platform android-arm64' >build/unsigned.log 2>&1; \
 		then echo 'check-android: a release was built without the upload key' >&2; exit 1; fi
@@ -146,7 +155,8 @@ build-ios-demo: install
 # on a computer reaches: on the emulator adb reaches, and on an iPhone
 # simulator.
 check-keys-android: install
-	$(FLUTTER_BUILD) apk --profile --target-platform android-x64 -t device/main.dart
+	GARAM_FIREBASE_CONFIG=$(CURDIR)/device/firebase.json \
+		$(FLUTTER_BUILD) apk --profile --target-platform android-x64 -t device/main.dart $(REMOTE)
 	device/android.sh $(APK)
 
 check-keys-ios: install

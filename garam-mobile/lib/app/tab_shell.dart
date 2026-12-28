@@ -17,6 +17,8 @@ import '../home/home_screen.dart';
 import '../home/send_screen.dart';
 import '../host/host_port.dart';
 import '../l10n/app_localizations.dart';
+import '../notices/notices_port.dart';
+import '../notices/notify_ask_screen.dart';
 import '../settings/settings_screen.dart';
 import 'bottom_menu.dart';
 
@@ -35,6 +37,7 @@ class TabShell extends StatefulWidget {
     this.cowork = true,
     this.link,
     this.devices,
+    this.notices,
   });
 
   final HostPort host;
@@ -42,6 +45,7 @@ class TabShell extends StatefulWidget {
   final DeletionPort session;
   final LinkPort? link;
   final DevicesPort? devices;
+  final NoticesPort? notices;
   final AppTab startTab;
   final DateTime Function() now;
 
@@ -62,6 +66,12 @@ class _TabShellState extends State<TabShell> {
   late final Stream<Home> _homes = widget.host.watchHome().asBroadcastStream();
   Home? _home;
   StreamSubscription<Home>? _unlinked;
+  AppLifecycleListener? _resumes;
+
+  /// Asked once in a run, so that a person who left it open is not asked
+  /// again until the next.
+  var _asked = false;
+  var _shown = false;
 
   /// A phone that no PC has approved is led to linking once, and the way
   /// back leads home. The first word of the PCs decides, which comes once
@@ -69,6 +79,11 @@ class _TabShellState extends State<TabShell> {
   @override
   void initState() {
     super.initState();
+    final notices = widget.notices;
+    if (notices != null) {
+      notices.addListener(_ask);
+      _resumes = AppLifecycleListener(onResume: notices.refresh);
+    }
     final link = widget.link;
     if (link == null) return;
     _unlinked = _homes.listen((home) {
@@ -78,8 +93,34 @@ class _TabShellState extends State<TabShell> {
     });
   }
 
+  /// Screens over this one, such as linking, are left first.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _shown = ModalRoute.of(context)?.isCurrent ?? true;
+    _ask();
+  }
+
+  void _ask() {
+    final notices = widget.notices;
+    if (notices == null || _asked || !_shown || !notices.due) return;
+    _asked = true;
+    // Not while the screen is being built.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (notices.prompts) {
+        unawaited(notices.turn(true));
+      } else {
+        _push(NotifyAskScreen(notices: notices));
+      }
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
   @override
   void dispose() {
+    widget.notices?.removeListener(_ask);
+    _resumes?.dispose();
     unawaited(_unlinked?.cancel());
     for (final scroll in _scrolls.values) {
       scroll.dispose();
@@ -115,6 +156,7 @@ class _TabShellState extends State<TabShell> {
       lock: widget.lock,
       session: widget.session,
       devices: widget.devices,
+      notices: widget.notices,
       now: widget.now,
     ),
   );

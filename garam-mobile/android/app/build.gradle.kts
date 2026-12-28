@@ -1,3 +1,4 @@
+import groovy.json.JsonSlurper
 import java.util.Base64
 
 plugins {
@@ -20,6 +21,33 @@ val remoteUse = (findProperty("dart-defines") as String?)
     ?.split(",")
     ?.any { String(Base64.getDecoder().decode(it)) == "GARAM_REMOTE=true" } == true
 
+// The Firebase project that wakes a phone, read from the
+// google-services.json that GARAM_FIREBASE_CONFIG names. The file is never
+// in the repository, and a build without it is woken by nothing.
+val firebase = providers.environmentVariable("GARAM_FIREBASE_CONFIG").orNull
+    ?.takeIf { remoteUse && it.isNotEmpty() }
+    ?.let { JsonSlurper().parse(file(it)) as Map<*, *> }
+
+fun firebaseFields(): Map<String, String> {
+    val project = firebase?.get("project_info") as Map<*, *>?
+    val client = (firebase?.get("client") as List<*>?)
+        ?.map { it as Map<*, *> }
+        ?.firstOrNull {
+            val info = (it["client_info"] as Map<*, *>)["android_client_info"] as Map<*, *>
+            info["package_name"] == "sh.garam.mobile"
+        }
+    if (firebase != null && client == null) {
+        throw GradleException("GARAM_FIREBASE_CONFIG has no client for sh.garam.mobile.")
+    }
+    val key = (client?.get("api_key") as List<*>?)?.first() as Map<*, *>?
+    return mapOf(
+        "FIREBASE_APP_ID" to (client?.get("client_info") as Map<*, *>?)?.get("mobilesdk_app_id"),
+        "FIREBASE_API_KEY" to key?.get("current_key"),
+        "FIREBASE_PROJECT_ID" to project?.get("project_id"),
+        "FIREBASE_SENDER_ID" to project?.get("project_number"),
+    ).mapValues { (it.value ?: "") as String }
+}
+
 android {
     namespace = "sh.garam.mobile"
     compileSdk = flutter.compileSdkVersion
@@ -37,11 +65,19 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        for ((name, value) in firebaseFields()) {
+            buildConfigField("String", name, "\"$value\"")
+        }
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     sourceSets.getByName("main").kotlin.directories.add(
         if (remoteUse) "src/remote/kotlin" else "src/noremote/kotlin",
     )
+    if (remoteUse) sourceSets.getByName("main").res.directories.add("src/remote/res")
 
     signingConfigs {
         if (uploadKey) {
@@ -90,6 +126,7 @@ dependencies {
         implementation("androidx.camera:camera-lifecycle:1.6.2")
         implementation("androidx.camera:camera-view:1.6.2")
         implementation("com.google.zxing:core:3.5.4")
+        implementation("com.google.firebase:firebase-messaging:26.0.3")
     }
 }
 

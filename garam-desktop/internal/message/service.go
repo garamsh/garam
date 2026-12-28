@@ -152,6 +152,12 @@ type Service interface {
 	AddWait(ctx context.Context, bot, task string, when When) (Wait, error)
 	Waits(ctx context.Context, bot, task string) ([]Wait, error)
 	CancelWait(ctx context.Context, bot, task, id string) error
+	// HeldWaits lists every bot's waits for the owner, who drops one with
+	// DropWait. No bot reaches either.
+	HeldWaits(ctx context.Context) ([]Wait, error)
+	DropWait(ctx context.Context, bot, id string) error
+	// CanWake says whether a message may wake bot on this PC at all.
+	CanWake(ctx context.Context, bot string) (bool, error)
 	// Watches lists the waits for something watched that have not ended,
 	// Watching keeps what reads one, and EndWatch ends one.
 	Watches(ctx context.Context) ([]Watch, error)
@@ -579,7 +585,11 @@ func (s *service) about(ctx context.Context, m Message) (permission.About, error
 }
 
 func (s *service) Conversation(ctx context.Context, a, b string) ([]Entry, error) {
-	return s.repository.Conversation(ctx, a, b)
+	entries, err := s.repository.Conversation(ctx, a, b)
+	for i := range entries {
+		entries[i] = entries[i].marked()
+	}
+	return entries, err
 }
 
 func (s *service) File(ctx context.Context, id string, index int) (Upload, error) {
@@ -601,7 +611,7 @@ func (s *service) Waiting(ctx context.Context, bot string) ([]Entry, error) {
 	}
 	all := make([]Entry, 0, len(tasks))
 	for _, t := range tasks {
-		all = append(all, Entry{Message: t.Message, Task: t.State})
+		all = append(all, Entry{Message: t.Message, Task: t.State}.marked())
 	}
 	return all, nil
 }

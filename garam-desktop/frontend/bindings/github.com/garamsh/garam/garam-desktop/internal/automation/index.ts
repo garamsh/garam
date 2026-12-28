@@ -9,6 +9,7 @@ export type {
     Allow,
     Condition,
     Draft,
+    GitHubEvent,
     Hooked,
     Resource,
     Schedule,

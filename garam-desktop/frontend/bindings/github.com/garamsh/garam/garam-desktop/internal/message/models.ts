@@ -241,6 +241,12 @@ export interface Entry {
      * are lost to it.
      */
     "forgot"?: boolean;
+
+    /**
+     * ByAutomation says that the words of the message are an automation's
+     * instruction, which the owner did not say in the chat.
+     */
+    "byAutomation"?: boolean;
 }
 
 /**
@@ -692,6 +698,31 @@ export interface Upload {
      * and not what crosses the page's IPC.
      */
     "data": string | null;
+}
+
+/**
+ * Wait is one wake a bot asked for at a time of its choosing.
+ */
+export interface Wait {
+    "id": string;
+    "at": string;
+
+    /**
+     * For names what is waited for, and At is then its deadline.
+     */
+    "for"?: string;
+
+    /**
+     * Note is the bot's own words, on one line. They are a bot's text and
+     * are shown as text.
+     */
+    "note"?: string;
+
+    /**
+     * Bot made it, at Made, which is zero for a wait of before.
+     */
+    "bot"?: string;
+    "made"?: string;
 }
 
 /**

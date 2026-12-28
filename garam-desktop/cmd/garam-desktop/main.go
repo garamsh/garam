@@ -324,6 +324,7 @@ func main() {
 				sweep: hub.SweepRequests}),
 			parts.of(&repair{participants: hub.Participants}),
 			app.Bound(app.NewAutomationService(hub.Automations, automations)),
+			app.Bound(app.NewAutomationListService(hub)),
 			app.Bound(app.NewDocumentService(hub.Documents)),
 			app.Bound(coworkNodes),
 			app.Bound(app.NewCoworkFileService(cowork,

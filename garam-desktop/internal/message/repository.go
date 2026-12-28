@@ -254,6 +254,8 @@ type Repository interface {
 	AddWait(ctx context.Context, e WakeEvent) error
 	Waits(ctx context.Context, bot string) ([]Wait, error)
 	CancelWait(ctx context.Context, bot, id string) (bool, error)
+	// HeldWaits lists those of every bot, the nearest first.
+	HeldWaits(ctx context.Context) ([]Wait, error)
 	// Watches lists the watched waits not ended by now, Watching keeps
 	// what reads one, and EndWatch ends one and makes it due.
 	Watches(ctx context.Context, now time.Time) ([]Watch, error)

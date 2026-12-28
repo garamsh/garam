@@ -61,6 +61,9 @@ type WakeEvent struct {
 	Watch, About, Ended string
 	// Seen is when what is watched was last read, zero where never.
 	Seen time.Time
+	// Note and Made are a wait's (Wait), kept with it and read by no wake.
+	Note string
+	Made time.Time
 }
 
 // LimitKind is what holds a bot's wakes back.
@@ -177,6 +180,14 @@ func (s *service) Seen(ctx context.Context, bot, page string, upTo int64) error 
 // ForgetWakes implements Service.
 func (s *service) ForgetWakes(ctx context.Context, bot string) error {
 	return s.repository.ForgetWakes(ctx, bot)
+}
+
+// CanWake implements Service.
+func (s *service) CanWake(ctx context.Context, bot string) (bool, error) {
+	if s.waking == nil {
+		return false, nil
+	}
+	return s.waking(ctx, bot)
 }
 
 // WakesFromBots implements Service.
@@ -478,13 +489,18 @@ func counted(n int, noun string) string {
 	return fmt.Sprintf("%d %s", n, noun)
 }
 
+// oneLine is text on one line, with no control or formatting character.
+func oneLine(text string) string {
+	return strings.Join(strings.FieldsFunc(text, func(r rune) bool {
+		return unicode.IsSpace(r) || unicode.In(r, unicode.Cc, unicode.Cf)
+	}), " ")
+}
+
 // OneLine is name as a wake's line gives it, a sender's or a meeting's:
 // it is another's text, so it is one line, of bounded length, with no
 // control character (decision 2).
 func OneLine(name string) string {
-	name = strings.Join(strings.FieldsFunc(name, func(r rune) bool {
-		return unicode.IsSpace(r) || unicode.In(r, unicode.Cc, unicode.Cf)
-	}), " ")
+	name = oneLine(name)
 	if runes := []rune(name); len(runes) > senderRunes {
 		return string(runes[:senderRunes]) + "…"
 	}

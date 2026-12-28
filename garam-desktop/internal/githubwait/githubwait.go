@@ -73,27 +73,33 @@ var (
 	errStopped = errorx.New(errorx.KindFailedPrecondition, "everything is stopped")
 )
 
-// Target is what a wait is for: the pull request PullRequest of
-// Repository, or the CI of its commit Ref.
+// Target is what is waited for: the pull request PullRequest of
+// Repository, or the CI of its commit Ref, or with Checks the CI of the
+// commit that pull request stands at when it is read.
 type Target struct {
 	Repository  string
 	PullRequest int
 	Ref         string
+	Checks      bool
 }
 
 func (t Target) about() string {
 	if t.Ref != "" {
 		return fmt.Sprintf("the CI run of %s at %s", t.Repository, t.Ref)
 	}
+	if t.Checks {
+		return fmt.Sprintf("the CI run of %s#%d", t.Repository, t.PullRequest)
+	}
 	return fmt.Sprintf("pull request %s#%d", t.Repository, t.PullRequest)
 }
 
-func (t Target) check() error {
+// Check says whether t names something of GitHub's.
+func (t Target) Check() error {
 	_, name, _ := strings.Cut(t.Repository, "/")
 	if !repositoryName.MatchString(t.Repository) || name == "." || name == ".." {
 		return errorx.New(errorx.KindInvalidArgument, "repository is owner/name")
 	}
-	if (t.PullRequest > 0) == (t.Ref != "") || t.PullRequest < 0 {
+	if (t.PullRequest > 0) == (t.Ref != "") || t.PullRequest < 0 || t.Checks && t.PullRequest == 0 {
 		return errorx.New(errorx.KindInvalidArgument, "give pull_request or checks_of, one of them")
 	}
 	if t.Ref != "" && (!refName.MatchString(t.Ref) ||
@@ -108,6 +114,7 @@ type watched struct {
 	Repository  string `json:"repository"`
 	PullRequest int    `json:"pullRequest,omitempty"`
 	Ref         string `json:"ref,omitempty"`
+	Checks      bool   `json:"checks,omitempty"`
 	// ETag makes the next request conditional, State is what the last
 	// answer held, and Read when GitHub was last asked, in milliseconds.
 	ETag  string `json:"etag,omitempty"`
@@ -192,7 +199,7 @@ func New(
 func (s *Service) Wait(
 	ctx context.Context, bot, task string, target Target, when message.When,
 ) (message.Wait, error) {
-	if err := target.check(); err != nil {
+	if err := target.Check(); err != nil {
 		return message.Wait{}, err
 	}
 	connector, err := s.given(ctx, bot)
@@ -336,7 +343,7 @@ func (s *Service) prune() {
 func (s *Service) ask(
 	ctx context.Context, connector string, w watched,
 ) (at time.Time, state, etag string, err error) {
-	key := fmt.Sprintf("%s %s %d %s", connector, w.Repository, w.PullRequest, w.Ref)
+	key := fmt.Sprintf("%s %s %d %s %t", connector, w.Repository, w.PullRequest, w.Ref, w.Checks)
 	s.guard.Lock()
 	r := s.readings[key]
 	if r == nil {
@@ -420,18 +427,62 @@ func (s *Service) given(ctx context.Context, bot string) (string, error) {
 }
 
 // read asks GitHub for the state of w, conditionally where w holds an
-// ETag: an unchanged answer is the state w holds.
+// ETag: an unchanged answer is the state w holds. The CI of a pull
+// request is read at the commit the pull request stands at now, which
+// is asked first.
 func (s *Service) read(ctx context.Context, connector string, w watched) (state, etag string, err error) {
+	if w.Checks {
+		var pull struct {
+			Head struct {
+				SHA string `json:"sha"`
+			} `json:"head"`
+		}
+		path := []string{"repos", w.Repository, "pulls", fmt.Sprint(w.PullRequest)}
+		if _, _, err := s.get(ctx, connector, path, "", "", decoded(&pull)); err != nil {
+			return "", "", err
+		}
+		if !refName.MatchString(pull.Head.SHA) {
+			return "", "", errLater
+		}
+		w.Ref = pull.Head.SHA
+	}
+	path, query := []string{"repos", w.Repository, "pulls", fmt.Sprint(w.PullRequest)}, ""
+	if w.Ref != "" {
+		path = []string{"repos", w.Repository, "commits", w.Ref, "check-suites"}
+		query = fmt.Sprintf("per_page=%d", suitesRead)
+	}
+	etag, unchanged, err := s.get(ctx, connector, path, query, w.ETag, func(body io.Reader) (err error) {
+		state, err = stateOf(w, body)
+		return err
+	})
+	if unchanged {
+		return w.State, w.ETag, nil
+	}
+	return state, etag, err
+}
+
+// decoded reads an answer into v.
+func decoded(v any) func(io.Reader) error {
+	return func(body io.Reader) error {
+		if err := json.NewDecoder(body).Decode(v); err != nil {
+			return errLater
+		}
+		return nil
+	}
+}
+
+// get asks GitHub for path with connector's sign-in and has take read
+// the answer. With etag the request is conditional, and unchanged says
+// that GitHub answered that nothing changed, which take does not see.
+func (s *Service) get(
+	ctx context.Context, connector string, path []string, query, etag string, take func(io.Reader) error,
+) (answered string, unchanged bool, err error) {
 	at, err := url.Parse(s.api)
 	if err != nil {
-		return "", "", errorx.Wrap(err, "read GitHub's address")
+		return "", false, errorx.Wrap(err, "read GitHub's address")
 	}
-	if w.Ref != "" {
-		at = at.JoinPath("repos", w.Repository, "commits", w.Ref, "check-suites")
-		at.RawQuery = fmt.Sprintf("per_page=%d", suitesRead)
-	} else {
-		at = at.JoinPath("repos", w.Repository, "pulls", fmt.Sprint(w.PullRequest))
-	}
+	at = at.JoinPath(path...)
+	at.RawQuery = query
 	err = s.connectors.WithToken(ctx, connector, func(token connectors.Token) error {
 		request, err := http.NewRequestWithContext(ctx, http.MethodGet, at.String(), nil)
 		if err != nil {
@@ -439,8 +490,8 @@ func (s *Service) read(ctx context.Context, connector string, w watched) (state,
 		}
 		request.Header.Set("Accept", "application/vnd.github+json")
 		request.Header.Set("Authorization", "Bearer "+string(token))
-		if w.ETag != "" {
-			request.Header.Set("If-None-Match", w.ETag)
+		if etag != "" {
+			request.Header.Set("If-None-Match", etag)
 		}
 		answer, err := s.client.Do(request)
 		if err != nil {
@@ -449,13 +500,12 @@ func (s *Service) read(ctx context.Context, connector string, w watched) (state,
 		defer func() { _ = answer.Body.Close() }()
 		s.block(connector, answer.Header)
 		switch {
-		case answer.StatusCode == http.StatusNotModified && w.ETag != "":
-			state, etag = w.State, w.ETag
+		case answer.StatusCode == http.StatusNotModified && etag != "":
+			unchanged = true
 			return nil
 		case answer.StatusCode == http.StatusOK:
-			etag = answer.Header.Get("ETag")
-			state, err = stateOf(w, io.LimitReader(answer.Body, answerLimit))
-			return err
+			answered = answer.Header.Get("ETag")
+			return take(io.LimitReader(answer.Body, answerLimit))
 		case answer.StatusCode == http.StatusUnauthorized:
 			return connectors.ErrSignInAgain
 		// A rate limit answers 403 or 429, as a refusal does 403.
@@ -467,7 +517,7 @@ func (s *Service) read(ctx context.Context, connector string, w watched) (state,
 		}
 		return errUnreadable
 	})
-	return state, etag, err
+	return answered, unchanged, err
 }
 
 // stateOf takes the state of w out of body and leaves the rest.

@@ -27,7 +27,11 @@ func (s *service) Fire(ctx context.Context) error {
 		if !r.Spec.On {
 			continue
 		}
-		if err := s.fire(ctx, r); err != nil {
+		one := s.fire
+		if r.Spec.GitHub != nil {
+			one = s.fireGitHub
+		}
+		if err := one(ctx, r); err != nil {
 			failed = append(failed, errorx.Wrap(err, fmt.Sprintf("fire the automation %s to %s", r.ID, r.Spec.Bot)))
 		}
 	}

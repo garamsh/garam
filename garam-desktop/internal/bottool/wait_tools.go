@@ -30,13 +30,14 @@ var waitTools = [...]Tool{
 			"or leaves or becomes a draft, or when every check of the commit has finished, and at after_minutes or at " +
 			"at the latest, 7 days where you give neither. This needs the GitHub connector. The wake says only " +
 			"that the state changed, so say in your answer what you will do then, and read it when woken. " +
-			"You hold at most 30 waits.",
+			"You hold at most 30 waits. In note, say in one short line what you will do then, for your owner to read.",
 		Schema: json.RawMessage(`{"type":"object","properties":{` +
 			`"after_minutes":{"type":"integer","minimum":1,"maximum":43200,"description":"Minutes from now"},` +
 			`"at":{"type":"string","description":"The time in RFC 3339, with its zone, such as 2027-01-02T09:00:00+09:00"},` +
 			`"repository":{"type":"string","description":"A GitHub repository as owner/name"},` +
 			`"pull_request":{"type":"integer","minimum":1,"description":"The number of a pull request of repository"},` +
-			`"checks_of":{"type":"string","description":"A commit, branch or tag of repository whose checks to wait for"}},` +
+			`"checks_of":{"type":"string","description":"A commit, branch or tag of repository whose checks to wait for"},` +
+			`"note":{"type":"string","maxLength":200,"description":"What you will do when woken, shown to your owner"}},` +
 			`"additionalProperties":false}`),
 	},
 	{
@@ -60,6 +61,7 @@ func (s *service) makeWait(ctx context.Context, c Call) (any, error) {
 		Repository   string `json:"repository"`
 		PullRequest  int    `json:"pull_request"`
 		ChecksOf     string `json:"checks_of"`
+		Note         string `json:"note"`
 	}
 	if err := arguments(c, &a); err != nil {
 		return nil, err
@@ -69,7 +71,7 @@ func (s *service) makeWait(ctx context.Context, c Call) (any, error) {
 	if (a.AfterMinutes != nil && a.At != "") || (none && !github) {
 		return nil, errorx.New(errorx.KindInvalidArgument, "give after_minutes or at, one of them")
 	}
-	var when message.When
+	when := message.When{Note: a.Note}
 	if a.AfterMinutes != nil {
 		// A number past the limit stays past it and cannot overflow, and
 		// zero is read as too near.

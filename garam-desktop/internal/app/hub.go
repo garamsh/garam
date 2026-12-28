@@ -73,7 +73,10 @@ type Hub struct {
 	// GitHubWaits ends bots' waits for GitHub while the app runs it.
 	GitHubWaits *githubwait.Service
 	Automations automation.Service
-	Documents   document.Service
+	// Lister is the tools served to bots, which the form of an automation
+	// picks from.
+	Lister    ToolLister
+	Documents document.Service
 	// Tasks are the personal Cowork's (ADR-0377 decision 18), nil on a
 	// PC that keeps no Cowork.
 	Tasks *document.TaskService
@@ -519,8 +522,10 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		Place:  outsidedaemon.New(parts.Daemon), Keys: errandKeys{secrets: secrets, usage: usage},
 		Automations: automations, Name: errand.NewName,
 	})
-	tools := bottooldaemon.New(recordedTools{material: recorder, opens: &DocumentOpens{Opens: opens, Documents: documents}, Service: bottool.NewService(gated, participants, documents, board, coworks, connected, secrets,
-		restricted, toolOptions...)},
+	hubTools := bottool.NewService(gated, participants, documents, board, coworks, connected, secrets,
+		restricted, toolOptions...)
+	automations.Watch(awaited)
+	tools := bottooldaemon.New(recordedTools{material: recorder, opens: &DocumentOpens{Opens: opens, Documents: documents}, Service: hubTools},
 		participants, parts.Daemon, parts.Sleep, served...)
 	published := publishedBots{Service: participants, tools: tools}
 	return Hub{
@@ -538,6 +543,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		Access:           access,
 		Material:         handled,
 		Automations:      automations,
+		Lister:           hubTools,
 		Documents:        documents,
 		Tasks:            tasks,
 		HeldTasks:        held,

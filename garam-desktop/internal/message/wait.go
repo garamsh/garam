@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"fmt"
 	"time"
+	"unicode/utf8"
 
 	"github.com/garamsh/garam/lib/errorx"
 )
@@ -17,6 +18,8 @@ const (
 	// farthest.
 	MinWait = time.Minute
 	MaxWait = 30 * 24 * time.Hour
+	// NoteRunes is the most a bot writes of one.
+	NoteRunes = 200
 )
 
 // When is the time of a wait: At, or After from now where it is set.
@@ -27,6 +30,9 @@ type When struct {
 	// is then the deadline. About names it in the wake's line, and Data
 	// is what reads it.
 	Watch *Watched
+	// Note is what the bot wrote of the wait, for its owner to read. No
+	// wake carries it (ADR-0474).
+	Note string
 }
 
 // Watched is something outside garam that a wait is for.
@@ -55,6 +61,12 @@ type Wait struct {
 	At time.Time `json:"at"`
 	// For names what is waited for, and At is then its deadline.
 	For string `json:"for,omitempty"`
+	// Note is the bot's own words, on one line. They are a bot's text and
+	// are shown as text.
+	Note string `json:"note,omitempty"`
+	// Bot made it, at Made, which is zero for a wait of before.
+	Bot  string    `json:"bot,omitempty"`
+	Made time.Time `json:"made,omitzero"`
 }
 
 // AddWait implements Service.
@@ -97,8 +109,16 @@ func (s *service) AddWait(ctx context.Context, bot, task string, when When) (Wai
 		return Wait{}, errorx.New(errorx.KindInvalidArgument,
 			fmt.Sprintf("you hold %d waits, the most at once: cancel one first", WaitsHeld))
 	}
+	note := oneLine(when.Note)
+	if utf8.RuneCountInString(note) > NoteRunes {
+		return Wait{}, errorx.New(errorx.KindInvalidArgument,
+			fmt.Sprintf("a note is at most %d characters", NoteRunes))
+	}
 	// Rounded up to the second, so that it is never early.
-	w := Wait{ID: rand.Text(), At: at.Add(time.Second - 1).UTC().Truncate(time.Second)}
+	w := Wait{
+		ID: rand.Text(), At: at.Add(time.Second - 1).UTC().Truncate(time.Second),
+		Bot: bot, Made: now.UTC().Truncate(time.Millisecond), Note: note,
+	}
 	var watched Watched
 	if when.Watch != nil {
 		watched, w.For = *when.Watch, when.Watch.About
@@ -107,6 +127,7 @@ func (s *service) AddWait(ctx context.Context, bot, task string, when When) (Wai
 	// ends at the chain's depth.
 	return w, s.repository.AddWait(ctx, WakeEvent{
 		Bot: bot, Sender: bot, Ref: w.ID, Due: w.At, Watch: watched.Data, About: watched.About,
+		Note: w.Note, Made: w.Made,
 		// The turn's marks go on to the wake it asked for (decision 13).
 		Origin: Origin{Chain: running.Message.Chain, Depth: running.Message.Depth + 1, Marks: running.Sends()},
 	})
@@ -128,6 +149,22 @@ func (s *service) CancelWait(ctx context.Context, bot, task, id string) error {
 	if _, err := s.inHand(ctx, bot, task, "cancel a wait"); err != nil {
 		return err
 	}
+	return s.cancel(ctx, bot, id)
+}
+
+// HeldWaits implements Service.
+func (s *service) HeldWaits(ctx context.Context) ([]Wait, error) {
+	return s.repository.HeldWaits(ctx)
+}
+
+// DropWait implements Service.
+func (s *service) DropWait(ctx context.Context, bot, id string) error {
+	s.deciding.Lock()
+	defer s.deciding.Unlock()
+	return s.cancel(ctx, bot, id)
+}
+
+func (s *service) cancel(ctx context.Context, bot, id string) error {
 	dropped, err := s.repository.CancelWait(ctx, bot, id)
 	if err == nil && !dropped {
 		return errorx.New(errorx.KindNotFound, "you hold no such wait")

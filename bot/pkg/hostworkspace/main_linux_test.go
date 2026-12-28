@@ -56,6 +56,10 @@ func TestMain(m *testing.M) {
 			os.Exit(moveMe(os.Args[2]))
 		case "unix-connect":
 			os.Exit(unixConnect(os.Args[2]))
+		case "runner-unit-calls":
+			os.Exit(socketCallsAndSandboxed())
+		case "socket-calls":
+			os.Exit(socketCalls())
 		case "key-calls":
 			os.Exit(keyCalls())
 		case "hold-session":

@@ -672,7 +672,8 @@ func TestSignIn_OpensTheIssuersPageAndKeepsTheVerifierInTheCore(t *testing.T) {
 	assert.Contains(t, string(kept), "refreshToken", "the session is in the vault, as the app keeps it")
 	assert.NoFileExists(t, held.Store.Path, "and in no file")
 
-	require.NoError(t, c.SignOut(context.Background()))
+	_, err = c.SignOut(context.Background())
+	require.NoError(t, err)
 	assert.False(t, c.SignedIn(context.Background()))
 }
 

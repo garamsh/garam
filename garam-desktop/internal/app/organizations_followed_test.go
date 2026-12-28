@@ -152,7 +152,8 @@ func TestOrganizations_ShowsNoneOfAnotherAccountsBeforeTheListIsRead(t *testing.
 	accounts := app.WithOrganizationList(
 		app.NewAccountService(client, app.NewNotifyGate(nil, nil), nil, &forgetting{}), organizations)
 
-	require.NoError(t, accounts.SignOut(t.Context()))
+	_, err := accounts.SignOut(t.Context())
+	require.NoError(t, err)
 	signedIn.err = errors.New("unreachable")
 	current, ids := shown(t, service)
 

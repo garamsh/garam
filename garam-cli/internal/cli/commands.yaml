@@ -142,13 +142,18 @@ rows:
   listMyChatCards: cards
   listBotCoworkNotices: notices
   listBotCoworkTasks: tasks
+  listBotInbox: rows
+  listBotTasks: tasks
   listContacts: own
   listMyChats: conversations
   listMyCoworkNotices: notices
   listMyCoworkTasks: tasks
   listMyDoneCoworkTasks: tasks
+  listMyInbox: rows
   listMyOrgMail: mail
+  listMyTasks: tasks
   listMyTeamMail: mail
+  listTasks: tasks
 
 # Header parameters the CLI sends with a fixed value.
 headers:

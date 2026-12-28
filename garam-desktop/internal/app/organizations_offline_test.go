@@ -26,7 +26,7 @@ import (
 
 // A session whose access token lapsed while garam is out of reach is
 // neither signed out nor another account's: the list stays, and so does
-// its standing as read when a sign-out fails the same way.
+// its standing as read when a sign-out fails.
 func TestOrganizations_KeepsTheListWhereGaramCannotBeReachedToRenewTheSession(t *testing.T) {
 	issuer := issuertest.New()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -75,7 +75,10 @@ func TestOrganizations_KeepsTheListWhereGaramCannotBeReachedToRenewTheSession(t 
 
 	accounts := app.WithOrganizationList(
 		app.NewAccountService(client, app.NewNotifyGate(nil, nil), nil, &forgetting{}), organizations)
-	require.Error(t, accounts.SignOut(t.Context()))
+	require.NoError(t, os.Chmod(path, 0o000))
+	_, err = accounts.SignOut(t.Context())
+	require.Error(t, err)
+	require.NoError(t, os.Chmod(path, 0o600))
 	_, listed = shown(t, service)
 	assert.Equal(t, []string{"acme"}, listed)
 }

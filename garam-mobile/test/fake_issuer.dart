@@ -73,7 +73,10 @@ class MemoryVault implements TokenVault {
   Future<void> reset() async => kept = null;
 
   @override
-  Future<void> clear() async => kept = null;
+  Future<void> clear() async {
+    if (uncleared-- > 0) throw Exception('broken');
+    kept = null;
+  }
 
   String? known;
 
@@ -88,6 +91,32 @@ class MemoryVault implements TokenVault {
 
   @override
   Future<void> forgetKnown() async => known = null;
+
+  var leaving = false;
+  var usable = true;
+
+  /// How many deletions of the session fail before one works.
+  int uncleared = 0;
+
+  @override
+  Future<bool> readLeaving() async {
+    if (!usable) throw readFault;
+    return leaving;
+  }
+
+  var unmarkable = false;
+
+  @override
+  Future<void> writeLeaving() async {
+    if (unmarkable) throw Exception('broken');
+    leaving = true;
+  }
+
+  @override
+  Future<void> forgetLeaving() async => leaving = false;
+
+  @override
+  Future<bool> readable() async => usable;
 }
 
 /// What one request to the fake issuer said.

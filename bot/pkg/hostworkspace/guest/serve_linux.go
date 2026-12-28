@@ -47,7 +47,11 @@ type serveConfig struct {
 	inherit    int
 	callback   int
 	entrypoint []string
+	// confined is set by a stage that started itself again under Landlock.
+	confined bool
 }
+
+const confinedFlag = "confined"
 
 func parseServe(args []string) (serveConfig, error) {
 	var cfg serveConfig
@@ -65,6 +69,7 @@ func parseServe(args []string) (serveConfig, error) {
 	flags.StringVar(&cfg.umask, "umask", "", "run stage: the octal file-creation mask the command starts with; unset, the one the helper has")
 	flags.IntVar(&cfg.inherit, "inherit-fds", 0, "run stage: how many descriptors from 3 up the command inherits, such as a browser's two pipes")
 	flags.IntVar(&cfg.callback, "callback-port", 0, "run stage: a loopback port each connection to the inherited listener is joined to")
+	flags.BoolVar(&cfg.confined, confinedFlag, false, "set by a stage that starts itself again, once confined")
 	if err := flags.Parse(args); err != nil {
 		return cfg, err
 	}
@@ -83,10 +88,12 @@ func serve(args []string) error {
 	if err := checkNoLinks(cfg.noLinks); err != nil {
 		return fmt.Errorf("serve: %w", err)
 	}
-	if cfg.landlock {
-		if err := confine(cfg.writable, cfg.egress, cfg.socketDirs); err != nil {
-			return fmt.Errorf("serve: confine: %w", err)
+	if cfg.confined {
+		if err := restarted(); err != nil {
+			return fmt.Errorf("serve: %w", err)
 		}
+	} else if cfg.landlock {
+		return fmt.Errorf("serve: %w", confineAndRestart(cfg, args))
 	}
 	if err := markFenced(cfg.landlock); err != nil {
 		return fmt.Errorf("serve: %w", err)

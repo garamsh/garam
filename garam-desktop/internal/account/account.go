@@ -66,6 +66,9 @@ type Client struct {
 	// uploadLimit is how long one file's way up may take; zero is
 	// uploadLimit.
 	uploadLimit time.Duration
+	// signOutLimit is how long a sign-out waits for garam; zero is
+	// signOutLimit.
+	signOutLimit time.Duration
 	// unplaced holds the documents of orders that were not placed.
 	unplaced unplaced
 	// readsNoPC is what RegisteredBots.ReadsNoPC answers.

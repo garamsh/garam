@@ -153,6 +153,7 @@ var mayBeRead = map[string]string{
 	"0108_bot_askers.sql": "its trigger refuses no delete, and drops rows of tables that version reads none of",
 	"0109_remote_no_browser.sql": "it drops tables and columns of remote use, which no released version " +
 		"reads or writes: only a build with the garam_remote tag does, and none is released",
+	"0110_pressed_requests.sql": "its trigger refuses no delete, and drops rows of a table that version reads none of",
 }
 
 // unnoticedNot are the statements that do more than add a table, an
@@ -1100,10 +1101,12 @@ func TestOpen_ADeletedBotLeavesNoAskers(t *testing.T) {
 	_, err = db.Exec(`INSERT INTO participants (id, kind, name, role) VALUES ('gone', 'bot', 'Gone', '');
 INSERT INTO bot_askers (bot, asker) VALUES ('gone', 'kit'), ('kit', 'gone'), ('kit', 'mira');
 INSERT INTO started_requests (bot, ref, asker) VALUES ('gone', 'a', 'kit'), ('kit', 'b', 'gone'), ('kit', 'c', 'mira');
+INSERT INTO held_requests (bot, ref, sender) VALUES ('gone', 'a', 'kit'), ('kit', 'b', 'gone'), ('kit', 'c', 'mira');
+INSERT INTO wake_events (bot, sender, ref, pressed) VALUES ('gone', 'kit', 'a', 1), ('kit', 'gone', 'b', 1), ('kit', 'mira', 'c', 1);
 DELETE FROM participants WHERE id = 'gone'`)
 	require.NoError(t, err)
 
-	for _, table := range []string{"bot_askers", "started_requests"} {
+	for _, table := range []string{"bot_askers", "started_requests", "held_requests", "wake_events"} {
 		var left int
 		require.NoError(t, db.QueryRow("SELECT COUNT(*) FROM "+table).Scan(&left))
 		assert.Equal(t, 1, left, table)

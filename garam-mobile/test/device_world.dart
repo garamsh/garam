@@ -395,7 +395,7 @@ class World {
     keys: keys,
     tries: tries,
     now: () async => moment(),
-    reason: '새 PC를 허용합니다',
+    reason: (name) => '$name 허용합니다',
     timer: (_, over) => Timer(Duration.zero, over),
   );
 

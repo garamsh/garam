@@ -1,14 +1,23 @@
 name: mobile-testing
 
 # The phone app's test build (docs/architecture/mobile-app.md): signed,
-# with remote use, and kept nowhere. It starts by hand and runs on `dev`
-# alone. The environment `mobile-testing` holds its secrets, and lets no
-# other branch read them.
+# with remote use. It starts by hand and runs on `dev` alone. The
+# environment `mobile-testing` holds its secrets, and lets no other branch
+# read them.
 #
-# It uploads nothing: no artifact, no cache and no store.
+# Unless `keep_locked` is chosen at the start, it keeps nothing. Chosen,
+# the .aab and the .ipa are kept for one day as artifacts, each locked to
+# the certificates in the environment's variable GARAM_LOCK_CERTS
+# (tool/lock.sh); no key that opens them is here. It uploads no cache and
+# nothing to a store.
 
 on:
   workflow_dispatch:
+    inputs:
+      keep_locked:
+        description: Keep the signed files, locked, for one day.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -18,7 +27,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The build number both phones take: the minutes since 2026 began, so
+  # that it grows whichever workflow builds. A store takes only a larger.
+  number:
+    runs-on: ubuntu-24.04
+    outputs:
+      value: ${{ steps.count.outputs.value }}
+    steps:
+      - id: count
+        run: >-
+          echo "value=$(( ($(date -u +%s) - $(date -u -d 2026-01-01 +%s)) / 60 ))"
+          >>"$GITHUB_OUTPUT"
+
   android:
+    needs: number
     if: github.ref == 'refs/heads/dev'
     runs-on: ubuntu-24.04
     environment: mobile-testing
@@ -48,16 +70,46 @@ jobs:
       - run: make -C garam-mobile install
       - name: build and sign
         env:
-          NUMBER: ${{ github.run_number }}
+          NUMBER: ${{ needs.number.outputs.value }}
           GARAM_UPLOAD_KEYSTORE_BASE64: ${{ secrets.GARAM_UPLOAD_KEYSTORE_BASE64 }}
           GARAM_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.GARAM_UPLOAD_KEYSTORE_PASSWORD }}
           GARAM_UPLOAD_KEY_ALIAS: ${{ secrets.GARAM_UPLOAD_KEY_ALIAS }}
           GARAM_UPLOAD_KEY_PASSWORD: ${{ secrets.GARAM_UPLOAD_KEY_PASSWORD }}
           GARAM_UPLOAD_CERT_SHA256: ${{ secrets.GARAM_UPLOAD_CERT_SHA256 }}
           GARAM_FIREBASE_CONFIG_JSON: ${{ secrets.GARAM_FIREBASE_CONFIG_JSON }}
-        run: make -C garam-mobile testing-android
+          GARAM_LOCK_DIR: ${{ inputs.keep_locked && format('{0}/locked', runner.temp) || '' }}
+          GARAM_LOCK_CERTS: ${{ vars.GARAM_LOCK_CERTS }}
+          # A daemon would outlive the step, holding the upload key's
+          # password for the actions after it to read.
+          GRADLE_OPTS: -Dorg.gradle.daemon=false
+        run: |
+          export GARAM_LAUNCH_APK="$RUNNER_TEMP/launch.apk"
+          make -C garam-mobile testing-android
+      - if: inputs.keep_locked
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mobile-testing-android
+          path: ${{ runner.temp }}/locked/*.cms
+          retention-days: 1
+          if-no-files-found: error
+      # The runner's user may not use KVM, without which the emulator
+      # takes too long to start.
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      # The signed release build starts and draws its first screen. This
+      # step is given no secret, and the APK goes with it.
+      - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 33
+          arch: x86_64
+          script: garam-mobile/device/launch.sh "$RUNNER_TEMP/launch.apk"
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/launch.apk"
 
   ios:
+    needs: number
     if: github.ref == 'refs/heads/dev'
     runs-on: macos-26
     environment: mobile-testing
@@ -83,9 +135,20 @@ jobs:
       - run: make -C garam-mobile install
       - name: build and sign
         env:
-          NUMBER: ${{ github.run_number }}
+          NUMBER: ${{ needs.number.outputs.value }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_DIST_CERT_P12_BASE64: ${{ secrets.APPLE_DIST_CERT_P12_BASE64 }}
           APPLE_DIST_CERT_PASSWORD: ${{ secrets.APPLE_DIST_CERT_PASSWORD }}
           APPLE_PROFILE_BASE64: ${{ secrets.APPLE_PROFILE_BASE64 }}
-        run: make -C garam-mobile testing-ios
+          GARAM_LOCK_DIR: ${{ inputs.keep_locked && format('{0}/locked', runner.temp) || '' }}
+          GARAM_LOCK_CERTS: ${{ vars.GARAM_LOCK_CERTS }}
+        run: |
+          # The system's openssl writes no AES-GCM; Homebrew's does.
+          OPENSSL="$(brew --prefix openssl@3)/bin/openssl" make -C garam-mobile testing-ios
+      - if: inputs.keep_locked
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mobile-testing-ios
+          path: ${{ runner.temp }}/locked/*.cms
+          retention-days: 1
+          if-no-files-found: error

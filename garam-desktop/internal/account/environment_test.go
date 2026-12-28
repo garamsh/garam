@@ -20,5 +20,6 @@ func TestFromEnvironment_SignsInWithTheClientItBuilds(t *testing.T) {
 
 	signIn(t, client, server)
 	assert.True(t, client.SignedIn(context.Background()))
-	require.NoError(t, client.SignOut(context.Background()))
+	_, err := client.SignOut(context.Background())
+	require.NoError(t, err)
 }

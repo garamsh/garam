@@ -473,18 +473,6 @@ export enum DeveloperOutcome {
 };
 
 /**
- * Disconnected is what disconnecting this device came to.
- */
-export interface Disconnected {
-    /**
-     * Revoked says garam ended the session. False says garam was not
-     * reached: the device is cut off here, and garam ends the session
-     * when it lapses.
-     */
-    "revoked": boolean;
-}
-
-/**
  * Handed is what the page opens on.
  */
 export interface Handed {
@@ -1550,6 +1538,18 @@ export interface Sender {
      * holds (ADR-0321).
      */
     "mailOnly": boolean;
+}
+
+/**
+ * SignedOut is what signing out came to.
+ */
+export interface SignedOut {
+    /**
+     * Revoked says garam ended the session. False says garam was not
+     * reached: the PC is signed out all the same, and garam ends the
+     * session when it lapses.
+     */
+    "revoked": boolean;
 }
 
 /**

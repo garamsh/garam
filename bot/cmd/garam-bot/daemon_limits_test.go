@@ -26,6 +26,9 @@ const (
 	testSlice          = "garam-bots.slice"
 )
 
+// testPC is a PC that runs its Bots itself.
+var testPC = pcSize{memory: 32 * testGiB, most: 32 * testGiB, cpus: 12}
+
 // fakeManager is a service manager that is a script: what it is asked is
 // kept, and what it answers is the files of its folder. Its control groups
 // are a tree of the test's.
@@ -56,7 +59,7 @@ esac
 func (m fakeManager) limits(t *testing.T) (*pcLimits, error) {
 	t.Helper()
 
-	return limitsOf(t.Context(), limitsStart, testRunners, m.cgroups, 32*testGiB, 12, limitSettings{}, slog.New(slog.DiscardHandler))
+	return limitsOf(t.Context(), limitsStart, testRunners, m.cgroups, testPC, limitSettings{}, slog.New(slog.DiscardHandler))
 }
 
 // set are the properties set so far, one call to a line.
@@ -121,7 +124,7 @@ func TestLimitsOf_SaysWhyThisPCDoesNotLetThemBeSet(t *testing.T) {
 		})
 	}
 	t.Run("no unit for a runner", func(t *testing.T) {
-		_, err := limitsOf(t.Context(), limitsStart, "", t.TempDir(), 32*testGiB, 12, limitSettings{}, slog.New(slog.DiscardHandler))
+		_, err := limitsOf(t.Context(), limitsStart, "", t.TempDir(), testPC, limitSettings{}, slog.New(slog.DiscardHandler))
 
 		assert.ErrorContains(t, err, "none of its own")
 		assert.Equal(t, v1alpha1.UnlimitedNoRunnerUnit, unlimitedReason(err))
@@ -238,7 +241,7 @@ func TestLimitsOf_AManagerThatDoesNotAnswerIsGivenUp(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(m.dir, "systemctl"), []byte("#!/bin/sh\nsleep 30\n"), 0o700)) //nolint:gosec // it is run
 	began := time.Now()
 
-	_, err := limitsOf(t.Context(), 200*time.Millisecond, testRunners, m.cgroups, 32*testGiB, 12, limitSettings{}, slog.New(slog.DiscardHandler))
+	_, err := limitsOf(t.Context(), 200*time.Millisecond, testRunners, m.cgroups, testPC, limitSettings{}, slog.New(slog.DiscardHandler))
 
 	assert.Error(t, err)
 	assert.Less(t, time.Since(began), 5*time.Second)
@@ -249,7 +252,7 @@ func TestLimitedStart_HoldsTheUnitOnceItStarted(t *testing.T) {
 	start := limitedStart(
 		func(context.Context, string) error { did = append(did, "start"); return nil },
 		func(context.Context, string) error { did = append(did, "hold"); return nil },
-		slog.New(slog.DiscardHandler))
+		true, slog.New(slog.DiscardHandler))
 
 	require.NoError(t, start(t.Context(), "0123"))
 

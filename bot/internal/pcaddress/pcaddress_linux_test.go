@@ -12,14 +12,15 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/bot/internal/pcaddress"
-	"github.com/garamsh/garam/bot/internal/pcaddress/pcaddresstest"
+	"github.com/garamsh/garam/bot/internal/pctold"
+	"github.com/garamsh/garam/bot/internal/pctold/pctoldtest"
 )
 
 // told writes content to the file the environment names.
 func told(t *testing.T, content string) pcaddress.Told {
 	t.Helper()
 	file := filepath.Join(t.TempDir(), "pc-addresses")
-	pcaddresstest.Write(t, file, content)
+	pctoldtest.Write(t, file, content)
 	t.Setenv(pcaddress.Variable, file)
 
 	return pcaddress.FromEnvironment()
@@ -29,7 +30,7 @@ func told(t *testing.T, content string) pcaddress.Told {
 func holding(t *testing.T, left time.Duration, networks string) string {
 	t.Helper()
 
-	return pcaddresstest.Content(t, networks, left, 0)
+	return pctoldtest.Content(t, `"networks":`+networks, left, 0)
 }
 
 func TestTold_RefusesThePCsOwnAddressAlone(t *testing.T) {
@@ -47,14 +48,14 @@ func TestTold_RefusesEverythingWhereNothingHolds(t *testing.T) {
 	require.NoError(t, told(t, holding(t, 20*time.Second, `[]`)).Refuses(addr), "a PC with no address")
 	for name, content := range map[string]string{
 		"it ran out":           holding(t, -time.Second, `[]`),
-		"it holds too long":    holding(t, pcaddress.Holds+time.Minute, `[]`),
+		"it holds too long":    holding(t, pctold.Holds+time.Minute, `[]`),
 		"it names no networks": holding(t, 20*time.Second, `null`),
 		"an address is wrong":  holding(t, 20*time.Second, `["93.184.216.34"]`),
 		"an address is empty":  holding(t, 20*time.Second, `["93.184.216.35/24",""]`),
 		"an address is null":   holding(t, 20*time.Second, `[null]`),
 		"it is too large":      holding(t, 20*time.Second, `[]`) + strings.Repeat(" ", 64<<10),
-		"the clock went on":    pcaddresstest.Content(t, `[]`, 20*time.Second, -3*time.Second),
-		"the clock went back":  pcaddresstest.Content(t, `[]`, 20*time.Second, 3*time.Second),
+		"the clock went on":    pctoldtest.Content(t, `"networks":[]`, 20*time.Second, -3*time.Second),
+		"the clock went back":  pctoldtest.Content(t, `"networks":[]`, 20*time.Second, 3*time.Second),
 		"it is cut":            `{"until":`,
 		"it is empty":          ``,
 	} {

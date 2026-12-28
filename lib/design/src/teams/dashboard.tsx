@@ -14,7 +14,9 @@ const CARD_FACES = 5;
 const CARD_LINES = 2;
 
 // The teams as cards: who is in each, those under it counted, and two
-// lines of what they are on.
+// lines of what they are on. Every card keeps the room of each part,
+// filled or not, so that a row's cards are one height and their parts
+// start level.
 export function TeamDashboard({
   work,
   teams,
@@ -30,7 +32,7 @@ export function TeamDashboard({
   return (
     <ul
       aria-label={t("team.list")}
-      className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] items-start gap-4"
+      className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-4"
     >
       {teams.map((team) => {
         const roll = rollOf(work.tree.within(team), work.members);
@@ -63,23 +65,23 @@ export function TeamDashboard({
                   <TeamMenu team={team} work={work} ask={ask} />
                 </span>
               </div>
-              {team.about && (
-                <p className="truncate text-xs text-muted-foreground">
-                  {team.about}
+              <p className="h-4 truncate text-xs text-muted-foreground">
+                {team.about}
+              </p>
+            </div>
+            <div className="flex h-8 items-center">
+              {roll.state === "read" ? (
+                <Faces work={work} members={roll.members} most={CARD_FACES} />
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  {t(`team.members.${roll.state}`)}
                 </p>
               )}
             </div>
-            {roll.state === "read" ? (
-              <Faces work={work} members={roll.members} most={CARD_FACES} />
-            ) : (
-              <p className="flex h-8 items-center text-xs text-muted-foreground">
-                {t(`team.members.${roll.state}`)}
-              </p>
-            )}
-            {doing.length > 0 && (
-              <ul className="flex flex-col gap-3 border-t pt-4 text-sm">
+            <div className="border-t pt-4 text-sm">
+              <ul className="flex min-h-13 flex-col gap-3">
                 {doing.map((one) => (
-                  <li key={one.id} className="flex items-center gap-2">
+                  <li key={one.id} className="flex h-5 items-center gap-2">
                     {/* Only a bot is ever at work. */}
                     {one.bot ? (
                       <StatusMark
@@ -104,7 +106,7 @@ export function TeamDashboard({
                   </li>
                 ))}
               </ul>
-            )}
+            </div>
           </li>
         );
       })}

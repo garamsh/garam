@@ -182,6 +182,8 @@ type Service interface {
 	StartLogin(ctx context.Context, harness, account, method string) (v1alpha1.Login, error)
 	// StartBotLogin starts a session that signs in the workspace of a Bot of the harness (LOGIN-11).
 	StartBotLogin(ctx context.Context, harness, bot string) (v1alpha1.Login, error)
+	// StartOwnLogin starts a session that signs in the own login of a Bot (LOGIN-15).
+	StartOwnLogin(ctx context.Context, harness, bot, method string) (v1alpha1.Login, error)
 	// AnswerLoginCode hands a session the code the person pasted, once (LOGIN-6).
 	AnswerLoginCode(ctx context.Context, harness, id, code string) (v1alpha1.Login, error)
 	// CancelLogin ends the running session of the place's own login, or of bot's workspace sign-in where

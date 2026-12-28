@@ -275,7 +275,49 @@ func (s *service) botSlotLocked(bot string) *login {
 // (LOGIN-4). It holds the answer up to SessionHeld for the session to leave starting, and answers it
 // still starting past that; the watch carries the rest.
 func (s *service) StartLogin(ctx context.Context, harness, account, method string) (v1alpha1.Login, error) {
-	return s.startLogin(ctx, harness, account, method, "", nil)
+	return s.startLogin(ctx, harness, account, method, "", "", nil)
+}
+
+// StartOwnLogin starts a session that signs in the own login of the Bot, which it runs on while it is
+// unisolated (LOGIN-15, garam ADR-0451 decision 9): the account it has, else a new one. The person signs
+// it in before they turn the Bot's isolation off (decision 21), so this asks nothing of that.
+func (s *service) StartOwnLogin(ctx context.Context, harness, bot, method string) (v1alpha1.Login, error) {
+	account, uid, err := s.ownAccountOf(harness, bot)
+	if err != nil {
+		return v1alpha1.Login{}, err
+	}
+
+	return s.startLogin(ctx, harness, account, method, "", uid, nil)
+}
+
+// ownAccountOf is the account a sign-in of the Bot's own login is of, and the Bot's identity.
+func (s *service) ownAccountOf(harness, name string) (account, uid string, err error) {
+	if _, err := s.accountsOf(harness); err != nil {
+		return "", "", err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	bot, ok := s.botLocked(name)
+	if !ok {
+		return "", "", fmt.Errorf("%w: no Bot %s", ErrNotFound, name)
+	}
+	if harness != hostworkspace.ClaudeHarness || bot.Spec.Agent.Harness != harness || sandboxRequired(bot) ||
+		s.providerOfLocked(bot) != s.opts.HostProvider || s.opts.Unisolates == nil || s.opts.UnsandboxedProvider != "" ||
+		!s.usesLoginLocked(bot) {
+		return "", "", fmt.Errorf("%w: Bot %s takes no login of its own", ErrInvalidRequest, name)
+	}
+	if uid, err = s.identifyLocked(name, bot); err != nil {
+		return "", "", err
+	}
+	own, err := s.opts.Accounts.Own(harness, accounts.OwnLogin(uid))
+	if err != nil {
+		return "", "", accountError(err)
+	}
+	if len(own) == 0 {
+		return v1alpha1.NewAccount, uid, nil
+	}
+
+	return own[0].ID, uid, nil
 }
 
 // StartBotLogin starts a session that signs in the workspace of bot, which is a Bot of claude-code
@@ -291,7 +333,7 @@ func (s *service) StartBotLogin(ctx context.Context, harness, bot string) (v1alp
 		return v1alpha1.Login{}, err
 	}
 
-	return s.startLogin(ctx, harness, "", "", bot, start)
+	return s.startLogin(ctx, harness, "", "", bot, "", start)
 }
 
 // signInNotStarted writes why a sign-in did not start. err is display
@@ -301,7 +343,8 @@ func (s *service) signInNotStarted(harness string, err error) {
 }
 
 // startLogin starts a session of the place's login of harness, of account, or of the workspace of bot.
-func (s *service) startLogin(ctx context.Context, harness, account, method, bot string, prepared func(context.Context) (LoginSignIn, error)) (v1alpha1.Login, error) {
+// ownerUID is folderSignInLocked's.
+func (s *service) startLogin(ctx context.Context, harness, account, method, bot, ownerUID string, prepared func(context.Context) (LoginSignIn, error)) (v1alpha1.Login, error) {
 	s.mu.Lock()
 	l, err := s.sessionLoginLocked(harness, bot != "")
 	if err != nil {
@@ -313,7 +356,7 @@ func (s *service) startLogin(ctx context.Context, harness, account, method, bot 
 	}
 	signIn := prepared
 	if bot == "" {
-		signIn, err = s.folderSignInLocked(harness, account, method)
+		signIn, err = s.folderSignInLocked(harness, account, method, ownerUID)
 	}
 	if err != nil {
 		s.mu.Unlock()

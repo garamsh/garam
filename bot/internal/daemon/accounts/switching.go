@@ -111,6 +111,7 @@ func (c switching) on(harness string) bool {
 // where they chose none or removed it. The Bots of a removed account go on with no Console account, whose use
 // costs money, until the person chooses it: the account is none where each is one. s.mu is held.
 func (s *Store) inUseLocked(harness string, list []Account) inUse {
+	list = shared(list)
 	chosen := s.switchingLocked()
 	c := chosen.InUse[harness]
 	if slices.ContainsFunc(list, func(a Account) bool { return a.ID == c.Account }) {
@@ -136,6 +137,7 @@ func (s *Store) Settle(harness string, signedIn []string, now string) error {
 	if err != nil {
 		return err
 	}
+	list = shared(list)
 	c := s.switchingLocked()
 	if slices.ContainsFunc(list, func(a Account) bool { return a.ID == c.InUse[harness].Account }) {
 		return nil
@@ -178,6 +180,9 @@ func (s *Store) Use(harness, id string) error {
 	if i < 0 {
 		return ErrNotFound
 	}
+	if list[i].Bot != "" {
+		return fmt.Errorf("%w: the account is one bot's own login", ErrInvalid)
+	}
 	if list[i].State == StateExpired {
 		return fmt.Errorf("%w: the account needs a sign-in first", ErrInvalid)
 	}
@@ -185,7 +190,7 @@ func (s *Store) Use(harness, id string) error {
 		return fmt.Errorf("%w: a bot runs on a paid key where its own list allows it alone", ErrInvalid)
 	}
 	var left []string
-	for _, a := range list {
+	for _, a := range shared(list) {
 		if a.ID != id {
 			left = append(left, a.ID)
 		}

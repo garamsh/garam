@@ -61,7 +61,7 @@ func (s *service) waitReasonLocked(bot *declaration.Bot) string {
 	if s.stops[bot.Name] != stopDone && confined != "" && !confinedPasses(confined) {
 		return confined
 	}
-	if s.signInWaitLocked(bot) != "" {
+	if s.stops[bot.Name] != stopDone && s.lacksOwnLoginLocked(bot) || s.signInWaitLocked(bot) != "" {
 		return v1alpha1.ReasonSignInNeeded
 	}
 	provider := s.providerLocked(bot)

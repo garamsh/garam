@@ -174,6 +174,15 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, v1alpha1.ErrInvalidRequest, "this sign-in has no such method")
 		return
 	}
+	if body.OfBot != "" {
+		if body.Bot != "" || body.Account != "" {
+			fail(w, http.StatusBadRequest, v1alpha1.ErrInvalidRequest, "a Bot's own login names no account and no Bot's workspace")
+			return
+		}
+		// The stand-in login's harness keeps no accounts (ACCT-5).
+		fail(w, http.StatusNotFound, v1alpha1.ErrNotFound, "the place keeps no accounts for this harness")
+		return
+	}
 	if body.Bot != "" {
 		// The stand-in signs a Bot's workspace in with the same code flow (LOGIN-11).
 		switch {

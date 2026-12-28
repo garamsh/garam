@@ -205,6 +205,9 @@ func (s *service) authExhaustedLocked(bot *declaration.Bot) (string, bool) {
 			return why.Error(), true
 		}
 	}
+	if s.lacksOwnLoginLocked(bot) {
+		return ownLoginNeeded, true
+	}
 	if s.goesOnLocked(bot) {
 		return "", false
 	}
@@ -229,6 +232,9 @@ func (s *service) authExhaustedLocked(bot *declaration.Bot) (string, bool) {
 
 	return "auth expired, the account needs a new sign-in", true
 }
+
+// ownLoginNeeded says why a Bot with no login of its own yet does no work (garam ADR-0451 decision 9).
+const ownLoginNeeded = "this bot runs unisolated and needs a sign-in of its own"
 
 // taskAccount is the account a Bot's task started on.
 type taskAccount struct {
@@ -621,7 +627,7 @@ func (s *service) refreshAccountBotsLocked() {
 
 // accountView is an account as interface 12 answers it.
 func accountView(a accounts.Account) v1alpha1.Account {
-	view := v1alpha1.Account{ID: a.ID, Label: a.Label, Kind: string(a.Kind), State: string(a.State), RestUntil: a.RestUntil, RestGuessed: a.RestGuessed}
+	view := v1alpha1.Account{ID: a.ID, Label: a.Label, Kind: string(a.Kind), State: string(a.State), RestUntil: a.RestUntil, RestGuessed: a.RestGuessed, BotIdentity: a.Bot}
 	for _, u := range a.Usage {
 		view.Usage = append(view.Usage, v1alpha1.AccountUsage(u))
 	}
@@ -882,7 +888,7 @@ func (s *service) lacksLoginLocked(bot *declaration.Bot) bool {
 		return false
 	}
 
-	return s.heldBackLocked(bot, order) != "" ||
+	return s.lacksOwnLoginLocked(bot) || s.heldBackLocked(bot, order) != "" ||
 		slices.ContainsFunc(order, func(a accounts.Account) bool { return a.State == accounts.StateExpired })
 }
 

@@ -83,6 +83,9 @@ type Account struct {
 	// Console is set where the account's login is of a Claude Console account, whose use is billed as the
 	// API's (bot ADR 0137).
 	Console bool `json:"console,omitempty"`
+	// Bot is the identity of the one Bot whose own login this is (garam ADR-0451 decision 9), empty for an
+	// account of the place. No other Bot runs on it, and it is never the one in use.
+	Bot string `json:"-"`
 	// rests is meta's ModelRests, those that are not over, and guesses is meta's Guessed.
 	rests   map[string]time.Time
 	guesses map[string]bool
@@ -136,6 +139,8 @@ type meta struct {
 	// Made is set on a Claude folder the daemon created, which Remove deletes; a folder the person
 	// made is theirs, and Remove sets it aside instead.
 	Made bool `json:"made,omitempty"`
+	// Bot is Account's.
+	Bot string `json:"bot,omitempty"`
 	// Pending is set on a made folder whose sign-in has not completed: the store does not list it, so
 	// no Bot is moved to an account that holds no login yet.
 	Pending bool `json:"pending,omitempty"`
@@ -319,7 +324,7 @@ func (s *Store) build(harness, id, label string, kind Kind) Account {
 		m.Email = ""
 	}
 	label = cmp.Or(m.Label, m.Email, label)
-	a := Account{ID: id, Label: label, Kind: kind, State: m.State, RestUntil: m.RestUntil, Usage: s.usageOfLocked(harness, id), Console: m.Login == LoginConsole}
+	a := Account{ID: id, Label: label, Kind: kind, State: m.State, RestUntil: m.RestUntil, Usage: s.usageOfLocked(harness, id), Console: m.Login == LoginConsole, Bot: m.Bot}
 	if a.State == StateResting && m.RestUntil != nil && !m.RestUntil.After(s.now()) {
 		a.State, a.RestUntil = StateReady, nil
 	}
@@ -340,16 +345,30 @@ func (s *Store) List(harness string) ([]Account, error) {
 // Create makes a further Claude account, named by a random id with no dot, and answers it. It has no
 // login folder until its sign-in makes it. The label is the person's and may be empty.
 func (s *Store) Create(label string) (Account, error) {
-	return s.create(label, false)
+	return s.create(label, "", false)
 }
 
 // CreatePending is Create for an account whose sign-in is about to run: the account is not listed, and
 // so is chosen by no Bot, until Complete.
 func (s *Store) CreatePending(label string) (string, error) {
-	a, err := s.create(label, true)
+	a, err := s.create(label, "", true)
 
 	return a.ID, err
 }
+
+// CreatePendingOwn is CreatePending for the account that is the own login of the Bot of the identity bot.
+func (s *Store) CreatePendingOwn(bot string) (string, error) {
+	a, err := s.create("", bot, true)
+
+	return a.ID, err
+}
+
+// ownMark begins the one entry of a list that asks for a Bot's own account. It holds a byte no account is
+// named with, so no declaration's list asks for one: an account's id there is a name.
+const ownMark = "\x00own:"
+
+// OwnLogin is the list of a Bot that runs on its own login alone, as Ordered and the others take it.
+func OwnLogin(bot string) []string { return []string{ownMark + bot} }
 
 // Complete lists an account made by CreatePending, once its sign-in has completed.
 func (s *Store) Complete(harness, id string) error {
@@ -410,7 +429,7 @@ func newID() (string, error) {
 	return hex.EncodeToString(raw), nil
 }
 
-func (s *Store) create(label string, pending bool) (Account, error) {
+func (s *Store) create(label, bot string, pending bool) (Account, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.known(hostworkspace.ClaudeHarness); err != nil {
@@ -423,7 +442,7 @@ func (s *Store) create(label string, pending bool) (Account, error) {
 	if err != nil {
 		return Account{}, err
 	}
-	if err := s.writeMeta(hostworkspace.ClaudeHarness, id, meta{Label: label, State: StateReady, Made: true, Pending: pending}); err != nil {
+	if err := s.writeMeta(hostworkspace.ClaudeHarness, id, meta{Label: label, State: StateReady, Made: true, Pending: pending, Bot: bot}); err != nil {
 		return Account{}, err
 	}
 	if pending {
@@ -442,7 +461,8 @@ func (s *Store) create(label string, pending bool) (Account, error) {
 	return Account{}, ErrNotFound
 }
 
-// SetOrder puts the accounts in the order of ids, which must name every account of the harness once.
+// SetOrder puts the accounts in the order of ids, which must name every account of the harness once. One
+// that is a Bot's own need not be named.
 func (s *Store) SetOrder(harness string, ids []string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -451,10 +471,15 @@ func (s *Store) SetOrder(harness string, ids []string) error {
 		return err
 	}
 	have := make([]string, 0, len(list))
+	own := map[string]bool{}
 	for _, a := range list {
+		if a.Bot != "" {
+			own[a.ID] = true
+			continue
+		}
 		have = append(have, a.ID)
 	}
-	want := slices.Clone(ids)
+	want := slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return own[id] })
 	slices.Sort(want)
 	slices.Sort(have)
 	if !slices.Equal(want, have) {
@@ -762,6 +787,17 @@ func (s *Store) Renewed(harness, id string) error {
 	return s.readyLocked(harness, id, StateExpired)
 }
 
+// Owner is the identity of the Bot whose own login the account is, empty for one of the place.
+func (s *Store) Owner(harness, id string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.Keeps(harness) || id != filepath.Base(id) {
+		return ""
+	}
+
+	return s.readMeta(harness, id).Bot
+}
+
 // LoginOf is the kind of the account's login, empty where none is kept.
 func (s *Store) LoginOf(harness, id string) Login {
 	s.mu.Lock()
@@ -919,11 +955,17 @@ func (s *Store) Own(harness string, wanted []string) ([]Account, error) {
 	return s.ownLocked(harness, list, wanted), nil
 }
 
-// ownLocked are the accounts of list a Bot's own list names, in its order, or all where it is empty. s.mu
-// is held.
+// ownLocked are the accounts of list a Bot's own list names, in its order, or all where it is empty. An
+// account that is a Bot's own is among them only where the list is OwnLogin of that Bot. s.mu is held.
 func (s *Store) ownLocked(harness string, list []Account, wanted []string) []Account {
+	if len(wanted) == 1 {
+		if bot, asks := strings.CutPrefix(wanted[0], ownMark); asks {
+			return slices.DeleteFunc(slices.Clone(list), func(a Account) bool { return bot == "" || a.Bot != bot })
+		}
+	}
+	list = shared(list)
 	if len(wanted) == 0 {
-		return slices.Clone(list)
+		return list
 	}
 	byID := map[string]Account{}
 	for _, a := range list {
@@ -942,6 +984,11 @@ func (s *Store) ownLocked(harness string, list []Account, wanted []string) []Acc
 	}
 
 	return own
+}
+
+// shared are the accounts of list that are of no one Bot.
+func shared(list []Account) []Account {
+	return slices.DeleteFunc(slices.Clone(list), func(a Account) bool { return a.Bot != "" })
 }
 
 // Choose answers the account a Bot uses: the first of Ordered that is ready, and none

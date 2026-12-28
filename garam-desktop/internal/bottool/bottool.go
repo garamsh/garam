@@ -125,7 +125,9 @@ type Documents interface {
 type service struct {
 	leftMemory func(bot string) bool
 	// keptHere is WithKeptHere's; nil keeps nobody.
-	keptHere     func(ctx context.Context, bot string) (bool, error)
+	keptHere func(ctx context.Context, bot string) (bool, error)
+	// unisolated is WithUnisolated's; nil says no bot is.
+	unisolated   func(ctx context.Context, bot string) (bool, error)
 	messages     Messages
 	participants Participants
 	documents    Documents
@@ -192,6 +194,13 @@ func WithLeftMemory(left func(bot string) bool) Option {
 // another of the owner's devices.
 func WithKeptHere(kept func(ctx context.Context, bot string) (bool, error)) Option {
 	return func(s *service) { s.keptHere = kept }
+}
+
+// WithUnisolated has a bot that unisolated says so of, one that runs with no
+// sandbox, read no message or task that only a bot that may ask it could
+// have it act on (ADR-0451 decision 12).
+func WithUnisolated(unisolated func(ctx context.Context, bot string) (bool, error)) Option {
+	return func(s *service) { s.unisolated = unisolated }
 }
 
 // WithAutomations holds each task an automation's firing gives to the

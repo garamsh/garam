@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -220,6 +221,12 @@ func (m messagesAs) Inbox(ctx context.Context) ([]hubtool.Mail, error) {
 	all, err := m.service.messages.Inbox(ctx, m.call.Bot)
 	out := make([]hubtool.Mail, 0, len(all))
 	given, marks := m.gives(), message.Marks(0)
+	open := false
+	if !m.limited && slices.ContainsFunc(all, func(one message.Mail) bool { return !mayAsk(m.call, one.Sender) || one.Marks.Outside() }) {
+		if open, err = m.service.open(ctx, m.call); err != nil {
+			return nil, err
+		}
+	}
 	for _, one := range all {
 		// A registered bot's mail is all garam-server's. The list of
 		// another's inbox withholds what is marked, and read_mail gives it.
@@ -228,6 +235,8 @@ func (m messagesAs) Inbox(ctx context.Context) ([]hubtool.Mail, error) {
 		case !given(one):
 			// The answer leaves it out.
 			body = ""
+		case open && !one.Marks.Away() && (!mayAsk(m.call, one.Sender) || one.Marks.Outside()):
+			body = waiting
 		case m.limited:
 			marks |= one.Marks | message.MarkOutside
 		case m.call.Name == hubtool.ReadMail:
@@ -387,6 +396,11 @@ func (a coworkAs) withheld(ctx context.Context, n hubtool.Node) (hubtool.Node, e
 func (a coworkAs) gaveNode(ctx context.Context, outside bool, n document.Node, err error) (hubtool.Node, error) {
 	if err != nil {
 		return hubNode(n), err
+	}
+	if anothers, err := a.service.anothersTask(ctx, a.call, n.ID); err != nil {
+		return hubtool.Node{}, err
+	} else if anothers {
+		return hubtool.Node{}, errWaiting
 	}
 	if err := a.service.took(ctx, a.call, outside, n.ID); err != nil || outside {
 		return hubNode(n), err

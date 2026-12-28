@@ -1,6 +1,8 @@
-// Package keyring keeps secrets' values in the Secret Service keyring
-// over D-Bus, beside the connectors' tokens. Where no Secret Service
-// answers it refuses; it never falls back to a file (ADR-0227).
+// Package keyring keeps secrets' values in the system's own store
+// (internal/secretservice), beside the connectors' tokens. Where no
+// Secret Service answers on Linux it refuses; it never falls back to a
+// file (ADR-0227). What Windows keeps is a file, its value locked with
+// DPAPI for the account (ADR-0477).
 package keyring
 
 import (
@@ -12,7 +14,7 @@ import (
 	"github.com/garamsh/garam/lib/errorx"
 )
 
-// Keyring is the secret.Keyring over the Secret Service.
+// Keyring is the secret.Keyring over internal/secretservice.
 type Keyring struct{}
 
 var _ secret.Keyring = Keyring{}
@@ -75,6 +77,8 @@ func refused(what string, err error) error {
 		return nil
 	case errors.Is(err, secretservice.ErrLocked):
 		return errorx.Wrap(secret.ErrKeyringLocked, what)
+	case errors.Is(err, secretservice.ErrUnreadable):
+		return errorx.Wrap(secret.ErrUnreadable, what)
 	case errors.Is(err, secretservice.ErrNoKeyring):
 		return errorx.Wrap(secret.ErrNoKeyring, what)
 	}

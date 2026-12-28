@@ -68,10 +68,11 @@ has() {
 	grep -qxF -- "$1" "$out" || fail "expected the line '$1', got: $(cat "$out")"
 }
 
-# answer <ci> <package> <mobile> <full>: the output file holds these.
+# answer <ci> <package> <mobile> <desktop> <full>: the output file holds
+# these.
 answer() {
-	printf 'ci=%s\npackage=%s\nmobile=%s\nfull=%s\n' "$@" | cmp -s - "$scratch/github-output" \
-		|| fail "wanted ci=$1 package=$2 mobile=$3 full=$4, got: $(cat "$scratch/github-output")"
+	printf 'ci=%s\npackage=%s\nmobile=%s\ndesktop=%s\nfull=%s\n' "$@" | cmp -s - "$scratch/github-output" \
+		|| fail "wanted ci=$1 package=$2 mobile=$3 desktop=$4 full=$5, got: $(cat "$scratch/github-output")"
 }
 
 every='["app","web","lib tooling"]'
@@ -84,7 +85,7 @@ has "affected: every module's fast gate — changed (app/main.go)"
 has '  job: lib tooling'
 has 'affected: no slow checks'
 has 'affected: package — changed (app/main.go)'
-answer "$every" true false false
+answer "$every" true false false false
 
 # Documents, and bot/, which has its own workflows (ADR-0218), reach no
 # module.
@@ -93,7 +94,7 @@ for path in docs/README.md bot/bot.go; do
 	rm -f "$scratch/github-output"
 	change "$path"
 	has 'affected: no module — only documents or bot/ changed'
-	test "$path" = bot/bot.go || answer '[]' false false false
+	test "$path" = bot/bot.go || answer '[]' false false false false
 done
 
 # bot/api is the one edge across, and a shipped shape.
@@ -101,7 +102,7 @@ cases=$((cases + 1))
 rm -f "$scratch/github-output"
 change bot/api/api.go
 has 'affected: the slow checks run — sensitive path (bot/api/api.go)'
-answer "$every" true false true
+answer "$every" true false true true
 
 # The promotion into the branch releases are cut from: every job,
 # whatever changed.
@@ -111,7 +112,7 @@ rm -f "$scratch/github-output"
 (cd "$repo" && AFFECTED_OUTPUT="$scratch/github-output" AFFECTED_EVERY='a promotion into main' \
 	tooling/ci/affected.sh HEAD~1) >"$out" 2>&1 || fail "the script failed on AFFECTED_EVERY: $(cat "$out")"
 has "affected: every module's fast gate — a promotion into main"
-answer "$every" true true true
+answer "$every" true true true true
 
 # The label runs the slow checks of what the change reaches.
 cases=$((cases + 1))
@@ -120,7 +121,7 @@ rm -f "$scratch/github-output"
 (cd "$repo" && AFFECTED_OUTPUT="$scratch/github-output" AFFECTED_FULL='the full-ci label' \
 	tooling/ci/affected.sh HEAD~1) >"$out" 2>&1 || fail "the script failed on AFFECTED_FULL: $(cat "$out")"
 has 'affected: the slow checks run — the full-ci label'
-answer "$every" true false true
+answer "$every" true false false true
 
 # Only documents, tests and test data skip the package jobs
 # (ADR-0392).
@@ -150,6 +151,19 @@ cases=$((cases + 1))
 mkdir -p "$repo/skills/catalog"
 change lib/lib.go skills/catalog/entry.yaml
 has 'affected: no mobile'
+
+# What the desktop app is built from reaches its builds on the other
+# systems, as does a root file or one nothing classifies; another
+# module's file and a document do not.
+mkdir -p "$repo/garam-desktop/internal"
+for path in garam-desktop/internal/a.go lib/design/src/a.ts bot/api/api.go go.work an-unknown-file; do
+	cases=$((cases + 1))
+	change "$path"
+	has "affected: desktop — changed ($path)"
+done
+cases=$((cases + 1))
+change app/main.go bot/bot.go docs/README.md garam-desktop/README.md
+has 'affected: no desktop'
 
 # The paths whose change runs the slow checks before the merge, one for each
 # pattern line of `sensitive` at least.

@@ -1,8 +1,5 @@
-// Package secretservice is the app's one way into the Secret Service
-// keyring. go-keyring unlocks on every read and write, which puts the
-// system's password prompt on the screen, so a locked keyring is told
-// from its Locked property and refused here, and Unlock alone asks the
-// person (ADR-0385).
+//go:build !darwin && !windows
+
 package secretservice
 
 import (
@@ -17,10 +14,6 @@ import (
 
 	"github.com/garamsh/garam/lib/errorx"
 )
-
-// service is the Secret Service attribute every entry the app keeps
-// carries, beside the reference as its user.
-const service = "garam-desktop"
 
 const (
 	busName             = "org.freedesktop.secrets"
@@ -38,14 +31,8 @@ const (
 // dismissed, which it answers with no type of its own.
 const notUnlocked = "failed to unlock correct collection"
 
-var (
-	// ErrNoKeyring is a computer where no Secret Service answers.
-	ErrNoKeyring = errorx.New(errorx.KindUnavailable, "no Secret Service keyring answers")
-	// ErrLocked is a keyring that is locked.
-	ErrLocked = errorx.New(errorx.KindUnavailable, "the Secret Service keyring is locked")
-	// ErrNotFound is a reference the keyring holds no value under.
-	ErrNotFound = errorx.New(errorx.KindNotFound, "the keyring holds no value under the reference")
-)
+// ErrLocked is a keyring that is locked.
+var ErrLocked = errorx.New(errorx.KindUnavailable, "the Secret Service keyring is locked")
 
 // Available answers ErrNoKeyring where no Secret Service answers: it
 // opens a session and closes it, which asks for no unlocking.
@@ -83,33 +70,6 @@ func Locked() (bool, error) {
 		return false, errorx.New(errorx.KindInternal, "the keyring's Locked property is not a boolean")
 	}
 	return locked, nil
-}
-
-// Reader returns read for one that reads again and again. Where no
-// Secret Service has answered yet, its first ErrNoKeyring is final and
-// read is not called again, as each call on a computer with no session
-// bus starts dbus-launch. Once one has answered, its going away is an
-// error of another kind.
-func Reader(read func() (bool, error)) func() (bool, error) {
-	var mu sync.Mutex
-	var answered, none bool
-	return func() (bool, error) {
-		mu.Lock()
-		defer mu.Unlock()
-		if none {
-			return false, ErrNoKeyring
-		}
-		locked, err := read()
-		switch {
-		case err == nil:
-			answered = true
-		case errors.Is(err, ErrNoKeyring) && answered:
-			return false, errorx.New(errorx.KindUnavailable, "the Secret Service keyring stopped answering")
-		case errors.Is(err, ErrNoKeyring):
-			none = true
-		}
-		return locked, err
-	}
 }
 
 // asking is the prompt on the screen, shared by everyone who asks while

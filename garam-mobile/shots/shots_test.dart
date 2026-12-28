@@ -1364,6 +1364,14 @@ Future<void> _showDevices(
   if (state == 'removed' || state == 'remove') {
     await _press(tester, find.text('빼기').last);
     if (state == 'removed') await _press(tester, find.text('빼기').last);
+    // Pressing brought the button into view; the drawing is of the top.
+    if (textScale == 1) {
+      tester
+          .state<ScrollableState>(find.byType(Scrollable).last)
+          .position
+          .jumpTo(0);
+      await tester.pumpAndSettle();
+    }
   }
   if (state.startsWith('add')) {
     await _press(tester, find.text('기기 더하기'));

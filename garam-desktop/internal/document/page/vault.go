@@ -36,8 +36,15 @@ var ErrLocked = errorx.NewWithCode(errorx.KindUnavailable, CodeLocked,
 var ErrKeyLost = errorx.NewWithCode(errorx.KindFailedPrecondition, "cowork.key_lost",
 	"the keychain no longer holds this Cowork's key, so its files stay sealed", nil)
 
+// ErrKeyUnreadable is the reason a Cowork whose key is kept and cannot
+// be opened is shut. Nothing is written over the key.
+var ErrKeyUnreadable = errorx.NewWithCode(errorx.KindFailedPrecondition, "cowork.key_unreadable",
+	"this Cowork's key cannot be read, so its files stay sealed", nil)
+
 // IsLocked says whether err refuses a Cowork for want of its key.
-func IsLocked(err error) bool { return errors.Is(err, ErrLocked) || errors.Is(err, ErrKeyLost) }
+func IsLocked(err error) bool {
+	return errors.Is(err, ErrLocked) || errors.Is(err, ErrKeyLost) || errors.Is(err, ErrKeyUnreadable)
+}
 
 // Vault keeps sealed pages, versions, files and logs by page ID.
 type Vault struct {
@@ -80,8 +87,11 @@ func Open(ctx context.Context, root string, ring secret.Keyring) (*Vault, error)
 func (v *Vault) refuse(ctx context.Context, reason error) {
 	slog.WarnContext(ctx, "the personal Cowork is locked", "reason", reason)
 	why := error(ErrLocked)
-	if errors.Is(reason, ErrKeyLost) {
+	switch {
+	case errors.Is(reason, ErrKeyLost):
 		why = ErrKeyLost
+	case errors.Is(reason, secret.ErrUnreadable):
+		why = ErrKeyUnreadable
 	}
 	v.why.Store(&why)
 }

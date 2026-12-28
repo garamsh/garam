@@ -223,7 +223,8 @@ change holds documents or files of `bot/` alone, so the modules a change
 can affect are always among them. A Go test whose package did not change
 may then answer from the cache `dev` saved; where the slow checks run,
 and on `dev`, every test runs. The slow checks run after it, on `dev`: `make packages-check`,
-every check of the packages; `garam-mobile`'s `shots`, `check-android`,
+every check of the packages; the desktop app on macOS,
+`tooling/ci/desktop-os.sh` on a Mac; `garam-mobile`'s `shots`, `check-android`,
 `build-ios` and `shots-ios`; `bot/`'s `test-acp-engines` and
 `test-privileged-container`; and the operator's `test-e2e` and
 `test-connector-e2e`. A pull request on a path `tooling/ci/affected.sh`

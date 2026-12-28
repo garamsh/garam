@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../auth/lock_gate.dart';
 import '../auth/lock_port.dart';
 import '../auth/session_gate.dart';
-import '../deletion/deletion_port.dart';
 import '../design/theme.dart';
 import '../devices/devices_port.dart';
 import '../devices/link_port.dart';
@@ -11,6 +10,7 @@ import '../host/host_port.dart';
 import '../l10n/app_localizations.dart';
 import '../notices/notices_port.dart';
 import 'tab_shell.dart';
+import '../sign_ins/ways_port.dart';
 
 class GaramApp extends StatelessWidget {
   const GaramApp({
@@ -30,7 +30,7 @@ class GaramApp extends StatelessWidget {
 
   final HostPort host;
   final LockPort lock;
-  final DeletionPort session;
+  final WaysPort session;
 
   /// Null where this build cannot link a phone to a PC, which is every
   /// release until linking is released.

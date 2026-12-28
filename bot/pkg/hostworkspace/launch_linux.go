@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/pcaddress"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
 )
 
@@ -170,6 +171,7 @@ func (p *Provider) egress(name v1alpha1.Name, spec v1alpha1.Spec, sb sandboxSpec
 		Dir:               hostText(dir),
 		Any:               sb.unsandboxed,
 		Login:             sb.loginHosts,
+		PCTold:            pcaddress.FromEnvironment().Set(),
 	}
 	if account := profileOf(spec).Account.kept(sb.login); account != nil && sb.login != "" {
 		renews := p.renewing(*account, name, sb.login)

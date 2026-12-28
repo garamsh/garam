@@ -1,7 +1,10 @@
+//go:build !darwin && !windows
+
 package secretservice_test
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -30,6 +33,31 @@ func TestKeyring_AnOpenOneKeepsReadsAndForgetsWithNoPrompt(t *testing.T) {
 	assert.ErrorIs(t, secretservice.Delete("a"), secretservice.ErrNotFound)
 
 	assert.Zero(t, fake.Unlocks())
+}
+
+func TestKeyring_TheSharedSuiteHoldsOfASecretService(t *testing.T) {
+	secretservicetest.Start(t)
+
+	keyringSuite(t)
+}
+
+// What an earlier release kept is found by these two attributes, and a
+// computer's keyring is the one place it lies: nothing is written to
+// disk.
+func TestKeyring_KeepsAnItemOfTheSameShapeAndNoFile(t *testing.T) {
+	fake := secretservicetest.Start(t)
+	home := t.TempDir()
+	for _, name := range []string{"HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME"} {
+		t.Setenv(name, filepath.Join(home, name))
+	}
+
+	require.NoError(t, secretservice.Set("desktop-session/credentials", "value"))
+
+	assert.Equal(t, []map[string]string{{"service": "garam-desktop", "username": "desktop-session/credentials"}},
+		fake.Attributes())
+	entries, err := os.ReadDir(home)
+	require.NoError(t, err)
+	assert.Empty(t, entries)
 }
 
 func TestKeyring_NoneIsNoKeyringAndNothingToUnlock(t *testing.T) {

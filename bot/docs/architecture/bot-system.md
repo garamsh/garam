@@ -166,7 +166,7 @@ The standards are ADR 0037's.
 
 ### Workspaces and agents
 
-- **The desktop and a cluster run an engine differently on purpose** ([ADR 0099](./adr/0099-a-desktop-bots-engine-runs-unmodified-on-the-pcs-own-login-with-the-whole-process-in-an-os-sandbox.md)). On a PC the engine installed for the person runs unmodified on their own login, whole in an OS sandbox that `pkg/hostworkspace` makes (built on Linux, garam#3005). On an organization's cluster the engine runs inside a microVM on an API key the egress gateway puts in. MCP servers are given the same way in both. A microVM on the desktop is for the release after the first (garam#3007).
+- **The desktop and a cluster run an engine differently on purpose** ([ADR 0099](./adr/0099-a-desktop-bots-engine-runs-unmodified-on-the-pcs-own-login-with-the-whole-process-in-an-os-sandbox.md)). On a PC the engine installed for the person runs unmodified on their own login, whole in an OS sandbox that `pkg/hostworkspace` makes (built on Linux, garam#3005). On macOS and Windows that sandbox is in a Linux of garam's own on the PC ([garam ADR-0477](../../../docs/architecture/adr/0477-on-macos-and-windows-garams-bots-work-in-a-linux-of-garams-own-on-the-pc-which-runs-the-linux-daemon-as-it-is.md), not built). On an organization's cluster the engine runs inside a microVM on an API key the egress gateway puts in. MCP servers are given the same way in both. A microVM on the desktop is for the release after the first (garam#3007).
 - **garam keeps, copies and puts in no subscription token** ([ADR 0097](./adr/0097-garam-keeps-copies-and-puts-in-no-subscription-token-and-an-organizations-bot-reaches-its-model-with-an-api-key-by-default.md)). On a PC the engine uses the person's own login folder; on an organization's cluster a Bot is made with `auth: apiKey` and the egress gateway puts the cluster's key in, and a person who wants a subscription there signs in from the workspace's terminal.
 - **One workspace interface, many implementations** (ADR 0034). Interface 3 is the Go driver interface `Provider`, `api/workspace/v1alpha1/` (garam-bot#1206):
   - its operations are create, get, list, start, stop, delete, exec, files, dial and snapshot;
@@ -262,7 +262,7 @@ The standards are ADR 0037's.
 
 The daemon is the signed-in user's own `systemd --user` service ([ADR 0100](./adr/0100-the-pc-daemon-runs-as-the-signed-in-users-own-service.md), garam#3006), which the desktop app enables and starts; its state is in `$XDG_STATE_HOME/garam-bot` and its socket in `$XDG_RUNTIME_DIR/garam-bot`. garam ships no connector beside it ([garam ADR-0331](../../../docs/architecture/adr/0331-a-pc-is-not-a-place-garam-places-an-organizations-bots-on-and-garam-ships-no-host-connector.md), garam#3017): the daemon runs its person's own Bots, and garam places no organization's bots on a PC.
 
-These are designed in goal ④ and built in goal ⑤ (sauce, comment 19857097; ADR 0039), for Linux only now (comment 19877383). macOS comes later, and this design keeps its place: a launchd service, a Mac's container provider and a signed, notarized package (garam-bot#1263).
+These are designed in goal ④ and built in goal ⑤ (sauce, comment 19857097; ADR 0039), for Linux only now (comment 19877383). On macOS and Windows the same service will run in a Linux that garam's app sets up ([garam ADR-0477](../../../docs/architecture/adr/0477-on-macos-and-windows-garams-bots-work-in-a-linux-of-garams-own-on-the-pc-which-runs-the-linux-daemon-as-it-is.md), not built), so the daemon has no launchd service and no package of its own there.
 
 - **Ownership** (sauce, comment 19996127, which changes comment 19857166's `app/`):
   - the daemon, the engine, is garam-bot's: `garam-bot daemon` in the root module, usable without garam, and knowing no garam (ADR 0051);
@@ -282,12 +282,12 @@ These are designed in goal ④ and built in goal ⑤ (sauce, comment 19857097; A
   The connector rotates its key itself, and the person never sees it.
 - **Running several bots.** The daemon takes declarations through its local API, where garam's connector applies those garam placed, and reads the place's own from a directory of files. It runs all of them in one host child `garam-bot run`, which it serves interfaces 7 and 9, each Bot in a part with its own key, token and workspace from its providers (ADR 0047 decision 8):
   - container (Docker or Podman), or mvmd where the PC has KVM, on Linux, and a host sandbox as the default, decided and not built (garam ADR-0220);
-  - container on a Mac.
+  - the host sandbox inside garam's Linux on macOS and Windows, decided and not built (garam ADR-0477).
 
   A Bot garam declared and placed runs with the token garam's connector exchanges (RFC 8693) and serves it by interface 6, and takes its messages by interface 11. A Bot declared in a file runs with no controller token. garam's connector reads the place's objects through the local API and reports them to garam as a cluster connector does.
 - **The PC app,** through the local API, shows the place, its bots, their workspaces and their state, and follows them by its long poll. It hands garam's one-time token to garam's connector as a registration, which the connector claims once, and it starts and stops bots by the daemon's stop flag, which a controller's re-apply does not clear. A stop may wait for the task in hand. The app shows each bot's current and recent tasks from the daemon alone, never from garam (ADR 0053). It holds no bot's token, and it reports a daemon whose API release it does not support as unsupported.
 - **Service and network.** The daemon runs as the signed-in person's own systemd user service (ADR 0100, [daemon-linux.md](../operations/daemon-linux.md)), opens no inbound port, and stops with their session unless they turn lingering on. A bot that must stay up belongs on a cluster or a mvmd-host place.
-- **Costs left open.** A notarized macOS package needs an Apple Developer Program membership, decided when macOS starts (comment 19877383, garam-bot#1263).
+- **Costs of macOS and Windows.** garam ADR-0477 §"Installing, signing and updating the app" states them; the daemon has none of its own.
 
 ### Goals ④ and ⑤
 
@@ -312,7 +312,7 @@ These are designed in goal ④ and built in goal ⑤ (sauce, comment 19857097; A
   - 5.6. garam-bot: the container provider (Docker and Podman on Linux) and the mvmd provider. A Mac's container engine is later (garam-bot#1263). Needs garam-bot#1206.
   - 5.7. garam: the PC app's toolkit and packaging decided (a garam ADR), and the app scaffolded in the garam repository (garam#2128).
   - 5.8. garam-bot: the daemon's local API, versioned under `api/` with its conformance suite, served on the local socket (garam-bot#1234); garam: the PC app's device sign-in and registration through it (garam#2128). The Linux key store of garam's host connector (garam#2134) was dropped with the connector (garam ADR-0331). Needs 5.4 and 5.7.
-  - 5.9. garam-bot: the daemon as a systemd service, with packages for Linux (garam-bot#1234). Needs 5.4. A launchd service and a macOS package are later (garam-bot#1263).
+  - 5.9. garam-bot: the daemon as a systemd service, with packages for Linux (garam-bot#1234). Needs 5.4. macOS and Windows run this service in garam's Linux (garam ADR-0477).
   - 5.10. garam-bot: the codex adapter of interface 2, the ACP bridge run with codex-acp (ADR 0048, garam-bot#1235). Built, with opencode's and Antigravity's profiles; each engine runs on the user's own account or key (garam#2477), and opencode on a key alone (ADR 0138).
   - 5.11. End to end: a bot declared in garam runs on a mvmd-host place and on a Linux PC, shown in the PC app. Needs 5.3, 5.5, 5.6, 5.8 and 5.9.
 
@@ -389,8 +389,7 @@ A key made in code from a template that names it in no document or script is out
 - **sauce-level items, listed and not filed:**
   - the KMS root's key policy, which names who may sign and decrypt with it;
   - issuing naru's Cloudflare DNS token at the registration step (comment 19858505);
-  - registering garam's official app with GitHub, and later with each other service (B1), decided when goal ⑤ starts (comment 19858505);
-  - the Apple Developer membership, decided when macOS starts (comment 19877383, garam-bot#1263).
+  - registering garam's official app with GitHub, and later with each other service (B1), decided when goal ⑤ starts (comment 19858505).
 
 ## Rationale
 
@@ -416,7 +415,7 @@ A key made in code from a template that names it in no document or script is out
 
 ## Open questions
 
-- **The host sandbox off Linux and its allow-list.** The sandbox mechanism on macOS and on Windows, and where the host sandbox's proxy takes its allow-list from, are open (garam ADR-0220).
+- **The host sandbox's allow-list.** Where its proxy takes its allow-list from is open (garam ADR-0220).
 - **A place-declared bot's identity.** Whether a bot declared at its place gets a garam identity is open with garam: garam#2049 leaves it out of scope, and garam-bot-operator `connector.md` keeps it open. Until garam decides, such a bot has no garam token, no messages from garam and no `garam` tool mode.
 - **Who presents garam's bound tool tokens.** The bot's process itself, or the place's tool proxy asking it to sign each proof, is settled with B6. G6's proxy answers the controller mode `unsupported` and holds no garam key (ADR 0045). The key does not leave the bot's process either way. A place's model gateway presents none: it issues its own token (ADR 0044).
 - **The bot's memory.** Whether the memory store ADR 0040 keeps becomes the bot-memory interface, and where it lives at each place, is not decided.

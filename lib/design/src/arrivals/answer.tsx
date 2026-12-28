@@ -1,20 +1,10 @@
-import { CheckIcon, XIcon } from "lucide-react";
-import { useState } from "react";
-
-import { cn } from "../lib/class-names";
-import { Button } from "../ui/button";
-import { Input } from "../ui/input";
+import { Answers, Ended } from "./answers";
 import { useEnv } from "./env";
 import type { InboxRow } from "./model";
 import type { Answering } from "./port";
 
-// The one filled button keeps its clear border; the rest are outlined.
-const press = "h-10 rounded-row px-4 font-choice";
-const outlined = "border-foreground/16";
-
 // What a row is answered with: its buttons, a finish, one line, or how
-// it ended. An answer is sent once; while it is on its way nothing else
-// can be pressed.
+// it ended.
 export function AnswerArea({
   row,
   port,
@@ -26,121 +16,43 @@ export function AnswerArea({
   answered: () => void;
 }) {
   const { t, why, when } = useEnv();
-  const [words, setWords] = useState("");
-  // The button that was pressed, or -1 for a line.
-  const [sending, setSending] = useState<number>();
-  const [sent, setSent] = useState(false);
-  const [failed, setFailed] = useState<string>();
-  const { outcome } = row;
-  const send = async (which: number, call: () => Promise<void>) => {
-    setSending(which);
-    setFailed(undefined);
-    try {
-      await call();
-      setSent(true);
-      answered();
-    } catch (error) {
-      setFailed(why(error));
-      // Another may have answered first, which the next read says.
-      answered();
-    } finally {
-      setSending(undefined);
-    }
-  };
-  const busy = sending !== undefined || sent;
-  const line = words.trim();
-  const submit = () => {
-    if (!line || busy) return;
-    void send(-1, () =>
-      row.reply === "answer"
-        ? port.answer(row, { words: line })
-        : port.reply(row, line),
-    );
-  };
-  if (outcome)
+  if (row.outcome)
     return (
-      <>
-        <p className="mt-5 flex items-center gap-2 text-sm font-choice">
-          {outcome.takenBack ? (
-            <>
-              <XIcon aria-hidden className="size-4 text-muted-foreground" />
-              {t("arrivals.answer.takenBack")}
-            </>
-          ) : (
-            <>
-              <CheckIcon aria-hidden className="size-4 text-ok" />
-              {outcome.label ?? outcome.words}
-              <small className="ml-1 text-xs font-normal text-muted-foreground">
-                {outcome.by
-                  ? `${outcome.by.name}, ${when(outcome.at)}`
-                  : when(outcome.at)}
-              </small>
-            </>
-          )}
-        </p>
-        {outcome.note && <Note>{outcome.note}</Note>}
-      </>
+      <Ended
+        outcome={row.outcome}
+        takenBack={t("arrivals.answer.takenBack")}
+        when={when}
+      />
     );
   // A question takes no line once it has ended, and a line is offered
   // only where the row says what it becomes.
   const box = row.reply !== "none" && (row.reply !== "answer" || !!row.ask);
-  if (!row.ask && !row.finishable && !box) return null;
   return (
-    <>
-      <div className="mt-5 flex flex-wrap gap-2">
-        {row.ask?.buttons.map((button, place) => (
-          <Button
-            key={button.label}
-            variant={
-              button.kind === "primary"
-                ? "default"
-                : button.kind === "danger"
-                  ? "destructive"
-                  : "outline"
+    <Answers
+      buttons={row.ask?.buttons.map((button, place) => ({
+        ...button,
+        press: () => port.answer(row, { button: place }),
+      }))}
+      finish={
+        row.finishable && !row.ask
+          ? { label: t("arrivals.task.finish"), press: () => port.finish(row) }
+          : undefined
+      }
+      line={
+        box
+          ? {
+              label: placeholderOf(t, row),
+              send: (words) =>
+                row.reply === "answer"
+                  ? port.answer(row, { words })
+                  : port.reply(row, words),
             }
-            className={cn(press, button.kind === "default" && outlined)}
-            disabled={busy}
-            aria-busy={sending === place}
-            onClick={() =>
-              void send(place, () => port.answer(row, { button: place }))
-            }
-          >
-            {button.label}
-          </Button>
-        ))}
-        {row.finishable && !row.ask && (
-          <Button
-            className={press}
-            disabled={busy}
-            aria-busy={sending === 0}
-            onClick={() => void send(0, () => port.finish(row))}
-          >
-            {t("arrivals.task.finish")}
-          </Button>
-        )}
-        {box && (
-          <Input
-            aria-label={placeholderOf(t, row)}
-            placeholder={placeholderOf(t, row)}
-            value={words}
-            disabled={busy}
-            className="h-10 min-w-48 flex-1 rounded-row py-0 px-3 text-sm dark:bg-transparent"
-            onChange={(event) => setWords(event.target.value)}
-            onKeyDown={(event) => {
-              // Enter that ends a Hangul syllable is not the line's end.
-              if (event.key === "Enter" && !event.nativeEvent.isComposing)
-                submit();
-            }}
-          />
-        )}
-      </div>
-      {row.ask?.note && <Note>{row.ask.note}</Note>}
-      {failed && (
-        <p role="alert" className="mt-3 text-sm text-danger">
-          {failed}
-        </p>
-      )}
-    </>
+          : undefined
+      }
+      note={row.ask?.note}
+      why={why}
+      sent={answered}
+    />
   );
 }
 
@@ -150,8 +62,4 @@ function placeholderOf(t: ReturnType<typeof useEnv>["t"], row: InboxRow) {
   if (row.reply === "mail")
     return t("arrivals.reply.mail", { name: row.from?.name ?? "" });
   return t("arrivals.answer.other");
-}
-
-function Note({ children }: { children: string }) {
-  return <p className="mt-3 text-sm text-muted-foreground">{children}</p>;
 }

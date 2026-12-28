@@ -6,6 +6,8 @@
   "exports": {
     "./ui/*": "./src/ui/*.tsx",
     "./arrivals/*": "./src/arrivals/*",
+    "./task-pages/*": "./src/task-pages/*",
+    "./page-tasks/*": "./src/page-tasks/*",
     "./cowork/*": "./src/cowork/*",
     "./permissions/*": "./src/permissions/*",
     "./teams/*": "./src/teams/*",

@@ -192,8 +192,15 @@ class FakeIssuer {
         response.statusCode = HttpStatus.forbidden;
         response.write(jsonEncode({'reason': 'account_closing'}));
       } else {
-        response.write(jsonEncode({'grn': who}));
+        response.write(jsonEncode({'grn': who, 'nickname': '샘'}));
       }
+    } else if (got.path == '/api/v1/me/sign-ins') {
+      response.statusCode = ways.$1;
+      response.write(jsonEncode(ways.$2));
+    } else if (got.path.startsWith('/api/v1/me/sign-ins/')) {
+      final (status, reason) = removal;
+      response.statusCode = status;
+      if (reason != null) response.write(jsonEncode({'reason': reason}));
     } else if (got.path == '/api/v1/me/deletion') {
       if (deletionDropped) {
         final socket = await response.detachSocket(writeHeaders: false);
@@ -263,6 +270,18 @@ class FakeIssuer {
       },
     ),
   };
+
+  /// What listing the account's ways, and taking one off, answer.
+  (int, Object) ways = (
+    HttpStatus.ok,
+    {
+      'ways': [
+        {'kind': 'google', 'current': true},
+        {'kind': 'email', 'current': false},
+      ],
+    },
+  );
+  (int, String?) removal = (HttpStatus.noContent, null);
 
   /// Whether a deletion's request gets its connection cut and no answer.
   bool deletionDropped = false;

@@ -2,14 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../auth/apple_button.dart';
+import '../auth/again_buttons.dart';
 import '../auth/form_page.dart';
 import '../auth/password_screen.dart';
-import '../auth/provider_ways.dart';
 import '../auth/refusal_words.dart';
 import '../auth/session_port.dart';
 import '../design/measures.dart';
-import '../design/provider_colours.dart';
 import '../design/theme.dart';
 import '../design/wide_button.dart';
 import '../l10n/app_localizations.dart';
@@ -148,11 +146,9 @@ class _DeleteLoginScreenState extends State<DeleteLoginScreen> {
     final words = Words.of(context);
     final palette = paletteOf(context);
     final offers = _offers;
-    final apple = offers?.ways.contains(SignInWith.apple) ?? false;
-    final edge = ProviderColours.edgeBeside(Theme.of(context).brightness);
     return DeletionPage(
       title: words.deleteAccount,
-      gap: apple ? DeletionMeasures.providerGap : DeletionMeasures.buttonGap,
+      gap: againGap(offers?.ways ?? const {}),
       actions: [
         if (_refused case final why?) FormRefusal(refusalWords(words, why)),
         if (_off) FormRefusal(words.deletionOff),
@@ -161,27 +157,14 @@ class _DeleteLoginScreenState extends State<DeleteLoginScreen> {
           FormRefusal(words.unreachable),
           WideButton(label: words.retry, onPressed: _read),
         ],
-        if (offers != null && !_off) ...[
-          if (apple)
-            AppleButton(busy: _busy, onPressed: () => _with(SignInWith.apple)),
-          if (offers.ways.contains(SignInWith.google))
-            GoogleButton(
-              label: words.signInGoogle,
-              beside: apple,
-              busy: _busy,
-              onPressed: () => _with(SignInWith.google),
-            ),
-          WideButton(
-            label: words.signInPassword,
-            height: apple
-                ? StartMeasures.appleButtonHeight
-                : ButtonMeasures.tallHeight,
-            text: apple ? StartMeasures.appleRowLabel : ButtonMeasures.label,
-            edge: offers.ways.isEmpty ? null : edge,
+        if (offers != null && !_off)
+          ...againButtons(
+            context,
+            ways: offers.ways,
             busy: _busy,
-            onPressed: _password,
+            onProvider: _with,
+            onPassword: _password,
           ),
-        ],
       ],
       children: [
         Padding(

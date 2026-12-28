@@ -102,6 +102,13 @@ until Cowork is read there.
   and reads again after another sign-in. A session a read finds ended is
   forgotten, to sign in from the start. The mark garam knows the phone
   by stays, as at signing out.
+- **The settings list the ways the account signs in and take one off**
+  (`lib/sign_ins/`,
+  [ADR-0462](./adr/0462-a-person-adds-and-takes-off-ways-to-sign-in-by-proving-both-sides-and-an-address-in-common-only-tells-them-of-the-account-they-have.md)).
+  The only way has no button. Where garam asks for a newer sign-in or
+  one by another way, the person signs in again and the way is asked
+  for once more, not twice. The list is read again after each asking,
+  so what it shows is what garam holds. Adding a way is done on the web.
 - **Home is not drawn for an account that may be being deleted.** After
   a sign-in, or once such an account was shown, the app waits for the
   read and offers to try again where it fails. A deployment that refuses

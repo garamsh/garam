@@ -80,7 +80,7 @@ func (r *runner) startBrowser(w http.ResponseWriter, req *http.Request) {
 	var browser *Browser
 	if err == nil {
 		err = withScore(browserScore, r.log, func() (err error) {
-			browser, err = runBrowser(launch.Argv, string(launch.Egress), BrowserSpec{Hosts: launch.Hosts, Network: r.network})
+			browser, err = runBrowser(launch.Argv, string(launch.Egress), launch.reaches(r.network))
 			return err
 		})
 	}

@@ -1,7 +1,9 @@
 # ADR 0220: A bot's work runs on the host in an OS sandbox by default, and a container or a microVM is a choice
 
 > Status: accepted; decision 4 superseded by
-> [ADR-0451](./0451-one-bot-runs-without-isolation-where-its-owner-turns-it-on-at-that-pc-with-the-systems-password-and-this-replaces-developer-mode.md), not built
+> [ADR-0451](./0451-one-bot-runs-without-isolation-where-its-owner-turns-it-on-at-that-pc-with-the-systems-password-and-this-replaces-developer-mode.md), not built;
+> the mechanism on macOS and Windows decided by
+> [ADR-0477](./0477-on-macos-and-windows-garams-bots-work-in-a-linux-of-garams-own-on-the-pc-which-runs-the-linux-daemon-as-it-is.md)
 > Date: 2026-12-11
 
 Drafted for #2402, which reserves 0220.

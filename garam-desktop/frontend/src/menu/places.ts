@@ -67,7 +67,8 @@ const HANDED_ABOUT: Record<string, string> = { teams: "team.tab " };
 const OFFERED: Record<string, string[]> = {
   cowork: ["cowork.place", "cowork.view", "cowork.history"],
   documents: ["cowork.place", "cowork.view", "cowork.history"],
-  settings: ["settings.skill"],
+  settings: ["settings.skill", "automations.open"],
+  bots: ["automations.open"],
 };
 
 // Whether the screen `view` keeps what it shows under this held name.

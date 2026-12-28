@@ -128,8 +128,8 @@ func (s *AutomationListService) AutomationRows(ctx context.Context) ([]Automatio
 		return nil, err
 	}
 	// The switch holds what is on: one turned off stays off.
-	held := func(state string) string {
-		if stop.On && state != StateOff && state != StateDone {
+	held := func(state string, on bool) string {
+		if stop.On && on && state != StateOff {
 			return StateStopped
 		}
 		return state
@@ -137,7 +137,8 @@ func (s *AutomationListService) AutomationRows(ctx context.Context) ([]Automatio
 	rows := []AutomationRow{}
 	for _, r := range automations {
 		rows = append(rows, AutomationRow{
-			Kind: rowKind(r), Bot: r.Spec.Bot, State: held(rowState(r)), Automation: &r,
+			Kind: rowKind(r), Bot: r.Spec.Bot, State: held(rowState(r), r.Spec.On),
+			Automation: &r,
 		})
 	}
 	for _, p := range all {
@@ -148,10 +149,10 @@ func (s *AutomationListService) AutomationRows(ctx context.Context) ([]Automatio
 		if err != nil {
 			return nil, err
 		}
-		rows = append(rows, AutomationRow{Kind: RowMessage, Bot: p.ID, State: held(state)})
+		rows = append(rows, AutomationRow{Kind: RowMessage, Bot: p.ID, State: held(state, true)})
 	}
 	for _, w := range waits {
-		rows = append(rows, AutomationRow{Kind: RowWait, Bot: w.Bot, State: held(StateWaiting), Wait: &w})
+		rows = append(rows, AutomationRow{Kind: RowWait, Bot: w.Bot, State: held(StateWaiting, true), Wait: &w})
 	}
 	return rows, nil
 }

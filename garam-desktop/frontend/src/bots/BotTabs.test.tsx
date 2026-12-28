@@ -11,8 +11,7 @@ import { Origin } from "../../bindings/github.com/garamsh/garam/bot/api/daemon/v
 import { BotConnectors } from "./BotConnectors";
 import { BotProfile } from "./BotProfile";
 import { BotInstructions } from "./BotInstructions";
-import { Automations } from "./Automations";
-import { type Automation, Every, type Connector, Kind } from "../core/hub";
+import { type Connector } from "../core/hub";
 import type { Bot, Core } from "../core/place";
 import { Fault } from "../core/place";
 import { botSettings } from "../testing/stubSettings";
@@ -119,56 +118,6 @@ test("gives a connector to the bot and takes one back", async () => {
   await waitFor(() =>
     expect(takeBackConnector).toHaveBeenCalledWith("mail", "ada"),
   );
-});
-
-test("lists only the bot's own automations", async () => {
-  const one = (id: string, who: string): Automation => ({
-    id,
-    spec: {
-      bot: who,
-      schedule: { every: Every.EveryDay, interval: 0, at: "09:00", days: null },
-      on: true,
-      when: { scope: "org", senders: null, contains: null },
-      allow: { tools: null, outputs: null },
-    },
-    instruction: `${who}'s task`,
-    status: {
-      lastFiredAt: null,
-      nextAt: null,
-      error: "",
-      held: false,
-      unchecked: false,
-      restart: false,
-      checkKey: false,
-      address: "",
-      waiting: "",
-    },
-  });
-  const core = {
-    ...stubCore(),
-    participants: async () => [
-      {
-        id: "ada",
-        kind: Kind.KindBot,
-        name: "Ada",
-        role: "",
-        look: "",
-      },
-      {
-        id: "bo",
-        kind: Kind.KindBot,
-        name: "Bo",
-        role: "",
-        look: "",
-      },
-    ],
-    automations: async () => [one("a1", "ada"), one("a2", "bo")],
-  };
-  render(<Automations core={core} bot="ada" />);
-
-  expect(await screen.findByText("ada's task")).toBeDefined();
-  expect(screen.queryByText("bo's task")).toBeNull();
-  expect(screen.queryByRole("heading", { name: "Automations" })).toBeNull();
 });
 
 test("says why the instructions could not be read", async () => {

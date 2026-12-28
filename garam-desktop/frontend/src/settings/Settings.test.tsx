@@ -15,7 +15,7 @@ test("goes to the stop switch's line where another screen leads", async () => {
     <UpdatesProvider core={core}>
       <Settings
         core={core}
-        section="computer"
+        section="automations"
         show={() => {}}
         changed={() => {}}
         finding={false}
@@ -36,8 +36,6 @@ test("goes to the stop switch's line where another screen leads", async () => {
   );
 
   await waitFor(() => expect(reached).toHaveBeenCalled());
-  expect(document.activeElement?.textContent).toContain(
-    "Stop what starts by itself",
-  );
-  expect(screen.getByRole("switch", { name: /Stop what/ })).toBeTruthy();
+  expect(document.activeElement?.textContent).toContain("Stop everything");
+  expect(screen.getByRole("switch", { name: "Stop everything" })).toBeTruthy();
 });

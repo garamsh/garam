@@ -51,7 +51,6 @@ import { Permissions } from "../orgs/Permissions";
 import { type Core, ListingState } from "../core/place";
 import { Profile } from "../auth/Profile";
 import { Secrets } from "./Secrets";
-import { StopSwitch } from "./StopSwitch";
 import { skillsPort, useSkills, useSkillsEnv } from "../skills/skillsPort";
 import { useRead } from "../lib/useRead";
 import { WorkspaceDefault } from "../bots/WorkspaceDefault";
@@ -66,6 +65,7 @@ const MINE_SCREENS: SettingsKey[] = [
   "notifications",
   "look",
   "connectors",
+  "automations",
   "computer",
 ];
 
@@ -133,8 +133,13 @@ export function Settings({
   openPage,
   sought,
   reached,
+  openChat,
+  newBot,
 }: {
   core: Core;
+  // Opens the chat with a bot, and the card a bot is made with.
+  openChat?: (bot: string) => void;
+  newBot?: () => void;
   section: SettingsSection;
   show: (section: SettingsSection) => void;
   overview?: Overview;
@@ -303,7 +308,13 @@ export function Settings({
               )}
             </>
           ) : (
-            <Page core={core} section={shown} account={account} />
+            <Page
+              core={core}
+              section={shown}
+              account={account}
+              openChat={openChat}
+              newBot={newBot}
+            />
           )}
         </div>
       </div>
@@ -315,7 +326,11 @@ function Page({
   core,
   section,
   account,
+  openChat,
+  newBot,
 }: {
+  openChat?: (bot: string) => void;
+  newBot?: () => void;
   core: Core;
   section: SettingsKey;
   account: Parameters<typeof Settings>[0]["account"];
@@ -347,6 +362,8 @@ function Page({
           <Secrets core={core} />
         </SettingsPage>
       );
+    case "automations":
+      return <Automations core={core} openChat={openChat} newBot={newBot} />;
     case "devices":
       return <Devices core={core} />;
     case "computer":
@@ -354,8 +371,6 @@ function Page({
         <SettingsPage title={t(SECTION_WORDS.computer)}>
           <Advanced core={core} />
           <WorkspaceDefault core={core} />
-          <StopSwitch core={core} />
-          <Automations core={core} />
           <HubSettings core={core} />
           <Groups core={core} />
         </SettingsPage>

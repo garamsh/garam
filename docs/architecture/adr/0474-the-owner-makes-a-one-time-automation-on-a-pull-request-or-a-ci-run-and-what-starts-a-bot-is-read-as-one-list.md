@@ -1,7 +1,6 @@
 # ADR 0474: The owner makes a one-time automation on a pull request or a CI run, and what starts a bot is read as one list
 
-> Status: accepted, built in part (no screen shows the list or makes
-> the automation yet); amends
+> Status: accepted, built; amends
 > [ADR-0450](./0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md)
 > (decision 22: a pull request's title is shown to the owner who picks
 > one)

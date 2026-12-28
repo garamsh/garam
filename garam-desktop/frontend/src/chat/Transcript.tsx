@@ -45,7 +45,7 @@ const SPENT = {
 // holds; none for a reason this app does not know.
 function refused({ outside, task, reason = "" }: Entry): Word | undefined {
   if (!outside || task !== "failed") return undefined;
-  if (reason === "botInOrganization") return "automations.unable.organization";
+  if (reason === "botInOrganization") return "transcript.botInOrganization";
   if (reason === "waitedTooLong") return "transcript.waitedTooLong";
   return UNABLE[reason];
 }

@@ -10,9 +10,12 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -70,6 +73,7 @@ const (
 	askRefusal    = "ask: refusal"
 	askError      = "ask: error"
 	askHold       = "conformance: hold"
+	askStays      = "ask: stays " // leaves a child of its own and a detached one, their pids in files of the folder named
 )
 
 // agentSeen is what the fake agent reports of its session for askEnv.
@@ -308,6 +312,16 @@ func (f *fakeAgent) prompt(m fakeMessage) {
 	}
 	end := func(stopReason string) { f.result(m.ID, map[string]any{"stopReason": stopReason}) }
 	switch {
+	case strings.Contains(last, askStays):
+		// One the agent keeps, as it does a tool server, and one a command of its put in the background.
+		dir := last[strings.Index(last, askStays)+len(askStays):]
+		kept := exec.Command("sleep", "60")
+		_ = kept.Start()
+		_ = os.WriteFile(filepath.Join(dir, "kept"), []byte(strconv.Itoa(kept.Process.Pid)), 0o600)
+		detached := exec.Command("sh", "-c", `sleep 60 >/dev/null 2>&1 & echo $! > "$0"`, filepath.Join(dir, "detached"))
+		detached.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+		_ = detached.Run()
+		end("end_turn")
 	case strings.HasSuffix(last, askHold):
 		<-f.cancel
 		end("cancelled")

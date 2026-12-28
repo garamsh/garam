@@ -1156,6 +1156,13 @@ for the PC, and draws no choice while one kind is all there is.
   kind. **Decided, not built:** it becomes a setting of each bot, which
   root keeps and no declaration names, and developer mode goes
   ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-turns-it-on-at-that-pc-with-the-systems-password-and-this-replaces-developer-mode.md)).
+- **Decided, not built: macOS and Windows.** There a bot works in the
+  same sandbox, inside a Linux of garam's own: a virtual machine on
+  macOS, a WSL 2 distribution on Windows. That Linux has no folder,
+  screen, clipboard or saved login of the PC, and isolation cannot be
+  turned off. The app starts without it and says that bots are not set
+  up. The app without bots is built first
+  ([ADR-0477](./adr/0477-on-macos-and-windows-garams-bots-work-in-a-linux-of-garams-own-on-the-pc-which-runs-the-linux-daemon-as-it-is.md)).
 - **Not built:** "This desktop" is an environment a bot can be made
   with, beside the OS sandbox, which stays the default. It is no
   workspace kind: the engine stays in the host sandbox, and the bot
@@ -1615,7 +1622,12 @@ developer-mode on|off` under a polkit action of its own, which asks
   [desktop-update.md](./desktop-update.md) §The button holds the design
   ([ADR-0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)).
 - The package's updates come from the repositories of ADR-0376.
-  AppImage, Flatpak, Snap and macOS are not built.
+  AppImage, Flatpak and Snap are not built.
+- **Decided, not built:** macOS has a signed and notarized app in a disk
+  image, which updates itself, and Windows an MSIX package in the
+  Microsoft Store, which updates it. Neither carries the Linux bots work
+  in: the app downloads it when bots are set up
+  ([ADR-0477](./adr/0477-on-macos-and-windows-garams-bots-work-in-a-linux-of-garams-own-on-the-pc-which-runs-the-linux-daemon-as-it-is.md)).
 
 ## What it does not decide
 
@@ -1666,6 +1678,8 @@ account's places and bots are is the platform's.
 
 ## Decisions this rests on
 
+- [ADR-0477](./adr/0477-on-macos-and-windows-garams-bots-work-in-a-linux-of-garams-own-on-the-pc-which-runs-the-linux-daemon-as-it-is.md)
+  — accepted, not built: the app and its bots on macOS and Windows
 - [ADR-0455](./adr/0455-the-desktop-app-keeps-unsaved-writing-on-a-cowork-page-in-its-core-sealed-with-the-coworks-other-files-and-closes-on-what-it-has-kept.md)
   — unsaved writing on a Cowork page is kept by the core, and the app
   closes on what it has kept; accepted

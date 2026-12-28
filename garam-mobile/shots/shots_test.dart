@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:garam_mobile/devices/page_tile.dart';
 import 'package:garam_mobile/notices/notices_port.dart';
 import 'package:garam_mobile/notices/notify_ask_screen.dart';
@@ -38,6 +39,7 @@ import 'package:garam_mobile/auth/age_screen.dart';
 import 'package:garam_mobile/auth/apple_button.dart';
 import 'package:garam_mobile/auth/session_port.dart';
 import 'package:garam_mobile/deletion/deletion_port.dart';
+import 'package:garam_mobile/sign_ins/ways_port.dart';
 import 'package:garam_mobile/design/wide_button.dart';
 import 'package:garam_mobile/design/back_arrow.dart';
 import 'package:garam_mobile/design/measures.dart';
@@ -106,7 +108,7 @@ Future<void> _show(
   double textScale = 1,
   HostPort? host,
   LockPort? lock,
-  DeletionPort? session,
+  WaysPort? session,
   LinkPort? link,
   DevicesPort? devices,
   NoticesPort? notices,
@@ -154,6 +156,75 @@ Future<void> _save(WidgetTester tester, String name) async {
     File('${_out.path}/$name.png').writeAsBytesSync(png!.buffer.asUint8List());
   });
 }
+
+/// The ways an account signs in, from the settings; with [remove] the
+/// question before one goes, and with [one] a single way.
+Future<void> _showWays(
+  WidgetTester tester,
+  Phone phone, {
+  bool remove = false,
+  bool one = false,
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  final session = FakeSession()
+    ..methods = [
+      const SignInMethod('google', current: true),
+      if (!one) const SignInMethod('apple'),
+      if (!one) const SignInMethod('email'),
+    ];
+  await _show(
+    tester,
+    phone,
+    tab: AppTab.home,
+    session: session,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+  );
+  Future<void> press(Finder found) async {
+    await tester.ensureVisible(found);
+    await tester.tap(found);
+    await tester.pumpAndSettle();
+  }
+
+  await press(find.byTooltip('설정'));
+  await press(find.text('로그인 방법'));
+  if (remove) await press(find.text('연결 해제').first);
+  await _loadMarks(tester);
+}
+
+/// The provider's mark is a picture, decoded outside the test's clock.
+Future<void> _loadMarks(WidgetTester tester) async {
+  for (final image in find.byType(Image).evaluate().toList()) {
+    await tester.runAsync(
+      () => precacheImage((image.widget as Image).image, image),
+    );
+  }
+  await tester.pumpAndSettle();
+}
+
+Map<String, Finder> _waysParts() => {
+  'back': find.byType(BackArrow).last,
+  'account': find
+      .ancestor(of: find.text('계정: 샘'), matching: find.byType(Padding))
+      .first,
+  'name': find.text('Google'),
+  'button': find
+      .ancestor(of: find.text('연결 해제').first, matching: find.byType(InkWell))
+      .first,
+  'second name': find.text('Apple'),
+};
+
+Map<String, Finder> _waysRemoveParts() => {
+  'title': find.textContaining('해제할까요'),
+  'line': find.textContaining('로그아웃됩니다'),
+  'cancel': _wideButton('취소'),
+  'remove': find
+      .ancestor(of: find.text('연결 해제').last, matching: find.byType(Ink))
+      .first,
+};
 
 Finder _within(Finder of, Finder matching) =>
     find.descendant(of: of, matching: matching).first;
@@ -489,6 +560,111 @@ Map<String, Finder> _resetElsewhereParts() => {
     'provider': find.byType(AppleButton),
   if (find.text('로그인으로 돌아가기').evaluate().isNotEmpty)
     'back link': _linkOf('로그인으로 돌아가기'),
+};
+
+/// The licences the pictures list, the one opened being the drawing's.
+Stream<LicenseEntry> _licenceSamples() async* {
+  for (final name in [
+    'async',
+    'characters',
+    'clock',
+    'collection',
+    'ffi',
+    'file',
+    'flutter',
+    'flutter_markdown_plus',
+    'flutter_secure_storage',
+    'google_sign_in',
+    'http',
+    'intl',
+  ]) {
+    yield LicenseEntryWithLineBreaks([name], 'Sample.');
+  }
+  yield const LicenseEntryWithLineBreaks([
+    'crypto',
+  ], 'Copyright 2015, the Dart project authors.\n\nSample.');
+}
+
+/// The end of the settings (0), the licences (1) or one licence (2).
+Future<void> _showAbout(
+  WidgetTester tester,
+  Phone phone,
+  int screen, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  // Both are a test's run, though not under test/.
+  // ignore: invalid_use_of_visible_for_testing_member
+  PackageInfo.setMockInitialValues(
+    appName: 'garam',
+    packageName: 'sh.garam.mobile',
+    version: '0.1.0',
+    buildNumber: '1',
+    buildSignature: '',
+  );
+  // ignore: invalid_use_of_visible_for_testing_member
+  LicenseRegistry.reset();
+  LicenseRegistry.addLicense(_licenceSamples);
+  await _showSettings(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+  );
+  final list = find
+      .descendant(
+        of: find.byType(SettingsScreen),
+        matching: find.byType(Scrollable),
+      )
+      .first;
+  final position = tester.state<ScrollableState>(list).position;
+  // A lazy list learns its end as it is scrolled to.
+  for (var i = 0; i < 3; i++) {
+    position.jumpTo(position.maxScrollExtent);
+    await tester.pump();
+  }
+  if (screen == 0) return;
+  await tester.tap(find.text('오픈소스 라이선스'));
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+  if (screen == 1) return;
+  await tester.scrollUntilVisible(
+    find.text('crypto'),
+    -100,
+    scrollable: find.byType(Scrollable).last,
+  );
+  await tester.tap(find.text('crypto'));
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+}
+
+Finder _rowOf(String text) =>
+    find.ancestor(of: find.text(text), matching: find.byType(InkWell)).first;
+
+Map<String, Finder> _aboutParts() => {
+  'section': find
+      .ancestor(of: find.text('정보'), matching: find.byType(Padding))
+      .first,
+  'terms row': _rowOf('이용약관'),
+  'name': find.text('이용약관'),
+  'chevron': _within(_rowOf('이용약관'), find.byType(Line)),
+  'licences row': _rowOf('오픈소스 라이선스'),
+  'version name': find.text('버전'),
+  'version': find.text('0.1.0'),
+};
+
+Map<String, Finder> _licencesParts() => {
+  'title': find.text('오픈소스 라이선스').last,
+  'first row': _rowOf('async'),
+  'name': find.text('async'),
+  'chevron': _within(_rowOf('async'), find.byType(Line)),
+};
+
+Map<String, Finder> _licenceParts() => {
+  'title': find.text('crypto').last,
+  'first paragraph': find.text('Copyright 2015, the Dart project authors.'),
 };
 
 /// The password screen of the drawing: a wrong password just refused.
@@ -1188,6 +1364,14 @@ Future<void> _showDevices(
   if (state == 'removed' || state == 'remove') {
     await _press(tester, find.text('빼기').last);
     if (state == 'removed') await _press(tester, find.text('빼기').last);
+    // Pressing brought the button into view; the drawing is of the top.
+    if (textScale == 1) {
+      tester
+          .state<ScrollableState>(find.byType(Scrollable).last)
+          .position
+          .jumpTo(0);
+      await tester.pumpAndSettle();
+    }
   }
   if (state.startsWith('add')) {
     await _press(tester, find.text('기기 더하기'));
@@ -1472,6 +1656,26 @@ void main() {
         }
       }
     }
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    for (final theme in [ThemeMode.light, ThemeMode.dark]) {
+      for (final (size, scale) in [('', 1.0), ('-largest', _iphone.largest)]) {
+        for (final state in Notices.values) {
+          await _showDevices(
+            tester,
+            _iphone,
+            'settings',
+            theme: theme,
+            textScale: scale,
+            notices: FakeNotices(state: state),
+          );
+          expect(tester.takeException(), isNull);
+          await _save(
+            tester,
+            'ios-settings-notify-${state.name}-${theme.name}$size',
+          );
+        }
+      }
+    }
     debugDefaultTargetPlatformOverride = null;
   });
 
@@ -1529,6 +1733,14 @@ void main() {
           await _showSettings(tester, phone, theme: theme, textScale: scale);
           expect(tester.takeException(), isNull);
           await _save(tester, '${phone.name}-settings-${theme.name}$size');
+          for (final (at, name) in [
+            (0, 'settings-end'),
+            (1, 'licences'),
+            (2, 'licence'),
+          ]) {
+            await _showAbout(tester, phone, at, theme: theme, textScale: scale);
+            await _save(tester, '${phone.name}-$name-${theme.name}$size');
+          }
           for (final (state, lock) in [
             ('locked', FakeLock(passes: false)),
             ('no-screen-lock', FakeLock(screenLock: false)),
@@ -1758,6 +1970,35 @@ void main() {
     });
   }
 
+  for (final phone in [_iphone, _android]) {
+    testWidgets('ways screens: ${phone.name}', (tester) async {
+      debugDefaultTargetPlatformOverride = phone.platform;
+      for (final theme in [ThemeMode.light, ThemeMode.dark]) {
+        for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
+          for (final (state, remove, one) in [
+            ('ways', false, false),
+            ('ways-remove', true, false),
+            ('ways-one', false, true),
+          ]) {
+            await _showWays(
+              tester,
+              phone,
+              remove: remove,
+              one: one,
+              theme: theme,
+              textScale: scale,
+            );
+            expect(tester.takeException(), isNull, reason: '$state $size');
+            await _save(tester, '${phone.name}-$state-${theme.name}$size');
+          }
+        }
+      }
+      debugDefaultTargetPlatformOverride = null;
+      tester.view.reset();
+      tester.platformDispatcher.clearAllTestValues();
+    });
+  }
+
   testWidgets('the screens measure as drawn', (tester) async {
     // Apple's button is the system's own view and is not drawn here.
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -1772,8 +2013,11 @@ void main() {
       List<(Phone, List<drawing.Drawn>)> drawings,
       List<(String, double, int, int)> texts,
       Future<void> Function(Phone) show,
-      Map<String, Finder> Function() partsOf,
-    ) async {
+      Map<String, Finder> Function() partsOf, {
+      // The part heights are read from, where the screen above it is not
+      // the drawing's.
+      String? from,
+    }) async {
       table.addAll([
         '',
         '| $screen | part | drawing x y w h | app x y w h | off |',
@@ -1783,8 +2027,13 @@ void main() {
         debugDefaultTargetPlatformOverride = phone.platform;
         await show(phone);
         final parts = partsOf();
-        for (final (part, x, y, w, h) in drawn) {
-          final rect = tester.getRect(parts[part]!);
+        final drawnTop = from == null
+            ? 0.0
+            : drawn.firstWhere((row) => row.$1 == from).$3!;
+        final appTop = from == null ? 0.0 : tester.getRect(parts[from]!).top;
+        for (final (part, x, absoluteY, w, h) in drawn) {
+          final y = absoluteY == null ? null : absoluteY - drawnTop;
+          final rect = tester.getRect(parts[part]!).translate(0, -appTop);
           final expected = [x, y, w, h];
           final actual = [rect.left, rect.top, rect.width, rect.height];
           var off = 0.0;
@@ -2097,6 +2346,38 @@ void main() {
       (phone) => _showSettings(tester, phone, size: framed),
       _settingsParts,
     );
+    for (final (screen, at, drawings, texts, parts) in [
+      (
+        'about',
+        0,
+        [(_iphone, drawing.aboutIos), (_android, drawing.aboutAndroid)],
+        drawing.aboutTexts,
+        _aboutParts,
+      ),
+      (
+        'licences',
+        1,
+        [(_iphone, drawing.licencesIos), (_android, drawing.licencesAndroid)],
+        drawing.licencesTexts,
+        _licencesParts,
+      ),
+      (
+        'licence',
+        2,
+        [(_iphone, drawing.licenceIos), (_android, drawing.licenceAndroid)],
+        drawing.licenceTexts,
+        _licenceParts,
+      ),
+    ]) {
+      await measure(
+        screen,
+        drawings,
+        texts,
+        (phone) => _showAbout(tester, phone, at, size: framed),
+        parts,
+        from: at == 0 ? 'section' : null,
+      );
+    }
     await measure(
       'notify ask',
       [(_android, drawing.notifyAskAndroid)],
@@ -2104,10 +2385,11 @@ void main() {
       (phone) => _showNotifyAsk(tester, phone, size: framed),
       _notifyAskParts,
     );
-    for (final (screen, state, drawn, texts, parts) in [
+    for (final (screen, state, ios, android, texts, parts) in [
       (
         'notification row',
         Notices.on,
+        drawing.noticeRowIos,
         drawing.noticeRowAndroid,
         drawing.noticeRowTexts,
         _noticeRowParts,
@@ -2115,6 +2397,7 @@ void main() {
       (
         'notification blocked',
         Notices.blocked,
+        drawing.noticeBlockedIos,
         drawing.noticeBlockedAndroid,
         drawing.noticeRowTexts,
         _noticeBlockedParts,
@@ -2122,7 +2405,7 @@ void main() {
     ]) {
       await measure(
         screen,
-        [(_android, drawn)],
+        [(_iphone, ios), (_android, android)],
         texts,
         (phone) => _showDevices(
           tester,
@@ -2324,6 +2607,20 @@ void main() {
         parts,
       );
     }
+    await measure(
+      'ways',
+      [(_iphone, drawing.waysIos), (_android, drawing.waysAndroid)],
+      drawing.waysTexts,
+      (phone) => _showWays(tester, phone, size: framed),
+      _waysParts,
+    );
+    await measure(
+      'ways remove',
+      [(_iphone, drawing.waysRemoveIos), (_android, drawing.waysRemoveAndroid)],
+      drawing.waysRemoveTexts,
+      (phone) => _showWays(tester, phone, remove: true, size: framed),
+      _waysRemoveParts,
+    );
     debugDefaultTargetPlatformOverride = null;
     tester.view.reset();
     File('${_out.path}/measure.md').writeAsStringSync('${table.join('\n')}\n');

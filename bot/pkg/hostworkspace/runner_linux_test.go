@@ -721,7 +721,7 @@ func TestRunner_GoesOnForOneThatTakesTheLeaseAsItRunsOut(t *testing.T) {
 func TestRunner_ToldToEndLetsTheWorkspaceEndItsWork(t *testing.T) {
 	requireSandbox(t)
 	cfg := testConfig(t)
-	cfg.Entrypoint = []string{"sh", "-c", "trap 'sleep 0.3; echo done > /workspace/ended; exit 0' TERM; while :; do sleep 0.05; done"}
+	cfg.Entrypoint = []string{"sh", "-c", "trap 'sleep 0.3; echo done > /workspace/ended; exit 0' TERM; : > /workspace/ready; while :; do sleep 0.05; done"}
 	p := newTestProvider(t, cfg)
 	running(t, p, "one", v1alpha1.Spec{})
 	run := runOf(p, "one")
@@ -730,6 +730,11 @@ func TestRunner_ToldToEndLetsTheWorkspaceEndItsWork(t *testing.T) {
 	runner, _, ok := statOf(state.PID)
 	require.True(t, ok)
 	require.NotEqual(t, os.Getpid(), runner)
+	// The workspace runs before its shell has set the trap, and a signal until then ends the shell.
+	require.Eventually(t, func() bool {
+		_, err := os.Stat(filepath.Join(cfg.dir("one"), "data", "ready"))
+		return err == nil
+	}, 10*time.Second, 5*time.Millisecond)
 	require.NoError(t, syscall.Kill(runner, syscall.SIGTERM))
 	select {
 	case <-run.done:

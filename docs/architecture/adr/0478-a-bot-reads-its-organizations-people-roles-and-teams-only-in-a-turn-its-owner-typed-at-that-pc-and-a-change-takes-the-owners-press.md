@@ -1,10 +1,8 @@
 # ADR 0478: A bot reads its organization's people, roles and teams only in a turn its owner typed at that PC, and a change takes the owner's press
 
-> Status: accepted, not built; settles what
-> [ADR-0476](./0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)
-> decision 8 left open; supersedes in part ADR-0123 (decisions 3, 4 and
-> 6, for what manages an organization); garam-server's part is its
-> ADR-0471
+> Status: superseded by
+> [ADR-0480](./0480-a-bot-manages-its-organization-as-a-person-does-by-permission-alone-and-never-past-what-it-and-its-owner-hold.md),
+> never built
 > Date: 2026-12-28
 
 The owner (sauce) decided that a bot with the right may do by its tools

@@ -167,14 +167,13 @@ PhoneHost phoneHost(Account account, {PhonePush? push}) {
   );
 }
 
-/// Null where this phone is never woken: an iPhone is not yet.
-PhonePush? phonePush(Account account) {
-  if (!Platform.isAndroid) return null;
+PhonePush phonePush(Account account) {
   final preferences = SharedPreferencesAsync();
   const key = 'push.choice';
   return PhonePush(
     relay: Relay(account.callApi),
     system: const NativePush(),
+    platform: Platform.isIOS ? 'ios' : 'android',
     chosen: () async =>
         PushChoice.values.asNameMap()[await preferences.getString(key)],
     keep: (choice) => choice == null

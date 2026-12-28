@@ -30,16 +30,6 @@ import (
 // person: the native client the deployment registers (ADR-0340).
 var App = session.App{SignIn: "sign in from the app", Client: "desktop"}
 
-// credentialsDir is the folder under garam's config folder that holds
-// the app's own credentials file, apart from the CLI's.
-const credentialsDir = "desktop"
-
-// SessionPath is the app's credentials file under configHome, which
-// is $XDG_CONFIG_HOME.
-func SessionPath(configHome string) (string, error) {
-	return session.Path(configHome, credentialsDir)
-}
-
 // Place is an instance of the account, where bots are declared.
 type Place struct {
 	// GRN names the place.

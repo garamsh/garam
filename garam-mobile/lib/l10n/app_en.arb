@@ -129,6 +129,9 @@
   },
   "answerFailed": "Your answer did not go through. Press again.",
   "settings": "Settings",
+  "about": "About",
+  "licences": "Open source licenses",
+  "version": "Version",
   "security": "Security",
   "appLock": "App lock",
   "appLockSays": "Checks it is you when the app opens",
@@ -152,6 +155,63 @@
   "unreachable": "garam cannot be reached now. Try again in a while.",
   "account": "Account",
   "signOut": "Sign out",
+  "signInMethods": "Sign-in methods",
+  "methodsAccount": "Account: {name}",
+  "@methodsAccount": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "usernameWay": "Username",
+  "emailWay": "Email",
+  "otherWayName": "Another method",
+  "disconnect": "Disconnect",
+  "disconnectNamed": "Disconnect {way}",
+  "@disconnectNamed": {
+    "placeholders": {
+      "way": {
+        "type": "String"
+      }
+    }
+  },
+  "onlyMethod": "You can't disconnect your only method.",
+  "disconnectAsk": "Disconnect {way} sign-in?",
+  "@disconnectAsk": {
+    "placeholders": {
+      "way": {
+        "type": "String"
+      }
+    }
+  },
+  "disconnectMeans": "Devices signed in with {way} will be signed out.",
+  "@disconnectMeans": {
+    "placeholders": {
+      "way": {
+        "type": "String"
+      },
+      "particle": {
+        "type": "String"
+      }
+    }
+  },
+  "disconnectNotNow": "You can't disconnect it now",
+  "disconnectAddedRecently": "Wait 7 days after connecting this method to disconnect another.",
+  "disconnectOtherWay": "You signed in with {way}. Sign in another way to disconnect it.",
+  "@disconnectOtherWay": {
+    "placeholders": {
+      "way": {
+        "type": "String"
+      },
+      "particle": {
+        "type": "String"
+      }
+    }
+  },
+  "signInAgainTitle": "Sign in again",
+  "methodsSignInAgain": "Sign in once more to make changes.",
+  "acknowledge": "OK",
   "signInGoogle": "Sign in with Google",
   "signInUnfinished": "Sign-in did not finish. Try again or use another way.",
   "offlineTitle": "Can't reach garam\nright now",

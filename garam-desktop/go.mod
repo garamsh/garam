@@ -15,12 +15,15 @@ require (
 	github.com/garamsh/garam/lib/remote v0.0.0-00010101000000-000000000000
 	github.com/garamsh/garam/lib/session v0.0.0-00010101000000-000000000000
 	github.com/garamsh/garam/lib/skilltext v0.0.0-00010101000000-000000000000
+	github.com/garamsh/garam/lib/task v0.0.0-00010101000000-000000000000
 	github.com/garamsh/garam/lib/versions v0.0.0-00010101000000-000000000000
 	github.com/garamsh/sluice/egressapi v0.1.0-dev.11
 	github.com/garamsh/sluice/sealed v0.1.0-dev.11
 	github.com/garamsh/sluice/tokenapi v0.1.0-dev.11
 	github.com/godbus/dbus/v5 v5.2.4
 	github.com/google/uuid v1.6.0
+	github.com/hashicorp/yamux v0.1.2
+	github.com/mdlayher/vsock v1.4.0
 	github.com/microcosm-cc/bluemonday v1.0.27
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/oapi-codegen/runtime v1.10.0
@@ -79,6 +82,7 @@ require (
 	github.com/json-iterator/go v1.1.12 // indirect
 	github.com/klauspost/compress v1.20.3 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
+	github.com/mdlayher/socket v0.8.0 // indirect
 	github.com/miekg/dns v1.1.74 // indirect
 	github.com/modern-go/concurrent v0.0.0-20180306012644-bacd9c7ef1dd // indirect
 	github.com/modern-go/reflect2 v1.0.3-0.20250322232337-35a7c28c31ee // indirect
@@ -138,6 +142,7 @@ replace (
 	github.com/garamsh/garam/lib/remote => ../lib/remote
 	github.com/garamsh/garam/lib/session => ../lib/session
 	github.com/garamsh/garam/lib/skilltext => ../lib/skilltext
+	github.com/garamsh/garam/lib/task => ../lib/task
 	github.com/garamsh/garam/lib/versions => ../lib/versions
 )
 

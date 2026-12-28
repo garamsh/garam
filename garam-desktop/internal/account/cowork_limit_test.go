@@ -9,12 +9,10 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/lib/errorx"
-	"github.com/garamsh/garam/lib/session"
 	"github.com/garamsh/garam/lib/session/issuertest"
 )
 
@@ -30,9 +28,7 @@ func TestACallOthersWaitForGivesUpOnAServerThatDoesNotAnswer(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 	t.Cleanup(func() { close(release) })
-	path, err := account.SessionPath(t.TempDir())
-	require.NoError(t, err)
-	c := account.New(session.New(account.App, srv.URL, path, srv.Client()))
+	c := account.New(newSession(t, srv.URL, srv.Client()))
 	signIn(t, c, srv)
 	account.SetCallLimit(c, 50*time.Millisecond)
 	account.SetUploadLimit(c, 50*time.Millisecond)

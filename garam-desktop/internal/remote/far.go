@@ -184,7 +184,7 @@ func (d device) hosts() map[format.Hash]format.Device {
 		return hosts
 	}
 	for _, id := range d.list.Devices() {
-		if one, ok := d.list.Reachable(id); ok && id != d.Device && one.Kind == format.KindPC && one.Role.Hosts() {
+		if one, ok := d.reachable(id); ok && id != d.Device && one.Kind == format.KindPC && one.Role.Hosts() {
 			hosts[id] = one
 		}
 	}

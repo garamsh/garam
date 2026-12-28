@@ -20,6 +20,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -1146,4 +1147,42 @@ func TestAdapter_StarsTheProxysWordOutOfATasksReason(t *testing.T) {
 	end := done(t, r.run("s", "one", askFail))
 
 	assert.Equal(t, "the model ******* refused", end.Reason)
+}
+
+// A run that ended by itself leaves nothing running that a command of it put in the background.
+func TestAdapter_EndsWhatARunLeftRunning(t *testing.T) {
+	r := newRig(t)
+	r.start("s")
+	pidFile := filepath.Join(t.TempDir(), "left")
+
+	require.Equal(t, "left", said(t, r.run("s", "one", askLeaves+pidFile)))
+
+	assertEnds(t, pidFile)
+}
+
+// assertEnds fails unless the process whose id file holds ends.
+func assertEnds(t *testing.T, file string) {
+	t.Helper()
+	pid := pidIn(t, file)
+	t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
+	assert.Eventually(t, func() bool { return !runs(pid) }, 10*time.Second, 20*time.Millisecond, "process %d runs on", pid)
+}
+
+func pidIn(t *testing.T, file string) int {
+	t.Helper()
+	var pid int
+	require.Eventually(t, func() bool {
+		raw, err := os.ReadFile(file)
+		pid, _ = strconv.Atoi(strings.TrimSpace(string(raw)))
+		return err == nil && pid > 1
+	}, 10*time.Second, 20*time.Millisecond)
+
+	return pid
+}
+
+// runs is whether pid is a process that has not ended.
+func runs(pid int) bool {
+	stat, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
+
+	return err == nil && !strings.HasPrefix(string(stat[bytes.LastIndexByte(stat, ')')+1:]), " Z")
 }

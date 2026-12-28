@@ -102,6 +102,13 @@ until Cowork is read there.
   and reads again after another sign-in. A session a read finds ended is
   forgotten, to sign in from the start. The mark garam knows the phone
   by stays, as at signing out.
+- **The settings list the ways the account signs in and take one off**
+  (`lib/sign_ins/`,
+  [ADR-0462](./adr/0462-a-person-adds-and-takes-off-ways-to-sign-in-by-proving-both-sides-and-an-address-in-common-only-tells-them-of-the-account-they-have.md)).
+  The only way has no button. Where garam asks for a newer sign-in or
+  one by another way, the person signs in again and the way is asked
+  for once more, not twice. The list is read again after each asking,
+  so what it shows is what garam holds. Adding a way is done on the web.
 - **Home is not drawn for an account that may be being deleted.** After
   a sign-in, or once such an account was shown, the app waits for the
   read and offers to try again where it fails. A deployment that refuses
@@ -297,19 +304,21 @@ until Cowork is read there.
   own press. The owner's words show
   from the moment they are written, with how far they got (`outbox.dart`). So does an answer to a card
   until its receipt comes.
-- **An Android phone is woken only once its owner said so**
-  (`lib/notices`). Android 13 and on asks by its own prompt; 11 and 12,
-  which show notifications unasked, by the app's screen. Both ask once
-  the phone is connected. Firebase's own provider and every collection
-  of its are out of the manifest, and it is begun only to ask for a
-  token or to delete one, so a phone that was not allowed makes no
-  installation ID and sends Google nothing. garam is told the token and
-  the language of its one sentence, and both go as notifications are
-  turned off, here or in the phone's settings, or nobody is signed in.
-  The push shows the app's own words, whatever it holds. The project is
-  read at build time from the file `GARAM_FIREBASE_CONFIG` names, which
-  is never committed, and a build without it has no notifications. An
-  iPhone is not woken yet.
+- **A phone is woken only once its owner said so** (`lib/notices`). An
+  iPhone and Android 13 and on ask by their own prompt; Android 11 and
+  12, which show notifications unasked, by the app's screen. Each asks
+  once the phone is connected. An iPhone registers with APNs only once
+  allowed, and shows what garam's push says. Firebase's own provider and
+  every collection of its are out of the Android manifest, and it is
+  begun only to ask for a token or to delete one, so a phone that was not
+  allowed makes no installation ID and sends Google nothing. garam is
+  told the token and the language of its one sentence, and both go as
+  notifications are turned off, here or in the phone's settings, or
+  nobody is signed in. An Android push shows the app's own words,
+  whatever it holds. The Firebase project is read at build time from the
+  file `GARAM_FIREBASE_CONFIG` names, which is never committed, and an
+  Android build without it has no notifications. The team that signs an
+  iPhone build is not committed either.
 - **Colours are generated** from `lib/design`'s stylesheet and the
   desktop's primary colour into `lib/design/tokens.g.dart`, and
   `check-gen` keeps it current. Bot characters are copied from
@@ -342,6 +351,16 @@ until Cowork is read there.
   ([ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)),
   by the same operations and rows as the desktop. The web has neither.
 
+- **What it encrypts with is listed in
+  [mobile-cryptography.md](./mobile-cryptography.md).**
+- **Licences are read from Flutter's `LicenseRegistry`.** Settings lists
+  what each system's build links, and what the registry does not collect
+  is added in `lib/settings/licences.dart`: the font, the iPhone's and
+  Android's own libraries, and BoringSSL and the scanner's in a build
+  with remote use.
+- **The icon and the launch screen are drawn in `icon/`**; the two
+  systems' resources are made from those files.
+
 ## Rationale
 
 A trial of three toolkits chose Flutter on what a person notices: input
@@ -353,6 +372,5 @@ The list of what a viewer may do and what the phone shows are
 ## Open questions
 
 - How the iPhone app is signed, and how each is handed to its store.
-- Its own app icon.
 - Whether the cover alone is in time for the picture that Android 11 and
   12 keep of a recent app: not yet seen on a device.

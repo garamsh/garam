@@ -63,6 +63,7 @@ export type CardWord =
   | "card.send"
   | "card.send.always"
   | "card.send.due"
+  | "card.send.hidden"
   | "card.send.move.ask"
   | "card.send.move.assign"
   | "card.send.not"

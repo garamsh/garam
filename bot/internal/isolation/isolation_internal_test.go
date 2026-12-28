@@ -1,9 +1,12 @@
 package isolation
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -50,7 +53,7 @@ func TestOff_WhatItCannotReadOrDoesNotKnowLeavesTheBotIsolated(t *testing.T) {
 		"a second value":   off + off,
 		"no JSON":          "off",
 		"nothing":          "",
-		"too long":         off + string(make([]byte, maxEntry)),
+		"too long":         off + strings.Repeat(" ", maxEntry),
 	} {
 		t.Run(name, func(t *testing.T) {
 			e, path := entries(t)
@@ -98,6 +101,15 @@ func TestOff_ALinkIsNotFollowed(t *testing.T) {
 	require.NoError(t, os.Symlink(target, path))
 
 	assert.False(t, e.Off(identity))
+}
+
+// A device or a pipe in an entry's place can say anything to each read of it.
+func TestRootsAlone_TakesNothingButTheKindAskedFor(t *testing.T) {
+	e, path := entries(t)
+	require.NoError(t, syscall.Mkfifo(path, 0o600))
+
+	assert.False(t, e.rootsAlone(path, 0))
+	assert.True(t, e.rootsAlone(path, fs.ModeNamedPipe), "control: its owner and mode are taken")
 }
 
 func TestOff_OnlyAnIdentityNamesAnEntry(t *testing.T) {

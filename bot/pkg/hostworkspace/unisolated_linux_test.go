@@ -11,6 +11,7 @@ import (
 
 	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	v1alpha1 "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/isolation"
 )
 
 const openBot = "0b6f3c1e-8a2d-4f57-9c11-3d5a7e9b2c44"
@@ -59,6 +60,23 @@ func TestUnisolated_TheOneBotsWorkspaceRunsOnTheHostAndNoOtherDoes(t *testing.T)
 	assert.NotEqual(t, int32(0), code, "the Bot beside it stays in its sandbox")
 	assert.True(t, runOf(p, "open").made.Unsandboxed)
 	assert.False(t, runOf(p, "other").made.Unsandboxed)
+}
+
+func TestUnisolated_AWorkspaceNotMadeSoStaysInItsSandbox(t *testing.T) {
+	requireSandbox(t)
+	cfg := testConfig(t)
+	opening(&cfg)
+	p := newTestProvider(t, cfg)
+
+	running(t, p, "other", v1alpha1.Spec{Labels: map[string]string{LabelBotUID: openBot}})
+
+	assert.False(t, runOf(p, "other").made.Unsandboxed)
+}
+
+func TestConfig_TheFolderOfTheEntriesIsShownToNoWorkspace(t *testing.T) {
+	_, overlaps := Config{}.otherPrincipalsPath(isolation.Dir)
+
+	assert.True(t, overlaps)
 }
 
 func TestUnisolated_TheLabelAloneOpensNothing(t *testing.T) {

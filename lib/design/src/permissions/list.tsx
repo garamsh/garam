@@ -16,6 +16,7 @@ import { Rows } from "../components/rows-loading";
 import { edited } from "../cowork/home/edited";
 import { useIsMobile } from "../hooks/use-mobile";
 import { cn } from "../lib/class-names";
+import { intlLocale } from "../lib/locale";
 import { rowPress } from "../lib/row-press";
 import { useRead } from "../skills/env";
 import {
@@ -175,7 +176,7 @@ export function RuleList({
   };
   const now = new Date();
   const when = (at: string) =>
-    edited(at, now, locale ?? navigator.language, t("rules.changed.now"));
+    edited(at, now, intlLocale(locale), t("rules.changed.now"));
   const word = (rule: Rule, by: Column) =>
     by === "changed"
       ? // An ISO time sorts as it reads.

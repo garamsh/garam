@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
+import { LanguageProvider } from "../i18n";
 import { Permissions } from "./Permissions";
 import { Settings } from "../settings/Settings";
 import { stubAdministration } from "../testing/stubAdministration";
@@ -141,6 +142,19 @@ describe("the permissions screen come back to", () => {
 
     expect(screen.queryByText(rule.name)).toBeNull();
   });
+});
+
+test("writes dates in the app's language, not the computer's", async () => {
+  const changed = { ...rule, updatedAt: "2024-01-02T12:00:00Z" };
+  render(
+    <LanguageProvider
+      core={{ language: async () => "ko", setLanguage: async () => "ko" }}
+    >
+      {drawn({ ...answering, policies: async () => [changed] as never })}
+    </LanguageProvider>,
+  );
+
+  expect(await screen.findByText(/1월 2일/)).toBeTruthy();
 });
 
 test("the menu's press on Permissions leads back to the list", async () => {

@@ -74,6 +74,15 @@ const names = () =>
     .map((row) => within(row).getAllByRole("button")[0].textContent);
 
 describe("the permission rules", () => {
+  test("open on a computer whose language Intl does not take", async () => {
+    vi.spyOn(navigator, "language", "get").mockReturnValue("c");
+
+    open([rule("alpha", { changed: { at: "2026-01-02T03:04:00Z" } })]);
+
+    expect(await screen.findByText("alpha")).toBeTruthy();
+    vi.restoreAllMocks();
+  });
+
   test("a press anywhere on a row opens that row's rule", async () => {
     const user = userEvent.setup();
     const { show } = open([rule("alpha"), rule("beta")]);

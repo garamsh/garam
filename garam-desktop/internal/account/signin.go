@@ -110,15 +110,9 @@ func (c *Client) finishSignIn(ctx context.Context, complete func(context.Context
 	return err
 }
 
-// SignOut revokes the session and forgets it.
-func (c *Client) SignOut(ctx context.Context) error {
-	_, err := c.session.Logout(ctx)
-	return err
-}
-
-// Disconnect ends this device's session at garam and deletes the
-// session and the device key from the keychain, whether or not garam
-// could be reached. revoked says garam ended the session.
-func (c *Client) Disconnect(ctx context.Context) (revoked bool, err error) {
+// SignOut ends this PC's session at garam and deletes the session and
+// its device key from the keychain, whether or not garam could be
+// reached. revoked says garam ended the session.
+func (c *Client) SignOut(ctx context.Context) (revoked bool, err error) {
 	return c.session.Disconnect(ctx)
 }

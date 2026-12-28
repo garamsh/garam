@@ -13,8 +13,6 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "shell.screenFailed": "이 화면을 표시할 수 없습니다.",
   "shell.screenAgain": "다시 열기",
   "shell.signOutFailed": "아직 로그인되어 있습니다. 다시 로그아웃해 주세요.",
-  "shell.disconnectFailed":
-    "이 기기가 아직 연결되어 있습니다. 인터넷 연결을 확인하고 다시 끊어 주세요.",
   "notice.details": "자세히",
   "shell.accessNotice":
     "내 봇이 {organization}에 등록된 봇의 받은 편지함을 열었습니다. 해당 조직에서 이 기록을 볼 수 있습니다.",

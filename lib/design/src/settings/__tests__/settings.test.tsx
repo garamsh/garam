@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { useState } from "react";
@@ -206,26 +206,6 @@ it("keeps a notification's row where its choice was not read", () => {
   );
   const toggle = screen.getByRole("switch", { name: "Messages" });
   expect(toggle.hasAttribute("disabled")).toBe(true);
-});
-
-it("disconnects only once the person says yes", async () => {
-  const disconnect = vi.fn();
-  show(
-    <ProfileSettings
-      account={{ signedIn: true, signOut: () => {}, disconnect }}
-    />,
-  );
-  await userEvent.click(
-    screen.getByRole("button", { name: "prefs.disconnect" }),
-  );
-  expect(disconnect).not.toHaveBeenCalled();
-  const row = document.querySelector<HTMLElement>(
-    '[data-setting="disconnect"]',
-  )!;
-  await userEvent.click(
-    within(row).getByRole("button", { name: "prefs.disconnect" }),
-  );
-  expect(disconnect).toHaveBeenCalled();
 });
 
 it("has a name being changed in hand until it is saved or left", async () => {

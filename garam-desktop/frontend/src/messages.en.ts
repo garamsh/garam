@@ -271,10 +271,30 @@ export const en = {
   "computers.registered": "Registered {date}",
 
   "profile.signIn": "Sign in",
-  "profile.disconnected":
-    "This device is disconnected. Sign in to use it again.",
   "profile.disconnectedUnreached":
     "This device is disconnected here. garam wasn’t reached and ends the session itself later. Sign in to use it again.",
+  "profile.ways.title": "Sign-in methods",
+  "profile.ways.google": "Google",
+  "profile.ways.apple": "Apple",
+  "profile.ways.email": "Email",
+  "profile.ways.emailPassword": "Email and password",
+  "profile.ways.username": "Username",
+  "profile.ways.other": "Another way",
+  "profile.ways.addedOn": "Connected {date}",
+  "profile.ways.connect": "Connect",
+  "profile.ways.disconnect": "Disconnect",
+  "profile.ways.password": "Change password",
+  "profile.ways.named": "{action}: {way}, opens in the browser",
+  "profile.ways.readFailed": "Couldn’t read how you sign in: {reason}",
+  "profile.devices.browser": "Browser",
+  "profile.devices.app": "App",
+  "profile.devices.usedOn": "Used {date}",
+  "profile.devices.signedInOn": "Signed in {date}",
+  "profile.devices.askTitle": "Sign out on {name}?",
+  "profile.devices.askHere": "You’ll be signed out here.",
+  "profile.devices.askElsewhere":
+    "It can’t be used again from its next request.",
+  "profile.devices.readFailed": "Couldn’t read your devices: {reason}",
   "profile.renameFailed": "Couldn’t change the name: {reason}",
 
   "here.section": "Leave the organization",

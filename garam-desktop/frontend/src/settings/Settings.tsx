@@ -154,10 +154,9 @@ export function Settings({
     person?: Person;
     signIn: () => void;
     signOut: () => void;
-    disconnect?: () => void;
-    disconnected?: "revoked" | "unreached";
+    unreached?: boolean;
     rename: (name: string) => Promise<void>;
-    deleteAccount?: () => Promise<void>;
+    openAccount: () => Promise<void>;
   };
   // Called once the core has changed the organizations.
   changed: () => void;
@@ -238,10 +237,8 @@ export function Settings({
         return signedIn;
       case "organizations":
         return !!account.person?.orgs?.length;
-      case "disconnect":
-        return signedIn && !!account.disconnect;
       case "delete-account":
-        return signedIn && !!account.deleteAccount;
+        return signedIn;
       case "developer":
         return developer;
       default:
@@ -362,7 +359,7 @@ function Page({
   const t = useT();
   switch (section) {
     case "profile":
-      return <Profile {...account} />;
+      return <Profile core={core} {...account} />;
     case "ai":
       return (
         <SettingsPage title={t(SECTION_WORDS.ai)}>

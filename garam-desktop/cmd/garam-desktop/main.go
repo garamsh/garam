@@ -214,7 +214,7 @@ func main() {
 		changed()
 	}}
 	if hub.Apps != nil {
-		hooks.Disconnected = hub.Apps.Unbind
+		hooks.Unbind = hub.Apps.Unbind
 	}
 	coworkNodes := app.NewCoworkService(cowork, disk.OpenPins(disk.PinsPath(cowork.Location())), func(event string, data any) {
 		wails.Event.Emit(event, data)

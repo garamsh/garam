@@ -91,8 +91,8 @@ func TestAccountHooks_RunOnceTheDecisionsAreDropped(t *testing.T) {
 	})
 
 	require.NoError(t, service.FinishSignIn(t.Context()))
-	_ = service.SignOut(t.Context())
-	_, _ = service.DisconnectDevice(t.Context())
+	_, _ = service.SignOut(t.Context())
+	_, _ = service.SignOut(t.Context())
 
 	assert.Equal(t, []int{1}, in)
 	assert.Equal(t, []int{1, 2, 3}, out)
@@ -121,30 +121,23 @@ func TestFinishSignInAs_DoesWhatASignInDoes(t *testing.T) {
 	}
 }
 
-// What is kept for the account alone goes as the person signs out or
-// disconnects, and at no sign-in.
+// What is kept for the account alone goes as the person signs out, and
+// at no sign-in.
 func TestAccountHooks_LeftRunsOnlyWhereThePersonLeaves(t *testing.T) {
-	for name, leave := range map[string]func(*app.AccountService) error{
-		"sign out": func(s *app.AccountService) error { return s.SignOut(t.Context()) },
-		"disconnect": func(s *app.AccountService) error {
-			_, err := s.DisconnectDevice(t.Context())
-			return err
-		},
-	} {
-		t.Run(name, func(t *testing.T) {
-			gate := app.NewNotifyGate(func(context.Context) (account.Notifications, error) { return account.Notifications{}, nil }, nil)
-			left := 0
-			service := app.NewAccountServiceWith(signingIn(t), gate, app.NewSpeech(nil, ""), &forgetting{}, app.AccountHooks{
-				Left: func(context.Context) error { left++; return nil },
-			})
-			require.NoError(t, service.FinishSignIn(t.Context()))
-			require.Zero(t, left, "a sign-in leaves it kept")
+	gate := app.NewNotifyGate(func(context.Context) (account.Notifications, error) { return account.Notifications{}, nil }, nil)
+	left, unbound := 0, 0
+	service := app.NewAccountServiceWith(signingIn(t), gate, app.NewSpeech(nil, ""), &forgetting{}, app.AccountHooks{
+		Left:   func(context.Context) error { left++; return nil },
+		Unbind: func(context.Context) error { unbound++; return nil },
+	})
+	require.NoError(t, service.FinishSignIn(t.Context()))
+	require.Zero(t, left+unbound, "a sign-in leaves them kept")
 
-			require.NoError(t, leave(service))
+	out, err := service.SignOut(t.Context())
 
-			assert.Equal(t, 1, left)
-		})
-	}
+	require.NoError(t, err)
+	assert.True(t, out.Revoked)
+	assert.Equal(t, []int{1, 1}, []int{left, unbound})
 }
 
 // lockable is a keyring the screen can lock.
@@ -189,14 +182,6 @@ func (l *lockable) Delete(name string) error {
 // A session that is still held behind a locked keyring keeps what is
 // kept for it.
 func TestAccountHooks_LeftWaitsWhereTheKeyringLockedWhileSigningOutFailed(t *testing.T) {
-	for name, leave := range map[string]func(*app.AccountService) error{
-		"sign out": func(s *app.AccountService) error { return s.SignOut(t.Context()) },
-		"disconnect": func(s *app.AccountService) error {
-			_, err := s.DisconnectDevice(t.Context())
-			return err
-		},
-	} {
-		t.Run(name, func(t *testing.T) {
 			keyring := &lockable{values: map[string][]byte{}}
 			issuer := issuertest.New()
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -217,16 +202,15 @@ func TestAccountHooks_LeftWaitsWhereTheKeyringLockedWhileSigningOutFailed(t *tes
 			_, err = issuertest.Approve(srv.Client(), shown.URL)
 			require.NoError(t, err)
 			gate := app.NewNotifyGate(func(context.Context) (account.Notifications, error) { return account.Notifications{}, nil }, nil)
-			left := 0
+			left, unbound := 0, 0
 			service := app.NewAccountServiceWith(client, gate, app.NewSpeech(nil, ""), &forgetting{}, app.AccountHooks{
-				Left: func(context.Context) error { left++; return nil },
+				Left:   func(context.Context) error { left++; return nil },
+				Unbind: func(context.Context) error { unbound++; return nil },
 			})
 			require.NoError(t, service.FinishSignIn(t.Context()))
 
-			// What it answers is beside the point here: the session stays.
-			_ = leave(service)
+	_, err = service.SignOut(t.Context())
 
-			assert.Zero(t, left)
-		})
-	}
+	require.Error(t, err, "the person is still signed in")
+	assert.Zero(t, left+unbound)
 }

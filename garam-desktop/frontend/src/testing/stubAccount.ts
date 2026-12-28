@@ -9,7 +9,9 @@ export const stubAccount: Pick<
   | "startSignIn"
   | "finishSignIn"
   | "signOut"
-  | "disconnectDevice"
+  | "signInWays"
+  | "sessions"
+  | "revokeSession"
   | "me"
   | "rename"
   | "language"
@@ -24,8 +26,10 @@ export const stubAccount: Pick<
   unlockKeyring: async () => {},
   startSignIn: async () => ({ url: "" }),
   finishSignIn: async () => {},
-  signOut: async () => {},
-  disconnectDevice: async () => ({ revoked: true }),
+  signOut: async () => ({ revoked: true }),
+  signInWays: async () => ({ ways: [], password: false, providers: [] }),
+  sessions: async () => [],
+  revokeSession: async () => {},
   me: async () => ({ id: "grn:user:sam", name: "sam", orgs: [] }),
   rename: async (name) => name.trim(),
   language: async () => "system",

@@ -151,7 +151,7 @@ test("signing out asks about an organization's unsaved writing, keeps the person
   const org = offline("server");
   const mine = offline("pc");
   let who = "grn:user:a";
-  const signOut = vi.fn(async () => {});
+  const signOut = vi.fn(async () => ({ revoked: true }));
   const core = stubCore({
     ...organizationsOf([{ id: "o1", name: "Acme" }], "o1"),
     coworkSpace: (space) => (space === "" ? mine.space : org.space),

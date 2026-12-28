@@ -16,7 +16,6 @@ export interface AccountFailure {
   word:
     | "shell.readSignInFailed"
     | "shell.signOutFailed"
-    | "shell.disconnectFailed"
     | "shell.switchOrgFailed";
   reason: string;
 }

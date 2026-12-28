@@ -4945,7 +4945,7 @@ type BotSeatRight struct {
 	// Kind `policy` is a policy the organization wrote that names the last bot. garam does not write it again: it is listed to be written by hand, and confirming it is 400.
 	Kind BotSeatRightKind `json:"kind"`
 
-	// Name What the resource is called. Absent where the caller may not read it.
+	// Name What the resource is called. Absent where the caller may not read it, and for a page that is not a task while the organization has Cowork off (ADR-0475).
 	Name *string `json:"name,omitempty"`
 
 	// Resource As `BotSeatRightDraft.resource` has it; of a `policy`, its name.
@@ -6830,13 +6830,13 @@ type CoworkPage struct {
 	// Parent The ID of the page it is under; absent at the top.
 	Parent *string `json:"parent,omitempty"`
 
-	// ParentProperties The properties the page above gives this one, answered while the organization has Cowork off, for a task whose parent is not a task and so is not named or read: what a screen draws the task's status and labels with. Absent otherwise (ADR-0475).
+	// ParentProperties The properties the page above gives this one, answered while the organization has Cowork off, for a task whose parent is not a task and so is not named, and only to a caller who may read that parent: what a screen draws the task's status and labels with. Absent otherwise (ADR-0475).
 	ParentProperties *[]CoworkPropertyDefinition `json:"parentProperties,omitempty"`
 
 	// ParentTitle The title of the page above, in a `recent` or `files` list alone, and only where the caller may read that page.
 	ParentTitle *string `json:"parentTitle,omitempty"`
 
-	// Position Orders it among its siblings, compared as text.
+	// Position Orders it among its siblings, compared as text. Empty while the organization has Cowork off (ADR-0475).
 	Position string `json:"position"`
 
 	// Properties A page's values by property ID, each of its property's kind: a string for a text, a person's GRN for a person, a list of GRNs for people, a `CoworkStatus` for a status, an option's ID for a select and a page's ID for a relation, a number, a boolean for a checkbox, and a `CoworkDateValue` for a date. A property the page holds no value for is absent (ADR-0363). `next`, `requested_by` and `origin` are read here and change by a task's moves alone: a page made or its values changed with one of them named, one named in a block edit, and a sheet that declares one are each refused 400 `cowork.server_property`, whatever the caller may do on the page (ADR-0377).
@@ -7077,7 +7077,7 @@ type CoworkPageRevert struct {
 	// Note Why, recorded with the change.
 	Note *string `json:"note,omitempty"`
 
-	// Under Whether the pages under it go back too; absent takes this page alone.
+	// Under Whether the pages under it go back too; absent takes this page alone. Refused while the organization has Cowork off (ADR-0475).
 	Under   *bool `json:"under,omitempty"`
 	Version *int  `json:"version,omitempty"`
 }
@@ -7148,7 +7148,7 @@ type CoworkPageVersion struct {
 	// Name The name a person or a bot put on it; absent where none did.
 	Name *string `json:"name,omitempty"`
 
-	// Parent The ID of the page it stood under; absent at the top.
+	// Parent The ID of the page it stood under; absent at the top, and while the organization has Cowork off where that page is not a task (ADR-0475).
 	Parent *string `json:"parent,omitempty"`
 
 	// Properties A page's values by property ID, each of its property's kind: a string for a text, a person's GRN for a person, a list of GRNs for people, a `CoworkStatus` for a status, an option's ID for a select and a page's ID for a relation, a number, a boolean for a checkbox, and a `CoworkDateValue` for a date. A property the page holds no value for is absent (ADR-0363). `next`, `requested_by` and `origin` are read here and change by a task's moves alone: a page made or its values changed with one of them named, one named in a block edit, and a sheet that declares one are each refused 400 `cowork.server_property`, whatever the caller may do on the page (ADR-0377).
@@ -17017,7 +17017,7 @@ type ClientInterface interface {
 	//
 	// The children of the page `parent` names, the top pages where absent, in their order and without their bodies, 200 to a page. A page in the trash is not listed under its parent; with `trashed`, the pages in the trash whose parent is not are listed instead, the latest trashed first. Only what the caller may read is listed, and nothing of the bots' memory (ADR-0356, ADR-0363).
 	//
-	// While the organization has Cowork off it answers only with a `parent` that is a task, and lists that task's files and subtasks alone; every other use is refused with `cowork.off`, `trashed`, `recent` and `files` among them (ADR-0475).
+	// While the organization has Cowork off it answers only with a `parent` that is a task, listing that task's files and subtasks alone, or with `trashed`, listing tasks alone; every other use is refused with `cowork.off`, `recent` and `files` among them (ADR-0475).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/pages (the `ListCoworkPages` operationId).
 	ListCoworkPages(ctx context.Context, org Org, params *ListCoworkPagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -19930,7 +19930,7 @@ type ClientInterface interface {
 
 	// ChangeOrgServiceWithBody Turn a service of the organization on or off. Requires `iam:org.update`.
 	//
-	// A person's alone: a bot is refused with 403, whatever it holds (ADR-0475). Turning a service off moves and deletes nothing, and turning it on brings back what was there. A change is recorded with who made it and when, and `listOrgEvents` answers it as `service_off` or `service_on`; a value the service already has records nothing. No write of the service that ends after the change is answered takes effect. A live editing stream and a file being read that the service no longer serves end within 5 seconds. A name that is no service answers 404.
+	// A person's alone: a bot is refused with 403, whatever it holds (ADR-0475). Turning a service off moves and deletes nothing, and turning it on brings back what was there. A change is recorded with who made it and when, and `listOrgEvents` answers it as `service_off` or `service_on`; a value the service already has records nothing. No write of the service that ends after the change is answered takes effect. A live editing stream and a file being read that the service no longer serves end within 10 seconds. A name that is no service answers 404.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -19939,7 +19939,7 @@ type ClientInterface interface {
 
 	// ChangeOrgService Turn a service of the organization on or off. Requires `iam:org.update`.
 	//
-	// A person's alone: a bot is refused with 403, whatever it holds (ADR-0475). Turning a service off moves and deletes nothing, and turning it on brings back what was there. A change is recorded with who made it and when, and `listOrgEvents` answers it as `service_off` or `service_on`; a value the service already has records nothing. No write of the service that ends after the change is answered takes effect. A live editing stream and a file being read that the service no longer serves end within 5 seconds. A name that is no service answers 404.
+	// A person's alone: a bot is refused with 403, whatever it holds (ADR-0475). Turning a service off moves and deletes nothing, and turning it on brings back what was there. A change is recorded with who made it and when, and `listOrgEvents` answers it as `service_off` or `service_on`; a value the service already has records nothing. No write of the service that ends after the change is answered takes effect. A live editing stream and a file being read that the service no longer serves end within 10 seconds. A name that is no service answers 404.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -26307,7 +26307,7 @@ func (c *Client) GetCoworkPageTree(ctx context.Context, org Org, params *GetCowo
 //
 // The children of the page `parent` names, the top pages where absent, in their order and without their bodies, 200 to a page. A page in the trash is not listed under its parent; with `trashed`, the pages in the trash whose parent is not are listed instead, the latest trashed first. Only what the caller may read is listed, and nothing of the bots' memory (ADR-0356, ADR-0363).
 //
-// While the organization has Cowork off it answers only with a `parent` that is a task, and lists that task's files and subtasks alone; every other use is refused with `cowork.off`, `trashed`, `recent` and `files` among them (ADR-0475).
+// While the organization has Cowork off it answers only with a `parent` that is a task, listing that task's files and subtasks alone, or with `trashed`, listing tasks alone; every other use is refused with `cowork.off`, `recent` and `files` among them (ADR-0475).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/pages (the `ListCoworkPages` operationId).
 func (c *Client) ListCoworkPages(ctx context.Context, org Org, params *ListCoworkPagesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -32534,7 +32534,7 @@ func (c *Client) ListOrgServices(ctx context.Context, org Org, reqEditors ...Req
 
 // ChangeOrgServiceWithBody Turn a service of the organization on or off. Requires `iam:org.update`.
 //
-// A person's alone: a bot is refused with 403, whatever it holds (ADR-0475). Turning a service off moves and deletes nothing, and turning it on brings back what was there. A change is recorded with who made it and when, and `listOrgEvents` answers it as `service_off` or `service_on`; a value the service already has records nothing. No write of the service that ends after the change is answered takes effect. A live editing stream and a file being read that the service no longer serves end within 5 seconds. A name that is no service answers 404.
+// A person's alone: a bot is refused with 403, whatever it holds (ADR-0475). Turning a service off moves and deletes nothing, and turning it on brings back what was there. A change is recorded with who made it and when, and `listOrgEvents` answers it as `service_off` or `service_on`; a value the service already has records nothing. No write of the service that ends after the change is answered takes effect. A live editing stream and a file being read that the service no longer serves end within 10 seconds. A name that is no service answers 404.
 //
 // Takes any type of body and a specified content type.
 //
@@ -32553,7 +32553,7 @@ func (c *Client) ChangeOrgServiceWithBody(ctx context.Context, org Org, service 
 
 // ChangeOrgService Turn a service of the organization on or off. Requires `iam:org.update`.
 //
-// A person's alone: a bot is refused with 403, whatever it holds (ADR-0475). Turning a service off moves and deletes nothing, and turning it on brings back what was there. A change is recorded with who made it and when, and `listOrgEvents` answers it as `service_off` or `service_on`; a value the service already has records nothing. No write of the service that ends after the change is answered takes effect. A live editing stream and a file being read that the service no longer serves end within 5 seconds. A name that is no service answers 404.
+// A person's alone: a bot is refused with 403, whatever it holds (ADR-0475). Turning a service off moves and deletes nothing, and turning it on brings back what was there. A change is recorded with who made it and when, and `listOrgEvents` answers it as `service_off` or `service_on`; a value the service already has records nothing. No write of the service that ends after the change is answered takes effect. A live editing stream and a file being read that the service no longer serves end within 10 seconds. A name that is no service answers 404.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -62125,7 +62125,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// The children of the page `parent` names, the top pages where absent, in their order and without their bodies, 200 to a page. A page in the trash is not listed under its parent; with `trashed`, the pages in the trash whose parent is not are listed instead, the latest trashed first. Only what the caller may read is listed, and nothing of the bots' memory (ADR-0356, ADR-0363).
 	//
-	// While the organization has Cowork off it answers only with a `parent` that is a task, and lists that task's files and subtasks alone; every other use is refused with `cowork.off`, `trashed`, `recent` and `files` among them (ADR-0475).
+	// While the organization has Cowork off it answers only with a `parent` that is a task, listing that task's files and subtasks alone, or with `trashed`, listing tasks alone; every other use is refused with `cowork.off`, `recent` and `files` among them (ADR-0475).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -65294,7 +65294,7 @@ type ClientWithResponsesInterface interface {
 
 	// ChangeOrgServiceWithBodyWithResponse Turn a service of the organization on or off. Requires `iam:org.update`.
 	//
-	// A person's alone: a bot is refused with 403, whatever it holds (ADR-0475). Turning a service off moves and deletes nothing, and turning it on brings back what was there. A change is recorded with who made it and when, and `listOrgEvents` answers it as `service_off` or `service_on`; a value the service already has records nothing. No write of the service that ends after the change is answered takes effect. A live editing stream and a file being read that the service no longer serves end within 5 seconds. A name that is no service answers 404.
+	// A person's alone: a bot is refused with 403, whatever it holds (ADR-0475). Turning a service off moves and deletes nothing, and turning it on brings back what was there. A change is recorded with who made it and when, and `listOrgEvents` answers it as `service_off` or `service_on`; a value the service already has records nothing. No write of the service that ends after the change is answered takes effect. A live editing stream and a file being read that the service no longer serves end within 10 seconds. A name that is no service answers 404.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -65303,7 +65303,7 @@ type ClientWithResponsesInterface interface {
 
 	// ChangeOrgServiceWithResponse Turn a service of the organization on or off. Requires `iam:org.update`.
 	//
-	// A person's alone: a bot is refused with 403, whatever it holds (ADR-0475). Turning a service off moves and deletes nothing, and turning it on brings back what was there. A change is recorded with who made it and when, and `listOrgEvents` answers it as `service_off` or `service_on`; a value the service already has records nothing. No write of the service that ends after the change is answered takes effect. A live editing stream and a file being read that the service no longer serves end within 5 seconds. A name that is no service answers 404.
+	// A person's alone: a bot is refused with 403, whatever it holds (ADR-0475). Turning a service off moves and deletes nothing, and turning it on brings back what was there. A change is recorded with who made it and when, and `listOrgEvents` answers it as `service_off` or `service_on`; a value the service already has records nothing. No write of the service that ends after the change is answered takes effect. A live editing stream and a file being read that the service no longer serves end within 10 seconds. A name that is no service answers 404.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -107041,7 +107041,7 @@ func (c *ClientWithResponses) GetCoworkPageTreeWithResponse(ctx context.Context,
 //
 // The children of the page `parent` names, the top pages where absent, in their order and without their bodies, 200 to a page. A page in the trash is not listed under its parent; with `trashed`, the pages in the trash whose parent is not are listed instead, the latest trashed first. Only what the caller may read is listed, and nothing of the bots' memory (ADR-0356, ADR-0363).
 //
-// While the organization has Cowork off it answers only with a `parent` that is a task, and lists that task's files and subtasks alone; every other use is refused with `cowork.off`, `trashed`, `recent` and `files` among them (ADR-0475).
+// While the organization has Cowork off it answers only with a `parent` that is a task, listing that task's files and subtasks alone, or with `trashed`, listing tasks alone; every other use is refused with `cowork.off`, `recent` and `files` among them (ADR-0475).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -112204,7 +112204,7 @@ func (c *ClientWithResponses) ListOrgServicesWithResponse(ctx context.Context, o
 
 // ChangeOrgServiceWithBodyWithResponse Turn a service of the organization on or off. Requires `iam:org.update`.
 //
-// A person's alone: a bot is refused with 403, whatever it holds (ADR-0475). Turning a service off moves and deletes nothing, and turning it on brings back what was there. A change is recorded with who made it and when, and `listOrgEvents` answers it as `service_off` or `service_on`; a value the service already has records nothing. No write of the service that ends after the change is answered takes effect. A live editing stream and a file being read that the service no longer serves end within 5 seconds. A name that is no service answers 404.
+// A person's alone: a bot is refused with 403, whatever it holds (ADR-0475). Turning a service off moves and deletes nothing, and turning it on brings back what was there. A change is recorded with who made it and when, and `listOrgEvents` answers it as `service_off` or `service_on`; a value the service already has records nothing. No write of the service that ends after the change is answered takes effect. A live editing stream and a file being read that the service no longer serves end within 10 seconds. A name that is no service answers 404.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -112219,7 +112219,7 @@ func (c *ClientWithResponses) ChangeOrgServiceWithBodyWithResponse(ctx context.C
 
 // ChangeOrgServiceWithResponse Turn a service of the organization on or off. Requires `iam:org.update`.
 //
-// A person's alone: a bot is refused with 403, whatever it holds (ADR-0475). Turning a service off moves and deletes nothing, and turning it on brings back what was there. A change is recorded with who made it and when, and `listOrgEvents` answers it as `service_off` or `service_on`; a value the service already has records nothing. No write of the service that ends after the change is answered takes effect. A live editing stream and a file being read that the service no longer serves end within 5 seconds. A name that is no service answers 404.
+// A person's alone: a bot is refused with 403, whatever it holds (ADR-0475). Turning a service off moves and deletes nothing, and turning it on brings back what was there. A change is recorded with who made it and when, and `listOrgEvents` answers it as `service_off` or `service_on`; a value the service already has records nothing. No write of the service that ends after the change is answered takes effect. A live editing stream and a file being read that the service no longer serves end within 10 seconds. A name that is no service answers 404.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

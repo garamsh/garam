@@ -128,11 +128,12 @@ tags:
       Cowork is a service an organization turns on and off with
       `changeOrgService`; it is on until turned off (ADR-0475). While it is
       off, a route of the organization's Cowork or of a page shared from it
-      answers 403 with `reason` `cowork.off` in place of what it would have
-      answered with success; every other answer is the one given while it
-      is on, so a caller with no membership or no permission learns nothing
-      from it. A route this description does not name as served is refused,
-      one added later included.
+      that is not served is refused with 403 and `reason` `cowork.off`,
+      after admission and permission and before anything else the route
+      does. A caller with no membership or no permission, or who may not see
+      the page, is answered as while it is on, and nothing a 400 or a 409
+      would have carried is told. A route this description does not name as
+      served is refused, one added later included.
 
 
       A task is a page with an assignee, done ones included. A task's file
@@ -141,7 +142,7 @@ tags:
 
       - for a task, or a task's file, alone: `getCoworkPage`,
         `changeCoworkPage`, `setCoworkPageProperties`, `editCoworkPage`,
-        `listCoworkPageBlocks`, `revertCoworkPage`,
+        `listCoworkPageBlocks`, `revertCoworkPage` without `under`,
         `takeBackCoworkPageChanges`, `trashCoworkPage`, `restoreCoworkPage`,
         `listCoworkPageVersions`, `getCoworkPageVersion`,
         `nameCoworkPageVersion`, `pushCoworkPageLive`, `putCoworkPageFile`,
@@ -151,14 +152,18 @@ tags:
         `withdrawCoworkQuestion`, `assignTaskToMyBot`,
         `releaseTaskFromMyBot`, `recordCoworkPageRun`,
         `recordCoworkTodoRun`, the errand routes, and of the routes by node
+        `getCoworkNode`, `changeCoworkNode` without `drawer`,
         `joinCoworkLive`, `pushCoworkLive`, `catchUpCoworkLive`,
         `streamCoworkLive`, `putCoworkCursor`, `listCoworkComments`,
         `commentCoworkNode`, `changeCoworkComment`, `deleteCoworkComment`,
         `listCoworkNodeVersions`, `getCoworkNodeVersion`, `getCoworkFile`,
         `putCoworkFile`, `checkCoworkBotRead`, `getCoworkSharing` and
         `setCoworkShares` (a task alone, not its file);
+      - `listCoworkPageBacklinks` and `listCoworkBacklinks` of a task or a
+        task's file, holding tasks alone;
       - `listCoworkPages` where `parent` is a task, listing that task's
-        files and subtasks alone, without `trashed`, `recent` or `files`;
+        files and subtasks alone, or with `trashed`, listing tasks alone;
+        never with `recent` or `files`;
       - `createCoworkTask` and `createCoworkPage` where what is made is a
         task, at the top or under a task;
       - `startCoworkUpload`, `putCoworkUploadPart` and `finishCoworkUpload`
@@ -181,18 +186,28 @@ tags:
         alone, `exportCoworkSharedPage` excepted.
 
 
+      A seat's routes stay, `listBotSeatTasks` among them. While Cowork is
+      off `listBotSeatRights` and `addBotSeatRight` give no `name` for a
+      page that is not a task, and a bot that takes a seat is given no new
+      share of such a page: that entry is left out, as one that may not be
+      given is. Taking back what was given is not refused.
+
+
       A person's own copies and who they may be shared with (the
       `/v1/me/cowork/copies` routes and `listCoworkRecipients`) belong to
       no organization and do not change. A public link answers as one that
       is not there, and the same address works again once Cowork is on.
 
 
-      A task answered while Cowork is off names a parent only where the
-      parent is a task, and carries no position, no title of a page above it
-      and, of what its parent gives, the property definitions alone, as
-      `parentProperties`. The
-      words of its body are kept as written. A write that would leave a task
-      with no assignee is refused with `cowork.off`.
+      A task answered while Cowork is off, a version of one included, names
+      a parent only where the parent is a task. Its `position` is empty, and
+      it carries no title of a page above it. Of what its parent gives it
+      carries the property definitions alone, as `parentProperties`, and
+      those only where the caller may read the parent. In the shape of a
+      node its `parent` is empty, its `path` its name alone, its `type`
+      never `drawer` and its `drawer` absent. The words of its body are kept
+      as written. A write that would leave a task with no assignee is
+      refused with `cowork.off`.
   - name: product
     description: >-
       An organization's products, their process board, the orders they
@@ -8723,7 +8738,7 @@ paths:
         `service_off` or `service_on`; a value the service already has
         records nothing. No write of the service that ends after the change
         is answered takes effect. A live editing stream and a file being
-        read that the service no longer serves end within 5 seconds. A name
+        read that the service no longer serves end within 10 seconds. A name
         that is no service answers 404.
       parameters:
         - $ref: '#/components/parameters/org'
@@ -14210,9 +14225,10 @@ paths:
 
 
         While the organization has Cowork off it answers only with a
-        `parent` that is a task, and lists that task's files and subtasks
-        alone; every other use is refused with `cowork.off`, `trashed`,
-        `recent` and `files` among them (ADR-0475).
+        `parent` that is a task, listing that task's files and subtasks
+        alone, or with `trashed`, listing tasks alone; every other use is
+        refused with `cowork.off`, `recent` and `files` among them
+        (ADR-0475).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/withoutTasks'
@@ -24819,7 +24835,8 @@ components:
           type: string
           description: >-
             What the resource is called. Absent where the caller may not
-            read it.
+            read it, and for a page that is not a task while the
+            organization has Cowork off (ADR-0475).
         role:
           type: string
         givable:
@@ -29861,7 +29878,9 @@ components:
           description: The ID of the page it is under; absent at the top.
         position:
           type: string
-          description: Orders it among its siblings, compared as text.
+          description: >-
+            Orders it among its siblings, compared as text. Empty while the
+            organization has Cowork off (ADR-0475).
         kind:
           $ref: '#/components/schemas/CoworkPageKind'
         title:
@@ -29936,8 +29955,9 @@ components:
           description: >-
             The properties the page above gives this one, answered while
             the organization has Cowork off, for a task whose parent is not
-            a task and so is not named or read: what a screen draws the
-            task's status and labels with. Absent otherwise (ADR-0475).
+            a task and so is not named, and only to a caller who may read
+            that parent: what a screen draws the task's status and labels
+            with. Absent otherwise (ADR-0475).
         trashedUnseen:
           type: integer
           minimum: 1
@@ -31095,7 +31115,10 @@ components:
           x-enum-varnames: [CoworkPageVersionCreate, CoworkPageVersionEdit, CoworkPageVersionProperties, CoworkPageVersionSheet, CoworkPageVersionMove, CoworkPageVersionTrash, CoworkPageVersionRestore, CoworkPageVersionFile, CoworkPageVersionRun, CoworkPageVersionRevert, CoworkPageVersionTakeBack]
         parent:
           type: string
-          description: The ID of the page it stood under; absent at the top.
+          description: >-
+            The ID of the page it stood under; absent at the top, and while
+            the organization has Cowork off where that page is not a task
+            (ADR-0475).
         title:
           type: string
         body:
@@ -31261,7 +31284,9 @@ components:
           format: date-time
         under:
           type: boolean
-          description: Whether the pages under it go back too; absent takes this page alone.
+          description: >-
+            Whether the pages under it go back too; absent takes this page
+            alone. Refused while the organization has Cowork off (ADR-0475).
         note:
           type: string
           maxLength: 200

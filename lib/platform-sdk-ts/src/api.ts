@@ -3944,7 +3944,7 @@ export interface paths {
         get?: never;
         /**
          * Turn a service of the organization on or off. Requires `iam:org.update`.
-         * @description A person's alone: a bot is refused with 403, whatever it holds (ADR-0475). Turning a service off moves and deletes nothing, and turning it on brings back what was there. A change is recorded with who made it and when, and `listOrgEvents` answers it as `service_off` or `service_on`; a value the service already has records nothing. No write of the service that ends after the change is answered takes effect. A live editing stream and a file being read that the service no longer serves end within 5 seconds. A name that is no service answers 404.
+         * @description A person's alone: a bot is refused with 403, whatever it holds (ADR-0475). Turning a service off moves and deletes nothing, and turning it on brings back what was there. A change is recorded with who made it and when, and `listOrgEvents` answers it as `service_off` or `service_on`; a value the service already has records nothing. No write of the service that ends after the change is answered takes effect. A live editing stream and a file being read that the service no longer serves end within 10 seconds. A name that is no service answers 404.
          */
         put: operations["changeOrgService"];
         post?: never;
@@ -6299,7 +6299,7 @@ export interface paths {
          * List the children of a page of the organization's Cowork, or its trash. Requires `iam:document.read`.
          * @description The children of the page `parent` names, the top pages where absent, in their order and without their bodies, 200 to a page. A page in the trash is not listed under its parent; with `trashed`, the pages in the trash whose parent is not are listed instead, the latest trashed first. Only what the caller may read is listed, and nothing of the bots' memory (ADR-0356, ADR-0363).
          *
-         *     While the organization has Cowork off it answers only with a `parent` that is a task, and lists that task's files and subtasks alone; every other use is refused with `cowork.off`, `trashed`, `recent` and `files` among them (ADR-0475).
+         *     While the organization has Cowork off it answers only with a `parent` that is a task, listing that task's files and subtasks alone, or with `trashed`, listing tasks alone; every other use is refused with `cowork.off`, `recent` and `files` among them (ADR-0475).
          */
         get: operations["listCoworkPages"];
         put?: never;
@@ -11188,7 +11188,7 @@ export interface components {
             kind: components["schemas"]["BotSeatRightKind"];
             /** @description As `BotSeatRightDraft.resource` has it; of a `policy`, its name. */
             resource: string;
-            /** @description What the resource is called. Absent where the caller may not read it. */
+            /** @description What the resource is called. Absent where the caller may not read it, and for a page that is not a task while the organization has Cowork off (ADR-0475). */
             name?: string;
             role?: string;
             /** @description Whether the caller may give it now. It is asked again where it is confirmed and where the member accepts. */
@@ -13696,7 +13696,7 @@ export interface components {
             id: string;
             /** @description The ID of the page it is under; absent at the top. */
             parent?: string;
-            /** @description Orders it among its siblings, compared as text. */
+            /** @description Orders it among its siblings, compared as text. Empty while the organization has Cowork off (ADR-0475). */
             position: string;
             kind: components["schemas"]["CoworkPageKind"];
             /** @description May be empty, and need not be unique among its siblings. */
@@ -13738,7 +13738,7 @@ export interface components {
             changedAt: string;
             /** @description The title of the page above, in a `recent` or `files` list alone, and only where the caller may read that page. */
             parentTitle?: string;
-            /** @description The properties the page above gives this one, answered while the organization has Cowork off, for a task whose parent is not a task and so is not named or read: what a screen draws the task's status and labels with. Absent otherwise (ADR-0475). */
+            /** @description The properties the page above gives this one, answered while the organization has Cowork off, for a task whose parent is not a task and so is not named, and only to a caller who may read that parent: what a screen draws the task's status and labels with. Absent otherwise (ADR-0475). */
             parentProperties?: components["schemas"]["CoworkPropertyDefinition"][];
             /** @description Answered by `trashCoworkPage` alone, while the organization has Cowork off: how many pages that are neither tasks nor tasks' files went to the trash with this task, so that a screen can say so. Absent where none did (ADR-0475). */
             trashedUnseen?: number;
@@ -14309,7 +14309,7 @@ export interface components {
             name?: string;
             /** @enum {string} */
             kind: "create" | "edit" | "properties" | "sheet" | "move" | "trash" | "restore" | "file" | "run" | "revert" | "takeBack";
-            /** @description The ID of the page it stood under; absent at the top. */
+            /** @description The ID of the page it stood under; absent at the top, and while the organization has Cowork off where that page is not a task (ADR-0475). */
             parent?: string;
             title: string;
             /** @description Absent in a list. */
@@ -14389,7 +14389,7 @@ export interface components {
             version?: number;
             /** Format: date-time */
             at?: string;
-            /** @description Whether the pages under it go back too; absent takes this page alone. */
+            /** @description Whether the pages under it go back too; absent takes this page alone. Refused while the organization has Cowork off (ADR-0475). */
             under?: boolean;
             /** @description Why, recorded with the change. */
             note?: string;

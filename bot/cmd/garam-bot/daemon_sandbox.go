@@ -81,6 +81,9 @@ type sandboxConfig struct {
 	limits          *pcLimits
 	unlimited       string
 	unlimitedReason string
+	// limitsRequired starts no Bot that limits do not hold: the daemon is
+	// in a Linux of garam's own on a PC (garam ADR-0477 decision 2).
+	limitsRequired bool
 	// chosen are the resources of a workspace's spec that somebody chose (daemon.ChosenResources).
 	chosen func(workspacev1alpha1.Spec) workspacev1alpha1.Resources
 	// personHome is the home of the person whose own service the daemon is, empty where it is no one's.
@@ -202,6 +205,9 @@ func hostSandboxOf(cfg daemonConfig) (bool, string, error) {
 		return false, "", fmt.Errorf("--sandbox-runner-unit %q is no template of a service, such as garam-bot-runner@.service", sb.runnerUnit)
 	case sb.off || cfg.options.Kind != v1alpha1.PlacePC:
 		return false, "", nil
+	}
+	if sb.limitsRequired && sb.unlimited != "" {
+		return false, "no bot starts with no limit on its memory and CPU: " + sb.unlimited, nil
 	}
 	if why := hostSandboxMissing(sb); why != "" {
 		return false, why, nil
@@ -386,6 +392,7 @@ func hostSandboxConfig(cfg daemonConfig, place string, network bool) hostworkspa
 		Room:           sb.room,
 		Chosen:         sb.chosen,
 		LimitUnit:      limitUnit,
+		LimitsRequired: sb.limitsRequired,
 		Logger:         cfg.options.Logger,
 		Progress:       cfg.progress,
 	}

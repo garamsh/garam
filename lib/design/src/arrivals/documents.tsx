@@ -1,5 +1,5 @@
 import { FileTextIcon, LockIcon } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Bar } from "../components/rows-loading";
 import { Button } from "../ui/button";
@@ -17,17 +17,21 @@ export function Documents({ row, port }: { row: InboxRow; port: InboxPort }) {
   const { t, why, openLink } = useEnv();
   const [read, setRead] = useState<Read>(undefined);
   const [tries, setTries] = useState(0);
-  const load = useCallback(() => port.documents(row), [port, row]);
+  // A row read again is a new object with the same links.
+  const latest = useRef(row);
+  useEffect(() => {
+    latest.current = row;
+  });
   useEffect(() => {
     let gone = false;
-    load().then(
+    port.documents(latest.current).then(
       (links) => !gone && setRead({ links }),
       (failed) => !gone && setRead({ failed }),
     );
     return () => {
       gone = true;
     };
-  }, [load, tries]);
+  }, [port, row.id, row.link, tries]);
   if (!read)
     return (
       <div role="status" aria-busy className="mt-6">

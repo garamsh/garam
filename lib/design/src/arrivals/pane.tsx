@@ -3,7 +3,7 @@ import { Button } from "../ui/button";
 import { useEnv } from "./env";
 import { Face } from "./face";
 import type { InboxRow } from "./model";
-import type { InboxPort } from "./port";
+import type { Answering, InboxPort } from "./port";
 import { senderOf, titleOf } from "./words-of";
 import { AnswerArea } from "./answer";
 import { SpaceBadge } from "./badge";
@@ -20,10 +20,12 @@ const headButton =
 export function InboxPane({
   group,
   port,
+  answering,
   answered,
 }: {
   group: Group;
   port: InboxPort;
+  answering: Answering;
   answered: () => void;
 }) {
   const { t, when, open, headActions } = useEnv();
@@ -71,7 +73,7 @@ export function InboxPane({
           <AnswerArea
             key={head.id}
             row={head}
-            port={port}
+            port={answering}
             answered={answered}
           />
           <Documents key={`links-${head.id}`} row={head} port={port} />

@@ -7,13 +7,20 @@ export interface Group {
   rows: readonly InboxRow[];
 }
 
-/** The row a group's line and pane are headed by. */
+/**
+ * The row a group's line and pane are headed by: the open question, else
+ * the one that has ended, else the newest.
+ */
 export function headOf(group: Group): InboxRow {
-  return group.rows.findLast(open) ?? group.rows[group.rows.length - 1];
+  return (
+    group.rows.findLast(open) ??
+    group.rows.findLast((row) => row.outcome) ??
+    group.rows[group.rows.length - 1]
+  );
 }
 
-// A question or a request that is still open.
-const open = (row: InboxRow) => !!row.ask && !row.outcome;
+/** A question or a request that is still open. */
+export const open = (row: InboxRow) => !!row.ask && !row.outcome;
 
 /**
  * Rows of one link become one group, in the order the newest of each
@@ -48,7 +55,9 @@ export interface Sections {
  */
 export function sectionsOf(read: InboxRead): Sections {
   const groups = groupsOf(read.rows.filter((row) => !settled(row)));
-  const waits = (group: Group) => group.rows.some((row) => row.turn);
+  // A row put off is not waiting until its time.
+  const waits = (group: Group) =>
+    group.rows.some((row) => row.turn && !putOff(row));
   const yours = groups.filter(waits);
   const taken = new Set(yours.map((group) => headOf(group).link));
   return {
@@ -57,6 +66,10 @@ export function sectionsOf(read: InboxRead): Sections {
     news: groups.filter((group) => !waits(group)),
   };
 }
+
+/** Whether a row is put off and its time has not come. */
+export const putOff = (row: InboxRow) =>
+  !!row.later && Date.parse(row.later) > Date.now();
 
 /** A row put away, or one whose question ended without the reader. */
 export const settled = (row: InboxRow) => row.done || !!row.outcome;

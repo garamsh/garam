@@ -1,4 +1,4 @@
-import type { KeyboardEvent, ReactNode } from "react";
+import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
 
 import {
   inboxDone,
@@ -7,15 +7,18 @@ import {
   InboxRule,
 } from "../components/inbox";
 import { StageGlyph } from "../inbox/stage-glyph";
-import { InboxListRow } from "../inbox/row";
+import { InboxListRow, type RowAction } from "../inbox/row";
 import { orgColor } from "../lib/org-color";
+import { openMore } from "../teams/context-menu";
 import { Button } from "../ui/button";
 import { useEnv } from "./env";
 import { Face } from "./face";
 import type { InboxRow, WorkingTask } from "./model";
 import { senderOf, titleOf, whyOf } from "./words-of";
 import { SpaceBadge } from "./badge";
-import { type Group, headOf, type Sections } from "./group";
+import { type Group, headOf, putOff, type Sections } from "./group";
+import { marksOf } from "./marks";
+import type { Marks } from "./port";
 
 // A line of this list is 62px.
 const line = "min-h-15.5";
@@ -28,6 +31,17 @@ function walk(event: KeyboardEvent<HTMLDivElement>) {
   ];
   const at = lines.indexOf(event.target as HTMLElement);
   if (at < 0) return;
+  // The menu a right click opens, by its keys.
+  if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+    openMore(
+      {
+        currentTarget: lines[at],
+        preventDefault: () => event.preventDefault(),
+      } as unknown as MouseEvent<HTMLElement>,
+      lines[at].parentElement,
+    );
+    return;
+  }
   const next = {
     ArrowUp: at - 1,
     ArrowDown: at + 1,
@@ -45,6 +59,7 @@ export function InboxLines({
   current,
   select,
   openWorking,
+  mark,
   more,
 }: {
   sections: Sections;
@@ -59,16 +74,18 @@ export function InboxLines({
   current?: string;
   select: (group: Group) => void;
   openWorking: (task: WorkingTask) => void;
+  mark: (rows: readonly InboxRow[], marks: Marks) => void;
   more?: () => void;
 }) {
   const { t } = useEnv();
   const { yours, working, news } = sections;
-  const lines = (groups: readonly Group[], label: string) => (
+  const lines = (groups: readonly Group[], label: string, putAway = false) => (
     <ul aria-label={label} className="flex flex-col">
       {groups.map((group) => (
         <li key={group.key}>
           <Line
             group={group}
+            actions={marksOf(group, putAway, t, mark)}
             current={current === group.key}
             select={() => select(group)}
           />
@@ -157,7 +174,7 @@ export function InboxLines({
       )}
       {done.open && (
         <>
-          {lines(done.groups, t("arrivals.done"))}
+          {lines(done.groups, t("arrivals.done"), true)}
           {done.more && <More load={done.more} />}
         </>
       )}
@@ -183,8 +200,10 @@ function Line({
   group,
   current,
   select,
+  actions,
 }: {
   group: Group;
+  actions: readonly RowAction[];
   current: boolean;
   select: () => void;
 }) {
@@ -192,12 +211,14 @@ function Line({
   const head = headOf(group);
   const last = group.rows[group.rows.length - 1];
   const toAll = head.what === "announcement";
+  const off = group.rows.find(putOff)?.later;
   return (
     <InboxListRow
+      actions={actions}
       id={group.key}
       current={current}
       open={select}
-      more=""
+      more={t("arrivals.menu.more")}
       className={line}
       avatar={<RowFace row={head} />}
       title={titleOf(t, head)}
@@ -217,7 +238,11 @@ function Line({
           head.space && <SpaceBadge space={head.space} />
         )
       }
-      reason={whyOf(t, head, group.rows.length)}
+      reason={
+        off
+          ? t("arrivals.why.later", { when: when(off) })
+          : whyOf(t, head, group.rows.length)
+      }
     />
   );
 }

@@ -42,4 +42,12 @@ export type Word =
   | "arrivals.task.finish"
   | "arrivals.doc.hidden"
   | "arrivals.doc.hiddenMany"
-  | "arrivals.doc.loading";
+  | "arrivals.doc.loading"
+  | "arrivals.menu.more"
+  | "arrivals.menu.done"
+  | "arrivals.menu.undone"
+  | "arrivals.menu.tomorrow"
+  | "arrivals.menu.nextWeek"
+  | "arrivals.menu.now"
+  | "arrivals.menu.unread"
+  | "arrivals.why.later";

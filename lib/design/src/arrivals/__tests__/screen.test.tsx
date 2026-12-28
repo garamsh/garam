@@ -13,6 +13,7 @@ import { type ArrivalsEnv, ArrivalsProvider } from "../env";
 import type { InboxRead, InboxRow, LinkPreview } from "../model";
 import type { InboxPort } from "../port";
 import { read, row, sender } from "../testing";
+import { laterTime } from "../marks";
 import { InboxScreen } from "../screen";
 
 const env: ArrivalsEnv = {
@@ -55,7 +56,7 @@ function show(
     answer: vi.fn(async () => {}),
     reply: vi.fn(async () => {}),
     finish: vi.fn(async () => {}),
-    markRead: vi.fn(async () => {}),
+    mark: vi.fn(async () => {}),
     ...over,
   };
   render(
@@ -189,7 +190,7 @@ describe("InboxScreen", () => {
   it("marks what is opened as read", async () => {
     const port = show([{ ...question, read: false }]);
     await userEvent.click(await line(/Two minutes/));
-    expect(port.markRead).toHaveBeenCalledWith(["q"]);
+    expect(port.mark).toHaveBeenCalledWith(["q"], { read: true });
     expect(
       screen.queryByRole("img", { name: "arrivals.unreadMark" }),
     ).toBeNull();
@@ -227,7 +228,7 @@ describe("InboxScreen", () => {
 
   it("shows a line as unread again where the mark did not take", async () => {
     show([{ ...question, read: false }], {
-      markRead: vi.fn(async () => {
+      mark: vi.fn(async () => {
         throw new Error("offline");
       }),
     });
@@ -280,5 +281,126 @@ describe("InboxScreen", () => {
     expect(port.reply).toHaveBeenCalledWith(mail, "Yes");
     await userEvent.click(await line(/Closed/));
     expect(pane().queryByRole("textbox")).toBeNull();
+  });
+
+  const menu = () => userEvent.click(screen.getByRole("menuitem", opened));
+  let opened: { name: string };
+  const choose = async (name: RegExp, item: string) => {
+    fireEvent.contextMenu(await line(name));
+    opened = { name: item };
+    await menu();
+  };
+  const items = () =>
+    screen.queryAllByRole("menuitem").map((item) => item.textContent);
+
+  it("puts news away, and offers that to no open question", async () => {
+    const port = show([question, row({ id: "n", link: "n", title: "News" })]);
+    fireEvent.contextMenu(await line(/Two minutes/));
+    expect(items()).toEqual([
+      "arrivals.menu.tomorrow",
+      "arrivals.menu.nextWeek",
+      "arrivals.menu.unread",
+    ]);
+    await userEvent.keyboard("{Escape}");
+    await choose(/News/, "arrivals.menu.done");
+    expect(port.mark).toHaveBeenCalledWith(["n"], { done: true });
+  });
+
+  it("draws a put-away line at once and again where it did not take", async () => {
+    let fail = () => {};
+    show([row({ title: "News" })], {
+      mark: vi.fn(
+        () =>
+          new Promise<void>(
+            (_, reject) => (fail = () => reject(new Error("offline"))),
+          ),
+      ),
+    });
+    await choose(/News/, "arrivals.menu.done");
+    expect(screen.queryByRole("button", { name: /News/ })).toBeNull();
+    await act(async () => fail());
+    expect(await line(/News/)).toBeInTheDocument();
+    expect(screen.getByText("offline")).toBeInTheDocument();
+  });
+
+  it("opens the menu by Shift+F10 and the menu key", async () => {
+    show([row({ title: "News" })]);
+    const news = await line(/News/);
+    for (const key of [
+      { key: "F10", shiftKey: true },
+      { key: "ContextMenu" },
+    ]) {
+      news.focus();
+      fireEvent.keyDown(news, key);
+      expect(items()).toContain("arrivals.menu.done");
+      await userEvent.keyboard("{Escape}");
+      expect(items()).toEqual([]);
+    }
+  });
+
+  it("puts a line off and marks it unread", async () => {
+    const port = show([row({ title: "News" })]);
+    await choose(/News/, "arrivals.menu.tomorrow");
+    expect(port.mark).toHaveBeenCalledWith(["r"], {
+      later: laterTime("tomorrow"),
+    });
+    await choose(/News/, "arrivals.menu.unread");
+    expect(port.mark).toHaveBeenCalledWith(["r"], { read: false });
+  });
+
+  it("holds a row put off out of one's turn until it is brought back", async () => {
+    const later = "2999-01-01T09:00:00Z";
+    const port = show([{ ...question, later }]);
+    expect(await line(/arrivals.why.later/)).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "arrivals.yours" })).toBeNull();
+    await choose(/Two minutes/, "arrivals.menu.now");
+    expect(port.mark).toHaveBeenCalledWith(["q"], { later: "" });
+  });
+
+  it("brings back a row from done", async () => {
+    const port = show(
+      [],
+      {},
+      { rows: [row({ title: "Old news", done: true })] },
+    );
+    await userEvent.click(await line(/arrivals.done/));
+    await choose(/Old news/, "arrivals.menu.undone");
+    expect(port.mark).toHaveBeenCalledWith(["r"], { done: false });
+  });
+
+  const older = row({
+    id: "o",
+    link: "task",
+    title: "Two minutes?",
+    at: "2026-12-28T13:00:00Z",
+  });
+
+  it("answers for every row of its line, and reads links once", async () => {
+    const port = show([question, older]);
+    await userEvent.click(await line(/Two minutes/));
+    await userEvent.click(pane().getByRole("button", { name: "Two" }));
+    await act(async () => {});
+    expect(port.mark).toHaveBeenCalledWith(["o", "q"], { done: true });
+    expect(port.documents).toHaveBeenCalledOnce();
+  });
+
+  it("leaves another open question of the link where it is", async () => {
+    const other = { ...question, id: "p", at: "2026-12-28T12:00:00Z" };
+    const port = show([question, older, other]);
+    await userEvent.click(
+      (await screen.findAllByRole("button", { name: /Two minutes/ }))[0],
+    );
+    await userEvent.click(pane().getByRole("button", { name: "Two" }));
+    await act(async () => {});
+    expect(port.mark).toHaveBeenCalledWith(["o", "q"], { done: true });
+  });
+
+  it("puts away every row of a line", async () => {
+    const port = show([
+      row({ id: "a", title: "News" }),
+      row({ id: "b", title: "News", at: "2026-12-28T13:00:00Z" }),
+    ]);
+    await choose(/News/, "arrivals.menu.done");
+    expect(port.mark).toHaveBeenCalledWith(["b", "a"], { done: true });
   });
 });

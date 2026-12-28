@@ -8,6 +8,17 @@ export interface Answer {
   words?: string;
 }
 
+// A mark left out stays as it was. `later` is the time a row is put off
+// until, and empty takes that back.
+export interface Marks {
+  read?: boolean;
+  done?: boolean;
+  later?: string;
+}
+
+// What a line is answered with.
+export type Answering = Pick<InboxPort, "answer" | "reply" | "finish">;
+
 export interface InboxPort {
   // The rows not put away, or with `done` those that were, of one
   // organization or of all. `page` reads on from a read's `more`.
@@ -23,7 +34,8 @@ export interface InboxPort {
   // a reply on the page or a mail back.
   reply(row: InboxRow, line: string): Promise<void>;
   finish(row: InboxRow): Promise<void>;
-  markRead(ids: readonly string[]): Promise<void>;
+  // The reader's own marks, as `markMyInbox` takes them.
+  mark(ids: readonly string[], marks: Marks): Promise<void>;
   // Says the lists may have changed; returns how to stop.
   subscribe?(changed: () => void): () => void;
 }

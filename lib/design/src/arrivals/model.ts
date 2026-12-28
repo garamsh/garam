@@ -106,6 +106,8 @@ export interface InboxRow {
   opens?: "task" | "page" | "chat";
   read: boolean;
   done: boolean;
+  // Until when the reader put the row off.
+  later?: string;
 }
 
 // A task somebody is doing for the reader now, listed beside the rows.

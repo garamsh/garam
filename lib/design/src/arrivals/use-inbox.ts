@@ -27,7 +27,8 @@ async function pages(
 /**
  * The open and the put-away lists of one organization or of all, read
  * again whenever the port says they may have changed. What was read
- * stays on screen while the next read is on its way.
+ * stays on screen while the next read is on its way. `reload` says
+ * whether what it read is now shown.
  */
 export function useInbox(port: InboxPort, org: string | undefined) {
   const [lists, setLists] = useState<Lists>();
@@ -44,11 +45,13 @@ export function useInbox(port: InboxPort, org: string | undefined) {
         pages(port, org, false, wanted.current.open),
         pages(port, org, true, wanted.current.done),
       ]);
-      if (mine !== asked.current) return;
+      if (mine !== asked.current) return false;
       setLists({ open, done });
       setFailed(undefined);
+      return true;
     } catch (error) {
       if (mine === asked.current) setFailed({ error });
+      return false;
     }
   }, [port, org]);
 

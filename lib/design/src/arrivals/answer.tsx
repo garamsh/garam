@@ -6,7 +6,7 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { useEnv } from "./env";
 import type { InboxRow } from "./model";
-import type { InboxPort } from "./port";
+import type { Answering } from "./port";
 
 // The one filled button keeps its clear border; the rest are outlined.
 const press = "h-10 rounded-row px-4 font-choice";
@@ -21,7 +21,7 @@ export function AnswerArea({
   answered,
 }: {
   row: InboxRow;
-  port: InboxPort;
+  port: Answering;
   // Told once garam has the answer, to read the lists again.
   answered: () => void;
 }) {

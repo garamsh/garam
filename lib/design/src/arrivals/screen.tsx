@@ -6,7 +6,8 @@ import { Rows } from "../components/rows-loading";
 import { OrgFilter, OrgUnread } from "../inbox/org-filter";
 import { InboxChoose } from "../inbox/reading";
 import { useEnv } from "./env";
-import type { InboxPort } from "./port";
+import type { InboxRow } from "./model";
+import type { Answering, InboxPort, Marks } from "./port";
 import { type Group, groupsOf, sectionsOf, settled } from "./group";
 import { InboxLines } from "./list";
 import { InboxPane } from "./pane";
@@ -25,10 +26,14 @@ export function InboxScreen({ port }: { port: InboxPort }) {
   // no longer lists it.
   const [held, setHeld] = useState<Group>();
   // Marked here before garam says so.
-  const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
+  const [marked, setMarked] = useState<readonly Marked[]>([]);
+  const [unmarked, setUnmarked] = useState<{
+    error: unknown;
+    again: () => void;
+  }>();
   const list = useRef<HTMLDivElement>(null);
 
-  const shown = lists && readOf(lists, seen);
+  const shown = lists && readOf(lists, marked);
   const current =
     held &&
     ([...(shown?.open ?? []), ...(shown?.done ?? [])].find(
@@ -36,19 +41,54 @@ export function InboxScreen({ port }: { port: InboxPort }) {
     ) ??
       held);
 
+  // Draws the marks at once. A row put away or off is then read again,
+  // and drawn as garam says; a mark that did not take is undrawn and
+  // said.
+  const mark = (rows: readonly InboxRow[], marks: Marks) => {
+    const ids = rows.map((row) => row.id);
+    const mine = { ids: new Set(ids), marks };
+    const drop = () =>
+      setMarked((before) => before.filter((one) => one !== mine));
+    setMarked((before) => [...before, mine]);
+    setUnmarked(undefined);
+    port.mark(ids, marks).then(
+      async () => {
+        if (marks.done === undefined && marks.later === undefined) return;
+        if (await reload()) drop();
+      },
+      (error: unknown) => {
+        drop();
+        setUnmarked({ error, again: () => mark(rows, marks) });
+      },
+    );
+  };
+
   const select = (group: Group) => {
     setHeld(group);
-    const unread = group.rows.filter((row) => !row.read).map((row) => row.id);
-    if (unread.length === 0) return;
-    setSeen((before) => new Set([...before, ...unread]));
-    // A mark that did not take shows again with the next read.
-    port.markRead(unread).catch(() =>
-      setSeen((before) => {
-        const after = new Set(before);
-        for (const id of unread) after.delete(id);
-        return after;
-      }),
-    );
+    const unread = group.rows.filter((row) => !row.read);
+    if (unread.length > 0) mark(unread, { read: true });
+  };
+
+  // What answers a line answers for every row of it, so all are put
+  // away. A further open question of the link is a line of its own.
+  const answering = (group: Group): Answering => {
+    const after = async (sent: Promise<void>) => {
+      await sent;
+      // The answer went through; a row left behind can be put away by
+      // hand.
+      if (group.rows.length > 1)
+        await port
+          .mark(
+            group.rows.map((row) => row.id),
+            { done: true },
+          )
+          .catch(() => {});
+    };
+    return {
+      answer: (row, answer) => after(port.answer(row, answer)),
+      reply: (row, words) => after(port.reply(row, words)),
+      finish: (row) => after(port.finish(row)),
+    };
   };
 
   // Escape closes what is open and goes back to its line.
@@ -111,6 +151,13 @@ export function InboxScreen({ port }: { port: InboxPort }) {
               onRetry={() => void reload()}
             />
           )}
+          {unmarked && (
+            <OrgUnread
+              line={why(unmarked.error)}
+              retry={t("arrivals.retry")}
+              onRetry={unmarked.again}
+            />
+          )}
           {!lists && !failed && <Rows label={t("arrivals.loading")} rows={4} />}
           {!lists && failed && (
             <EmptyPane
@@ -127,6 +174,7 @@ export function InboxScreen({ port }: { port: InboxPort }) {
               sections={sectionsOf({ ...lists.open, rows: shown.openRows })}
               current={current?.key}
               select={select}
+              mark={mark}
               openWorking={(task) =>
                 open({
                   id: task.link,
@@ -162,6 +210,7 @@ export function InboxScreen({ port }: { port: InboxPort }) {
             key={current.key}
             group={current}
             port={port}
+            answering={answering(current)}
             answered={() => void reload()}
           />
         ) : (
@@ -172,16 +221,24 @@ export function InboxScreen({ port }: { port: InboxPort }) {
   );
 }
 
+interface Marked {
+  ids: ReadonlySet<string>;
+  marks: Marks;
+}
+
 // The rows as they are shown: those put away, and those a question of
-// ended, under "done", and the marks made here taken up.
-function readOf(lists: Lists, seen: ReadonlySet<string>) {
-  const marked = (rows: Lists["open"]["rows"]) =>
-    rows.map((row) => (seen.has(row.id) ? { ...row, read: true } : row));
-  const openRows = marked(lists.open.rows);
-  const ended = openRows.filter(settled);
+// ended, under "done", with the marks made here taken up.
+function readOf(lists: Lists, marked: readonly Marked[]) {
+  const rows = [...lists.open.rows, ...lists.done.rows].map((row) =>
+    marked.reduce(
+      (as, one) => (one.ids.has(row.id) ? { ...as, ...one.marks } : as),
+      { ...row },
+    ),
+  );
+  const openRows = rows.filter((row) => !row.done);
   return {
     openRows,
     open: groupsOf(openRows.filter((row) => !settled(row))),
-    done: groupsOf([...ended, ...marked(lists.done.rows)]),
+    done: groupsOf(rows.filter(settled)),
   };
 }

@@ -141,9 +141,9 @@ function Filter({
   );
 }
 
-// The one list of what starts bots by themselves: automations, each bot's
-// new messages and the waits bots made. Only an automation is picked for
-// deleting with others.
+// The one list of what starts bots by themselves: automations, each
+// bot's new messages and the waits bots made. Only an automation is
+// picked for deleting with others.
 export function AutomationList({
   rows,
   names,

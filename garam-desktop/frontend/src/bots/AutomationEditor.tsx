@@ -45,8 +45,9 @@ import {
   whenWords,
 } from "./automationRows";
 
-// Why a request from outside cannot start an automation of a bot, by the
-// core's word: beside the bot in the list, and as a sentence's middle.
+// Why a request from outside cannot start an automation of a bot, by
+// the core's word: beside the bot in the list, and as a sentence's
+// middle.
 const UNABLE_BOT: Record<string, Word | undefined> = {
   signedOut: "automations.unable.signedOut",
   organization: "automations.unable.organization",
@@ -73,8 +74,8 @@ const REPEATS: [Schedule["every"], Word][] = [
 // The time a new automation starts at until another is chosen.
 const AT = "09:00";
 
-// The form's fields. Those the person changed are held while the form is
-// away and until it is saved or given up.
+// The form's fields. Those the person changed are held while the form
+// is away and until it is saved or given up.
 export interface Fields extends Allowed, GitHubFields {
   bot: string;
   kind: StartedBy;
@@ -394,7 +395,8 @@ export function Editor({
         }
       >
         {row?.kind === "message" ? (
-          // A bot's new messages are that bot's, and start nothing else.
+          // A bot's new messages are that bot's, and start nothing
+          // else.
           <>
             <Line label={t("automations.bot")}>
               <span className="flex h-9 items-center gap-2 self-start rounded-lg bg-muted px-3">
@@ -430,7 +432,8 @@ export function Editor({
                       : undefined,
                 }))}
                 onChange={(next) =>
-                  // What was picked from one bot's connector is not another's.
+                  // What was picked from one bot's connector is not
+                  // another's.
                   change({
                     bot: next,
                     repository: "",
@@ -460,7 +463,7 @@ export function Editor({
                     <label
                       key={start}
                       className={cn(
-                        "flex h-9 cursor-pointer items-center gap-2.5 rounded-lg border px-3.5",
+                        "flex h-9 cursor-pointer items-center gap-3 rounded-lg border px-3",
                         kind === start && "border-foreground",
                         barred && "cursor-default opacity-50",
                       )}

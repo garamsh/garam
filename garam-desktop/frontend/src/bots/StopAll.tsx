@@ -9,8 +9,8 @@ import { message } from "../lib/message";
 import { usePolled } from "../lib/usePolled";
 
 // The owner's one switch over what starts by itself (ADR-0450 decision
-// 23), as its switch and what it has to say. It draws where the core says
-// the switch stands, which another window may have turned.
+// 23), as its switch and what it has to say. It draws where the core
+// says the switch stands, which another window may have turned.
 export function useStopAll(
   core: Pick<HubCore, "stopSwitch" | "setStopSwitch">,
 ) {

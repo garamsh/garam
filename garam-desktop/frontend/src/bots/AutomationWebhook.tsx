@@ -12,8 +12,8 @@ import { useState } from "react";
 import { useT } from "../i18n";
 import { message } from "../lib/message";
 
-// The secret as it is drawn: enough to tell it by, while the whole of it
-// is what is copied.
+// The secret as it is drawn: enough to tell it by, while the whole of
+// it is what is copied.
 const short = (secret: string) =>
   secret.length > 12 ? `${secret.slice(0, 4)}…${secret.slice(-4)}` : secret;
 

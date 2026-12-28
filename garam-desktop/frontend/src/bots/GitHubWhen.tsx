@@ -19,8 +19,8 @@ export interface GitHubFields {
 
 const DAYS = [1, 2, 3, 7, 14, 30];
 
-// Which pull request starts it, when and until when, picked from what the
-// bot's GitHub connector reaches.
+// Which pull request starts it, when and until when, picked from what
+// the bot's GitHub connector reaches.
 export function GitHubWhen({
   core,
   bot,

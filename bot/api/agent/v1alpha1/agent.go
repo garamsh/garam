@@ -18,6 +18,10 @@ const PathPrefix = "/" + Version + "/"
 // workspace provider's Dial (T-1).
 const Port uint16 = 7700
 
+// SocketVariable is the environment variable in which a provider names to the adapter the unix socket
+// it serves at instead of Port (T-2).
+const SocketVariable = "GARAM_BOT_AGENT_SOCKET"
+
 // TokenPath is the file in the workspace holding the bearer token every request carries (AUTH-1).
 const TokenPath = "/run/garam-bot/agent/token"
 

@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	agent "github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/pkg/guestfile"
 )
 
@@ -29,7 +30,7 @@ func (g *helper) routes() http.Handler {
 	mux.HandleFunc("POST /exec", g.exec)
 	mux.HandleFunc("GET /file", readFile)
 	mux.HandleFunc("PUT /file", writeFile)
-	mux.HandleFunc("POST /dial", dial)
+	mux.HandleFunc("POST /dial", g.dial)
 	mux.HandleFunc("POST /stop", g.stop)
 
 	return mux
@@ -149,20 +150,16 @@ func writeFile(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// dial joins the provider's connection to a TCP port on the sandbox's loopback: it answers 200, and
-// from then on the connection carries the port's bytes both ways.
-func dial(w http.ResponseWriter, r *http.Request) {
+// dial joins the provider's connection to a TCP port on the sandbox's loopback, or, where it asks for
+// interface 2's port and the entrypoint serves at a socket, to that socket: it answers 200, and from then on
+// the connection carries the bytes both ways.
+func (g *helper) dial(w http.ResponseWriter, r *http.Request) {
 	port, err := strconv.ParseUint(r.URL.Query().Get("port"), 10, 16)
 	if err != nil || port == 0 {
 		http.Error(w, "port is not 1 to 65535", http.StatusBadRequest)
 		return
 	}
-	var conn net.Conn
-	for _, host := range []string{"127.0.0.1", "::1"} {
-		if conn, err = net.DialTimeout("tcp", net.JoinHostPort(host, strconv.FormatUint(port, 10)), 10*time.Second); err == nil {
-			break
-		}
-	}
+	conn, err := g.reach(uint16(port))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return
@@ -180,6 +177,21 @@ func dial(w http.ResponseWriter, r *http.Request) {
 	}
 	_, _ = peer.Write([]byte("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"))
 	join(conn, peer, buffered.Reader)
+}
+
+// reach connects to what serves port in the sandbox. Where the port is interface 2's and there is a socket
+// for it, it is that socket and never the port, which whatever shares the network could listen at.
+func (g *helper) reach(port uint16) (conn net.Conn, err error) {
+	if port == agent.Port && g.cfg.agentSocket != "" {
+		return net.DialTimeout("unix", g.cfg.agentSocket, 10*time.Second)
+	}
+	for _, host := range []string{"127.0.0.1", "::1"} {
+		if conn, err = net.DialTimeout("tcp", net.JoinHostPort(host, strconv.FormatUint(uint64(port), 10)), 10*time.Second); err == nil {
+			break
+		}
+	}
+
+	return conn, err
 }
 
 // join copies between a and b until either ends, ending the other's write side so its peer reads EOF.

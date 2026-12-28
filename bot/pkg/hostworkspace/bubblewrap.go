@@ -245,6 +245,10 @@ func (b bubblewrap) parts(s sandboxSpec) (outer, inner, stage []string) {
 	}
 	inner = append(inner, "--chdir", s.workdir)
 	stage = slices.Concat([]string{"--", guestHelperPath}, b.helperArgs, s.stage)
+	// A helper of a version before is given no socket: its adapter serves at the port, as it did.
+	if len(s.stage) > 0 && s.stage[0] == "serve" && !b.before {
+		stage = append(stage, "--agent-socket", agentSocket)
+	}
 	for _, path := range s.writable {
 		stage = append(stage, "--writable", path)
 	}
@@ -262,6 +266,10 @@ func (b bubblewrap) parts(s sandboxSpec) (outer, inner, stage []string) {
 
 	return outer, inner, stage
 }
+
+// agentSocket is where a workspace's adapter serves interface 2, under the workspace's own /run: a
+// socket its account alone opens, where the network's port would be open to whatever shares it.
+const agentSocket = "/run/garam-bot/agent/adapter.sock"
 
 // keyLists are the kernel's lists of keys, which a kernel without the key service lacks.
 var keyLists = []string{"/proc/keys", "/proc/key-users"}

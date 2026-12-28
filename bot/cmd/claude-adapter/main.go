@@ -1,6 +1,6 @@
 // Command claude-adapter serves the agent interface, v1alpha1 (api/agent/v1alpha1), in a workspace
-// by running the Claude Code CLI. It listens on the interface's port and reads the bearer token
-// from the interface's token file at each request. As `claude-adapter confinement FILE` it looks at whether that
+// by running the Claude Code CLI. It listens on the interface's port, or at the socket its
+// environment names (T-2), and reads the bearer token from the interface's token file at each request. As `claude-adapter confinement FILE` it looks at whether that
 // CLI keeps a confined session confined, and ends.
 package main
 
@@ -17,7 +17,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/agentserver"
 	"github.com/garamsh/garam/bot/internal/claudeadapter"
 )
 
@@ -43,13 +43,17 @@ func run(ctx context.Context, log *slog.Logger) error {
 
 		return claudeadapter.WriteConfinement(ctx, command, os.Args[2], os.Stdout)
 	}
+	socket := agentserver.TakeSocket()
 	srv := &http.Server{
-		Addr:              fmt.Sprintf(":%d", v1alpha1.Port),
 		Handler:           claudeadapter.New(claudeadapter.Config{Command: command, Version: version(ctx, command), Log: log}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
+	listener, err := agentserver.Listen(ctx, socket)
+	if err != nil {
+		return err
+	}
 	errc := make(chan error, 1)
-	go func() { errc <- srv.ListenAndServe() }()
+	go func() { errc <- srv.Serve(listener) }()
 	select {
 	case err := <-errc:
 		return err

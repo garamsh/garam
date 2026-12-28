@@ -435,7 +435,8 @@ work, for then the sandbox was not tried.
     1. The app on both systems: the PC's own keychain or credential
        store in the place of the Secret Service, one app at a time, the
        language, the screens that say bots are not set up, and a build
-       of it for both on every pull request that touches it.
+       of it: for Windows on every pull request that touches it, for
+       macOS after the merge and where the slow checks run before it.
     2. The packages: the macOS app, signed and notarized, and the MSIX.
        What needs an account, a certificate or a payment waits for the
        owner's word.

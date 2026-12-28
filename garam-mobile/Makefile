@@ -164,9 +164,11 @@ build-ios-demo: install
 # The device keys in the places of the system (lib/devices), which no test
 # on a computer reaches: on the emulator adb reaches, and on an iPhone
 # simulator.
+# Exported, since a value written before $(FLUTTER_BUILD) reaches its
+# first command alone and the build would hold no project.
+check-keys-android: export GARAM_FIREBASE_CONFIG := $(CURDIR)/device/firebase.json
 check-keys-android: install
-	GARAM_FIREBASE_CONFIG=$(CURDIR)/device/firebase.json \
-		$(FLUTTER_BUILD) apk --profile --target-platform android-x64 -t device/main.dart $(REMOTE)
+	$(FLUTTER_BUILD) apk --profile --target-platform android-x64 -t device/main.dart $(REMOTE)
 	device/android.sh $(APK)
 
 check-keys-ios: install

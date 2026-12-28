@@ -3,6 +3,8 @@ package remote
 import (
 	"context"
 	"errors"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/garamsh/garam/lib/errorx"
@@ -47,6 +49,8 @@ type Shown struct {
 	// All are the IDs of every bot of the PC, those among them that no
 	// device may know of.
 	All []string
+	// Names are what the bots of All are called, by their IDs.
+	Names map[string]string
 	// Run is that of a bot that never was in an organization.
 	Run string
 	// Place is that of the hub's last message, read before the rest: what
@@ -139,6 +143,46 @@ type Press struct {
 	Device, ID string
 }
 
+// The states of a work that is in hand. One that ended has another.
+const (
+	WorkWaiting  = "waiting"
+	WorkRunning  = "running"
+	WorkStopping = "stopping"
+)
+
+// Work is one work of a bot, done for a message of a chat.
+type Work struct {
+	// Message is the ID of that message.
+	Message, Bot, Name string
+	Done, Total        *int
+	State              string
+	StartedAt, EndedAt time.Time
+	Steps              int
+}
+
+// InHand says whether the work has not ended.
+func (w Work) InHand() bool {
+	return w.State == WorkWaiting || w.State == WorkRunning || w.State == WorkStopping
+}
+
+// WorkStep is one step of a work, as this PC's own screen shows it.
+type WorkStep struct {
+	ID, Parent, Name, Tool, Kind, Title, Command, State, Output string
+	// OutputBytes is the size of the whole output where Output is not all
+	// of it, zero where it is.
+	OutputBytes        int
+	ExitCode           *int
+	StartedAt, EndedAt time.Time
+}
+
+// The refusals of a stop.
+var (
+	// ErrWorkEnded is a stop of a work that has ended.
+	ErrWorkEnded = errorx.New(errorx.KindFailedPrecondition, "the work has ended")
+	// ErrStopHere is a work that this PC's own screen alone can see to.
+	ErrStopHere = errorx.New(errorx.KindPermissionDenied, "the work is not stopped from a device")
+)
+
 // Words are the owner's, to be put into their chat with a bot.
 type Words struct {
 	// Message is the ID that the hub's message takes. Written twice, they
@@ -175,6 +219,17 @@ type Hub interface {
 	// Chains are those of messages that began a chain of which the hub
 	// still has a message.
 	Chains(ctx context.Context, messages []string) ([]string, error)
+	// Works are those in hand, and those that ended a short while ago.
+	Works(ctx context.Context) ([]Work, error)
+	// WorksOf are the works done for those of messages that have one.
+	WorksOf(ctx context.Context, messages []string) ([]Work, error)
+	Steps(ctx context.Context, message string) ([]WorkStep, error)
+	// Stop asks a bot to stop a work. It is ErrWorkEnded where the work
+	// has ended.
+	Stop(ctx context.Context, message string) error
+	// LastChange is a number that rises with each change of a chat, a work
+	// or a card.
+	LastChange(ctx context.Context) (int64, error)
 }
 
 // served is what the owner's other devices may know of at one moment.
@@ -185,8 +240,10 @@ type served struct {
 	bots  []Bot
 	names Names
 	at    int64
-	// hidden are the bots of the PC that no device may know of.
+	// hidden are the bots of the PC that no device may know of, and unsaid
+	// their IDs and names, in lower case.
 	hidden map[string]bool
+	unsaid []string
 }
 
 // Names are the random IDs the devices know the bots and their chats by,
@@ -220,7 +277,15 @@ func (s *service) serve(ctx context.Context, d device) (served, error) {
 	for _, bot := range shown.Bots {
 		delete(hidden, bot.ID)
 	}
-	return served{hub: s.hub, bots: shown.Bots, names: names, at: now, hidden: hidden}, nil
+	var unsaid []string
+	for bot := range hidden {
+		for _, word := range []string{bot, shown.Names[bot]} {
+			if word != "" {
+				unsaid = append(unsaid, strings.ToLower(word))
+			}
+		}
+	}
+	return served{hub: s.hub, bots: shown.Bots, names: names, at: now, hidden: hidden, unsaid: unsaid}, nil
 }
 
 // bot is the bot that a device names by its ID or its chat's.
@@ -323,6 +388,90 @@ func (v served) markRead(ctx context.Context, bot string, place int64) error {
 	return v.hub.MarkRead(ctx, bot, place)
 }
 
+// daemonWait bounds what is asked of the bots' daemon for a device, since
+// the lock that a removal waits for is held meanwhile.
+const daemonWait = 10 * time.Second
+
+// namesHidden says whether one of texts names a bot that no device may
+// know of (ADR-0457 decision 17).
+func (v served) namesHidden(texts ...string) bool {
+	for _, text := range texts {
+		low := strings.ToLower(text)
+		if slices.ContainsFunc(v.unsaid, func(word string) bool { return strings.Contains(low, word) }) {
+			return true
+		}
+	}
+	return false
+}
+
+// seen are those of all that a device may know of: of a bot that is shown,
+// and not begun while it was not (ADR-0457 decision 21). A name that names
+// a hidden bot is left out, and so is the number of steps where there is a
+// hidden bot, since it would count those that are left out.
+func (v served) seen(all []Work) []Work {
+	all = slices.DeleteFunc(all, func(w Work) bool {
+		return v.has(w.Bot) != nil || !w.StartedAt.IsZero() && !madeShown(v.names.Spans[w.Bot], w.StartedAt, v.at)
+	})
+	for i := range all {
+		if v.namesHidden(all[i].Name) {
+			all[i].Name = ""
+		}
+		if len(v.hidden) > 0 {
+			all[i].Steps = 0
+		}
+	}
+	return all
+}
+
+// works are those in hand or just ended that a device may know of.
+func (v served) works(ctx context.Context) ([]Work, error) {
+	all, err := v.hub.Works(ctx)
+	return v.seen(all), err
+}
+
+// worksOf are those of messages that a device may know of.
+func (v served) worksOf(ctx context.Context, messages []string) ([]Work, error) {
+	all, err := v.hub.WorksOf(ctx, messages)
+	return v.seen(all), err
+}
+
+// stepsOf are the steps of a work that a device may know of.
+func (v served) stepsOf(ctx context.Context, bot, message string) ([]WorkStep, error) {
+	if err := v.has(bot); err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, daemonWait)
+	defer cancel()
+	all, err := v.hub.Steps(ctx, message)
+	return slices.DeleteFunc(all, func(one WorkStep) bool {
+		return !madeShown(v.names.Spans[bot], one.StartedAt, v.at) ||
+			v.namesHidden(one.ID, one.Parent, one.Name, one.Tool, one.Kind, one.Title, one.Command, one.State, one.Output)
+	}), err
+}
+
+func (v served) stopWork(ctx context.Context, bot, message string) error {
+	if err := v.has(bot); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, daemonWait)
+	defer cancel()
+	return v.hub.Stop(ctx, message)
+}
+
+// pressed says whether a card of some chat already took press.
+func (v served) pressed(ctx context.Context, press string) (bool, error) {
+	for _, bot := range v.bots {
+		all, err := v.hub.Cards(ctx, bot.ID)
+		if err != nil {
+			return false, err
+		}
+		if slices.ContainsFunc(all, func(one Waiting) bool { return one.Press == press }) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 // reasonOf is what a request that failed is refused with. Only what a
 // device may know is told apart.
 func reasonOf(err error) format.Reason {
@@ -331,7 +480,9 @@ func reasonOf(err error) format.Reason {
 		return format.ReasonUnknown
 	case errors.Is(err, ErrCardChanged):
 		return format.ReasonChanged
-	case errors.Is(err, ErrAnswerHere):
+	case errors.Is(err, ErrWorkEnded):
+		return format.ReasonTooLate
+	case errors.Is(err, ErrAnswerHere), errors.Is(err, ErrStopHere):
 		return format.ReasonAnswerOnHost
 	case errors.Is(err, errLimit):
 		return format.ReasonLimit

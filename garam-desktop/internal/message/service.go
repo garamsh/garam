@@ -220,6 +220,8 @@ type Service interface {
 	Works(ctx context.Context) ([]Work, error)
 	// ChatWorks answers every work of the owner's chat with bot.
 	ChatWorks(ctx context.Context, bot string) ([]Work, error)
+	// WorksOf answers the works of those of messages that have one.
+	WorksOf(ctx context.Context, messages []string) ([]Work, error)
 	// WorkBot answers the bot of the work of the message id.
 	WorkBot(ctx context.Context, id string) (string, error)
 	// WorkSteps answers the steps of the work of the message id. While it

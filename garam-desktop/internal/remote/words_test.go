@@ -51,6 +51,16 @@ type hub struct {
 	refuseWaiting error
 	// onWrite is what Write answers for certain words.
 	onWrite func(remote.Words) error
+	// works are the bots' works, steps those of each, and stopped the ones
+	// asked to stop. turns counts the changes beside those of messages.
+	works      []remote.Work
+	steps      map[string][]remote.WorkStep
+	stopped    []string
+	turns      int64
+	refuseStop error
+	// bounds are how long each call of Steps and Stop was given, 0 for
+	// one that has no end.
+	bounds []time.Duration
 }
 
 type change struct {
@@ -110,6 +120,10 @@ func (h *hub) Shown(context.Context) (remote.Shown, error) {
 	shown := remote.Shown{Place: h.place, Run: h.run}
 	for _, one := range h.bots {
 		shown.All = append(shown.All, one.ID)
+		if shown.Names == nil {
+			shown.Names = map[string]string{}
+		}
+		shown.Names[one.ID] = one.Name
 		if h.hidden[one.ID] {
 			continue
 		}
@@ -267,6 +281,8 @@ type viewer struct {
 	// list stands in for the entry its envelopes name.
 	list *format.Hash
 	at   int64
+	// lasts is how long its live words may be taken, a minute where 0.
+	lasts time.Duration
 }
 
 // view is a viewer of a kind that a has approved.
@@ -303,7 +319,7 @@ func (v *viewer) seal(class format.Class, number int64, word format.Word) format
 	at := cmp.Or(v.at, time.Now().UnixMilli())
 	head := format.Head{
 		Account: account, At: at, Class: class, From: v.ID(), To: to, Key: key.Number, Number: number, Suite: format.SuiteAES,
-		Until: at + time.Minute.Milliseconds(),
+		Until: at + cmp.Or(v.lasts, time.Minute).Milliseconds(),
 	}
 	switch class {
 	case format.ClassKept:
@@ -428,6 +444,7 @@ func (v *viewer) views() format.ViewData {
 		assert.EqualValues(v.t, len(answers), page.Pages)
 		all.Bots, all.Chats, all.Have = append(all.Bots, page.Bots...), append(all.Chats, page.Chats...), append(all.Have, page.Have...)
 		all.Entries, all.EntriesTotal = append(all.Entries, page.Entries...), page.EntriesTotal
+		all.Works, all.WorksTotal = append(all.Works, page.Works...), page.WorksTotal
 	}
 	return all
 }
@@ -647,6 +664,117 @@ func TestWrite_WaitsForWhatIsMissing(t *testing.T) {
 		a.restart()
 		assert.Len(t, a.hub.wrote(), 3)
 	})
+}
+
+// What the device took back before it began is never done (Section 10.5).
+func TestTakeBack_WhatHasNotBegunIsNeverDone(t *testing.T) {
+	with(t, format.KindPhone, func(t *testing.T, g *garam, a *pc, v *viewer) {
+		bot, _ := v.of("Mira")
+		takeBack := func(word format.RandomID) format.ReceiptData {
+			return v.keeps(format.SayChatTakeBack, format.ChatTakeBackData{Sent: word})
+		}
+		write := func(text string) format.Word {
+			return v.word(format.SayChatWrite, format.ChatWriteData{Bot: bot, Text: text, WrittenAt: 1})
+		}
+		give := func(word format.Word) format.ReceiptData {
+			v.hears()
+			v.numbers[format.ClassKept]++
+			v.give(v.seal(format.ClassKept, v.numbers[format.ClassKept], word))
+			return receiptOf(t, v.hears(), word.ID)
+		}
+
+		// One that waits for the daemon goes.
+		a.hub.refuseWrite = errorx.New(errorx.KindUnavailable, "away")
+		waits := write("waits")
+		assert.Equal(t, format.OutcomeReceived, give(waits).Outcome)
+		assert.Equal(t, format.OutcomeTakenBack, takeBack(waits.ID).Outcome)
+		a.hub.refuseWrite = nil
+		a.restart()
+		assert.Empty(t, a.hub.wrote())
+
+		// One that comes after its taking back is not done, nor is an
+		// answer to a card.
+		later := write("late")
+		assert.Equal(t, format.OutcomeTakenBack, takeBack(later.ID).Outcome)
+		press := v.word(format.SayCardAnswer, format.CardAnswerData{Card: "a card"})
+		assert.Equal(t, format.OutcomeTakenBack, takeBack(press.ID).Outcome)
+		a.restart()
+		assert.Equal(t, format.OutcomeTakenBack, give(later).Outcome)
+		assert.Equal(t, format.OutcomeTakenBack, give(press).Outcome)
+		assert.Empty(t, a.hub.wrote())
+
+		// One that is in its chat is too late to take back.
+		begun := write("begun")
+		assert.Equal(t, format.OutcomeReceived, give(begun).Outcome)
+		require.Len(t, a.hub.wrote(), 1)
+		refused := takeBack(begun.ID)
+		assert.Equal(t, format.OutcomeRefused, refused.Outcome)
+		assert.Equal(t, format.ReasonTooLate, refused.Reason)
+	})
+}
+
+// A run that ended before it kept that the hub had a word is asked about
+// the hub, and a taking back that is kept ends after 8 days.
+func TestTakeBack_WhatTheHubTookIsTooLate(t *testing.T) {
+	with(t, format.KindPhone, func(t *testing.T, g *garam, a *pc, v *viewer) {
+		bot, _ := v.of("Mira")
+		takeBack := func(word format.RandomID) format.ReceiptData {
+			return v.keeps(format.SayChatTakeBack, format.ChatTakeBackData{Sent: word})
+		}
+		// The hub has the message, though the call that wrote it failed.
+		a.hub.onWrite = func(w remote.Words) error {
+			a.hub.said[w.Bot] = append(a.hub.said[w.Bot], remote.Message{ID: w.Message, FromOwner: true, At: time.Now(), Text: w.Text, Place: 1})
+			return errorx.New(errorx.KindUnavailable, "cut off")
+		}
+		v.hears()
+		v.numbers[format.ClassKept]++
+		word := v.word(format.SayChatWrite, format.ChatWriteData{Bot: bot, Text: "there", WrittenAt: 1})
+		v.give(v.seal(format.ClassKept, v.numbers[format.ClassKept], word))
+		refused := takeBack(word.ID)
+		assert.Equal(t, format.OutcomeRefused, refused.Outcome)
+		assert.Equal(t, format.ReasonTooLate, refused.Reason)
+
+		// So is an answer that its card took.
+		a.hub.onWrite = nil
+		press := format.NewRandomID()
+		a.hub.cards = []remote.Waiting{{Key: "c", Kind: "choose", Bot: "mira", State: remote.EntryAnswered, Press: fmt.Sprintf("%s %x", v.ID(), press[:]), At: time.Now()}}
+		assert.Equal(t, format.ReasonTooLate, takeBack(press).Reason)
+
+		// Another device's word is none of this one's.
+		other := view(t, g, a, format.KindPhone)
+		a.hub.refuseWrite = errorx.New(errorx.KindUnavailable, "away")
+		a.hub.say("noah", "seen", "seen", false)
+		_ = v.keeps(format.SayChatWrite, format.ChatWriteData{Bot: bot, Text: "mine", WrittenAt: 1})
+		v.hears()
+		v.numbers[format.ClassKept]++
+		mine := v.word(format.SayChatWrite, format.ChatWriteData{Bot: bot, Text: "kept", WrittenAt: 1})
+		v.give(v.seal(format.ClassKept, v.numbers[format.ClassKept], mine))
+		assert.Equal(t, format.OutcomeTakenBack, other.keeps(format.SayChatTakeBack, format.ChatTakeBackData{Sent: mine.ID}).Outcome)
+		a.hub.refuseWrite = nil
+		a.restart()
+		assert.Contains(t, textsWritten(a.hub.wrote()), "kept")
+
+		// A taking back is forgotten once no word of its time can come.
+		early := format.NewRandomID()
+		assert.Equal(t, format.OutcomeTakenBack, takeBack(early).Outcome)
+		later(8*24*time.Hour + time.Hour)
+		a.restart()
+		assert.Equal(t, format.OutcomeTakenBack, takeBack(format.NewRandomID()).Outcome)
+		late := v.word(format.SayChatWrite, format.ChatWriteData{Bot: bot, Text: "long after", WrittenAt: 1})
+		late.ID = early
+		v.hears()
+		v.numbers[format.ClassKept]++
+		v.give(v.seal(format.ClassKept, v.numbers[format.ClassKept], late))
+		assert.Equal(t, format.OutcomeReceived, receiptOf(t, v.hears(), early).Outcome)
+	})
+}
+
+func textsWritten(all []remote.Words) []string {
+	var texts []string
+	for _, one := range all {
+		texts = append(texts, one.Text)
+	}
+	return texts
 }
 
 // A number whose word ended is no longer waited for, by its head alone.
@@ -1167,8 +1295,8 @@ func TestWhatLeaves_HoldsNoSecret(t *testing.T) {
 
 func TestWords_ThatAreNotServedAreRefused(t *testing.T) {
 	with(t, format.KindPhone, func(t *testing.T, g *garam, a *pc, v *viewer) {
-		assert.Equal(t, format.ReasonUnavailable, v.refused(format.SayWorkStop, format.WorkStopData{Work: "x"}))
-		assert.Equal(t, format.ReasonUnavailable, v.refused(format.SayStepsGet, format.StepsGetData{Work: "x"}))
+		assert.Equal(t, format.ReasonUnknown, v.refused(format.SayWorkStop, format.WorkStopData{Work: "x"}))
+		assert.Equal(t, format.ReasonUnknown, v.refused(format.SayStepsGet, format.StepsGetData{Work: "x"}))
 		assert.Equal(t, format.ReasonUnknown, v.keeps(format.SayCardAnswer, format.CardAnswerData{Card: "x", Digest: "x", Action: "decline"}).Reason)
 		assert.Equal(t, format.ReasonUnknownWord, v.refused("files.get", nil))
 		assert.Equal(t, format.ReasonUnknownWord, v.keeps("files.put", nil).Reason)
@@ -1201,6 +1329,7 @@ func TestHub_IsReachedThroughWhatIsShownAlone(t *testing.T) {
 	assert.Equal(t, map[string]int{
 		"serve": 2, "conversations": 1, "changes": 1, "messages": 1, "write": 1, "markRead": 1, "forgetSaid": 1,
 		"entries": 1, "waits": 1, "card": 1, "answer": 1,
+		"works": 1, "worksOf": 1, "pressed": 1, "stepsOf": 1, "stopWork": 1, "lastChange": 1,
 	}, in)
 }
 

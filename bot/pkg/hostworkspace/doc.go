@@ -49,8 +49,9 @@
 // repository's configuration is read-only too, and the proxy tunnels the engine's own sign-in and
 // model hosts unopened. The provider reads no file of a login.
 //
-// Every sandbox refuses the kernel's key calls (add_key, request_key and keyctl) by a seccomp filter the
-// helper's net stage gives bubblewrap, shows none of the kernel's lists of keys, and has an empty session
+// Every sandbox refuses io_uring (io_uring_setup, io_uring_enter and io_uring_register), which opens sockets
+// with no socket call, and the kernel's key calls (add_key, request_key and keyctl) by a seccomp filter the
+// helper's net stage gives bubblewrap. It shows none of the kernel's lists of keys, and has an empty session
 // keyring of its own.
 //
 // Each workspace's spec and desired state are recorded under Config.StateDir, so a restart of the

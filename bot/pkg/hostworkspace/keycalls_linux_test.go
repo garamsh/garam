@@ -32,6 +32,36 @@ func errnoOf(err error) string {
 	}
 }
 
+// ioUringCalls makes each io_uring call and says how it ended.
+func ioUringCalls() int {
+	for _, call := range []struct {
+		name   string
+		number uintptr
+	}{{"setup", unix.SYS_IO_URING_SETUP}, {"enter", unix.SYS_IO_URING_ENTER}, {"register", unix.SYS_IO_URING_REGISTER}} {
+		_, _, errno := unix.Syscall(call.number, 0, 0, 0)
+		fmt.Println(call.name, errnoOf(errno))
+	}
+
+	return 0
+}
+
+// TestSandbox_RefusesIOUring holds that a sandbox's command is refused every io_uring call, with the key calls
+// refused and left open.
+func TestSandbox_RefusesIOUring(t *testing.T) {
+	requireSandbox(t)
+	s, err := NewSandbox(SandboxConfig{HelperArgs: []string{"sandbox-guest"}})
+	require.NoError(t, err)
+	for _, open := range []bool{false, true} {
+		spec := s.sandbox([]string{guestHelperPath, "io-uring-calls"})
+		spec.keyCalls = open
+		var out bytes.Buffer
+		code, err := s.bubblewrap.once(context.WithoutCancel(t.Context()), spec, streams{out: &out, err: &out})
+		require.NoError(t, err)
+		require.Zero(t, code, out.String())
+		assert.Equal(t, "setup EPERM\nenter EPERM\nregister EPERM\n", out.String(), "key calls open %t", open)
+	}
+}
+
 // keyCalls makes each key call and says how it ended. The key it adds is its own thread's.
 func keyCalls() int {
 	runtime.LockOSThread()

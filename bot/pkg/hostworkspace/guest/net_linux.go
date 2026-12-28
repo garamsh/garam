@@ -31,8 +31,8 @@ const unprivilegedPortStart = "/proc/sys/net/ipv4/ip_unprivileged_port_start"
 // network brings the namespace's loopback up and lets any port be bound in it, neither where
 // --host-network says the namespace is the host's, has no link followed in
 // the folders of --no-links, and replaces the helper with args after "--": the bubblewrap that builds
-// the workspace, which has an empty session keyring of its own and is given the filter that refuses the
-// kernel's key calls, unless --key-calls leaves them open.
+// the workspace, which is given the filter that refuses io_uring, and has an empty session keyring of its own
+// and is refused the kernel's key calls by that filter too, unless --key-calls leaves them open.
 func network(args []string) error {
 	var noLinks listFlag
 	var openKeyCalls, hostNetwork bool
@@ -66,12 +66,12 @@ func network(args []string) error {
 		if err := newSessionKeyring(); err != nil {
 			return fmt.Errorf("net: %w", err)
 		}
-		filter, err := keyCallFilter()
-		if err != nil {
-			return fmt.Errorf("net: refuse the kernel's key calls: %w", err)
-		}
-		args = slices.Insert(args, 1, "--seccomp", strconv.Itoa(filter))
 	}
+	filter, err := callFilter(openKeyCalls)
+	if err != nil {
+		return fmt.Errorf("net: refuse system calls: %w", err)
+	}
+	args = slices.Insert(args, 1, "--seccomp", strconv.Itoa(filter))
 
 	return syscall.Exec(path, args, os.Environ()) //nolint:gosec // the provider names the program
 }

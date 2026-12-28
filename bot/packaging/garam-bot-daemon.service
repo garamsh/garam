@@ -63,6 +63,9 @@ SystemCallFilter=@system-service @mount unshare setns pivot_root sethostname
 SystemCallFilter=landlock_create_ruleset landlock_add_rule landlock_restrict_self
 # A Bot's browser protects its own memory with pkey_alloc, and ends at once without it.
 SystemCallFilter=@pkey
+# No io_uring, which @system-service allows and which opens a socket of any address family with no socket
+# call for RestrictAddressFamilies= to see. EPERM, and not the unit's end, since programs probe for it.
+SystemCallFilter=~io_uring_setup:EPERM io_uring_enter:EPERM io_uring_register:EPERM
 
 [Install]
 WantedBy=default.target

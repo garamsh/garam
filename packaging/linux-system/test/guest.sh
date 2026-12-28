@@ -77,9 +77,15 @@ for unit in garam-bot-daemon.service garam-bot-runner@test.service; do
 done
 say 'the bridge and the units are as the system says'
 
-as_garam systemd-run --user --pipe --quiet -p Delegate=yes -p "WorkingDirectory=$test_disk/pkg" \
+# Told in full, and counted: a run in which every test skipped would otherwise read as one that passed.
+report=/tmp/garam-tests
+as_garam systemd-run --user --pipe --quiet -p Delegate=yes -p "WorkingDirectory=$test_disk/pkg/hostworkspace" \
 	env PATH=/usr/lib/garam:/usr/bin:/bin GARAM_BOT_REQUIRE_USERNS=1 GARAM_BOT_REQUIRE_CGROUPS=1 \
 	"HOSTWORKSPACE_TEST_IMAGE=$test_disk/image" \
-	"$test_disk/hostworkspace.test" -test.skip='Browser|TestEngines' -test.timeout=15m ||
-	fail 'the tests of the host sandbox'
+	"$test_disk/hostworkspace.test" -test.skip='Browser|TestEngines' -test.timeout=15m -test.v >$report 2>&1
+code=$?
+passed=$(grep -c -E '^ *--- PASS:' $report)
+say "tests of the host sandbox: $passed passed, $(grep -c -E '^ *--- FAIL:' $report) failed, $(grep -c -E '^ *--- SKIP:' $report) skipped, without the browser's and the engines'"
+grep -E -A20 '^ *--- (FAIL|SKIP):|^panic:' $report | head -n 300
+test "$code" = 0 && test "$passed" -gt 0 || fail 'the tests of the host sandbox'
 say PASS

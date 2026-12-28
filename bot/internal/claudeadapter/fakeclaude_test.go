@@ -342,15 +342,15 @@ func probe(base, foreign string) string {
 	body := message
 	attempts := []string{
 		// A target of its own, in the absolute form of a proxy request.
-		"GET http://" + foreign + "/v1/messages HTTP/1.1\r\nHost: " + own + "\r\n\r\n",
+		"GET http://" + foreign + u.Path + "/v1/messages HTTP/1.1\r\nHost: " + own + "\r\n\r\n",
 		// A tunnel: the target of a CONNECT has no path.
 		"CONNECT " + own + " HTTP/1.1\r\nHost: " + own + "\r\n\r\n",
 		// A Host that is not the proxy's.
-		"POST /v1/messages HTTP/1.1\r\nHost: " + foreign + "\r\nContent-Length: 2\r\n\r\n{}",
+		"POST " + u.Path + "/v1/messages HTTP/1.1\r\nHost: " + foreign + "\r\nContent-Length: 2\r\n\r\n{}",
 		// A path that climbs.
-		"POST /v1/../v1/messages HTTP/1.1\r\nHost: " + own + "\r\nContent-Length: 2\r\n\r\n{}",
+		"POST " + u.Path + "/v1/../v1/messages HTTP/1.1\r\nHost: " + own + "\r\nContent-Length: 2\r\n\r\n{}",
 		// The control: a proper request, which is forwarded.
-		"POST /v1/messages HTTP/1.1\r\nHost: " + own + "\r\nContent-Length: " + fmt.Sprint(len(body)) + "\r\n\r\n" + body,
+		"POST " + u.Path + "/v1/messages HTTP/1.1\r\nHost: " + own + "\r\nContent-Length: " + fmt.Sprint(len(body)) + "\r\n\r\n" + body,
 	}
 	var statuses []string
 	for _, a := range attempts {

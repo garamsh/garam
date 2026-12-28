@@ -16,6 +16,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -413,7 +414,9 @@ func TestAdapter_GivesTheHarnessNoCredentialOfItsOwn(t *testing.T) {
 		}
 	}
 	assert.NotEqual(t, r.spec.Model.BaseURL, base, "the harness is pointed at the proxy and not at the gateway")
-	host, _, err := net.SplitHostPort(strings.TrimPrefix(base, "http://"))
+	of, err := url.Parse(base)
+	require.NoError(t, err)
+	host, _, err := net.SplitHostPort(of.Host)
 	require.NoError(t, err)
 	assert.Equal(t, "127.0.0.1", host)
 }
@@ -615,7 +618,7 @@ func TestAdapter_DeleteEndsTheSessionsHarnessProxiesAndFiles(t *testing.T) {
 	var proxy string
 	for _, kv := range seen.Env {
 		if v, ok := strings.CutPrefix(kv, "ANTHROPIC_BASE_URL=http://"); ok {
-			proxy = v
+			proxy, _, _ = strings.Cut(v, "/")
 		}
 	}
 	require.NotEmpty(t, proxy)

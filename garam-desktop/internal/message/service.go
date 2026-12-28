@@ -176,6 +176,15 @@ type Service interface {
 	// message or a task's page: those of its askers where the request was
 	// started, and none otherwise.
 	AskersOf(ctx context.Context, bot, ref string) ([]string, error)
+	// HeldRequests answers the messages that wait for the owner's press to
+	// start bot, and Start is that press, for one of them, with the digest
+	// of the text the owner saw. Both are the owner's: no tool of a bot
+	// reaches them.
+	HeldRequests(ctx context.Context, bot string) ([]HeldRequest, error)
+	Start(ctx context.Context, bot, ref, seen string) error
+	// PressedFor says whether the turn task of bot's is the one the press
+	// for ref started, in which alone ref is read out to it.
+	PressedFor(ctx context.Context, bot, task, ref string) (bool, error)
 	// ForgetWakes drops what is kept of waking a bot that is gone.
 	ForgetWakes(ctx context.Context, bot string) error
 	// TellLimited calls tell once for each bot a limit newly holds back

@@ -127,7 +127,8 @@ func TestFromEnvironment_KeepsTheKeyAndTheTokensInTheKeyringAndInNoFile(t *testi
 
 	again := fromEnvironment(t, getenv, keyring)
 	assert.True(t, again.SignedIn(t.Context()), "the next start finds the session in the keyring")
-	require.NoError(t, again.SignOut(t.Context()))
+	_, err = again.SignOut(t.Context())
+	require.NoError(t, err)
 	assert.Empty(t, keyring.values, "signing out forgets the key and the tokens")
 }
 

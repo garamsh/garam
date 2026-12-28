@@ -24,6 +24,7 @@ var writersInto = map[string]string{
 	"internal/store/store.go OpenFile":                                        "makes the database, which is copied whole",
 	"internal/participant/sqlite/sqlite.go OpenFile":                          "opens a lock, which stays empty",
 	"internal/automation/filestore/filestore.go OpenFile":                     "opens a lock, which stays empty",
+	"internal/app/sign_out_unfinished.go WriteFile":                           "makes a mark, which stays empty",
 	"internal/automation/convert.go WriteFile":                                "makes a mark, which stays empty",
 	"internal/app/documents_moved.go WriteFile":                               "makes a mark, which stays empty",
 	"internal/document/page/lock.go OpenFile":                                 "opens a lock, which stays empty",

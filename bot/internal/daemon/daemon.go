@@ -53,6 +53,9 @@ type Options struct {
 	// sandbox, and empty where none does. The place answers whether one does (PLACE-2), nothing in a
 	// declaration changes it, and a Bot that requires a sandbox does not run from it (OBJ-10).
 	UnsandboxedProvider string
+	// OpenRunsNamedLater is set where Service.SetOpenRuns names the providers once they are linked: until
+	// then no run is taken to have ended (OBJ-12).
+	OpenRunsNamedLater bool
 	// Unisolates reports whether the owner turned off, at this PC, the isolation of the Bot of an identity
 	// (garam ADR-0451). HostProvider names the provider whose workspaces can then run with no sandbox.
 	// Nil, every Bot is isolated.

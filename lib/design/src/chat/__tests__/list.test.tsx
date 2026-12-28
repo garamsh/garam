@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 
@@ -142,7 +148,9 @@ test.each([
   async (_, said) => {
     const chats = Array.from({ length: 100 }, (_, at) => chat(`bot${at}`));
     render(draw(chats, { words: said }));
-    await startPicking("bot0");
+    // By label: a search by role names every button of a hundred rows.
+    await userEvent.click(screen.getByLabelText("Manage bot0"));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Select" }));
     const bar = () => screen.getByRole("status").parentElement!;
     // Each element with its classes, which is all a height comes from.
     const make = () =>
@@ -153,10 +161,13 @@ test.each([
     const seen: string[][] = [];
     let ticked = 1;
     for (const count of [0, 1, 2, 10, 100]) {
-      if (count === 0) fireEvent.click(boxes[0]);
-      else
-        for (ticked = count === 1 ? 0 : ticked; ticked < count; ticked++)
-          fireEvent.click(boxes[ticked]);
+      // One render for a step's clicks: one each is most of this test.
+      act(() => {
+        if (count === 0) fireEvent.click(boxes[0]);
+        else
+          for (ticked = count === 1 ? 0 : ticked; ticked < count; ticked++)
+            fireEvent.click(boxes[ticked]);
+      });
       expect(screen.getByRole("status")).toHaveTextContent(said.picked(count));
       seen.push(make());
     }

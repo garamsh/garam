@@ -29,7 +29,9 @@ class BotAvatar extends StatelessWidget {
   });
 
   final BotLook look;
-  final BotState state;
+
+  /// Null where the screen does not say how the bot is.
+  final BotState? state;
   final double size;
 
   @override
@@ -42,11 +44,12 @@ class BotAvatar extends StatelessWidget {
         children: [
           for (final layer in botLayers(look))
             Image.asset(layer, width: size, height: size, cacheWidth: pixels),
-          Positioned(
-            right: -StateDotMeasures.outset,
-            bottom: -StateDotMeasures.outset,
-            child: _StateDot(state),
-          ),
+          if (state case final state?)
+            Positioned(
+              right: -StateDotMeasures.outset,
+              bottom: -StateDotMeasures.outset,
+              child: _StateDot(state),
+            ),
         ],
       ),
     );

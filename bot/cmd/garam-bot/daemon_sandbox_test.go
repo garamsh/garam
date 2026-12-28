@@ -142,6 +142,7 @@ func TestDaemonOptions_ReportsDeveloperModeOnlyWhereTheHostSandboxIsLinked(t *te
 	opts, err := daemonOptions(cfg)
 	require.NoError(t, err)
 	assert.Empty(t, opts.UnsandboxedProvider, "off unless the flag is given")
+	assert.True(t, opts.OpenRunsNamedLater, "no run is taken to have ended before the providers are linked")
 
 	cfg.sandbox.developerMode = true
 	opts, err = daemonOptions(cfg)

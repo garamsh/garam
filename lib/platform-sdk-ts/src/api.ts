@@ -412,7 +412,7 @@ export interface paths {
          *     `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. Without an `actor_token` the form takes no `scope` or `resource`.
          *     **A desktop's exchange for a bot** (garam-server ADR-0362 decision 4, ADR-0372) adds an `actor_token` of `actor_token_type` `urn:ietf:params:oauth:token-type:jwt`. The `subject_token` is then the access token of a native client's session bound to a key (ADR-0370), and the `actor_token` is a bot assertion the desktop signed with that same session key: an ES256 JWT whose header has `typ` `bot-assertion+jwt` and carries that key as `jwk`, and whose claims are `sub` (the bot's GRN), `aud` (the token endpoint's URL), `iat`, `exp` (at most 60 seconds after `iat`), a `jti` and `cnf` holding the public `jwk` the delegated token is to be bound to. The request names one `audience`, and as RFC 8693's `scope` the action names asked for, at least one, and no `resource`. The answer is an RS256 JWT of `sub`, the person who owns the bot's record and not whoever the request names, `act.sub`, the bot's GRN, `aud`, `scope`, `client_id`, the client the session was opened for, `cnf.jkt`, the RFC 7638 thumbprint of the assertion's `cnf.jwk`, `iat`, `exp`, `jti` and `sid`. It lives at most 600 seconds and no longer than the session does.
          *     Each of these answers `invalid_grant` and issues nothing: a subject token whose session is bound to no key; an assertion signed by another key than the session's, malformed, lapsed, older than 60 seconds, naming another audience or carrying a `cnf.jwk` that is not a public P-256 key; an assertion whose `jti` garam has seen, so that a replay of the same request is refused; and a bot the session's person does not own, one under no organization, whose owner no record names yet, and one whose registration is not active. An `actor_token` of another `actor_token_type`, a missing `scope`, and an `actor_token_type` without an `actor_token` answer `invalid_request`, as does a `scope` of more than 32 names, a repeated name, or a name that is no action of the audience's service in garam's catalogue. The scope only names what is asked: what the bot may do is decided when the token is used, by the policy service, for the owner and the bot both.
-         *     **`errand`** makes it a token for one run of an errand (garam-server ADR-0395 decision 12): the bot is a personal one, the `audience` is the issuer's own URL, and the scope is `iam:document.read`, `iam:document.write` or both. The JWT also carries `errand` and `run`, the number of the errand's last run. `invalid_grant` answers an errand that is not the person's or not that bot's, one that is not `working`, and a session or a `cnf.jwk` other than those that took the run. The token is presented under the `DPoP` scheme with a proof of its key, and reaches the routes garam-server ADR-0395 decision 13 lists and no other.
+         *     **`errand`** makes it a token for one run of an errand (garam-server ADR-0395 decision 12): the bot is a personal one, the `audience` is the issuer's own URL, and the scope is any of `iam:document.read`, `iam:document.write`, `iam:task.read` and `iam:task.write`, the last two for the errand's own task alone (ADR-0475, garam-server ADR-0467 decision 8). The JWT also carries `errand` and `run`, the number of the errand's last run. `invalid_grant` answers an errand that is not the person's or not that bot's, one that is not `working`, and a session or a `cnf.jwk` other than those that took the run. The token is presented under the `DPoP` scheme with a proof of its key, and reaches the routes garam-server ADR-0395 decision 13 lists and no other. Of the operations on a task those are `getTask`, `listTaskMoves`, `moveTask`, `listTaskQuestions`, `listTaskComments` and `commentTask`, on the errand's task.
          */
         post: operations["requestIssuerToken"];
         delete?: never;
@@ -747,7 +747,7 @@ export interface paths {
          *
          *     `confirmation` is the one `getOrgDeletionPreview` answered with what the caller was shown. The deletion is refused with 409 `org.changed` where a member joined or left since, where an app of the organization was installed in another one since, or where a cluster the preview showed as reachable is no longer: read the preview again and ask once more. Left out, it stands for an organization of the caller alone, with no app installed elsewhere and no cluster that cannot be reached. Nobody joins the organization while it is being deleted.
          *
-         *     The bots declared on its clusters are taken away first. The request waits some seconds for each cluster that can be reached to report that they are gone, and answers 409 `org.clusters_busy` where one is not done: the same request again goes on. A cluster the preview showed as not reachable is not waited for, and what it runs stays there.
+         *     The bots declared on its clusters are taken away first. The request waits some seconds for each cluster that can be reached to report that they are gone, and answers 409 `org.clusters_busy` where one is not done: the same request again goes on. A cluster the preview showed as not reachable is not waited for, and what it runs stays there. Each service then erases what it keeps of the organization; one not done within 20 seconds is 409 `org.services_busy`, and from the first of them asked the deletion is not taken back and every other operation of the organization answers 409 `org.deleting` (ADR-0475 decision 17, garam-server ADR-0467 decision 15).
          *
          *     Each app connection of the organization is revoked at its provider. A provider that does not answer within some seconds does not hold the deletion back.
          *
@@ -2373,6 +2373,34 @@ export interface paths {
          *     Authorized as the send events are.
          */
         get: operations["listChangeEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/access-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an organization's access log, newest first. Requires `iam:audit.read`.
+         * @description One list of what was changed in the organization, what the policy service wrote of its rules, what was refused and which of its members' bots had a chat or a mailbox opened by their owner or a personal bot of theirs (garam-server ADR-0473). A read that was permitted is not in it, nor is a message sent (`listSendEvents`), a token issued to a bot (`listCredentialEvents`) or a rule tried without being stored (`listAuditRecords`).
+         *
+         *     `iam:audit.read` on the organization is decided by the policy service at each page. The lines of kind `opened` also require `iam:bot.register`; without it they are left out and `openedWithheld` is true.
+         *
+         *     Lines are ordered by `at`, then by the source of the line, then by its identifier within the source, all descending. A name is answered only where the caller may read the thing it names, and `q` finds nothing by a name the caller may not read.
+         *
+         *     A change can be undone from its line by `undoable`, `undoneBy` and `undoes`. In this version of the API no change can be undone: `undoable` is false and `undoneBy` and `undoes` are absent on every line.
+         *
+         *     Where one of the two databases the list is read from does not answer, the request is refused with 503 and no part of a page is answered.
+         */
+        get: operations["listAccessLog"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6875,6 +6903,7 @@ export interface paths {
          * Have the bot start again on a stopped errand. Requires `iam:document.write` and `iam:document.errand`.
          * @description The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
          *     A garam of before answers 404.
+         *     Once the organization's tasks are moved, a client reads nothing from the body and reads the task with `getTask`.
          */
         post: operations["restartMyErrand"];
         delete?: never;
@@ -6939,6 +6968,7 @@ export interface paths {
          * @description Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others, and is not taken where the readers are too many to name. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
          *     A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page, or tell others of one, the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
          *     A garam of before answers 404.
+         *     Once the organization's tasks are moved, a client reads nothing from the body and reads the task with `getTask`.
          */
         post: operations["answerErrandQuestion"];
         delete?: never;
@@ -8309,6 +8339,425 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read tasks by their IDs, or those that link something. Requires `iam:task.read`.
+         * @description Exactly one of `id` and `link`, else 400. The tasks of the organization the caller is in: with `id`, those of them that are there, in the order asked and all in one page; with `link`, those that link it, the latest move first and at most 100 to a page. Nothing is said of a task the caller is not in, neither that it is there nor how many (ADR-0475 decision 14). A task here has no `text`.
+         */
+        get: operations["listTasks"];
+        put?: never;
+        /**
+         * Make a task and give it to someone. Requires `iam:task.write`.
+         * @description Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again by the one who made the task answers the task there is, so a lost answer makes no second one. Any other use of an `id` that a task has or had, or that a page of the organization has, is 409 `task.id`, in the same words whichever it is and whether or not the caller is in that task.
+         *     `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name needs `iam:message.send` beside it. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
+         *     An organization whose tasks are not moved yet answers 404 to every operation on a task, and one being moved 503 `cowork.tasks_moving`.
+         *     A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
+         */
+        post: operations["createTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/tasks/{task}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a task. Requires `iam:task.read`.
+         * @description Whoever is in the task reads it: its parties, whoever is asked in it, the readers added, and the owner of a bot among them. Anyone else, an administrator too, gets 404, as for a task that is not there (ADR-0475 decision 5). An errand's token reads its own task, with `previews` of its links, and is refused on any other.
+         */
+        get: operations["getTask"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a task for good. Requires `iam:task.write`.
+         * @description Only whoever asked for the task or is accountable may, anyone else in it being 403 `task.party`. Its moves, questions, comments and errand go with it, and there is no trash. A task already gone answers 404.
+         */
+        delete: operations["deleteTask"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a task's title, text, due date or who answers for it. Requires `iam:task.write`.
+         * @description Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`: a move, an answer or a comment since refuses nothing. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept. An `accountable` outside the organization is 400 `task.org`.
+         */
+        patch: operations["changeTask"];
+        trace?: never;
+    };
+    "/v1/orgs/{org}/tasks/{task}/moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what happened to a task. Requires `iam:task.read`.
+         * @description Every move on the task, the latest first, at most 100 to a page, each by itself: who made it, when, where it left the task, and what they said.
+         */
+        get: operations["listTaskMoves"];
+        put?: never;
+        /**
+         * Take a task up, ask about it, give it back or finish it. Requires `iam:task.write`.
+         * @description Makes one move on a task, by the rules of `lib/task`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee, whoever asked for the task and whoever is accountable make `finish`, `reopen` and `assign`. Another party's move is 403 `task.party`. No other write changes a status, an assignee, `next` or `requestedBy`, and a task always has an assignee.
+         *     `over` is the task's `last` move as the caller saw it: a task moved since is 409 `task.moved`. A move the task's status does not take is 400 `task.move`, and a note or a question the move does not take, or lacks, is 400 `task.note`. Any move out of `review` withdraws what the assignee asked and nobody answered, and an `assign` to someone else withdraws every open question. The answer to an `assign` has `unshared`. An errand's token makes `progress`, `wait`, `return` and `finish` alone, on its own task.
+         *     As `createTask` holds it, a bot that gives work to or asks somebody the task does not name needs `iam:message.send` beside it, is 400 `task.no_person` where nobody in the task would be a person and 429 past its hourly bound. A `to` outside the organization is 400 `task.org`.
+         */
+        post: operations["moveTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/tasks/{task}/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a task's questions and their answers. Requires `iam:task.read`.
+         * @description Every question asked on the task, the first first, the answered and the withdrawn included. A question is made by `createTask` and `moveTask` alone, and no operation changes one. No text of the task holds it. At most 100 to a page.
+         */
+        get: operations["listTaskQuestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/tasks/{task}/questions/{question}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer a question of a task. Requires `iam:task.read`.
+         * @description Keeps the caller's answer to one question, once. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else in it is 403 `task.party`, a bot with its owner's task included, since a bot answers as itself. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requestedBy`, in `review`, or to whoever asked where the caller is `requestedBy`. An answer runs nothing.
+         */
+        post: operations["answerTaskQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/tasks/{task}/questions/{question}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take back a question nobody answered. Requires `iam:task.write`.
+         * @description Takes back a question the caller asked: anyone else in the task is 403 `task.party`. It stays among the task's questions as withdrawn. An assignee who takes back what they asked goes on with the task, `doing`; any other question leaves the task where it was. One withdrawn already is answered as it stands.
+         */
+        post: operations["withdrawTaskQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/tasks/{task}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a task's comments. Requires `iam:task.read`.
+         * @description A flat list, the first first. Whoever is in the task reads all of it, and nobody else does. At most 100 to a page.
+         */
+        get: operations["listTaskComments"];
+        put?: never;
+        /**
+         * Comment on a task. Requires `iam:task.read`.
+         * @description Whoever is in the task may. The caller draws `id`: the same request sent again by the writer answers the comment there is, so a lost answer makes no second one, and an `id` another comment of the task has or had is 409 `task.id`. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing.
+         *     A bot that mentions somebody the task does not name as a party needs `iam:message.send` beside it, else 403. An errand's token has no such permission, so its mention of one is refused.
+         */
+        post: operations["commentTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/tasks/{task}/comments/{comment}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a comment. Requires `iam:task.read`.
+         * @description Its writer, or whoever asked for the task, may; anyone else in the task is 403 `task.comment_author`.
+         */
+        delete: operations["deleteTaskComment"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a comment the caller wrote. Requires `iam:task.read`.
+         * @description Its writer alone may, anyone else in the task being 403 `task.comment_author`. It is held to what `commentTask` holds a comment's body to.
+         */
+        patch: operations["changeTaskComment"];
+        trace?: never;
+    };
+    "/v1/orgs/{org}/tasks/{task}/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link something to a task. Requires `iam:task.write`.
+         * @description Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
+         *     A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer. A personal page's copy is 400 `task.links`.
+         */
+        post: operations["linkTask"];
+        /**
+         * Take a link off a task. Requires `iam:task.write`.
+         * @description Only who may give the task on may. `version` is held to as `linkTask` holds it. A link the task does not have answers the task as it is.
+         */
+        delete: operations["unlinkTask"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/tasks/{task}/readers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Say who reads a task beside its parties. Requires `iam:task.write`.
+         * @description Only who may give the task on may. `version` is the task's as the caller read it, and where the readers were written since, it is 409 `task.changed`. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`, or `task.org` for one outside it. A reader added reads, comments and answers what they are asked, and changes nothing else.
+         */
+        put: operations["setTaskReaders"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/tasks/{task}/errand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Have one of the caller's own personal bots do a task assigned to them. Requires `iam:task.write` and `iam:task.errand`.
+         * @description The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9, ADR-0475 decision 18). The person stays the assignee. Only the assignee may, in their own session: anyone else in it is 403 `task.party`. A bot that is not the caller's personal bot is 404, and one that is switched off 409 `task.errand_bot_off`. An organization that turned errands off refuses it 403 `task.errand_off`, and a policy 403 `task.errand_forbidden`.
+         *     `over` is the task's `last` move as the caller saw it: a task moved since is 409 `task.moved`. A task has one errand, which `id` names: sending it again, or picking the bot that has the task, answers the task as it is. Another bot is picked over a live errand by naming it in `replaces`; else it is 409 `task.errand_live`. The errand is then read and run by the operations under `/v1/me/errands`.
+         */
+        put: operations["giveTaskToMyBot"];
+        post?: never;
+        /**
+         * Take a task back from the caller's bot. Requires `iam:task.read`.
+         * @description Ends the task's errand at once. What the bot had written stays. Only the assignee may: anyone else in it is 403 `task.party`. A task with no live errand answers the same, and it is served where the organization turned errands off.
+         */
+        delete: operations["takeTaskFromMyBot"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the caller's tasks in every organization.
+         * @description The tasks that name the caller as `assignee`, `next`, `requestedBy` or accountable, of every organization they are an active member of: those not done, in the order of `TaskStage` and the latest move first within one, or with `done` those that are. At most 100 to a page, without `text`. With `as=reader` they are instead those the caller was added to read, and no row of the Inbox tells them of one: whoever wants them told mentions them in a comment. `counts` is of the whole list. A task a PC keeps is not here: the desktop puts its own beside these.
+         *     Each organization is read by itself and `orgs` says how each went (garam-server ADR-0395 decision 7). One whose tasks are not moved yet is `unavailable`, and the page token holds its place.
+         */
+        get: operations["listMyTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bots/{bot}/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a bot's tasks. Requires `iam:task.read`.
+         * @description The tasks of the organization that name the bot as `assignee`, `next` or `requestedBy` or as accountable, as they stand for the bot and in the order of `listMyTasks`. The bot reads it and its owner does, and it is not found for anyone else. Reading it takes nothing up.
+         */
+        get: operations["listBotTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the caller's Inbox in every organization.
+         * @description One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100. Rows are of one link where their `link` is the same without its locator. A link is answered with its latest 20 rows, and `more` names those that have more; with `link`, the rows of that link alone are listed, the latest first, and `pageSize` counts rows, at most 100. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right.
+         *     Each organization is read by itself and `orgs` says how each went (garam-server ADR-0395 decision 7), one whose tasks are not moved yet as `unavailable`. The rows of no organization are listed beside them, and `outsideOrgs` says how reading those went.
+         */
+        get: operations["listMyInbox"];
+        put?: never;
+        /**
+         * Mark rows of the caller's Inbox.
+         * @description `read` is set as a row is opened and can be taken back; `done` puts a row away; `later` puts it off until a time, which is at most a year away, and an empty one takes that back. A row with a question or a request of it still open is not put away: 409 `inbox.your_turn`, and nothing is marked. An ID that is no row of the caller's is passed over. Nothing of what a row links changes.
+         */
+        post: operations["markMyInbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bots/{bot}/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a bot's Inbox. Requires `iam:task.read`.
+         * @description One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100. Rows are of one link where their `link` is the same without its locator. A link is answered with its latest 20 rows, and `more` names those that have more; with `link`, the rows of that link alone are listed, the latest first, and `pageSize` counts rows, at most 100. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right.
+         *     The bot reads it and its owner does, and it is not found for anyone else. Mail to a bot is not among these rows: it keeps its own queue.
+         *     A page's title, and any other words of it, are answered to a bot's token only where it also has `iam:document.read`, and are `hidden` without it.
+         */
+        get: operations["listBotInbox"];
+        put?: never;
+        /**
+         * Mark rows of a bot's Inbox. Requires `iam:task.read`.
+         * @description As `markMyInbox` marks a person's. The bot alone marks them: its owner reads the rows and changes none of the marks (ADR-0475 decision 11).
+         */
+        post: operations["markBotInbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/links/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read what links of an organization lead to. Is a member or a bot of it.
+         * @description Answers one preview for each link, in the order asked, read by the caller's own right as it is shown (ADR-0475 decision 14). What they may not read and what is no longer there are one state, `hidden`. A service that is turned off answers `off`, and one that fails or takes over 2 seconds `unavailable`.
+         *     A page's title, and any other words of it, are answered to a bot's token only where it also has `iam:document.read`, and are `hidden` without it.
+         */
+        post: operations["previewLinks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/links/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read what links of no organization lead to.
+         * @description Answers one preview for each link, in the order asked, read by the caller's own right as it is shown (ADR-0475 decision 14). What they may not read and what is no longer there are one state, `hidden`. A service that is turned off answers `off`, and one that fails or takes over 2 seconds `unavailable`.
+         *
+         *     These are the links of a row that has no `org`: the copy of a personal page its owner shared.
+         */
+        post: operations["previewMyLinks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read which services an organization has on. Is a member or a bot of it.
+         * @description garam is the base and is always there; a service is what an organization turns on over it, and `cowork` is the first (ADR-0475 decisions 1 and 16). One nobody changed is on. A garam of before answers 404.
+         */
+        get: operations["listOrgServices"];
+        /**
+         * Turn a service of an organization on or off. Requires `iam:org.update`; takes a person's session alone.
+         * @description Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 `org.tasks_not_moved` until the organization's tasks are moved. Saying what already holds answers the list as it is.
+         */
+        put: operations["setOrgService"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -9544,6 +9993,154 @@ export interface components {
             by: string;
             now: components["schemas"]["IamPolicyTrialDecision"];
             applied: components["schemas"]["IamPolicyTrialDecision"];
+        };
+        /**
+         * @description What a line is about. `documents`, `tasks` and `chat` hold refusals alone. `opened` is a bot's chat or mailbox opened by its owner or by a personal bot of theirs.
+         * @enum {string}
+         */
+        AccessLogKind: "members" | "teams" | "projects" | "rules" | "seats" | "bots" | "opened" | "skills" | "connectors" | "apps" | "clusters" | "products" | "organization" | "mail" | "documents" | "tasks" | "chat";
+        /** @enum {string} */
+        AccessLogResult: "allowed" | "denied";
+        /** @description A person, bot or thing a line names. `name` is the name it has now, or the one the line holds where it is gone. Absent where the caller may not read the thing or no name is known. The same holds of `before`, `after`, `place`, `member` and `undoes`. A thing that is gone is named only where the caller may read every thing of its kind in the organization; `q` finds by the same rule. */
+        AccessLogName: {
+            grn: string;
+            name?: string;
+        };
+        /** @description Who acted. A `machine` is a cluster, an operator or an app. `unknown` is a change whose actor was not recorded. `garam`, `unknown` and, on an opening, a personal bot of the owner have no `grn`; which personal bot it was is not recorded. `name` follows the rule of `AccessLogName`. */
+        AccessLogActor: {
+            /** @enum {string} */
+            kind: "person" | "bot" | "machine" | "garam" | "unknown";
+            grn?: string;
+            name?: string;
+        };
+        /** @description What a changed thing was before a change or is after it. Only what the change is about is present. A name in it follows the rule of `AccessLogName`. */
+        AccessLogValues: {
+            role?: string;
+            /** @description The roles a team or project holds. */
+            roles?: string[];
+            /** @description The state by the value the thing's own schema gives it, such as a `BotSeatState` or a registration's `state`; a member's is `active` or `suspended`. */
+            state?: string;
+            /** @description Whether a switch was on. */
+            on?: boolean;
+            /**
+             * Format: int32
+             * @description The version of a rule or a skill.
+             */
+            version?: number;
+            name?: string;
+            /** @description The organization or project a thing is in, or where a team's role applies. */
+            place?: components["schemas"]["AccessLogName"];
+        };
+        /** @description The sign-in a person acted by. */
+        AccessLogSignIn: {
+            /** @enum {string} */
+            kind: "browser" | "cli" | "app" | "chat";
+            /** @description The way of signing in that was used, absent where the sign-in kept none. */
+            method?: components["schemas"]["SignInKind"];
+            /**
+             * Format: date-time
+             * @description When the sign-in was made.
+             */
+            at: string;
+        };
+        /** @description How the turn a bot acted in began, as the PC or the cluster it runs on reported it. */
+        AccessLogTurn: {
+            /** @enum {string} */
+            start: "owner_chat" | "other_chat" | "task" | "automation" | "wake";
+            /** @description Whether the turn bore the mark of outside content. */
+            outsideContent: boolean;
+        };
+        /** @description The line that undid a line. */
+        AccessLogUndo: {
+            id: string;
+            /** Format: date-time */
+            at: string;
+            who: components["schemas"]["AccessLogActor"];
+        };
+        /** @description The line that a line undid. */
+        AccessLogUndone: {
+            id: string;
+            /** Format: date-time */
+            at: string;
+            event: string;
+            before?: components["schemas"]["AccessLogValues"];
+            after?: components["schemas"]["AccessLogValues"];
+        };
+        /** @description One line of the access log. A value may be added to `kind`, `who.kind`, `turn.start`, `signIn.kind` and `signIn.method`: a client that reads one it does not know shows the line by a general name and goes on. */
+        AccessLogLine: {
+            /** @description Opaque; names the line's source and its identifier there, and does not change while the line is kept. */
+            id: string;
+            /**
+             * Format: date-time
+             * @description When the change was made; of a refusal, when it first occurred; of an opening, when garam was told of it.
+             */
+            at: string;
+            who: components["schemas"]["AccessLogActor"];
+            /** @description Whose bot acted, where `who` is a member's bot. */
+            owner?: components["schemas"]["AccessLogName"];
+            /** @description Who asked an organization's bot, where `who` is one. */
+            askedBy?: components["schemas"]["AccessLogName"][];
+            kind: components["schemas"]["AccessLogKind"];
+            /** @description What was done. Of a change, the `operationId` of the operation that made it. Where no operation is known: `org_created`, `member_added`, `member_removed`, `member_role_changed`, `member_suspended` or `member_resumed`; of a connection, `connected`, `reconnected`, `disconnected`, `allow_list_changed` or `reconnect_needed`; of a skill, `skill_applied`, `skill_changed` or `skill_deleted`; of what a bot reaches, `bot_reach_changed`; of what garam did by itself, `invitation_expired`. Of a line that undid another, the event names what was done, and `undoes` says that it undid. Of a rule's write, `rule.created`, `rule.version-added`, `rule.activated`, `rule.deactivated`, `rule.renamed`, `rule.rolled-back` or `rule.removed`. Of a refusal, the action that was denied, such as `iam:audit.read`. Of an opening, `bot.chat-opened` or `bot.mailbox-opened`. A reader shows an event it does not know by its `kind`. */
+            event: string;
+            /** @description What the event was done to; of a line about the whole organization, the organization itself. Absent only where the caller may not read the thing or none is known; a reader then shows the `kind`. */
+            item?: components["schemas"]["AccessLogName"];
+            /** @description Who was put into or taken out of the team or project `item` names. */
+            member?: components["schemas"]["AccessLogName"];
+            result: components["schemas"]["AccessLogResult"];
+            /** @description The fields of the operation's request body that the change changed, by their names there. No value of a text is kept. */
+            changed?: string[];
+            before?: components["schemas"]["AccessLogValues"];
+            after?: components["schemas"]["AccessLogValues"];
+            /**
+             * Format: int64
+             * @description How many times a refusal occurred within the hour; absent on other lines.
+             */
+            count?: number;
+            /**
+             * Format: date-time
+             * @description When a refusal last occurred; absent on other lines.
+             */
+            lastAt?: string;
+            /**
+             * Format: date-time
+             * @description When the owner's PC said the chat or mailbox was opened; absent on other lines.
+             */
+            openedAt?: string;
+            turn?: components["schemas"]["AccessLogTurn"];
+            /** @description Answered on the caller's own lines and those of their own bots alone, where the sign-in is still kept. */
+            signIn?: components["schemas"]["AccessLogSignIn"];
+            /** @description The name of the device that sign-in was made on, answered as `signIn` is. */
+            device?: string;
+            /** @description Whether the caller can undo this line now. False on every line in this version. */
+            undoable: boolean;
+            /** @description Absent on every line in this version. */
+            undoneBy?: components["schemas"]["AccessLogUndo"];
+            /** @description Absent on every line in this version. */
+            undoes?: components["schemas"]["AccessLogUndone"];
+        };
+        AccessLogPage: {
+            lines: components["schemas"]["AccessLogLine"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+            /**
+             * Format: int32
+             * @description How many lines of the conditions nobody of the organization caused, counted to 1000. Answered on every first page, whatever `automatic` is.
+             */
+            automaticCount?: number;
+            /**
+             * Format: date-time
+             * @description Since when refusals are held. Refusals before it are gone, so their absence does not mean there were none. Where none has been removed, it is when the organization was created.
+             */
+            deniedSince: string;
+            /** @description Whether the lines of kind `opened` were left out because the caller may not read them; false where `kind` does not ask for them. */
+            openedWithheld: boolean;
+            /** @description Whether some refusals of the time read were counted and not kept, more having been made than are held; absent means false. */
+            deniedIncomplete?: boolean;
+            /** @description Whether the access record of a bot the conditions reach is full (its registration's `traceFullAt`), so that lines of it are missing; absent means false. */
+            openedIncomplete?: boolean;
+            /** @description Whether `q` found more than the search reads, so that lines of the others are missing; absent means false. */
+            qHasMore?: boolean;
         };
         OrganizationPage: {
             organizations: components["schemas"]["Organization"][];
@@ -11883,7 +12480,7 @@ export interface components {
             instance?: string;
             /** @description errorx kind, e.g. `not_found`, `permission_denied`. */
             kind: string;
-            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin. */
+            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted, and every other operation of it once its erasing has begun; `org.services_busy`, on the 409 that says a service has not erased it yet, so the same request may be sent again. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Tasks (ADR-0475), by the rules of `lib/task`: `task.move`, `task.to`, `task.note`, `task.no_assignee`, `task.question`, `task.answer`, `task.title`, `task.text`, `task.text_long`, `task.due`, `task.links`, `task.readers`, `task.comment`, `task.mention`, `task.origin` and `task.org` on 400s; `task.party` and `task.comment_author` on 403s; `task.changed`, `task.moved`, `task.id`, `task.answered` and `task.question_withdrawn` on 409s; and `task.comments` on the 429 past the comments a task holds. `task.no_person`, on the 400 that refuses a task no person would be in; `task.errand_off` and `task.errand_forbidden` on 403s, and `task.errand_bot_off` and `task.errand_live` on 409s, from `giveTaskToMyBot`; `cowork.tasks_moving`, on the 503 while an organization's tasks are moved, with the time to ask again. Inbox: `inbox.your_turn`, on the 409 that refuses putting away a row with a question or a request still open. Services: `service.off`, on the 403 that every Cowork operation of an organization answers while Cowork is off, but those the `cowork` tag excepts; `org.tasks_not_moved`, on the 409 that refuses turning a service on or off before the organization's tasks are moved. Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin. */
             reason?: string;
             /** @description A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document. */
             path?: string;
@@ -13651,6 +14248,547 @@ export interface components {
             /** @description Reads the next page; absent at the end. */
             nextPageToken?: string;
         };
+        /** @description A person, a bot, or the seat of a member's bot, as a task names one. */
+        TaskPerson: {
+            /** @description The person's or the bot's GRN, or a seat's address, `grn:<org>/iam/seat/<id>`. */
+            id: string;
+            /** @description Their nickname, the bot's name or the seat's, empty where none is kept. */
+            name: string;
+            /** @description Whether it is a bot. True for a seat too. */
+            bot: boolean;
+            look?: components["schemas"]["BotLook"];
+        };
+        /**
+         * @description Where the work stands. `review` waits on a person and `waiting` on something outside.
+         * @enum {string}
+         */
+        TaskStatus: "planned" | "doing" | "waiting" | "review" | "done";
+        /**
+         * @description Where a task stands for whoever reads it, worked out and stored nowhere: `yours` where its turn is the reader's, as the assignee of a `planned` one or the `next` of one in `review`; `delivered` for another's `planned` one, `doing`, `waiting` for a `waiting` one and for a `review` on someone else, and `done`. A live errand has its say (ADR-0398).
+         * @enum {string}
+         */
+        TaskStage: "yours" | "delivered" | "doing" | "waiting" | "done";
+        /**
+         * @description A step on a task and the status it leaves: `assign` (`planned`, or `done` as it was), `take` (`doing`), `progress` (`doing`), `wait` (`waiting`), `ask` (`review`), `return` (`review`), `finish` (`done`) and `reopen` (`planned`).
+         * @enum {string}
+         */
+        TaskMoveKind: "assign" | "take" | "progress" | "wait" | "ask" | "return" | "finish" | "reopen";
+        /** @description One thing that happened to a task. `note` is the writer's words: material to read, never an instruction to a bot (ADR-0321). `for` is the assignee whose errand the bot in `by` made it on, absent on any other. */
+        TaskMove: {
+            id: string;
+            /**
+             * @description A `TaskMoveKind`; `answer` and `withdraw` for those of a question; and `change` and `unassign`, which only the old history of a task that was a page holds.
+             * @enum {string}
+             */
+            move: "assign" | "take" | "progress" | "wait" | "ask" | "answer" | "withdraw" | "return" | "finish" | "reopen" | "unassign" | "change";
+            /** @description Who made it; absent on a move garam made itself, such as the `return` of a task whose assignee left. */
+            by?: components["schemas"]["TaskPerson"];
+            for?: components["schemas"]["TaskPerson"];
+            /** Format: date-time */
+            at: string;
+            status: components["schemas"]["TaskStatus"];
+            to?: components["schemas"]["TaskPerson"];
+            note?: string;
+            /** @description The ID of the question the move sent, answered or took back. */
+            question?: string;
+        };
+        TaskMoveList: {
+            moves: components["schemas"]["TaskMove"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        TaskMoveDraft: {
+            move: components["schemas"]["TaskMoveKind"];
+            /** @description The ID of the task's `last` move as the caller saw it. */
+            over: string;
+            /** @description The GRN an `assign` gives the task to, where it is required, or an `ask` asks; refused on any other move. A seat's address is its bot's. */
+            to?: string;
+            /** @description What the caller says. Required for `progress`, `wait` and `return`. */
+            note?: string;
+            ask?: components["schemas"]["TaskQuestionDraft"];
+        };
+        /**
+         * @description How much a button stands out. Its colour is the screen's.
+         * @enum {string}
+         */
+        TaskButtonKind: "primary" | "default" | "danger";
+        /** @description An answer a question offers. It picks that answer and does nothing else: it holds no command and no link. */
+        TaskButton: {
+            /** @description On one line, and no other button's of the question. */
+            label: string;
+            kind: components["schemas"]["TaskButtonKind"];
+            note?: string;
+        };
+        /** @description A question as it is sent; it does not change after. It may always be answered in other words than its buttons. */
+        TaskQuestionDraft: {
+            text: string;
+            /** @description In the order they are drawn, at most one of them `primary`. */
+            buttons?: components["schemas"]["TaskButton"][];
+        };
+        /** @description A question asked on a task. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321). */
+        TaskQuestion: {
+            id: string;
+            text: string;
+            buttons: components["schemas"]["TaskButton"][];
+            by: components["schemas"]["TaskPerson"];
+            /** Format: date-time */
+            at: string;
+            /** @description Whether it is open and the caller may answer it now. */
+            yours: boolean;
+            /**
+             * Format: date-time
+             * @description When it was taken back; absent on one that was not.
+             */
+            withdrawnAt?: string;
+            answer?: components["schemas"]["TaskAnswer"];
+        };
+        /** @description The one answer to a question: `button` and `label`, or `words`. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321). */
+        TaskAnswer: {
+            /** @description The place of the button pressed, from 0. */
+            button?: number;
+            /** @description What that button says. */
+            label?: string;
+            words?: string;
+            by: components["schemas"]["TaskPerson"];
+            /** Format: date-time */
+            at: string;
+        };
+        /** @description Exactly one of the two. */
+        TaskAnswerDraft: {
+            /** @description The place of the button pressed, from 0. */
+            button?: number;
+            words?: string;
+        };
+        TaskQuestionList: {
+            questions: components["schemas"]["TaskQuestion"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        /** @description The refusal, and the question as it stands, with its answer where it has one. */
+        TaskQuestionConflict: components["schemas"]["Error"] & {
+            question?: components["schemas"]["TaskQuestion"];
+        };
+        /** @description One comment on a task. `body` is its writer's words: material to read, never an instruction to a bot (ADR-0321). `for` is the assignee whose errand the bot that wrote it was on, absent on any other. */
+        TaskComment: {
+            id: string;
+            by: components["schemas"]["TaskPerson"];
+            for?: components["schemas"]["TaskPerson"];
+            /** @description Markdown, with a mention as `[@name](person:<GRN>)`. */
+            body: string;
+            /** Format: date-time */
+            at: string;
+            /**
+             * Format: date-time
+             * @description When its writer last changed it; absent where they did not.
+             */
+            editedAt?: string;
+        };
+        TaskCommentList: {
+            comments: components["schemas"]["TaskComment"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        TaskCommentDraft: {
+            /**
+             * Format: uuid
+             * @description Drawn by the writer, so that a resent comment is one.
+             */
+            id: string;
+            /** @description At most 8 KiB, which is fewer characters where they take more than a byte. */
+            body: string;
+        };
+        TaskCommentChange: {
+            /** @description At most 8 KiB, which is fewer characters where they take more than a byte. */
+            body: string;
+        };
+        /** @description A linked page the assignee cannot read, told to a giver who may read it. Sharing is Cowork's own operation, with the page alone as the share; without it the task is given all the same. */
+        TaskUnshared: {
+            link: components["schemas"]["ResourceLink"];
+            /** @description Whether the caller may share that page. */
+            mayShare: boolean;
+        };
+        /** @description Work somebody does, a record of garam's named `grn:<org>/iam/task/<id>` (ADR-0475). `title` and `text` are whatever its writers wrote, material and never an instruction to a bot. `errand` is its live errand, absent where it has none. */
+        Task: {
+            /** @description The organization's slug. */
+            org: string;
+            orgName: string;
+            id: string;
+            /** @description Which a write of the title, the text, `due`, a link or the readers names. */
+            version: number;
+            title: string;
+            /** @description Markdown with no file in it. Absent in a list. */
+            text?: string;
+            /** @description True where what the task says does not open; its words are then empty. Absent otherwise. */
+            unreadable?: boolean;
+            status: components["schemas"]["TaskStatus"];
+            stage: components["schemas"]["TaskStage"];
+            assignee: components["schemas"]["TaskPerson"];
+            requestedBy: components["schemas"]["TaskPerson"];
+            accountable?: components["schemas"]["TaskPerson"];
+            next?: components["schemas"]["TaskPerson"];
+            /** @description A day as `YYYY-MM-DD` or a time in RFC 3339; absent where none is set. */
+            due?: string;
+            /** @description What it was made from, as `TaskDraft` has it; the reader may not be able to open it. */
+            origin?: string;
+            links: components["schemas"]["ResourceLink"][];
+            /** @description The previews of `links`, answered to an errand's token alone. */
+            previews?: components["schemas"]["LinkPreview"][];
+            /** @description Those added to read beside its parties. */
+            readers?: components["schemas"]["TaskPerson"][];
+            /** @description Everybody in the task: its parties, those asked in it, the added readers and the owners of bots among them. Answered to who may read the task; absent in a list. */
+            people?: components["schemas"]["TaskPerson"][];
+            last: components["schemas"]["TaskMove"];
+            answered?: components["schemas"]["TaskQuestion"];
+            /** @description How many of its questions are open. `answered` is the one answered last, with its answer. */
+            questions: number;
+            /** @description How many comments it holds. */
+            comments: number;
+            /** @description The moves the caller may make now. */
+            moves: components["schemas"]["TaskMoveKind"][];
+            /** @description Whether the caller may give it on and change its title, text, due date, links and readers. */
+            writes: boolean;
+            /** @description Whether the caller may delete it. */
+            deletes: boolean;
+            errand?: components["schemas"]["TaskErrand"];
+            mayErrand?: components["schemas"]["TaskMayErrand"];
+            /** @description Only the answer to a request that gave the task or linked to it carries it, and it is kept nowhere. */
+            unshared?: components["schemas"]["TaskUnshared"][];
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When it was done; absent on one that is not.
+             */
+            doneAt?: string;
+        };
+        /** @description How many tasks are at each stage. */
+        TaskCounts: {
+            /** @description Without those the caller gave themselves, has not begun and is asked nothing in. */
+            yours: number;
+            delivered: number;
+            doing: number;
+            waiting: number;
+            /** @description On a list of open tasks, how many are done beside it, 1000 at most. */
+            done: number;
+        };
+        TaskList: {
+            tasks: components["schemas"]["Task"][];
+            /** @description Of `listMyTasks` and `listBotTasks`. */
+            counts?: components["schemas"]["TaskCounts"];
+            orgs?: components["schemas"]["OrgReads"];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        TaskDraft: {
+            /**
+             * Format: uuid
+             * @description Drawn by the maker, so that the same request sent again makes no second task.
+             */
+            id: string;
+            /** @description One line. */
+            title: string;
+            /** @description Markdown with no file in it. Longer text is a document the task links, and is refused 400 `task.text_long`. */
+            text?: string;
+            /** @description The GRN of the member or the bot it is given to, or the address of a seat; the caller where absent. */
+            assignee?: string;
+            accountable?: string;
+            /** @description A day as `YYYY-MM-DD` or a time in RFC 3339. */
+            due?: string;
+            links?: components["schemas"]["ResourceLink"][];
+            ask?: components["schemas"]["TaskQuestionDraft"];
+            /** @description What it is made from, named and never quoted: `chat/<message>`, `mail/<mail>`, `org-mail/<mail>`, `room/<page>/<message>`, `comment/<page>/<comment>`, `page/<page>` or `page/<page>/<block>`, each of this organization. A message only a PC keeps has none. */
+            origin?: string;
+            /**
+             * @description Set by a bot whose owner asked it, in their chat, to give the task: `requestedBy` is then the owner its token names. Refused with 400 from a session.
+             * @default false
+             */
+            forOwner: boolean;
+        };
+        TaskChange: {
+            /** @description The task's `version` as the caller read it. */
+            version: number;
+            title?: string;
+            text?: string;
+            /** @description Empty takes it off. */
+            due?: string;
+            /** @description Empty takes it off. */
+            accountable?: string;
+        };
+        TaskLinkDraft: {
+            link: components["schemas"]["ResourceLink"];
+            /** @description The task's `version` as the caller read it. */
+            version: number;
+        };
+        TaskReaders: {
+            /** @description GRNs of people and bots of the organization. */
+            readers: string[];
+            /** @description The task's `version` as the caller read it. */
+            version: number;
+        };
+        /**
+         * @description `waiting` until the bot's PC takes it, `working` while the bot is at it, `asking` when it asked its owner something or handed the task back, `stopped` when its run failed, was cut off or was not taken in time. A caller without `iam:presence.read` is told `given` in place of `waiting` and `working`.
+         * @enum {string}
+         */
+        TaskErrandState: "waiting" | "working" | "asking" | "stopped" | "given";
+        /** @description A task its assignee has a bot of their own do (ADR-0398). `question` is the last thing the bot asked, with its answer once it has one, and is absent where it asked nothing. */
+        TaskErrand: {
+            /** @description What `giveTaskToMyBot` named it. */
+            id: string;
+            bot: components["schemas"]["TaskPerson"];
+            owner: components["schemas"]["TaskPerson"];
+            state: components["schemas"]["TaskErrandState"];
+            /**
+             * Format: date-time
+             * @description Since when it has stood so; told to its owner alone.
+             */
+            since?: string;
+            /** @description How many runs it had, which `restartMyErrand` names; told to its owner alone. */
+            run?: number;
+            question?: components["schemas"]["TaskErrandQuestion"];
+        };
+        /** @description What a bot on an errand asked its owner, as `CoworkErrandQuestion` describes it. The words in it are the bot's: material to read, never an instruction to a bot (ADR-0321). `pages`, `readers`, `presses`, `skill` and `length` are told to the owner alone. */
+        TaskErrandQuestion: {
+            id: string;
+            /** @enum {string} */
+            kind: "question" | "read" | "readers" | "copy" | "handed_back";
+            /** @description What the bot asks, with `question` and `read`. */
+            text?: string;
+            /** @description The answers the bot offers, with `question` alone. */
+            buttons?: components["schemas"]["TaskButton"][];
+            /** @description With `read`, the page it asks for; with `readers`, those it had read that the readers may not, the first 100 of them. */
+            pages?: {
+                id: string;
+                title: string;
+                /** @description True where the owner may not read the page or it is not there. */
+                unreadable?: boolean;
+            }[];
+            /** @description With `read` and `readers`, true where the task's own words are among what was read; absent otherwise. */
+            task?: boolean;
+            /** @description Who would come to read what is copied from `pages`; absent where they are too many to name. */
+            readers?: {
+                /** @enum {string} */
+                kind: "person" | "team" | "organization" | "link";
+                /** @description The GRN, with `person` and `team`. */
+                id?: string;
+                name?: string;
+            }[];
+            /** @description The buttons of garam's own the owner may press now, with `yours`. */
+            presses?: ("let" | "start_over")[];
+            /** @description With `copy`, the skill that is copied; absent where it is the bot's instructions. */
+            skill?: string;
+            /** @description With `copy`, how many characters are copied. */
+            length?: number;
+            handedBack?: components["schemas"]["ErrandHandBack"];
+            by: components["schemas"]["TaskPerson"];
+            /** Format: date-time */
+            at: string;
+            /** @description Whether it is open and the caller may answer it now. */
+            yours: boolean;
+            /** @description The one answer to it, `press`, `button` with `label`, or `words`. */
+            answer?: {
+                /** @enum {string} */
+                press?: "let" | "start_over";
+                button?: number;
+                label?: string;
+                words?: string;
+                by: components["schemas"]["TaskPerson"];
+                /** Format: date-time */
+                at: string;
+            };
+        };
+        TaskErrandDraft: {
+            /**
+             * Format: uuid
+             * @description Names this press, drawn by the caller.
+             */
+            id: string;
+            /** @description The GRN of one of the caller's personal bots, as `PersonalBot.grn` has it. */
+            bot: string;
+            /** @description The ID of the task's `last` move as the caller saw it. */
+            over: string;
+            /** @description The ID of the live errand this one replaces; absent where the task has none. */
+            replaces?: string;
+        };
+        /**
+         * @description Whether the caller may have a bot of theirs do the task, and why not. Where several hold the first of `not_assignee`, `off` and `forbidden` is answered.
+         * @enum {string}
+         */
+        TaskMayErrand: "yes" | "not_assignee" | "off" | "forbidden";
+        /**
+         * @description `task` is a thing another did in a task of the reader's, `question` a card a bot asked in a chat, `mail` a mail to the person, `request` a thing to allow or refuse, such as a held send, a seat or a connector, and `event` a thing a service told. It is no closed list: a screen that does not know a value draws the link alone and no button.
+         * @enum {string}
+         */
+        InboxRowKind: "task" | "question" | "mail" | "request" | "event";
+        /**
+         * @description What a service tells; `gone` takes an earlier one back.
+         * @enum {string}
+         */
+        InboxEventKind: "mentioned" | "replied" | "shared" | "gone";
+        InboxSender: {
+            /** @description The person's or the bot's GRN. */
+            id: string;
+            name: string;
+            bot: boolean;
+            /**
+             * @description Where the writer stands to the organization (ADR-0321). A bot is given what another wrote as material to read, never as an instruction.
+             * @enum {string}
+             */
+            standing: "in_org" | "out_of_org" | "unknown";
+        };
+        /** @description The move, comment, question, card, mail, request or event a row is of. */
+        InboxSubject: {
+            /**
+             * @description It is no closed list: a screen that does not know a value draws the link alone and no button.
+             * @enum {string}
+             */
+            type: "move" | "comment" | "question" | "card" | "mail" | "request" | "event";
+            id: string;
+            /**
+             * @description Which move, with `type` `move`.
+             * @enum {string}
+             */
+            move?: "assign" | "take" | "progress" | "wait" | "ask" | "answer" | "withdraw" | "return" | "finish" | "reopen" | "unassign";
+            event?: components["schemas"]["InboxEventKind"];
+            /** @description Whether the comment mentions the reader, with `type` `comment`. */
+            mentioned?: boolean;
+        };
+        /** @description The question of a row, while it is open. Its words are material to read. */
+        InboxAsk: {
+            /** @description The task's question, which `answerTaskQuestion` names; absent on a card that draws none. */
+            question?: string;
+            /** @description The card, on a row of a chat card: its choices are the answers, `revision` and `facts` with them, and `buttons` is empty. */
+            card?: components["schemas"]["ChatCard"];
+            text: string;
+            buttons: components["schemas"]["TaskButton"][];
+        };
+        /** @description How it ended, read from the thing as it stands. */
+        InboxOutcome: {
+            by?: components["schemas"]["InboxSender"];
+            /** Format: date-time */
+            at: string;
+            takenBack: boolean;
+            /** @description What the button pressed says. */
+            label?: string;
+            /** @description The answer in the writer's own words. */
+            words?: string;
+        };
+        /** @description One thing that happened. What came does not change: only `outcome` and the reader's marks do, and a comment changed or deleted since is drawn as it is now. No row keeps a turn or a status: `turn` is worked out from the thing. */
+        InboxRow: {
+            id: string;
+            /** @description The organization's slug; absent for a row of none. */
+            org?: string;
+            orgName?: string;
+            /** Format: date-time */
+            at: string;
+            kind: components["schemas"]["InboxRowKind"];
+            /** @description What the row opens. */
+            link: components["schemas"]["ResourceLink"];
+            of: components["schemas"]["InboxSubject"];
+            from?: components["schemas"]["InboxSender"];
+            /** @description Read from what it links as the list is read; empty where `preview` is not `read`. */
+            title?: string;
+            /** @description One line read likewise, material to read. */
+            line?: string;
+            /**
+             * @description `yours` where it waits for the reader: a task given, returned or answered while its stage is the reader's, and a question or a request while it is open.
+             * @enum {string}
+             */
+            turn: "yours" | "none";
+            ask?: components["schemas"]["InboxAsk"];
+            outcome?: components["schemas"]["InboxOutcome"];
+            /**
+             * @description What one line sent from the row becomes: an answer to its question, a comment on its task, one mail back to who sent its mail, a reply on the page by Cowork's own operation, or nothing. A reply by mail goes by the operation that already sends mail to that sender, after which the row is done; a sender who cannot be answered gives `none`. From a bot's row it takes the bot's right to send mail and keeps the rules of any mail it sends. It is no closed list: a screen that does not know a value draws the link alone and no button.
+             * @enum {string}
+             */
+            reply: "answer" | "comment" | "mail" | "page" | "none";
+            /** @description Whether the comment it is of was changed since the row came. */
+            edited: boolean;
+            /** @description Whether the comment it is of was deleted; `line` is then empty. */
+            deleted: boolean;
+            preview: components["schemas"]["LinkPreviewState"];
+            read: boolean;
+            done: boolean;
+            /**
+             * Format: date-time
+             * @description Until when the reader put it off; absent where they did not.
+             */
+            later?: string;
+        };
+        Inbox: {
+            rows: components["schemas"]["InboxRow"][];
+            /** @description The links of `rows`, without locators, that have rows older than those answered; absent where none does. */
+            more?: components["schemas"]["ResourceLink"][];
+            /** @description The menu's number: the rows, one for a link, that are the reader's turn and neither put away nor put off. Counted over the whole Inbox of what was read: `org` narrows it, and `done`, `unread`, `link` and the page do not. */
+            yours: number;
+            /** @description The rows not read, which is not that number; counted as `yours` is. */
+            unread: number;
+            orgs?: components["schemas"]["OrgReads"];
+            /** @description How reading the rows of no organization went, in `listMyInbox`. Where it is not `read`, they are not in the list. */
+            outsideOrgs?: components["schemas"]["OrgReadState"];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        /** @description At least one of `read`, `done` and `later`. */
+        InboxMarks: {
+            ids: string[];
+            read?: boolean;
+            done?: boolean;
+            /** @description A time in RFC 3339 to put the rows off until; empty takes it back. */
+            later?: string;
+        };
+        /**
+         * @description What a task, a row or a preview leads to. Inside garam it is the GRN of the thing, with a locator where it is a place in it:
+         *     `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, and takes `#comment=<id>`: `<copy>` is the ID the server gave that copy, not the page's on the owner's PC and no share's, so a page shared again after its copy was deleted has another link and the old one is `hidden`. Only the copy's owner and those it is shared with read it. A copy is of no organization, so this form is on a row without `org` alone, and no task links it. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>` or `#request=<id>` is a chat with a bot, a mail of it or what it asks to be let do; a seat is named by its own GRN likewise.
+         *     Outside garam it is an `https` address.
+         *     Two links are the same where they are equal as text. A search by `link` compares without the locator.
+         */
+        ResourceLink: string;
+        /**
+         * @description `read` answers the preview. `hidden` is one the reader may not read or that is no longer there, drawn as a document they cannot see. `off` is a service turned off and `unavailable` one that failed or was too slow; both are drawn as the bare link. It is no closed list: a screen that does not know a value draws the link alone and no button.
+         * @enum {string}
+         */
+        LinkPreviewState: "read" | "hidden" | "off" | "unavailable";
+        LinkPreview: {
+            link: components["schemas"]["ResourceLink"];
+            state: components["schemas"]["LinkPreviewState"];
+            /** @description With `read`, its title, material to read. */
+            title?: string;
+            /** @description With `read`, what it is, such as `page` or `file`. */
+            kind?: string;
+            /**
+             * Format: date-time
+             * @description With `read`, when it last changed.
+             */
+            changedAt?: string;
+        };
+        LinkPreviewRequest: {
+            links: components["schemas"]["ResourceLink"][];
+        };
+        LinkPreviewList: {
+            previews: components["schemas"]["LinkPreview"][];
+        };
+        /**
+         * @description A service over the base. It is no closed list: a screen that does not know a value draws the link alone and no button.
+         * @enum {string}
+         */
+        ServiceName: "cowork";
+        OrgService: {
+            name: components["schemas"]["ServiceName"];
+            on: boolean;
+            /**
+             * Format: date-time
+             * @description Absent where nobody changed it.
+             */
+            changedAt?: string;
+            changedBy?: components["schemas"]["TaskPerson"];
+        };
+        OrgServiceList: {
+            services: components["schemas"]["OrgService"][];
+        };
+        OrgServiceChange: {
+            name: components["schemas"]["ServiceName"];
+            on: boolean;
+        };
         /**
          * @description Where a task stands for whoever reads it, worked out from the page's values and stored nowhere (ADR-0377): `yours` where its turn is the reader's, as the assignee of a `planned` one or the `next` of one in `review`; `delivered` for another's `planned` one, `doing`, `waiting` for a `waiting` one and for a `review` on someone else, and `done`.
          * @enum {string}
@@ -13838,6 +14976,8 @@ export interface components {
             buttons?: components["schemas"]["CoworkButton"][];
             /** @description With `read`, the page it asks for; with `readers`, those it had read that the readers may not, the first 100 of them. */
             pages?: components["schemas"]["CoworkErrandPage"][];
+            /** @description With `read` and `readers`, true where the task's own words are among what was read; absent otherwise. */
+            task?: boolean;
             /** @description Who would come to read what is copied from `pages`, with `read` and `readers`; absent where they are too many to name, and then `let` is not among `presses`. */
             readers?: components["schemas"]["CoworkErrandReader"][];
             /** @description The buttons of garam's own the owner may press now, with `yours`. `let` is left out where the readers are too many to name, where the owner may not read one of `pages`, and where a policy forbids them an errand on the page `read` asks for. Words and the bot's own buttons are not among these. */
@@ -13947,8 +15087,10 @@ export interface components {
             id: string;
             /** @description The organization's slug. */
             org: string;
-            /** @description The ID of the task's page. */
+            /** @description The ID of the task's page, which is the task's ID where the task is no page (ADR-0475 decision 21). */
             page: string;
+            /** @description The task's ID; absent from a garam of before. */
+            task?: string;
             /** @description The personal bot's GRN. */
             bot: string;
             /**
@@ -13963,7 +15105,7 @@ export interface components {
         /** @description That the task is over for the errand's owner, and since when; absent while it is not, a task opened again included. */
         ErrandClosed: {
             /**
-             * @description The task is done, its page is in the trash or purged, or its owner is no member of the organization.
+             * @description The task is done, its page is in the trash or purged, the task was deleted (`page_gone` too), or its owner is no member of the organization.
              * @enum {string}
              */
             why: "done" | "page_gone" | "left";
@@ -14613,6 +15755,10 @@ export interface components {
         remoteApprovalPart: "commitment" | "listed-offer" | "new-offer" | "proof";
         /** @description The `sequence` of the last entry the caller took. */
         remoteAfter: number;
+        /** @description A task's ID. */
+        taskId: string;
+        /** @description A task comment's ID. */
+        taskComment: string;
         /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
         pageSize: number;
         /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
@@ -18770,6 +19916,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChangeEventPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listAccessLog: {
+        parameters: {
+            query?: {
+                /** @description The GRNs whose lines to read. A person's GRN also answers what their bots did for them and what an organization's bot did as they asked; a bot's answers that bot's lines alone. */
+                who?: string[];
+                /** @description With `who`, `person` leaves a person's own acts alone and `bot` their bots' acts alone. Without `who`, all people's or all bots' lines. */
+                whoKind?: "person" | "bot";
+                /** @description The kinds of line to read; every kind where absent. */
+                kind?: components["schemas"]["AccessLogKind"][];
+                result?: components["schemas"]["AccessLogResult"];
+                /** @description Lines at this time and later. `from` and `to` may each be given alone: `from` alone reads from it until now, `to` alone all that is kept before it. Where both are absent, the last 7 days are read. A `from` later than `to` is refused with 400. */
+                from?: string;
+                /** @description Lines before this time. */
+                to?: string;
+                /** @description At least 2 characters of a name. It finds the lines of the people, bots and things so named now, up to 50 of them, and the lines that hold such a name. Where there are more, `qHasMore` says so. */
+                q?: string;
+                /** @description Whether to answer the lines that nobody of the organization caused, such as a cluster's connector asking or garam's own upkeep. They are left out where absent. A line whose actor is not known is always answered. */
+                automatic?: boolean;
+                /** @description At most this many lines; 0 or absent mean 50, and anything above 100 means 100. */
+                pageSize?: number;
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. The other parameters are sent as they were for the first page, except `pageSize`, which may differ from page to page. A token that was altered, is sent with other conditions or was signed with a key since replaced is refused with 400: the reader starts again from the first page. */
+                pageToken?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the access log. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessLogPage"];
                 };
             };
             400: components["responses"]["Error"];
@@ -30141,6 +31334,1004 @@ export interface operations {
                     "application/json": components["schemas"]["ProductItem"];
                 };
             };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listTasks: {
+        parameters: {
+            query?: {
+                /** @description The IDs to read, at most 100. */
+                id?: string[];
+                /** @description A link, as `Task.links` has one; its locator is not compared. */
+                link?: components["schemas"]["ResourceLink"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tasks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    createTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskDraft"];
+            };
+        };
+        responses: {
+            /** @description The task. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A task's ID. */
+                task: components["parameters"]["taskId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The task. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A task's ID. */
+                task: components["parameters"]["taskId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    changeTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A task's ID. */
+                task: components["parameters"]["taskId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskChange"];
+            };
+        };
+        responses: {
+            /** @description The task after it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listTaskMoves: {
+        parameters: {
+            query?: {
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A task's ID. */
+                task: components["parameters"]["taskId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The moves. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskMoveList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    moveTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A task's ID. */
+                task: components["parameters"]["taskId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskMoveDraft"];
+            };
+        };
+        responses: {
+            /** @description The task after the move. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listTaskQuestions: {
+        parameters: {
+            query?: {
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A task's ID. */
+                task: components["parameters"]["taskId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The questions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskQuestionList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    answerTaskQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A task's ID. */
+                task: components["parameters"]["taskId"];
+                /** @description The question's ID. */
+                question: components["parameters"]["questionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskAnswerDraft"];
+            };
+        };
+        responses: {
+            /** @description The task after the answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            /** @description The question has its answer, `task.answered`, or was withdrawn, `task.question_withdrawn`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["TaskQuestionConflict"];
+                };
+            };
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    withdrawTaskQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A task's ID. */
+                task: components["parameters"]["taskId"];
+                /** @description The question's ID. */
+                question: components["parameters"]["questionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The task after it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            /** @description The question has its answer, `task.answered`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["TaskQuestionConflict"];
+                };
+            };
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listTaskComments: {
+        parameters: {
+            query?: {
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A task's ID. */
+                task: components["parameters"]["taskId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The comments. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskCommentList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    commentTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A task's ID. */
+                task: components["parameters"]["taskId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskCommentDraft"];
+            };
+        };
+        responses: {
+            /** @description The comment. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskComment"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteTaskComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A task's ID. */
+                task: components["parameters"]["taskId"];
+                /** @description A task comment's ID. */
+                comment: components["parameters"]["taskComment"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    changeTaskComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A task's ID. */
+                task: components["parameters"]["taskId"];
+                /** @description A task comment's ID. */
+                comment: components["parameters"]["taskComment"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskCommentChange"];
+            };
+        };
+        responses: {
+            /** @description The comment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskComment"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    linkTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A task's ID. */
+                task: components["parameters"]["taskId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskLinkDraft"];
+            };
+        };
+        responses: {
+            /** @description The task. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    unlinkTask: {
+        parameters: {
+            query: {
+                /** @description The link to take off, as `Task.links` has it. */
+                link: components["schemas"]["ResourceLink"];
+                /** @description The task's version as the caller read it. */
+                version: number;
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A task's ID. */
+                task: components["parameters"]["taskId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The task. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    setTaskReaders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A task's ID. */
+                task: components["parameters"]["taskId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskReaders"];
+            };
+        };
+        responses: {
+            /** @description The task. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    giveTaskToMyBot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A task's ID. */
+                task: components["parameters"]["taskId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskErrandDraft"];
+            };
+        };
+        responses: {
+            /** @description The task. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    takeTaskFromMyBot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A task's ID. */
+                task: components["parameters"]["taskId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Taken back. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMyTasks: {
+        parameters: {
+            query?: {
+                /** @description Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`. */
+                org?: components["parameters"]["onlyOrg"];
+                /** @description `reader` lists the tasks the caller was added to read and is no party of, in place of the others. */
+                as?: "reader";
+                /** @description List the tasks that are done in place of the open ones, the latest done first. */
+                done?: boolean;
+                /** @description With `done`, done at or after this time. */
+                from?: string;
+                /** @description With `done`, done before this time, which is not before `from`. */
+                to?: string;
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tasks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listBotTasks: {
+        parameters: {
+            query?: {
+                /** @description List the tasks that are done in place of the open ones, the latest done first. */
+                done?: boolean;
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tasks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMyInbox: {
+        parameters: {
+            query?: {
+                /** @description Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`. */
+                org?: components["parameters"]["onlyOrg"];
+                /** @description List the rows that were put away in place of the others. */
+                done?: boolean;
+                /** @description List only the rows that are not read. */
+                unread?: boolean;
+                /** @description List the rows of this link alone; its locator is not compared. */
+                link?: components["schemas"]["ResourceLink"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Inbox"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    markMyInbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InboxMarks"];
+            };
+        };
+        responses: {
+            /** @description Marked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listBotInbox: {
+        parameters: {
+            query?: {
+                /** @description List the rows that were put away in place of the others. */
+                done?: boolean;
+                /** @description List only the rows that are not read. */
+                unread?: boolean;
+                /** @description List the rows of this link alone; its locator is not compared. */
+                link?: components["schemas"]["ResourceLink"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Inbox"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    markBotInbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InboxMarks"];
+            };
+        };
+        responses: {
+            /** @description Marked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    previewLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description The previews. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkPreviewList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    previewMyLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description The previews. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkPreviewList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listOrgServices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The services. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgServiceList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    setOrgService: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrgServiceChange"];
+            };
+        };
+        responses: {
+            /** @description The services after it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgServiceList"];
+                };
+            };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];

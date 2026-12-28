@@ -15,6 +15,12 @@ Android ([mobile-app.md](./mobile-app.md)).
   (`remote/lib/src/hpke.dart`), tested against the RFC's vectors.
 - **Not all of it is the system's.** BoringSSL comes with the app, in
   the `boring` package and in the Dart runtime.
+- **A person answers Apple's question at an upload.** The app holds
+  cryptography that is not the system's, so `Info.plist` sets no
+  `ITSAppUsesNonExemptEncryption`, and App Store Connect asks. The answer
+  is: standard algorithms, used beside the system's, and the app is not
+  offered in France. A key value Apple gives after that answer is set
+  then.
 - **The list changes with the code.** A change that adds, drops or
   replaces a use of cryptography changes this page.
 

@@ -11,7 +11,7 @@ import (
 
 	"github.com/garamsh/garam/bot/internal/daemon"
 	"github.com/garamsh/garam/bot/internal/pcaddress"
-	"github.com/garamsh/garam/bot/internal/pcaddress/pcaddresstest"
+	"github.com/garamsh/garam/bot/internal/pctold/pctoldtest"
 )
 
 // In garam's Linux on a PC, a declared host is resolved only while the PC's addresses are told, and never to
@@ -30,7 +30,7 @@ func TestService_AllowsNoAddressOfThePCAroundItsLinux(t *testing.T) {
 	}
 	tell := func(address string) {
 		t.Helper()
-		pcaddresstest.Tell(t, file, fmt.Sprintf(`["%s/24"]`, address), 20*time.Second)
+		pctoldtest.Tell(t, file, fmt.Sprintf(`"networks":["%s/24"]`, address), 20*time.Second)
 	}
 	assert.Equal(t, "ResolutionFailed", reason(), "nothing is told yet")
 

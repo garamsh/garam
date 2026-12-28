@@ -130,6 +130,8 @@ class _FormInputState extends State<FormInput> {
                         obscureText: widget.secret && !_shown,
                         autocorrect: false,
                         enableSuggestions: false,
+                        // A password shown is not one to learn.
+                        enableIMEPersonalizedLearning: !widget.secret,
                         onSubmitted: widget.onDone == null
                             ? null
                             : (_) => widget.onDone!(),

@@ -461,15 +461,50 @@ void main() {
     }
     // A line break stays within the value.
     expect(find.text('금요일\n받는 곳 모두', findRichText: true), findsOneWidget);
-    expect(find.textContaining('딴 조직'), findsNothing);
+    expect(find.text('조직'), findsOneWidget);
+    expect(find.text('딴 조직', findRichText: true), findsOneWidget);
+    expect(find.text('보내기'), findsOneWidget);
+  });
+
+  testWidgets('every fact this app takes is drawn', (tester) async {
+    for (final name in sendFacts) {
+      // Two are said in words of the app's own.
+      final (value, drawn) = switch (name) {
+        'move' => ('assign', '이 작업을 맡깁니다'),
+        'unshown' => ('thread', '일부는 보여 드리지 못합니다'),
+        _ => ('값 $name', '값 $name'),
+      };
+      await _openSend(tester, _value(facts: [Fact(name, value)]));
+
+      expect(
+        find.textContaining(drawn, findRichText: true),
+        findsOneWidget,
+        reason: name,
+      );
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('choices offered twice do not stop a send', (tester) async {
+    await _openSend(
+      tester,
+      _value(facts: const [Fact('button', '승인'), Fact('button', '거절')]),
+    );
+
     expect(find.text('보내기'), findsOneWidget);
   });
 
   testWidgets('a fact this app cannot say leaves the send to the PC', (
     tester,
   ) async {
-    for (final fact in const [Fact('첨부', '1개'), Fact('move', 'sell')]) {
-      await _openSend(tester, _value(facts: [fact]));
+    for (final facts in const [
+      [Fact('첨부', '1개')],
+      [Fact('move', 'sell')],
+      // Only one of the two would be drawn.
+      [Fact('title', '주간 보고'), Fact('title', '다른 것')],
+      [Fact('unshown', 'thread'), Fact('unshown', 'quote')],
+    ]) {
+      await _openSend(tester, _value(facts: facts));
 
       expect(find.text('PC에서 보고 보내 주세요'), findsOneWidget);
       expect(find.text('보내기'), findsNothing);

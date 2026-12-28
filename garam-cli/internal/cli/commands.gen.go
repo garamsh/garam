@@ -1078,6 +1078,28 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "listAccessLog", Method: "GET", Path: "/v1/orgs/{org}/access-log",
+		Words: []string{"access-log"}, Verb: "list", Short: "Read an organization's access log, newest first. Requires `iam:audit.read`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "who", In: "query", Kind: "strings", Required: false, Help: "The GRNs whose lines to read."},
+			{Name: "whoKind", In: "query", Kind: "string", Required: false, Help: "With `who`, `person` leaves a person's own acts alone and `bot` their bots' acts alone."},
+			{Name: "kind", In: "query", Kind: "strings", Required: false, Help: "The kinds of line to read; every kind where absent."},
+			{Name: "result", In: "query", Kind: "string", Required: false, Help: ""},
+			{Name: "from", In: "query", Kind: "string", Required: false, Help: "Lines at this time and later."},
+			{Name: "to", In: "query", Kind: "string", Required: false, Help: "Lines before this time."},
+			{Name: "q", In: "query", Kind: "string", Required: false, Help: "At least 2 characters of a name."},
+			{Name: "automatic", In: "query", Kind: "boolean", Required: false, Help: "Whether to answer the lines that nobody of the organization caused, such as a cluster's connector asking or garam's own upkeep."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many lines; 0 or absent mean 50, and anything above 100 means 100."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"id", "at", "who.kind", "who.grn", "who.name", "owner.grn", "owner.name", "kind", "event", "item.grn", "item.name", "member.grn", "member.name", "result", "before.role", "before.state", "before.on", "before.version", "before.name", "after.role", "after.state", "after.on", "after.version", "after.name", "count", "lastAt", "openedAt", "turn.start", "turn.outsideContent", "signIn.kind", "signIn.method", "signIn.at", "device", "undoable", "undoneBy.id", "undoneBy.at", "undoes.id", "undoes.at", "undoes.event"},
+		Rows:    "lines",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListAccessLogRequest(server, path[0], nil)
+		},
+	},
+	{
 		ID: "listApps", Method: "GET", Path: "/v1/orgs/{org}/apps",
 		Words: []string{"apps"}, Verb: "list", Short: "List the apps an organization may install. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,
@@ -4815,6 +4837,412 @@ var apiOperations = []apiOperation{
 		Columns: []string{"id", "product", "process", "parent", "title", "content", "state", "changedAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewFinishProductItemRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "listTasks", Method: "GET", Path: "/v1/orgs/{org}/tasks",
+		Words: []string{"tasks"}, Verb: "list", Short: "Read tasks by their IDs, or those that link something. Requires `iam:task.read`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "id", In: "query", Kind: "strings", Required: false, Help: "The IDs to read, at most 100."},
+			{Name: "link", In: "query", Kind: "string", Required: false, Help: "A link, as `Task.links` has one; its locator is not compared."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "createdAt", "doneAt"},
+		Rows:    "tasks",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListTasksRequest(server, path[0], nil)
+		},
+	},
+	{
+		ID: "createTask", Method: "POST", Path: "/v1/orgs/{org}/tasks",
+		Words: []string{"tasks"}, Verb: "create", Short: "Make a task and give it to someone. Requires `iam:task.write`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "id", In: "body", Kind: "string", Required: true, Help: "Drawn by the maker, so that the same request sent again makes no second task."},
+			{Name: "title", In: "body", Kind: "string", Required: true, Help: "One line."},
+			{Name: "text", In: "body", Kind: "string", Required: false, Help: "Markdown with no file in it."},
+			{Name: "assignee", In: "body", Kind: "string", Required: false, Help: "The GRN of the member or the bot it is given to, or the address of a seat; the caller where absent."},
+			{Name: "accountable", In: "body", Kind: "string", Required: false, Help: ""},
+			{Name: "due", In: "body", Kind: "string", Required: false, Help: "A day as `YYYY-MM-DD` or a time in RFC 3339."},
+			{Name: "links", In: "body", Kind: "strings", Required: false, Help: ""},
+			{Name: "ask", In: "body", Kind: "json", Required: false, Help: "A question as it is sent; it does not change after."},
+			{Name: "origin", In: "body", Kind: "string", Required: false, Help: "What it is made from, named and never quoted: `chat/<message>`, `mail/<mail>`, `org-mail/<mail>`, `room/<page>/<message>`, `comment/<page>/<comment>`, `page/<page>` or `page/<page>/<block>`, each of this organization."},
+			{Name: "forOwner", In: "body", Kind: "boolean", Required: false, Help: "Set by a bot whose owner asked it, in their chat, to give the task: `requestedBy` is then the owner its token names."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "createdAt", "doneAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewCreateTaskRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
+		ID: "getTask", Method: "GET", Path: "/v1/orgs/{org}/tasks/{task}",
+		Words: []string{"tasks"}, Verb: "get", Short: "Read a task. Requires `iam:task.read`.",
+		Args: []string{"task"}, FromOrg: true,
+		Columns: []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "createdAt", "doneAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetTaskRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "changeTask", Method: "PATCH", Path: "/v1/orgs/{org}/tasks/{task}",
+		Words: []string{"tasks"}, Verb: "change", Short: "Change a task's title, text, due date or who answers for it. Requires `iam:task.write`.",
+		Args: []string{"task"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "version", In: "body", Kind: "integer", Required: true, Help: "The task's `version` as the caller read it."},
+			{Name: "title", In: "body", Kind: "string", Required: false, Help: ""},
+			{Name: "text", In: "body", Kind: "string", Required: false, Help: ""},
+			{Name: "due", In: "body", Kind: "string", Required: false, Help: "Empty takes it off."},
+			{Name: "accountable", In: "body", Kind: "string", Required: false, Help: "Empty takes it off."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "createdAt", "doneAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewChangeTaskRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "deleteTask", Method: "DELETE", Path: "/v1/orgs/{org}/tasks/{task}",
+		Words: []string{"tasks"}, Verb: "delete", Short: "Delete a task for good. Requires `iam:task.write`.",
+		Args: []string{"task"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewDeleteTaskRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "listTaskMoves", Method: "GET", Path: "/v1/orgs/{org}/tasks/{task}/moves",
+		Words: []string{"tasks", "moves"}, Verb: "list", Short: "List what happened to a task. Requires `iam:task.read`.",
+		Args: []string{"task"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"id", "move", "for.id", "for.name", "for.bot", "at", "status", "to.id", "to.name", "to.bot", "note", "question"},
+		Rows:    "moves",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListTaskMovesRequest(server, path[0], path[1], nil)
+		},
+	},
+	{
+		ID: "moveTask", Method: "POST", Path: "/v1/orgs/{org}/tasks/{task}/moves",
+		Words: []string{"tasks", "moves"}, Verb: "move", Short: "Take a task up, ask about it, give it back or finish it. Requires `iam:task.write`.",
+		Args: []string{"task"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "move", In: "body", Kind: "string", Required: true, Help: "A step on a task and the status it leaves: `assign` (`planned`, or `done` as it was), `take` (`doing`), `progress` (`doing`), `wait` (`waiting`), `ask` (`review`), `return` (`review`), `finish` (`done`) and `reopen` (`planned`)."},
+			{Name: "over", In: "body", Kind: "string", Required: true, Help: "The ID of the task's `last` move as the caller saw it."},
+			{Name: "to", In: "body", Kind: "string", Required: false, Help: "The GRN an `assign` gives the task to, where it is required, or an `ask` asks; refused on any other move."},
+			{Name: "note", In: "body", Kind: "string", Required: false, Help: "What the caller says."},
+			{Name: "ask", In: "body", Kind: "json", Required: false, Help: "A question as it is sent; it does not change after."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "createdAt", "doneAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewMoveTaskRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "listTaskQuestions", Method: "GET", Path: "/v1/orgs/{org}/tasks/{task}/questions",
+		Words: []string{"tasks", "questions"}, Verb: "list", Short: "Read a task's questions and their answers. Requires `iam:task.read`.",
+		Args: []string{"task"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"id", "text", "by.id", "by.name", "by.bot", "at", "yours", "withdrawnAt", "answer.button", "answer.label", "answer.words", "answer.at"},
+		Rows:    "questions",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListTaskQuestionsRequest(server, path[0], path[1], nil)
+		},
+	},
+	{
+		ID: "answerTaskQuestion", Method: "POST", Path: "/v1/orgs/{org}/tasks/{task}/questions/{question}/answer",
+		Words: []string{"tasks", "questions"}, Verb: "answer", Short: "Answer a question of a task. Requires `iam:task.read`.",
+		Args: []string{"task", "question"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "button", In: "body", Kind: "integer", Required: false, Help: "The place of the button pressed, from 0."},
+			{Name: "words", In: "body", Kind: "string", Required: false, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "createdAt", "doneAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewAnswerTaskQuestionRequestWithBody(server, path[0], path[1], path[2], contentType, body)
+		},
+	},
+	{
+		ID: "withdrawTaskQuestion", Method: "POST", Path: "/v1/orgs/{org}/tasks/{task}/questions/{question}/withdraw",
+		Words: []string{"tasks", "questions"}, Verb: "withdraw", Short: "Take back a question nobody answered. Requires `iam:task.write`.",
+		Args: []string{"task", "question"}, FromOrg: true,
+		Columns: []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "createdAt", "doneAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewWithdrawTaskQuestionRequest(server, path[0], path[1], path[2])
+		},
+	},
+	{
+		ID: "listTaskComments", Method: "GET", Path: "/v1/orgs/{org}/tasks/{task}/comments",
+		Words: []string{"tasks", "comments"}, Verb: "list", Short: "Read a task's comments. Requires `iam:task.read`.",
+		Args: []string{"task"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"id", "by.id", "by.name", "by.bot", "for.id", "for.name", "for.bot", "body", "at", "editedAt"},
+		Rows:    "comments",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListTaskCommentsRequest(server, path[0], path[1], nil)
+		},
+	},
+	{
+		ID: "commentTask", Method: "POST", Path: "/v1/orgs/{org}/tasks/{task}/comments",
+		Words: []string{"tasks", "comments"}, Verb: "comment", Short: "Comment on a task. Requires `iam:task.read`.",
+		Args: []string{"task"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "id", In: "body", Kind: "string", Required: true, Help: "Drawn by the writer, so that a resent comment is one."},
+			{Name: "body", In: "body", Kind: "string", Required: true, Help: "At most 8 KiB, which is fewer characters where they take more than a byte."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "by.id", "by.name", "by.bot", "for.id", "for.name", "for.bot", "body", "at", "editedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewCommentTaskRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "changeTaskComment", Method: "PATCH", Path: "/v1/orgs/{org}/tasks/{task}/comments/{comment}",
+		Words: []string{"tasks", "comments"}, Verb: "change", Short: "Change a comment the caller wrote. Requires `iam:task.read`.",
+		Args: []string{"task", "comment"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "body", In: "body", Kind: "string", Required: true, Help: "At most 8 KiB, which is fewer characters where they take more than a byte."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "by.id", "by.name", "by.bot", "for.id", "for.name", "for.bot", "body", "at", "editedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewChangeTaskCommentRequestWithBody(server, path[0], path[1], path[2], contentType, body)
+		},
+	},
+	{
+		ID: "deleteTaskComment", Method: "DELETE", Path: "/v1/orgs/{org}/tasks/{task}/comments/{comment}",
+		Words: []string{"tasks", "comments"}, Verb: "delete", Short: "Delete a comment. Requires `iam:task.read`.",
+		Args: []string{"task", "comment"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewDeleteTaskCommentRequest(server, path[0], path[1], path[2])
+		},
+	},
+	{
+		ID: "linkTask", Method: "POST", Path: "/v1/orgs/{org}/tasks/{task}/links",
+		Words: []string{"tasks", "links"}, Verb: "link", Short: "Link something to a task. Requires `iam:task.write`.",
+		Args: []string{"task"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "link", In: "body", Kind: "string", Required: true, Help: "What a task, a row or a preview leads to."},
+			{Name: "version", In: "body", Kind: "integer", Required: true, Help: "The task's `version` as the caller read it."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "createdAt", "doneAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewLinkTaskRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "unlinkTask", Method: "DELETE", Path: "/v1/orgs/{org}/tasks/{task}/links",
+		Words: []string{"tasks", "links"}, Verb: "unlink", Short: "Take a link off a task. Requires `iam:task.write`.",
+		Args: []string{"task"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "link", In: "query", Kind: "string", Required: true, Help: "The link to take off, as `Task.links` has it."},
+			{Name: "version", In: "query", Kind: "integer", Required: true, Help: "The task's version as the caller read it."},
+		},
+		Columns: []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "createdAt", "doneAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewUnlinkTaskRequest(server, path[0], path[1], nil)
+		},
+	},
+	{
+		ID: "setTaskReaders", Method: "PUT", Path: "/v1/orgs/{org}/tasks/{task}/readers",
+		Words: []string{"tasks", "readers"}, Verb: "set", Short: "Say who reads a task beside its parties. Requires `iam:task.write`.",
+		Args: []string{"task"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "readers", In: "body", Kind: "strings", Required: true, Help: "GRNs of people and bots of the organization."},
+			{Name: "version", In: "body", Kind: "integer", Required: true, Help: "The task's `version` as the caller read it."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "createdAt", "doneAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewSetTaskReadersRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "giveTaskToMyBot", Method: "PUT", Path: "/v1/orgs/{org}/tasks/{task}/errand",
+		Words: []string{"tasks", "errand"}, Verb: "give", Short: "Have one of the caller's own personal bots do a task assigned to them. Requires `iam:task.write` and `iam:task.errand`.",
+		Args: []string{"task"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "id", In: "body", Kind: "string", Required: true, Help: "Names this press, drawn by the caller."},
+			{Name: "bot", In: "body", Kind: "string", Required: true, Help: "The GRN of one of the caller's personal bots, as `PersonalBot.grn` has it."},
+			{Name: "over", In: "body", Kind: "string", Required: true, Help: "The ID of the task's `last` move as the caller saw it."},
+			{Name: "replaces", In: "body", Kind: "string", Required: false, Help: "The ID of the live errand this one replaces; absent where the task has none."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "createdAt", "doneAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGiveTaskToMyBotRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "takeTaskFromMyBot", Method: "DELETE", Path: "/v1/orgs/{org}/tasks/{task}/errand",
+		Words: []string{"tasks", "errand"}, Verb: "take", Short: "Take a task back from the caller's bot. Requires `iam:task.read`.",
+		Args: []string{"task"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewTakeTaskFromMyBotRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "listMyTasks", Method: "GET", Path: "/v1/me/tasks",
+		Words: []string{"me", "tasks"}, Verb: "list", Short: "List the caller's tasks in every organization.",
+		Args: []string(nil), FromOrg: false,
+		Fields: []apiField{
+			{Name: "org", In: "query", Kind: "string", Required: false, Help: "Reads this organization alone, by its identifier."},
+			{Name: "as", In: "query", Kind: "string", Required: false, Help: "`reader` lists the tasks the caller was added to read and is no party of, in place of the others."},
+			{Name: "done", In: "query", Kind: "boolean", Required: false, Help: "List the tasks that are done in place of the open ones, the latest done first."},
+			{Name: "from", In: "query", Kind: "string", Required: false, Help: "With `done`, done at or after this time."},
+			{Name: "to", In: "query", Kind: "string", Required: false, Help: "With `done`, done before this time, which is not before `from`."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "createdAt", "doneAt"},
+		Rows:    "tasks",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListMyTasksRequest(server, nil)
+		},
+	},
+	{
+		ID: "listBotTasks", Method: "GET", Path: "/v1/orgs/{org}/bots/{bot}/tasks",
+		Words: []string{"bots", "tasks"}, Verb: "list", Short: "List a bot's tasks. Requires `iam:task.read`.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "done", In: "query", Kind: "boolean", Required: false, Help: "List the tasks that are done in place of the open ones, the latest done first."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "createdAt", "doneAt"},
+		Rows:    "tasks",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListBotTasksRequest(server, path[0], path[1], nil)
+		},
+	},
+	{
+		ID: "listMyInbox", Method: "GET", Path: "/v1/me/inbox",
+		Words: []string{"me", "inbox"}, Verb: "list", Short: "List the caller's Inbox in every organization.",
+		Args: []string(nil), FromOrg: false,
+		Fields: []apiField{
+			{Name: "org", In: "query", Kind: "string", Required: false, Help: "Reads this organization alone, by its identifier."},
+			{Name: "done", In: "query", Kind: "boolean", Required: false, Help: "List the rows that were put away in place of the others."},
+			{Name: "unread", In: "query", Kind: "boolean", Required: false, Help: "List only the rows that are not read."},
+			{Name: "link", In: "query", Kind: "string", Required: false, Help: "List the rows of this link alone; its locator is not compared."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"id", "org", "orgName", "at", "kind", "link", "of.type", "of.id", "of.move", "of.event", "of.mentioned", "from.id", "from.name", "from.bot", "from.standing", "title", "line", "turn", "ask.question", "ask.text", "outcome.at", "outcome.takenBack", "outcome.label", "outcome.words", "reply", "edited", "deleted", "preview", "read", "done", "later"},
+		Rows:    "rows",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListMyInboxRequest(server, nil)
+		},
+	},
+	{
+		ID: "markMyInbox", Method: "POST", Path: "/v1/me/inbox",
+		Words: []string{"me", "inbox"}, Verb: "mark", Short: "Mark rows of the caller's Inbox.",
+		Args: []string(nil), FromOrg: false,
+		Fields: []apiField{
+			{Name: "ids", In: "body", Kind: "strings", Required: true, Help: ""},
+			{Name: "read", In: "body", Kind: "boolean", Required: false, Help: ""},
+			{Name: "done", In: "body", Kind: "boolean", Required: false, Help: ""},
+			{Name: "later", In: "body", Kind: "string", Required: false, Help: "A time in RFC 3339 to put the rows off until; empty takes it back."},
+		},
+		BodyType: "application/json",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewMarkMyInboxRequestWithBody(server, contentType, body)
+		},
+	},
+	{
+		ID: "listBotInbox", Method: "GET", Path: "/v1/orgs/{org}/bots/{bot}/inbox",
+		Words: []string{"bots", "inbox"}, Verb: "list", Short: "List a bot's Inbox. Requires `iam:task.read`.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "done", In: "query", Kind: "boolean", Required: false, Help: "List the rows that were put away in place of the others."},
+			{Name: "unread", In: "query", Kind: "boolean", Required: false, Help: "List only the rows that are not read."},
+			{Name: "link", In: "query", Kind: "string", Required: false, Help: "List the rows of this link alone; its locator is not compared."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"id", "org", "orgName", "at", "kind", "link", "of.type", "of.id", "of.move", "of.event", "of.mentioned", "from.id", "from.name", "from.bot", "from.standing", "title", "line", "turn", "ask.question", "ask.text", "outcome.at", "outcome.takenBack", "outcome.label", "outcome.words", "reply", "edited", "deleted", "preview", "read", "done", "later"},
+		Rows:    "rows",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListBotInboxRequest(server, path[0], path[1], nil)
+		},
+	},
+	{
+		ID: "markBotInbox", Method: "POST", Path: "/v1/orgs/{org}/bots/{bot}/inbox",
+		Words: []string{"bots", "inbox"}, Verb: "mark", Short: "Mark rows of a bot's Inbox. Requires `iam:task.read`.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "ids", In: "body", Kind: "strings", Required: true, Help: ""},
+			{Name: "read", In: "body", Kind: "boolean", Required: false, Help: ""},
+			{Name: "done", In: "body", Kind: "boolean", Required: false, Help: ""},
+			{Name: "later", In: "body", Kind: "string", Required: false, Help: "A time in RFC 3339 to put the rows off until; empty takes it back."},
+		},
+		BodyType: "application/json",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewMarkBotInboxRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "previewLinks", Method: "POST", Path: "/v1/orgs/{org}/links/preview",
+		Words: []string{"links"}, Verb: "preview", Short: "Read what links of an organization lead to. Is a member or a bot of it.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "links", In: "body", Kind: "strings", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"link", "state", "title", "kind", "changedAt"},
+		Rows:     "previews",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewPreviewLinksRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
+		ID: "previewMyLinks", Method: "POST", Path: "/v1/me/links/preview",
+		Words: []string{"me", "links"}, Verb: "preview", Short: "Read what links of no organization lead to.",
+		Args: []string(nil), FromOrg: false,
+		Fields: []apiField{
+			{Name: "links", In: "body", Kind: "strings", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"link", "state", "title", "kind", "changedAt"},
+		Rows:     "previews",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewPreviewMyLinksRequestWithBody(server, contentType, body)
+		},
+	},
+	{
+		ID: "listOrgServices", Method: "GET", Path: "/v1/orgs/{org}/services",
+		Words: []string{"services"}, Verb: "list", Short: "Read which services an organization has on. Is a member or a bot of it.",
+		Args: []string(nil), FromOrg: true,
+		Columns: []string{"name", "on", "changedAt", "changedBy.id", "changedBy.name", "changedBy.bot"},
+		Rows:    "services",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListOrgServicesRequest(server, path[0])
+		},
+	},
+	{
+		ID: "setOrgService", Method: "PUT", Path: "/v1/orgs/{org}/services",
+		Words: []string{"services"}, Verb: "set", Short: "Turn a service of an organization on or off. Requires `iam:org.update`; takes a person's session alone.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "name", In: "body", Kind: "string", Required: true, Help: "A service over the base."},
+			{Name: "on", In: "body", Kind: "boolean", Required: true, Help: ""},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"name", "on", "changedAt", "changedBy.id", "changedBy.name", "changedBy.bot"},
+		Rows:     "services",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewSetOrgServiceRequestWithBody(server, path[0], contentType, body)
 		},
 	},
 }

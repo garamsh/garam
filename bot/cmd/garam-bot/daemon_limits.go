@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/pcmemory"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
@@ -75,10 +76,13 @@ func unlimitedReason(err error) string {
 // no root: the daemon sets the properties of their units and of the slice
 // those stand under on the person's service manager.
 type pcLimits struct {
-	// memory and cpus are the PC's, and all the limit of all Bots.
-	memory uint64
-	cpus   int
-	all    atomic.Uint64
+	// memory and cpus are the PC's, most what all Bots can be given of the
+	// memory, and all the limit of all Bots.
+	memory, most uint64
+	cpus         int
+	all          atomic.Uint64
+	// around tells what is left of the PC around a Linux of garam's own.
+	around pcmemory.Told
 	// file keeps the limit the owner set, none where empty.
 	file string
 	// unit is the template of the runners' units, slice the slice they
@@ -114,10 +118,20 @@ type limitSettings struct {
 	file, slice, runtime string
 }
 
+// pcSize is the memory and the CPUs of a PC. most is what of the memory
+// this Linux has, which is less than the PC's where the Linux is garam's
+// own, and around tells there what is left of the PC's.
+type pcSize struct {
+	memory, most uint64
+	cpus         int
+	around       pcmemory.Told
+}
+
 // limitsOf is what holds the Bots whose runners are instances of unit, on a
-// PC of memory bytes and cpus CPUs. Its error says why this PC does not let
-// garam limit what Bots use. It takes no longer than within.
-func limitsOf(ctx context.Context, within time.Duration, unit, cgroups string, memory uint64, cpus int, own limitSettings, log *slog.Logger) (*pcLimits, error) {
+// PC of size. Its error says why this PC does not let garam limit what Bots
+// use, which in a Linux of garam's own is also that all Bots together have no
+// ceiling. It takes no longer than within.
+func limitsOf(ctx context.Context, within time.Duration, unit, cgroups string, size pcSize, own limitSettings, log *slog.Logger) (*pcLimits, error) {
 	ctx, cancel := context.WithTimeout(ctx, within)
 	defer cancel()
 	if unit == "" {
@@ -151,10 +165,10 @@ func limitsOf(ctx context.Context, within time.Duration, unit, cgroups string, m
 		return nil, &unheldWhy{v1alpha1.UnlimitedNoMemoryController, errors.New("the service manager is given no memory controller")}
 	}
 	l := &pcLimits{
-		memory: memory, cpus: cpus, file: own.file,
+		memory: size.memory, most: size.most, cpus: size.cpus, around: size.around, file: own.file,
 		unit: unit, slice: slice, manager: manager, cgroups: cgroups, meminfo: meminfoFile, log: log,
 	}
-	l.all.Store(memory / 2)
+	l.all.Store(min(size.memory/2, size.most))
 	if kept, err := keptLimit(own.file); err != nil {
 		log.Warn("the limit of all bots that was set is not read", "error", err)
 	} else if kept > 0 {
@@ -164,6 +178,9 @@ func limitsOf(ctx context.Context, within time.Duration, unit, cgroups string, m
 	}
 	if slice != wanted {
 		l.sliceWhy = fmt.Sprintf("the bots' units stand under %q and not %s, so all bots together have no limit", slice, wanted)
+		if size.around.Set() {
+			return nil, &unheldWhy{v1alpha1.UnlimitedNotInBotsSlice, errors.New(l.sliceWhy)}
+		}
 		log.Warn(l.sliceWhy)
 		return l, nil
 	}
@@ -214,9 +231,19 @@ func (l *pcLimits) used(ctx context.Context) func() (uint64, error) {
 	}
 }
 
-// available is what the PC can still give out.
+// available is what the PC can still give out. In a Linux of garam's own
+// that is the less of what the Linux and the PC around it can, and the
+// Linux's alone while the PC does not tell.
 func (l *pcLimits) available() (uint64, error) {
-	return namedValue(l.meminfo, "MemAvailable:", 1<<10)
+	left, err := namedValue(l.meminfo, "MemAvailable:", 1<<10)
+	if err != nil || !l.around.Set() {
+		return left, err
+	}
+	if pc, err := l.around.Now(); err == nil {
+		left = min(left, pc.Available)
+	}
+
+	return left, nil
 }
 
 // namedValue is the number after name on the line of file that begins with
@@ -237,14 +264,20 @@ func namedValue(file, name string, unit uint64) (uint64, error) {
 }
 
 // limitBots sets cfg to hold the Bots to this PC's numbers, or to say why
-// it does not.
-func limitBots(ctx context.Context, cfg daemonConfig) daemonConfig {
+// it does not. Its error is of a Linux of garam's own whose PC does not
+// tell its memory: the service manager starts the daemon again.
+func limitBots(ctx context.Context, cfg daemonConfig) (daemonConfig, error) {
 	if cfg.options.Kind != v1alpha1.PlacePC || cfg.sandbox.off {
-		return cfg
+		return cfg, nil
 	}
-	memory, cpus, err := pcSize()
+	around := pcmemory.FromEnvironment()
+	cfg.sandbox.limitsRequired = around.Set()
+	size, err := sizeOf(ctx, around, meminfoFile)
+	if err != nil && around.Set() {
+		return cfg, err
+	}
 	if err == nil {
-		cfg.sandbox.limits, err = limitsOf(ctx, limitsStart, cfg.sandbox.runnerUnit, cgroupRoot, memory, cpus, limitSettings{
+		cfg.sandbox.limits, err = limitsOf(ctx, limitsStart, cfg.sandbox.runnerUnit, cgroupRoot, size, limitSettings{
 			file:    filepath.Join(cfg.options.StateDir, memoryFile),
 			slice:   cfg.botsSlice,
 			runtime: os.Getenv("XDG_RUNTIME_DIR"),
@@ -255,18 +288,21 @@ func limitBots(ctx context.Context, cfg daemonConfig) daemonConfig {
 		cfg.sandbox.unlimited, cfg.sandbox.unlimitedReason = err.Error(), unlimitedReason(err)
 	}
 
-	return cfg
+	return cfg, nil
 }
 
 // limitedStart is start with the unit held once it started, so that a
 // restart has ended the unit of before. One that cannot be held runs all
-// the same.
-func limitedStart(start func(context.Context, string) error, hold func(context.Context, string) error, log *slog.Logger) func(context.Context, string) error {
+// the same, unless it must be.
+func limitedStart(start func(context.Context, string) error, hold func(context.Context, string) error, must bool, log *slog.Logger) func(context.Context, string) error {
 	return func(ctx context.Context, id string) error {
 		if err := start(ctx, id); err != nil {
 			return err
 		}
 		if err := hold(ctx, id); err != nil {
+			if must {
+				return err
+			}
 			log.Warn("a unit has no limit", "error", err)
 		}
 
@@ -276,11 +312,24 @@ func limitedStart(start func(context.Context, string) error, hold func(context.C
 
 const meminfoFile = "/proc/meminfo"
 
-// pcSize is the PC's memory and CPUs.
-func pcSize() (uint64, int, error) {
-	memory, err := namedValue(meminfoFile, "MemTotal:", 1<<10)
+// pcTells is how long the daemon's start waits for the PC around it to
+// tell its memory.
+const pcTells = 10 * time.Second
 
-	return memory, runtime.NumCPU(), err
+// sizeOf is the PC's memory and CPUs: those of the PC around, where it is
+// Set, or else of this Linux, which meminfo tells.
+func sizeOf(ctx context.Context, around pcmemory.Told, meminfo string) (pcSize, error) {
+	own, err := namedValue(meminfo, "MemTotal:", 1<<10)
+	size := pcSize{memory: own, most: own, cpus: runtime.NumCPU(), around: around}
+	if err != nil || !around.Set() {
+		return size, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, pcTells)
+	defer cancel()
+	pc, err := around.Wait(ctx)
+	size.memory, size.most = pc.Total, min(own, pc.Total)
+
+	return size, err
 }
 
 // why says what runs with no limit, and which of the API's reasons that is.
@@ -515,7 +564,7 @@ func (l *pcLimits) current() hostworkspace.Limits {
 
 // bounds are the least and the most the limit of all Bots is set to.
 func (l *pcLimits) bounds() (uint64, uint64) {
-	return min(hostworkspace.LeastAll, l.memory/2), l.memory
+	return min(hostworkspace.LeastAll, l.memory/2, l.most), l.most
 }
 
 // BotsMemory is the limit of all Bots, nil where they have none together.

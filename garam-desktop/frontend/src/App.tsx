@@ -41,7 +41,7 @@ import {
   useState,
 } from "react";
 
-import { DELETE_ACCOUNT } from "./core/account";
+import { myAccount } from "./core/account";
 import { AccountMenu } from "./auth/AccountMenu";
 import { AppNotices } from "./menu/AppNotices";
 import { KeyringNotice } from "./computer/KeyringNotice";
@@ -84,9 +84,9 @@ import { SECTION_WORDS } from "@garam/design/settings/sections";
 import {
   Settings,
   settingsScreens,
-  useRemoteBuilt,
   type SettingsSection,
 } from "./settings/Settings";
+import { useRemoteBuilt } from "./lib/useRemoteBuilt";
 import { ScreenIndicator } from "./bots/ScreenIndicator";
 import { Shell } from "./menu/Shell";
 import { MENU_WORDS, type MenuKey, menuOf, NESTS, YOU } from "./menu/shellMenu";
@@ -220,14 +220,13 @@ function Screens({ core }: { core: Core }) {
     tryKeyring,
     accountFailure,
     setAccountFailure,
-    disconnected,
+    unreached,
     person,
     personFailure,
     readPerson,
     signedInNow,
     rename,
     signOut,
-    disconnect,
     parting,
     setParting,
     part,
@@ -494,6 +493,12 @@ function Screens({ core }: { core: Core }) {
       if (how.opening) setOpening(how.opening);
       passing.current = asked;
     });
+  // Signing out from the menu without reaching garam shows the screen
+  // that says so.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, as it happens
+  useEffect(() => {
+    if (unreached) enter(screenOf("settings"));
+  }, [unreached]);
   // Settings is of the chosen organization, so another one is chosen and
   // read before its members open.
   const manageMembers = async (id: string) => {
@@ -1257,11 +1262,12 @@ function Screens({ core }: { core: Core }) {
                         person,
                         signIn: () => setSigningIn(true),
                         signOut,
-                        disconnect,
-                        disconnected,
+                        unreached,
                         rename,
-                        deleteAccount: async () =>
-                          core.openLink((await core.web()) + DELETE_ACCOUNT),
+                        openAccount: async () =>
+                          core.openLink(
+                            myAccount(await core.web(), person?.id),
+                          ),
                       }}
                     />
                   ) : shown === undefined && state.read ? (

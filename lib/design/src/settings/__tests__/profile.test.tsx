@@ -175,6 +175,22 @@ describe("the organizations", () => {
   });
 });
 
+// jsdom lays nothing out, so what is held is which width each split
+// asks: the menu column takes part of the window.
+describe("the profile's columns", () => {
+  it("split by their own width, not the window's", () => {
+    show(<ProfileDevices devices={[device("1")]} />);
+    const block = screen.getByRole("region", { name: "prefs.devices" });
+    const marked = [block, ...block.querySelectorAll("*")].flatMap((one) =>
+      (one.getAttribute("class") ?? "").split(" "),
+    );
+    expect(marked.filter((one) => /^(max-)?md:(grid|pl-)/.test(one))).toEqual(
+      [],
+    );
+    expect(marked).toContain("@container");
+  });
+});
+
 describe("this device", () => {
   it("is not disconnected by pressing twice where the button was", async () => {
     const disconnect = vi.fn();

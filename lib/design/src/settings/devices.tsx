@@ -94,7 +94,7 @@ export function ProfileDevices({
         );
       })}
       {(rest > 0 || others) && (
-        <li className="flex min-h-11 flex-wrap items-center justify-between gap-2 text-sm md:pl-10">
+        <li className="flex min-h-11 flex-wrap items-center justify-between gap-2 text-sm @2xl:pl-10">
           {rest > 0 ? (
             <button
               type="button"
@@ -118,7 +118,7 @@ export function ProfileDevices({
         </li>
       )}
       {failure && (
-        <li className="py-2 md:pl-10">
+        <li className="py-2 @2xl:pl-10">
           <SettingsFailure>{failure}</SettingsFailure>
         </li>
       )}

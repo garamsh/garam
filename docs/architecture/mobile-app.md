@@ -38,10 +38,18 @@ until Cowork is read there.
   read is read again and otherwise left for a later launch; only what is
   read and is no session is deleted. Signing out waits ten seconds for
   garam and forgets the session whatever came of it, and what answers
-  late changes nothing of a later session. A proof refused for its time
-  is made again by the answer's `Date`, and a clock that cannot be set
-  right that way is named to the person. A password shown is hidden once
-  the app is not in front.
+  late changes nothing of a later session. That a sign-out has begun is
+  kept before garam is asked, and one the app does not live through is
+  finished at its next launch, or before a new session is kept. Device
+  keys that would not go are tried again at the next launch. Where the
+  key store cannot be used, as before an iPhone's first unlock, what may
+  be a first run reads and deletes nothing, and is settled before a
+  sign-in. A proof refused for its time is made again by the answer's
+  `Date`, and a clock that cannot be set right that way is named to the
+  person. A password shown is hidden once the app is not in front, and a
+  keyboard is told to learn neither a password nor what is said to a
+  bot.
+- **No link opens a screen:** Flutter's deep linking is off on both.
 - **The first screen offers what the deployment turned on**, read from
   it each time (`listProviders`). Google is asked through the phone's own
   sign-in and Apple, on iPhone alone, with Apple's own button. Each is
@@ -209,9 +217,12 @@ until Cowork is read there.
   (`lib/host/link/sends.dart`), no value is read while the person is
   asked, and a space the PC does not know is said to be unknown.
   The screen sends only what was scrolled to its end, draws a mark at each
-  invisible character, and leaves to the PC a message with a fact it has
-  no words for. An answer that was signed and given, and not heard of
-  again, is said to be unknown and never to have failed.
+  invisible character, draws every fact it takes, and leaves to the PC a
+  message with a fact it has no words for. The system's prompt for a
+  change of devices says whether a device is added or removed, then
+  names it as a send's prompt names who is sent to. An answer that was
+  signed and given, and not heard of again, is said to be unknown and
+  never to have failed.
 - **A release holds nothing of `demo/`.** `test/` walks what
   `lib/main.dart` reaches, and `make check-android` searches the built
   app, as `make build-android` searches the bundle to be handed out.
@@ -310,15 +321,17 @@ until Cowork is read there.
   once the phone is connected. An iPhone registers with APNs only once
   allowed, and shows what garam's push says. Firebase's own provider and
   every collection of its are out of the Android manifest, and it is
-  begun only to ask for a token or to delete one, so a phone that was not
-  allowed makes no installation ID and sends Google nothing. garam is
-  told the token and the language of its one sentence, and both go as
+  begun only to ask for a token or to delete one, so a phone that was
+  not allowed makes no installation ID and sends Google nothing. garam
+  is told the token and the language of its one sentence, and both go as
   notifications are turned off, here or in the phone's settings, or
   nobody is signed in. An Android push shows the app's own words,
-  whatever it holds. The Firebase project is read at build time from the
-  file `GARAM_FIREBASE_CONFIG` names, which is never committed, and an
-  Android build without it has no notifications. The team that signs an
-  iPhone build is not committed either.
+  whatever it holds: the fields of a `notification` message are taken
+  out before Firebase reads them, and Google Play services is told to
+  draw none in the app's place. The Firebase project is read at build
+  time from the file `GARAM_FIREBASE_CONFIG` names, which is never
+  committed, and an Android build without it has no notifications. The
+  team that signs an iPhone build is not committed either.
 - **Colours are generated** from `lib/design`'s stylesheet and the
   desktop's primary colour into `lib/design/tokens.g.dart`, and
   `check-gen` keeps it current. Bot characters are copied from
@@ -328,12 +341,18 @@ until Cowork is read there.
   The font is Pretendard.
 - **The test build holds remote use and is handed to nobody.**
   `.github/workflows/mobile-testing.yml` starts by hand, on `dev` alone,
-  reads its secrets from the environment `mobile-testing`, signs both
-  apps and keeps neither: a public repository's run leaves no signed
-  file behind. A release is still refused remote use (`build-android`).
+  reads its secrets from the environment `mobile-testing` and signs both
+  apps. A public repository's run leaves no signed file that another
+  can read: it keeps neither app unless `keep_locked` is chosen at the
+  start, and then each for one day, locked (`tool/lock.sh`) to the
+  certificates in the environment's variable `GARAM_LOCK_CERTS`, whose
+  keys the workflow does not hold. It also starts the signed Android release on an emulator
+  and waits for the first screen. A release is still refused remote use
+  (`build-android`).
 - **The app's version is garam's** without `-dev.N` or `-rc.N`
   (`tool/version.sh`), and both stores' builds of one run take one build
-  number, which only grows.
+  number, the minutes since 2026 began, which grows whichever workflow
+  builds.
 - **An Android release is signed with the store's upload key**, taken
   from the environment at build time, and is not built without it. CI
   reads a profile build, which is handed to nobody. The versions of the
@@ -360,6 +379,11 @@ until Cowork is read there.
   with remote use.
 - **The icon and the launch screen are drawn in `icon/`**; the two
   systems' resources are made from those files.
+- **Tasks are read through their own port,** `TasksPort` (`lib/tasks/`),
+  since they are garam's and no PC's
+  ([ADR-0475](adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)).
+  A build with no `TasksPort` has no way to the task screen, which is
+  every release until a port that reads them from garam is composed.
 
 ## Rationale
 

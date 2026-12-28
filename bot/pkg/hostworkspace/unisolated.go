@@ -88,17 +88,34 @@ func (p *Provider) person() map[string]string {
 // isolation turned off.
 func (p *Provider) unsandboxed(spec v1alpha1.Spec) bool { return p.cfg.Unsandboxed || p.opened(spec) }
 
-// RunsOpen reports whether a run of a workspace of the Bot of identity goes on with no sandbox.
+// RunsOpen reports whether a run of a workspace of the Bot of identity goes on with no sandbox, or may:
+// one that is not known to be in a sandbox, and one whose Bot is not known, count.
 func (p *Provider) RunsOpen(identity string) bool {
+	return p.runsOpen(func(bot string) bool { return bot == identity || bot == "" })
+}
+
+// AnyRunsOpen reports whether a run of anyone's goes on with no sandbox, or may.
+func (p *Provider) AnyRunsOpen() bool {
+	return p.runsOpen(func(string) bool { return true })
+}
+
+func (p *Provider) runsOpen(of func(bot string) bool) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	for _, run := range p.live {
-		if run.bot == identity && run.made.Unsandboxed && run.alive() {
+		if run.made.Unsandboxed && run.alive() && of(run.bot) {
 			return true
 		}
 	}
 
-	return false
+	return slices.ContainsFunc(p.unheld, func(run unheldRun) bool { return time.Now().Before(run.until) && of(run.bot) })
+}
+
+// unheldRun is a run with no sandbox, or one that may be, whose runner cannot be held: it ends by itself,
+// which nothing here sees, so it counts for as long as that may take.
+type unheldRun struct {
+	bot   string
+	until time.Time
 }
 
 // Isolate stops, at once, each workspace that runs with no sandbox, or is made to, for a Bot that keep does

@@ -47,4 +47,16 @@ void main() {
     expect(said, contains('\u2068${'a' * 40}…'));
     expect(said, endsWith('@example.com\u2069'));
   });
+
+  test("a device's prompt says what is done before its name", () {
+    expect(
+      addReason(words, 'Sam\u202E'),
+      'Add a device: \u2068Sam[U+202E]\u2069',
+    );
+    expect(removeReason(words, 'Sam'), 'Remove a device: \u2068Sam\u2069');
+    final korean = lookupWords(const Locale('ko'));
+    expect(addReason(korean, 'a' * 64), startsWith('기기 더하기: '));
+    expect(removeReason(korean, 'a' * 64), startsWith('기기 빼기: '));
+    expect(addReason(words, 'b' * 200).length, lessThan(90));
+  });
 }

@@ -60,6 +60,7 @@ import 'package:garam_mobile/design/screen_header.dart';
 import 'package:garam_mobile/design/type.dart';
 import 'package:garam_mobile/host/host_port.dart';
 import 'package:garam_mobile/host/unlinked_host.dart';
+import 'package:garam_mobile/tasks/tasks_port.dart';
 
 import '../demo/fake_host.dart';
 import '../demo/fake_devices.dart';
@@ -67,6 +68,7 @@ import '../demo/fake_link.dart';
 import '../demo/fake_lock.dart';
 import '../demo/fake_notices.dart';
 import '../demo/fake_session.dart';
+import '../demo/fake_tasks.dart';
 import 'drawing.dart' as drawing;
 
 const _screen = Key('screen');
@@ -112,6 +114,7 @@ Future<void> _show(
   LinkPort? link,
   DevicesPort? devices,
   NoticesPort? notices,
+  TasksPort? tasks,
 }) async {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = (size ?? phone.size) * 2;
@@ -130,6 +133,7 @@ Future<void> _show(
         link: link,
         devices: devices,
         notices: notices,
+        tasks: tasks,
         startTab: tab,
         themeMode: theme,
         locale: const Locale('ko'),
@@ -144,6 +148,63 @@ Future<void> _show(
     }
   });
   await tester.pump();
+}
+
+/// The task list, reached from the working line of the home tab.
+Future<void> _showTasks(
+  WidgetTester tester,
+  Phone phone, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  await _show(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    tab: AppTab.home,
+    tasks: FakeTasks(),
+  );
+  // Below the fold where the text is large.
+  await tester.scrollUntilVisible(
+    find.text('하는 일'),
+    100,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.ensureVisible(find.text('하는 일'));
+  await tester.pump();
+  await tester.tap(find.text('하는 일'));
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+}
+
+Map<String, Finder> _taskParts() {
+  Finder row(String title) => find
+      .ancestor(of: find.text(title), matching: find.byType(MergeSemantics))
+      .first;
+  final first = row('결제 재시도 간격 정하기');
+  Finder inFirst(Finder finder) => _within(first, finder);
+  final chosen = find.text('열린 태스크 9');
+  return {
+    'header': find
+        .ancestor(of: find.byType(BackArrow), matching: find.byType(Container))
+        .first,
+    'back': find.byType(BackArrow),
+    'title': find.text('태스크'),
+    'segments': find
+        .ancestor(of: chosen, matching: find.byType(DecoratedBox))
+        .at(1),
+    'chosen': find.ancestor(of: chosen, matching: find.byType(Container)).first,
+    'first row': first,
+    'second row': row('신제품 소개 글 확인'),
+    'face': inFirst(find.byType(BotAvatar)),
+    'name': inFirst(find.text('결제 재시도 간격 정하기')),
+    'time': inFirst(find.text('14:31')),
+    'who': inFirst(find.text('진')),
+    'stage': inFirst(find.text('내 차례')),
+  };
 }
 
 Future<void> _save(WidgetTester tester, String name) async {
@@ -1725,6 +1786,11 @@ void main() {
           }
         }
         for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
+          await _showTasks(tester, phone, theme: theme, textScale: scale);
+          expect(tester.takeException(), isNull);
+          await _save(tester, '${phone.name}-tasks-${theme.name}$size');
+        }
+        for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
           await _showSend(tester, phone, theme: theme, textScale: scale);
           expect(tester.takeException(), isNull);
           await _save(tester, '${phone.name}-send-${theme.name}$size');
@@ -2081,6 +2147,13 @@ void main() {
     }
 
     const framed = Size(500, 900);
+    await measure(
+      'task list',
+      [(_iphone, drawing.tasksIos)],
+      drawing.taskTexts,
+      (phone) => _showTasks(tester, phone, size: framed),
+      _taskParts,
+    );
     await measure(
       'chat list',
       [(_iphone, drawing.ios), (_android, drawing.android)],

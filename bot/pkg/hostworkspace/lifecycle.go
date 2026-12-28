@@ -338,7 +338,9 @@ func (p *Provider) runOn(name v1alpha1.Name, spec v1alpha1.Spec, want bool) (boo
 	if ready == nil {
 		// Once the runner of before has ended, which the limit of its
 		// successor's unit could otherwise end.
-		p.limitUnit(name, limits.Bot, release)
+		ready = p.limitUnit(name, limits.Bot, release)
+	}
+	if ready == nil {
 		var unlock func()
 		unlock, ready = p.layOut(name, spec)
 		// The runner holds the login folder's lock itself once the workspace runs.

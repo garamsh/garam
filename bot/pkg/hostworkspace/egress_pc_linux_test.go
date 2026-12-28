@@ -20,7 +20,7 @@ import (
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/hostnet"
 	"github.com/garamsh/garam/bot/internal/pcaddress"
-	"github.com/garamsh/garam/bot/internal/pcaddress/pcaddresstest"
+	"github.com/garamsh/garam/bot/internal/pctold/pctoldtest"
 )
 
 // TestEgressProxy_ReachesNoAddressOfThePCAroundItsLinux holds that no rule lets a workspace in garam's Linux
@@ -56,20 +56,20 @@ func TestEgressProxy_ReachesNoAddressOfThePCAroundItsLinux(t *testing.T) {
 			}
 
 			refused("nothing is told yet")
-			pcaddresstest.Tell(t, file, own, 20*time.Second)
+			pctoldtest.Tell(t, file, `"networks":`+own, 20*time.Second)
 			refused("it is the PC's own")
-			pcaddresstest.Tell(t, file, others, 20*time.Second)
+			pctoldtest.Tell(t, file, `"networks":`+others, 20*time.Second)
 			conn, err := e.dial(t.Context(), "tcp", "site.test:443")
 			require.NoError(t, err)
 			defer conn.Close()
 
-			pcaddresstest.Tell(t, file, others, -time.Second)
+			pctoldtest.Tell(t, file, `"networks":`+others, -time.Second)
 			refused("what was told holds no more")
 			require.NoError(t, far.SetReadDeadline(time.Now().Add(1500*time.Millisecond)))
 			_, err = far.Read(make([]byte, 1))
 			require.ErrorIs(t, err, os.ErrDeadlineExceeded, "the open connection stays")
 
-			pcaddresstest.Tell(t, file, own, 20*time.Second)
+			pctoldtest.Tell(t, file, `"networks":`+own, 20*time.Second)
 			require.NoError(t, far.SetReadDeadline(time.Now().Add(10*time.Second)))
 			_, err = far.Read(make([]byte, 1))
 			assert.ErrorIs(t, err, io.EOF, "the address became the PC's")

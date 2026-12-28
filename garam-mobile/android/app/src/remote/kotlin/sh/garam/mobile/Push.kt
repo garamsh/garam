@@ -190,6 +190,16 @@ object Push {
 }
 
 class PushService : FirebaseMessagingService() {
+    // Firebase draws a message of the `notification` kind itself, with the
+    // words it carries, while the app is not in front. With those fields
+    // taken out every push comes to onMessageReceived.
+    override fun handleIntent(intent: Intent) {
+        intent.extras?.keySet().orEmpty()
+            .filter { it.startsWith("gcm.n.") || it.startsWith("gcm.notification.") }
+            .forEach(intent::removeExtra)
+        super.handleIntent(intent)
+    }
+
     override fun onMessageReceived(message: RemoteMessage) = Push.show(this)
 }
 

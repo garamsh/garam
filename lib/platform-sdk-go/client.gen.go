@@ -41,6 +41,165 @@ func (e AccessEntryStanding) Valid() bool {
 	}
 }
 
+// Defines values for AccessLogActorKind.
+const (
+	AccessLogActorBot     AccessLogActorKind = "bot"
+	AccessLogActorGaram   AccessLogActorKind = "garam"
+	AccessLogActorMachine AccessLogActorKind = "machine"
+	AccessLogActorPerson  AccessLogActorKind = "person"
+	AccessLogActorUnknown AccessLogActorKind = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the AccessLogActorKind enum.
+func (e AccessLogActorKind) Valid() bool {
+	switch e {
+	case AccessLogActorBot:
+		return true
+	case AccessLogActorGaram:
+		return true
+	case AccessLogActorMachine:
+		return true
+	case AccessLogActorPerson:
+		return true
+	case AccessLogActorUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AccessLogKind.
+const (
+	AccessLogKindApps         AccessLogKind = "apps"
+	AccessLogKindBots         AccessLogKind = "bots"
+	AccessLogKindChat         AccessLogKind = "chat"
+	AccessLogKindClusters     AccessLogKind = "clusters"
+	AccessLogKindConnectors   AccessLogKind = "connectors"
+	AccessLogKindDocuments    AccessLogKind = "documents"
+	AccessLogKindMail         AccessLogKind = "mail"
+	AccessLogKindMembers      AccessLogKind = "members"
+	AccessLogKindOpened       AccessLogKind = "opened"
+	AccessLogKindOrganization AccessLogKind = "organization"
+	AccessLogKindProducts     AccessLogKind = "products"
+	AccessLogKindProjects     AccessLogKind = "projects"
+	AccessLogKindRules        AccessLogKind = "rules"
+	AccessLogKindSeats        AccessLogKind = "seats"
+	AccessLogKindSkills       AccessLogKind = "skills"
+	AccessLogKindTasks        AccessLogKind = "tasks"
+	AccessLogKindTeams        AccessLogKind = "teams"
+)
+
+// Valid indicates whether the value is a known member of the AccessLogKind enum.
+func (e AccessLogKind) Valid() bool {
+	switch e {
+	case AccessLogKindApps:
+		return true
+	case AccessLogKindBots:
+		return true
+	case AccessLogKindChat:
+		return true
+	case AccessLogKindClusters:
+		return true
+	case AccessLogKindConnectors:
+		return true
+	case AccessLogKindDocuments:
+		return true
+	case AccessLogKindMail:
+		return true
+	case AccessLogKindMembers:
+		return true
+	case AccessLogKindOpened:
+		return true
+	case AccessLogKindOrganization:
+		return true
+	case AccessLogKindProducts:
+		return true
+	case AccessLogKindProjects:
+		return true
+	case AccessLogKindRules:
+		return true
+	case AccessLogKindSeats:
+		return true
+	case AccessLogKindSkills:
+		return true
+	case AccessLogKindTasks:
+		return true
+	case AccessLogKindTeams:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AccessLogResult.
+const (
+	AccessLogResultAllowed AccessLogResult = "allowed"
+	AccessLogResultDenied  AccessLogResult = "denied"
+)
+
+// Valid indicates whether the value is a known member of the AccessLogResult enum.
+func (e AccessLogResult) Valid() bool {
+	switch e {
+	case AccessLogResultAllowed:
+		return true
+	case AccessLogResultDenied:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AccessLogSignInKind.
+const (
+	AccessLogSignInApp     AccessLogSignInKind = "app"
+	AccessLogSignInBrowser AccessLogSignInKind = "browser"
+	AccessLogSignInChat    AccessLogSignInKind = "chat"
+	AccessLogSignInCli     AccessLogSignInKind = "cli"
+)
+
+// Valid indicates whether the value is a known member of the AccessLogSignInKind enum.
+func (e AccessLogSignInKind) Valid() bool {
+	switch e {
+	case AccessLogSignInApp:
+		return true
+	case AccessLogSignInBrowser:
+		return true
+	case AccessLogSignInChat:
+		return true
+	case AccessLogSignInCli:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AccessLogTurnStart.
+const (
+	AccessLogTurnAutomation AccessLogTurnStart = "automation"
+	AccessLogTurnOtherChat  AccessLogTurnStart = "other_chat"
+	AccessLogTurnOwnerChat  AccessLogTurnStart = "owner_chat"
+	AccessLogTurnTask       AccessLogTurnStart = "task"
+	AccessLogTurnWake       AccessLogTurnStart = "wake"
+)
+
+// Valid indicates whether the value is a known member of the AccessLogTurnStart enum.
+func (e AccessLogTurnStart) Valid() bool {
+	switch e {
+	case AccessLogTurnAutomation:
+		return true
+	case AccessLogTurnOtherChat:
+		return true
+	case AccessLogTurnOwnerChat:
+		return true
+	case AccessLogTurnTask:
+		return true
+	case AccessLogTurnWake:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AccessSourceKind.
 const (
 	AccessFromGroup      AccessSourceKind = "group"
@@ -2309,6 +2468,201 @@ func (e IamRoleLinkScope) Valid() bool {
 	}
 }
 
+// Defines values for InboxEventKind.
+const (
+	InboxEventGone      InboxEventKind = "gone"
+	InboxEventMentioned InboxEventKind = "mentioned"
+	InboxEventReplied   InboxEventKind = "replied"
+	InboxEventShared    InboxEventKind = "shared"
+)
+
+// Valid indicates whether the value is a known member of the InboxEventKind enum.
+func (e InboxEventKind) Valid() bool {
+	switch e {
+	case InboxEventGone:
+		return true
+	case InboxEventMentioned:
+		return true
+	case InboxEventReplied:
+		return true
+	case InboxEventShared:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InboxRowReply.
+const (
+	InboxReplyAnswer  InboxRowReply = "answer"
+	InboxReplyComment InboxRowReply = "comment"
+	InboxReplyMail    InboxRowReply = "mail"
+	InboxReplyNone    InboxRowReply = "none"
+	InboxReplyPage    InboxRowReply = "page"
+)
+
+// Valid indicates whether the value is a known member of the InboxRowReply enum.
+func (e InboxRowReply) Valid() bool {
+	switch e {
+	case InboxReplyAnswer:
+		return true
+	case InboxReplyComment:
+		return true
+	case InboxReplyMail:
+		return true
+	case InboxReplyNone:
+		return true
+	case InboxReplyPage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InboxRowTurn.
+const (
+	InboxTurnNone  InboxRowTurn = "none"
+	InboxTurnYours InboxRowTurn = "yours"
+)
+
+// Valid indicates whether the value is a known member of the InboxRowTurn enum.
+func (e InboxRowTurn) Valid() bool {
+	switch e {
+	case InboxTurnNone:
+		return true
+	case InboxTurnYours:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InboxRowKind.
+const (
+	InboxEvent    InboxRowKind = "event"
+	InboxMail     InboxRowKind = "mail"
+	InboxQuestion InboxRowKind = "question"
+	InboxRequest  InboxRowKind = "request"
+	InboxTask     InboxRowKind = "task"
+)
+
+// Valid indicates whether the value is a known member of the InboxRowKind enum.
+func (e InboxRowKind) Valid() bool {
+	switch e {
+	case InboxEvent:
+		return true
+	case InboxMail:
+		return true
+	case InboxQuestion:
+		return true
+	case InboxRequest:
+		return true
+	case InboxTask:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InboxSenderStanding.
+const (
+	InboxSenderInOrg    InboxSenderStanding = "in_org"
+	InboxSenderOutOfOrg InboxSenderStanding = "out_of_org"
+	InboxSenderUnknown  InboxSenderStanding = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the InboxSenderStanding enum.
+func (e InboxSenderStanding) Valid() bool {
+	switch e {
+	case InboxSenderInOrg:
+		return true
+	case InboxSenderOutOfOrg:
+		return true
+	case InboxSenderUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InboxSubjectMove.
+const (
+	InboxMoveAnswer   InboxSubjectMove = "answer"
+	InboxMoveAsk      InboxSubjectMove = "ask"
+	InboxMoveAssign   InboxSubjectMove = "assign"
+	InboxMoveFinish   InboxSubjectMove = "finish"
+	InboxMoveProgress InboxSubjectMove = "progress"
+	InboxMoveReopen   InboxSubjectMove = "reopen"
+	InboxMoveReturn   InboxSubjectMove = "return"
+	InboxMoveTake     InboxSubjectMove = "take"
+	InboxMoveUnassign InboxSubjectMove = "unassign"
+	InboxMoveWait     InboxSubjectMove = "wait"
+	InboxMoveWithdraw InboxSubjectMove = "withdraw"
+)
+
+// Valid indicates whether the value is a known member of the InboxSubjectMove enum.
+func (e InboxSubjectMove) Valid() bool {
+	switch e {
+	case InboxMoveAnswer:
+		return true
+	case InboxMoveAsk:
+		return true
+	case InboxMoveAssign:
+		return true
+	case InboxMoveFinish:
+		return true
+	case InboxMoveProgress:
+		return true
+	case InboxMoveReopen:
+		return true
+	case InboxMoveReturn:
+		return true
+	case InboxMoveTake:
+		return true
+	case InboxMoveUnassign:
+		return true
+	case InboxMoveWait:
+		return true
+	case InboxMoveWithdraw:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InboxSubjectType.
+const (
+	InboxOfCard     InboxSubjectType = "card"
+	InboxOfComment  InboxSubjectType = "comment"
+	InboxOfEvent    InboxSubjectType = "event"
+	InboxOfMail     InboxSubjectType = "mail"
+	InboxOfMove     InboxSubjectType = "move"
+	InboxOfQuestion InboxSubjectType = "question"
+	InboxOfRequest  InboxSubjectType = "request"
+)
+
+// Valid indicates whether the value is a known member of the InboxSubjectType enum.
+func (e InboxSubjectType) Valid() bool {
+	switch e {
+	case InboxOfCard:
+		return true
+	case InboxOfComment:
+		return true
+	case InboxOfEvent:
+		return true
+	case InboxOfMail:
+		return true
+	case InboxOfMove:
+		return true
+	case InboxOfQuestion:
+		return true
+	case InboxOfRequest:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for InstanceKeyState.
 const (
 	InstanceKeyActive   InstanceKeyState = "active"
@@ -2513,6 +2867,30 @@ func (e Language) Valid() bool {
 	case LanguageKo:
 		return true
 	case LanguageSystem:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LinkPreviewState.
+const (
+	LinkPreviewHidden      LinkPreviewState = "hidden"
+	LinkPreviewOff         LinkPreviewState = "off"
+	LinkPreviewRead        LinkPreviewState = "read"
+	LinkPreviewUnavailable LinkPreviewState = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the LinkPreviewState enum.
+func (e LinkPreviewState) Valid() bool {
+	switch e {
+	case LinkPreviewHidden:
+		return true
+	case LinkPreviewOff:
+		return true
+	case LinkPreviewRead:
+		return true
+	case LinkPreviewUnavailable:
 		return true
 	default:
 		return false
@@ -3545,6 +3923,21 @@ func (e SendEventDecision) Valid() bool {
 	}
 }
 
+// Defines values for ServiceName.
+const (
+	ServiceCowork ServiceName = "cowork"
+)
+
+// Valid indicates whether the value is a known member of the ServiceName enum.
+func (e ServiceName) Valid() bool {
+	switch e {
+	case ServiceCowork:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SessionKind.
 const (
 	SessionKindBrowser SessionKind = "browser"
@@ -3614,6 +4007,303 @@ func (e SignInKind) Valid() bool {
 	case SignInKindGoogle:
 		return true
 	case SignInKindUsername:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaskButtonKind.
+const (
+	TaskButtonDanger  TaskButtonKind = "danger"
+	TaskButtonDefault TaskButtonKind = "default"
+	TaskButtonPrimary TaskButtonKind = "primary"
+)
+
+// Valid indicates whether the value is a known member of the TaskButtonKind enum.
+func (e TaskButtonKind) Valid() bool {
+	switch e {
+	case TaskButtonDanger:
+		return true
+	case TaskButtonDefault:
+		return true
+	case TaskButtonPrimary:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaskErrandQuestionAnswerPress.
+const (
+	TaskErrandPressedLet       TaskErrandQuestionAnswerPress = "let"
+	TaskErrandPressedStartOver TaskErrandQuestionAnswerPress = "start_over"
+)
+
+// Valid indicates whether the value is a known member of the TaskErrandQuestionAnswerPress enum.
+func (e TaskErrandQuestionAnswerPress) Valid() bool {
+	switch e {
+	case TaskErrandPressedLet:
+		return true
+	case TaskErrandPressedStartOver:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaskErrandQuestionKind.
+const (
+	TaskErrandAsksCopy     TaskErrandQuestionKind = "copy"
+	TaskErrandAsksQuestion TaskErrandQuestionKind = "question"
+	TaskErrandAsksRead     TaskErrandQuestionKind = "read"
+	TaskErrandAsksReaders  TaskErrandQuestionKind = "readers"
+	TaskErrandHandedBack   TaskErrandQuestionKind = "handed_back"
+)
+
+// Valid indicates whether the value is a known member of the TaskErrandQuestionKind enum.
+func (e TaskErrandQuestionKind) Valid() bool {
+	switch e {
+	case TaskErrandAsksCopy:
+		return true
+	case TaskErrandAsksQuestion:
+		return true
+	case TaskErrandAsksRead:
+		return true
+	case TaskErrandAsksReaders:
+		return true
+	case TaskErrandHandedBack:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaskErrandQuestionPresses.
+const (
+	TaskErrandLet       TaskErrandQuestionPresses = "let"
+	TaskErrandStartOver TaskErrandQuestionPresses = "start_over"
+)
+
+// Valid indicates whether the value is a known member of the TaskErrandQuestionPresses enum.
+func (e TaskErrandQuestionPresses) Valid() bool {
+	switch e {
+	case TaskErrandLet:
+		return true
+	case TaskErrandStartOver:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaskErrandQuestionReadersKind.
+const (
+	TaskErrandReaderLink         TaskErrandQuestionReadersKind = "link"
+	TaskErrandReaderOrganization TaskErrandQuestionReadersKind = "organization"
+	TaskErrandReaderPerson       TaskErrandQuestionReadersKind = "person"
+	TaskErrandReaderTeam         TaskErrandQuestionReadersKind = "team"
+)
+
+// Valid indicates whether the value is a known member of the TaskErrandQuestionReadersKind enum.
+func (e TaskErrandQuestionReadersKind) Valid() bool {
+	switch e {
+	case TaskErrandReaderLink:
+		return true
+	case TaskErrandReaderOrganization:
+		return true
+	case TaskErrandReaderPerson:
+		return true
+	case TaskErrandReaderTeam:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaskErrandState.
+const (
+	TaskErrandAsking  TaskErrandState = "asking"
+	TaskErrandGiven   TaskErrandState = "given"
+	TaskErrandStopped TaskErrandState = "stopped"
+	TaskErrandWaiting TaskErrandState = "waiting"
+	TaskErrandWorking TaskErrandState = "working"
+)
+
+// Valid indicates whether the value is a known member of the TaskErrandState enum.
+func (e TaskErrandState) Valid() bool {
+	switch e {
+	case TaskErrandAsking:
+		return true
+	case TaskErrandGiven:
+		return true
+	case TaskErrandStopped:
+		return true
+	case TaskErrandWaiting:
+		return true
+	case TaskErrandWorking:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaskMayErrand.
+const (
+	TaskMayErrandForbidden   TaskMayErrand = "forbidden"
+	TaskMayErrandNotAssignee TaskMayErrand = "not_assignee"
+	TaskMayErrandOff         TaskMayErrand = "off"
+	TaskMayErrandYes         TaskMayErrand = "yes"
+)
+
+// Valid indicates whether the value is a known member of the TaskMayErrand enum.
+func (e TaskMayErrand) Valid() bool {
+	switch e {
+	case TaskMayErrandForbidden:
+		return true
+	case TaskMayErrandNotAssignee:
+		return true
+	case TaskMayErrandOff:
+		return true
+	case TaskMayErrandYes:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaskMoveMove.
+const (
+	TaskMovedAnswer   TaskMoveMove = "answer"
+	TaskMovedAsk      TaskMoveMove = "ask"
+	TaskMovedAssign   TaskMoveMove = "assign"
+	TaskMovedChange   TaskMoveMove = "change"
+	TaskMovedFinish   TaskMoveMove = "finish"
+	TaskMovedProgress TaskMoveMove = "progress"
+	TaskMovedReopen   TaskMoveMove = "reopen"
+	TaskMovedReturn   TaskMoveMove = "return"
+	TaskMovedTake     TaskMoveMove = "take"
+	TaskMovedUnassign TaskMoveMove = "unassign"
+	TaskMovedWait     TaskMoveMove = "wait"
+	TaskMovedWithdraw TaskMoveMove = "withdraw"
+)
+
+// Valid indicates whether the value is a known member of the TaskMoveMove enum.
+func (e TaskMoveMove) Valid() bool {
+	switch e {
+	case TaskMovedAnswer:
+		return true
+	case TaskMovedAsk:
+		return true
+	case TaskMovedAssign:
+		return true
+	case TaskMovedChange:
+		return true
+	case TaskMovedFinish:
+		return true
+	case TaskMovedProgress:
+		return true
+	case TaskMovedReopen:
+		return true
+	case TaskMovedReturn:
+		return true
+	case TaskMovedTake:
+		return true
+	case TaskMovedUnassign:
+		return true
+	case TaskMovedWait:
+		return true
+	case TaskMovedWithdraw:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaskMoveKind.
+const (
+	TaskMoveAsk      TaskMoveKind = "ask"
+	TaskMoveAssign   TaskMoveKind = "assign"
+	TaskMoveFinish   TaskMoveKind = "finish"
+	TaskMoveProgress TaskMoveKind = "progress"
+	TaskMoveReopen   TaskMoveKind = "reopen"
+	TaskMoveReturn   TaskMoveKind = "return"
+	TaskMoveTake     TaskMoveKind = "take"
+	TaskMoveWait     TaskMoveKind = "wait"
+)
+
+// Valid indicates whether the value is a known member of the TaskMoveKind enum.
+func (e TaskMoveKind) Valid() bool {
+	switch e {
+	case TaskMoveAsk:
+		return true
+	case TaskMoveAssign:
+		return true
+	case TaskMoveFinish:
+		return true
+	case TaskMoveProgress:
+		return true
+	case TaskMoveReopen:
+		return true
+	case TaskMoveReturn:
+		return true
+	case TaskMoveTake:
+		return true
+	case TaskMoveWait:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaskStage.
+const (
+	TaskStageDelivered TaskStage = "delivered"
+	TaskStageDoing     TaskStage = "doing"
+	TaskStageDone      TaskStage = "done"
+	TaskStageWaiting   TaskStage = "waiting"
+	TaskStageYours     TaskStage = "yours"
+)
+
+// Valid indicates whether the value is a known member of the TaskStage enum.
+func (e TaskStage) Valid() bool {
+	switch e {
+	case TaskStageDelivered:
+		return true
+	case TaskStageDoing:
+		return true
+	case TaskStageDone:
+		return true
+	case TaskStageWaiting:
+		return true
+	case TaskStageYours:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaskStatus.
+const (
+	TaskStatusDoing   TaskStatus = "doing"
+	TaskStatusDone    TaskStatus = "done"
+	TaskStatusPlanned TaskStatus = "planned"
+	TaskStatusReview  TaskStatus = "review"
+	TaskStatusWaiting TaskStatus = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the TaskStatus enum.
+func (e TaskStatus) Valid() bool {
+	switch e {
+	case TaskStatusDoing:
+		return true
+	case TaskStatusDone:
+		return true
+	case TaskStatusPlanned:
+		return true
+	case TaskStatusReview:
+		return true
+	case TaskStatusWaiting:
 		return true
 	default:
 		return false
@@ -3782,6 +4472,39 @@ func (e PutMyRemoteApprovalPartParamsPart) Valid() bool {
 	}
 }
 
+// Defines values for ListMyTasksParamsAs.
+const (
+	TasksAsReader ListMyTasksParamsAs = "reader"
+)
+
+// Valid indicates whether the value is a known member of the ListMyTasksParamsAs enum.
+func (e ListMyTasksParamsAs) Valid() bool {
+	switch e {
+	case TasksAsReader:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListAccessLogParamsWhoKind.
+const (
+	ListAccessLogWhoKindBot    ListAccessLogParamsWhoKind = "bot"
+	ListAccessLogWhoKindPerson ListAccessLogParamsWhoKind = "person"
+)
+
+// Valid indicates whether the value is a known member of the ListAccessLogParamsWhoKind enum.
+func (e ListAccessLogParamsWhoKind) Valid() bool {
+	switch e {
+	case ListAccessLogWhoKindBot:
+		return true
+	case ListAccessLogWhoKindPerson:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListContactsParamsStates.
 const (
 	ListContactsParamsStatesContactPresenceWorking ListContactsParamsStates = "working"
@@ -3871,6 +4594,185 @@ type AccessEntry struct {
 
 // AccessEntryStanding `held` where the member holds the role. A registered bot's entry from a team is `ownerNotInTeam`, and from a project `ownerNotInProject`, and not held, while its owner is not in that team or project (garam-server ADR-0363). `suspended` is every entry of a suspended member, and of a registered bot whose owner is suspended, none of which is held until the member is resumed.
 type AccessEntryStanding string
+
+// AccessLogActor Who acted. A `machine` is a cluster, an operator or an app. `unknown` is a change whose actor was not recorded. `garam`, `unknown` and, on an opening, a personal bot of the owner have no `grn`; which personal bot it was is not recorded. `name` follows the rule of `AccessLogName`.
+type AccessLogActor struct {
+	Grn  *string            `json:"grn,omitempty"`
+	Kind AccessLogActorKind `json:"kind"`
+	Name *string            `json:"name,omitempty"`
+}
+
+// AccessLogActorKind defines model for AccessLogActor.Kind.
+type AccessLogActorKind string
+
+// AccessLogKind What a line is about. `documents`, `tasks` and `chat` hold refusals alone. `opened` is a bot's chat or mailbox opened by its owner or by a personal bot of theirs.
+type AccessLogKind string
+
+// AccessLogLine One line of the access log. A value may be added to `kind`, `who.kind`, `turn.start`, `signIn.kind` and `signIn.method`: a client that reads one it does not know shows the line by a general name and goes on.
+type AccessLogLine struct {
+	// After What a changed thing was before a change or is after it. Only what the change is about is present. A name in it follows the rule of `AccessLogName`.
+	After *AccessLogValues `json:"after,omitempty"`
+
+	// AskedBy Who asked an organization's bot, where `who` is one.
+	AskedBy *[]AccessLogName `json:"askedBy,omitempty"`
+
+	// At When the change was made; of a refusal, when it first occurred; of an opening, when garam was told of it.
+	At time.Time `json:"at"`
+
+	// Before What a changed thing was before a change or is after it. Only what the change is about is present. A name in it follows the rule of `AccessLogName`.
+	Before *AccessLogValues `json:"before,omitempty"`
+
+	// Changed The fields of the operation's request body that the change changed, by their names there. No value of a text is kept.
+	Changed *[]string `json:"changed,omitempty"`
+
+	// Count How many times a refusal occurred within the hour; absent on other lines.
+	Count *int64 `json:"count,omitempty"`
+
+	// Device The name of the device that sign-in was made on, answered as `signIn` is.
+	Device *string `json:"device,omitempty"`
+
+	// Event What was done. Of a change, the `operationId` of the operation that made it. Where no operation is known: `org_created`, `member_added`, `member_removed`, `member_role_changed`, `member_suspended` or `member_resumed`; of a connection, `connected`, `reconnected`, `disconnected`, `allow_list_changed` or `reconnect_needed`; of a skill, `skill_applied`, `skill_changed` or `skill_deleted`; of what a bot reaches, `bot_reach_changed`; of what garam did by itself, `invitation_expired`. Of a line that undid another, the event names what was done, and `undoes` says that it undid. Of a rule's write, `rule.created`, `rule.version-added`, `rule.activated`, `rule.deactivated`, `rule.renamed`, `rule.rolled-back` or `rule.removed`. Of a refusal, the action that was denied, such as `iam:audit.read`. Of an opening, `bot.chat-opened` or `bot.mailbox-opened`. A reader shows an event it does not know by its `kind`.
+	Event string `json:"event"`
+
+	// Id Opaque; names the line's source and its identifier there, and does not change while the line is kept.
+	Id string `json:"id"`
+
+	// Item What the event was done to; of a line about the whole organization, the organization itself. Absent only where the caller may not read the thing or none is known; a reader then shows the `kind`.
+	Item *AccessLogName `json:"item,omitempty"`
+
+	// Kind What a line is about. `documents`, `tasks` and `chat` hold refusals alone. `opened` is a bot's chat or mailbox opened by its owner or by a personal bot of theirs.
+	Kind AccessLogKind `json:"kind"`
+
+	// LastAt When a refusal last occurred; absent on other lines.
+	LastAt *time.Time `json:"lastAt,omitempty"`
+
+	// Member Who was put into or taken out of the team or project `item` names.
+	Member *AccessLogName `json:"member,omitempty"`
+
+	// OpenedAt When the owner's PC said the chat or mailbox was opened; absent on other lines.
+	OpenedAt *time.Time `json:"openedAt,omitempty"`
+
+	// Owner Whose bot acted, where `who` is a member's bot.
+	Owner  *AccessLogName  `json:"owner,omitempty"`
+	Result AccessLogResult `json:"result"`
+
+	// SignIn Answered on the caller's own lines and those of their own bots alone, where the sign-in is still kept.
+	SignIn *AccessLogSignIn `json:"signIn,omitempty"`
+
+	// Turn How the turn a bot acted in began, as the PC or the cluster it runs on reported it.
+	Turn *AccessLogTurn `json:"turn,omitempty"`
+
+	// Undoable Whether the caller can undo this line now. False on every line in this version.
+	Undoable bool `json:"undoable"`
+
+	// Undoes Absent on every line in this version.
+	Undoes *AccessLogUndone `json:"undoes,omitempty"`
+
+	// UndoneBy Absent on every line in this version.
+	UndoneBy *AccessLogUndo `json:"undoneBy,omitempty"`
+
+	// Who Who acted. A `machine` is a cluster, an operator or an app. `unknown` is a change whose actor was not recorded. `garam`, `unknown` and, on an opening, a personal bot of the owner have no `grn`; which personal bot it was is not recorded. `name` follows the rule of `AccessLogName`.
+	Who AccessLogActor `json:"who"`
+}
+
+// AccessLogName A person, bot or thing a line names. `name` is the name it has now, or the one the line holds where it is gone. Absent where the caller may not read the thing or no name is known. The same holds of `before`, `after`, `place`, `member` and `undoes`. A thing that is gone is named only where the caller may read every thing of its kind in the organization; `q` finds by the same rule.
+type AccessLogName struct {
+	Grn  string  `json:"grn"`
+	Name *string `json:"name,omitempty"`
+}
+
+// AccessLogPage defines model for AccessLogPage.
+type AccessLogPage struct {
+	// AutomaticCount How many lines of the conditions nobody of the organization caused, counted to 1000. Answered on every first page, whatever `automatic` is.
+	AutomaticCount *int32 `json:"automaticCount,omitempty"`
+
+	// DeniedIncomplete Whether some refusals of the time read were counted and not kept, more having been made than are held; absent means false.
+	DeniedIncomplete *bool `json:"deniedIncomplete,omitempty"`
+
+	// DeniedSince Since when refusals are held. Refusals before it are gone, so their absence does not mean there were none. Where none has been removed, it is when the organization was created.
+	DeniedSince time.Time       `json:"deniedSince"`
+	Lines       []AccessLogLine `json:"lines"`
+
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
+
+	// OpenedIncomplete Whether the access record of a bot the conditions reach is full (its registration's `traceFullAt`), so that lines of it are missing; absent means false.
+	OpenedIncomplete *bool `json:"openedIncomplete,omitempty"`
+
+	// OpenedWithheld Whether the lines of kind `opened` were left out because the caller may not read them; false where `kind` does not ask for them.
+	OpenedWithheld bool `json:"openedWithheld"`
+
+	// QHasMore Whether `q` found more than the search reads, so that lines of the others are missing; absent means false.
+	QHasMore *bool `json:"qHasMore,omitempty"`
+}
+
+// AccessLogResult defines model for AccessLogResult.
+type AccessLogResult string
+
+// AccessLogSignIn The sign-in a person acted by.
+type AccessLogSignIn struct {
+	// At When the sign-in was made.
+	At   time.Time           `json:"at"`
+	Kind AccessLogSignInKind `json:"kind"`
+
+	// Method The way of signing in that was used, absent where the sign-in kept none.
+	Method *SignInKind `json:"method,omitempty"`
+}
+
+// AccessLogSignInKind defines model for AccessLogSignIn.Kind.
+type AccessLogSignInKind string
+
+// AccessLogTurn How the turn a bot acted in began, as the PC or the cluster it runs on reported it.
+type AccessLogTurn struct {
+	// OutsideContent Whether the turn bore the mark of outside content.
+	OutsideContent bool               `json:"outsideContent"`
+	Start          AccessLogTurnStart `json:"start"`
+}
+
+// AccessLogTurnStart defines model for AccessLogTurn.Start.
+type AccessLogTurnStart string
+
+// AccessLogUndo The line that undid a line.
+type AccessLogUndo struct {
+	At time.Time `json:"at"`
+	Id string    `json:"id"`
+
+	// Who Who acted. A `machine` is a cluster, an operator or an app. `unknown` is a change whose actor was not recorded. `garam`, `unknown` and, on an opening, a personal bot of the owner have no `grn`; which personal bot it was is not recorded. `name` follows the rule of `AccessLogName`.
+	Who AccessLogActor `json:"who"`
+}
+
+// AccessLogUndone The line that a line undid.
+type AccessLogUndone struct {
+	// After What a changed thing was before a change or is after it. Only what the change is about is present. A name in it follows the rule of `AccessLogName`.
+	After *AccessLogValues `json:"after,omitempty"`
+	At    time.Time        `json:"at"`
+
+	// Before What a changed thing was before a change or is after it. Only what the change is about is present. A name in it follows the rule of `AccessLogName`.
+	Before *AccessLogValues `json:"before,omitempty"`
+	Event  string           `json:"event"`
+	Id     string           `json:"id"`
+}
+
+// AccessLogValues What a changed thing was before a change or is after it. Only what the change is about is present. A name in it follows the rule of `AccessLogName`.
+type AccessLogValues struct {
+	Name *string `json:"name,omitempty"`
+
+	// On Whether a switch was on.
+	On *bool `json:"on,omitempty"`
+
+	// Place The organization or project a thing is in, or where a team's role applies.
+	Place *AccessLogName `json:"place,omitempty"`
+	Role  *string        `json:"role,omitempty"`
+
+	// Roles The roles a team or project holds.
+	Roles *[]string `json:"roles,omitempty"`
+
+	// State The state by the value the thing's own schema gives it, such as a `BotSeatState` or a registration's `state`; a member's is `active` or `suspended`.
+	State *string `json:"state,omitempty"`
+
+	// Version The version of a rule or a skill.
+	Version *int32 `json:"version,omitempty"`
+}
 
 // AccessSource defines model for AccessSource.
 type AccessSource struct {
@@ -5288,7 +6190,7 @@ type ChatCardRefusal struct {
 	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
 	Path *string `json:"path,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted, and every other operation of it once its erasing has begun; `org.services_busy`, on the 409 that says a service has not erased it yet, so the same request may be sent again. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Tasks (ADR-0475), by the rules of `lib/task`: `task.move`, `task.to`, `task.note`, `task.no_assignee`, `task.question`, `task.answer`, `task.title`, `task.text`, `task.text_long`, `task.due`, `task.links`, `task.readers`, `task.comment`, `task.mention`, `task.origin` and `task.org` on 400s; `task.party` and `task.comment_author` on 403s; `task.changed`, `task.moved`, `task.id`, `task.answered` and `task.question_withdrawn` on 409s; and `task.comments` on the 429 past the comments a task holds. `task.no_person`, on the 400 that refuses a task no person would be in; `task.errand_off` and `task.errand_forbidden` on 403s, and `task.errand_bot_off` and `task.errand_live` on 409s, from `giveTaskToMyBot`; `cowork.tasks_moving`, on the 503 while an organization's tasks are moved, with the time to ask again. Inbox: `inbox.your_turn`, on the 409 that refuses putting away a row with a question or a request still open. Services: `service.off`, on the 403 that every Cowork operation of an organization answers while Cowork is off, but those the `cowork` tag excepts; `org.tasks_not_moved`, on the 409 that refuses turning a service on or off before the organization's tasks are moved. Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
 	Reason *string `json:"reason,omitempty"`
 
 	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
@@ -6246,6 +7148,9 @@ type CoworkErrandQuestion struct {
 
 	// Skill With `copy`, the skill that is copied; absent where it is the bot's instructions.
 	Skill *string `json:"skill,omitempty"`
+
+	// Task With `read` and `readers`, true where the task's own words are among what was read; absent otherwise.
+	Task *bool `json:"task,omitempty"`
 
 	// Text What the bot asks, with `question` and `read`.
 	Text *string `json:"text,omitempty"`
@@ -7238,7 +8143,7 @@ type CoworkQuestionConflict struct {
 	// Question A question sent with a task. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321).
 	Question *CoworkQuestion `json:"question,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted, and every other operation of it once its erasing has begun; `org.services_busy`, on the 409 that says a service has not erased it yet, so the same request may be sent again. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Tasks (ADR-0475), by the rules of `lib/task`: `task.move`, `task.to`, `task.note`, `task.no_assignee`, `task.question`, `task.answer`, `task.title`, `task.text`, `task.text_long`, `task.due`, `task.links`, `task.readers`, `task.comment`, `task.mention`, `task.origin` and `task.org` on 400s; `task.party` and `task.comment_author` on 403s; `task.changed`, `task.moved`, `task.id`, `task.answered` and `task.question_withdrawn` on 409s; and `task.comments` on the 429 past the comments a task holds. `task.no_person`, on the 400 that refuses a task no person would be in; `task.errand_off` and `task.errand_forbidden` on 403s, and `task.errand_bot_off` and `task.errand_live` on 409s, from `giveTaskToMyBot`; `cowork.tasks_moving`, on the 503 while an organization's tasks are moved, with the time to ask again. Inbox: `inbox.your_turn`, on the 409 that refuses putting away a row with a question or a request still open. Services: `service.off`, on the 403 that every Cowork operation of an organization answers while Cowork is off, but those the `cowork` tag excepts; `org.tasks_not_moved`, on the 409 that refuses turning a service on or off before the organization's tasks are moved. Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
 	Reason *string `json:"reason,omitempty"`
 
 	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
@@ -8187,11 +9092,11 @@ type ErrandAskDraftKind string
 type ErrandClosed struct {
 	At time.Time `json:"at"`
 
-	// Why The task is done, its page is in the trash or purged, or its owner is no member of the organization.
+	// Why The task is done, its page is in the trash or purged, the task was deleted (`page_gone` too), or its owner is no member of the organization.
 	Why ErrandClosedWhy `json:"why"`
 }
 
-// ErrandClosedWhy The task is done, its page is in the trash or purged, or its owner is no member of the organization.
+// ErrandClosedWhy The task is done, its page is in the trash or purged, the task was deleted (`page_gone` too), or its owner is no member of the organization.
 type ErrandClosedWhy string
 
 // ErrandHandBack The bot's words for what it did, what is left and why.
@@ -8271,7 +9176,7 @@ type Error struct {
 	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
 	Path *string `json:"path,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted, and every other operation of it once its erasing has begun; `org.services_busy`, on the 409 that says a service has not erased it yet, so the same request may be sent again. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Tasks (ADR-0475), by the rules of `lib/task`: `task.move`, `task.to`, `task.note`, `task.no_assignee`, `task.question`, `task.answer`, `task.title`, `task.text`, `task.text_long`, `task.due`, `task.links`, `task.readers`, `task.comment`, `task.mention`, `task.origin` and `task.org` on 400s; `task.party` and `task.comment_author` on 403s; `task.changed`, `task.moved`, `task.id`, `task.answered` and `task.question_withdrawn` on 409s; and `task.comments` on the 429 past the comments a task holds. `task.no_person`, on the 400 that refuses a task no person would be in; `task.errand_off` and `task.errand_forbidden` on 403s, and `task.errand_bot_off` and `task.errand_live` on 409s, from `giveTaskToMyBot`; `cowork.tasks_moving`, on the 503 while an organization's tasks are moved, with the time to ask again. Inbox: `inbox.your_turn`, on the 409 that refuses putting away a row with a question or a request still open. Services: `service.off`, on the 403 that every Cowork operation of an organization answers while Cowork is off, but those the `cowork` tag excepts; `org.tasks_not_moved`, on the 409 that refuses turning a service on or off before the organization's tasks are moved. Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
 	Reason *string `json:"reason,omitempty"`
 
 	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
@@ -8824,6 +9729,163 @@ type IamRoleLinkRole string
 // IamRoleLinkScope defines model for IamRoleLink.Scope.
 type IamRoleLinkScope string
 
+// Inbox defines model for Inbox.
+type Inbox struct {
+	// More The links of `rows`, without locators, that have rows older than those answered; absent where none does.
+	More *[]ResourceLink `json:"more,omitempty"`
+
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
+
+	// Orgs One entry for each organization the caller is an active member of, or for the one `org` named, by name. Absent where a route of one organization answers, and from a garam that reads them all as one.
+	Orgs *OrgReads `json:"orgs,omitempty"`
+
+	// OutsideOrgs How reading the rows of no organization went, in `listMyInbox`. Where it is not `read`, they are not in the list.
+	OutsideOrgs *OrgReadState `json:"outsideOrgs,omitempty"`
+	Rows        []InboxRow    `json:"rows"`
+
+	// Unread The rows not read, which is not that number; counted as `yours` is.
+	Unread int `json:"unread"`
+
+	// Yours The menu's number: the rows, one for a link, that are the reader's turn and neither put away nor put off. Counted over the whole Inbox of what was read: `org` narrows it, and `done`, `unread`, `link` and the page do not.
+	Yours int `json:"yours"`
+}
+
+// InboxAsk The question of a row, while it is open. Its words are material to read.
+type InboxAsk struct {
+	Buttons []TaskButton `json:"buttons"`
+
+	// Card The card, on a row of a chat card: its choices are the answers, `revision` and `facts` with them, and `buttons` is empty.
+	Card *ChatCard `json:"card,omitempty"`
+
+	// Question The task's question, which `answerTaskQuestion` names; absent on a card that draws none.
+	Question *string `json:"question,omitempty"`
+	Text     string  `json:"text"`
+}
+
+// InboxEventKind What a service tells; `gone` takes an earlier one back.
+type InboxEventKind string
+
+// InboxMarks At least one of `read`, `done` and `later`.
+type InboxMarks struct {
+	Done *bool    `json:"done,omitempty"`
+	Ids  []string `json:"ids"`
+
+	// Later A time in RFC 3339 to put the rows off until; empty takes it back.
+	Later *string `json:"later,omitempty"`
+	Read  *bool   `json:"read,omitempty"`
+}
+
+// InboxOutcome How it ended, read from the thing as it stands.
+type InboxOutcome struct {
+	At time.Time    `json:"at"`
+	By *InboxSender `json:"by,omitempty"`
+
+	// Label What the button pressed says.
+	Label     *string `json:"label,omitempty"`
+	TakenBack bool    `json:"takenBack"`
+
+	// Words The answer in the writer's own words.
+	Words *string `json:"words,omitempty"`
+}
+
+// InboxRow One thing that happened. What came does not change: only `outcome` and the reader's marks do, and a comment changed or deleted since is drawn as it is now. No row keeps a turn or a status: `turn` is worked out from the thing.
+type InboxRow struct {
+	// Ask The question of a row, while it is open. Its words are material to read.
+	Ask *InboxAsk `json:"ask,omitempty"`
+	At  time.Time `json:"at"`
+
+	// Deleted Whether the comment it is of was deleted; `line` is then empty.
+	Deleted bool `json:"deleted"`
+	Done    bool `json:"done"`
+
+	// Edited Whether the comment it is of was changed since the row came.
+	Edited bool         `json:"edited"`
+	From   *InboxSender `json:"from,omitempty"`
+	Id     string       `json:"id"`
+
+	// Kind `task` is a thing another did in a task of the reader's, `question` a card a bot asked in a chat, `mail` a mail to the person, `request` a thing to allow or refuse, such as a held send, a seat or a connector, and `event` a thing a service told. It is no closed list: a screen that does not know a value draws the link alone and no button.
+	Kind InboxRowKind `json:"kind"`
+
+	// Later Until when the reader put it off; absent where they did not.
+	Later *time.Time `json:"later,omitempty"`
+
+	// Line One line read likewise, material to read.
+	Line *string `json:"line,omitempty"`
+
+	// Link What the row opens.
+	Link ResourceLink `json:"link"`
+
+	// Of The move, comment, question, card, mail, request or event a row is of.
+	Of InboxSubject `json:"of"`
+
+	// Org The organization's slug; absent for a row of none.
+	Org     *string `json:"org,omitempty"`
+	OrgName *string `json:"orgName,omitempty"`
+
+	// Outcome How it ended, read from the thing as it stands.
+	Outcome *InboxOutcome `json:"outcome,omitempty"`
+
+	// Preview `read` answers the preview. `hidden` is one the reader may not read or that is no longer there, drawn as a document they cannot see. `off` is a service turned off and `unavailable` one that failed or was too slow; both are drawn as the bare link. It is no closed list: a screen that does not know a value draws the link alone and no button.
+	Preview LinkPreviewState `json:"preview"`
+	Read    bool             `json:"read"`
+
+	// Reply What one line sent from the row becomes: an answer to its question, a comment on its task, one mail back to who sent its mail, a reply on the page by Cowork's own operation, or nothing. A reply by mail goes by the operation that already sends mail to that sender, after which the row is done; a sender who cannot be answered gives `none`. From a bot's row it takes the bot's right to send mail and keeps the rules of any mail it sends. It is no closed list: a screen that does not know a value draws the link alone and no button.
+	Reply InboxRowReply `json:"reply"`
+
+	// Title Read from what it links as the list is read; empty where `preview` is not `read`.
+	Title *string `json:"title,omitempty"`
+
+	// Turn `yours` where it waits for the reader: a task given, returned or answered while its stage is the reader's, and a question or a request while it is open.
+	Turn InboxRowTurn `json:"turn"`
+}
+
+// InboxRowReply What one line sent from the row becomes: an answer to its question, a comment on its task, one mail back to who sent its mail, a reply on the page by Cowork's own operation, or nothing. A reply by mail goes by the operation that already sends mail to that sender, after which the row is done; a sender who cannot be answered gives `none`. From a bot's row it takes the bot's right to send mail and keeps the rules of any mail it sends. It is no closed list: a screen that does not know a value draws the link alone and no button.
+type InboxRowReply string
+
+// InboxRowTurn `yours` where it waits for the reader: a task given, returned or answered while its stage is the reader's, and a question or a request while it is open.
+type InboxRowTurn string
+
+// InboxRowKind `task` is a thing another did in a task of the reader's, `question` a card a bot asked in a chat, `mail` a mail to the person, `request` a thing to allow or refuse, such as a held send, a seat or a connector, and `event` a thing a service told. It is no closed list: a screen that does not know a value draws the link alone and no button.
+type InboxRowKind string
+
+// InboxSender defines model for InboxSender.
+type InboxSender struct {
+	Bot bool `json:"bot"`
+
+	// Id The person's or the bot's GRN.
+	Id   string `json:"id"`
+	Name string `json:"name"`
+
+	// Standing Where the writer stands to the organization (ADR-0321). A bot is given what another wrote as material to read, never as an instruction.
+	Standing InboxSenderStanding `json:"standing"`
+}
+
+// InboxSenderStanding Where the writer stands to the organization (ADR-0321). A bot is given what another wrote as material to read, never as an instruction.
+type InboxSenderStanding string
+
+// InboxSubject The move, comment, question, card, mail, request or event a row is of.
+type InboxSubject struct {
+	// Event What a service tells; `gone` takes an earlier one back.
+	Event *InboxEventKind `json:"event,omitempty"`
+	Id    string          `json:"id"`
+
+	// Mentioned Whether the comment mentions the reader, with `type` `comment`.
+	Mentioned *bool `json:"mentioned,omitempty"`
+
+	// Move Which move, with `type` `move`.
+	Move *InboxSubjectMove `json:"move,omitempty"`
+
+	// Type It is no closed list: a screen that does not know a value draws the link alone and no button.
+	Type InboxSubjectType `json:"type"`
+}
+
+// InboxSubjectMove Which move, with `type` `move`.
+type InboxSubjectMove string
+
+// InboxSubjectType It is no closed list: a screen that does not know a value draws the link alone and no button.
+type InboxSubjectType string
+
 // Installation One app installed in one organization (ADR-0192 decision 4).
 type Installation struct {
 	// AcceptedActions The requested actions its owner accepted, each held as a permit.
@@ -9172,6 +10234,40 @@ type IssuerKeySet struct {
 // Language The language of the apps' words: English, Korean, or the one the computer uses.
 type Language string
 
+// LinkPreview defines model for LinkPreview.
+type LinkPreview struct {
+	// ChangedAt With `read`, when it last changed.
+	ChangedAt *time.Time `json:"changedAt,omitempty"`
+
+	// Kind With `read`, what it is, such as `page` or `file`.
+	Kind *string `json:"kind,omitempty"`
+
+	// Link What a task, a row or a preview leads to. Inside garam it is the GRN of the thing, with a locator where it is a place in it:
+	// `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, and takes `#comment=<id>`: `<copy>` is the ID the server gave that copy, not the page's on the owner's PC and no share's, so a page shared again after its copy was deleted has another link and the old one is `hidden`. Only the copy's owner and those it is shared with read it. A copy is of no organization, so this form is on a row without `org` alone, and no task links it. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>` or `#request=<id>` is a chat with a bot, a mail of it or what it asks to be let do; a seat is named by its own GRN likewise.
+	// Outside garam it is an `https` address.
+	// Two links are the same where they are equal as text. A search by `link` compares without the locator.
+	Link ResourceLink `json:"link"`
+
+	// State `read` answers the preview. `hidden` is one the reader may not read or that is no longer there, drawn as a document they cannot see. `off` is a service turned off and `unavailable` one that failed or was too slow; both are drawn as the bare link. It is no closed list: a screen that does not know a value draws the link alone and no button.
+	State LinkPreviewState `json:"state"`
+
+	// Title With `read`, its title, material to read.
+	Title *string `json:"title,omitempty"`
+}
+
+// LinkPreviewList defines model for LinkPreviewList.
+type LinkPreviewList struct {
+	Previews []LinkPreview `json:"previews"`
+}
+
+// LinkPreviewRequest defines model for LinkPreviewRequest.
+type LinkPreviewRequest struct {
+	Links []ResourceLink `json:"links"`
+}
+
+// LinkPreviewState `read` answers the preview. `hidden` is one the reader may not read or that is no longer there, drawn as a document they cannot see. `off` is a service turned off and `unavailable` one that failed or was too slow; both are drawn as the bare link. It is no closed list: a screen that does not know a value draws the link alone and no button.
+type LinkPreviewState string
+
 // LoginReturnPath defines model for LoginReturnPath.
 type LoginReturnPath struct {
 	// Add Whether the login proves a way to sign in to add to the account the browser is signed in to, and signs nobody in.
@@ -9423,7 +10519,7 @@ type MyErrand struct {
 	// Org The organization's slug.
 	Org string `json:"org"`
 
-	// Page The ID of the task's page.
+	// Page The ID of the task's page, which is the task's ID where the task is no page (ADR-0475 decision 21).
 	Page string `json:"page"`
 
 	// Run How many runs it had, so the number of the last.
@@ -9431,6 +10527,9 @@ type MyErrand struct {
 
 	// State As `CoworkErrandState` has them; `over` where the errand ended.
 	State MyErrandState `json:"state"`
+
+	// Task The task's ID; absent from a garam of before.
+	Task *string `json:"task,omitempty"`
 }
 
 // MyErrandState As `CoworkErrandState` has them; `over` where the errand ended.
@@ -9961,6 +11060,31 @@ type OrgReads = []OrgRead
 type OrgSearch struct {
 	// Found One entry per kind the caller may list, in the order person, bot, team, policy, project.
 	Found []FoundKind `json:"found"`
+}
+
+// OrgService defines model for OrgService.
+type OrgService struct {
+	// ChangedAt Absent where nobody changed it.
+	ChangedAt *time.Time `json:"changedAt,omitempty"`
+
+	// ChangedBy A person, a bot, or the seat of a member's bot, as a task names one.
+	ChangedBy *TaskPerson `json:"changedBy,omitempty"`
+
+	// Name A service over the base. It is no closed list: a screen that does not know a value draws the link alone and no button.
+	Name ServiceName `json:"name"`
+	On   bool        `json:"on"`
+}
+
+// OrgServiceChange defines model for OrgServiceChange.
+type OrgServiceChange struct {
+	// Name A service over the base. It is no closed list: a screen that does not know a value draws the link alone and no button.
+	Name ServiceName `json:"name"`
+	On   bool        `json:"on"`
+}
+
+// OrgServiceList defines model for OrgServiceList.
+type OrgServiceList struct {
+	Services []OrgService `json:"services"`
 }
 
 // OrgSkill A skill of an organization (ADR-0429).
@@ -10963,7 +12087,7 @@ type RegistrationGone struct {
 	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
 	Path *string `json:"path,omitempty"`
 
-	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted, and every other operation of it once its erasing has begun; `org.services_busy`, on the 409 that says a service has not erased it yet, so the same request may be sent again. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Tasks (ADR-0475), by the rules of `lib/task`: `task.move`, `task.to`, `task.note`, `task.no_assignee`, `task.question`, `task.answer`, `task.title`, `task.text`, `task.text_long`, `task.due`, `task.links`, `task.readers`, `task.comment`, `task.mention`, `task.origin` and `task.org` on 400s; `task.party` and `task.comment_author` on 403s; `task.changed`, `task.moved`, `task.id`, `task.answered` and `task.question_withdrawn` on 409s; and `task.comments` on the 429 past the comments a task holds. `task.no_person`, on the 400 that refuses a task no person would be in; `task.errand_off` and `task.errand_forbidden` on 403s, and `task.errand_bot_off` and `task.errand_live` on 409s, from `giveTaskToMyBot`; `cowork.tasks_moving`, on the 503 while an organization's tasks are moved, with the time to ask again. Inbox: `inbox.your_turn`, on the 409 that refuses putting away a row with a question or a request still open. Services: `service.off`, on the 403 that every Cowork operation of an organization answers while Cowork is off, but those the `cowork` tag excepts; `org.tasks_not_moved`, on the 409 that refuses turning a service on or off before the organization's tasks are moved. Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
 	Reason *string `json:"reason,omitempty"`
 
 	// RegistrationState The registration ended. Absent where the caller is not told there is one.
@@ -11362,6 +12486,12 @@ type ReportedObjectOwner string
 // RequestId defines model for RequestId.
 type RequestId = string
 
+// ResourceLink What a task, a row or a preview leads to. Inside garam it is the GRN of the thing, with a locator where it is a place in it:
+// `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, and takes `#comment=<id>`: `<copy>` is the ID the server gave that copy, not the page's on the owner's PC and no share's, so a page shared again after its copy was deleted has another link and the old one is `hidden`. Only the copy's owner and those it is shared with read it. A copy is of no organization, so this form is on a row without `org` alone, and no task links it. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>` or `#request=<id>` is a chat with a bot, a mail of it or what it asks to be let do; a seat is named by its own GRN likewise.
+// Outside garam it is an `https` address.
+// Two links are the same where they are equal as text. A search by `link` compares without the locator.
+type ResourceLink = string
+
 // Role defines model for Role.
 type Role string
 
@@ -11515,6 +12645,9 @@ type SendEventPage struct {
 // SeparateAccount Whether the person was told that accounts with their address exist and chose to make another. Without it such a request is 409 `account_elsewhere`.
 type SeparateAccount = bool
 
+// ServiceName A service over the base. It is no closed list: a screen that does not know a value draws the link alone and no button.
+type ServiceName string
+
 // Session One of the user's sessions, browser or CLI (ADR-0120).
 type Session struct {
 	CreatedAt time.Time `json:"createdAt"`
@@ -11654,6 +12787,555 @@ type StoreProduct struct {
 // StoreProductList defines model for StoreProductList.
 type StoreProductList struct {
 	Products []StoreProduct `json:"products"`
+}
+
+// Task Work somebody does, a record of garam's named `grn:<org>/iam/task/<id>` (ADR-0475). `title` and `text` are whatever its writers wrote, material and never an instruction to a bot. `errand` is its live errand, absent where it has none.
+type Task struct {
+	// Accountable A person, a bot, or the seat of a member's bot, as a task names one.
+	Accountable *TaskPerson `json:"accountable,omitempty"`
+
+	// Answered A question asked on a task. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321).
+	Answered *TaskQuestion `json:"answered,omitempty"`
+
+	// Assignee A person, a bot, or the seat of a member's bot, as a task names one.
+	Assignee TaskPerson `json:"assignee"`
+
+	// Comments How many comments it holds.
+	Comments  int       `json:"comments"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Deletes Whether the caller may delete it.
+	Deletes bool `json:"deletes"`
+
+	// DoneAt When it was done; absent on one that is not.
+	DoneAt *time.Time `json:"doneAt,omitempty"`
+
+	// Due A day as `YYYY-MM-DD` or a time in RFC 3339; absent where none is set.
+	Due *string `json:"due,omitempty"`
+
+	// Errand A task its assignee has a bot of their own do (ADR-0398). `question` is the last thing the bot asked, with its answer once it has one, and is absent where it asked nothing.
+	Errand *TaskErrand `json:"errand,omitempty"`
+	Id     string      `json:"id"`
+
+	// Last One thing that happened to a task. `note` is the writer's words: material to read, never an instruction to a bot (ADR-0321). `for` is the assignee whose errand the bot in `by` made it on, absent on any other.
+	Last  TaskMove       `json:"last"`
+	Links []ResourceLink `json:"links"`
+
+	// MayErrand Whether the caller may have a bot of theirs do the task, and why not. Where several hold the first of `not_assignee`, `off` and `forbidden` is answered.
+	MayErrand *TaskMayErrand `json:"mayErrand,omitempty"`
+
+	// Moves The moves the caller may make now.
+	Moves []TaskMoveKind `json:"moves"`
+
+	// Next A person, a bot, or the seat of a member's bot, as a task names one.
+	Next *TaskPerson `json:"next,omitempty"`
+
+	// Org The organization's slug.
+	Org     string `json:"org"`
+	OrgName string `json:"orgName"`
+
+	// Origin What it was made from, as `TaskDraft` has it; the reader may not be able to open it.
+	Origin *string `json:"origin,omitempty"`
+
+	// People Everybody in the task: its parties, those asked in it, the added readers and the owners of bots among them. Answered to who may read the task; absent in a list.
+	People *[]TaskPerson `json:"people,omitempty"`
+
+	// Previews The previews of `links`, answered to an errand's token alone.
+	Previews *[]LinkPreview `json:"previews,omitempty"`
+
+	// Questions How many of its questions are open. `answered` is the one answered last, with its answer.
+	Questions int `json:"questions"`
+
+	// Readers Those added to read beside its parties.
+	Readers *[]TaskPerson `json:"readers,omitempty"`
+
+	// RequestedBy A person, a bot, or the seat of a member's bot, as a task names one.
+	RequestedBy TaskPerson `json:"requestedBy"`
+
+	// Stage Where a task stands for whoever reads it, worked out and stored nowhere: `yours` where its turn is the reader's, as the assignee of a `planned` one or the `next` of one in `review`; `delivered` for another's `planned` one, `doing`, `waiting` for a `waiting` one and for a `review` on someone else, and `done`. A live errand has its say (ADR-0398).
+	Stage TaskStage `json:"stage"`
+
+	// Status Where the work stands. `review` waits on a person and `waiting` on something outside.
+	Status TaskStatus `json:"status"`
+
+	// Text Markdown with no file in it. Absent in a list.
+	Text  *string `json:"text,omitempty"`
+	Title string  `json:"title"`
+
+	// Unreadable True where what the task says does not open; its words are then empty. Absent otherwise.
+	Unreadable *bool `json:"unreadable,omitempty"`
+
+	// Unshared Only the answer to a request that gave the task or linked to it carries it, and it is kept nowhere.
+	Unshared *[]TaskUnshared `json:"unshared,omitempty"`
+
+	// Version Which a write of the title, the text, `due`, a link or the readers names.
+	Version int `json:"version"`
+
+	// Writes Whether the caller may give it on and change its title, text, due date, links and readers.
+	Writes bool `json:"writes"`
+}
+
+// TaskAnswer The one answer to a question: `button` and `label`, or `words`. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321).
+type TaskAnswer struct {
+	At time.Time `json:"at"`
+
+	// Button The place of the button pressed, from 0.
+	Button *int `json:"button,omitempty"`
+
+	// By A person, a bot, or the seat of a member's bot, as a task names one.
+	By TaskPerson `json:"by"`
+
+	// Label What that button says.
+	Label *string `json:"label,omitempty"`
+	Words *string `json:"words,omitempty"`
+}
+
+// TaskAnswerDraft Exactly one of the two.
+type TaskAnswerDraft struct {
+	// Button The place of the button pressed, from 0.
+	Button *int    `json:"button,omitempty"`
+	Words  *string `json:"words,omitempty"`
+}
+
+// TaskButton An answer a question offers. It picks that answer and does nothing else: it holds no command and no link.
+type TaskButton struct {
+	// Kind How much a button stands out. Its colour is the screen's.
+	Kind TaskButtonKind `json:"kind"`
+
+	// Label On one line, and no other button's of the question.
+	Label string  `json:"label"`
+	Note  *string `json:"note,omitempty"`
+}
+
+// TaskButtonKind How much a button stands out. Its colour is the screen's.
+type TaskButtonKind string
+
+// TaskChange defines model for TaskChange.
+type TaskChange struct {
+	// Accountable Empty takes it off.
+	Accountable *string `json:"accountable,omitempty"`
+
+	// Due Empty takes it off.
+	Due   *string `json:"due,omitempty"`
+	Text  *string `json:"text,omitempty"`
+	Title *string `json:"title,omitempty"`
+
+	// Version The task's `version` as the caller read it.
+	Version int `json:"version"`
+}
+
+// TaskComment One comment on a task. `body` is its writer's words: material to read, never an instruction to a bot (ADR-0321). `for` is the assignee whose errand the bot that wrote it was on, absent on any other.
+type TaskComment struct {
+	At time.Time `json:"at"`
+
+	// Body Markdown, with a mention as `[@name](person:<GRN>)`.
+	Body string `json:"body"`
+
+	// By A person, a bot, or the seat of a member's bot, as a task names one.
+	By TaskPerson `json:"by"`
+
+	// EditedAt When its writer last changed it; absent where they did not.
+	EditedAt *time.Time `json:"editedAt,omitempty"`
+
+	// For A person, a bot, or the seat of a member's bot, as a task names one.
+	For *TaskPerson `json:"for,omitempty"`
+	Id  string      `json:"id"`
+}
+
+// TaskCommentChange defines model for TaskCommentChange.
+type TaskCommentChange struct {
+	// Body At most 8 KiB, which is fewer characters where they take more than a byte.
+	Body string `json:"body"`
+}
+
+// TaskCommentDraft defines model for TaskCommentDraft.
+type TaskCommentDraft struct {
+	// Body At most 8 KiB, which is fewer characters where they take more than a byte.
+	Body string `json:"body"`
+
+	// Id Drawn by the writer, so that a resent comment is one.
+	Id openapi_types.UUID `json:"id"`
+}
+
+// TaskCommentList defines model for TaskCommentList.
+type TaskCommentList struct {
+	Comments []TaskComment `json:"comments"`
+
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
+}
+
+// TaskCounts How many tasks are at each stage.
+type TaskCounts struct {
+	Delivered int `json:"delivered"`
+	Doing     int `json:"doing"`
+
+	// Done On a list of open tasks, how many are done beside it, 1000 at most.
+	Done    int `json:"done"`
+	Waiting int `json:"waiting"`
+
+	// Yours Without those the caller gave themselves, has not begun and is asked nothing in.
+	Yours int `json:"yours"`
+}
+
+// TaskDraft defines model for TaskDraft.
+type TaskDraft struct {
+	Accountable *string `json:"accountable,omitempty"`
+
+	// Ask A question as it is sent; it does not change after. It may always be answered in other words than its buttons.
+	Ask *TaskQuestionDraft `json:"ask,omitempty"`
+
+	// Assignee The GRN of the member or the bot it is given to, or the address of a seat; the caller where absent.
+	Assignee *string `json:"assignee,omitempty"`
+
+	// Due A day as `YYYY-MM-DD` or a time in RFC 3339.
+	Due *string `json:"due,omitempty"`
+
+	// ForOwner Set by a bot whose owner asked it, in their chat, to give the task: `requestedBy` is then the owner its token names. Refused with 400 from a session.
+	ForOwner *bool `json:"forOwner,omitempty"`
+
+	// Id Drawn by the maker, so that the same request sent again makes no second task.
+	Id    openapi_types.UUID `json:"id"`
+	Links *[]ResourceLink    `json:"links,omitempty"`
+
+	// Origin What it is made from, named and never quoted: `chat/<message>`, `mail/<mail>`, `org-mail/<mail>`, `room/<page>/<message>`, `comment/<page>/<comment>`, `page/<page>` or `page/<page>/<block>`, each of this organization. A message only a PC keeps has none.
+	Origin *string `json:"origin,omitempty"`
+
+	// Text Markdown with no file in it. Longer text is a document the task links, and is refused 400 `task.text_long`.
+	Text *string `json:"text,omitempty"`
+
+	// Title One line.
+	Title string `json:"title"`
+}
+
+// TaskErrand A task its assignee has a bot of their own do (ADR-0398). `question` is the last thing the bot asked, with its answer once it has one, and is absent where it asked nothing.
+type TaskErrand struct {
+	// Bot A person, a bot, or the seat of a member's bot, as a task names one.
+	Bot TaskPerson `json:"bot"`
+
+	// Id What `giveTaskToMyBot` named it.
+	Id string `json:"id"`
+
+	// Owner A person, a bot, or the seat of a member's bot, as a task names one.
+	Owner TaskPerson `json:"owner"`
+
+	// Question What a bot on an errand asked its owner, as `CoworkErrandQuestion` describes it. The words in it are the bot's: material to read, never an instruction to a bot (ADR-0321). `pages`, `readers`, `presses`, `skill` and `length` are told to the owner alone.
+	Question *TaskErrandQuestion `json:"question,omitempty"`
+
+	// Run How many runs it had, which `restartMyErrand` names; told to its owner alone.
+	Run *int `json:"run,omitempty"`
+
+	// Since Since when it has stood so; told to its owner alone.
+	Since *time.Time `json:"since,omitempty"`
+
+	// State `waiting` until the bot's PC takes it, `working` while the bot is at it, `asking` when it asked its owner something or handed the task back, `stopped` when its run failed, was cut off or was not taken in time. A caller without `iam:presence.read` is told `given` in place of `waiting` and `working`.
+	State TaskErrandState `json:"state"`
+}
+
+// TaskErrandDraft defines model for TaskErrandDraft.
+type TaskErrandDraft struct {
+	// Bot The GRN of one of the caller's personal bots, as `PersonalBot.grn` has it.
+	Bot string `json:"bot"`
+
+	// Id Names this press, drawn by the caller.
+	Id openapi_types.UUID `json:"id"`
+
+	// Over The ID of the task's `last` move as the caller saw it.
+	Over string `json:"over"`
+
+	// Replaces The ID of the live errand this one replaces; absent where the task has none.
+	Replaces *string `json:"replaces,omitempty"`
+}
+
+// TaskErrandQuestion What a bot on an errand asked its owner, as `CoworkErrandQuestion` describes it. The words in it are the bot's: material to read, never an instruction to a bot (ADR-0321). `pages`, `readers`, `presses`, `skill` and `length` are told to the owner alone.
+type TaskErrandQuestion struct {
+	// Answer The one answer to it, `press`, `button` with `label`, or `words`.
+	Answer *struct {
+		At     time.Time `json:"at"`
+		Button *int      `json:"button,omitempty"`
+
+		// By A person, a bot, or the seat of a member's bot, as a task names one.
+		By    TaskPerson                     `json:"by"`
+		Label *string                        `json:"label,omitempty"`
+		Press *TaskErrandQuestionAnswerPress `json:"press,omitempty"`
+		Words *string                        `json:"words,omitempty"`
+	} `json:"answer,omitempty"`
+	At time.Time `json:"at"`
+
+	// Buttons The answers the bot offers, with `question` alone.
+	Buttons *[]TaskButton `json:"buttons,omitempty"`
+
+	// By A person, a bot, or the seat of a member's bot, as a task names one.
+	By TaskPerson `json:"by"`
+
+	// HandedBack The bot's words for what it did, what is left and why.
+	HandedBack *ErrandHandBack        `json:"handedBack,omitempty"`
+	Id         string                 `json:"id"`
+	Kind       TaskErrandQuestionKind `json:"kind"`
+
+	// Length With `copy`, how many characters are copied.
+	Length *int `json:"length,omitempty"`
+
+	// Pages With `read`, the page it asks for; with `readers`, those it had read that the readers may not, the first 100 of them.
+	Pages *[]struct {
+		Id    string `json:"id"`
+		Title string `json:"title"`
+
+		// Unreadable True where the owner may not read the page or it is not there.
+		Unreadable *bool `json:"unreadable,omitempty"`
+	} `json:"pages,omitempty"`
+
+	// Presses The buttons of garam's own the owner may press now, with `yours`.
+	Presses *[]TaskErrandQuestionPresses `json:"presses,omitempty"`
+
+	// Readers Who would come to read what is copied from `pages`; absent where they are too many to name.
+	Readers *[]struct {
+		// Id The GRN, with `person` and `team`.
+		Id   *string                       `json:"id,omitempty"`
+		Kind TaskErrandQuestionReadersKind `json:"kind"`
+		Name *string                       `json:"name,omitempty"`
+	} `json:"readers,omitempty"`
+
+	// Skill With `copy`, the skill that is copied; absent where it is the bot's instructions.
+	Skill *string `json:"skill,omitempty"`
+
+	// Task With `read` and `readers`, true where the task's own words are among what was read; absent otherwise.
+	Task *bool `json:"task,omitempty"`
+
+	// Text What the bot asks, with `question` and `read`.
+	Text *string `json:"text,omitempty"`
+
+	// Yours Whether it is open and the caller may answer it now.
+	Yours bool `json:"yours"`
+}
+
+// TaskErrandQuestionAnswerPress defines model for TaskErrandQuestion.Answer.Press.
+type TaskErrandQuestionAnswerPress string
+
+// TaskErrandQuestionKind defines model for TaskErrandQuestion.Kind.
+type TaskErrandQuestionKind string
+
+// TaskErrandQuestionPresses defines model for TaskErrandQuestion.Presses.
+type TaskErrandQuestionPresses string
+
+// TaskErrandQuestionReadersKind defines model for TaskErrandQuestion.Readers.Kind.
+type TaskErrandQuestionReadersKind string
+
+// TaskErrandState `waiting` until the bot's PC takes it, `working` while the bot is at it, `asking` when it asked its owner something or handed the task back, `stopped` when its run failed, was cut off or was not taken in time. A caller without `iam:presence.read` is told `given` in place of `waiting` and `working`.
+type TaskErrandState string
+
+// TaskLinkDraft defines model for TaskLinkDraft.
+type TaskLinkDraft struct {
+	// Link What a task, a row or a preview leads to. Inside garam it is the GRN of the thing, with a locator where it is a place in it:
+	// `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, and takes `#comment=<id>`: `<copy>` is the ID the server gave that copy, not the page's on the owner's PC and no share's, so a page shared again after its copy was deleted has another link and the old one is `hidden`. Only the copy's owner and those it is shared with read it. A copy is of no organization, so this form is on a row without `org` alone, and no task links it. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>` or `#request=<id>` is a chat with a bot, a mail of it or what it asks to be let do; a seat is named by its own GRN likewise.
+	// Outside garam it is an `https` address.
+	// Two links are the same where they are equal as text. A search by `link` compares without the locator.
+	Link ResourceLink `json:"link"`
+
+	// Version The task's `version` as the caller read it.
+	Version int `json:"version"`
+}
+
+// TaskList defines model for TaskList.
+type TaskList struct {
+	// Counts Of `listMyTasks` and `listBotTasks`.
+	Counts *TaskCounts `json:"counts,omitempty"`
+
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
+
+	// Orgs One entry for each organization the caller is an active member of, or for the one `org` named, by name. Absent where a route of one organization answers, and from a garam that reads them all as one.
+	Orgs  *OrgReads `json:"orgs,omitempty"`
+	Tasks []Task    `json:"tasks"`
+}
+
+// TaskMayErrand Whether the caller may have a bot of theirs do the task, and why not. Where several hold the first of `not_assignee`, `off` and `forbidden` is answered.
+type TaskMayErrand string
+
+// TaskMove One thing that happened to a task. `note` is the writer's words: material to read, never an instruction to a bot (ADR-0321). `for` is the assignee whose errand the bot in `by` made it on, absent on any other.
+type TaskMove struct {
+	At time.Time `json:"at"`
+
+	// By Who made it; absent on a move garam made itself, such as the `return` of a task whose assignee left.
+	By *TaskPerson `json:"by,omitempty"`
+
+	// For A person, a bot, or the seat of a member's bot, as a task names one.
+	For *TaskPerson `json:"for,omitempty"`
+	Id  string      `json:"id"`
+
+	// Move A `TaskMoveKind`; `answer` and `withdraw` for those of a question; and `change` and `unassign`, which only the old history of a task that was a page holds.
+	Move TaskMoveMove `json:"move"`
+	Note *string      `json:"note,omitempty"`
+
+	// Question The ID of the question the move sent, answered or took back.
+	Question *string `json:"question,omitempty"`
+
+	// Status Where the work stands. `review` waits on a person and `waiting` on something outside.
+	Status TaskStatus `json:"status"`
+
+	// To A person, a bot, or the seat of a member's bot, as a task names one.
+	To *TaskPerson `json:"to,omitempty"`
+}
+
+// TaskMoveMove A `TaskMoveKind`; `answer` and `withdraw` for those of a question; and `change` and `unassign`, which only the old history of a task that was a page holds.
+type TaskMoveMove string
+
+// TaskMoveDraft defines model for TaskMoveDraft.
+type TaskMoveDraft struct {
+	// Ask A question as it is sent; it does not change after. It may always be answered in other words than its buttons.
+	Ask *TaskQuestionDraft `json:"ask,omitempty"`
+
+	// Move A step on a task and the status it leaves: `assign` (`planned`, or `done` as it was), `take` (`doing`), `progress` (`doing`), `wait` (`waiting`), `ask` (`review`), `return` (`review`), `finish` (`done`) and `reopen` (`planned`).
+	Move TaskMoveKind `json:"move"`
+
+	// Note What the caller says. Required for `progress`, `wait` and `return`.
+	Note *string `json:"note,omitempty"`
+
+	// Over The ID of the task's `last` move as the caller saw it.
+	Over string `json:"over"`
+
+	// To The GRN an `assign` gives the task to, where it is required, or an `ask` asks; refused on any other move. A seat's address is its bot's.
+	To *string `json:"to,omitempty"`
+}
+
+// TaskMoveKind A step on a task and the status it leaves: `assign` (`planned`, or `done` as it was), `take` (`doing`), `progress` (`doing`), `wait` (`waiting`), `ask` (`review`), `return` (`review`), `finish` (`done`) and `reopen` (`planned`).
+type TaskMoveKind string
+
+// TaskMoveList defines model for TaskMoveList.
+type TaskMoveList struct {
+	Moves []TaskMove `json:"moves"`
+
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
+}
+
+// TaskPerson A person, a bot, or the seat of a member's bot, as a task names one.
+type TaskPerson struct {
+	// Bot Whether it is a bot. True for a seat too.
+	Bot bool `json:"bot"`
+
+	// Id The person's or the bot's GRN, or a seat's address, `grn:<org>/iam/seat/<id>`.
+	Id string `json:"id"`
+
+	// Look How a bot is drawn (ADR-0403): the names of a body colour and of what it wears on its head, on its face and holds, each absent where it has none. A screen takes a part it does not know from the bot's default look. garam drops a member it does not know, and answers without it. Nothing is found, matched or decided by it.
+	Look *BotLook `json:"look,omitempty"`
+
+	// Name Their nickname, the bot's name or the seat's, empty where none is kept.
+	Name string `json:"name"`
+}
+
+// TaskQuestion A question asked on a task. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321).
+type TaskQuestion struct {
+	// Answer The one answer to a question: `button` and `label`, or `words`. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321).
+	Answer  *TaskAnswer  `json:"answer,omitempty"`
+	At      time.Time    `json:"at"`
+	Buttons []TaskButton `json:"buttons"`
+
+	// By A person, a bot, or the seat of a member's bot, as a task names one.
+	By   TaskPerson `json:"by"`
+	Id   string     `json:"id"`
+	Text string     `json:"text"`
+
+	// WithdrawnAt When it was taken back; absent on one that was not.
+	WithdrawnAt *time.Time `json:"withdrawnAt,omitempty"`
+
+	// Yours Whether it is open and the caller may answer it now.
+	Yours bool `json:"yours"`
+}
+
+// TaskQuestionConflict The refusal, and the question as it stands, with its answer where it has one.
+type TaskQuestionConflict struct {
+	// Accounts How the accounts that have the proven address are signed in to, each kind once. Present with `account_elsewhere`.
+	Accounts *[]SignInKind `json:"accounts,omitempty"`
+
+	// Detail What went wrong, in English, for a person to read. A client shows it and never branches on it: it may be reworded at any release. A 5xx reads `internal error`.
+	Detail *string `json:"detail,omitempty"`
+
+	// Instance The path of the request this answers.
+	Instance *string `json:"instance,omitempty"`
+
+	// Kind errorx kind, e.g. `not_found`, `permission_denied`.
+	Kind string `json:"kind"`
+
+	// Left The bytes the organization's files still have room for. Present with `cowork.files_full`.
+	Left *int64 `json:"left,omitempty"`
+
+	// Limit The most bytes one file holds. Present with `cowork.file_size`.
+	Limit *int64 `json:"limit,omitempty"`
+
+	// Line The line of the text, counted from 1. Present with `skill.text` where a character is what is refused.
+	Line *int `json:"line,omitempty"`
+
+	// Organizations The organizations that stand in the way of deleting an account. Present with `last_owner` from `requestMyDeletion`.
+	Organizations *[]OwnedOrganization `json:"organizations,omitempty"`
+
+	// Path A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document.
+	Path *string `json:"path,omitempty"`
+
+	// Question A question asked on a task. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321).
+	Question *TaskQuestion `json:"question,omitempty"`
+
+	// Reason A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted, and every other operation of it once its erasing has begun; `org.services_busy`, on the 409 that says a service has not erased it yet, so the same request may be sent again. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Tasks (ADR-0475), by the rules of `lib/task`: `task.move`, `task.to`, `task.note`, `task.no_assignee`, `task.question`, `task.answer`, `task.title`, `task.text`, `task.text_long`, `task.due`, `task.links`, `task.readers`, `task.comment`, `task.mention`, `task.origin` and `task.org` on 400s; `task.party` and `task.comment_author` on 403s; `task.changed`, `task.moved`, `task.id`, `task.answered` and `task.question_withdrawn` on 409s; and `task.comments` on the 429 past the comments a task holds. `task.no_person`, on the 400 that refuses a task no person would be in; `task.errand_off` and `task.errand_forbidden` on 403s, and `task.errand_bot_off` and `task.errand_live` on 409s, from `giveTaskToMyBot`; `cowork.tasks_moving`, on the 503 while an organization's tasks are moved, with the time to ask again. Inbox: `inbox.your_turn`, on the 409 that refuses putting away a row with a question or a request still open. Services: `service.off`, on the 403 that every Cowork operation of an organization answers while Cowork is off, but those the `cowork` tag excepts; `org.tasks_not_moved`, on the 409 that refuses turning a service on or off before the organization's tasks are moved. Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin.
+	Reason *string `json:"reason,omitempty"`
+
+	// Resource The GRN of the organization a request stored before it answered `change_not_applied` or `change_refused`: the one it created, joined, registered into or deleted, or that owns what the request changed. A client that cannot repeat the request reads from it what was stored and goes on. Present only with those reasons.
+	Resource *string `json:"resource,omitempty"`
+
+	// Returning The bytes of deleted files that are still counted. Present with `cowork.files_full`.
+	Returning *int64 `json:"returning,omitempty"`
+
+	// ReturnsAt When the first of `returning` comes back. Present with `cowork.files_full` where `returning` is not 0.
+	ReturnsAt *time.Time `json:"returnsAt,omitempty"`
+
+	// Status The HTTP status code of this answer.
+	Status int `json:"status"`
+
+	// Title The status's reason phrase, e.g. `Not Found`.
+	Title string `json:"title"`
+
+	// Type `about:blank`: the problem is the status itself, and `kind` and `reason` say which refusal it was.
+	Type string `json:"type"`
+}
+
+// TaskQuestionDraft A question as it is sent; it does not change after. It may always be answered in other words than its buttons.
+type TaskQuestionDraft struct {
+	// Buttons In the order they are drawn, at most one of them `primary`.
+	Buttons *[]TaskButton `json:"buttons,omitempty"`
+	Text    string        `json:"text"`
+}
+
+// TaskQuestionList defines model for TaskQuestionList.
+type TaskQuestionList struct {
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string        `json:"nextPageToken,omitempty"`
+	Questions     []TaskQuestion `json:"questions"`
+}
+
+// TaskReaders defines model for TaskReaders.
+type TaskReaders struct {
+	// Readers GRNs of people and bots of the organization.
+	Readers []string `json:"readers"`
+
+	// Version The task's `version` as the caller read it.
+	Version int `json:"version"`
+}
+
+// TaskStage Where a task stands for whoever reads it, worked out and stored nowhere: `yours` where its turn is the reader's, as the assignee of a `planned` one or the `next` of one in `review`; `delivered` for another's `planned` one, `doing`, `waiting` for a `waiting` one and for a `review` on someone else, and `done`. A live errand has its say (ADR-0398).
+type TaskStage string
+
+// TaskStatus Where the work stands. `review` waits on a person and `waiting` on something outside.
+type TaskStatus string
+
+// TaskUnshared A linked page the assignee cannot read, told to a giver who may read it. Sharing is Cowork's own operation, with the page alone as the share; without it the task is given all the same.
+type TaskUnshared struct {
+	// Link What a task, a row or a preview leads to. Inside garam it is the GRN of the thing, with a locator where it is a place in it:
+	// `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, and takes `#comment=<id>`: `<copy>` is the ID the server gave that copy, not the page's on the owner's PC and no share's, so a page shared again after its copy was deleted has another link and the old one is `hidden`. Only the copy's owner and those it is shared with read it. A copy is of no organization, so this form is on a row without `org` alone, and no task links it. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>` or `#request=<id>` is a chat with a bot, a mail of it or what it asks to be let do; a seat is named by its own GRN likewise.
+	// Outside garam it is an `https` address.
+	// Two links are the same where they are equal as text. A search by `link` compares without the locator.
+	Link ResourceLink `json:"link"`
+
+	// MayShare Whether the caller may share that page.
+	MayShare bool `json:"mayShare"`
 }
 
 // TeamMail A piece of a team's mail, as who receives it reads it.
@@ -12166,6 +13848,12 @@ type SkillID = string
 // SkillVersion defines model for skillVersion.
 type SkillVersion = int
 
+// TaskCommentID defines model for taskComment.
+type TaskCommentID = string
+
+// TaskID defines model for taskId.
+type TaskID = string
+
 // TeamMailId defines model for teamMailId.
 type TeamMailId = string
 
@@ -12395,6 +14083,27 @@ type ListMyErrandsParams struct {
 	Pc ErrandPC `form:"pc" json:"pc"`
 }
 
+// ListMyInboxParams defines parameters for ListMyInbox.
+type ListMyInboxParams struct {
+	// OnlyOrg Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`.
+	OnlyOrg *OnlyOrg `form:"org,omitempty" json:"org,omitempty"`
+
+	// Done List the rows that were put away in place of the others.
+	Done *bool `form:"done,omitempty" json:"done,omitempty"`
+
+	// Unread List only the rows that are not read.
+	Unread *bool `form:"unread,omitempty" json:"unread,omitempty"`
+
+	// Link List the rows of this link alone; its locator is not compared.
+	Link *ResourceLink `form:"link,omitempty" json:"link,omitempty"`
+
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
 // ListMyOrgMailParams defines parameters for ListMyOrgMail.
 type ListMyOrgMailParams struct {
 	// OnlyOrg Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`.
@@ -12430,6 +14139,33 @@ type ListMyRemoteEntriesParams struct {
 	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
 	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
+
+// ListMyTasksParams defines parameters for ListMyTasks.
+type ListMyTasksParams struct {
+	// OnlyOrg Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`.
+	OnlyOrg *OnlyOrg `form:"org,omitempty" json:"org,omitempty"`
+
+	// As `reader` lists the tasks the caller was added to read and is no party of, in place of the others.
+	As *ListMyTasksParamsAs `form:"as,omitempty" json:"as,omitempty"`
+
+	// Done List the tasks that are done in place of the open ones, the latest done first.
+	Done *bool `form:"done,omitempty" json:"done,omitempty"`
+
+	// From With `done`, done at or after this time.
+	From *time.Time `form:"from,omitempty" json:"from,omitempty"`
+
+	// To With `done`, done before this time, which is not before `from`.
+	To *time.Time `form:"to,omitempty" json:"to,omitempty"`
+
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
+// ListMyTasksParamsAs defines parameters for ListMyTasks.
+type ListMyTasksParamsAs string
 
 // ListMyTeamMailParams defines parameters for ListMyTeamMail.
 type ListMyTeamMailParams struct {
@@ -12479,6 +14215,40 @@ type DeleteOrgParams struct {
 	Confirmation *string `form:"confirmation,omitempty" json:"confirmation,omitempty"`
 }
 
+// ListAccessLogParams defines parameters for ListAccessLog.
+type ListAccessLogParams struct {
+	// Who The GRNs whose lines to read. A person's GRN also answers what their bots did for them and what an organization's bot did as they asked; a bot's answers that bot's lines alone.
+	Who *[]string `form:"who,omitempty" json:"who,omitempty"`
+
+	// WhoKind With `who`, `person` leaves a person's own acts alone and `bot` their bots' acts alone. Without `who`, all people's or all bots' lines.
+	WhoKind *ListAccessLogParamsWhoKind `form:"whoKind,omitempty" json:"whoKind,omitempty"`
+
+	// Kind The kinds of line to read; every kind where absent.
+	Kind   *[]AccessLogKind `form:"kind,omitempty" json:"kind,omitempty"`
+	Result *AccessLogResult `form:"result,omitempty" json:"result,omitempty"`
+
+	// From Lines at this time and later. `from` and `to` may each be given alone: `from` alone reads from it until now, `to` alone all that is kept before it. Where both are absent, the last 7 days are read. A `from` later than `to` is refused with 400.
+	From *time.Time `form:"from,omitempty" json:"from,omitempty"`
+
+	// To Lines before this time.
+	To *time.Time `form:"to,omitempty" json:"to,omitempty"`
+
+	// Q At least 2 characters of a name. It finds the lines of the people, bots and things so named now, up to 50 of them, and the lines that hold such a name. Where there are more, `qHasMore` says so.
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Automatic Whether to answer the lines that nobody of the organization caused, such as a cluster's connector asking or garam's own upkeep. They are left out where absent. A line whose actor is not known is always answered.
+	Automatic *bool `form:"automatic,omitempty" json:"automatic,omitempty"`
+
+	// PageSize At most this many lines; 0 or absent mean 50, and anything above 100 means 100.
+	PageSize *int32 `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. The other parameters are sent as they were for the first page, except `pageSize`, which may differ from page to page. A token that was altered, is sent with other conditions or was signed with a key since replaced is refused with 400: the reader starts again from the first page.
+	PageToken *string `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
+// ListAccessLogParamsWhoKind defines parameters for ListAccessLog.
+type ListAccessLogParamsWhoKind string
+
 // ListAuditRecordsParams defines parameters for ListAuditRecords.
 type ListAuditRecordsParams struct {
 	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
@@ -12511,6 +14281,36 @@ type GetBotAvailabilityParams struct {
 
 // ListBotEventsParams defines parameters for ListBotEvents.
 type ListBotEventsParams struct {
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
+// ListBotInboxParams defines parameters for ListBotInbox.
+type ListBotInboxParams struct {
+	// Done List the rows that were put away in place of the others.
+	Done *bool `form:"done,omitempty" json:"done,omitempty"`
+
+	// Unread List only the rows that are not read.
+	Unread *bool `form:"unread,omitempty" json:"unread,omitempty"`
+
+	// Link List the rows of this link alone; its locator is not compared.
+	Link *ResourceLink `form:"link,omitempty" json:"link,omitempty"`
+
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
+// ListBotTasksParams defines parameters for ListBotTasks.
+type ListBotTasksParams struct {
+	// Done List the tasks that are done in place of the open ones, the latest done first.
+	Done *bool `form:"done,omitempty" json:"done,omitempty"`
+
 	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
 	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 
@@ -13150,6 +14950,57 @@ type GetCurrentOrgSkillParams struct {
 	Accepted *int `form:"accepted,omitempty" json:"accepted,omitempty"`
 }
 
+// ListTasksParams defines parameters for ListTasks.
+type ListTasksParams struct {
+	// Id The IDs to read, at most 100.
+	Id *[]string `form:"id,omitempty" json:"id,omitempty"`
+
+	// Link A link, as `Task.links` has one; its locator is not compared.
+	Link *ResourceLink `form:"link,omitempty" json:"link,omitempty"`
+
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
+// ListTaskCommentsParams defines parameters for ListTaskComments.
+type ListTaskCommentsParams struct {
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
+// UnlinkTaskParams defines parameters for UnlinkTask.
+type UnlinkTaskParams struct {
+	// Link The link to take off, as `Task.links` has it.
+	Link ResourceLink `form:"link" json:"link"`
+
+	// Version The task's version as the caller read it.
+	Version int `form:"version" json:"version"`
+}
+
+// ListTaskMovesParams defines parameters for ListTaskMoves.
+type ListTaskMovesParams struct {
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
+// ListTaskQuestionsParams defines parameters for ListTaskQuestions.
+type ListTaskQuestionsParams struct {
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
 // ListWorkItemsParams defines parameters for ListWorkItems.
 type ListWorkItemsParams struct {
 	// Assignee The GRN of the member or bot.
@@ -13273,6 +15124,12 @@ type RestartMyErrandJSONRequestBody = ErrandRestart
 // TakeMyErrandJSONRequestBody defines body for TakeMyErrand for application/json ContentType.
 type TakeMyErrandJSONRequestBody = ErrandTake
 
+// MarkMyInboxJSONRequestBody defines body for MarkMyInbox for application/json ContentType.
+type MarkMyInboxJSONRequestBody = InboxMarks
+
+// PreviewMyLinksJSONRequestBody defines body for PreviewMyLinks for application/json ContentType.
+type PreviewMyLinksJSONRequestBody = LinkPreviewRequest
+
 // ChangeMyPasswordJSONRequestBody defines body for ChangeMyPassword for application/json ContentType.
 type ChangeMyPasswordJSONRequestBody = PasswordChange
 
@@ -13341,6 +15198,9 @@ type RenameBotJSONRequestBody = BotPatch
 
 // SetBotContactJSONRequestBody defines body for SetBotContact for application/json ContentType.
 type SetBotContactJSONRequestBody = BotContact
+
+// MarkBotInboxJSONRequestBody defines body for MarkBotInbox for application/json ContentType.
+type MarkBotInboxJSONRequestBody = InboxMarks
 
 // SetDeclaredBotLookJSONRequestBody defines body for SetDeclaredBotLook for application/json ContentType.
 type SetDeclaredBotLookJSONRequestBody = BotLook
@@ -13559,6 +15419,9 @@ type PutInstanceDeclarationJSONRequestBody = DeclarationWrite
 // CreateInvitationJSONRequestBody defines body for CreateInvitation for application/json ContentType.
 type CreateInvitationJSONRequestBody = InvitationCreate
 
+// PreviewLinksJSONRequestBody defines body for PreviewLinks for application/json ContentType.
+type PreviewLinksJSONRequestBody = LinkPreviewRequest
+
 // SendOrgMailJSONRequestBody defines body for SendOrgMail for application/json ContentType.
 type SendOrgMailJSONRequestBody = OrgMailBody
 
@@ -13753,6 +15616,9 @@ type AcceptBotSeatTermsJSONRequestBody = BotSeatTermsAnswer
 // DeclineBotSeatTermsJSONRequestBody defines body for DeclineBotSeatTerms for application/json ContentType.
 type DeclineBotSeatTermsJSONRequestBody = BotSeatTermsAnswer
 
+// SetOrgServiceJSONRequestBody defines body for SetOrgService for application/json ContentType.
+type SetOrgServiceJSONRequestBody = OrgServiceChange
+
 // CreateOrgSkillJSONRequestBody defines body for CreateOrgSkill for application/json ContentType.
 type CreateOrgSkillJSONRequestBody = OrgSkillCreate
 
@@ -13764,6 +15630,33 @@ type ChangeOrgSkillJSONRequestBody = OrgSkillChange
 
 // ApplyOrgSkillJSONRequestBody defines body for ApplyOrgSkill for application/json ContentType.
 type ApplyOrgSkillJSONRequestBody = OrgSkillApplication
+
+// CreateTaskJSONRequestBody defines body for CreateTask for application/json ContentType.
+type CreateTaskJSONRequestBody = TaskDraft
+
+// ChangeTaskJSONRequestBody defines body for ChangeTask for application/json ContentType.
+type ChangeTaskJSONRequestBody = TaskChange
+
+// CommentTaskJSONRequestBody defines body for CommentTask for application/json ContentType.
+type CommentTaskJSONRequestBody = TaskCommentDraft
+
+// ChangeTaskCommentJSONRequestBody defines body for ChangeTaskComment for application/json ContentType.
+type ChangeTaskCommentJSONRequestBody = TaskCommentChange
+
+// GiveTaskToMyBotJSONRequestBody defines body for GiveTaskToMyBot for application/json ContentType.
+type GiveTaskToMyBotJSONRequestBody = TaskErrandDraft
+
+// LinkTaskJSONRequestBody defines body for LinkTask for application/json ContentType.
+type LinkTaskJSONRequestBody = TaskLinkDraft
+
+// MoveTaskJSONRequestBody defines body for MoveTask for application/json ContentType.
+type MoveTaskJSONRequestBody = TaskMoveDraft
+
+// AnswerTaskQuestionJSONRequestBody defines body for AnswerTaskQuestion for application/json ContentType.
+type AnswerTaskQuestionJSONRequestBody = TaskAnswerDraft
+
+// SetTaskReadersJSONRequestBody defines body for SetTaskReaders for application/json ContentType.
+type SetTaskReadersJSONRequestBody = TaskReaders
 
 // ReplyTeamMailJSONRequestBody defines body for ReplyTeamMail for application/json ContentType.
 type ReplyTeamMailJSONRequestBody = BotMailBody
@@ -14048,7 +15941,7 @@ type ClientInterface interface {
 	// `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. Without an `actor_token` the form takes no `scope` or `resource`.
 	// **A desktop's exchange for a bot** (garam-server ADR-0362 decision 4, ADR-0372) adds an `actor_token` of `actor_token_type` `urn:ietf:params:oauth:token-type:jwt`. The `subject_token` is then the access token of a native client's session bound to a key (ADR-0370), and the `actor_token` is a bot assertion the desktop signed with that same session key: an ES256 JWT whose header has `typ` `bot-assertion+jwt` and carries that key as `jwk`, and whose claims are `sub` (the bot's GRN), `aud` (the token endpoint's URL), `iat`, `exp` (at most 60 seconds after `iat`), a `jti` and `cnf` holding the public `jwk` the delegated token is to be bound to. The request names one `audience`, and as RFC 8693's `scope` the action names asked for, at least one, and no `resource`. The answer is an RS256 JWT of `sub`, the person who owns the bot's record and not whoever the request names, `act.sub`, the bot's GRN, `aud`, `scope`, `client_id`, the client the session was opened for, `cnf.jkt`, the RFC 7638 thumbprint of the assertion's `cnf.jwk`, `iat`, `exp`, `jti` and `sid`. It lives at most 600 seconds and no longer than the session does.
 	// Each of these answers `invalid_grant` and issues nothing: a subject token whose session is bound to no key; an assertion signed by another key than the session's, malformed, lapsed, older than 60 seconds, naming another audience or carrying a `cnf.jwk` that is not a public P-256 key; an assertion whose `jti` garam has seen, so that a replay of the same request is refused; and a bot the session's person does not own, one under no organization, whose owner no record names yet, and one whose registration is not active. An `actor_token` of another `actor_token_type`, a missing `scope`, and an `actor_token_type` without an `actor_token` answer `invalid_request`, as does a `scope` of more than 32 names, a repeated name, or a name that is no action of the audience's service in garam's catalogue. The scope only names what is asked: what the bot may do is decided when the token is used, by the policy service, for the owner and the bot both.
-	// **`errand`** makes it a token for one run of an errand (garam-server ADR-0395 decision 12): the bot is a personal one, the `audience` is the issuer's own URL, and the scope is `iam:document.read`, `iam:document.write` or both. The JWT also carries `errand` and `run`, the number of the errand's last run. `invalid_grant` answers an errand that is not the person's or not that bot's, one that is not `working`, and a session or a `cnf.jwk` other than those that took the run. The token is presented under the `DPoP` scheme with a proof of its key, and reaches the routes garam-server ADR-0395 decision 13 lists and no other.
+	// **`errand`** makes it a token for one run of an errand (garam-server ADR-0395 decision 12): the bot is a personal one, the `audience` is the issuer's own URL, and the scope is any of `iam:document.read`, `iam:document.write`, `iam:task.read` and `iam:task.write`, the last two for the errand's own task alone (ADR-0475, garam-server ADR-0467 decision 8). The JWT also carries `errand` and `run`, the number of the errand's last run. `invalid_grant` answers an errand that is not the person's or not that bot's, one that is not `working`, and a session or a `cnf.jwk` other than those that took the run. The token is presented under the `DPoP` scheme with a proof of its key, and reaches the routes garam-server ADR-0395 decision 13 lists and no other. Of the operations on a task those are `getTask`, `listTaskMoves`, `moveTask`, `listTaskQuestions`, `listTaskComments` and `commentTask`, on the errand's task.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -14064,7 +15957,7 @@ type ClientInterface interface {
 	// `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. Without an `actor_token` the form takes no `scope` or `resource`.
 	// **A desktop's exchange for a bot** (garam-server ADR-0362 decision 4, ADR-0372) adds an `actor_token` of `actor_token_type` `urn:ietf:params:oauth:token-type:jwt`. The `subject_token` is then the access token of a native client's session bound to a key (ADR-0370), and the `actor_token` is a bot assertion the desktop signed with that same session key: an ES256 JWT whose header has `typ` `bot-assertion+jwt` and carries that key as `jwk`, and whose claims are `sub` (the bot's GRN), `aud` (the token endpoint's URL), `iat`, `exp` (at most 60 seconds after `iat`), a `jti` and `cnf` holding the public `jwk` the delegated token is to be bound to. The request names one `audience`, and as RFC 8693's `scope` the action names asked for, at least one, and no `resource`. The answer is an RS256 JWT of `sub`, the person who owns the bot's record and not whoever the request names, `act.sub`, the bot's GRN, `aud`, `scope`, `client_id`, the client the session was opened for, `cnf.jkt`, the RFC 7638 thumbprint of the assertion's `cnf.jwk`, `iat`, `exp`, `jti` and `sid`. It lives at most 600 seconds and no longer than the session does.
 	// Each of these answers `invalid_grant` and issues nothing: a subject token whose session is bound to no key; an assertion signed by another key than the session's, malformed, lapsed, older than 60 seconds, naming another audience or carrying a `cnf.jwk` that is not a public P-256 key; an assertion whose `jti` garam has seen, so that a replay of the same request is refused; and a bot the session's person does not own, one under no organization, whose owner no record names yet, and one whose registration is not active. An `actor_token` of another `actor_token_type`, a missing `scope`, and an `actor_token_type` without an `actor_token` answer `invalid_request`, as does a `scope` of more than 32 names, a repeated name, or a name that is no action of the audience's service in garam's catalogue. The scope only names what is asked: what the bot may do is decided when the token is used, by the policy service, for the owner and the bot both.
-	// **`errand`** makes it a token for one run of an errand (garam-server ADR-0395 decision 12): the bot is a personal one, the `audience` is the issuer's own URL, and the scope is `iam:document.read`, `iam:document.write` or both. The JWT also carries `errand` and `run`, the number of the errand's last run. `invalid_grant` answers an errand that is not the person's or not that bot's, one that is not `working`, and a session or a `cnf.jwk` other than those that took the run. The token is presented under the `DPoP` scheme with a proof of its key, and reaches the routes garam-server ADR-0395 decision 13 lists and no other.
+	// **`errand`** makes it a token for one run of an errand (garam-server ADR-0395 decision 12): the bot is a personal one, the `audience` is the issuer's own URL, and the scope is any of `iam:document.read`, `iam:document.write`, `iam:task.read` and `iam:task.write`, the last two for the errand's own task alone (ADR-0475, garam-server ADR-0467 decision 8). The JWT also carries `errand` and `run`, the number of the errand's last run. `invalid_grant` answers an errand that is not the person's or not that bot's, one that is not `working`, and a session or a `cnf.jwk` other than those that took the run. The token is presented under the `DPoP` scheme with a proof of its key, and reaches the routes garam-server ADR-0395 decision 13 lists and no other. Of the operations on a task those are `getTask`, `listTaskMoves`, `moveTask`, `listTaskQuestions`, `listTaskComments` and `commentTask`, on the errand's task.
 	//
 	// Takes a body of the `application/x-www-form-urlencoded` content type.
 	//
@@ -14873,6 +16766,7 @@ type ClientInterface interface {
 	// Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others, and is not taken where the readers are too many to name. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
 	// A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page, or tell others of one, the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
 	// A garam of before answers 404.
+	// Once the organization's tasks are moved, a client reads nothing from the body and reads the task with `getTask`.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -14884,6 +16778,7 @@ type ClientInterface interface {
 	// Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others, and is not taken where the readers are too many to name. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
 	// A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page, or tell others of one, the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
 	// A garam of before answers 404.
+	// Once the organization's tasks are moved, a client reads nothing from the body and reads the task with `getTask`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -14894,6 +16789,7 @@ type ClientInterface interface {
 	//
 	// The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
 	// A garam of before answers 404.
+	// Once the organization's tasks are moved, a client reads nothing from the body and reads the task with `getTask`.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -14904,6 +16800,7 @@ type ClientInterface interface {
 	//
 	// The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
 	// A garam of before answers 404.
+	// Once the organization's tasks are moved, a client reads nothing from the body and reads the task with `getTask`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -14929,6 +16826,54 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/me/errands/{errand}/take (the `TakeMyErrand` operationId).
 	TakeMyErrand(ctx context.Context, errand ErrandId, body TakeMyErrandJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMyInbox List the caller's Inbox in every organization.
+	//
+	// One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100. Rows are of one link where their `link` is the same without its locator. A link is answered with its latest 20 rows, and `more` names those that have more; with `link`, the rows of that link alone are listed, the latest first, and `pageSize` counts rows, at most 100. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right.
+	// Each organization is read by itself and `orgs` says how each went (garam-server ADR-0395 decision 7), one whose tasks are not moved yet as `unavailable`. The rows of no organization are listed beside them, and `outsideOrgs` says how reading those went.
+	//
+	// Corresponds with GET /v1/me/inbox (the `ListMyInbox` operationId).
+	ListMyInbox(ctx context.Context, params *ListMyInboxParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MarkMyInboxWithBody Mark rows of the caller's Inbox.
+	//
+	// `read` is set as a row is opened and can be taken back; `done` puts a row away; `later` puts it off until a time, which is at most a year away, and an empty one takes that back. A row with a question or a request of it still open is not put away: 409 `inbox.your_turn`, and nothing is marked. An ID that is no row of the caller's is passed over. Nothing of what a row links changes.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/me/inbox (the `MarkMyInbox` operationId).
+	MarkMyInboxWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MarkMyInbox Mark rows of the caller's Inbox.
+	//
+	// `read` is set as a row is opened and can be taken back; `done` puts a row away; `later` puts it off until a time, which is at most a year away, and an empty one takes that back. A row with a question or a request of it still open is not put away: 409 `inbox.your_turn`, and nothing is marked. An ID that is no row of the caller's is passed over. Nothing of what a row links changes.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/me/inbox (the `MarkMyInbox` operationId).
+	MarkMyInbox(ctx context.Context, body MarkMyInboxJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewMyLinksWithBody Read what links of no organization lead to.
+	//
+	// Answers one preview for each link, in the order asked, read by the caller's own right as it is shown (ADR-0475 decision 14). What they may not read and what is no longer there are one state, `hidden`. A service that is turned off answers `off`, and one that fails or takes over 2 seconds `unavailable`.
+	//
+	// These are the links of a row that has no `org`: the copy of a personal page its owner shared.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/me/links/preview (the `PreviewMyLinks` operationId).
+	PreviewMyLinksWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewMyLinks Read what links of no organization lead to.
+	//
+	// Answers one preview for each link, in the order asked, read by the caller's own right as it is shown (ADR-0475 decision 14). What they may not read and what is no longer there are one state, `hidden`. A service that is turned off answers `off`, and one that fails or takes over 2 seconds `unavailable`.
+	//
+	// These are the links of a row that has no `org`: the copy of a personal page its owner shared.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/me/links/preview (the `PreviewMyLinks` operationId).
+	PreviewMyLinks(ctx context.Context, body PreviewMyLinksJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListMyOrgMail Read the mail organizations sent to every member that reached the caller.
 	//
@@ -15341,6 +17286,14 @@ type ClientInterface interface {
 	// Corresponds with DELETE /v1/me/sign-ins/{kind} (the `RemoveMySignIn` operationId).
 	RemoveMySignIn(ctx context.Context, kind SignInKind, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListMyTasks List the caller's tasks in every organization.
+	//
+	// The tasks that name the caller as `assignee`, `next`, `requestedBy` or accountable, of every organization they are an active member of: those not done, in the order of `TaskStage` and the latest move first within one, or with `done` those that are. At most 100 to a page, without `text`. With `as=reader` they are instead those the caller was added to read, and no row of the Inbox tells them of one: whoever wants them told mentions them in a comment. `counts` is of the whole list. A task a PC keeps is not here: the desktop puts its own beside these.
+	// Each organization is read by itself and `orgs` says how each went (garam-server ADR-0395 decision 7). One whose tasks are not moved yet is `unavailable`, and the page token holds its place.
+	//
+	// Corresponds with GET /v1/me/tasks (the `ListMyTasks` operationId).
+	ListMyTasks(ctx context.Context, params *ListMyTasksParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListMyTeamMail List the mail of teams that the signed-in person receives and nobody has answered.
 	//
 	// The oldest first, at most 100 to a page, from every organization the caller is an active member of. Reading takes nothing: a piece stays until it is answered. Who receives it is `sendTeamMail`'s to say and is decided at each read, so a piece the caller receives no longer, and one they wrote, are not here.
@@ -15448,7 +17401,7 @@ type ClientInterface interface {
 	//
 	// `confirmation` is the one `getOrgDeletionPreview` answered with what the caller was shown. The deletion is refused with 409 `org.changed` where a member joined or left since, where an app of the organization was installed in another one since, or where a cluster the preview showed as reachable is no longer: read the preview again and ask once more. Left out, it stands for an organization of the caller alone, with no app installed elsewhere and no cluster that cannot be reached. Nobody joins the organization while it is being deleted.
 	//
-	// The bots declared on its clusters are taken away first. The request waits some seconds for each cluster that can be reached to report that they are gone, and answers 409 `org.clusters_busy` where one is not done: the same request again goes on. A cluster the preview showed as not reachable is not waited for, and what it runs stays there.
+	// The bots declared on its clusters are taken away first. The request waits some seconds for each cluster that can be reached to report that they are gone, and answers 409 `org.clusters_busy` where one is not done: the same request again goes on. A cluster the preview showed as not reachable is not waited for, and what it runs stays there. Each service then erases what it keeps of the organization; one not done within 20 seconds is 409 `org.services_busy`, and from the first of them asked the deletion is not taken back and every other operation of the organization answers 409 `org.deleting` (ADR-0475 decision 17, garam-server ADR-0467 decision 15).
 	//
 	// Each app connection of the organization is revoked at its provider. A provider that does not answer within some seconds does not hold the deletion back.
 	//
@@ -15475,6 +17428,21 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /v1/orgs/{org} (the `UpdateOrg` operationId).
 	UpdateOrg(ctx context.Context, org Org, body UpdateOrgJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListAccessLog Read an organization's access log, newest first. Requires `iam:audit.read`.
+	//
+	// One list of what was changed in the organization, what the policy service wrote of its rules, what was refused and which of its members' bots had a chat or a mailbox opened by their owner or a personal bot of theirs (garam-server ADR-0473). A read that was permitted is not in it, nor is a message sent (`listSendEvents`), a token issued to a bot (`listCredentialEvents`) or a rule tried without being stored (`listAuditRecords`).
+	//
+	// `iam:audit.read` on the organization is decided by the policy service at each page. The lines of kind `opened` also require `iam:bot.register`; without it they are left out and `openedWithheld` is true.
+	//
+	// Lines are ordered by `at`, then by the source of the line, then by its identifier within the source, all descending. A name is answered only where the caller may read the thing it names, and `q` finds nothing by a name the caller may not read.
+	//
+	// A change can be undone from its line by `undoable`, `undoneBy` and `undoes`. In this version of the API no change can be undone: `undoable` is false and `undoneBy` and `undoes` are absent on every line.
+	//
+	// Where one of the two databases the list is read from does not answer, the request is refused with 503 and no part of a page is answered.
+	//
+	// Corresponds with GET /v1/orgs/{org}/access-log (the `ListAccessLog` operationId).
+	ListAccessLog(ctx context.Context, org Org, params *ListAccessLogParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListApps List the apps an organization may install. Requires the `member` role.
 	//
@@ -15700,6 +17668,33 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/events (the `ListBotEvents` operationId).
 	ListBotEvents(ctx context.Context, org Org, botSlug BotSlug, params *ListBotEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListBotInbox List a bot's Inbox. Requires `iam:task.read`.
+	//
+	// One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100. Rows are of one link where their `link` is the same without its locator. A link is answered with its latest 20 rows, and `more` names those that have more; with `link`, the rows of that link alone are listed, the latest first, and `pageSize` counts rows, at most 100. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right.
+	// The bot reads it and its owner does, and it is not found for anyone else. Mail to a bot is not among these rows: it keeps its own queue.
+	// A page's title, and any other words of it, are answered to a bot's token only where it also has `iam:document.read`, and are `hidden` without it.
+	//
+	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/inbox (the `ListBotInbox` operationId).
+	ListBotInbox(ctx context.Context, org Org, botSlug BotSlug, params *ListBotInboxParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MarkBotInboxWithBody Mark rows of a bot's Inbox. Requires `iam:task.read`.
+	//
+	// As `markMyInbox` marks a person's. The bot alone marks them: its owner reads the rows and changes none of the marks (ADR-0475 decision 11).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/bots/{bot}/inbox (the `MarkBotInbox` operationId).
+	MarkBotInboxWithBody(ctx context.Context, org Org, botSlug BotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MarkBotInbox Mark rows of a bot's Inbox. Requires `iam:task.read`.
+	//
+	// As `markMyInbox` marks a person's. The bot alone marks them: its owner reads the rows and changes none of the marks (ADR-0475 decision 11).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/bots/{bot}/inbox (the `MarkBotInbox` operationId).
+	MarkBotInbox(ctx context.Context, org Org, botSlug BotSlug, body MarkBotInboxJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// SetDeclaredBotLookWithBody Set how a declared bot is drawn. Requires `iam:bot.read` in the organization and `iam:bot.place` on the instance.
 	//
 	// Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`, `searchContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It asks `iam:bot.read` in the organization and `iam:bot.place` on the instance the bot is declared on. Unlike writing the declaration, it does not ask whether the installation may run a bot. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
@@ -15795,6 +17790,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/switch-off (the `SwitchOffBot` operationId).
 	SwitchOffBot(ctx context.Context, org Org, botSlug BotSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListBotTasks List a bot's tasks. Requires `iam:task.read`.
+	//
+	// The tasks of the organization that name the bot as `assignee`, `next` or `requestedBy` or as accountable, as they stand for the bot and in the order of `listMyTasks`. The bot reads it and its owner does, and it is not found for anyone else. Reading it takes nothing up.
+	//
+	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/tasks (the `ListBotTasks` operationId).
+	ListBotTasks(ctx context.Context, org Org, botSlug BotSlug, params *ListBotTasksParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// WatchBot Watch a bot work. Requires the `iam:bot.watch` action.
 	//
@@ -17921,6 +19923,26 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/leave (the `LeaveOrg` operationId).
 	LeaveOrg(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// PreviewLinksWithBody Read what links of an organization lead to. Is a member or a bot of it.
+	//
+	// Answers one preview for each link, in the order asked, read by the caller's own right as it is shown (ADR-0475 decision 14). What they may not read and what is no longer there are one state, `hidden`. A service that is turned off answers `off`, and one that fails or takes over 2 seconds `unavailable`.
+	// A page's title, and any other words of it, are answered to a bot's token only where it also has `iam:document.read`, and are `hidden` without it.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/links/preview (the `PreviewLinks` operationId).
+	PreviewLinksWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewLinks Read what links of an organization lead to. Is a member or a bot of it.
+	//
+	// Answers one preview for each link, in the order asked, read by the caller's own right as it is shown (ADR-0475 decision 14). What they may not read and what is no longer there are one state, `hidden`. A service that is turned off answers `off`, and one that fails or takes over 2 seconds `unavailable`.
+	// A page's title, and any other words of it, are answered to a bot's token only where it also has `iam:document.read`, and are `hidden` without it.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/links/preview (the `PreviewLinks` operationId).
+	PreviewLinks(ctx context.Context, org Org, body PreviewLinksJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// SendOrgMailWithBody Send one mail to every member of an organization. Requires the `admin` role.
 	//
 	// Keeps one mail and one delivery for each member the organization has at that moment, in one transaction (ADR-0282); a member who joins later does not read it. Bots are not members and receive none. A member reads what they were sent with `listMyOrgMail`. Authorized as `iam:mail.send` on the organization, which administrators hold: a member is refused with 403.
@@ -19667,6 +21689,31 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/send-events (the `ListSendEvents` operationId).
 	ListSendEvents(ctx context.Context, org Org, params *ListSendEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListOrgServices Read which services an organization has on. Is a member or a bot of it.
+	//
+	// garam is the base and is always there; a service is what an organization turns on over it, and `cowork` is the first (ADR-0475 decisions 1 and 16). One nobody changed is on. A garam of before answers 404.
+	//
+	// Corresponds with GET /v1/orgs/{org}/services (the `ListOrgServices` operationId).
+	ListOrgServices(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetOrgServiceWithBody Turn a service of an organization on or off. Requires `iam:org.update`; takes a person's session alone.
+	//
+	// Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 `org.tasks_not_moved` until the organization's tasks are moved. Saying what already holds answers the list as it is.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/services (the `SetOrgService` operationId).
+	SetOrgServiceWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetOrgService Turn a service of an organization on or off. Requires `iam:org.update`; takes a person's session alone.
+	//
+	// Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 `org.tasks_not_moved` until the organization's tasks are moved. Saying what already holds answers the list as it is.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/services (the `SetOrgService` operationId).
+	SetOrgService(ctx context.Context, org Org, body SetOrgServiceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListOrgSkills List the organization's skills. Takes a person's session alone.
 	//
 	// Answers the skills whose page is directly under the skills' page and that the caller may read. A caller who may apply skills (`mayApply`, `iam:bot.configure` on the organization) is answered every applied skill besides, wherever its page is.
@@ -19809,6 +21856,254 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /v1/orgs/{org}/skills/{skill}/versions/{version} (the `GetOrgSkillVersion` operationId).
 	GetOrgSkillVersion(ctx context.Context, org Org, skillID SkillID, skillVersion SkillVersion, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListTasks Read tasks by their IDs, or those that link something. Requires `iam:task.read`.
+	//
+	// Exactly one of `id` and `link`, else 400. The tasks of the organization the caller is in: with `id`, those of them that are there, in the order asked and all in one page; with `link`, those that link it, the latest move first and at most 100 to a page. Nothing is said of a task the caller is not in, neither that it is there nor how many (ADR-0475 decision 14). A task here has no `text`.
+	//
+	// Corresponds with GET /v1/orgs/{org}/tasks (the `ListTasks` operationId).
+	ListTasks(ctx context.Context, org Org, params *ListTasksParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateTaskWithBody Make a task and give it to someone. Requires `iam:task.write`.
+	//
+	// Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again by the one who made the task answers the task there is, so a lost answer makes no second one. Any other use of an `id` that a task has or had, or that a page of the organization has, is 409 `task.id`, in the same words whichever it is and whether or not the caller is in that task.
+	// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name needs `iam:message.send` beside it. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
+	// An organization whose tasks are not moved yet answers 404 to every operation on a task, and one being moved 503 `cowork.tasks_moving`.
+	// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/tasks (the `CreateTask` operationId).
+	CreateTaskWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateTask Make a task and give it to someone. Requires `iam:task.write`.
+	//
+	// Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again by the one who made the task answers the task there is, so a lost answer makes no second one. Any other use of an `id` that a task has or had, or that a page of the organization has, is 409 `task.id`, in the same words whichever it is and whether or not the caller is in that task.
+	// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name needs `iam:message.send` beside it. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
+	// An organization whose tasks are not moved yet answers 404 to every operation on a task, and one being moved 503 `cowork.tasks_moving`.
+	// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/tasks (the `CreateTask` operationId).
+	CreateTask(ctx context.Context, org Org, body CreateTaskJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteTask Delete a task for good. Requires `iam:task.write`.
+	//
+	// Only whoever asked for the task or is accountable may, anyone else in it being 403 `task.party`. Its moves, questions, comments and errand go with it, and there is no trash. A task already gone answers 404.
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/tasks/{task} (the `DeleteTask` operationId).
+	DeleteTask(ctx context.Context, org Org, taskID TaskID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetTask Read a task. Requires `iam:task.read`.
+	//
+	// Whoever is in the task reads it: its parties, whoever is asked in it, the readers added, and the owner of a bot among them. Anyone else, an administrator too, gets 404, as for a task that is not there (ADR-0475 decision 5). An errand's token reads its own task, with `previews` of its links, and is refused on any other.
+	//
+	// Corresponds with GET /v1/orgs/{org}/tasks/{task} (the `GetTask` operationId).
+	GetTask(ctx context.Context, org Org, taskID TaskID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeTaskWithBody Change a task's title, text, due date or who answers for it. Requires `iam:task.write`.
+	//
+	// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`: a move, an answer or a comment since refuses nothing. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept. An `accountable` outside the organization is 400 `task.org`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/tasks/{task} (the `ChangeTask` operationId).
+	ChangeTaskWithBody(ctx context.Context, org Org, taskID TaskID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeTask Change a task's title, text, due date or who answers for it. Requires `iam:task.write`.
+	//
+	// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`: a move, an answer or a comment since refuses nothing. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept. An `accountable` outside the organization is 400 `task.org`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/tasks/{task} (the `ChangeTask` operationId).
+	ChangeTask(ctx context.Context, org Org, taskID TaskID, body ChangeTaskJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListTaskComments Read a task's comments. Requires `iam:task.read`.
+	//
+	// A flat list, the first first. Whoever is in the task reads all of it, and nobody else does. At most 100 to a page.
+	//
+	// Corresponds with GET /v1/orgs/{org}/tasks/{task}/comments (the `ListTaskComments` operationId).
+	ListTaskComments(ctx context.Context, org Org, taskID TaskID, params *ListTaskCommentsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CommentTaskWithBody Comment on a task. Requires `iam:task.read`.
+	//
+	// Whoever is in the task may. The caller draws `id`: the same request sent again by the writer answers the comment there is, so a lost answer makes no second one, and an `id` another comment of the task has or had is 409 `task.id`. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing.
+	// A bot that mentions somebody the task does not name as a party needs `iam:message.send` beside it, else 403. An errand's token has no such permission, so its mention of one is refused.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/tasks/{task}/comments (the `CommentTask` operationId).
+	CommentTaskWithBody(ctx context.Context, org Org, taskID TaskID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CommentTask Comment on a task. Requires `iam:task.read`.
+	//
+	// Whoever is in the task may. The caller draws `id`: the same request sent again by the writer answers the comment there is, so a lost answer makes no second one, and an `id` another comment of the task has or had is 409 `task.id`. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing.
+	// A bot that mentions somebody the task does not name as a party needs `iam:message.send` beside it, else 403. An errand's token has no such permission, so its mention of one is refused.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/tasks/{task}/comments (the `CommentTask` operationId).
+	CommentTask(ctx context.Context, org Org, taskID TaskID, body CommentTaskJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteTaskComment Delete a comment. Requires `iam:task.read`.
+	//
+	// Its writer, or whoever asked for the task, may; anyone else in the task is 403 `task.comment_author`.
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/tasks/{task}/comments/{comment} (the `DeleteTaskComment` operationId).
+	DeleteTaskComment(ctx context.Context, org Org, taskID TaskID, taskCommentID TaskCommentID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeTaskCommentWithBody Change a comment the caller wrote. Requires `iam:task.read`.
+	//
+	// Its writer alone may, anyone else in the task being 403 `task.comment_author`. It is held to what `commentTask` holds a comment's body to.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/tasks/{task}/comments/{comment} (the `ChangeTaskComment` operationId).
+	ChangeTaskCommentWithBody(ctx context.Context, org Org, taskID TaskID, taskCommentID TaskCommentID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeTaskComment Change a comment the caller wrote. Requires `iam:task.read`.
+	//
+	// Its writer alone may, anyone else in the task being 403 `task.comment_author`. It is held to what `commentTask` holds a comment's body to.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/tasks/{task}/comments/{comment} (the `ChangeTaskComment` operationId).
+	ChangeTaskComment(ctx context.Context, org Org, taskID TaskID, taskCommentID TaskCommentID, body ChangeTaskCommentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TakeTaskFromMyBot Take a task back from the caller's bot. Requires `iam:task.read`.
+	//
+	// Ends the task's errand at once. What the bot had written stays. Only the assignee may: anyone else in it is 403 `task.party`. A task with no live errand answers the same, and it is served where the organization turned errands off.
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/tasks/{task}/errand (the `TakeTaskFromMyBot` operationId).
+	TakeTaskFromMyBot(ctx context.Context, org Org, taskID TaskID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GiveTaskToMyBotWithBody Have one of the caller's own personal bots do a task assigned to them. Requires `iam:task.write` and `iam:task.errand`.
+	//
+	// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9, ADR-0475 decision 18). The person stays the assignee. Only the assignee may, in their own session: anyone else in it is 403 `task.party`. A bot that is not the caller's personal bot is 404, and one that is switched off 409 `task.errand_bot_off`. An organization that turned errands off refuses it 403 `task.errand_off`, and a policy 403 `task.errand_forbidden`.
+	// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `task.moved`. A task has one errand, which `id` names: sending it again, or picking the bot that has the task, answers the task as it is. Another bot is picked over a live errand by naming it in `replaces`; else it is 409 `task.errand_live`. The errand is then read and run by the operations under `/v1/me/errands`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/tasks/{task}/errand (the `GiveTaskToMyBot` operationId).
+	GiveTaskToMyBotWithBody(ctx context.Context, org Org, taskID TaskID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GiveTaskToMyBot Have one of the caller's own personal bots do a task assigned to them. Requires `iam:task.write` and `iam:task.errand`.
+	//
+	// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9, ADR-0475 decision 18). The person stays the assignee. Only the assignee may, in their own session: anyone else in it is 403 `task.party`. A bot that is not the caller's personal bot is 404, and one that is switched off 409 `task.errand_bot_off`. An organization that turned errands off refuses it 403 `task.errand_off`, and a policy 403 `task.errand_forbidden`.
+	// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `task.moved`. A task has one errand, which `id` names: sending it again, or picking the bot that has the task, answers the task as it is. Another bot is picked over a live errand by naming it in `replaces`; else it is 409 `task.errand_live`. The errand is then read and run by the operations under `/v1/me/errands`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/tasks/{task}/errand (the `GiveTaskToMyBot` operationId).
+	GiveTaskToMyBot(ctx context.Context, org Org, taskID TaskID, body GiveTaskToMyBotJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UnlinkTask Take a link off a task. Requires `iam:task.write`.
+	//
+	// Only who may give the task on may. `version` is held to as `linkTask` holds it. A link the task does not have answers the task as it is.
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/tasks/{task}/links (the `UnlinkTask` operationId).
+	UnlinkTask(ctx context.Context, org Org, taskID TaskID, params *UnlinkTaskParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// LinkTaskWithBody Link something to a task. Requires `iam:task.write`.
+	//
+	// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
+	// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer. A personal page's copy is 400 `task.links`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/tasks/{task}/links (the `LinkTask` operationId).
+	LinkTaskWithBody(ctx context.Context, org Org, taskID TaskID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// LinkTask Link something to a task. Requires `iam:task.write`.
+	//
+	// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
+	// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer. A personal page's copy is 400 `task.links`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/tasks/{task}/links (the `LinkTask` operationId).
+	LinkTask(ctx context.Context, org Org, taskID TaskID, body LinkTaskJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListTaskMoves List what happened to a task. Requires `iam:task.read`.
+	//
+	// Every move on the task, the latest first, at most 100 to a page, each by itself: who made it, when, where it left the task, and what they said.
+	//
+	// Corresponds with GET /v1/orgs/{org}/tasks/{task}/moves (the `ListTaskMoves` operationId).
+	ListTaskMoves(ctx context.Context, org Org, taskID TaskID, params *ListTaskMovesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MoveTaskWithBody Take a task up, ask about it, give it back or finish it. Requires `iam:task.write`.
+	//
+	// Makes one move on a task, by the rules of `lib/task`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee, whoever asked for the task and whoever is accountable make `finish`, `reopen` and `assign`. Another party's move is 403 `task.party`. No other write changes a status, an assignee, `next` or `requestedBy`, and a task always has an assignee.
+	// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `task.moved`. A move the task's status does not take is 400 `task.move`, and a note or a question the move does not take, or lacks, is 400 `task.note`. Any move out of `review` withdraws what the assignee asked and nobody answered, and an `assign` to someone else withdraws every open question. The answer to an `assign` has `unshared`. An errand's token makes `progress`, `wait`, `return` and `finish` alone, on its own task.
+	// As `createTask` holds it, a bot that gives work to or asks somebody the task does not name needs `iam:message.send` beside it, is 400 `task.no_person` where nobody in the task would be a person and 429 past its hourly bound. A `to` outside the organization is 400 `task.org`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/tasks/{task}/moves (the `MoveTask` operationId).
+	MoveTaskWithBody(ctx context.Context, org Org, taskID TaskID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MoveTask Take a task up, ask about it, give it back or finish it. Requires `iam:task.write`.
+	//
+	// Makes one move on a task, by the rules of `lib/task`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee, whoever asked for the task and whoever is accountable make `finish`, `reopen` and `assign`. Another party's move is 403 `task.party`. No other write changes a status, an assignee, `next` or `requestedBy`, and a task always has an assignee.
+	// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `task.moved`. A move the task's status does not take is 400 `task.move`, and a note or a question the move does not take, or lacks, is 400 `task.note`. Any move out of `review` withdraws what the assignee asked and nobody answered, and an `assign` to someone else withdraws every open question. The answer to an `assign` has `unshared`. An errand's token makes `progress`, `wait`, `return` and `finish` alone, on its own task.
+	// As `createTask` holds it, a bot that gives work to or asks somebody the task does not name needs `iam:message.send` beside it, is 400 `task.no_person` where nobody in the task would be a person and 429 past its hourly bound. A `to` outside the organization is 400 `task.org`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/tasks/{task}/moves (the `MoveTask` operationId).
+	MoveTask(ctx context.Context, org Org, taskID TaskID, body MoveTaskJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListTaskQuestions Read a task's questions and their answers. Requires `iam:task.read`.
+	//
+	// Every question asked on the task, the first first, the answered and the withdrawn included. A question is made by `createTask` and `moveTask` alone, and no operation changes one. No text of the task holds it. At most 100 to a page.
+	//
+	// Corresponds with GET /v1/orgs/{org}/tasks/{task}/questions (the `ListTaskQuestions` operationId).
+	ListTaskQuestions(ctx context.Context, org Org, taskID TaskID, params *ListTaskQuestionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AnswerTaskQuestionWithBody Answer a question of a task. Requires `iam:task.read`.
+	//
+	// Keeps the caller's answer to one question, once. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else in it is 403 `task.party`, a bot with its owner's task included, since a bot answers as itself. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requestedBy`, in `review`, or to whoever asked where the caller is `requestedBy`. An answer runs nothing.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/tasks/{task}/questions/{question}/answer (the `AnswerTaskQuestion` operationId).
+	AnswerTaskQuestionWithBody(ctx context.Context, org Org, taskID TaskID, question QuestionId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AnswerTaskQuestion Answer a question of a task. Requires `iam:task.read`.
+	//
+	// Keeps the caller's answer to one question, once. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else in it is 403 `task.party`, a bot with its owner's task included, since a bot answers as itself. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requestedBy`, in `review`, or to whoever asked where the caller is `requestedBy`. An answer runs nothing.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/tasks/{task}/questions/{question}/answer (the `AnswerTaskQuestion` operationId).
+	AnswerTaskQuestion(ctx context.Context, org Org, taskID TaskID, question QuestionId, body AnswerTaskQuestionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// WithdrawTaskQuestion Take back a question nobody answered. Requires `iam:task.write`.
+	//
+	// Takes back a question the caller asked: anyone else in the task is 403 `task.party`. It stays among the task's questions as withdrawn. An assignee who takes back what they asked goes on with the task, `doing`; any other question leaves the task where it was. One withdrawn already is answered as it stands.
+	//
+	// Corresponds with POST /v1/orgs/{org}/tasks/{task}/questions/{question}/withdraw (the `WithdrawTaskQuestion` operationId).
+	WithdrawTaskQuestion(ctx context.Context, org Org, taskID TaskID, question QuestionId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetTaskReadersWithBody Say who reads a task beside its parties. Requires `iam:task.write`.
+	//
+	// Only who may give the task on may. `version` is the task's as the caller read it, and where the readers were written since, it is 409 `task.changed`. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`, or `task.org` for one outside it. A reader added reads, comments and answers what they are asked, and changes nothing else.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/tasks/{task}/readers (the `SetTaskReaders` operationId).
+	SetTaskReadersWithBody(ctx context.Context, org Org, taskID TaskID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetTaskReaders Say who reads a task beside its parties. Requires `iam:task.write`.
+	//
+	// Only who may give the task on may. `version` is the task's as the caller read it, and where the readers were written since, it is 409 `task.changed`. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`, or `task.org` for one outside it. A reader added reads, comments and answers what they are asked, and changes nothing else.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/tasks/{task}/readers (the `SetTaskReaders` operationId).
+	SetTaskReaders(ctx context.Context, org Org, taskID TaskID, body SetTaskReadersJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReplyTeamMailWithBody Answer a piece of a team's mail in the team's name. Requires receiving it.
 	//
@@ -20168,7 +22463,7 @@ func (c *Client) GetIssuerKeys(ctx context.Context, reqEditors ...RequestEditorF
 // `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. Without an `actor_token` the form takes no `scope` or `resource`.
 // **A desktop's exchange for a bot** (garam-server ADR-0362 decision 4, ADR-0372) adds an `actor_token` of `actor_token_type` `urn:ietf:params:oauth:token-type:jwt`. The `subject_token` is then the access token of a native client's session bound to a key (ADR-0370), and the `actor_token` is a bot assertion the desktop signed with that same session key: an ES256 JWT whose header has `typ` `bot-assertion+jwt` and carries that key as `jwk`, and whose claims are `sub` (the bot's GRN), `aud` (the token endpoint's URL), `iat`, `exp` (at most 60 seconds after `iat`), a `jti` and `cnf` holding the public `jwk` the delegated token is to be bound to. The request names one `audience`, and as RFC 8693's `scope` the action names asked for, at least one, and no `resource`. The answer is an RS256 JWT of `sub`, the person who owns the bot's record and not whoever the request names, `act.sub`, the bot's GRN, `aud`, `scope`, `client_id`, the client the session was opened for, `cnf.jkt`, the RFC 7638 thumbprint of the assertion's `cnf.jwk`, `iat`, `exp`, `jti` and `sid`. It lives at most 600 seconds and no longer than the session does.
 // Each of these answers `invalid_grant` and issues nothing: a subject token whose session is bound to no key; an assertion signed by another key than the session's, malformed, lapsed, older than 60 seconds, naming another audience or carrying a `cnf.jwk` that is not a public P-256 key; an assertion whose `jti` garam has seen, so that a replay of the same request is refused; and a bot the session's person does not own, one under no organization, whose owner no record names yet, and one whose registration is not active. An `actor_token` of another `actor_token_type`, a missing `scope`, and an `actor_token_type` without an `actor_token` answer `invalid_request`, as does a `scope` of more than 32 names, a repeated name, or a name that is no action of the audience's service in garam's catalogue. The scope only names what is asked: what the bot may do is decided when the token is used, by the policy service, for the owner and the bot both.
-// **`errand`** makes it a token for one run of an errand (garam-server ADR-0395 decision 12): the bot is a personal one, the `audience` is the issuer's own URL, and the scope is `iam:document.read`, `iam:document.write` or both. The JWT also carries `errand` and `run`, the number of the errand's last run. `invalid_grant` answers an errand that is not the person's or not that bot's, one that is not `working`, and a session or a `cnf.jwk` other than those that took the run. The token is presented under the `DPoP` scheme with a proof of its key, and reaches the routes garam-server ADR-0395 decision 13 lists and no other.
+// **`errand`** makes it a token for one run of an errand (garam-server ADR-0395 decision 12): the bot is a personal one, the `audience` is the issuer's own URL, and the scope is any of `iam:document.read`, `iam:document.write`, `iam:task.read` and `iam:task.write`, the last two for the errand's own task alone (ADR-0475, garam-server ADR-0467 decision 8). The JWT also carries `errand` and `run`, the number of the errand's last run. `invalid_grant` answers an errand that is not the person's or not that bot's, one that is not `working`, and a session or a `cnf.jwk` other than those that took the run. The token is presented under the `DPoP` scheme with a proof of its key, and reaches the routes garam-server ADR-0395 decision 13 lists and no other. Of the operations on a task those are `getTask`, `listTaskMoves`, `moveTask`, `listTaskQuestions`, `listTaskComments` and `commentTask`, on the errand's task.
 //
 // Takes any type of body and a specified content type.
 //
@@ -20194,7 +22489,7 @@ func (c *Client) RequestIssuerTokenWithBody(ctx context.Context, params *Request
 // `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. Without an `actor_token` the form takes no `scope` or `resource`.
 // **A desktop's exchange for a bot** (garam-server ADR-0362 decision 4, ADR-0372) adds an `actor_token` of `actor_token_type` `urn:ietf:params:oauth:token-type:jwt`. The `subject_token` is then the access token of a native client's session bound to a key (ADR-0370), and the `actor_token` is a bot assertion the desktop signed with that same session key: an ES256 JWT whose header has `typ` `bot-assertion+jwt` and carries that key as `jwk`, and whose claims are `sub` (the bot's GRN), `aud` (the token endpoint's URL), `iat`, `exp` (at most 60 seconds after `iat`), a `jti` and `cnf` holding the public `jwk` the delegated token is to be bound to. The request names one `audience`, and as RFC 8693's `scope` the action names asked for, at least one, and no `resource`. The answer is an RS256 JWT of `sub`, the person who owns the bot's record and not whoever the request names, `act.sub`, the bot's GRN, `aud`, `scope`, `client_id`, the client the session was opened for, `cnf.jkt`, the RFC 7638 thumbprint of the assertion's `cnf.jwk`, `iat`, `exp`, `jti` and `sid`. It lives at most 600 seconds and no longer than the session does.
 // Each of these answers `invalid_grant` and issues nothing: a subject token whose session is bound to no key; an assertion signed by another key than the session's, malformed, lapsed, older than 60 seconds, naming another audience or carrying a `cnf.jwk` that is not a public P-256 key; an assertion whose `jti` garam has seen, so that a replay of the same request is refused; and a bot the session's person does not own, one under no organization, whose owner no record names yet, and one whose registration is not active. An `actor_token` of another `actor_token_type`, a missing `scope`, and an `actor_token_type` without an `actor_token` answer `invalid_request`, as does a `scope` of more than 32 names, a repeated name, or a name that is no action of the audience's service in garam's catalogue. The scope only names what is asked: what the bot may do is decided when the token is used, by the policy service, for the owner and the bot both.
-// **`errand`** makes it a token for one run of an errand (garam-server ADR-0395 decision 12): the bot is a personal one, the `audience` is the issuer's own URL, and the scope is `iam:document.read`, `iam:document.write` or both. The JWT also carries `errand` and `run`, the number of the errand's last run. `invalid_grant` answers an errand that is not the person's or not that bot's, one that is not `working`, and a session or a `cnf.jwk` other than those that took the run. The token is presented under the `DPoP` scheme with a proof of its key, and reaches the routes garam-server ADR-0395 decision 13 lists and no other.
+// **`errand`** makes it a token for one run of an errand (garam-server ADR-0395 decision 12): the bot is a personal one, the `audience` is the issuer's own URL, and the scope is any of `iam:document.read`, `iam:document.write`, `iam:task.read` and `iam:task.write`, the last two for the errand's own task alone (ADR-0475, garam-server ADR-0467 decision 8). The JWT also carries `errand` and `run`, the number of the errand's last run. `invalid_grant` answers an errand that is not the person's or not that bot's, one that is not `working`, and a session or a `cnf.jwk` other than those that took the run. The token is presented under the `DPoP` scheme with a proof of its key, and reaches the routes garam-server ADR-0395 decision 13 lists and no other. Of the operations on a task those are `getTask`, `listTaskMoves`, `moveTask`, `listTaskQuestions`, `listTaskComments` and `commentTask`, on the errand's task.
 //
 // Takes a body of the `application/x-www-form-urlencoded` content type.
 //
@@ -21923,6 +24218,7 @@ func (c *Client) KeepMyErrandRun(ctx context.Context, errand ErrandId, reqEditor
 // Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others, and is not taken where the readers are too many to name. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
 // A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page, or tell others of one, the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
 // A garam of before answers 404.
+// Once the organization's tasks are moved, a client reads nothing from the body and reads the task with `getTask`.
 //
 // Takes any type of body and a specified content type.
 //
@@ -21944,6 +24240,7 @@ func (c *Client) AnswerErrandQuestionWithBody(ctx context.Context, errand Errand
 // Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others, and is not taken where the readers are too many to name. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
 // A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page, or tell others of one, the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
 // A garam of before answers 404.
+// Once the organization's tasks are moved, a client reads nothing from the body and reads the task with `getTask`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -21964,6 +24261,7 @@ func (c *Client) AnswerErrandQuestion(ctx context.Context, errand ErrandId, ques
 //
 // The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
 // A garam of before answers 404.
+// Once the organization's tasks are moved, a client reads nothing from the body and reads the task with `getTask`.
 //
 // Takes any type of body and a specified content type.
 //
@@ -21984,6 +24282,7 @@ func (c *Client) RestartMyErrandWithBody(ctx context.Context, errand ErrandId, c
 //
 // The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
 // A garam of before answers 404.
+// Once the organization's tasks are moved, a client reads nothing from the body and reads the task with `getTask`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -22030,6 +24329,104 @@ func (c *Client) TakeMyErrandWithBody(ctx context.Context, errand ErrandId, cont
 // Corresponds with POST /v1/me/errands/{errand}/take (the `TakeMyErrand` operationId).
 func (c *Client) TakeMyErrand(ctx context.Context, errand ErrandId, body TakeMyErrandJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewTakeMyErrandRequest(c.Server, errand, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMyInbox List the caller's Inbox in every organization.
+//
+// One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100. Rows are of one link where their `link` is the same without its locator. A link is answered with its latest 20 rows, and `more` names those that have more; with `link`, the rows of that link alone are listed, the latest first, and `pageSize` counts rows, at most 100. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right.
+// Each organization is read by itself and `orgs` says how each went (garam-server ADR-0395 decision 7), one whose tasks are not moved yet as `unavailable`. The rows of no organization are listed beside them, and `outsideOrgs` says how reading those went.
+//
+// Corresponds with GET /v1/me/inbox (the `ListMyInbox` operationId).
+func (c *Client) ListMyInbox(ctx context.Context, params *ListMyInboxParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyInboxRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MarkMyInboxWithBody Mark rows of the caller's Inbox.
+//
+// `read` is set as a row is opened and can be taken back; `done` puts a row away; `later` puts it off until a time, which is at most a year away, and an empty one takes that back. A row with a question or a request of it still open is not put away: 409 `inbox.your_turn`, and nothing is marked. An ID that is no row of the caller's is passed over. Nothing of what a row links changes.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/me/inbox (the `MarkMyInbox` operationId).
+func (c *Client) MarkMyInboxWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMarkMyInboxRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MarkMyInbox Mark rows of the caller's Inbox.
+//
+// `read` is set as a row is opened and can be taken back; `done` puts a row away; `later` puts it off until a time, which is at most a year away, and an empty one takes that back. A row with a question or a request of it still open is not put away: 409 `inbox.your_turn`, and nothing is marked. An ID that is no row of the caller's is passed over. Nothing of what a row links changes.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/me/inbox (the `MarkMyInbox` operationId).
+func (c *Client) MarkMyInbox(ctx context.Context, body MarkMyInboxJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMarkMyInboxRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewMyLinksWithBody Read what links of no organization lead to.
+//
+// Answers one preview for each link, in the order asked, read by the caller's own right as it is shown (ADR-0475 decision 14). What they may not read and what is no longer there are one state, `hidden`. A service that is turned off answers `off`, and one that fails or takes over 2 seconds `unavailable`.
+//
+// These are the links of a row that has no `org`: the copy of a personal page its owner shared.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/me/links/preview (the `PreviewMyLinks` operationId).
+func (c *Client) PreviewMyLinksWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewMyLinksRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewMyLinks Read what links of no organization lead to.
+//
+// Answers one preview for each link, in the order asked, read by the caller's own right as it is shown (ADR-0475 decision 14). What they may not read and what is no longer there are one state, `hidden`. A service that is turned off answers `off`, and one that fails or takes over 2 seconds `unavailable`.
+//
+// These are the links of a row that has no `org`: the copy of a personal page its owner shared.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/me/links/preview (the `PreviewMyLinks` operationId).
+func (c *Client) PreviewMyLinks(ctx context.Context, body PreviewMyLinksJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewMyLinksRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -22891,6 +25288,24 @@ func (c *Client) RemoveMySignIn(ctx context.Context, kind SignInKind, reqEditors
 	return c.Client.Do(req)
 }
 
+// ListMyTasks List the caller's tasks in every organization.
+//
+// The tasks that name the caller as `assignee`, `next`, `requestedBy` or accountable, of every organization they are an active member of: those not done, in the order of `TaskStage` and the latest move first within one, or with `done` those that are. At most 100 to a page, without `text`. With `as=reader` they are instead those the caller was added to read, and no row of the Inbox tells them of one: whoever wants them told mentions them in a comment. `counts` is of the whole list. A task a PC keeps is not here: the desktop puts its own beside these.
+// Each organization is read by itself and `orgs` says how each went (garam-server ADR-0395 decision 7). One whose tasks are not moved yet is `unavailable`, and the page token holds its place.
+//
+// Corresponds with GET /v1/me/tasks (the `ListMyTasks` operationId).
+func (c *Client) ListMyTasks(ctx context.Context, params *ListMyTasksParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyTasksRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListMyTeamMail List the mail of teams that the signed-in person receives and nobody has answered.
 //
 // The oldest first, at most 100 to a page, from every organization the caller is an active member of. Reading takes nothing: a piece stays until it is answered. Who receives it is `sendTeamMail`'s to say and is decided at each read, so a piece the caller receives no longer, and one they wrote, are not here.
@@ -23118,7 +25533,7 @@ func (c *Client) CreateOrg(ctx context.Context, body CreateOrgJSONRequestBody, r
 //
 // `confirmation` is the one `getOrgDeletionPreview` answered with what the caller was shown. The deletion is refused with 409 `org.changed` where a member joined or left since, where an app of the organization was installed in another one since, or where a cluster the preview showed as reachable is no longer: read the preview again and ask once more. Left out, it stands for an organization of the caller alone, with no app installed elsewhere and no cluster that cannot be reached. Nobody joins the organization while it is being deleted.
 //
-// The bots declared on its clusters are taken away first. The request waits some seconds for each cluster that can be reached to report that they are gone, and answers 409 `org.clusters_busy` where one is not done: the same request again goes on. A cluster the preview showed as not reachable is not waited for, and what it runs stays there.
+// The bots declared on its clusters are taken away first. The request waits some seconds for each cluster that can be reached to report that they are gone, and answers 409 `org.clusters_busy` where one is not done: the same request again goes on. A cluster the preview showed as not reachable is not waited for, and what it runs stays there. Each service then erases what it keeps of the organization; one not done within 20 seconds is 409 `org.services_busy`, and from the first of them asked the deletion is not taken back and every other operation of the organization answers 409 `org.deleting` (ADR-0475 decision 17, garam-server ADR-0467 decision 15).
 //
 // Each app connection of the organization is revoked at its provider. A provider that does not answer within some seconds does not hold the deletion back.
 //
@@ -23176,6 +25591,31 @@ func (c *Client) UpdateOrgWithBody(ctx context.Context, org Org, contentType str
 // Corresponds with PATCH /v1/orgs/{org} (the `UpdateOrg` operationId).
 func (c *Client) UpdateOrg(ctx context.Context, org Org, body UpdateOrgJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateOrgRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListAccessLog Read an organization's access log, newest first. Requires `iam:audit.read`.
+//
+// One list of what was changed in the organization, what the policy service wrote of its rules, what was refused and which of its members' bots had a chat or a mailbox opened by their owner or a personal bot of theirs (garam-server ADR-0473). A read that was permitted is not in it, nor is a message sent (`listSendEvents`), a token issued to a bot (`listCredentialEvents`) or a rule tried without being stored (`listAuditRecords`).
+//
+// `iam:audit.read` on the organization is decided by the policy service at each page. The lines of kind `opened` also require `iam:bot.register`; without it they are left out and `openedWithheld` is true.
+//
+// Lines are ordered by `at`, then by the source of the line, then by its identifier within the source, all descending. A name is answered only where the caller may read the thing it names, and `q` finds nothing by a name the caller may not read.
+//
+// A change can be undone from its line by `undoable`, `undoneBy` and `undoes`. In this version of the API no change can be undone: `undoable` is false and `undoneBy` and `undoes` are absent on every line.
+//
+// Where one of the two databases the list is read from does not answer, the request is refused with 503 and no part of a page is answered.
+//
+// Corresponds with GET /v1/orgs/{org}/access-log (the `ListAccessLog` operationId).
+func (c *Client) ListAccessLog(ctx context.Context, org Org, params *ListAccessLogParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListAccessLogRequest(c.Server, org, params)
 	if err != nil {
 		return nil, err
 	}
@@ -23679,6 +26119,63 @@ func (c *Client) ListBotEvents(ctx context.Context, org Org, botSlug BotSlug, pa
 	return c.Client.Do(req)
 }
 
+// ListBotInbox List a bot's Inbox. Requires `iam:task.read`.
+//
+// One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100. Rows are of one link where their `link` is the same without its locator. A link is answered with its latest 20 rows, and `more` names those that have more; with `link`, the rows of that link alone are listed, the latest first, and `pageSize` counts rows, at most 100. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right.
+// The bot reads it and its owner does, and it is not found for anyone else. Mail to a bot is not among these rows: it keeps its own queue.
+// A page's title, and any other words of it, are answered to a bot's token only where it also has `iam:document.read`, and are `hidden` without it.
+//
+// Corresponds with GET /v1/orgs/{org}/bots/{bot}/inbox (the `ListBotInbox` operationId).
+func (c *Client) ListBotInbox(ctx context.Context, org Org, botSlug BotSlug, params *ListBotInboxParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListBotInboxRequest(c.Server, org, botSlug, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MarkBotInboxWithBody Mark rows of a bot's Inbox. Requires `iam:task.read`.
+//
+// As `markMyInbox` marks a person's. The bot alone marks them: its owner reads the rows and changes none of the marks (ADR-0475 decision 11).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/bots/{bot}/inbox (the `MarkBotInbox` operationId).
+func (c *Client) MarkBotInboxWithBody(ctx context.Context, org Org, botSlug BotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMarkBotInboxRequestWithBody(c.Server, org, botSlug, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MarkBotInbox Mark rows of a bot's Inbox. Requires `iam:task.read`.
+//
+// As `markMyInbox` marks a person's. The bot alone marks them: its owner reads the rows and changes none of the marks (ADR-0475 decision 11).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/bots/{bot}/inbox (the `MarkBotInbox` operationId).
+func (c *Client) MarkBotInbox(ctx context.Context, org Org, botSlug BotSlug, body MarkBotInboxJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMarkBotInboxRequest(c.Server, org, botSlug, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // SetDeclaredBotLookWithBody Set how a declared bot is drawn. Requires `iam:bot.read` in the organization and `iam:bot.place` on the instance.
 //
 // Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`, `searchContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It asks `iam:bot.read` in the organization and `iam:bot.place` on the instance the bot is declared on. Unlike writing the declaration, it does not ask whether the installation may run a bot. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
@@ -23885,6 +26382,23 @@ func (c *Client) GetBotSwitch(ctx context.Context, org Org, botSlug BotSlug, req
 // Corresponds with PUT /v1/orgs/{org}/bots/{bot}/switch-off (the `SwitchOffBot` operationId).
 func (c *Client) SwitchOffBot(ctx context.Context, org Org, botSlug BotSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSwitchOffBotRequest(c.Server, org, botSlug)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListBotTasks List a bot's tasks. Requires `iam:task.read`.
+//
+// The tasks of the organization that name the bot as `assignee`, `next` or `requestedBy` or as accountable, as they stand for the bot and in the order of `listMyTasks`. The bot reads it and its owner does, and it is not found for anyone else. Reading it takes nothing up.
+//
+// Corresponds with GET /v1/orgs/{org}/bots/{bot}/tasks (the `ListBotTasks` operationId).
+func (c *Client) ListBotTasks(ctx context.Context, org Org, botSlug BotSlug, params *ListBotTasksParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListBotTasksRequest(c.Server, org, botSlug, params)
 	if err != nil {
 		return nil, err
 	}
@@ -28429,6 +30943,46 @@ func (c *Client) LeaveOrg(ctx context.Context, org Org, reqEditors ...RequestEdi
 	return c.Client.Do(req)
 }
 
+// PreviewLinksWithBody Read what links of an organization lead to. Is a member or a bot of it.
+//
+// Answers one preview for each link, in the order asked, read by the caller's own right as it is shown (ADR-0475 decision 14). What they may not read and what is no longer there are one state, `hidden`. A service that is turned off answers `off`, and one that fails or takes over 2 seconds `unavailable`.
+// A page's title, and any other words of it, are answered to a bot's token only where it also has `iam:document.read`, and are `hidden` without it.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/links/preview (the `PreviewLinks` operationId).
+func (c *Client) PreviewLinksWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewLinksRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewLinks Read what links of an organization lead to. Is a member or a bot of it.
+//
+// Answers one preview for each link, in the order asked, read by the caller's own right as it is shown (ADR-0475 decision 14). What they may not read and what is no longer there are one state, `hidden`. A service that is turned off answers `off`, and one that fails or takes over 2 seconds `unavailable`.
+// A page's title, and any other words of it, are answered to a bot's token only where it also has `iam:document.read`, and are `hidden` without it.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/links/preview (the `PreviewLinks` operationId).
+func (c *Client) PreviewLinks(ctx context.Context, org Org, body PreviewLinksJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewLinksRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // SendOrgMailWithBody Send one mail to every member of an organization. Requires the `admin` role.
 //
 // Keeps one mail and one delivery for each member the organization has at that moment, in one transaction (ADR-0282); a member who joins later does not read it. Bots are not members and receive none. A member reads what they were sent with `listMyOrgMail`. Authorized as `iam:mail.send` on the organization, which administrators hold: a member is refused with 403.
@@ -32112,6 +34666,61 @@ func (c *Client) ListSendEvents(ctx context.Context, org Org, params *ListSendEv
 	return c.Client.Do(req)
 }
 
+// ListOrgServices Read which services an organization has on. Is a member or a bot of it.
+//
+// garam is the base and is always there; a service is what an organization turns on over it, and `cowork` is the first (ADR-0475 decisions 1 and 16). One nobody changed is on. A garam of before answers 404.
+//
+// Corresponds with GET /v1/orgs/{org}/services (the `ListOrgServices` operationId).
+func (c *Client) ListOrgServices(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListOrgServicesRequest(c.Server, org)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetOrgServiceWithBody Turn a service of an organization on or off. Requires `iam:org.update`; takes a person's session alone.
+//
+// Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 `org.tasks_not_moved` until the organization's tasks are moved. Saying what already holds answers the list as it is.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/services (the `SetOrgService` operationId).
+func (c *Client) SetOrgServiceWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetOrgServiceRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetOrgService Turn a service of an organization on or off. Requires `iam:org.update`; takes a person's session alone.
+//
+// Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 `org.tasks_not_moved` until the organization's tasks are moved. Saying what already holds answers the list as it is.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/services (the `SetOrgService` operationId).
+func (c *Client) SetOrgService(ctx context.Context, org Org, body SetOrgServiceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetOrgServiceRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListOrgSkills List the organization's skills. Takes a person's session alone.
 //
 // Answers the skills whose page is directly under the skills' page and that the caller may read. A caller who may apply skills (`mayApply`, `iam:bot.configure` on the organization) is answered every applied skill besides, wherever its page is.
@@ -32375,6 +34984,534 @@ func (c *Client) ApplyOrgSkill(ctx context.Context, org Org, skillID SkillID, bo
 // Corresponds with GET /v1/orgs/{org}/skills/{skill}/versions/{version} (the `GetOrgSkillVersion` operationId).
 func (c *Client) GetOrgSkillVersion(ctx context.Context, org Org, skillID SkillID, skillVersion SkillVersion, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetOrgSkillVersionRequest(c.Server, org, skillID, skillVersion)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListTasks Read tasks by their IDs, or those that link something. Requires `iam:task.read`.
+//
+// Exactly one of `id` and `link`, else 400. The tasks of the organization the caller is in: with `id`, those of them that are there, in the order asked and all in one page; with `link`, those that link it, the latest move first and at most 100 to a page. Nothing is said of a task the caller is not in, neither that it is there nor how many (ADR-0475 decision 14). A task here has no `text`.
+//
+// Corresponds with GET /v1/orgs/{org}/tasks (the `ListTasks` operationId).
+func (c *Client) ListTasks(ctx context.Context, org Org, params *ListTasksParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListTasksRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateTaskWithBody Make a task and give it to someone. Requires `iam:task.write`.
+//
+// Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again by the one who made the task answers the task there is, so a lost answer makes no second one. Any other use of an `id` that a task has or had, or that a page of the organization has, is 409 `task.id`, in the same words whichever it is and whether or not the caller is in that task.
+// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name needs `iam:message.send` beside it. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
+// An organization whose tasks are not moved yet answers 404 to every operation on a task, and one being moved 503 `cowork.tasks_moving`.
+// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/tasks (the `CreateTask` operationId).
+func (c *Client) CreateTaskWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateTaskRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateTask Make a task and give it to someone. Requires `iam:task.write`.
+//
+// Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again by the one who made the task answers the task there is, so a lost answer makes no second one. Any other use of an `id` that a task has or had, or that a page of the organization has, is 409 `task.id`, in the same words whichever it is and whether or not the caller is in that task.
+// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name needs `iam:message.send` beside it. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
+// An organization whose tasks are not moved yet answers 404 to every operation on a task, and one being moved 503 `cowork.tasks_moving`.
+// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/tasks (the `CreateTask` operationId).
+func (c *Client) CreateTask(ctx context.Context, org Org, body CreateTaskJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateTaskRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteTask Delete a task for good. Requires `iam:task.write`.
+//
+// Only whoever asked for the task or is accountable may, anyone else in it being 403 `task.party`. Its moves, questions, comments and errand go with it, and there is no trash. A task already gone answers 404.
+//
+// Corresponds with DELETE /v1/orgs/{org}/tasks/{task} (the `DeleteTask` operationId).
+func (c *Client) DeleteTask(ctx context.Context, org Org, taskID TaskID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteTaskRequest(c.Server, org, taskID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetTask Read a task. Requires `iam:task.read`.
+//
+// Whoever is in the task reads it: its parties, whoever is asked in it, the readers added, and the owner of a bot among them. Anyone else, an administrator too, gets 404, as for a task that is not there (ADR-0475 decision 5). An errand's token reads its own task, with `previews` of its links, and is refused on any other.
+//
+// Corresponds with GET /v1/orgs/{org}/tasks/{task} (the `GetTask` operationId).
+func (c *Client) GetTask(ctx context.Context, org Org, taskID TaskID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetTaskRequest(c.Server, org, taskID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeTaskWithBody Change a task's title, text, due date or who answers for it. Requires `iam:task.write`.
+//
+// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`: a move, an answer or a comment since refuses nothing. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept. An `accountable` outside the organization is 400 `task.org`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /v1/orgs/{org}/tasks/{task} (the `ChangeTask` operationId).
+func (c *Client) ChangeTaskWithBody(ctx context.Context, org Org, taskID TaskID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeTaskRequestWithBody(c.Server, org, taskID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeTask Change a task's title, text, due date or who answers for it. Requires `iam:task.write`.
+//
+// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`: a move, an answer or a comment since refuses nothing. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept. An `accountable` outside the organization is 400 `task.org`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /v1/orgs/{org}/tasks/{task} (the `ChangeTask` operationId).
+func (c *Client) ChangeTask(ctx context.Context, org Org, taskID TaskID, body ChangeTaskJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeTaskRequest(c.Server, org, taskID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListTaskComments Read a task's comments. Requires `iam:task.read`.
+//
+// A flat list, the first first. Whoever is in the task reads all of it, and nobody else does. At most 100 to a page.
+//
+// Corresponds with GET /v1/orgs/{org}/tasks/{task}/comments (the `ListTaskComments` operationId).
+func (c *Client) ListTaskComments(ctx context.Context, org Org, taskID TaskID, params *ListTaskCommentsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListTaskCommentsRequest(c.Server, org, taskID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CommentTaskWithBody Comment on a task. Requires `iam:task.read`.
+//
+// Whoever is in the task may. The caller draws `id`: the same request sent again by the writer answers the comment there is, so a lost answer makes no second one, and an `id` another comment of the task has or had is 409 `task.id`. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing.
+// A bot that mentions somebody the task does not name as a party needs `iam:message.send` beside it, else 403. An errand's token has no such permission, so its mention of one is refused.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/tasks/{task}/comments (the `CommentTask` operationId).
+func (c *Client) CommentTaskWithBody(ctx context.Context, org Org, taskID TaskID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCommentTaskRequestWithBody(c.Server, org, taskID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CommentTask Comment on a task. Requires `iam:task.read`.
+//
+// Whoever is in the task may. The caller draws `id`: the same request sent again by the writer answers the comment there is, so a lost answer makes no second one, and an `id` another comment of the task has or had is 409 `task.id`. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing.
+// A bot that mentions somebody the task does not name as a party needs `iam:message.send` beside it, else 403. An errand's token has no such permission, so its mention of one is refused.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/tasks/{task}/comments (the `CommentTask` operationId).
+func (c *Client) CommentTask(ctx context.Context, org Org, taskID TaskID, body CommentTaskJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCommentTaskRequest(c.Server, org, taskID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteTaskComment Delete a comment. Requires `iam:task.read`.
+//
+// Its writer, or whoever asked for the task, may; anyone else in the task is 403 `task.comment_author`.
+//
+// Corresponds with DELETE /v1/orgs/{org}/tasks/{task}/comments/{comment} (the `DeleteTaskComment` operationId).
+func (c *Client) DeleteTaskComment(ctx context.Context, org Org, taskID TaskID, taskCommentID TaskCommentID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteTaskCommentRequest(c.Server, org, taskID, taskCommentID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeTaskCommentWithBody Change a comment the caller wrote. Requires `iam:task.read`.
+//
+// Its writer alone may, anyone else in the task being 403 `task.comment_author`. It is held to what `commentTask` holds a comment's body to.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /v1/orgs/{org}/tasks/{task}/comments/{comment} (the `ChangeTaskComment` operationId).
+func (c *Client) ChangeTaskCommentWithBody(ctx context.Context, org Org, taskID TaskID, taskCommentID TaskCommentID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeTaskCommentRequestWithBody(c.Server, org, taskID, taskCommentID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeTaskComment Change a comment the caller wrote. Requires `iam:task.read`.
+//
+// Its writer alone may, anyone else in the task being 403 `task.comment_author`. It is held to what `commentTask` holds a comment's body to.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /v1/orgs/{org}/tasks/{task}/comments/{comment} (the `ChangeTaskComment` operationId).
+func (c *Client) ChangeTaskComment(ctx context.Context, org Org, taskID TaskID, taskCommentID TaskCommentID, body ChangeTaskCommentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeTaskCommentRequest(c.Server, org, taskID, taskCommentID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TakeTaskFromMyBot Take a task back from the caller's bot. Requires `iam:task.read`.
+//
+// Ends the task's errand at once. What the bot had written stays. Only the assignee may: anyone else in it is 403 `task.party`. A task with no live errand answers the same, and it is served where the organization turned errands off.
+//
+// Corresponds with DELETE /v1/orgs/{org}/tasks/{task}/errand (the `TakeTaskFromMyBot` operationId).
+func (c *Client) TakeTaskFromMyBot(ctx context.Context, org Org, taskID TaskID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTakeTaskFromMyBotRequest(c.Server, org, taskID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GiveTaskToMyBotWithBody Have one of the caller's own personal bots do a task assigned to them. Requires `iam:task.write` and `iam:task.errand`.
+//
+// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9, ADR-0475 decision 18). The person stays the assignee. Only the assignee may, in their own session: anyone else in it is 403 `task.party`. A bot that is not the caller's personal bot is 404, and one that is switched off 409 `task.errand_bot_off`. An organization that turned errands off refuses it 403 `task.errand_off`, and a policy 403 `task.errand_forbidden`.
+// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `task.moved`. A task has one errand, which `id` names: sending it again, or picking the bot that has the task, answers the task as it is. Another bot is picked over a live errand by naming it in `replaces`; else it is 409 `task.errand_live`. The errand is then read and run by the operations under `/v1/me/errands`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/tasks/{task}/errand (the `GiveTaskToMyBot` operationId).
+func (c *Client) GiveTaskToMyBotWithBody(ctx context.Context, org Org, taskID TaskID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGiveTaskToMyBotRequestWithBody(c.Server, org, taskID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GiveTaskToMyBot Have one of the caller's own personal bots do a task assigned to them. Requires `iam:task.write` and `iam:task.errand`.
+//
+// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9, ADR-0475 decision 18). The person stays the assignee. Only the assignee may, in their own session: anyone else in it is 403 `task.party`. A bot that is not the caller's personal bot is 404, and one that is switched off 409 `task.errand_bot_off`. An organization that turned errands off refuses it 403 `task.errand_off`, and a policy 403 `task.errand_forbidden`.
+// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `task.moved`. A task has one errand, which `id` names: sending it again, or picking the bot that has the task, answers the task as it is. Another bot is picked over a live errand by naming it in `replaces`; else it is 409 `task.errand_live`. The errand is then read and run by the operations under `/v1/me/errands`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/tasks/{task}/errand (the `GiveTaskToMyBot` operationId).
+func (c *Client) GiveTaskToMyBot(ctx context.Context, org Org, taskID TaskID, body GiveTaskToMyBotJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGiveTaskToMyBotRequest(c.Server, org, taskID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UnlinkTask Take a link off a task. Requires `iam:task.write`.
+//
+// Only who may give the task on may. `version` is held to as `linkTask` holds it. A link the task does not have answers the task as it is.
+//
+// Corresponds with DELETE /v1/orgs/{org}/tasks/{task}/links (the `UnlinkTask` operationId).
+func (c *Client) UnlinkTask(ctx context.Context, org Org, taskID TaskID, params *UnlinkTaskParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUnlinkTaskRequest(c.Server, org, taskID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// LinkTaskWithBody Link something to a task. Requires `iam:task.write`.
+//
+// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
+// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer. A personal page's copy is 400 `task.links`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/tasks/{task}/links (the `LinkTask` operationId).
+func (c *Client) LinkTaskWithBody(ctx context.Context, org Org, taskID TaskID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewLinkTaskRequestWithBody(c.Server, org, taskID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// LinkTask Link something to a task. Requires `iam:task.write`.
+//
+// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
+// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer. A personal page's copy is 400 `task.links`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/tasks/{task}/links (the `LinkTask` operationId).
+func (c *Client) LinkTask(ctx context.Context, org Org, taskID TaskID, body LinkTaskJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewLinkTaskRequest(c.Server, org, taskID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListTaskMoves List what happened to a task. Requires `iam:task.read`.
+//
+// Every move on the task, the latest first, at most 100 to a page, each by itself: who made it, when, where it left the task, and what they said.
+//
+// Corresponds with GET /v1/orgs/{org}/tasks/{task}/moves (the `ListTaskMoves` operationId).
+func (c *Client) ListTaskMoves(ctx context.Context, org Org, taskID TaskID, params *ListTaskMovesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListTaskMovesRequest(c.Server, org, taskID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MoveTaskWithBody Take a task up, ask about it, give it back or finish it. Requires `iam:task.write`.
+//
+// Makes one move on a task, by the rules of `lib/task`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee, whoever asked for the task and whoever is accountable make `finish`, `reopen` and `assign`. Another party's move is 403 `task.party`. No other write changes a status, an assignee, `next` or `requestedBy`, and a task always has an assignee.
+// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `task.moved`. A move the task's status does not take is 400 `task.move`, and a note or a question the move does not take, or lacks, is 400 `task.note`. Any move out of `review` withdraws what the assignee asked and nobody answered, and an `assign` to someone else withdraws every open question. The answer to an `assign` has `unshared`. An errand's token makes `progress`, `wait`, `return` and `finish` alone, on its own task.
+// As `createTask` holds it, a bot that gives work to or asks somebody the task does not name needs `iam:message.send` beside it, is 400 `task.no_person` where nobody in the task would be a person and 429 past its hourly bound. A `to` outside the organization is 400 `task.org`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/tasks/{task}/moves (the `MoveTask` operationId).
+func (c *Client) MoveTaskWithBody(ctx context.Context, org Org, taskID TaskID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMoveTaskRequestWithBody(c.Server, org, taskID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MoveTask Take a task up, ask about it, give it back or finish it. Requires `iam:task.write`.
+//
+// Makes one move on a task, by the rules of `lib/task`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee, whoever asked for the task and whoever is accountable make `finish`, `reopen` and `assign`. Another party's move is 403 `task.party`. No other write changes a status, an assignee, `next` or `requestedBy`, and a task always has an assignee.
+// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `task.moved`. A move the task's status does not take is 400 `task.move`, and a note or a question the move does not take, or lacks, is 400 `task.note`. Any move out of `review` withdraws what the assignee asked and nobody answered, and an `assign` to someone else withdraws every open question. The answer to an `assign` has `unshared`. An errand's token makes `progress`, `wait`, `return` and `finish` alone, on its own task.
+// As `createTask` holds it, a bot that gives work to or asks somebody the task does not name needs `iam:message.send` beside it, is 400 `task.no_person` where nobody in the task would be a person and 429 past its hourly bound. A `to` outside the organization is 400 `task.org`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/tasks/{task}/moves (the `MoveTask` operationId).
+func (c *Client) MoveTask(ctx context.Context, org Org, taskID TaskID, body MoveTaskJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMoveTaskRequest(c.Server, org, taskID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListTaskQuestions Read a task's questions and their answers. Requires `iam:task.read`.
+//
+// Every question asked on the task, the first first, the answered and the withdrawn included. A question is made by `createTask` and `moveTask` alone, and no operation changes one. No text of the task holds it. At most 100 to a page.
+//
+// Corresponds with GET /v1/orgs/{org}/tasks/{task}/questions (the `ListTaskQuestions` operationId).
+func (c *Client) ListTaskQuestions(ctx context.Context, org Org, taskID TaskID, params *ListTaskQuestionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListTaskQuestionsRequest(c.Server, org, taskID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AnswerTaskQuestionWithBody Answer a question of a task. Requires `iam:task.read`.
+//
+// Keeps the caller's answer to one question, once. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else in it is 403 `task.party`, a bot with its owner's task included, since a bot answers as itself. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requestedBy`, in `review`, or to whoever asked where the caller is `requestedBy`. An answer runs nothing.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/tasks/{task}/questions/{question}/answer (the `AnswerTaskQuestion` operationId).
+func (c *Client) AnswerTaskQuestionWithBody(ctx context.Context, org Org, taskID TaskID, question QuestionId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAnswerTaskQuestionRequestWithBody(c.Server, org, taskID, question, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AnswerTaskQuestion Answer a question of a task. Requires `iam:task.read`.
+//
+// Keeps the caller's answer to one question, once. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else in it is 403 `task.party`, a bot with its owner's task included, since a bot answers as itself. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requestedBy`, in `review`, or to whoever asked where the caller is `requestedBy`. An answer runs nothing.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/tasks/{task}/questions/{question}/answer (the `AnswerTaskQuestion` operationId).
+func (c *Client) AnswerTaskQuestion(ctx context.Context, org Org, taskID TaskID, question QuestionId, body AnswerTaskQuestionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAnswerTaskQuestionRequest(c.Server, org, taskID, question, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// WithdrawTaskQuestion Take back a question nobody answered. Requires `iam:task.write`.
+//
+// Takes back a question the caller asked: anyone else in the task is 403 `task.party`. It stays among the task's questions as withdrawn. An assignee who takes back what they asked goes on with the task, `doing`; any other question leaves the task where it was. One withdrawn already is answered as it stands.
+//
+// Corresponds with POST /v1/orgs/{org}/tasks/{task}/questions/{question}/withdraw (the `WithdrawTaskQuestion` operationId).
+func (c *Client) WithdrawTaskQuestion(ctx context.Context, org Org, taskID TaskID, question QuestionId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWithdrawTaskQuestionRequest(c.Server, org, taskID, question)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetTaskReadersWithBody Say who reads a task beside its parties. Requires `iam:task.write`.
+//
+// Only who may give the task on may. `version` is the task's as the caller read it, and where the readers were written since, it is 409 `task.changed`. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`, or `task.org` for one outside it. A reader added reads, comments and answers what they are asked, and changes nothing else.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/tasks/{task}/readers (the `SetTaskReaders` operationId).
+func (c *Client) SetTaskReadersWithBody(ctx context.Context, org Org, taskID TaskID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetTaskReadersRequestWithBody(c.Server, org, taskID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetTaskReaders Say who reads a task beside its parties. Requires `iam:task.write`.
+//
+// Only who may give the task on may. `version` is the task's as the caller read it, and where the readers were written since, it is 409 `task.changed`. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`, or `task.org` for one outside it. A reader added reads, comments and answers what they are asked, and changes nothing else.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/tasks/{task}/readers (the `SetTaskReaders` operationId).
+func (c *Client) SetTaskReaders(ctx context.Context, org Org, taskID TaskID, body SetTaskReadersJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetTaskReadersRequest(c.Server, org, taskID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -36519,6 +39656,200 @@ func NewTakeMyErrandRequestWithBody(server string, errand ErrandId, contentType 
 	return req, nil
 }
 
+// NewListMyInboxRequest constructs an http.Request for the ListMyInbox method
+func NewListMyInboxRequest(server string, params *ListMyInboxParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/inbox"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.OnlyOrg != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "org", *params.OnlyOrg, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Done != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "done", *params.Done, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Unread != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "unread", *params.Unread, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Link != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "link", *params.Link, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewMarkMyInboxRequest calls the generic MarkMyInbox builder with application/json body
+func NewMarkMyInboxRequest(server string, body MarkMyInboxJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewMarkMyInboxRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewMarkMyInboxRequestWithBody constructs an http.Request for the MarkMyInbox method, with any body, and a specified content type
+func NewMarkMyInboxRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/inbox"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPreviewMyLinksRequest calls the generic PreviewMyLinks builder with application/json body
+func NewPreviewMyLinksRequest(server string, body PreviewMyLinksJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPreviewMyLinksRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPreviewMyLinksRequestWithBody constructs an http.Request for the PreviewMyLinks method, with any body, and a specified content type
+func NewPreviewMyLinksRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/links/preview"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListMyOrgMailRequest constructs an http.Request for the ListMyOrgMail method
 func NewListMyOrgMailRequest(server string, params *ListMyOrgMailParams) (*http.Request, error) {
 	var err error
@@ -37759,6 +41090,132 @@ func NewRemoveMySignInRequest(server string, kind SignInKind) (*http.Request, er
 	return req, nil
 }
 
+// NewListMyTasksRequest constructs an http.Request for the ListMyTasks method
+func NewListMyTasksRequest(server string, params *ListMyTasksParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/tasks"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.OnlyOrg != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "org", *params.OnlyOrg, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.As != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "as", *params.As, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Done != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "done", *params.Done, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.From != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "from", *params.From, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.To != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "to", *params.To, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListMyTeamMailRequest constructs an http.Request for the ListMyTeamMail method
 func NewListMyTeamMailRequest(server string, params *ListMyTeamMailParams) (*http.Request, error) {
 	var err error
@@ -38396,6 +41853,175 @@ func NewUpdateOrgRequestWithBody(server string, org Org, contentType string, bod
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListAccessLogRequest constructs an http.Request for the ListAccessLog method
+func NewListAccessLogRequest(server string, org Org, params *ListAccessLogParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/access-log"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Who != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "who", *params.Who, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.WhoKind != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "whoKind", *params.WhoKind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Kind != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "kind", *params.Kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Result != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "result", *params.Result, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.From != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "from", *params.From, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.To != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "to", *params.To, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Q != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", *params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Automatic != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "automatic", *params.Automatic, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -39451,6 +43077,176 @@ func NewListBotEventsRequest(server string, org Org, botSlug BotSlug, params *Li
 	return req, nil
 }
 
+// NewListBotInboxRequest constructs an http.Request for the ListBotInbox method
+func NewListBotInboxRequest(server string, org Org, botSlug BotSlug, params *ListBotInboxParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", botSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/bots/" + pathParam1 + "/inbox"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Done != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "done", *params.Done, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Unread != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "unread", *params.Unread, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Link != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "link", *params.Link, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewMarkBotInboxRequest calls the generic MarkBotInbox builder with application/json body
+func NewMarkBotInboxRequest(server string, org Org, botSlug BotSlug, body MarkBotInboxJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewMarkBotInboxRequestWithBody(server, org, botSlug, "application/json", bodyReader)
+}
+
+// NewMarkBotInboxRequestWithBody constructs an http.Request for the MarkBotInbox method, with any body, and a specified content type
+func NewMarkBotInboxRequestWithBody(server string, org Org, botSlug BotSlug, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", botSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/bots/" + pathParam1 + "/inbox"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewSetDeclaredBotLookRequest calls the generic SetDeclaredBotLook builder with application/json body
 func NewSetDeclaredBotLookRequest(server string, org Org, botSlug BotSlug, body SetDeclaredBotLookJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -39852,6 +43648,98 @@ func NewSwitchOffBotRequest(server string, org Org, botSlug BotSlug) (*http.Requ
 	}
 
 	req, err := http.NewRequest(http.MethodPut, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListBotTasksRequest constructs an http.Request for the ListBotTasks method
+func NewListBotTasksRequest(server string, org Org, botSlug BotSlug, params *ListBotTasksParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", botSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/bots/" + pathParam1 + "/tasks"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Done != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "done", *params.Done, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -49392,6 +53280,53 @@ func NewLeaveOrgRequest(server string, org Org) (*http.Request, error) {
 	return req, nil
 }
 
+// NewPreviewLinksRequest calls the generic PreviewLinks builder with application/json body
+func NewPreviewLinksRequest(server string, org Org, body PreviewLinksJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPreviewLinksRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewPreviewLinksRequestWithBody constructs an http.Request for the PreviewLinks method, with any body, and a specified content type
+func NewPreviewLinksRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/links/preview"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewSendOrgMailRequest calls the generic SendOrgMail builder with application/json body
 func NewSendOrgMailRequest(server string, org Org, body SendOrgMailJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -56615,6 +60550,87 @@ func NewListSendEventsRequest(server string, org Org, params *ListSendEventsPara
 	return req, nil
 }
 
+// NewListOrgServicesRequest constructs an http.Request for the ListOrgServices method
+func NewListOrgServicesRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/services"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetOrgServiceRequest calls the generic SetOrgService builder with application/json body
+func NewSetOrgServiceRequest(server string, org Org, body SetOrgServiceJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetOrgServiceRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewSetOrgServiceRequestWithBody constructs an http.Request for the SetOrgService method, with any body, and a specified content type
+func NewSetOrgServiceRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/services"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListOrgSkillsRequest constructs an http.Request for the ListOrgSkills method
 func NewListOrgSkillsRequest(server string, org Org, params *ListOrgSkillsParams) (*http.Request, error) {
 	var err error
@@ -57084,6 +61100,1127 @@ func NewGetOrgSkillVersionRequest(server string, org Org, skillID SkillID, skill
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewListTasksRequest constructs an http.Request for the ListTasks method
+func NewListTasksRequest(server string, org Org, params *ListTasksParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/tasks"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Id != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "id", *params.Id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Link != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "link", *params.Link, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateTaskRequest calls the generic CreateTask builder with application/json body
+func NewCreateTaskRequest(server string, org Org, body CreateTaskJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateTaskRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewCreateTaskRequestWithBody constructs an http.Request for the CreateTask method, with any body, and a specified content type
+func NewCreateTaskRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/tasks"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteTaskRequest constructs an http.Request for the DeleteTask method
+func NewDeleteTaskRequest(server string, org Org, taskID TaskID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "task", taskID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/tasks/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetTaskRequest constructs an http.Request for the GetTask method
+func NewGetTaskRequest(server string, org Org, taskID TaskID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "task", taskID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/tasks/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewChangeTaskRequest calls the generic ChangeTask builder with application/json body
+func NewChangeTaskRequest(server string, org Org, taskID TaskID, body ChangeTaskJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangeTaskRequestWithBody(server, org, taskID, "application/json", bodyReader)
+}
+
+// NewChangeTaskRequestWithBody constructs an http.Request for the ChangeTask method, with any body, and a specified content type
+func NewChangeTaskRequestWithBody(server string, org Org, taskID TaskID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "task", taskID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/tasks/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListTaskCommentsRequest constructs an http.Request for the ListTaskComments method
+func NewListTaskCommentsRequest(server string, org Org, taskID TaskID, params *ListTaskCommentsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "task", taskID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/tasks/" + pathParam1 + "/comments"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCommentTaskRequest calls the generic CommentTask builder with application/json body
+func NewCommentTaskRequest(server string, org Org, taskID TaskID, body CommentTaskJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCommentTaskRequestWithBody(server, org, taskID, "application/json", bodyReader)
+}
+
+// NewCommentTaskRequestWithBody constructs an http.Request for the CommentTask method, with any body, and a specified content type
+func NewCommentTaskRequestWithBody(server string, org Org, taskID TaskID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "task", taskID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/tasks/" + pathParam1 + "/comments"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteTaskCommentRequest constructs an http.Request for the DeleteTaskComment method
+func NewDeleteTaskCommentRequest(server string, org Org, taskID TaskID, taskCommentID TaskCommentID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "task", taskID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "comment", taskCommentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/tasks/" + pathParam1 + "/comments/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewChangeTaskCommentRequest calls the generic ChangeTaskComment builder with application/json body
+func NewChangeTaskCommentRequest(server string, org Org, taskID TaskID, taskCommentID TaskCommentID, body ChangeTaskCommentJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangeTaskCommentRequestWithBody(server, org, taskID, taskCommentID, "application/json", bodyReader)
+}
+
+// NewChangeTaskCommentRequestWithBody constructs an http.Request for the ChangeTaskComment method, with any body, and a specified content type
+func NewChangeTaskCommentRequestWithBody(server string, org Org, taskID TaskID, taskCommentID TaskCommentID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "task", taskID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "comment", taskCommentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/tasks/" + pathParam1 + "/comments/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewTakeTaskFromMyBotRequest constructs an http.Request for the TakeTaskFromMyBot method
+func NewTakeTaskFromMyBotRequest(server string, org Org, taskID TaskID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "task", taskID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/tasks/" + pathParam1 + "/errand"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGiveTaskToMyBotRequest calls the generic GiveTaskToMyBot builder with application/json body
+func NewGiveTaskToMyBotRequest(server string, org Org, taskID TaskID, body GiveTaskToMyBotJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewGiveTaskToMyBotRequestWithBody(server, org, taskID, "application/json", bodyReader)
+}
+
+// NewGiveTaskToMyBotRequestWithBody constructs an http.Request for the GiveTaskToMyBot method, with any body, and a specified content type
+func NewGiveTaskToMyBotRequestWithBody(server string, org Org, taskID TaskID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "task", taskID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/tasks/" + pathParam1 + "/errand"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewUnlinkTaskRequest constructs an http.Request for the UnlinkTask method
+func NewUnlinkTaskRequest(server string, org Org, taskID TaskID, params *UnlinkTaskParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "task", taskID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/tasks/" + pathParam1 + "/links"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "link", params.Link, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "version", params.Version, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewLinkTaskRequest calls the generic LinkTask builder with application/json body
+func NewLinkTaskRequest(server string, org Org, taskID TaskID, body LinkTaskJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewLinkTaskRequestWithBody(server, org, taskID, "application/json", bodyReader)
+}
+
+// NewLinkTaskRequestWithBody constructs an http.Request for the LinkTask method, with any body, and a specified content type
+func NewLinkTaskRequestWithBody(server string, org Org, taskID TaskID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "task", taskID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/tasks/" + pathParam1 + "/links"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListTaskMovesRequest constructs an http.Request for the ListTaskMoves method
+func NewListTaskMovesRequest(server string, org Org, taskID TaskID, params *ListTaskMovesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "task", taskID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/tasks/" + pathParam1 + "/moves"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewMoveTaskRequest calls the generic MoveTask builder with application/json body
+func NewMoveTaskRequest(server string, org Org, taskID TaskID, body MoveTaskJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewMoveTaskRequestWithBody(server, org, taskID, "application/json", bodyReader)
+}
+
+// NewMoveTaskRequestWithBody constructs an http.Request for the MoveTask method, with any body, and a specified content type
+func NewMoveTaskRequestWithBody(server string, org Org, taskID TaskID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "task", taskID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/tasks/" + pathParam1 + "/moves"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListTaskQuestionsRequest constructs an http.Request for the ListTaskQuestions method
+func NewListTaskQuestionsRequest(server string, org Org, taskID TaskID, params *ListTaskQuestionsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "task", taskID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/tasks/" + pathParam1 + "/questions"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAnswerTaskQuestionRequest calls the generic AnswerTaskQuestion builder with application/json body
+func NewAnswerTaskQuestionRequest(server string, org Org, taskID TaskID, question QuestionId, body AnswerTaskQuestionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAnswerTaskQuestionRequestWithBody(server, org, taskID, question, "application/json", bodyReader)
+}
+
+// NewAnswerTaskQuestionRequestWithBody constructs an http.Request for the AnswerTaskQuestion method, with any body, and a specified content type
+func NewAnswerTaskQuestionRequestWithBody(server string, org Org, taskID TaskID, question QuestionId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "task", taskID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "question", question, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/tasks/" + pathParam1 + "/questions/" + pathParam2 + "/answer"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewWithdrawTaskQuestionRequest constructs an http.Request for the WithdrawTaskQuestion method
+func NewWithdrawTaskQuestionRequest(server string, org Org, taskID TaskID, question QuestionId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "task", taskID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "question", question, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/tasks/" + pathParam1 + "/questions/" + pathParam2 + "/withdraw"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetTaskReadersRequest calls the generic SetTaskReaders builder with application/json body
+func NewSetTaskReadersRequest(server string, org Org, taskID TaskID, body SetTaskReadersJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetTaskReadersRequestWithBody(server, org, taskID, "application/json", bodyReader)
+}
+
+// NewSetTaskReadersRequestWithBody constructs an http.Request for the SetTaskReaders method, with any body, and a specified content type
+func NewSetTaskReadersRequestWithBody(server string, org Org, taskID TaskID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "task", taskID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/tasks/" + pathParam1 + "/readers"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -58349,7 +63486,7 @@ type ClientWithResponsesInterface interface {
 	// `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. Without an `actor_token` the form takes no `scope` or `resource`.
 	// **A desktop's exchange for a bot** (garam-server ADR-0362 decision 4, ADR-0372) adds an `actor_token` of `actor_token_type` `urn:ietf:params:oauth:token-type:jwt`. The `subject_token` is then the access token of a native client's session bound to a key (ADR-0370), and the `actor_token` is a bot assertion the desktop signed with that same session key: an ES256 JWT whose header has `typ` `bot-assertion+jwt` and carries that key as `jwk`, and whose claims are `sub` (the bot's GRN), `aud` (the token endpoint's URL), `iat`, `exp` (at most 60 seconds after `iat`), a `jti` and `cnf` holding the public `jwk` the delegated token is to be bound to. The request names one `audience`, and as RFC 8693's `scope` the action names asked for, at least one, and no `resource`. The answer is an RS256 JWT of `sub`, the person who owns the bot's record and not whoever the request names, `act.sub`, the bot's GRN, `aud`, `scope`, `client_id`, the client the session was opened for, `cnf.jkt`, the RFC 7638 thumbprint of the assertion's `cnf.jwk`, `iat`, `exp`, `jti` and `sid`. It lives at most 600 seconds and no longer than the session does.
 	// Each of these answers `invalid_grant` and issues nothing: a subject token whose session is bound to no key; an assertion signed by another key than the session's, malformed, lapsed, older than 60 seconds, naming another audience or carrying a `cnf.jwk` that is not a public P-256 key; an assertion whose `jti` garam has seen, so that a replay of the same request is refused; and a bot the session's person does not own, one under no organization, whose owner no record names yet, and one whose registration is not active. An `actor_token` of another `actor_token_type`, a missing `scope`, and an `actor_token_type` without an `actor_token` answer `invalid_request`, as does a `scope` of more than 32 names, a repeated name, or a name that is no action of the audience's service in garam's catalogue. The scope only names what is asked: what the bot may do is decided when the token is used, by the policy service, for the owner and the bot both.
-	// **`errand`** makes it a token for one run of an errand (garam-server ADR-0395 decision 12): the bot is a personal one, the `audience` is the issuer's own URL, and the scope is `iam:document.read`, `iam:document.write` or both. The JWT also carries `errand` and `run`, the number of the errand's last run. `invalid_grant` answers an errand that is not the person's or not that bot's, one that is not `working`, and a session or a `cnf.jwk` other than those that took the run. The token is presented under the `DPoP` scheme with a proof of its key, and reaches the routes garam-server ADR-0395 decision 13 lists and no other.
+	// **`errand`** makes it a token for one run of an errand (garam-server ADR-0395 decision 12): the bot is a personal one, the `audience` is the issuer's own URL, and the scope is any of `iam:document.read`, `iam:document.write`, `iam:task.read` and `iam:task.write`, the last two for the errand's own task alone (ADR-0475, garam-server ADR-0467 decision 8). The JWT also carries `errand` and `run`, the number of the errand's last run. `invalid_grant` answers an errand that is not the person's or not that bot's, one that is not `working`, and a session or a `cnf.jwk` other than those that took the run. The token is presented under the `DPoP` scheme with a proof of its key, and reaches the routes garam-server ADR-0395 decision 13 lists and no other. Of the operations on a task those are `getTask`, `listTaskMoves`, `moveTask`, `listTaskQuestions`, `listTaskComments` and `commentTask`, on the errand's task.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -58365,7 +63502,7 @@ type ClientWithResponsesInterface interface {
 	// `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. Without an `actor_token` the form takes no `scope` or `resource`.
 	// **A desktop's exchange for a bot** (garam-server ADR-0362 decision 4, ADR-0372) adds an `actor_token` of `actor_token_type` `urn:ietf:params:oauth:token-type:jwt`. The `subject_token` is then the access token of a native client's session bound to a key (ADR-0370), and the `actor_token` is a bot assertion the desktop signed with that same session key: an ES256 JWT whose header has `typ` `bot-assertion+jwt` and carries that key as `jwk`, and whose claims are `sub` (the bot's GRN), `aud` (the token endpoint's URL), `iat`, `exp` (at most 60 seconds after `iat`), a `jti` and `cnf` holding the public `jwk` the delegated token is to be bound to. The request names one `audience`, and as RFC 8693's `scope` the action names asked for, at least one, and no `resource`. The answer is an RS256 JWT of `sub`, the person who owns the bot's record and not whoever the request names, `act.sub`, the bot's GRN, `aud`, `scope`, `client_id`, the client the session was opened for, `cnf.jkt`, the RFC 7638 thumbprint of the assertion's `cnf.jwk`, `iat`, `exp`, `jti` and `sid`. It lives at most 600 seconds and no longer than the session does.
 	// Each of these answers `invalid_grant` and issues nothing: a subject token whose session is bound to no key; an assertion signed by another key than the session's, malformed, lapsed, older than 60 seconds, naming another audience or carrying a `cnf.jwk` that is not a public P-256 key; an assertion whose `jti` garam has seen, so that a replay of the same request is refused; and a bot the session's person does not own, one under no organization, whose owner no record names yet, and one whose registration is not active. An `actor_token` of another `actor_token_type`, a missing `scope`, and an `actor_token_type` without an `actor_token` answer `invalid_request`, as does a `scope` of more than 32 names, a repeated name, or a name that is no action of the audience's service in garam's catalogue. The scope only names what is asked: what the bot may do is decided when the token is used, by the policy service, for the owner and the bot both.
-	// **`errand`** makes it a token for one run of an errand (garam-server ADR-0395 decision 12): the bot is a personal one, the `audience` is the issuer's own URL, and the scope is `iam:document.read`, `iam:document.write` or both. The JWT also carries `errand` and `run`, the number of the errand's last run. `invalid_grant` answers an errand that is not the person's or not that bot's, one that is not `working`, and a session or a `cnf.jwk` other than those that took the run. The token is presented under the `DPoP` scheme with a proof of its key, and reaches the routes garam-server ADR-0395 decision 13 lists and no other.
+	// **`errand`** makes it a token for one run of an errand (garam-server ADR-0395 decision 12): the bot is a personal one, the `audience` is the issuer's own URL, and the scope is any of `iam:document.read`, `iam:document.write`, `iam:task.read` and `iam:task.write`, the last two for the errand's own task alone (ADR-0475, garam-server ADR-0467 decision 8). The JWT also carries `errand` and `run`, the number of the errand's last run. `invalid_grant` answers an errand that is not the person's or not that bot's, one that is not `working`, and a session or a `cnf.jwk` other than those that took the run. The token is presented under the `DPoP` scheme with a proof of its key, and reaches the routes garam-server ADR-0395 decision 13 lists and no other. Of the operations on a task those are `getTask`, `listTaskMoves`, `moveTask`, `listTaskQuestions`, `listTaskComments` and `commentTask`, on the errand's task.
 	//
 	// Takes a body of the `application/x-www-form-urlencoded` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -59256,6 +64393,7 @@ type ClientWithResponsesInterface interface {
 	// Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others, and is not taken where the readers are too many to name. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
 	// A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page, or tell others of one, the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
 	// A garam of before answers 404.
+	// Once the organization's tasks are moved, a client reads nothing from the body and reads the task with `getTask`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -59267,6 +64405,7 @@ type ClientWithResponsesInterface interface {
 	// Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others, and is not taken where the readers are too many to name. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
 	// A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page, or tell others of one, the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
 	// A garam of before answers 404.
+	// Once the organization's tasks are moved, a client reads nothing from the body and reads the task with `getTask`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -59277,6 +64416,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
 	// A garam of before answers 404.
+	// Once the organization's tasks are moved, a client reads nothing from the body and reads the task with `getTask`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -59287,6 +64427,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
 	// A garam of before answers 404.
+	// Once the organization's tasks are moved, a client reads nothing from the body and reads the task with `getTask`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -59312,6 +64453,56 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/me/errands/{errand}/take (the `TakeMyErrand` operationId).
 	TakeMyErrandWithResponse(ctx context.Context, errand ErrandId, body TakeMyErrandJSONRequestBody, reqEditors ...RequestEditorFn) (*TakeMyErrandResponse, error)
+
+	// ListMyInboxWithResponse List the caller's Inbox in every organization.
+	//
+	// One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100. Rows are of one link where their `link` is the same without its locator. A link is answered with its latest 20 rows, and `more` names those that have more; with `link`, the rows of that link alone are listed, the latest first, and `pageSize` counts rows, at most 100. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right.
+	// Each organization is read by itself and `orgs` says how each went (garam-server ADR-0395 decision 7), one whose tasks are not moved yet as `unavailable`. The rows of no organization are listed beside them, and `outsideOrgs` says how reading those went.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/me/inbox (the `ListMyInbox` operationId).
+	ListMyInboxWithResponse(ctx context.Context, params *ListMyInboxParams, reqEditors ...RequestEditorFn) (*ListMyInboxResponse, error)
+
+	// MarkMyInboxWithBodyWithResponse Mark rows of the caller's Inbox.
+	//
+	// `read` is set as a row is opened and can be taken back; `done` puts a row away; `later` puts it off until a time, which is at most a year away, and an empty one takes that back. A row with a question or a request of it still open is not put away: 409 `inbox.your_turn`, and nothing is marked. An ID that is no row of the caller's is passed over. Nothing of what a row links changes.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/inbox (the `MarkMyInbox` operationId).
+	MarkMyInboxWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MarkMyInboxResponse, error)
+
+	// MarkMyInboxWithResponse Mark rows of the caller's Inbox.
+	//
+	// `read` is set as a row is opened and can be taken back; `done` puts a row away; `later` puts it off until a time, which is at most a year away, and an empty one takes that back. A row with a question or a request of it still open is not put away: 409 `inbox.your_turn`, and nothing is marked. An ID that is no row of the caller's is passed over. Nothing of what a row links changes.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/inbox (the `MarkMyInbox` operationId).
+	MarkMyInboxWithResponse(ctx context.Context, body MarkMyInboxJSONRequestBody, reqEditors ...RequestEditorFn) (*MarkMyInboxResponse, error)
+
+	// PreviewMyLinksWithBodyWithResponse Read what links of no organization lead to.
+	//
+	// Answers one preview for each link, in the order asked, read by the caller's own right as it is shown (ADR-0475 decision 14). What they may not read and what is no longer there are one state, `hidden`. A service that is turned off answers `off`, and one that fails or takes over 2 seconds `unavailable`.
+	//
+	// These are the links of a row that has no `org`: the copy of a personal page its owner shared.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/links/preview (the `PreviewMyLinks` operationId).
+	PreviewMyLinksWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewMyLinksResponse, error)
+
+	// PreviewMyLinksWithResponse Read what links of no organization lead to.
+	//
+	// Answers one preview for each link, in the order asked, read by the caller's own right as it is shown (ADR-0475 decision 14). What they may not read and what is no longer there are one state, `hidden`. A service that is turned off answers `off`, and one that fails or takes over 2 seconds `unavailable`.
+	//
+	// These are the links of a row that has no `org`: the copy of a personal page its owner shared.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/links/preview (the `PreviewMyLinks` operationId).
+	PreviewMyLinksWithResponse(ctx context.Context, body PreviewMyLinksJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewMyLinksResponse, error)
 
 	// ListMyOrgMailWithResponse Read the mail organizations sent to every member that reached the caller.
 	//
@@ -59754,6 +64945,16 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /v1/me/sign-ins/{kind} (the `RemoveMySignIn` operationId).
 	RemoveMySignInWithResponse(ctx context.Context, kind SignInKind, reqEditors ...RequestEditorFn) (*RemoveMySignInResponse, error)
 
+	// ListMyTasksWithResponse List the caller's tasks in every organization.
+	//
+	// The tasks that name the caller as `assignee`, `next`, `requestedBy` or accountable, of every organization they are an active member of: those not done, in the order of `TaskStage` and the latest move first within one, or with `done` those that are. At most 100 to a page, without `text`. With `as=reader` they are instead those the caller was added to read, and no row of the Inbox tells them of one: whoever wants them told mentions them in a comment. `counts` is of the whole list. A task a PC keeps is not here: the desktop puts its own beside these.
+	// Each organization is read by itself and `orgs` says how each went (garam-server ADR-0395 decision 7). One whose tasks are not moved yet is `unavailable`, and the page token holds its place.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/me/tasks (the `ListMyTasks` operationId).
+	ListMyTasksWithResponse(ctx context.Context, params *ListMyTasksParams, reqEditors ...RequestEditorFn) (*ListMyTasksResponse, error)
+
 	// ListMyTeamMailWithResponse List the mail of teams that the signed-in person receives and nobody has answered.
 	//
 	// The oldest first, at most 100 to a page, from every organization the caller is an active member of. Reading takes nothing: a piece stays until it is answered. Who receives it is `sendTeamMail`'s to say and is decided at each read, so a piece the caller receives no longer, and one they wrote, are not here.
@@ -59877,7 +65078,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// `confirmation` is the one `getOrgDeletionPreview` answered with what the caller was shown. The deletion is refused with 409 `org.changed` where a member joined or left since, where an app of the organization was installed in another one since, or where a cluster the preview showed as reachable is no longer: read the preview again and ask once more. Left out, it stands for an organization of the caller alone, with no app installed elsewhere and no cluster that cannot be reached. Nobody joins the organization while it is being deleted.
 	//
-	// The bots declared on its clusters are taken away first. The request waits some seconds for each cluster that can be reached to report that they are gone, and answers 409 `org.clusters_busy` where one is not done: the same request again goes on. A cluster the preview showed as not reachable is not waited for, and what it runs stays there.
+	// The bots declared on its clusters are taken away first. The request waits some seconds for each cluster that can be reached to report that they are gone, and answers 409 `org.clusters_busy` where one is not done: the same request again goes on. A cluster the preview showed as not reachable is not waited for, and what it runs stays there. Each service then erases what it keeps of the organization; one not done within 20 seconds is 409 `org.services_busy`, and from the first of them asked the deletion is not taken back and every other operation of the organization answers 409 `org.deleting` (ADR-0475 decision 17, garam-server ADR-0467 decision 15).
 	//
 	// Each app connection of the organization is revoked at its provider. A provider that does not answer within some seconds does not hold the deletion back.
 	//
@@ -59908,6 +65109,23 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PATCH /v1/orgs/{org} (the `UpdateOrg` operationId).
 	UpdateOrgWithResponse(ctx context.Context, org Org, body UpdateOrgJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateOrgResponse, error)
+
+	// ListAccessLogWithResponse Read an organization's access log, newest first. Requires `iam:audit.read`.
+	//
+	// One list of what was changed in the organization, what the policy service wrote of its rules, what was refused and which of its members' bots had a chat or a mailbox opened by their owner or a personal bot of theirs (garam-server ADR-0473). A read that was permitted is not in it, nor is a message sent (`listSendEvents`), a token issued to a bot (`listCredentialEvents`) or a rule tried without being stored (`listAuditRecords`).
+	//
+	// `iam:audit.read` on the organization is decided by the policy service at each page. The lines of kind `opened` also require `iam:bot.register`; without it they are left out and `openedWithheld` is true.
+	//
+	// Lines are ordered by `at`, then by the source of the line, then by its identifier within the source, all descending. A name is answered only where the caller may read the thing it names, and `q` finds nothing by a name the caller may not read.
+	//
+	// A change can be undone from its line by `undoable`, `undoneBy` and `undoes`. In this version of the API no change can be undone: `undoable` is false and `undoneBy` and `undoes` are absent on every line.
+	//
+	// Where one of the two databases the list is read from does not answer, the request is refused with 503 and no part of a page is answered.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/access-log (the `ListAccessLog` operationId).
+	ListAccessLogWithResponse(ctx context.Context, org Org, params *ListAccessLogParams, reqEditors ...RequestEditorFn) (*ListAccessLogResponse, error)
 
 	// ListAppsWithResponse List the apps an organization may install. Requires the `member` role.
 	//
@@ -60163,6 +65381,35 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/events (the `ListBotEvents` operationId).
 	ListBotEventsWithResponse(ctx context.Context, org Org, botSlug BotSlug, params *ListBotEventsParams, reqEditors ...RequestEditorFn) (*ListBotEventsResponse, error)
 
+	// ListBotInboxWithResponse List a bot's Inbox. Requires `iam:task.read`.
+	//
+	// One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100. Rows are of one link where their `link` is the same without its locator. A link is answered with its latest 20 rows, and `more` names those that have more; with `link`, the rows of that link alone are listed, the latest first, and `pageSize` counts rows, at most 100. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right.
+	// The bot reads it and its owner does, and it is not found for anyone else. Mail to a bot is not among these rows: it keeps its own queue.
+	// A page's title, and any other words of it, are answered to a bot's token only where it also has `iam:document.read`, and are `hidden` without it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/inbox (the `ListBotInbox` operationId).
+	ListBotInboxWithResponse(ctx context.Context, org Org, botSlug BotSlug, params *ListBotInboxParams, reqEditors ...RequestEditorFn) (*ListBotInboxResponse, error)
+
+	// MarkBotInboxWithBodyWithResponse Mark rows of a bot's Inbox. Requires `iam:task.read`.
+	//
+	// As `markMyInbox` marks a person's. The bot alone marks them: its owner reads the rows and changes none of the marks (ADR-0475 decision 11).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/bots/{bot}/inbox (the `MarkBotInbox` operationId).
+	MarkBotInboxWithBodyWithResponse(ctx context.Context, org Org, botSlug BotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MarkBotInboxResponse, error)
+
+	// MarkBotInboxWithResponse Mark rows of a bot's Inbox. Requires `iam:task.read`.
+	//
+	// As `markMyInbox` marks a person's. The bot alone marks them: its owner reads the rows and changes none of the marks (ADR-0475 decision 11).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/bots/{bot}/inbox (the `MarkBotInbox` operationId).
+	MarkBotInboxWithResponse(ctx context.Context, org Org, botSlug BotSlug, body MarkBotInboxJSONRequestBody, reqEditors ...RequestEditorFn) (*MarkBotInboxResponse, error)
+
 	// SetDeclaredBotLookWithBodyWithResponse Set how a declared bot is drawn. Requires `iam:bot.read` in the organization and `iam:bot.place` on the instance.
 	//
 	// Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`, `searchContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It asks `iam:bot.read` in the organization and `iam:bot.place` on the instance the bot is declared on. Unlike writing the declaration, it does not ask whether the installation may run a bot. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
@@ -60270,6 +65517,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /v1/orgs/{org}/bots/{bot}/switch-off (the `SwitchOffBot` operationId).
 	SwitchOffBotWithResponse(ctx context.Context, org Org, botSlug BotSlug, reqEditors ...RequestEditorFn) (*SwitchOffBotResponse, error)
+
+	// ListBotTasksWithResponse List a bot's tasks. Requires `iam:task.read`.
+	//
+	// The tasks of the organization that name the bot as `assignee`, `next` or `requestedBy` or as accountable, as they stand for the bot and in the order of `listMyTasks`. The bot reads it and its owner does, and it is not found for anyone else. Reading it takes nothing up.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/tasks (the `ListBotTasks` operationId).
+	ListBotTasksWithResponse(ctx context.Context, org Org, botSlug BotSlug, params *ListBotTasksParams, reqEditors ...RequestEditorFn) (*ListBotTasksResponse, error)
 
 	// WatchBotWithResponse Watch a bot work. Requires the `iam:bot.watch` action.
 	//
@@ -62622,6 +67878,26 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/leave (the `LeaveOrg` operationId).
 	LeaveOrgWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*LeaveOrgResponse, error)
 
+	// PreviewLinksWithBodyWithResponse Read what links of an organization lead to. Is a member or a bot of it.
+	//
+	// Answers one preview for each link, in the order asked, read by the caller's own right as it is shown (ADR-0475 decision 14). What they may not read and what is no longer there are one state, `hidden`. A service that is turned off answers `off`, and one that fails or takes over 2 seconds `unavailable`.
+	// A page's title, and any other words of it, are answered to a bot's token only where it also has `iam:document.read`, and are `hidden` without it.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/links/preview (the `PreviewLinks` operationId).
+	PreviewLinksWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewLinksResponse, error)
+
+	// PreviewLinksWithResponse Read what links of an organization lead to. Is a member or a bot of it.
+	//
+	// Answers one preview for each link, in the order asked, read by the caller's own right as it is shown (ADR-0475 decision 14). What they may not read and what is no longer there are one state, `hidden`. A service that is turned off answers `off`, and one that fails or takes over 2 seconds `unavailable`.
+	// A page's title, and any other words of it, are answered to a bot's token only where it also has `iam:document.read`, and are `hidden` without it.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/links/preview (the `PreviewLinks` operationId).
+	PreviewLinksWithResponse(ctx context.Context, org Org, body PreviewLinksJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewLinksResponse, error)
+
 	// SendOrgMailWithBodyWithResponse Send one mail to every member of an organization. Requires the `admin` role.
 	//
 	// Keeps one mail and one delivery for each member the organization has at that moment, in one transaction (ADR-0282); a member who joins later does not read it. Bots are not members and receive none. A member reads what they were sent with `listMyOrgMail`. Authorized as `iam:mail.send` on the organization, which administrators hold: a member is refused with 403.
@@ -64508,6 +69784,33 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/send-events (the `ListSendEvents` operationId).
 	ListSendEventsWithResponse(ctx context.Context, org Org, params *ListSendEventsParams, reqEditors ...RequestEditorFn) (*ListSendEventsResponse, error)
 
+	// ListOrgServicesWithResponse Read which services an organization has on. Is a member or a bot of it.
+	//
+	// garam is the base and is always there; a service is what an organization turns on over it, and `cowork` is the first (ADR-0475 decisions 1 and 16). One nobody changed is on. A garam of before answers 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/services (the `ListOrgServices` operationId).
+	ListOrgServicesWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListOrgServicesResponse, error)
+
+	// SetOrgServiceWithBodyWithResponse Turn a service of an organization on or off. Requires `iam:org.update`; takes a person's session alone.
+	//
+	// Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 `org.tasks_not_moved` until the organization's tasks are moved. Saying what already holds answers the list as it is.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/services (the `SetOrgService` operationId).
+	SetOrgServiceWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetOrgServiceResponse, error)
+
+	// SetOrgServiceWithResponse Turn a service of an organization on or off. Requires `iam:org.update`; takes a person's session alone.
+	//
+	// Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 `org.tasks_not_moved` until the organization's tasks are moved. Saying what already holds answers the list as it is.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/services (the `SetOrgService` operationId).
+	SetOrgServiceWithResponse(ctx context.Context, org Org, body SetOrgServiceJSONRequestBody, reqEditors ...RequestEditorFn) (*SetOrgServiceResponse, error)
+
 	// ListOrgSkillsWithResponse List the organization's skills. Takes a person's session alone.
 	//
 	// Answers the skills whose page is directly under the skills' page and that the caller may read. A caller who may apply skills (`mayApply`, `iam:bot.configure` on the organization) is answered every applied skill besides, wherever its page is.
@@ -64660,6 +69963,274 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /v1/orgs/{org}/skills/{skill}/versions/{version} (the `GetOrgSkillVersion` operationId).
 	GetOrgSkillVersionWithResponse(ctx context.Context, org Org, skillID SkillID, skillVersion SkillVersion, reqEditors ...RequestEditorFn) (*GetOrgSkillVersionResponse, error)
+
+	// ListTasksWithResponse Read tasks by their IDs, or those that link something. Requires `iam:task.read`.
+	//
+	// Exactly one of `id` and `link`, else 400. The tasks of the organization the caller is in: with `id`, those of them that are there, in the order asked and all in one page; with `link`, those that link it, the latest move first and at most 100 to a page. Nothing is said of a task the caller is not in, neither that it is there nor how many (ADR-0475 decision 14). A task here has no `text`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/tasks (the `ListTasks` operationId).
+	ListTasksWithResponse(ctx context.Context, org Org, params *ListTasksParams, reqEditors ...RequestEditorFn) (*ListTasksResponse, error)
+
+	// CreateTaskWithBodyWithResponse Make a task and give it to someone. Requires `iam:task.write`.
+	//
+	// Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again by the one who made the task answers the task there is, so a lost answer makes no second one. Any other use of an `id` that a task has or had, or that a page of the organization has, is 409 `task.id`, in the same words whichever it is and whether or not the caller is in that task.
+	// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name needs `iam:message.send` beside it. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
+	// An organization whose tasks are not moved yet answers 404 to every operation on a task, and one being moved 503 `cowork.tasks_moving`.
+	// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/tasks (the `CreateTask` operationId).
+	CreateTaskWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateTaskResponse, error)
+
+	// CreateTaskWithResponse Make a task and give it to someone. Requires `iam:task.write`.
+	//
+	// Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again by the one who made the task answers the task there is, so a lost answer makes no second one. Any other use of an `id` that a task has or had, or that a page of the organization has, is 409 `task.id`, in the same words whichever it is and whether or not the caller is in that task.
+	// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name needs `iam:message.send` beside it. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
+	// An organization whose tasks are not moved yet answers 404 to every operation on a task, and one being moved 503 `cowork.tasks_moving`.
+	// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/tasks (the `CreateTask` operationId).
+	CreateTaskWithResponse(ctx context.Context, org Org, body CreateTaskJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateTaskResponse, error)
+
+	// DeleteTaskWithResponse Delete a task for good. Requires `iam:task.write`.
+	//
+	// Only whoever asked for the task or is accountable may, anyone else in it being 403 `task.party`. Its moves, questions, comments and errand go with it, and there is no trash. A task already gone answers 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/tasks/{task} (the `DeleteTask` operationId).
+	DeleteTaskWithResponse(ctx context.Context, org Org, taskID TaskID, reqEditors ...RequestEditorFn) (*DeleteTaskResponse, error)
+
+	// GetTaskWithResponse Read a task. Requires `iam:task.read`.
+	//
+	// Whoever is in the task reads it: its parties, whoever is asked in it, the readers added, and the owner of a bot among them. Anyone else, an administrator too, gets 404, as for a task that is not there (ADR-0475 decision 5). An errand's token reads its own task, with `previews` of its links, and is refused on any other.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/tasks/{task} (the `GetTask` operationId).
+	GetTaskWithResponse(ctx context.Context, org Org, taskID TaskID, reqEditors ...RequestEditorFn) (*GetTaskResponse, error)
+
+	// ChangeTaskWithBodyWithResponse Change a task's title, text, due date or who answers for it. Requires `iam:task.write`.
+	//
+	// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`: a move, an answer or a comment since refuses nothing. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept. An `accountable` outside the organization is 400 `task.org`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/tasks/{task} (the `ChangeTask` operationId).
+	ChangeTaskWithBodyWithResponse(ctx context.Context, org Org, taskID TaskID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeTaskResponse, error)
+
+	// ChangeTaskWithResponse Change a task's title, text, due date or who answers for it. Requires `iam:task.write`.
+	//
+	// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`: a move, an answer or a comment since refuses nothing. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept. An `accountable` outside the organization is 400 `task.org`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/tasks/{task} (the `ChangeTask` operationId).
+	ChangeTaskWithResponse(ctx context.Context, org Org, taskID TaskID, body ChangeTaskJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeTaskResponse, error)
+
+	// ListTaskCommentsWithResponse Read a task's comments. Requires `iam:task.read`.
+	//
+	// A flat list, the first first. Whoever is in the task reads all of it, and nobody else does. At most 100 to a page.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/tasks/{task}/comments (the `ListTaskComments` operationId).
+	ListTaskCommentsWithResponse(ctx context.Context, org Org, taskID TaskID, params *ListTaskCommentsParams, reqEditors ...RequestEditorFn) (*ListTaskCommentsResponse, error)
+
+	// CommentTaskWithBodyWithResponse Comment on a task. Requires `iam:task.read`.
+	//
+	// Whoever is in the task may. The caller draws `id`: the same request sent again by the writer answers the comment there is, so a lost answer makes no second one, and an `id` another comment of the task has or had is 409 `task.id`. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing.
+	// A bot that mentions somebody the task does not name as a party needs `iam:message.send` beside it, else 403. An errand's token has no such permission, so its mention of one is refused.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/tasks/{task}/comments (the `CommentTask` operationId).
+	CommentTaskWithBodyWithResponse(ctx context.Context, org Org, taskID TaskID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CommentTaskResponse, error)
+
+	// CommentTaskWithResponse Comment on a task. Requires `iam:task.read`.
+	//
+	// Whoever is in the task may. The caller draws `id`: the same request sent again by the writer answers the comment there is, so a lost answer makes no second one, and an `id` another comment of the task has or had is 409 `task.id`. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing.
+	// A bot that mentions somebody the task does not name as a party needs `iam:message.send` beside it, else 403. An errand's token has no such permission, so its mention of one is refused.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/tasks/{task}/comments (the `CommentTask` operationId).
+	CommentTaskWithResponse(ctx context.Context, org Org, taskID TaskID, body CommentTaskJSONRequestBody, reqEditors ...RequestEditorFn) (*CommentTaskResponse, error)
+
+	// DeleteTaskCommentWithResponse Delete a comment. Requires `iam:task.read`.
+	//
+	// Its writer, or whoever asked for the task, may; anyone else in the task is 403 `task.comment_author`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/tasks/{task}/comments/{comment} (the `DeleteTaskComment` operationId).
+	DeleteTaskCommentWithResponse(ctx context.Context, org Org, taskID TaskID, taskCommentID TaskCommentID, reqEditors ...RequestEditorFn) (*DeleteTaskCommentResponse, error)
+
+	// ChangeTaskCommentWithBodyWithResponse Change a comment the caller wrote. Requires `iam:task.read`.
+	//
+	// Its writer alone may, anyone else in the task being 403 `task.comment_author`. It is held to what `commentTask` holds a comment's body to.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/tasks/{task}/comments/{comment} (the `ChangeTaskComment` operationId).
+	ChangeTaskCommentWithBodyWithResponse(ctx context.Context, org Org, taskID TaskID, taskCommentID TaskCommentID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeTaskCommentResponse, error)
+
+	// ChangeTaskCommentWithResponse Change a comment the caller wrote. Requires `iam:task.read`.
+	//
+	// Its writer alone may, anyone else in the task being 403 `task.comment_author`. It is held to what `commentTask` holds a comment's body to.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /v1/orgs/{org}/tasks/{task}/comments/{comment} (the `ChangeTaskComment` operationId).
+	ChangeTaskCommentWithResponse(ctx context.Context, org Org, taskID TaskID, taskCommentID TaskCommentID, body ChangeTaskCommentJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeTaskCommentResponse, error)
+
+	// TakeTaskFromMyBotWithResponse Take a task back from the caller's bot. Requires `iam:task.read`.
+	//
+	// Ends the task's errand at once. What the bot had written stays. Only the assignee may: anyone else in it is 403 `task.party`. A task with no live errand answers the same, and it is served where the organization turned errands off.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/tasks/{task}/errand (the `TakeTaskFromMyBot` operationId).
+	TakeTaskFromMyBotWithResponse(ctx context.Context, org Org, taskID TaskID, reqEditors ...RequestEditorFn) (*TakeTaskFromMyBotResponse, error)
+
+	// GiveTaskToMyBotWithBodyWithResponse Have one of the caller's own personal bots do a task assigned to them. Requires `iam:task.write` and `iam:task.errand`.
+	//
+	// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9, ADR-0475 decision 18). The person stays the assignee. Only the assignee may, in their own session: anyone else in it is 403 `task.party`. A bot that is not the caller's personal bot is 404, and one that is switched off 409 `task.errand_bot_off`. An organization that turned errands off refuses it 403 `task.errand_off`, and a policy 403 `task.errand_forbidden`.
+	// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `task.moved`. A task has one errand, which `id` names: sending it again, or picking the bot that has the task, answers the task as it is. Another bot is picked over a live errand by naming it in `replaces`; else it is 409 `task.errand_live`. The errand is then read and run by the operations under `/v1/me/errands`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/tasks/{task}/errand (the `GiveTaskToMyBot` operationId).
+	GiveTaskToMyBotWithBodyWithResponse(ctx context.Context, org Org, taskID TaskID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*GiveTaskToMyBotResponse, error)
+
+	// GiveTaskToMyBotWithResponse Have one of the caller's own personal bots do a task assigned to them. Requires `iam:task.write` and `iam:task.errand`.
+	//
+	// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9, ADR-0475 decision 18). The person stays the assignee. Only the assignee may, in their own session: anyone else in it is 403 `task.party`. A bot that is not the caller's personal bot is 404, and one that is switched off 409 `task.errand_bot_off`. An organization that turned errands off refuses it 403 `task.errand_off`, and a policy 403 `task.errand_forbidden`.
+	// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `task.moved`. A task has one errand, which `id` names: sending it again, or picking the bot that has the task, answers the task as it is. Another bot is picked over a live errand by naming it in `replaces`; else it is 409 `task.errand_live`. The errand is then read and run by the operations under `/v1/me/errands`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/tasks/{task}/errand (the `GiveTaskToMyBot` operationId).
+	GiveTaskToMyBotWithResponse(ctx context.Context, org Org, taskID TaskID, body GiveTaskToMyBotJSONRequestBody, reqEditors ...RequestEditorFn) (*GiveTaskToMyBotResponse, error)
+
+	// UnlinkTaskWithResponse Take a link off a task. Requires `iam:task.write`.
+	//
+	// Only who may give the task on may. `version` is held to as `linkTask` holds it. A link the task does not have answers the task as it is.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/tasks/{task}/links (the `UnlinkTask` operationId).
+	UnlinkTaskWithResponse(ctx context.Context, org Org, taskID TaskID, params *UnlinkTaskParams, reqEditors ...RequestEditorFn) (*UnlinkTaskResponse, error)
+
+	// LinkTaskWithBodyWithResponse Link something to a task. Requires `iam:task.write`.
+	//
+	// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
+	// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer. A personal page's copy is 400 `task.links`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/tasks/{task}/links (the `LinkTask` operationId).
+	LinkTaskWithBodyWithResponse(ctx context.Context, org Org, taskID TaskID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*LinkTaskResponse, error)
+
+	// LinkTaskWithResponse Link something to a task. Requires `iam:task.write`.
+	//
+	// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
+	// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer. A personal page's copy is 400 `task.links`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/tasks/{task}/links (the `LinkTask` operationId).
+	LinkTaskWithResponse(ctx context.Context, org Org, taskID TaskID, body LinkTaskJSONRequestBody, reqEditors ...RequestEditorFn) (*LinkTaskResponse, error)
+
+	// ListTaskMovesWithResponse List what happened to a task. Requires `iam:task.read`.
+	//
+	// Every move on the task, the latest first, at most 100 to a page, each by itself: who made it, when, where it left the task, and what they said.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/tasks/{task}/moves (the `ListTaskMoves` operationId).
+	ListTaskMovesWithResponse(ctx context.Context, org Org, taskID TaskID, params *ListTaskMovesParams, reqEditors ...RequestEditorFn) (*ListTaskMovesResponse, error)
+
+	// MoveTaskWithBodyWithResponse Take a task up, ask about it, give it back or finish it. Requires `iam:task.write`.
+	//
+	// Makes one move on a task, by the rules of `lib/task`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee, whoever asked for the task and whoever is accountable make `finish`, `reopen` and `assign`. Another party's move is 403 `task.party`. No other write changes a status, an assignee, `next` or `requestedBy`, and a task always has an assignee.
+	// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `task.moved`. A move the task's status does not take is 400 `task.move`, and a note or a question the move does not take, or lacks, is 400 `task.note`. Any move out of `review` withdraws what the assignee asked and nobody answered, and an `assign` to someone else withdraws every open question. The answer to an `assign` has `unshared`. An errand's token makes `progress`, `wait`, `return` and `finish` alone, on its own task.
+	// As `createTask` holds it, a bot that gives work to or asks somebody the task does not name needs `iam:message.send` beside it, is 400 `task.no_person` where nobody in the task would be a person and 429 past its hourly bound. A `to` outside the organization is 400 `task.org`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/tasks/{task}/moves (the `MoveTask` operationId).
+	MoveTaskWithBodyWithResponse(ctx context.Context, org Org, taskID TaskID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveTaskResponse, error)
+
+	// MoveTaskWithResponse Take a task up, ask about it, give it back or finish it. Requires `iam:task.write`.
+	//
+	// Makes one move on a task, by the rules of `lib/task`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee, whoever asked for the task and whoever is accountable make `finish`, `reopen` and `assign`. Another party's move is 403 `task.party`. No other write changes a status, an assignee, `next` or `requestedBy`, and a task always has an assignee.
+	// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `task.moved`. A move the task's status does not take is 400 `task.move`, and a note or a question the move does not take, or lacks, is 400 `task.note`. Any move out of `review` withdraws what the assignee asked and nobody answered, and an `assign` to someone else withdraws every open question. The answer to an `assign` has `unshared`. An errand's token makes `progress`, `wait`, `return` and `finish` alone, on its own task.
+	// As `createTask` holds it, a bot that gives work to or asks somebody the task does not name needs `iam:message.send` beside it, is 400 `task.no_person` where nobody in the task would be a person and 429 past its hourly bound. A `to` outside the organization is 400 `task.org`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/tasks/{task}/moves (the `MoveTask` operationId).
+	MoveTaskWithResponse(ctx context.Context, org Org, taskID TaskID, body MoveTaskJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveTaskResponse, error)
+
+	// ListTaskQuestionsWithResponse Read a task's questions and their answers. Requires `iam:task.read`.
+	//
+	// Every question asked on the task, the first first, the answered and the withdrawn included. A question is made by `createTask` and `moveTask` alone, and no operation changes one. No text of the task holds it. At most 100 to a page.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/tasks/{task}/questions (the `ListTaskQuestions` operationId).
+	ListTaskQuestionsWithResponse(ctx context.Context, org Org, taskID TaskID, params *ListTaskQuestionsParams, reqEditors ...RequestEditorFn) (*ListTaskQuestionsResponse, error)
+
+	// AnswerTaskQuestionWithBodyWithResponse Answer a question of a task. Requires `iam:task.read`.
+	//
+	// Keeps the caller's answer to one question, once. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else in it is 403 `task.party`, a bot with its owner's task included, since a bot answers as itself. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requestedBy`, in `review`, or to whoever asked where the caller is `requestedBy`. An answer runs nothing.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/tasks/{task}/questions/{question}/answer (the `AnswerTaskQuestion` operationId).
+	AnswerTaskQuestionWithBodyWithResponse(ctx context.Context, org Org, taskID TaskID, question QuestionId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AnswerTaskQuestionResponse, error)
+
+	// AnswerTaskQuestionWithResponse Answer a question of a task. Requires `iam:task.read`.
+	//
+	// Keeps the caller's answer to one question, once. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else in it is 403 `task.party`, a bot with its owner's task included, since a bot answers as itself. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requestedBy`, in `review`, or to whoever asked where the caller is `requestedBy`. An answer runs nothing.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/tasks/{task}/questions/{question}/answer (the `AnswerTaskQuestion` operationId).
+	AnswerTaskQuestionWithResponse(ctx context.Context, org Org, taskID TaskID, question QuestionId, body AnswerTaskQuestionJSONRequestBody, reqEditors ...RequestEditorFn) (*AnswerTaskQuestionResponse, error)
+
+	// WithdrawTaskQuestionWithResponse Take back a question nobody answered. Requires `iam:task.write`.
+	//
+	// Takes back a question the caller asked: anyone else in the task is 403 `task.party`. It stays among the task's questions as withdrawn. An assignee who takes back what they asked goes on with the task, `doing`; any other question leaves the task where it was. One withdrawn already is answered as it stands.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/tasks/{task}/questions/{question}/withdraw (the `WithdrawTaskQuestion` operationId).
+	WithdrawTaskQuestionWithResponse(ctx context.Context, org Org, taskID TaskID, question QuestionId, reqEditors ...RequestEditorFn) (*WithdrawTaskQuestionResponse, error)
+
+	// SetTaskReadersWithBodyWithResponse Say who reads a task beside its parties. Requires `iam:task.write`.
+	//
+	// Only who may give the task on may. `version` is the task's as the caller read it, and where the readers were written since, it is 409 `task.changed`. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`, or `task.org` for one outside it. A reader added reads, comments and answers what they are asked, and changes nothing else.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/tasks/{task}/readers (the `SetTaskReaders` operationId).
+	SetTaskReadersWithBodyWithResponse(ctx context.Context, org Org, taskID TaskID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetTaskReadersResponse, error)
+
+	// SetTaskReadersWithResponse Say who reads a task beside its parties. Requires `iam:task.write`.
+	//
+	// Only who may give the task on may. `version` is the task's as the caller read it, and where the readers were written since, it is 409 `task.changed`. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`, or `task.org` for one outside it. A reader added reads, comments and answers what they are asked, and changes nothing else.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/tasks/{task}/readers (the `SetTaskReaders` operationId).
+	SetTaskReadersWithResponse(ctx context.Context, org Org, taskID TaskID, body SetTaskReadersJSONRequestBody, reqEditors ...RequestEditorFn) (*SetTaskReadersResponse, error)
 
 	// ReplyTeamMailWithBodyWithResponse Answer a piece of a team's mail in the team's name. Requires receiving it.
 	//
@@ -69783,6 +75354,199 @@ func (r TakeMyErrandResponse) ContentType() string {
 	return ""
 }
 
+type ListMyInboxResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Inbox
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMyInboxResponse) GetJSON200() *Inbox {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListMyInboxResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListMyInboxResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListMyInboxResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListMyInboxResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMyInboxResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMyInboxResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMyInboxResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMyInboxResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type MarkMyInboxResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r MarkMyInboxResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r MarkMyInboxResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r MarkMyInboxResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r MarkMyInboxResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r MarkMyInboxResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MarkMyInboxResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MarkMyInboxResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MarkMyInboxResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PreviewMyLinksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *LinkPreviewList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PreviewMyLinksResponse) GetJSON200() *LinkPreviewList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r PreviewMyLinksResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r PreviewMyLinksResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r PreviewMyLinksResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PreviewMyLinksResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewMyLinksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewMyLinksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PreviewMyLinksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListMyOrgMailResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -71713,6 +77477,75 @@ func (r RemoveMySignInResponse) ContentType() string {
 	return ""
 }
 
+type ListMyTasksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TaskList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMyTasksResponse) GetJSON200() *TaskList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListMyTasksResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListMyTasksResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListMyTasksResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListMyTasksResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMyTasksResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMyTasksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMyTasksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMyTasksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListMyTeamMailResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -72583,6 +78416,75 @@ func (r UpdateOrgResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateOrgResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListAccessLogResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AccessLogPage
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListAccessLogResponse) GetJSON200() *AccessLogPage {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListAccessLogResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListAccessLogResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListAccessLogResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListAccessLogResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListAccessLogResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListAccessLogResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListAccessLogResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListAccessLogResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -74080,6 +79982,158 @@ func (r ListBotEventsResponse) ContentType() string {
 	return ""
 }
 
+type ListBotInboxResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Inbox
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListBotInboxResponse) GetJSON200() *Inbox {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListBotInboxResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListBotInboxResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListBotInboxResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListBotInboxResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListBotInboxResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListBotInboxResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListBotInboxResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListBotInboxResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListBotInboxResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type MarkBotInboxResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r MarkBotInboxResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r MarkBotInboxResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r MarkBotInboxResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r MarkBotInboxResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r MarkBotInboxResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r MarkBotInboxResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r MarkBotInboxResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MarkBotInboxResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MarkBotInboxResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MarkBotInboxResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type SetDeclaredBotLookResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -74751,6 +80805,82 @@ func (r SwitchOffBotResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r SwitchOffBotResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListBotTasksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TaskList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListBotTasksResponse) GetJSON200() *TaskList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListBotTasksResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListBotTasksResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListBotTasksResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListBotTasksResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListBotTasksResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListBotTasksResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListBotTasksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListBotTasksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListBotTasksResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -88258,6 +94388,82 @@ func (r LeaveOrgResponse) ContentType() string {
 	return ""
 }
 
+type PreviewLinksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *LinkPreviewList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PreviewLinksResponse) GetJSON200() *LinkPreviewList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r PreviewLinksResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r PreviewLinksResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r PreviewLinksResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r PreviewLinksResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r PreviewLinksResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PreviewLinksResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewLinksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewLinksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PreviewLinksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type SendOrgMailResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -98303,6 +104509,158 @@ func (r ListSendEventsResponse) ContentType() string {
 	return ""
 }
 
+type ListOrgServicesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *OrgServiceList
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListOrgServicesResponse) GetJSON200() *OrgServiceList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListOrgServicesResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListOrgServicesResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListOrgServicesResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListOrgServicesResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListOrgServicesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListOrgServicesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListOrgServicesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListOrgServicesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetOrgServiceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *OrgServiceList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetOrgServiceResponse) GetJSON200() *OrgServiceList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r SetOrgServiceResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r SetOrgServiceResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r SetOrgServiceResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r SetOrgServiceResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r SetOrgServiceResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r SetOrgServiceResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SetOrgServiceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetOrgServiceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetOrgServiceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetOrgServiceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListOrgSkillsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -98988,6 +105346,1548 @@ func (r GetOrgSkillVersionResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetOrgSkillVersionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListTasksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TaskList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListTasksResponse) GetJSON200() *TaskList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListTasksResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListTasksResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListTasksResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListTasksResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListTasksResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListTasksResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListTasksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListTasksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListTasksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateTaskResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Task
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateTaskResponse) GetJSON201() *Task {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r CreateTaskResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r CreateTaskResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r CreateTaskResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r CreateTaskResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r CreateTaskResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r CreateTaskResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r CreateTaskResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateTaskResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateTaskResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateTaskResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateTaskResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteTaskResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r DeleteTaskResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r DeleteTaskResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r DeleteTaskResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r DeleteTaskResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteTaskResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteTaskResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteTaskResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteTaskResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetTaskResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Task
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetTaskResponse) GetJSON200() *Task {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetTaskResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetTaskResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetTaskResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r GetTaskResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetTaskResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetTaskResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetTaskResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetTaskResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChangeTaskResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Task
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChangeTaskResponse) GetJSON200() *Task {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ChangeTaskResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ChangeTaskResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ChangeTaskResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ChangeTaskResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r ChangeTaskResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r ChangeTaskResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ChangeTaskResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangeTaskResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangeTaskResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangeTaskResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangeTaskResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListTaskCommentsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TaskCommentList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListTaskCommentsResponse) GetJSON200() *TaskCommentList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListTaskCommentsResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListTaskCommentsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListTaskCommentsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListTaskCommentsResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListTaskCommentsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListTaskCommentsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListTaskCommentsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListTaskCommentsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListTaskCommentsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CommentTaskResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *TaskComment
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CommentTaskResponse) GetJSON201() *TaskComment {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r CommentTaskResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r CommentTaskResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r CommentTaskResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r CommentTaskResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r CommentTaskResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r CommentTaskResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r CommentTaskResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CommentTaskResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CommentTaskResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CommentTaskResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CommentTaskResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteTaskCommentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r DeleteTaskCommentResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r DeleteTaskCommentResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r DeleteTaskCommentResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r DeleteTaskCommentResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteTaskCommentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteTaskCommentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteTaskCommentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteTaskCommentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChangeTaskCommentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TaskComment
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChangeTaskCommentResponse) GetJSON200() *TaskComment {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ChangeTaskCommentResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ChangeTaskCommentResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ChangeTaskCommentResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ChangeTaskCommentResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r ChangeTaskCommentResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ChangeTaskCommentResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangeTaskCommentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangeTaskCommentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangeTaskCommentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangeTaskCommentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type TakeTaskFromMyBotResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r TakeTaskFromMyBotResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r TakeTaskFromMyBotResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r TakeTaskFromMyBotResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r TakeTaskFromMyBotResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r TakeTaskFromMyBotResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r TakeTaskFromMyBotResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TakeTaskFromMyBotResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r TakeTaskFromMyBotResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GiveTaskToMyBotResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Task
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GiveTaskToMyBotResponse) GetJSON200() *Task {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r GiveTaskToMyBotResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GiveTaskToMyBotResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GiveTaskToMyBotResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GiveTaskToMyBotResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r GiveTaskToMyBotResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r GiveTaskToMyBotResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r GiveTaskToMyBotResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GiveTaskToMyBotResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GiveTaskToMyBotResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GiveTaskToMyBotResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GiveTaskToMyBotResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UnlinkTaskResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Task
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UnlinkTaskResponse) GetJSON200() *Task {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r UnlinkTaskResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r UnlinkTaskResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r UnlinkTaskResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r UnlinkTaskResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r UnlinkTaskResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r UnlinkTaskResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r UnlinkTaskResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r UnlinkTaskResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UnlinkTaskResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UnlinkTaskResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UnlinkTaskResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type LinkTaskResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Task
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r LinkTaskResponse) GetJSON200() *Task {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r LinkTaskResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r LinkTaskResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r LinkTaskResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r LinkTaskResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r LinkTaskResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r LinkTaskResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r LinkTaskResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r LinkTaskResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r LinkTaskResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r LinkTaskResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r LinkTaskResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListTaskMovesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TaskMoveList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListTaskMovesResponse) GetJSON200() *TaskMoveList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListTaskMovesResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListTaskMovesResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListTaskMovesResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListTaskMovesResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListTaskMovesResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListTaskMovesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListTaskMovesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListTaskMovesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListTaskMovesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type MoveTaskResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Task
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r MoveTaskResponse) GetJSON200() *Task {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r MoveTaskResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r MoveTaskResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r MoveTaskResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r MoveTaskResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r MoveTaskResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r MoveTaskResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r MoveTaskResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r MoveTaskResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MoveTaskResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MoveTaskResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MoveTaskResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListTaskQuestionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TaskQuestionList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListTaskQuestionsResponse) GetJSON200() *TaskQuestionList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListTaskQuestionsResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListTaskQuestionsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListTaskQuestionsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListTaskQuestionsResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListTaskQuestionsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListTaskQuestionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListTaskQuestionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListTaskQuestionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListTaskQuestionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AnswerTaskQuestionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Task
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *TaskQuestionConflict
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AnswerTaskQuestionResponse) GetJSON200() *Task {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r AnswerTaskQuestionResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r AnswerTaskQuestionResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r AnswerTaskQuestionResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r AnswerTaskQuestionResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r AnswerTaskQuestionResponse) GetApplicationproblemJSON409() *TaskQuestionConflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r AnswerTaskQuestionResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r AnswerTaskQuestionResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r AnswerTaskQuestionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AnswerTaskQuestionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AnswerTaskQuestionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AnswerTaskQuestionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type WithdrawTaskQuestionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Task
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *TaskQuestionConflict
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r WithdrawTaskQuestionResponse) GetJSON200() *Task {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r WithdrawTaskQuestionResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r WithdrawTaskQuestionResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r WithdrawTaskQuestionResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r WithdrawTaskQuestionResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r WithdrawTaskQuestionResponse) GetApplicationproblemJSON409() *TaskQuestionConflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r WithdrawTaskQuestionResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r WithdrawTaskQuestionResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r WithdrawTaskQuestionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r WithdrawTaskQuestionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r WithdrawTaskQuestionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r WithdrawTaskQuestionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetTaskReadersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Task
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetTaskReadersResponse) GetJSON200() *Task {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r SetTaskReadersResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r SetTaskReadersResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r SetTaskReadersResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r SetTaskReadersResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r SetTaskReadersResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r SetTaskReadersResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r SetTaskReadersResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SetTaskReadersResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetTaskReadersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetTaskReadersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetTaskReadersResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -100919,7 +108819,7 @@ func (c *ClientWithResponses) GetIssuerKeysWithResponse(ctx context.Context, req
 // `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. Without an `actor_token` the form takes no `scope` or `resource`.
 // **A desktop's exchange for a bot** (garam-server ADR-0362 decision 4, ADR-0372) adds an `actor_token` of `actor_token_type` `urn:ietf:params:oauth:token-type:jwt`. The `subject_token` is then the access token of a native client's session bound to a key (ADR-0370), and the `actor_token` is a bot assertion the desktop signed with that same session key: an ES256 JWT whose header has `typ` `bot-assertion+jwt` and carries that key as `jwk`, and whose claims are `sub` (the bot's GRN), `aud` (the token endpoint's URL), `iat`, `exp` (at most 60 seconds after `iat`), a `jti` and `cnf` holding the public `jwk` the delegated token is to be bound to. The request names one `audience`, and as RFC 8693's `scope` the action names asked for, at least one, and no `resource`. The answer is an RS256 JWT of `sub`, the person who owns the bot's record and not whoever the request names, `act.sub`, the bot's GRN, `aud`, `scope`, `client_id`, the client the session was opened for, `cnf.jkt`, the RFC 7638 thumbprint of the assertion's `cnf.jwk`, `iat`, `exp`, `jti` and `sid`. It lives at most 600 seconds and no longer than the session does.
 // Each of these answers `invalid_grant` and issues nothing: a subject token whose session is bound to no key; an assertion signed by another key than the session's, malformed, lapsed, older than 60 seconds, naming another audience or carrying a `cnf.jwk` that is not a public P-256 key; an assertion whose `jti` garam has seen, so that a replay of the same request is refused; and a bot the session's person does not own, one under no organization, whose owner no record names yet, and one whose registration is not active. An `actor_token` of another `actor_token_type`, a missing `scope`, and an `actor_token_type` without an `actor_token` answer `invalid_request`, as does a `scope` of more than 32 names, a repeated name, or a name that is no action of the audience's service in garam's catalogue. The scope only names what is asked: what the bot may do is decided when the token is used, by the policy service, for the owner and the bot both.
-// **`errand`** makes it a token for one run of an errand (garam-server ADR-0395 decision 12): the bot is a personal one, the `audience` is the issuer's own URL, and the scope is `iam:document.read`, `iam:document.write` or both. The JWT also carries `errand` and `run`, the number of the errand's last run. `invalid_grant` answers an errand that is not the person's or not that bot's, one that is not `working`, and a session or a `cnf.jwk` other than those that took the run. The token is presented under the `DPoP` scheme with a proof of its key, and reaches the routes garam-server ADR-0395 decision 13 lists and no other.
+// **`errand`** makes it a token for one run of an errand (garam-server ADR-0395 decision 12): the bot is a personal one, the `audience` is the issuer's own URL, and the scope is any of `iam:document.read`, `iam:document.write`, `iam:task.read` and `iam:task.write`, the last two for the errand's own task alone (ADR-0475, garam-server ADR-0467 decision 8). The JWT also carries `errand` and `run`, the number of the errand's last run. `invalid_grant` answers an errand that is not the person's or not that bot's, one that is not `working`, and a session or a `cnf.jwk` other than those that took the run. The token is presented under the `DPoP` scheme with a proof of its key, and reaches the routes garam-server ADR-0395 decision 13 lists and no other. Of the operations on a task those are `getTask`, `listTaskMoves`, `moveTask`, `listTaskQuestions`, `listTaskComments` and `commentTask`, on the errand's task.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -100941,7 +108841,7 @@ func (c *ClientWithResponses) RequestIssuerTokenWithBodyWithResponse(ctx context
 // `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. Without an `actor_token` the form takes no `scope` or `resource`.
 // **A desktop's exchange for a bot** (garam-server ADR-0362 decision 4, ADR-0372) adds an `actor_token` of `actor_token_type` `urn:ietf:params:oauth:token-type:jwt`. The `subject_token` is then the access token of a native client's session bound to a key (ADR-0370), and the `actor_token` is a bot assertion the desktop signed with that same session key: an ES256 JWT whose header has `typ` `bot-assertion+jwt` and carries that key as `jwk`, and whose claims are `sub` (the bot's GRN), `aud` (the token endpoint's URL), `iat`, `exp` (at most 60 seconds after `iat`), a `jti` and `cnf` holding the public `jwk` the delegated token is to be bound to. The request names one `audience`, and as RFC 8693's `scope` the action names asked for, at least one, and no `resource`. The answer is an RS256 JWT of `sub`, the person who owns the bot's record and not whoever the request names, `act.sub`, the bot's GRN, `aud`, `scope`, `client_id`, the client the session was opened for, `cnf.jkt`, the RFC 7638 thumbprint of the assertion's `cnf.jwk`, `iat`, `exp`, `jti` and `sid`. It lives at most 600 seconds and no longer than the session does.
 // Each of these answers `invalid_grant` and issues nothing: a subject token whose session is bound to no key; an assertion signed by another key than the session's, malformed, lapsed, older than 60 seconds, naming another audience or carrying a `cnf.jwk` that is not a public P-256 key; an assertion whose `jti` garam has seen, so that a replay of the same request is refused; and a bot the session's person does not own, one under no organization, whose owner no record names yet, and one whose registration is not active. An `actor_token` of another `actor_token_type`, a missing `scope`, and an `actor_token_type` without an `actor_token` answer `invalid_request`, as does a `scope` of more than 32 names, a repeated name, or a name that is no action of the audience's service in garam's catalogue. The scope only names what is asked: what the bot may do is decided when the token is used, by the policy service, for the owner and the bot both.
-// **`errand`** makes it a token for one run of an errand (garam-server ADR-0395 decision 12): the bot is a personal one, the `audience` is the issuer's own URL, and the scope is `iam:document.read`, `iam:document.write` or both. The JWT also carries `errand` and `run`, the number of the errand's last run. `invalid_grant` answers an errand that is not the person's or not that bot's, one that is not `working`, and a session or a `cnf.jwk` other than those that took the run. The token is presented under the `DPoP` scheme with a proof of its key, and reaches the routes garam-server ADR-0395 decision 13 lists and no other.
+// **`errand`** makes it a token for one run of an errand (garam-server ADR-0395 decision 12): the bot is a personal one, the `audience` is the issuer's own URL, and the scope is any of `iam:document.read`, `iam:document.write`, `iam:task.read` and `iam:task.write`, the last two for the errand's own task alone (ADR-0475, garam-server ADR-0467 decision 8). The JWT also carries `errand` and `run`, the number of the errand's last run. `invalid_grant` answers an errand that is not the person's or not that bot's, one that is not `working`, and a session or a `cnf.jwk` other than those that took the run. The token is presented under the `DPoP` scheme with a proof of its key, and reaches the routes garam-server ADR-0395 decision 13 lists and no other. Of the operations on a task those are `getTask`, `listTaskMoves`, `moveTask`, `listTaskQuestions`, `listTaskComments` and `commentTask`, on the errand's task.
 //
 // Takes a body of the `application/x-www-form-urlencoded` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -102384,6 +110284,7 @@ func (c *ClientWithResponses) KeepMyErrandRunWithResponse(ctx context.Context, e
 // Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others, and is not taken where the readers are too many to name. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
 // A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page, or tell others of one, the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
 // A garam of before answers 404.
+// Once the organization's tasks are moved, a client reads nothing from the body and reads the task with `getTask`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -102401,6 +110302,7 @@ func (c *ClientWithResponses) AnswerErrandQuestionWithBodyWithResponse(ctx conte
 // Keeps the owner's answer, once, and the errand is `waiting` for its PC again, for 7 days. `let` lets the bot do what it asked: read the page, tell the readers named, or send the write that copies its instructions or a skill. It gives the pages and the readers the question holds and no others, and is not taken where the readers are too many to name. `start_over` answers `readers` alone: the next run begins a new conversation, which has read nothing. A question of `readers` takes one of those two; the others take `words` as well, and `button` where they have one. An answer the question does not take is 400 `cowork.errand_answer`.
 // A question that has its answer is 409 `cowork.answered`, and one of an errand that ended 409 `cowork.errand_over`. To let the bot read a page, or tell others of one, the caller must be able to read it, or it is 404. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
 // A garam of before answers 404.
+// Once the organization's tasks are moved, a client reads nothing from the body and reads the task with `getTask`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -102417,6 +110319,7 @@ func (c *ClientWithResponses) AnswerErrandQuestionWithResponse(ctx context.Conte
 //
 // The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
 // A garam of before answers 404.
+// Once the organization's tasks are moved, a client reads nothing from the body and reads the task with `getTask`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -102433,6 +110336,7 @@ func (c *ClientWithResponses) RestartMyErrandWithBodyWithResponse(ctx context.Co
 //
 // The owner's press (ADR-0398 decision 14): a `stopped` errand is `waiting` for its PC again, for 7 days. `run` is the number of the run that stopped, as `CoworkErrand.run` has it. Where that is not the last run, or the errand is not `stopped`, nothing starts and the task is answered as it stands, so a press sent twice is one run. An organization that turned errands off refuses it 403 `cowork.errand_off`, a policy 403 `cowork.errand_forbidden`, and a bot that is switched off 409 `cowork.errand_bot_off`.
 // A garam of before answers 404.
+// Once the organization's tasks are moved, a client reads nothing from the body and reads the task with `getTask`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -102475,6 +110379,86 @@ func (c *ClientWithResponses) TakeMyErrandWithResponse(ctx context.Context, erra
 		return nil, err
 	}
 	return ParseTakeMyErrandResponse(rsp)
+}
+
+// ListMyInboxWithResponse List the caller's Inbox in every organization.
+//
+// One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100. Rows are of one link where their `link` is the same without its locator. A link is answered with its latest 20 rows, and `more` names those that have more; with `link`, the rows of that link alone are listed, the latest first, and `pageSize` counts rows, at most 100. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right.
+// Each organization is read by itself and `orgs` says how each went (garam-server ADR-0395 decision 7), one whose tasks are not moved yet as `unavailable`. The rows of no organization are listed beside them, and `outsideOrgs` says how reading those went.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/me/inbox (the `ListMyInbox` operationId).
+func (c *ClientWithResponses) ListMyInboxWithResponse(ctx context.Context, params *ListMyInboxParams, reqEditors ...RequestEditorFn) (*ListMyInboxResponse, error) {
+	rsp, err := c.ListMyInbox(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMyInboxResponse(rsp)
+}
+
+// MarkMyInboxWithBodyWithResponse Mark rows of the caller's Inbox.
+//
+// `read` is set as a row is opened and can be taken back; `done` puts a row away; `later` puts it off until a time, which is at most a year away, and an empty one takes that back. A row with a question or a request of it still open is not put away: 409 `inbox.your_turn`, and nothing is marked. An ID that is no row of the caller's is passed over. Nothing of what a row links changes.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/inbox (the `MarkMyInbox` operationId).
+func (c *ClientWithResponses) MarkMyInboxWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MarkMyInboxResponse, error) {
+	rsp, err := c.MarkMyInboxWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMarkMyInboxResponse(rsp)
+}
+
+// MarkMyInboxWithResponse Mark rows of the caller's Inbox.
+//
+// `read` is set as a row is opened and can be taken back; `done` puts a row away; `later` puts it off until a time, which is at most a year away, and an empty one takes that back. A row with a question or a request of it still open is not put away: 409 `inbox.your_turn`, and nothing is marked. An ID that is no row of the caller's is passed over. Nothing of what a row links changes.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/inbox (the `MarkMyInbox` operationId).
+func (c *ClientWithResponses) MarkMyInboxWithResponse(ctx context.Context, body MarkMyInboxJSONRequestBody, reqEditors ...RequestEditorFn) (*MarkMyInboxResponse, error) {
+	rsp, err := c.MarkMyInbox(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMarkMyInboxResponse(rsp)
+}
+
+// PreviewMyLinksWithBodyWithResponse Read what links of no organization lead to.
+//
+// Answers one preview for each link, in the order asked, read by the caller's own right as it is shown (ADR-0475 decision 14). What they may not read and what is no longer there are one state, `hidden`. A service that is turned off answers `off`, and one that fails or takes over 2 seconds `unavailable`.
+//
+// These are the links of a row that has no `org`: the copy of a personal page its owner shared.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/links/preview (the `PreviewMyLinks` operationId).
+func (c *ClientWithResponses) PreviewMyLinksWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewMyLinksResponse, error) {
+	rsp, err := c.PreviewMyLinksWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewMyLinksResponse(rsp)
+}
+
+// PreviewMyLinksWithResponse Read what links of no organization lead to.
+//
+// Answers one preview for each link, in the order asked, read by the caller's own right as it is shown (ADR-0475 decision 14). What they may not read and what is no longer there are one state, `hidden`. A service that is turned off answers `off`, and one that fails or takes over 2 seconds `unavailable`.
+//
+// These are the links of a row that has no `org`: the copy of a personal page its owner shared.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/links/preview (the `PreviewMyLinks` operationId).
+func (c *ClientWithResponses) PreviewMyLinksWithResponse(ctx context.Context, body PreviewMyLinksJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewMyLinksResponse, error) {
+	rsp, err := c.PreviewMyLinks(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewMyLinksResponse(rsp)
 }
 
 // ListMyOrgMailWithResponse Read the mail organizations sent to every member that reached the caller.
@@ -103182,6 +111166,22 @@ func (c *ClientWithResponses) RemoveMySignInWithResponse(ctx context.Context, ki
 	return ParseRemoveMySignInResponse(rsp)
 }
 
+// ListMyTasksWithResponse List the caller's tasks in every organization.
+//
+// The tasks that name the caller as `assignee`, `next`, `requestedBy` or accountable, of every organization they are an active member of: those not done, in the order of `TaskStage` and the latest move first within one, or with `done` those that are. At most 100 to a page, without `text`. With `as=reader` they are instead those the caller was added to read, and no row of the Inbox tells them of one: whoever wants them told mentions them in a comment. `counts` is of the whole list. A task a PC keeps is not here: the desktop puts its own beside these.
+// Each organization is read by itself and `orgs` says how each went (garam-server ADR-0395 decision 7). One whose tasks are not moved yet is `unavailable`, and the page token holds its place.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/me/tasks (the `ListMyTasks` operationId).
+func (c *ClientWithResponses) ListMyTasksWithResponse(ctx context.Context, params *ListMyTasksParams, reqEditors ...RequestEditorFn) (*ListMyTasksResponse, error) {
+	rsp, err := c.ListMyTasks(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMyTasksResponse(rsp)
+}
+
 // ListMyTeamMailWithResponse List the mail of teams that the signed-in person receives and nobody has answered.
 //
 // The oldest first, at most 100 to a page, from every organization the caller is an active member of. Reading takes nothing: a piece stays until it is answered. Who receives it is `sendTeamMail`'s to say and is decided at each read, so a piece the caller receives no longer, and one they wrote, are not here.
@@ -103377,7 +111377,7 @@ func (c *ClientWithResponses) CreateOrgWithResponse(ctx context.Context, body Cr
 //
 // `confirmation` is the one `getOrgDeletionPreview` answered with what the caller was shown. The deletion is refused with 409 `org.changed` where a member joined or left since, where an app of the organization was installed in another one since, or where a cluster the preview showed as reachable is no longer: read the preview again and ask once more. Left out, it stands for an organization of the caller alone, with no app installed elsewhere and no cluster that cannot be reached. Nobody joins the organization while it is being deleted.
 //
-// The bots declared on its clusters are taken away first. The request waits some seconds for each cluster that can be reached to report that they are gone, and answers 409 `org.clusters_busy` where one is not done: the same request again goes on. A cluster the preview showed as not reachable is not waited for, and what it runs stays there.
+// The bots declared on its clusters are taken away first. The request waits some seconds for each cluster that can be reached to report that they are gone, and answers 409 `org.clusters_busy` where one is not done: the same request again goes on. A cluster the preview showed as not reachable is not waited for, and what it runs stays there. Each service then erases what it keeps of the organization; one not done within 20 seconds is 409 `org.services_busy`, and from the first of them asked the deletion is not taken back and every other operation of the organization answers 409 `org.deleting` (ADR-0475 decision 17, garam-server ADR-0467 decision 15).
 //
 // Each app connection of the organization is revoked at its provider. A provider that does not answer within some seconds does not hold the deletion back.
 //
@@ -103431,6 +111431,29 @@ func (c *ClientWithResponses) UpdateOrgWithResponse(ctx context.Context, org Org
 		return nil, err
 	}
 	return ParseUpdateOrgResponse(rsp)
+}
+
+// ListAccessLogWithResponse Read an organization's access log, newest first. Requires `iam:audit.read`.
+//
+// One list of what was changed in the organization, what the policy service wrote of its rules, what was refused and which of its members' bots had a chat or a mailbox opened by their owner or a personal bot of theirs (garam-server ADR-0473). A read that was permitted is not in it, nor is a message sent (`listSendEvents`), a token issued to a bot (`listCredentialEvents`) or a rule tried without being stored (`listAuditRecords`).
+//
+// `iam:audit.read` on the organization is decided by the policy service at each page. The lines of kind `opened` also require `iam:bot.register`; without it they are left out and `openedWithheld` is true.
+//
+// Lines are ordered by `at`, then by the source of the line, then by its identifier within the source, all descending. A name is answered only where the caller may read the thing it names, and `q` finds nothing by a name the caller may not read.
+//
+// A change can be undone from its line by `undoable`, `undoneBy` and `undoes`. In this version of the API no change can be undone: `undoable` is false and `undoneBy` and `undoes` are absent on every line.
+//
+// Where one of the two databases the list is read from does not answer, the request is refused with 503 and no part of a page is answered.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/access-log (the `ListAccessLog` operationId).
+func (c *ClientWithResponses) ListAccessLogWithResponse(ctx context.Context, org Org, params *ListAccessLogParams, reqEditors ...RequestEditorFn) (*ListAccessLogResponse, error) {
+	rsp, err := c.ListAccessLog(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListAccessLogResponse(rsp)
 }
 
 // ListAppsWithResponse List the apps an organization may install. Requires the `member` role.
@@ -103849,6 +111872,53 @@ func (c *ClientWithResponses) ListBotEventsWithResponse(ctx context.Context, org
 	return ParseListBotEventsResponse(rsp)
 }
 
+// ListBotInboxWithResponse List a bot's Inbox. Requires `iam:task.read`.
+//
+// One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100. Rows are of one link where their `link` is the same without its locator. A link is answered with its latest 20 rows, and `more` names those that have more; with `link`, the rows of that link alone are listed, the latest first, and `pageSize` counts rows, at most 100. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right.
+// The bot reads it and its owner does, and it is not found for anyone else. Mail to a bot is not among these rows: it keeps its own queue.
+// A page's title, and any other words of it, are answered to a bot's token only where it also has `iam:document.read`, and are `hidden` without it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/bots/{bot}/inbox (the `ListBotInbox` operationId).
+func (c *ClientWithResponses) ListBotInboxWithResponse(ctx context.Context, org Org, botSlug BotSlug, params *ListBotInboxParams, reqEditors ...RequestEditorFn) (*ListBotInboxResponse, error) {
+	rsp, err := c.ListBotInbox(ctx, org, botSlug, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListBotInboxResponse(rsp)
+}
+
+// MarkBotInboxWithBodyWithResponse Mark rows of a bot's Inbox. Requires `iam:task.read`.
+//
+// As `markMyInbox` marks a person's. The bot alone marks them: its owner reads the rows and changes none of the marks (ADR-0475 decision 11).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/bots/{bot}/inbox (the `MarkBotInbox` operationId).
+func (c *ClientWithResponses) MarkBotInboxWithBodyWithResponse(ctx context.Context, org Org, botSlug BotSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MarkBotInboxResponse, error) {
+	rsp, err := c.MarkBotInboxWithBody(ctx, org, botSlug, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMarkBotInboxResponse(rsp)
+}
+
+// MarkBotInboxWithResponse Mark rows of a bot's Inbox. Requires `iam:task.read`.
+//
+// As `markMyInbox` marks a person's. The bot alone marks them: its owner reads the rows and changes none of the marks (ADR-0475 decision 11).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/bots/{bot}/inbox (the `MarkBotInbox` operationId).
+func (c *ClientWithResponses) MarkBotInboxWithResponse(ctx context.Context, org Org, botSlug BotSlug, body MarkBotInboxJSONRequestBody, reqEditors ...RequestEditorFn) (*MarkBotInboxResponse, error) {
+	rsp, err := c.MarkBotInbox(ctx, org, botSlug, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMarkBotInboxResponse(rsp)
+}
+
 // SetDeclaredBotLookWithBodyWithResponse Set how a declared bot is drawn. Requires `iam:bot.read` in the organization and `iam:bot.place` on the instance.
 //
 // Keeps the look a person chose for a bot the organization declares on a cluster, so that every answer that shows the bot (`listChatBots`, `listContacts`, `searchContacts`) draws the same face. It is kept by garam and is no part of the declaration, so setting it writes no generation and the bot is not started again. It replaces the one kept, and nothing is decided by it. It asks `iam:bot.read` in the organization and `iam:bot.place` on the instance the bot is declared on. Unlike writing the declaration, it does not ask whether the installation may run a bot. A registered bot's look is its owner's (`setBotLook`). A garam of before answers 404.
@@ -104027,6 +112097,21 @@ func (c *ClientWithResponses) SwitchOffBotWithResponse(ctx context.Context, org 
 		return nil, err
 	}
 	return ParseSwitchOffBotResponse(rsp)
+}
+
+// ListBotTasksWithResponse List a bot's tasks. Requires `iam:task.read`.
+//
+// The tasks of the organization that name the bot as `assignee`, `next` or `requestedBy` or as accountable, as they stand for the bot and in the order of `listMyTasks`. The bot reads it and its owner does, and it is not found for anyone else. Reading it takes nothing up.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/bots/{bot}/tasks (the `ListBotTasks` operationId).
+func (c *ClientWithResponses) ListBotTasksWithResponse(ctx context.Context, org Org, botSlug BotSlug, params *ListBotTasksParams, reqEditors ...RequestEditorFn) (*ListBotTasksResponse, error) {
+	rsp, err := c.ListBotTasks(ctx, org, botSlug, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListBotTasksResponse(rsp)
 }
 
 // WatchBotWithResponse Watch a bot work. Requires the `iam:bot.watch` action.
@@ -107836,6 +115921,38 @@ func (c *ClientWithResponses) LeaveOrgWithResponse(ctx context.Context, org Org,
 	return ParseLeaveOrgResponse(rsp)
 }
 
+// PreviewLinksWithBodyWithResponse Read what links of an organization lead to. Is a member or a bot of it.
+//
+// Answers one preview for each link, in the order asked, read by the caller's own right as it is shown (ADR-0475 decision 14). What they may not read and what is no longer there are one state, `hidden`. A service that is turned off answers `off`, and one that fails or takes over 2 seconds `unavailable`.
+// A page's title, and any other words of it, are answered to a bot's token only where it also has `iam:document.read`, and are `hidden` without it.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/links/preview (the `PreviewLinks` operationId).
+func (c *ClientWithResponses) PreviewLinksWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewLinksResponse, error) {
+	rsp, err := c.PreviewLinksWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewLinksResponse(rsp)
+}
+
+// PreviewLinksWithResponse Read what links of an organization lead to. Is a member or a bot of it.
+//
+// Answers one preview for each link, in the order asked, read by the caller's own right as it is shown (ADR-0475 decision 14). What they may not read and what is no longer there are one state, `hidden`. A service that is turned off answers `off`, and one that fails or takes over 2 seconds `unavailable`.
+// A page's title, and any other words of it, are answered to a bot's token only where it also has `iam:document.read`, and are `hidden` without it.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/links/preview (the `PreviewLinks` operationId).
+func (c *ClientWithResponses) PreviewLinksWithResponse(ctx context.Context, org Org, body PreviewLinksJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewLinksResponse, error) {
+	rsp, err := c.PreviewLinks(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewLinksResponse(rsp)
+}
+
 // SendOrgMailWithBodyWithResponse Send one mail to every member of an organization. Requires the `admin` role.
 //
 // Keeps one mail and one delivery for each member the organization has at that moment, in one transaction (ADR-0282); a member who joins later does not read it. Bots are not members and receive none. A member reads what they were sent with `listMyOrgMail`. Authorized as `iam:mail.send` on the organization, which administrators hold: a member is refused with 403.
@@ -110888,6 +119005,51 @@ func (c *ClientWithResponses) ListSendEventsWithResponse(ctx context.Context, or
 	return ParseListSendEventsResponse(rsp)
 }
 
+// ListOrgServicesWithResponse Read which services an organization has on. Is a member or a bot of it.
+//
+// garam is the base and is always there; a service is what an organization turns on over it, and `cowork` is the first (ADR-0475 decisions 1 and 16). One nobody changed is on. A garam of before answers 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/services (the `ListOrgServices` operationId).
+func (c *ClientWithResponses) ListOrgServicesWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListOrgServicesResponse, error) {
+	rsp, err := c.ListOrgServices(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListOrgServicesResponse(rsp)
+}
+
+// SetOrgServiceWithBodyWithResponse Turn a service of an organization on or off. Requires `iam:org.update`; takes a person's session alone.
+//
+// Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 `org.tasks_not_moved` until the organization's tasks are moved. Saying what already holds answers the list as it is.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/services (the `SetOrgService` operationId).
+func (c *ClientWithResponses) SetOrgServiceWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetOrgServiceResponse, error) {
+	rsp, err := c.SetOrgServiceWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetOrgServiceResponse(rsp)
+}
+
+// SetOrgServiceWithResponse Turn a service of an organization on or off. Requires `iam:org.update`; takes a person's session alone.
+//
+// Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 `org.tasks_not_moved` until the organization's tasks are moved. Saying what already holds answers the list as it is.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/services (the `SetOrgService` operationId).
+func (c *ClientWithResponses) SetOrgServiceWithResponse(ctx context.Context, org Org, body SetOrgServiceJSONRequestBody, reqEditors ...RequestEditorFn) (*SetOrgServiceResponse, error) {
+	rsp, err := c.SetOrgService(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetOrgServiceResponse(rsp)
+}
+
 // ListOrgSkillsWithResponse List the organization's skills. Takes a person's session alone.
 //
 // Answers the skills whose page is directly under the skills' page and that the caller may read. A caller who may apply skills (`mayApply`, `iam:bot.configure` on the organization) is answered every applied skill besides, wherever its page is.
@@ -111117,6 +119279,442 @@ func (c *ClientWithResponses) GetOrgSkillVersionWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseGetOrgSkillVersionResponse(rsp)
+}
+
+// ListTasksWithResponse Read tasks by their IDs, or those that link something. Requires `iam:task.read`.
+//
+// Exactly one of `id` and `link`, else 400. The tasks of the organization the caller is in: with `id`, those of them that are there, in the order asked and all in one page; with `link`, those that link it, the latest move first and at most 100 to a page. Nothing is said of a task the caller is not in, neither that it is there nor how many (ADR-0475 decision 14). A task here has no `text`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/tasks (the `ListTasks` operationId).
+func (c *ClientWithResponses) ListTasksWithResponse(ctx context.Context, org Org, params *ListTasksParams, reqEditors ...RequestEditorFn) (*ListTasksResponse, error) {
+	rsp, err := c.ListTasks(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListTasksResponse(rsp)
+}
+
+// CreateTaskWithBodyWithResponse Make a task and give it to someone. Requires `iam:task.write`.
+//
+// Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again by the one who made the task answers the task there is, so a lost answer makes no second one. Any other use of an `id` that a task has or had, or that a page of the organization has, is 409 `task.id`, in the same words whichever it is and whether or not the caller is in that task.
+// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name needs `iam:message.send` beside it. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
+// An organization whose tasks are not moved yet answers 404 to every operation on a task, and one being moved 503 `cowork.tasks_moving`.
+// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/tasks (the `CreateTask` operationId).
+func (c *ClientWithResponses) CreateTaskWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateTaskResponse, error) {
+	rsp, err := c.CreateTaskWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateTaskResponse(rsp)
+}
+
+// CreateTaskWithResponse Make a task and give it to someone. Requires `iam:task.write`.
+//
+// Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again by the one who made the task answers the task there is, so a lost answer makes no second one. Any other use of an `id` that a task has or had, or that a page of the organization has, is 409 `task.id`, in the same words whichever it is and whether or not the caller is in that task.
+// `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name needs `iam:message.send` beside it. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
+// An organization whose tasks are not moved yet answers 404 to every operation on a task, and one being moved 503 `cowork.tasks_moving`.
+// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/tasks (the `CreateTask` operationId).
+func (c *ClientWithResponses) CreateTaskWithResponse(ctx context.Context, org Org, body CreateTaskJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateTaskResponse, error) {
+	rsp, err := c.CreateTask(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateTaskResponse(rsp)
+}
+
+// DeleteTaskWithResponse Delete a task for good. Requires `iam:task.write`.
+//
+// Only whoever asked for the task or is accountable may, anyone else in it being 403 `task.party`. Its moves, questions, comments and errand go with it, and there is no trash. A task already gone answers 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/orgs/{org}/tasks/{task} (the `DeleteTask` operationId).
+func (c *ClientWithResponses) DeleteTaskWithResponse(ctx context.Context, org Org, taskID TaskID, reqEditors ...RequestEditorFn) (*DeleteTaskResponse, error) {
+	rsp, err := c.DeleteTask(ctx, org, taskID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteTaskResponse(rsp)
+}
+
+// GetTaskWithResponse Read a task. Requires `iam:task.read`.
+//
+// Whoever is in the task reads it: its parties, whoever is asked in it, the readers added, and the owner of a bot among them. Anyone else, an administrator too, gets 404, as for a task that is not there (ADR-0475 decision 5). An errand's token reads its own task, with `previews` of its links, and is refused on any other.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/tasks/{task} (the `GetTask` operationId).
+func (c *ClientWithResponses) GetTaskWithResponse(ctx context.Context, org Org, taskID TaskID, reqEditors ...RequestEditorFn) (*GetTaskResponse, error) {
+	rsp, err := c.GetTask(ctx, org, taskID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetTaskResponse(rsp)
+}
+
+// ChangeTaskWithBodyWithResponse Change a task's title, text, due date or who answers for it. Requires `iam:task.write`.
+//
+// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`: a move, an answer or a comment since refuses nothing. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept. An `accountable` outside the organization is 400 `task.org`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/orgs/{org}/tasks/{task} (the `ChangeTask` operationId).
+func (c *ClientWithResponses) ChangeTaskWithBodyWithResponse(ctx context.Context, org Org, taskID TaskID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeTaskResponse, error) {
+	rsp, err := c.ChangeTaskWithBody(ctx, org, taskID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeTaskResponse(rsp)
+}
+
+// ChangeTaskWithResponse Change a task's title, text, due date or who answers for it. Requires `iam:task.write`.
+//
+// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`: a move, an answer or a comment since refuses nothing. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept. An `accountable` outside the organization is 400 `task.org`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/orgs/{org}/tasks/{task} (the `ChangeTask` operationId).
+func (c *ClientWithResponses) ChangeTaskWithResponse(ctx context.Context, org Org, taskID TaskID, body ChangeTaskJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeTaskResponse, error) {
+	rsp, err := c.ChangeTask(ctx, org, taskID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeTaskResponse(rsp)
+}
+
+// ListTaskCommentsWithResponse Read a task's comments. Requires `iam:task.read`.
+//
+// A flat list, the first first. Whoever is in the task reads all of it, and nobody else does. At most 100 to a page.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/tasks/{task}/comments (the `ListTaskComments` operationId).
+func (c *ClientWithResponses) ListTaskCommentsWithResponse(ctx context.Context, org Org, taskID TaskID, params *ListTaskCommentsParams, reqEditors ...RequestEditorFn) (*ListTaskCommentsResponse, error) {
+	rsp, err := c.ListTaskComments(ctx, org, taskID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListTaskCommentsResponse(rsp)
+}
+
+// CommentTaskWithBodyWithResponse Comment on a task. Requires `iam:task.read`.
+//
+// Whoever is in the task may. The caller draws `id`: the same request sent again by the writer answers the comment there is, so a lost answer makes no second one, and an `id` another comment of the task has or had is 409 `task.id`. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing.
+// A bot that mentions somebody the task does not name as a party needs `iam:message.send` beside it, else 403. An errand's token has no such permission, so its mention of one is refused.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/tasks/{task}/comments (the `CommentTask` operationId).
+func (c *ClientWithResponses) CommentTaskWithBodyWithResponse(ctx context.Context, org Org, taskID TaskID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CommentTaskResponse, error) {
+	rsp, err := c.CommentTaskWithBody(ctx, org, taskID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCommentTaskResponse(rsp)
+}
+
+// CommentTaskWithResponse Comment on a task. Requires `iam:task.read`.
+//
+// Whoever is in the task may. The caller draws `id`: the same request sent again by the writer answers the comment there is, so a lost answer makes no second one, and an `id` another comment of the task has or had is 409 `task.id`. A comment is 1 byte to 8 KiB, else 400 `task.comment`, and may mention somebody in the task as `[@name](person:<GRN>)`: a mention of another lets nobody in and is 400 `task.mention`. A task holds 1,000, past which it is 429 `task.comments`. A bot past its hourly bound is 429 too. A comment moves nothing.
+// A bot that mentions somebody the task does not name as a party needs `iam:message.send` beside it, else 403. An errand's token has no such permission, so its mention of one is refused.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/tasks/{task}/comments (the `CommentTask` operationId).
+func (c *ClientWithResponses) CommentTaskWithResponse(ctx context.Context, org Org, taskID TaskID, body CommentTaskJSONRequestBody, reqEditors ...RequestEditorFn) (*CommentTaskResponse, error) {
+	rsp, err := c.CommentTask(ctx, org, taskID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCommentTaskResponse(rsp)
+}
+
+// DeleteTaskCommentWithResponse Delete a comment. Requires `iam:task.read`.
+//
+// Its writer, or whoever asked for the task, may; anyone else in the task is 403 `task.comment_author`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/orgs/{org}/tasks/{task}/comments/{comment} (the `DeleteTaskComment` operationId).
+func (c *ClientWithResponses) DeleteTaskCommentWithResponse(ctx context.Context, org Org, taskID TaskID, taskCommentID TaskCommentID, reqEditors ...RequestEditorFn) (*DeleteTaskCommentResponse, error) {
+	rsp, err := c.DeleteTaskComment(ctx, org, taskID, taskCommentID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteTaskCommentResponse(rsp)
+}
+
+// ChangeTaskCommentWithBodyWithResponse Change a comment the caller wrote. Requires `iam:task.read`.
+//
+// Its writer alone may, anyone else in the task being 403 `task.comment_author`. It is held to what `commentTask` holds a comment's body to.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/orgs/{org}/tasks/{task}/comments/{comment} (the `ChangeTaskComment` operationId).
+func (c *ClientWithResponses) ChangeTaskCommentWithBodyWithResponse(ctx context.Context, org Org, taskID TaskID, taskCommentID TaskCommentID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeTaskCommentResponse, error) {
+	rsp, err := c.ChangeTaskCommentWithBody(ctx, org, taskID, taskCommentID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeTaskCommentResponse(rsp)
+}
+
+// ChangeTaskCommentWithResponse Change a comment the caller wrote. Requires `iam:task.read`.
+//
+// Its writer alone may, anyone else in the task being 403 `task.comment_author`. It is held to what `commentTask` holds a comment's body to.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /v1/orgs/{org}/tasks/{task}/comments/{comment} (the `ChangeTaskComment` operationId).
+func (c *ClientWithResponses) ChangeTaskCommentWithResponse(ctx context.Context, org Org, taskID TaskID, taskCommentID TaskCommentID, body ChangeTaskCommentJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeTaskCommentResponse, error) {
+	rsp, err := c.ChangeTaskComment(ctx, org, taskID, taskCommentID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeTaskCommentResponse(rsp)
+}
+
+// TakeTaskFromMyBotWithResponse Take a task back from the caller's bot. Requires `iam:task.read`.
+//
+// Ends the task's errand at once. What the bot had written stays. Only the assignee may: anyone else in it is 403 `task.party`. A task with no live errand answers the same, and it is served where the organization turned errands off.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/orgs/{org}/tasks/{task}/errand (the `TakeTaskFromMyBot` operationId).
+func (c *ClientWithResponses) TakeTaskFromMyBotWithResponse(ctx context.Context, org Org, taskID TaskID, reqEditors ...RequestEditorFn) (*TakeTaskFromMyBotResponse, error) {
+	rsp, err := c.TakeTaskFromMyBot(ctx, org, taskID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTakeTaskFromMyBotResponse(rsp)
+}
+
+// GiveTaskToMyBotWithBodyWithResponse Have one of the caller's own personal bots do a task assigned to them. Requires `iam:task.write` and `iam:task.errand`.
+//
+// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9, ADR-0475 decision 18). The person stays the assignee. Only the assignee may, in their own session: anyone else in it is 403 `task.party`. A bot that is not the caller's personal bot is 404, and one that is switched off 409 `task.errand_bot_off`. An organization that turned errands off refuses it 403 `task.errand_off`, and a policy 403 `task.errand_forbidden`.
+// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `task.moved`. A task has one errand, which `id` names: sending it again, or picking the bot that has the task, answers the task as it is. Another bot is picked over a live errand by naming it in `replaces`; else it is 409 `task.errand_live`. The errand is then read and run by the operations under `/v1/me/errands`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/tasks/{task}/errand (the `GiveTaskToMyBot` operationId).
+func (c *ClientWithResponses) GiveTaskToMyBotWithBodyWithResponse(ctx context.Context, org Org, taskID TaskID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*GiveTaskToMyBotResponse, error) {
+	rsp, err := c.GiveTaskToMyBotWithBody(ctx, org, taskID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGiveTaskToMyBotResponse(rsp)
+}
+
+// GiveTaskToMyBotWithResponse Have one of the caller's own personal bots do a task assigned to them. Requires `iam:task.write` and `iam:task.errand`.
+//
+// The assignee picks a personal bot of theirs, and it does the task for them (ADR-0398 decisions 8 and 9, ADR-0475 decision 18). The person stays the assignee. Only the assignee may, in their own session: anyone else in it is 403 `task.party`. A bot that is not the caller's personal bot is 404, and one that is switched off 409 `task.errand_bot_off`. An organization that turned errands off refuses it 403 `task.errand_off`, and a policy 403 `task.errand_forbidden`.
+// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `task.moved`. A task has one errand, which `id` names: sending it again, or picking the bot that has the task, answers the task as it is. Another bot is picked over a live errand by naming it in `replaces`; else it is 409 `task.errand_live`. The errand is then read and run by the operations under `/v1/me/errands`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/tasks/{task}/errand (the `GiveTaskToMyBot` operationId).
+func (c *ClientWithResponses) GiveTaskToMyBotWithResponse(ctx context.Context, org Org, taskID TaskID, body GiveTaskToMyBotJSONRequestBody, reqEditors ...RequestEditorFn) (*GiveTaskToMyBotResponse, error) {
+	rsp, err := c.GiveTaskToMyBot(ctx, org, taskID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGiveTaskToMyBotResponse(rsp)
+}
+
+// UnlinkTaskWithResponse Take a link off a task. Requires `iam:task.write`.
+//
+// Only who may give the task on may. `version` is held to as `linkTask` holds it. A link the task does not have answers the task as it is.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/orgs/{org}/tasks/{task}/links (the `UnlinkTask` operationId).
+func (c *ClientWithResponses) UnlinkTaskWithResponse(ctx context.Context, org Org, taskID TaskID, params *UnlinkTaskParams, reqEditors ...RequestEditorFn) (*UnlinkTaskResponse, error) {
+	rsp, err := c.UnlinkTask(ctx, org, taskID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUnlinkTaskResponse(rsp)
+}
+
+// LinkTaskWithBodyWithResponse Link something to a task. Requires `iam:task.write`.
+//
+// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
+// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer. A personal page's copy is 400 `task.links`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/tasks/{task}/links (the `LinkTask` operationId).
+func (c *ClientWithResponses) LinkTaskWithBodyWithResponse(ctx context.Context, org Org, taskID TaskID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*LinkTaskResponse, error) {
+	rsp, err := c.LinkTaskWithBody(ctx, org, taskID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseLinkTaskResponse(rsp)
+}
+
+// LinkTaskWithResponse Link something to a task. Requires `iam:task.write`.
+//
+// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
+// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer. A personal page's copy is 400 `task.links`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/tasks/{task}/links (the `LinkTask` operationId).
+func (c *ClientWithResponses) LinkTaskWithResponse(ctx context.Context, org Org, taskID TaskID, body LinkTaskJSONRequestBody, reqEditors ...RequestEditorFn) (*LinkTaskResponse, error) {
+	rsp, err := c.LinkTask(ctx, org, taskID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseLinkTaskResponse(rsp)
+}
+
+// ListTaskMovesWithResponse List what happened to a task. Requires `iam:task.read`.
+//
+// Every move on the task, the latest first, at most 100 to a page, each by itself: who made it, when, where it left the task, and what they said.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/tasks/{task}/moves (the `ListTaskMoves` operationId).
+func (c *ClientWithResponses) ListTaskMovesWithResponse(ctx context.Context, org Org, taskID TaskID, params *ListTaskMovesParams, reqEditors ...RequestEditorFn) (*ListTaskMovesResponse, error) {
+	rsp, err := c.ListTaskMoves(ctx, org, taskID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListTaskMovesResponse(rsp)
+}
+
+// MoveTaskWithBodyWithResponse Take a task up, ask about it, give it back or finish it. Requires `iam:task.write`.
+//
+// Makes one move on a task, by the rules of `lib/task`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee, whoever asked for the task and whoever is accountable make `finish`, `reopen` and `assign`. Another party's move is 403 `task.party`. No other write changes a status, an assignee, `next` or `requestedBy`, and a task always has an assignee.
+// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `task.moved`. A move the task's status does not take is 400 `task.move`, and a note or a question the move does not take, or lacks, is 400 `task.note`. Any move out of `review` withdraws what the assignee asked and nobody answered, and an `assign` to someone else withdraws every open question. The answer to an `assign` has `unshared`. An errand's token makes `progress`, `wait`, `return` and `finish` alone, on its own task.
+// As `createTask` holds it, a bot that gives work to or asks somebody the task does not name needs `iam:message.send` beside it, is 400 `task.no_person` where nobody in the task would be a person and 429 past its hourly bound. A `to` outside the organization is 400 `task.org`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/tasks/{task}/moves (the `MoveTask` operationId).
+func (c *ClientWithResponses) MoveTaskWithBodyWithResponse(ctx context.Context, org Org, taskID TaskID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveTaskResponse, error) {
+	rsp, err := c.MoveTaskWithBody(ctx, org, taskID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMoveTaskResponse(rsp)
+}
+
+// MoveTaskWithResponse Take a task up, ask about it, give it back or finish it. Requires `iam:task.write`.
+//
+// Makes one move on a task, by the rules of `lib/task`. The assignee makes `take`, `progress`, `wait`, `ask` and `return`; the assignee, whoever asked for the task and whoever is accountable make `finish`, `reopen` and `assign`. Another party's move is 403 `task.party`. No other write changes a status, an assignee, `next` or `requestedBy`, and a task always has an assignee.
+// `over` is the task's `last` move as the caller saw it: a task moved since is 409 `task.moved`. A move the task's status does not take is 400 `task.move`, and a note or a question the move does not take, or lacks, is 400 `task.note`. Any move out of `review` withdraws what the assignee asked and nobody answered, and an `assign` to someone else withdraws every open question. The answer to an `assign` has `unshared`. An errand's token makes `progress`, `wait`, `return` and `finish` alone, on its own task.
+// As `createTask` holds it, a bot that gives work to or asks somebody the task does not name needs `iam:message.send` beside it, is 400 `task.no_person` where nobody in the task would be a person and 429 past its hourly bound. A `to` outside the organization is 400 `task.org`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/tasks/{task}/moves (the `MoveTask` operationId).
+func (c *ClientWithResponses) MoveTaskWithResponse(ctx context.Context, org Org, taskID TaskID, body MoveTaskJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveTaskResponse, error) {
+	rsp, err := c.MoveTask(ctx, org, taskID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMoveTaskResponse(rsp)
+}
+
+// ListTaskQuestionsWithResponse Read a task's questions and their answers. Requires `iam:task.read`.
+//
+// Every question asked on the task, the first first, the answered and the withdrawn included. A question is made by `createTask` and `moveTask` alone, and no operation changes one. No text of the task holds it. At most 100 to a page.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/tasks/{task}/questions (the `ListTaskQuestions` operationId).
+func (c *ClientWithResponses) ListTaskQuestionsWithResponse(ctx context.Context, org Org, taskID TaskID, params *ListTaskQuestionsParams, reqEditors ...RequestEditorFn) (*ListTaskQuestionsResponse, error) {
+	rsp, err := c.ListTaskQuestions(ctx, org, taskID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListTaskQuestionsResponse(rsp)
+}
+
+// AnswerTaskQuestionWithBodyWithResponse Answer a question of a task. Requires `iam:task.read`.
+//
+// Keeps the caller's answer to one question, once. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else in it is 403 `task.party`, a bot with its owner's task included, since a bot answers as itself. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requestedBy`, in `review`, or to whoever asked where the caller is `requestedBy`. An answer runs nothing.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/tasks/{task}/questions/{question}/answer (the `AnswerTaskQuestion` operationId).
+func (c *ClientWithResponses) AnswerTaskQuestionWithBodyWithResponse(ctx context.Context, org Org, taskID TaskID, question QuestionId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AnswerTaskQuestionResponse, error) {
+	rsp, err := c.AnswerTaskQuestionWithBody(ctx, org, taskID, question, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAnswerTaskQuestionResponse(rsp)
+}
+
+// AnswerTaskQuestionWithResponse Answer a question of a task. Requires `iam:task.read`.
+//
+// Keeps the caller's answer to one question, once. In `review` the task's `next` answers what its assignee asked, and otherwise the assignee answers what others asked; anyone else in it is 403 `task.party`, a bot with its owner's task included, since a bot answers as itself. When the caller has no other question of the task to answer, the task moves: to its assignee, `planned`, where the assignee had asked, and otherwise to `requestedBy`, in `review`, or to whoever asked where the caller is `requestedBy`. An answer runs nothing.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/tasks/{task}/questions/{question}/answer (the `AnswerTaskQuestion` operationId).
+func (c *ClientWithResponses) AnswerTaskQuestionWithResponse(ctx context.Context, org Org, taskID TaskID, question QuestionId, body AnswerTaskQuestionJSONRequestBody, reqEditors ...RequestEditorFn) (*AnswerTaskQuestionResponse, error) {
+	rsp, err := c.AnswerTaskQuestion(ctx, org, taskID, question, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAnswerTaskQuestionResponse(rsp)
+}
+
+// WithdrawTaskQuestionWithResponse Take back a question nobody answered. Requires `iam:task.write`.
+//
+// Takes back a question the caller asked: anyone else in the task is 403 `task.party`. It stays among the task's questions as withdrawn. An assignee who takes back what they asked goes on with the task, `doing`; any other question leaves the task where it was. One withdrawn already is answered as it stands.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/tasks/{task}/questions/{question}/withdraw (the `WithdrawTaskQuestion` operationId).
+func (c *ClientWithResponses) WithdrawTaskQuestionWithResponse(ctx context.Context, org Org, taskID TaskID, question QuestionId, reqEditors ...RequestEditorFn) (*WithdrawTaskQuestionResponse, error) {
+	rsp, err := c.WithdrawTaskQuestion(ctx, org, taskID, question, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseWithdrawTaskQuestionResponse(rsp)
+}
+
+// SetTaskReadersWithBodyWithResponse Say who reads a task beside its parties. Requires `iam:task.write`.
+//
+// Only who may give the task on may. `version` is the task's as the caller read it, and where the readers were written since, it is 409 `task.changed`. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`, or `task.org` for one outside it. A reader added reads, comments and answers what they are asked, and changes nothing else.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/tasks/{task}/readers (the `SetTaskReaders` operationId).
+func (c *ClientWithResponses) SetTaskReadersWithBodyWithResponse(ctx context.Context, org Org, taskID TaskID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetTaskReadersResponse, error) {
+	rsp, err := c.SetTaskReadersWithBody(ctx, org, taskID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetTaskReadersResponse(rsp)
+}
+
+// SetTaskReadersWithResponse Say who reads a task beside its parties. Requires `iam:task.write`.
+//
+// Only who may give the task on may. `version` is the task's as the caller read it, and where the readers were written since, it is 409 `task.changed`. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`, or `task.org` for one outside it. A reader added reads, comments and answers what they are asked, and changes nothing else.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/tasks/{task}/readers (the `SetTaskReaders` operationId).
+func (c *ClientWithResponses) SetTaskReadersWithResponse(ctx context.Context, org Org, taskID TaskID, body SetTaskReadersJSONRequestBody, reqEditors ...RequestEditorFn) (*SetTaskReadersResponse, error) {
+	rsp, err := c.SetTaskReaders(ctx, org, taskID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetTaskReadersResponse(rsp)
 }
 
 // ReplyTeamMailWithBodyWithResponse Answer a piece of a team's mail in the team's name. Requires receiving it.
@@ -115538,6 +124136,157 @@ func ParseTakeMyErrandResponse(rsp *http.Response) (*TakeMyErrandResponse, error
 	return response, nil
 }
 
+// ParseListMyInboxResponse parses an HTTP response from a ListMyInboxWithResponse call
+func ParseListMyInboxResponse(rsp *http.Response) (*ListMyInboxResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMyInboxResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Inbox
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseMarkMyInboxResponse parses an HTTP response from a MarkMyInboxWithResponse call
+func ParseMarkMyInboxResponse(rsp *http.Response) (*MarkMyInboxResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MarkMyInboxResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePreviewMyLinksResponse parses an HTTP response from a PreviewMyLinksWithResponse call
+func ParsePreviewMyLinksResponse(rsp *http.Response) (*PreviewMyLinksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewMyLinksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LinkPreviewList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListMyOrgMailResponse parses an HTTP response from a ListMyOrgMailWithResponse call
 func ParseListMyOrgMailResponse(rsp *http.Response) (*ListMyOrgMailResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -117057,6 +125806,60 @@ func ParseRemoveMySignInResponse(rsp *http.Response) (*RemoveMySignInResponse, e
 	return response, nil
 }
 
+// ParseListMyTasksResponse parses an HTTP response from a ListMyTasksWithResponse call
+func ParseListMyTasksResponse(rsp *http.Response) (*ListMyTasksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMyTasksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TaskList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListMyTeamMailResponse parses an HTTP response from a ListMyTeamMailWithResponse call
 func ParseListMyTeamMailResponse(rsp *http.Response) (*ListMyTeamMailResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -117741,6 +126544,60 @@ func ParseUpdateOrgResponse(rsp *http.Response) (*UpdateOrgResponse, error) {
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListAccessLogResponse parses an HTTP response from a ListAccessLogWithResponse call
+func ParseListAccessLogResponse(rsp *http.Response) (*ListAccessLogResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListAccessLogResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AccessLogPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
 
 	}
 
@@ -118932,6 +127789,131 @@ func ParseListBotEventsResponse(rsp *http.Response) (*ListBotEventsResponse, err
 	return response, nil
 }
 
+// ParseListBotInboxResponse parses an HTTP response from a ListBotInboxWithResponse call
+func ParseListBotInboxResponse(rsp *http.Response) (*ListBotInboxResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListBotInboxResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Inbox
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseMarkBotInboxResponse parses an HTTP response from a MarkBotInboxWithResponse call
+func ParseMarkBotInboxResponse(rsp *http.Response) (*MarkBotInboxResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MarkBotInboxResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseSetDeclaredBotLookResponse parses an HTTP response from a SetDeclaredBotLookWithResponse call
 func ParseSetDeclaredBotLookResponse(rsp *http.Response) (*SetDeclaredBotLookResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -119446,6 +128428,67 @@ func ParseSwitchOffBotResponse(rsp *http.Response) (*SwitchOffBotResponse, error
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListBotTasksResponse parses an HTTP response from a ListBotTasksWithResponse call
+func ParseListBotTasksResponse(rsp *http.Response) (*ListBotTasksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListBotTasksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TaskList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Error
@@ -130425,6 +139468,67 @@ func ParseLeaveOrgResponse(rsp *http.Response) (*LeaveOrgResponse, error) {
 	return response, nil
 }
 
+// ParsePreviewLinksResponse parses an HTTP response from a PreviewLinksWithResponse call
+func ParsePreviewLinksResponse(rsp *http.Response) (*PreviewLinksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewLinksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LinkPreviewList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseSendOrgMailResponse parses an HTTP response from a SendOrgMailWithResponse call
 func ParseSendOrgMailResponse(rsp *http.Response) (*SendOrgMailResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -138679,6 +147783,128 @@ func ParseListSendEventsResponse(rsp *http.Response) (*ListSendEventsResponse, e
 	return response, nil
 }
 
+// ParseListOrgServicesResponse parses an HTTP response from a ListOrgServicesWithResponse call
+func ParseListOrgServicesResponse(rsp *http.Response) (*ListOrgServicesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListOrgServicesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest OrgServiceList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetOrgServiceResponse parses an HTTP response from a SetOrgServiceWithResponse call
+func ParseSetOrgServiceResponse(rsp *http.Response) (*SetOrgServiceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetOrgServiceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest OrgServiceList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListOrgSkillsResponse parses an HTTP response from a ListOrgSkillsWithResponse call
 func ParseListOrgSkillsResponse(rsp *http.Response) (*ListOrgSkillsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -139225,6 +148451,1272 @@ func ParseGetOrgSkillVersionResponse(rsp *http.Response) (*GetOrgSkillVersionRes
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListTasksResponse parses an HTTP response from a ListTasksWithResponse call
+func ParseListTasksResponse(rsp *http.Response) (*ListTasksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListTasksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TaskList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateTaskResponse parses an HTTP response from a CreateTaskWithResponse call
+func ParseCreateTaskResponse(rsp *http.Response) (*CreateTaskResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateTaskResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Task
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteTaskResponse parses an HTTP response from a DeleteTaskWithResponse call
+func ParseDeleteTaskResponse(rsp *http.Response) (*DeleteTaskResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteTaskResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetTaskResponse parses an HTTP response from a GetTaskWithResponse call
+func ParseGetTaskResponse(rsp *http.Response) (*GetTaskResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetTaskResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Task
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChangeTaskResponse parses an HTTP response from a ChangeTaskWithResponse call
+func ParseChangeTaskResponse(rsp *http.Response) (*ChangeTaskResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangeTaskResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Task
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListTaskCommentsResponse parses an HTTP response from a ListTaskCommentsWithResponse call
+func ParseListTaskCommentsResponse(rsp *http.Response) (*ListTaskCommentsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListTaskCommentsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TaskCommentList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCommentTaskResponse parses an HTTP response from a CommentTaskWithResponse call
+func ParseCommentTaskResponse(rsp *http.Response) (*CommentTaskResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CommentTaskResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest TaskComment
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteTaskCommentResponse parses an HTTP response from a DeleteTaskCommentWithResponse call
+func ParseDeleteTaskCommentResponse(rsp *http.Response) (*DeleteTaskCommentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteTaskCommentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChangeTaskCommentResponse parses an HTTP response from a ChangeTaskCommentWithResponse call
+func ParseChangeTaskCommentResponse(rsp *http.Response) (*ChangeTaskCommentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangeTaskCommentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TaskComment
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseTakeTaskFromMyBotResponse parses an HTTP response from a TakeTaskFromMyBotWithResponse call
+func ParseTakeTaskFromMyBotResponse(rsp *http.Response) (*TakeTaskFromMyBotResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TakeTaskFromMyBotResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGiveTaskToMyBotResponse parses an HTTP response from a GiveTaskToMyBotWithResponse call
+func ParseGiveTaskToMyBotResponse(rsp *http.Response) (*GiveTaskToMyBotResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GiveTaskToMyBotResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Task
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUnlinkTaskResponse parses an HTTP response from a UnlinkTaskWithResponse call
+func ParseUnlinkTaskResponse(rsp *http.Response) (*UnlinkTaskResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UnlinkTaskResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Task
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseLinkTaskResponse parses an HTTP response from a LinkTaskWithResponse call
+func ParseLinkTaskResponse(rsp *http.Response) (*LinkTaskResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &LinkTaskResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Task
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListTaskMovesResponse parses an HTTP response from a ListTaskMovesWithResponse call
+func ParseListTaskMovesResponse(rsp *http.Response) (*ListTaskMovesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListTaskMovesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TaskMoveList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseMoveTaskResponse parses an HTTP response from a MoveTaskWithResponse call
+func ParseMoveTaskResponse(rsp *http.Response) (*MoveTaskResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MoveTaskResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Task
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListTaskQuestionsResponse parses an HTTP response from a ListTaskQuestionsWithResponse call
+func ParseListTaskQuestionsResponse(rsp *http.Response) (*ListTaskQuestionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListTaskQuestionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TaskQuestionList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAnswerTaskQuestionResponse parses an HTTP response from a AnswerTaskQuestionWithResponse call
+func ParseAnswerTaskQuestionResponse(rsp *http.Response) (*AnswerTaskQuestionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AnswerTaskQuestionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Task
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest TaskQuestionConflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseWithdrawTaskQuestionResponse parses an HTTP response from a WithdrawTaskQuestionWithResponse call
+func ParseWithdrawTaskQuestionResponse(rsp *http.Response) (*WithdrawTaskQuestionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &WithdrawTaskQuestionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Task
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest TaskQuestionConflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetTaskReadersResponse parses an HTTP response from a SetTaskReadersWithResponse call
+func ParseSetTaskReadersResponse(rsp *http.Response) (*SetTaskReadersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetTaskReadersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Task
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

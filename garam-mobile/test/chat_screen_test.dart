@@ -144,6 +144,12 @@ void main() {
     usePhone(tester);
     final host = ScriptedHost(_talk(1));
     await _open(tester, host);
+    expect(
+      tester
+          .widget<TextField>(find.byType(TextField))
+          .enableIMEPersonalizedLearning,
+      isFalse,
+    );
     await tester.enterText(find.byType(TextField), '  안녕\n둘째 줄 ');
     await tester.pump();
     await tester.tap(find.bySemanticsLabel('보내기'));

@@ -59,7 +59,10 @@ class _Told implements LinkAsk {
   final VoidCallback _linked;
 
   @override
-  String get pcName => _ask.pcName;
+  String get name => _ask.name;
+
+  @override
+  bool get onPhone => _ask.onPhone;
 
   @override
   bool get erasesOther => _ask.erasesOther;

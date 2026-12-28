@@ -186,6 +186,11 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 
 // specOf is the workspace the Bot now declares, or why it has none yet, with what was learned before that.
 func (s *accessServer) specOf(c caller, t target, image string, caps workspace.Capabilities) (workspace.Spec, error) {
+	unisolated := c.bot.Unisolated && t.provider.Unisolates
+	if unisolated {
+		// Its network is the PC's, so no rule is written and none is waited for.
+		caps.Egress, caps.PublicNetwork = false, false
+	}
 	spec := workspace.Spec{
 		Image: image,
 		Resources: workspace.Resources{
@@ -204,6 +209,9 @@ func (s *accessServer) specOf(c caller, t target, image string, caps workspace.C
 		}
 		if c.bot.Confined {
 			spec.Labels[hostworkspace.LabelConfined] = "true"
+		}
+		if unisolated {
+			spec.Labels[hostworkspace.LabelUnisolated] = "true"
 		}
 		if _, ok := replacerOf(t.provider.Provider, t.name); ok {
 			for _, host := range c.bot.EgressHosts {

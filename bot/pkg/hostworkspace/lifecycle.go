@@ -27,6 +27,8 @@ type process struct {
 	// runner is the process that runs it, nil for one that did not start, and made what it was made from.
 	runner *runnerClient
 	made   runnerMade
+	// bot is the identity of the Bot the run was made for, empty where its record does not say.
+	bot string
 	// finishing is set for a run whose runner speaks a newer protocol: it ends by itself once its Bot's task
 	// has, and until then nothing takes its place.
 	finishing bool
@@ -90,7 +92,7 @@ func (p *Provider) Create(ctx context.Context, name v1alpha1.Name, spec v1alpha1
 	if len(spec.GatewayHosts) > 0 {
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: gateway hosts (GATE-1): the host sandbox does not forward them", v1alpha1.ErrUnsupported)
 	}
-	if p.cfg.Unsandboxed && len(spec.Egress) > 0 {
+	if p.unsandboxed(spec) && len(spec.Egress) > 0 {
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: developer mode enforces no egress rule", v1alpha1.ErrUnsupported)
 	}
 	for _, d := range spec.SocketDirs {
@@ -377,7 +379,7 @@ func (p *Provider) admit(name v1alpha1.Name, spec v1alpha1.Spec, limits Limits, 
 	if ready == nil {
 		launch, ready = p.launch(name, spec, limits, release)
 	}
-	proc := &process{done: make(chan struct{})}
+	proc := &process{done: make(chan struct{}), bot: spec.Labels[LabelBotUID]}
 	p.live[name] = proc
 	if ready != nil {
 		p.failed(name, proc, ready)
@@ -408,28 +410,38 @@ func (p *Provider) Stop(_ context.Context, name v1alpha1.Name, grace time.Durati
 
 // stop is Stop, which with renewed waits for a renewal of the workspace's engine.
 func (p *Provider) stop(name v1alpha1.Name, grace time.Duration, renewed bool) (v1alpha1.Workspace, error) {
+	return p.stopRun(name, nil, grace, renewed)
+}
+
+// stopRun is stop, which with only set does nothing where the workspace's run is another by now, and ends
+// that run whether the workspace's record is read and written or not.
+func (p *Provider) stopRun(name v1alpha1.Name, only *process, grace time.Duration, renewed bool) (v1alpha1.Workspace, error) {
 	p.mu.Lock()
+	if only != nil && p.live[name] != only {
+		p.mu.Unlock()
+		return v1alpha1.Workspace{}, nil
+	}
 	rec, err := p.cfg.load(name)
-	if err != nil {
+	if err == nil && rec.Running {
+		rec.Running = false
+		err = p.cfg.save(name, rec)
+	}
+	if err != nil && only == nil {
 		p.mu.Unlock()
 		return v1alpha1.Workspace{}, err
 	}
-	if rec.Running {
-		rec.Running = false
-		if err := p.cfg.save(name, rec); err != nil {
-			p.mu.Unlock()
-			return v1alpha1.Workspace{}, err
-		}
-	}
 	proc := p.live[name]
-	ws := p.workspaceLocked(name, rec)
+	var ws v1alpha1.Workspace
+	if err == nil {
+		ws = p.workspaceLocked(name, rec)
+	}
 	asked := proc != nil && proc.ending.Load()
 	if proc != nil && proc.alive() {
 		proc.ends()
 	}
 	p.mu.Unlock()
 	if proc == nil || !proc.alive() {
-		return ws, nil
+		return ws, err
 	}
 	if !renewed {
 		// A stop before this one may still wait for the engine.
@@ -441,7 +453,7 @@ func (p *Provider) stop(name v1alpha1.Name, grace time.Duration, renewed bool) (
 			p.end(proc, grace)
 		}()
 	}
-	return ws, nil
+	return ws, err
 }
 
 // end stops a sandbox: the runner's stop, which kills it past grace and the margin, then the provider's own

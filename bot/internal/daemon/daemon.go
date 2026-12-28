@@ -53,6 +53,11 @@ type Options struct {
 	// sandbox, and empty where none does. The place answers whether one does (PLACE-2), nothing in a
 	// declaration changes it, and a Bot that requires a sandbox does not run from it (OBJ-10).
 	UnsandboxedProvider string
+	// Unisolates reports whether the owner turned off, at this PC, the isolation of the Bot of an identity
+	// (garam ADR-0451). HostProvider names the provider whose workspaces can then run with no sandbox.
+	// Nil, every Bot is isolated.
+	Unisolates   func(uid string) bool
+	HostProvider string
 	// EgressResolver resolves a declared egress host to its addresses; the host's own resolver where
 	// nil. The conformance fixture names a stand-in, so no test reaches DNS.
 	EgressResolver func(host string) ([]netip.Addr, error)

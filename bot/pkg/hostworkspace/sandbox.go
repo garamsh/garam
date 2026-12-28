@@ -75,7 +75,7 @@ func (p *Provider) layout(name v1alpha1.Name, egress bool) layout {
 // place gives a rule-less workspace the public network (NET-1), or the place is in developer mode,
 // where it sends anywhere, or it reaches its engine's login or the PC's egress gateway.
 func (p *Provider) sendsOut(spec v1alpha1.Spec) bool {
-	return p.cfg.Unsandboxed || len(spec.Egress) > 0 || p.cfg.PublicNetwork || p.reachesLogin(spec) || p.gatewayBot(spec) != ""
+	return p.unsandboxed(spec) || len(spec.Egress) > 0 || p.cfg.PublicNetwork || p.reachesLogin(spec) || p.gatewayBot(spec) != ""
 }
 
 // gatewayBot is the Bot whose way through the PC's egress gateway a workspace of spec has: the one
@@ -101,6 +101,7 @@ func (p *Provider) reachesLogin(spec v1alpha1.Spec) bool {
 // sandbox is the workspace's sandbox: its folders, its socket directories, the login folder and
 // the read-only paths bound in, and the helper's serve stage running the entrypoint.
 func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout, release release) sandboxSpec {
+	open := p.unsandboxed(spec)
 	s := sandboxSpec{
 		hostname:  string(name),
 		home:      homePath,
@@ -115,11 +116,11 @@ func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout, rel
 		stage:       []string{"serve"},
 		writable:    []string{v1alpha1.DataPath, "/tmp", "/run"},
 		argv:        release.command(p.entrypoint(spec)),
-		noLandlock:  p.noLandlock || p.cfg.Unsandboxed,
-		keyCalls:    p.cfg.Unsandboxed,
-		unsandboxed: p.cfg.Unsandboxed,
+		noLandlock:  p.noLandlock || open,
+		keyCalls:    open,
+		unsandboxed: open,
 	}
-	if p.cfg.Unsandboxed {
+	if open {
 		s.folders = p.unsandboxedMounts(l)
 	}
 	// Each socket directory is bound as it stands, so a socket its caller makes again is reached
@@ -177,7 +178,7 @@ const adapterPath = "/.garam/adapter"
 func (p *Provider) adapterMount(s *sandboxSpec) {
 	file := s.argv[0]
 	shown := func(dir string) bool { return within(file, dir) }
-	if p.cfg.Unsandboxed || !filepath.IsAbs(file) || slices.ContainsFunc(systemPaths, shown) || slices.ContainsFunc(p.cfg.ReadOnly, shown) {
+	if p.cfg.Unsandboxed || s.unsandboxed || !filepath.IsAbs(file) || slices.ContainsFunc(systemPaths, shown) || slices.ContainsFunc(p.cfg.ReadOnly, shown) {
 		return
 	}
 	s.binds = append(s.binds, "--ro-bind", file, adapterPath)
@@ -202,7 +203,7 @@ func (p *Provider) claudeCommand(s *sandboxSpec, spec v1alpha1.Spec) error {
 	if p.engine(spec) != nil {
 		return nil
 	}
-	file := p.outOfView("claude")
+	file := p.outOfView("claude", s.unsandboxed || p.cfg.Unsandboxed)
 	if file == "" {
 		if p.cfg.ClaudeCommand == "" || p.onCommandPath("claude") != "" {
 			return nil
@@ -229,9 +230,9 @@ func (p *Provider) claudeCommand(s *sandboxSpec, spec v1alpha1.Spec) error {
 // outOfView is the real file of the command name on the search path where a link leads it out of what a
 // workspace sees, as one into the person's home does, and empty where the workspace sees it or there is
 // none. A workspace runs it by that file, which it is bound. Only a program of one file runs this way.
-func (p *Provider) outOfView(name string) string {
+func (p *Provider) outOfView(name string, open bool) string {
 	found := p.onCommandPath(name)
-	if found == "" || p.cfg.Unsandboxed {
+	if found == "" || open {
 		return ""
 	}
 	file, err := filepath.EvalSymlinks(found)

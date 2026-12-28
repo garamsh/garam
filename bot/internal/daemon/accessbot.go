@@ -58,6 +58,8 @@ type AccessBot struct {
 	// WorkspaceStart is when someone answerable for the Bot last asked that a workspace its place
 	// stopped on its own run again, and zero where nobody did (interface 1 START-1).
 	WorkspaceStart time.Time
+	// Unisolated is set where its owner turned its isolation off at this PC and it may run so.
+	Unisolated bool
 }
 
 func (b AccessBot) attachment(name string) (declaration.WorkspaceAttachment, bool) {
@@ -86,24 +88,16 @@ func (s *service) AccessBot(name string) (AccessBot, bool, error) {
 	if !ok {
 		return AccessBot{}, false, nil
 	}
-	uid, held := s.botUIDs[name]
-	if !held {
-		uid = newUUID()
-		s.botUIDs[name] = uid
-		if bot.Spec.Agent.Confined {
-			s.botConfined[name] = true
-		}
-		if err := s.saveLocked(); err != nil {
-			s.forgetUIDLocked(name)
-			return AccessBot{}, false, err
-		}
+	uid, err := s.identifyLocked(name, bot)
+	if err != nil {
+		return AccessBot{}, false, err
 	}
 	answer := AccessBot{
 		UID: uid, Harness: bot.Spec.Agent.Harness, Model: bot.Spec.Agent.Model,
 		Attachments: slices.Clone(bot.Spec.Workspaces),
 		Egress:      len(bot.Spec.Permissions.Egress) > 0, AuthKind: s.authKindLocked(bot),
 		Subscription: bot.Spec.Agent.Auth == declaration.AuthSubscription, APIKey: bot.Spec.Agent.Auth == declaration.AuthAPIKey,
-		SandboxRequired: sandboxRequired(bot), Confined: bot.Spec.Agent.Confined,
+		SandboxRequired: sandboxRequired(bot), Confined: bot.Spec.Agent.Confined, Unisolated: s.unisolatedLocked(bot),
 		EgressHosts: slices.Compact(slices.Sorted(slices.Values(egressHosts(bot.Spec.Permissions.Egress)))),
 	}
 	for _, c := range strings.Split(bot.Annotations[ForbidAnnotation], ",") {

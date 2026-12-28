@@ -97,6 +97,9 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec, limits Limits,
 	l := p.layout(name, p.sendsOut(spec))
 	dir := p.cfg.dir(name)
 	sb := p.sandbox(name, spec, l, release)
+	if asksOpen(spec) && !sb.unsandboxed {
+		return runnerLaunch{}, errIsolated
+	}
 	if sb.err != nil {
 		return runnerLaunch{}, sb.err
 	}
@@ -105,7 +108,7 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec, limits Limits,
 	}
 	launch := runnerLaunch{
 		Workspace:        name,
-		runnerMade:       runnerMade{Spec: digest(spec), Settings: p.settings, Version: release.version, Unsandboxed: p.cfg.Unsandboxed},
+		runnerMade:       runnerMade{Spec: digest(spec), Settings: p.settings, Version: release.version, Unsandboxed: sb.unsandboxed},
 		Guest:            hostText(l.control),
 		Log:              hostText(filepath.Join(dir, "log")),
 		Placeholders:     sb.placeholders,
@@ -165,7 +168,7 @@ func (p *Provider) egress(name v1alpha1.Name, spec v1alpha1.Spec, sb sandboxSpec
 	e := &runnerEgress{
 		runnerEgressRules: runnerEgressRules{Rules: rules.rules, Public: rules.public},
 		Dir:               hostText(dir),
-		Any:               p.cfg.Unsandboxed,
+		Any:               sb.unsandboxed,
 		Login:             sb.loginHosts,
 	}
 	if account := profileOf(spec).Account.kept(sb.login); account != nil && sb.login != "" {

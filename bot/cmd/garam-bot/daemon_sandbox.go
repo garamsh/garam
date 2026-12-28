@@ -376,6 +376,7 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 			LoginStops:     loginStops,
 			ClaudeCommand:  sb.claudeCommand,
 			Unsandboxed:    sb.developerMode,
+			Unisolates:     cfg.options.Unisolates,
 			Limits:         ceilings,
 			Room:           sb.room,
 			Chosen:         sb.chosen,
@@ -388,7 +389,7 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 	if err != nil {
 		return daemon.WorkspaceProvider{}, nil, fmt.Errorf("link the host sandbox: %w", err)
 	}
-	linked := daemon.WorkspaceProvider{Name: hostProvider, Provider: provider, Images: hostImages(), EgressGateway: egressGatewayOf(cfg), Unsandboxed: sb.developerMode, Loginless: cfg.loginsDir == "", Unlimited: sb.unlimitedBy()}
+	linked := daemon.WorkspaceProvider{Name: hostProvider, Provider: provider, Images: hostImages(), EgressGateway: egressGatewayOf(cfg), Unsandboxed: sb.developerMode, Unisolates: cfg.options.Unisolates != nil, Loginless: cfg.loginsDir == "", Unlimited: sb.unlimitedBy()}
 	if cfg.workspaceNetwork && !sb.developerMode {
 		isolated, err := link(place+isolatedPlaceSuffix, false)
 		if err != nil {

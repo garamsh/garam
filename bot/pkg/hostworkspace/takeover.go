@@ -27,7 +27,8 @@ func (p *Provider) resume() error {
 	started := p.cfg.Logins == "" && !p.cfg.Unsandboxed
 	start := func(name v1alpha1.Name) {
 		begin := func() error { return p.recordStopped(name) }
-		if started {
+		// One made with no sandbox starts again only when it is asked for, on the spec its Bot then has.
+		if rec, err := p.cfg.load(name); started && (err != nil || !asksOpen(rec.Spec)) {
 			lock := p.starts.of(string(name))
 			lock.Lock()
 			defer lock.Unlock()
@@ -97,6 +98,9 @@ func (p *Provider) takeOver(name v1alpha1.Name) *process {
 	p.live[name] = run
 	p.mu.Unlock()
 	rec, why := p.cfg.load(name)
+	if why == nil {
+		run.bot = rec.Spec.Labels[LabelBotUID]
+	}
 	withheld := why == nil && rec.Spec.Labels[LabelAccount] != "" && profileOf(rec.Spec).KeyOnly()
 	var version runnerVersion
 	err = runner.take(ctx)
@@ -109,7 +113,8 @@ func (p *Provider) takeOver(name v1alpha1.Name) *process {
 		err = runner.ask(ctx, http.MethodGet, runnerVersionPath, nil, nil, &version)
 	}
 	if err == nil && !speaks(version.Protocol) {
-		if version.Unsandboxed != p.cfg.Unsandboxed || withheld {
+		run.made.Unsandboxed = version.Unsandboxed
+		if version.Unsandboxed != p.unsandboxed(rec.Spec) || withheld {
 			log.Warn(endsAt(withheld), "sandbox", !version.Unsandboxed)
 			run.runner.process.tell()
 			p.awaitEnd(run, name)
@@ -130,7 +135,7 @@ func (p *Provider) takeOver(name v1alpha1.Name) *process {
 	case err != nil:
 		log.Error("a workspace's runner cannot be taken over; it ends", "error", err)
 	case why != nil:
-	case state.Unsandboxed != p.cfg.Unsandboxed || withheld:
+	case state.Unsandboxed != p.unsandboxed(rec.Spec) || withheld:
 		// With no sandbox it has the PC's files open to it for as long as it runs, and in one, its Bot may be
 		// one that this place runs no more. One given a login its engine gives none ends too, as its mounts
 		// are those of its start.
@@ -162,7 +167,7 @@ func endsAt(withheld bool) string {
 		return "the workspace was given a login that its engine gives no workspace; it ends"
 	}
 
-	return "developer mode was turned on or off; the workspace ends"
+	return "whether the workspace has a sandbox changed; it ends"
 }
 
 // leftovers names what a run of the workspace that another provider began leaves on the host.

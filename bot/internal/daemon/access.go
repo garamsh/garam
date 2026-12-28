@@ -107,6 +107,9 @@ type WorkspaceProvider struct {
 	// Unsandboxed is set where the provider's workspaces run with no sandbox, which a Bot that requires
 	// one has none of (OBJ-10).
 	Unsandboxed bool
+	// Unisolates is set where the provider runs the workspace of one Bot with no sandbox when its spec
+	// says so (hostworkspace.LabelUnisolated).
+	Unisolates bool
 	// EgressGateway is the folder of the PC's egress gateway the provider's workspaces reach (package
 	// egresssocket, bot ADR 0096), empty where they reach none. A Bot the gateway puts a model key in
 	// for, of its harness's model API, reaches its model at the gateway's LLM listener with the key's

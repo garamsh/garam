@@ -4,7 +4,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { type PermissionsEnv, PermissionsProvider } from "../env";
 import type { PermissionsPort, RuleChange, RuleDetail } from "../port";
-import { RuleView } from "../rule";
+import { RuleView, type RuleTabsAddress } from "../rule";
 
 afterEach(cleanup);
 
@@ -60,6 +60,7 @@ function open(
   of?: Partial<RuleDetail>,
   stop?: PermissionsPort["stop"],
   history?: PermissionsPort["history"],
+  tabs?: RuleTabsAddress,
 ) {
   const port: PermissionsPort = {
     rules: vi.fn(),
@@ -82,6 +83,7 @@ function open(
         back={back}
         edit={() => {}}
         test={() => {}}
+        tabs={tabs}
       />
     </PermissionsProvider>,
   );
@@ -324,5 +326,37 @@ describe("a version of a rule", () => {
     );
     expect(newest).toHaveTextContent("2020");
     expect(oldest).toHaveTextContent("rules.view.note.first");
+  });
+});
+
+describe("a rule whose tab is in the address", () => {
+  const address = (shown: RuleTabsAddress["shown"]): RuleTabsAddress => ({
+    shown,
+    href: (tab) => `/rule?tab=${tab}`,
+    show: vi.fn(),
+  });
+  const named = (name: RegExp) => screen.findByRole("link", { name });
+
+  test("opens on the tab the address says, and hands a press to it", async () => {
+    const user = userEvent.setup();
+    const tabs = address("versions");
+    open(undefined, undefined, undefined, tabs);
+
+    const versions = await named(/rules.view.tab.versions/);
+    expect(versions).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("radio", { name: "v1" })).toBeInTheDocument();
+    const permissions = await named(/rules.view.tab.permissions/);
+    expect(permissions).toHaveAttribute("href", "/rule?tab=permissions");
+    await user.click(permissions);
+    expect(tabs.show).toHaveBeenCalledWith("permissions");
+  });
+
+  test("shows the first tab where the caller has no history", async () => {
+    open(undefined, undefined, undefined, address("history"));
+
+    expect(await named(/rules.view.tab.permissions/)).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
   });
 });

@@ -123,17 +123,3 @@ func TestRemoteHub_TellsWhyAnAnswerIsNotTaken(t *testing.T) {
 	assert.ErrorIs(t, h.Answer(t.Context(), press), remote.ErrNoBot)
 	assert.ErrorIs(t, newRemoteHub(t).Answer(t.Context(), press), remote.ErrNoBot, "a PC that was given no cards")
 }
-
-func TestRemoteNotices_TellOfEachSend(t *testing.T) {
-	var told []app.Notification
-	notices := app.NewRemoteNotices(func(n app.Notification) error { told = append(told, n); return nil }, app.NewSpeech(nil, "ko_KR"))
-	one := remote.SendApproved{Browser: "Firefox", Bot: "Mira", Recipient: "Noah", At: time.UnixMilli(1)}
-	require.NoError(t, notices.SendApproved(t.Context(), one))
-	one.At = time.UnixMilli(2)
-	require.NoError(t, notices.SendApproved(t.Context(), one))
-	require.Len(t, told, 2)
-	assert.NotEqual(t, told[0].ID, told[1].ID, "one replaces no other")
-	for _, name := range []string{"Firefox", "Mira", "Noah"} {
-		assert.Contains(t, told[0].Body, name)
-	}
-}

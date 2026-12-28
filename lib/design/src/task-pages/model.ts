@@ -1,0 +1,74 @@
+// What the task screens draw of garam's own records (ADR-0475): the
+// shapes of `api/openapi.yaml` in the names the screens use.
+import type { AskButton, Outcome, Sender } from "../arrivals/model";
+import type { Stage } from "../cowork/port/model";
+
+export type { AskButton, LinkPreview, Sender } from "../arrivals/model";
+export type { Stage };
+
+// The moves a person makes on these screens. A bot's own, such as
+// asking, are not offered.
+export type MoveKind = "take" | "return" | "finish" | "reopen" | "assign";
+
+export interface TaskSummary {
+  id: string;
+  title: string;
+  stage: Stage;
+  assignee: Sender;
+  requestedBy: Sender;
+  due?: string;
+  // When it last changed.
+  changed: string;
+  // The moves the reader may make, as garam says.
+  moves: readonly string[];
+  deletes: boolean;
+}
+
+export interface Question {
+  id: string;
+  text: string;
+  buttons: readonly (AskButton & { note?: string })[];
+  by: Sender;
+  at: string;
+  // Whether the reader is the one to answer.
+  yours: boolean;
+  outcome?: Outcome;
+}
+
+export interface Comment {
+  id: string;
+  by: Sender;
+  at: string;
+  body: string;
+}
+
+export interface TaskDetail extends TaskSummary {
+  text?: string;
+  // The words could not be read.
+  unreadable?: boolean;
+  links: readonly string[];
+  questions: readonly Question[];
+  comments: readonly Comment[];
+  // Whether the reader may link a page.
+  writes: boolean;
+  // Whether the reader may give it to a bot of their own.
+  givable: boolean;
+}
+
+export interface TaskRead {
+  tasks: readonly TaskSummary[];
+  // The organizations or places that could not be read, by name.
+  unread: readonly { id: string; name: string; why: "failed" | "old" }[];
+}
+
+export interface Draft {
+  // Drawn once, so the same request sent again makes no second task.
+  id: string;
+  title: string;
+  text?: string;
+  assignee?: string;
+  // A day as YYYY-MM-DD.
+  due?: string;
+  links: readonly string[];
+  buttons: readonly AskButton[];
+}

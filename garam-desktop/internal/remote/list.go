@@ -30,13 +30,15 @@ func (d device) listed() ([]Listed, error) {
 		}
 		added[one.ID()] = Listed{
 			ID: one.ID(), Name: one.Name, Kind: one.Kind, Role: one.Role,
-			Self: one.ID() == d.Device, Left: d.list.Left(one.ID()),
+			Self:  one.ID() == d.Device,
 			Added: time.UnixMilli(of.At), By: of.Signer, New: !entry.Told,
 		}
 	}
 	devices := make([]Listed, 0, len(added))
 	for _, id := range d.list.Devices() {
-		devices = append(devices, added[id])
+		if added[id].Kind != format.KindBrowser {
+			devices = append(devices, added[id])
+		}
 	}
 	return devices, nil
 }
@@ -101,7 +103,7 @@ func (s *service) follow(ctx context.Context, d *device, at Place) error {
 	// What held is kept also where something after it did not: a removal
 	// counts from the entry on.
 	if len(taken) > 0 {
-		if err := s.repository.Follow(ctx, d.Folder, taken, d.list.Leavings(), d.list.Devices()); err != nil {
+		if err := s.repository.Follow(ctx, d.Folder, taken, d.list.Devices()); err != nil {
 			return err
 		}
 		if _, still := d.self(); still {
@@ -226,14 +228,6 @@ func (s *service) take(ctx context.Context, at Place) error {
 	return s.follow(ctx, &d, at)
 }
 
-// leave takes a browser's leaving (Section 5.6).
-func (s *service) leave(ctx context.Context, d *device, leaving format.Signed) error {
-	if err := d.list.Leave(leaving); err != nil {
-		return err
-	}
-	return s.repository.Follow(ctx, d.Folder, nil, d.list.Leavings(), d.list.Devices())
-}
-
 // learn takes the key documents and leavings garam has. One that does
 // not hold is passed over, and the last one taken stays.
 func (s *service) learn(ctx context.Context) error {
@@ -251,11 +245,6 @@ func (s *service) learn(ctx context.Context) error {
 		of, ok := d.list.Device(one.Device)
 		if !ok {
 			continue
-		}
-		if one.Leaving != nil && !d.list.Left(one.Device) {
-			if err := s.leave(ctx, &d, *one.Leaving); err != nil {
-				s.log.WarnContext(ctx, "a browser's leaving was refused", "device", one.Device, "err", err)
-			}
 		}
 		held := d.document(one.Device, of)
 		if slices.Equal(held.Document, one.Document.Document) {
@@ -325,13 +314,6 @@ func (s *service) sign(ctx context.Context, e *errand, removing []format.Hash, a
 	if err != nil {
 		return err
 	}
-	var left []format.Hash
-	for _, id := range shown.list.Devices() {
-		one, _ := shown.list.Device(id)
-		if shown.list.Left(id) && !slices.ContainsFunc(asked.Devices, func(d format.Device) bool { return d.ID() == id }) {
-			left, asked.Left = append(left, id), append(asked.Left, one)
-		}
-	}
 	if err := s.ready(ctx); err != nil {
 		return err
 	}
@@ -355,19 +337,6 @@ func (s *service) sign(ctx context.Context, e *errand, removing []format.Hash, a
 	approval, err := s.signer(ctx, approvalRef(d.Folder))
 	if err != nil {
 		return err
-	}
-	for _, id := range left {
-		removal, err := d.list.SignRemove(id, s.now().UnixMilli(), d.Device, approval)
-		if err != nil {
-			return err
-		}
-		if err := s.give(ctx, &d, removal); err != nil {
-			return err
-		}
-		// Whoever added something since changed what the person confirmed.
-		if last, _ := d.list.Newest(); last != entryHash(removal) {
-			return ErrListMoved
-		}
 	}
 	signed, err := entry(d, approval)
 	if err != nil {

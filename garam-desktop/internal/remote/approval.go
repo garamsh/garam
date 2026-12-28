@@ -98,8 +98,8 @@ type approving struct {
 // Approve implements Service.
 func (s *service) Approve(ctx context.Context, adds format.Kind, way format.Way) (Approval, error) {
 	switch {
-	case adds != format.KindPC && adds != format.KindPhone && adds != format.KindBrowser:
-		return Approval{}, errorx.New(errorx.KindInvalidArgument, "a device is a PC, a phone or a browser")
+	case adds != format.KindPC && adds != format.KindPhone:
+		return Approval{}, errorx.New(errorx.KindInvalidArgument, "a device is a PC or a phone")
 	case way != format.WayNumbers && (way != format.WayQR || adds != format.KindPhone):
 		return Approval{}, ErrWay
 	}

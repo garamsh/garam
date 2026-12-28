@@ -407,7 +407,16 @@ type Asked =
   | { what: "delete" }
   | { what: "use"; version: number };
 
-type Tab = "permissions" | "versions" | "history";
+export const RULE_TABS = ["permissions", "versions", "history"] as const;
+
+export type RuleTab = (typeof RULE_TABS)[number];
+
+// A host that keeps the open tab in its address.
+export type RuleTabsAddress = {
+  shown: RuleTab;
+  href: (tab: RuleTab) => string;
+  show: (tab: RuleTab) => void;
+};
 
 // One rule: what it comes to, and the versions it has had.
 export function RuleView({
@@ -417,6 +426,7 @@ export function RuleView({
   back,
   edit,
   test,
+  tabs,
 }: {
   port: PermissionsPort;
   org: string;
@@ -425,6 +435,8 @@ export function RuleView({
   back: () => void;
   edit: () => void;
   test: () => void;
+  // Left out, the open tab is the screen's own.
+  tabs?: RuleTabsAddress;
 }) {
   const env = useEnv();
   const { t, why } = env;
@@ -443,7 +455,7 @@ export function RuleView({
     screen: "permissions",
     id: `${rule}/history`,
   });
-  const [tab, setTab] = useState<Tab>("permissions");
+  const [own, setOwn] = useState<RuleTab>("permissions");
   const [code, setCode] = useState(false);
   const [asked, setAsked] = useState<Asked>();
   const [failure, setFailure] = useState<string>();
@@ -472,6 +484,12 @@ export function RuleView({
     !!port.history &&
     history.data !== null &&
     (history.data !== undefined || history.failure !== undefined);
+  // An address can ask for a history this caller has none of.
+  const wanted = tabs?.shown ?? own;
+  const tab =
+    wanted === "history" && (!port.history || history.data === null)
+      ? "permissions"
+      : wanted;
   const run = async (what: Asked) => {
     setAsked(undefined);
     setFailure(undefined);
@@ -506,19 +524,41 @@ export function RuleView({
       {t(word)}
     </button>
   );
-  const tabButton = (value: Tab, children: ReactNode) => (
-    <button
-      type="button"
-      aria-current={tab === value ? "page" : undefined}
-      onClick={() => setTab(value)}
-      className={cn(
-        "-mb-px flex h-10 cursor-pointer items-center gap-2 border-b-2 border-transparent text-sm text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        tab === value && "border-foreground font-semibold text-foreground",
-      )}
-    >
-      {children}
-    </button>
-  );
+  const tabButton = (value: RuleTab, children: ReactNode) => {
+    const look = cn(
+      "-mb-px flex h-10 cursor-pointer items-center gap-2 border-b-2 border-transparent text-sm text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring",
+      tab === value && "border-foreground font-semibold text-foreground",
+    );
+    const current = tab === value ? "page" : undefined;
+    if (!tabs) {
+      return (
+        <button
+          type="button"
+          aria-current={current}
+          onClick={() => setOwn(value)}
+          className={look}
+        >
+          {children}
+        </button>
+      );
+    }
+    return (
+      <a
+        href={tabs.href(value)}
+        aria-current={current}
+        // A press that asks for another window is the browser's.
+        onClick={(event) => {
+          if (event.metaKey || event.shiftKey || event.ctrlKey || event.altKey)
+            return;
+          event.preventDefault();
+          tabs.show(value);
+        }}
+        className={look}
+      >
+        {children}
+      </a>
+    );
+  };
   const views = (
     <div className="flex self-end rounded-lg border p-0.5">
       {segment(false, "rules.view.asTable")}

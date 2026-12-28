@@ -5,8 +5,8 @@
 > [ADR-0476](./0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)
 > (a bot's own policies alone no longer let it change what is managed)
 > and
-> [ADR-0478](./0478-a-bot-reads-its-organizations-people-roles-and-teams-only-in-a-turn-its-owner-typed-at-that-pc-and-a-change-takes-the-owners-press.md)
-> (decisions 3, 4 and 6, for what manages an organization), neither
+> [ADR-0480](./0480-a-bot-manages-its-organization-as-a-person-does-by-permission-alone-and-never-past-what-it-and-its-owner-hold.md)
+> (decisions 1, 3, 4 and 6, for what manages an organization), neither
 > built
 > Date: 2026-10-28
 

@@ -1,0 +1,299 @@
+import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
+
+import {
+  inboxDone,
+  InboxDoneLabel,
+  InboxGroupHeading,
+  InboxRule,
+} from "../components/inbox";
+import { StageGlyph } from "../inbox/stage-glyph";
+import { InboxListRow, type RowAction } from "../inbox/row";
+import { orgColor } from "../lib/org-color";
+import { openMore } from "../teams/context-menu";
+import { Button } from "../ui/button";
+import { useEnv } from "./env";
+import { Face } from "./face";
+import type { InboxRow, WorkingTask } from "./model";
+import { senderOf, titleOf, whyOf } from "./words-of";
+import { SpaceBadge } from "./badge";
+import { type Group, headOf, putOff, type Sections } from "./group";
+import { marksOf } from "./marks";
+import type { Marks } from "./port";
+
+// A line of this list is 62px.
+const line = "min-h-15.5";
+
+// Up and Down move between the lines, Home and End to the first and the
+// last; Enter is the line's own.
+function walk(event: KeyboardEvent<HTMLDivElement>) {
+  const lines = [
+    ...event.currentTarget.querySelectorAll<HTMLElement>("[data-row]"),
+  ];
+  const at = lines.indexOf(event.target as HTMLElement);
+  if (at < 0) return;
+  // The menu a right click opens, by its keys.
+  if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+    openMore(
+      {
+        currentTarget: lines[at],
+        preventDefault: () => event.preventDefault(),
+      } as unknown as MouseEvent<HTMLElement>,
+      lines[at].parentElement,
+    );
+    return;
+  }
+  const next = {
+    ArrowUp: at - 1,
+    ArrowDown: at + 1,
+    Home: 0,
+    End: lines.length - 1,
+  }[event.key];
+  if (next === undefined) return;
+  event.preventDefault();
+  lines[next]?.focus();
+}
+
+export function InboxLines({
+  sections,
+  done,
+  current,
+  select,
+  openWorking,
+  mark,
+  more,
+}: {
+  sections: Sections;
+  done: {
+    open: boolean;
+    toggle: () => void;
+    groups: readonly Group[];
+    // Absent where not all of them have been read.
+    count?: number;
+    more?: () => void;
+  };
+  current?: string;
+  select: (group: Group) => void;
+  openWorking: (task: WorkingTask) => void;
+  mark: (rows: readonly InboxRow[], marks: Marks) => void;
+  more?: () => void;
+}) {
+  const { t } = useEnv();
+  const { yours, working, news } = sections;
+  const lines = (groups: readonly Group[], label: string, putAway = false) => (
+    <ul aria-label={label} className="flex flex-col">
+      {groups.map((group) => (
+        <li key={group.key}>
+          <Line
+            group={group}
+            actions={marksOf(group, putAway, t, mark)}
+            current={current === group.key}
+            select={() => select(group)}
+          />
+        </li>
+      ))}
+    </ul>
+  );
+  const parts: ReactNode[] = [];
+  const part = (key: string, heading: ReactNode, body: ReactNode) => {
+    if (parts.length > 0) parts.push(<InboxRule key={`${key}-rule`} />);
+    parts.push(
+      <div key={key}>
+        {heading}
+        {body}
+      </div>,
+    );
+  };
+  if (yours.length > 0)
+    part(
+      "yours",
+      <InboxGroupHeading
+        icon={<StageGlyph stage="yours" />}
+        label={t("arrivals.yours")}
+        count={yours.length}
+        yours
+      />,
+      lines(yours, t("arrivals.yours")),
+    );
+  if (working.length > 0)
+    part(
+      "doing",
+      <InboxGroupHeading
+        icon={<StageGlyph stage="doing" />}
+        label={t("arrivals.doing")}
+        count={working.length}
+      />,
+      <ul aria-label={t("arrivals.doing")} className="flex flex-col">
+        {working.map((task) => (
+          <li key={task.link}>
+            <Working task={task} open={() => openWorking(task)} />
+          </li>
+        ))}
+      </ul>,
+    );
+  if (news.length > 0)
+    part(
+      "news",
+      <InboxGroupHeading
+        icon={<NewsGlyph />}
+        label={t("arrivals.news")}
+        count={news.length}
+      />,
+      lines(news, t("arrivals.news")),
+    );
+  const empty = parts.length === 0 && done.groups.length === 0;
+  return (
+    <div className="flex min-w-0 flex-col" onKeyDown={walk}>
+      {empty && (
+        <p role="note" className="px-3 py-2 text-sm text-muted-foreground">
+          {t("arrivals.empty")}
+        </p>
+      )}
+      {parts}
+      {more && <More load={more} />}
+      {done.groups.length > 0 && (
+        <>
+          {parts.length > 0 && <InboxRule />}
+          <button
+            type="button"
+            aria-expanded={done.open}
+            onClick={done.toggle}
+            className={inboxDone}
+          >
+            <InboxDoneLabel
+              label={t("arrivals.done")}
+              action={
+                done.open
+                  ? t("arrivals.hideDone")
+                  : done.count === undefined
+                    ? t("arrivals.showDone")
+                    : t("arrivals.showDoneCount", { n: String(done.count) })
+              }
+            />
+          </button>
+        </>
+      )}
+      {done.open && (
+        <>
+          {lines(done.groups, t("arrivals.done"), true)}
+          {done.more && <More load={done.more} />}
+        </>
+      )}
+    </div>
+  );
+}
+
+function More({ load }: { load: () => void }) {
+  const { t } = useEnv();
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      onClick={load}
+      className="self-start touch:h-11"
+    >
+      {t("arrivals.more")}
+    </Button>
+  );
+}
+
+function Line({
+  group,
+  current,
+  select,
+  actions,
+}: {
+  group: Group;
+  actions: readonly RowAction[];
+  current: boolean;
+  select: () => void;
+}) {
+  const { t, when } = useEnv();
+  const head = headOf(group);
+  const last = group.rows[group.rows.length - 1];
+  const toAll = head.what === "announcement";
+  const off = group.rows.find(putOff)?.later;
+  return (
+    <InboxListRow
+      actions={actions}
+      id={group.key}
+      current={current}
+      open={select}
+      more={t("arrivals.menu.more")}
+      className={line}
+      avatar={<RowFace row={head} />}
+      title={titleOf(t, head)}
+      mark={
+        group.rows.some((row) => !row.read)
+          ? t("arrivals.unreadMark")
+          : undefined
+      }
+      time={when(last.at)}
+      sender={senderOf(t, head, group.rows)}
+      affiliation={
+        toAll ? (
+          <span className="truncate text-muted-foreground">
+            {t("arrivals.everyone")}
+          </span>
+        ) : (
+          head.space && <SpaceBadge space={head.space} />
+        )
+      }
+      reason={
+        off
+          ? t("arrivals.why.later", { when: when(off) })
+          : whyOf(t, head, group.rows.length)
+      }
+    />
+  );
+}
+
+// An announcement is from the organization itself, so its mark stands
+// where a face would.
+export function RowFace({ row }: { row: InboxRow }) {
+  if (row.what === "announcement" && row.space)
+    return (
+      <span
+        aria-hidden
+        className={`flex size-9 shrink-0 items-center justify-center rounded-row text-sm font-semibold uppercase ${orgColor(row.space.id)}`}
+      >
+        {[...row.space.name][0]}
+      </span>
+    );
+  if (!row.from) return <span aria-hidden className="size-9 shrink-0" />;
+  return <Face sender={row.from} />;
+}
+
+function Working({ task, open }: { task: WorkingTask; open: () => void }) {
+  const { t, when } = useEnv();
+  return (
+    <InboxListRow
+      id={task.link}
+      open={open}
+      more=""
+      className={line}
+      avatar={<Face sender={{ ...task.from, status: "working" }} />}
+      title={task.title}
+      time={when(task.at)}
+      sender={task.from.name}
+      affiliation={task.space && <SpaceBadge space={task.space} />}
+      reason={t("arrivals.working")}
+    />
+  );
+}
+
+function NewsGlyph() {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.6}
+      strokeLinecap="round"
+      className="size-3.75 shrink-0 text-muted-foreground"
+    >
+      <circle cx="8" cy="8" r="6.2" />
+      <path d="M8 7.4v3.4M8 5.2v.1" />
+    </svg>
+  );
+}

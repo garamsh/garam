@@ -22,9 +22,6 @@ type RemoteDevicesParts struct {
 	Confirmer remote.Confirmer
 	// Daemon says how the bots' daemon runs the bots.
 	Daemon daemonStatus
-	// Send raises a desktop notification past the person's settings for
-	// them: what a device did in their name is told in any case.
-	Send func(Notification) error
 	// Speech picks the language this PC words things in.
 	Speech *Speech
 	// Person says who is signed in, without reaching garam.
@@ -51,7 +48,6 @@ func NewRemoteDevices(hub Hub, p RemoteDevicesParts) remote.Service {
 		Relay:      p.Relay,
 		Confirmer:  p.Confirmer,
 		Hub:        served,
-		Notices:    NewRemoteNotices(p.Send, p.Speech),
 		Person:     p.Person,
 		Now:        p.Now,
 		LookEvery:  p.LookEvery,

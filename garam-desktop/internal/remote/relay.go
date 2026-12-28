@@ -41,8 +41,6 @@ type Standing struct {
 type Known struct {
 	Device   format.Hash
 	Document format.Signed
-	// Leaving is a browser's, once it signed out.
-	Leaving *format.Signed
 	// Connected says that it has a connection to garam now.
 	Connected bool
 }
@@ -53,8 +51,6 @@ type Event struct {
 	Moved *Place
 	// Keys says that a device has a newer key document.
 	Keys bool
-	// Leaving is of a browser that signed out.
-	Leaving *format.Signed
 	// Envelope is sealed to this PC, and Ended the head of one whose time
 	// is over.
 	Envelope, Ended *format.Envelope

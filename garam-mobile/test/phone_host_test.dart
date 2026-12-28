@@ -62,6 +62,7 @@ class _Phone {
     push: PhonePush(
       relay: Relay((method, path, [body]) async => (204, <String, Object?>{})),
       system: _Silent(),
+      platform: 'android',
       chosen: () async => choice,
       keep: (next) async => choice = next,
       language: () => 'ko',

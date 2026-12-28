@@ -10,10 +10,28 @@ import UIKit
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
+  override func application(
+    _ application: UIApplication,
+    didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
+  ) {
+    Push.registered(deviceToken)
+    super.application(
+      application, didRegisterForRemoteNotificationsWithDeviceToken: deviceToken)
+  }
+
+  override func application(
+    _ application: UIApplication,
+    didFailToRegisterForRemoteNotificationsWithError error: Error
+  ) {
+    Push.registered(nil)
+    super.application(application, didFailToRegisterForRemoteNotificationsWithError: error)
+  }
+
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     DeviceKey.register(with: engineBridge.applicationRegistrar.messenger())
     PhoneKeys.register(with: engineBridge.applicationRegistrar.messenger())
+    Push.register(with: engineBridge.applicationRegistrar.messenger())
     AppleSignIn.register(with: engineBridge.applicationRegistrar)
     engineBridge.applicationRegistrar.register(
       QrScanner(messenger: engineBridge.applicationRegistrar.messenger()),

@@ -15,6 +15,7 @@ require (
 	github.com/garamsh/garam/lib/remote v0.0.0-00010101000000-000000000000
 	github.com/garamsh/garam/lib/session v0.0.0-00010101000000-000000000000
 	github.com/garamsh/garam/lib/skilltext v0.0.0-00010101000000-000000000000
+	github.com/garamsh/garam/lib/task v0.0.0-00010101000000-000000000000
 	github.com/garamsh/garam/lib/versions v0.0.0-00010101000000-000000000000
 	github.com/garamsh/sluice/egressapi v0.1.0-dev.11
 	github.com/garamsh/sluice/sealed v0.1.0-dev.11
@@ -138,6 +139,7 @@ replace (
 	github.com/garamsh/garam/lib/remote => ../lib/remote
 	github.com/garamsh/garam/lib/session => ../lib/session
 	github.com/garamsh/garam/lib/skilltext => ../lib/skilltext
+	github.com/garamsh/garam/lib/task => ../lib/task
 	github.com/garamsh/garam/lib/versions => ../lib/versions
 )
 

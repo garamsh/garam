@@ -17,7 +17,7 @@ Future<void> main() async {
   runApp(const SizedBox());
   String said;
   try {
-    if (Platform.isAndroid) await _wakesOnlyWhenAllowed();
+    await _wakesOnlyWhenAllowed();
     await _check();
     said = 'passed';
   } on Object catch (error) {
@@ -119,9 +119,10 @@ Future<void> _check() async {
   );
 }
 
-/// Firebase is begun by nothing but a token asked for where notifications
-/// are allowed. Android 11 allows them, and 13 not until its prompt. The
-/// project is device/firebase.json's, which is none, so no token comes.
+/// Firebase is begun, and an iPhone registers with APNs, by nothing but a
+/// token asked for where notifications are allowed. Android 11 allows
+/// them, and 13 and an iPhone not until their prompt. The Firebase project
+/// is device/firebase.json's, which is none, so no token comes.
 Future<void> _wakesOnlyWhenAllowed() async {
   const push = NativePush();
   Future<bool> begun() async =>
@@ -134,15 +135,15 @@ Future<void> _wakesOnlyWhenAllowed() async {
     }
   }
 
-  _expect(!await begun(), 'Firebase was begun by the start of the app');
+  _expect(!await begun(), 'begun by the start of the app');
   final asks = await push.prompts();
   final may = await push.may();
   _expect(may == (asks ? 'off' : 'allowed'), 'notifications are $may');
   await tried(push.stop());
-  _expect(!await begun(), 'Firebase was begun to delete nothing');
+  _expect(!await begun(), 'begun to delete nothing');
   if (asks) {
     _expect(await push.start() == null, 'a token nobody allowed');
-    _expect(!await begun(), 'Firebase was begun unallowed');
+    _expect(!await begun(), 'begun unallowed');
   } else {
     // So that the answers above are known to be able to say otherwise.
     await tried(push.start());

@@ -156,7 +156,6 @@ type pc struct {
 	ring   *ring
 	person *person
 	hub    *hub
-	notes  *notes
 	// changed is what the screen does as what is held of another PC changes.
 	changed func()
 	// serves is another hub in its place.
@@ -177,7 +176,7 @@ func newPC(t *testing.T, g *garam, name string) *pc {
 	db, err := store.Open(context.Background(), path)
 	require.NoError(t, err)
 	p := &pc{
-		name: name, db: db, ring: &ring{values: map[string]remote.Secret{}}, person: &person{}, hub: newHub(), notes: &notes{},
+		name: name, db: db, ring: &ring{values: map[string]remote.Secret{}}, person: &person{}, hub: newHub(),
 		relay: g.as("session of " + name), log: &bytes.Buffer{},
 	}
 	p.start()
@@ -191,7 +190,7 @@ func (p *pc) start() {
 		served = p.hub
 	}
 	p.Service = remote.NewService(remote.Config{
-		Repository: sqlite.New(p.db), Keyring: p.ring, Relay: p.relay, Confirmer: p.person, Hub: served, Notices: p.notes,
+		Repository: sqlite.New(p.db), Keyring: p.ring, Relay: p.relay, Confirmer: p.person, Hub: served,
 		Person: func() (string, error) {
 			if who := p.who.Load(); who != nil {
 				return *who, nil
@@ -401,20 +400,6 @@ func (o other) tryAdd(t *testing.T, a *pc, want error) {
 	_, err = a.ConfirmApproval(t.Context(), approvalID(a))
 	require.ErrorIs(t, err, want)
 	synctest.Wait()
-}
-
-// leave has garam give out that the browser signed out.
-func (o other) leave(t *testing.T, g *garam) {
-	t.Helper()
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	entries := g.list.Entries()
-	signed, err := format.Leaving{
-		Account: account, Device: o.ID(), Entry: format.PurposeListEntry.Hash(entries[len(entries)-1].Document),
-	}.Sign(o.identity)
-	require.NoError(t, err)
-	g.leavings[o.ID()] = signed
-	g.tell(remote.Event{Leaving: &signed})
 }
 
 // around runs a test with one PC whose clock is the bubble's.
@@ -741,7 +726,7 @@ func TestApproval_OfAnotherKindIsNotTheNewPCs(t *testing.T) {
 }
 
 func TestApprove_TellsGaramTheKindItAdds(t *testing.T) {
-	for adds, way := range map[format.Kind]format.Way{format.KindPhone: format.WayQR, format.KindBrowser: format.WayNumbers} {
+	for adds, way := range map[format.Kind]format.Way{format.KindPhone: format.WayQR, format.KindPC: format.WayNumbers} {
 		around(t, func(t *testing.T, g *garam, a *pc) {
 			a.turnOn(t)
 			_, err := a.Approve(t.Context(), adds, way)
@@ -754,11 +739,9 @@ func TestApprove_TellsGaramTheKindItAdds(t *testing.T) {
 func TestApproval_AWayThatNeedsACameraIsRefused(t *testing.T) {
 	around(t, func(t *testing.T, g *garam, a *pc) {
 		a.turnOn(t)
-		for _, kind := range []format.Kind{format.KindPC, format.KindBrowser} {
-			_, err := a.Approve(t.Context(), kind, format.WayQR)
-			assert.ErrorIs(t, err, remote.ErrWay)
-		}
-		_, err := a.Approve(t.Context(), format.KindPhone, format.WayQR)
+		_, err := a.Approve(t.Context(), format.KindPC, format.WayQR)
+		assert.ErrorIs(t, err, remote.ErrWay)
+		_, err = a.Approve(t.Context(), format.KindPhone, format.WayQR)
 		require.NoError(t, err)
 		synctest.Wait()
 		// A garam that does not say what an approval adds: the way alone
@@ -1020,28 +1003,6 @@ func TestRemove_AnAnswerThatWasLostIsReadFromTheList(t *testing.T) {
 		g.set(func() { g.answer["append"] = func() error { return lost } })
 		assert.ErrorIs(t, a.Remove(t.Context(), b.self(t)), lost)
 		assert.Equal(t, []string{"Studio", "Laptop"}, a.names(t), "it acts by no entry that garam did not take")
-	})
-}
-
-// A browser that signed out is taken out with the next entry that is
-// signed for another reason, and the person is shown both.
-func TestRemove_TakesOutTheBrowsersThatLeft(t *testing.T) {
-	around2(t, func(t *testing.T, g *garam, a, b *pc) {
-		browser := newOther(t, format.KindBrowser, "Firefox")
-		browser.add(t, a)
-		browser.leave(t, g)
-		synctest.Wait()
-		a.restart()
-		devices := a.status(t).Devices
-		require.Len(t, devices, 3)
-		assert.True(t, devices[2].Left, "also after a restart")
-		assert.False(t, devices[1].Left)
-
-		require.NoError(t, a.Remove(t.Context(), b.self(t)))
-		assert.Equal(t, []string{"Studio"}, a.names(t))
-		act := a.person.last()
-		require.Len(t, act.Left, 1)
-		assert.Equal(t, "Firefox", act.Left[0].Name)
 	})
 }
 
@@ -1873,30 +1834,6 @@ func TestRun_DiscardsNoDeviceOfThisRun(t *testing.T) {
 		synctest.Wait()
 		assert.Len(t, b.ring.refs(), 4)
 		assert.Len(t, rows(t, b.db, "remote_devices"), 1)
-	})
-}
-
-// Another device adds an entry between the removal of a browser that
-// left and the entry the person confirmed.
-func TestSign_StopsWhereTheListWentOnBetweenItsEntries(t *testing.T) {
-	around2(t, func(t *testing.T, g *garam, a, b *pc) {
-		phone := newOther(t, format.KindPhone, "Phone")
-		phone.add(t, a)
-		browser := newOther(t, format.KindBrowser, "Firefox")
-		browser.add(t, a)
-		browser.leave(t, g)
-		synctest.Wait()
-		key := keyOf(t, a, "approval")
-		g.set(func() {
-			g.after["append"] = func() error {
-				delete(g.after, "append")
-				entry, err := g.list.SignRemove(phone.ID(), time.Now().UnixMilli(), a.self(t), key)
-				require.NoError(t, err)
-				return g.taken(entry)
-			}
-		})
-		assert.ErrorIs(t, a.Remove(t.Context(), b.self(t)), remote.ErrListMoved)
-		assert.Equal(t, []string{"Studio", "Laptop"}, a.names(t))
 	})
 }
 

@@ -23,8 +23,8 @@ export const seatsKo: Record<keyof typeof seatsEn, string> = {
   "seat.approve.older":
     "옛 버전 앱의 신청입니다. 권한은 앱을 업데이트한 뒤 줄 수 있습니다.",
   "seat.approve.title": "{member}님의 신청 승인",
-  "seat.ask": "부탁",
-  "seat.ask.title": "{name} 자리 부탁",
+  "seat.ask": "요청",
+  "seat.ask.title": "{name} 자리 요청",
   "seat.away.unread": "다른 PC의 자리 봇을 읽지 못했습니다",
   "seat.bring": "이 PC로 옮기기",
   "seat.bring.noAccount":
@@ -73,11 +73,11 @@ export const seatsKo: Record<keyof typeof seatsEn, string> = {
   "seat.rights.unread": "볼 수 없는 항목",
   "seat.show": "지시문 공개",
   "seat.state.applied": "{member}님이 신청함",
-  "seat.state.asked": "{member}님에게 부탁함",
+  "seat.state.asked": "{member}님에게 요청함",
   "seat.state.filled": "{owner}님의 {bot}",
   "seat.state.open": "빈 자리",
-  "seat.takeBack": "부탁 거두기",
-  "seat.takeBack.title": "{member}님에게 한 부탁을 거둘까요",
+  "seat.takeBack": "요청 취소",
+  "seat.takeBack.title": "{member}님에게 한 요청을 취소할까요",
   "seat.teamsApart": "자리와 봇의 팀이 다름: {teams}",
   "seat.terms": "지시문 바꾸기",
   "seat.title": "자리",
@@ -93,7 +93,7 @@ export const seatsKo: Record<keyof typeof seatsEn, string> = {
   "seat.apply.title": "{name} 자리 신청",
   "seat.request.changed":
     "{organization} 조직이 '{name}' 자리의 지시문을 바꿨습니다",
-  "seat.request.subject": "{organization} 조직이 '{name}' 자리를 부탁했습니다",
+  "seat.request.subject": "{organization} 조직이 '{name}' 자리를 요청했습니다",
   "seat.teams": "팀 고치기",
   "seat.teams.botStays": "이미 든 봇의 팀은 바뀌지 않습니다",
   "seat.teams.failed":
@@ -106,12 +106,12 @@ export const seatsKo: Record<keyof typeof seatsEn, string> = {
   "error.registeredbot.developer_mode": "개발자 모드에서는 승낙할 수 없습니다",
   "error.registeredbot.personal": "이 봇은 자리에 이을 수 없습니다",
   "seat.accept.seen":
-    "조직은 이 봇의 이름, 주인, AI, 켜짐 여부와 조직에서 쓴 글을 봅니다",
+    "조직은 이 봇의 이름, 소유자, AI, 켜짐 여부와 조직에서 쓴 글을 봅니다",
   "seat.accept.reach":
     "봇이 나쁜 글에 속으면 이 AI 계정에 연결된 것까지 닿을 수 있습니다",
   "seat.accept.more": "자세히",
   "seat.accept.seenAll":
-    "조직은 봇과 주인 이름, AI 회사와 모델, 격리 여부, 켜짐과 꺼짐, 조직용 채팅을 연 기록, 조직에 쓴 것을 봅니다",
+    "조직은 봇과 소유자 이름, AI 회사와 모델, 격리 여부, 켜짐과 꺼짐, 조직용 채팅을 연 기록, 조직에 쓴 것을 봅니다",
   "seat.accept.notSent": "어느 계정을 골랐는지는 보내지 않습니다",
   "seat.vacant": "빈자리 {count}",
   "seat.change.added": "더함",

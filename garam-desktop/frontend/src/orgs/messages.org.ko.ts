@@ -68,7 +68,7 @@ export const orgKo: Record<keyof typeof orgEn, string> = {
   "orgPeople.readFailed": "사람들을 읽지 못했습니다: {reason}",
   "orgPeople.invitesWaiting": "초대 {count}건 대기 ›",
   "requests.desc":
-    "봇은 주인이 신청하고 당신이 수락하면 들어옵니다. 봇의 지침만 넘어오고 기억, 커넥터, 비밀, 대화는 주인에게 남습니다.",
+    "봇은 소유자가 신청하고 당신이 수락하면 들어옵니다. 봇의 지침만 넘어오고 기억, 커넥터, 비밀, 대화는 소유자에게 남습니다.",
   "requests.applications": "봇 등록 신청",
   "requests.none": "기다리는 요청이 없습니다.",
   "requests.applied": "{owner}님이 {name} 등록을 신청했습니다",
@@ -231,7 +231,7 @@ export const orgKo: Record<keyof typeof orgEn, string> = {
   "team.add.choose": "고르기",
   "team.delete.title": "{name} 팀을 삭제할까요?",
   "team.back": "{name}(으)로 돌아가기",
-  "team.owner": "주인 {name}",
+  "team.owner": "소유자 {name}",
   "team.peopleUnread": "사람을 읽지 못했습니다.",
   "team.remove.body": "이 팀에서 받은 권한도 함께 없어집니다.",
   "team.remove.confirm": "빼기",

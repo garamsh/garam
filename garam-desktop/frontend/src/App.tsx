@@ -826,6 +826,18 @@ function Screens({ core }: { core: Core }) {
                         enter(screenOf("settings"), { drill: true, section })
                       }
                       settingsCurrent={settingsMenu}
+                      openConsole={
+                        signedIn && admin && org && screenOrgId === orgId
+                          ? () =>
+                              void core
+                                .web()
+                                .then((web) =>
+                                  core.openLink(
+                                    `${web}/console/orgs/${encodeURIComponent(org.id)}`,
+                                  ),
+                                )
+                          : undefined
+                      }
                       entered={
                         settingsMenu
                           ? {

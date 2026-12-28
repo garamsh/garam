@@ -158,6 +158,8 @@ macos() {
 	else
 		cp "$kroot/boot/vmlinuz-$release" "$dir/vmlinuz"
 	fi
+	# Ubuntu's own is root's alone to read.
+	chmod 644 "$dir/vmlinuz"
 
 	image=$dir/system.img
 	env -u SOURCE_DATE_EPOCH mksquashfs "$system" "$image" -noappend -no-progress -quiet \

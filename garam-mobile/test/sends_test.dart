@@ -193,10 +193,10 @@ class _Phone {
     if (heard != null) views.heard(heard);
   }
 
-  /// What the PC read of approving a send.
   /// Who each prompt for the key named.
   final named = <String>[];
 
+  /// What the PC read of approving a send.
   List<String> get asked => [
     for (final one in read)
       if (one.name.startsWith('send.')) one.name,
@@ -251,6 +251,7 @@ void main() {
 
     await phone.views.answerSend(value, SendButton.rejectOnce, stands: _stands);
 
+    expect(phone.named, ['이지민']);
     final data = phone.word('send.answer').data!;
     expect(data['card'], 'k');
     expect(data['digest'], _digest);

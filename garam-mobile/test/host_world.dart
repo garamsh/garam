@@ -15,7 +15,6 @@ const wall = 1800000000000;
 /// Stores as JSON, so that what a restart reads is what was written.
 class MemoryPeerStore implements PeerStore {
   final kept = <Hash, Json>{};
-  var writes = 0;
 
   /// Set, the next write stores nothing.
   var fails = false;
@@ -43,7 +42,6 @@ class MemoryPeerStore implements PeerStore {
   @override
   Future<void> write(Hash peer, PeerState state, {required int since}) async {
     if (since != cleared) throw const StateForgotten();
-    writes++;
     if (fails) {
       fails = false;
       throw StateError('not stored');

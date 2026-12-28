@@ -35,7 +35,6 @@ exclude:
   putCoworkCursor: where an editor on a screen has the person's cursor, which no command holds (garam-server ADR-0428)
   streamPresence: a server-sent event stream the apps draw, not an answer a command prints
   followChatWork: a server-sent event stream the apps draw, not an answer a command prints
-  reportMyWorkNames: a PC's word for the works its bots named, which only the app that runs them knows
   reportMyRunner: a PC's word for the bots it runs, which only the app that runs them knows
   getMyRemote: what a device signs into its documents, which only an app with the device's keys does (ADR-0459)
   beginMyRemoteList: signed or sent by a device with keys of its own, which the CLI is not (ADR-0459)

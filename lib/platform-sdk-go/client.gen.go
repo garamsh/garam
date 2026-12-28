@@ -2588,30 +2588,6 @@ func (e MyErrandState) Valid() bool {
 	}
 }
 
-// Defines values for MyWorkNameState.
-const (
-	MyWorkNameDone    MyWorkNameState = "done"
-	MyWorkNameFailed  MyWorkNameState = "failed"
-	MyWorkNameRunning MyWorkNameState = "running"
-	MyWorkNameStopped MyWorkNameState = "stopped"
-)
-
-// Valid indicates whether the value is a known member of the MyWorkNameState enum.
-func (e MyWorkNameState) Valid() bool {
-	switch e {
-	case MyWorkNameDone:
-		return true
-	case MyWorkNameFailed:
-		return true
-	case MyWorkNameRunning:
-		return true
-	case MyWorkNameStopped:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for OAuthErrorError.
 const (
 	AccessDenied         OAuthErrorError = "access_denied"
@@ -3716,30 +3692,6 @@ const (
 func (e TokenExchangeResponseIssuedTokenType) Valid() bool {
 	switch e {
 	case TokenExchangeResponseIssuedTokenTypeUrnIetfParamsOauthTokenTypeAccessToken:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for WorkNameState.
-const (
-	WorkNameDone    WorkNameState = "done"
-	WorkNameFailed  WorkNameState = "failed"
-	WorkNameRunning WorkNameState = "running"
-	WorkNameStopped WorkNameState = "stopped"
-)
-
-// Valid indicates whether the value is a known member of the WorkNameState enum.
-func (e WorkNameState) Valid() bool {
-	switch e {
-	case WorkNameDone:
-		return true
-	case WorkNameFailed:
-		return true
-	case WorkNameRunning:
-		return true
-	case WorkNameStopped:
 		return true
 	default:
 		return false
@@ -9489,26 +9441,6 @@ type MyErrandList struct {
 	Errands []MyErrand `json:"errands"`
 }
 
-// MyWorkName defines model for MyWorkName.
-type MyWorkName struct {
-	Bot       string          `json:"bot"`
-	EndedAt   *time.Time      `json:"endedAt,omitempty"`
-	Id        string          `json:"id"`
-	Name      string          `json:"name"`
-	StartedAt time.Time       `json:"startedAt"`
-	State     MyWorkNameState `json:"state"`
-}
-
-// MyWorkNameState defines model for MyWorkName.State.
-type MyWorkNameState string
-
-// MyWorkNames defines model for MyWorkNames.
-type MyWorkNames struct {
-	// Now garam's present time, which the times beside it are of.
-	Now   time.Time    `json:"now"`
-	Works []MyWorkName `json:"works"`
-}
-
 // Notifications Which desktop notifications are raised.
 type Notifications struct {
 	// Chats A bot writes to the person or replies.
@@ -12039,52 +11971,6 @@ type WorkItemList struct {
 	Items []WorkItem `json:"items"`
 }
 
-// WorkName One named work of a bot of the PC. A work with no name is not sent.
-type WorkName struct {
-	// Bot The bot's GRN.
-	Bot string `json:"bot"`
-
-	// EndedSecondsAgo How long before this request it ended; absent while it runs.
-	EndedSecondsAgo *int64 `json:"endedSecondsAgo,omitempty"`
-
-	// Id Drawn at random by the PC, and derived from nothing.
-	Id string `json:"id"`
-
-	// Name The name the bot gave the work, one line. garam leaves out every character that draws nothing (a control or format character, a private or unassigned code point, a variation selector, a filler drawn as a blank, U+2800), and keeps no entry of a name with nothing left.
-	Name string `json:"name"`
-
-	// StartedSecondsAgo How long before this request the work began.
-	StartedSecondsAgo int64         `json:"startedSecondsAgo"`
-	State             WorkNameState `json:"state"`
-}
-
-// WorkNameState defines model for WorkName.State.
-type WorkNameState string
-
-// WorkNamesReport defines model for WorkNamesReport.
-type WorkNamesReport struct {
-	// All True where `changes` replaces all that garam holds of the PC.
-	All *bool `json:"all,omitempty"`
-
-	// Changes The works that came, changed or ended. With `all`, those the PC has, up to 200: the running ones first, then the latest ended.
-	Changes *[]WorkName `json:"changes,omitempty"`
-
-	// Removed The `id`s of works to take back, as those of a deleted chat are.
-	Removed *[]string `json:"removed,omitempty"`
-
-	// Revision The PC's count of its changes: with `changes` or `removed`, the count these make it; with `all`, the one it is at.
-	Revision int64 `json:"revision"`
-}
-
-// WorkNamesState defines model for WorkNamesState.
-type WorkNamesState struct {
-	// Refused The GRNs of the bots the caller does not own, whose entries were not kept.
-	Refused []string `json:"refused"`
-
-	// Revision The revision garam holds of the PC; 0 where it holds none.
-	Revision int64 `json:"revision"`
-}
-
 // WorkState defines model for WorkState.
 type WorkState string
 
@@ -12576,12 +12462,6 @@ type ListMyWebhookRequestsParams struct {
 type ListMyWebhooksParams struct {
 	// Pc The PC's own ID, as `declarePersonalBot` gave it.
 	Pc ErrandPC `form:"pc" json:"pc"`
-}
-
-// ListMyWorkNamesParams defines parameters for ListMyWorkNames.
-type ListMyWorkNamesParams struct {
-	// Bot The GRN of one bot; absent is every bot of the caller's.
-	Bot *string `form:"bot,omitempty" json:"bot,omitempty"`
 }
 
 // ListOrgsParams defines parameters for ListOrgs.
@@ -13437,9 +13317,6 @@ type AddMySignInJSONRequestBody = SignInAddition
 
 // PutMyWebhookJSONRequestBody defines body for PutMyWebhook for application/json ContentType.
 type PutMyWebhookJSONRequestBody = WebhookPut
-
-// ReportMyWorkNamesJSONRequestBody defines body for ReportMyWorkNames for application/json ContentType.
-type ReportMyWorkNamesJSONRequestBody = WorkNamesReport
 
 // CreateOrgJSONRequestBody defines body for CreateOrg for application/json ContentType.
 type CreateOrgJSONRequestBody = OrganizationCreate
@@ -15541,43 +15418,6 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/me/webhooks/{automation}/secret (the `ReplaceMyWebhookSecret` operationId).
 	ReplaceMyWebhookSecret(ctx context.Context, automation WebhookAutomation, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// ListMyWorkNames List the names the works of the caller's own bots have.
-	//
-	// What the caller's PCs told by `reportMyWorkNames`, to the session of the caller alone: no organization is named and no policy asked, and a bot's token and a delegated one are refused. A `bot` the caller does not own is answered 404, as one that does not exist. A running work whose PC has been silent for 90 seconds is left out until the PC is heard again. A screen reads it every 15 seconds while it shows it, and counts times from `now`. A garam of before answers 404.
-	//
-	// Corresponds with GET /v1/me/work-names (the `ListMyWorkNames` operationId).
-	ListMyWorkNames(ctx context.Context, params *ListMyWorkNamesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// ReportMyWorkNamesWithBody Tell the names the bots of the caller's PC gave their works.
-	//
-	// The names alone, for their owner alone (garam ADR-0417 decision 10, garam-server ADR-0418 decision 11). The PC is the session's device. It sends at most once in 2 seconds and only as a name comes, changes or ends. An entry holds no message, step, command or output, and no word of a chat.
-	//
-	// The body is read strictly: a member the schema does not name, and a name of more than 60 characters or of more than one line, are refused 400, and the refusal quotes no part of either. A character that draws nothing is not refused: garam leaves it out, and drops the entry of a name with nothing left.
-	//
-	// The PC counts its changes in `revision`, as `reportMyRunner` does. A request with `changes` or `removed` is the one after the revision garam holds. Any other revision is not kept, and the answer's `revision` tells the PC to send `all`, which replaces all that garam holds of the PC. It does so also as it starts, as it signs in and after a report that failed. An `all` with no entry, sent as the PC signs out, removes everything.
-	//
-	// The caller must own each bot: its personal record is theirs, or its registration names them as its owner. Holding `iam:bot.pc-host` is not enough. A bot that fails this is named in `refused` and the rest is kept. garam keeps 200 entries of a PC, its oldest ended going first, each while its work runs and for one hour after garam first took its end, and for one hour after the PC was last heard. A bot's token and a delegated one are refused 403. A garam of before answers 404; a PC answered 404 asks again after an hour.
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with PUT /v1/me/work-names (the `ReportMyWorkNames` operationId).
-	ReportMyWorkNamesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// ReportMyWorkNames Tell the names the bots of the caller's PC gave their works.
-	//
-	// The names alone, for their owner alone (garam ADR-0417 decision 10, garam-server ADR-0418 decision 11). The PC is the session's device. It sends at most once in 2 seconds and only as a name comes, changes or ends. An entry holds no message, step, command or output, and no word of a chat.
-	//
-	// The body is read strictly: a member the schema does not name, and a name of more than 60 characters or of more than one line, are refused 400, and the refusal quotes no part of either. A character that draws nothing is not refused: garam leaves it out, and drops the entry of a name with nothing left.
-	//
-	// The PC counts its changes in `revision`, as `reportMyRunner` does. A request with `changes` or `removed` is the one after the revision garam holds. Any other revision is not kept, and the answer's `revision` tells the PC to send `all`, which replaces all that garam holds of the PC. It does so also as it starts, as it signs in and after a report that failed. An `all` with no entry, sent as the PC signs out, removes everything.
-	//
-	// The caller must own each bot: its personal record is theirs, or its registration names them as its owner. Holding `iam:bot.pc-host` is not enough. A bot that fails this is named in `refused` and the rest is kept. garam keeps 200 entries of a PC, its oldest ended going first, each while its work runs and for one hour after garam first took its end, and for one hour after the PC was last heard. A bot's token and a delegated one are refused 403. A garam of before answers 404; a PC answered 404 asks again after an hour.
-	//
-	// Takes a body of the `application/json` content type.
-	//
-	// Corresponds with PUT /v1/me/work-names (the `ReportMyWorkNames` operationId).
-	ReportMyWorkNames(ctx context.Context, body ReportMyWorkNamesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListOrgs List organizations the caller belongs to.
 	//
@@ -23209,73 +23049,6 @@ func (c *Client) PutMyWebhook(ctx context.Context, automation WebhookAutomation,
 // Corresponds with POST /v1/me/webhooks/{automation}/secret (the `ReplaceMyWebhookSecret` operationId).
 func (c *Client) ReplaceMyWebhookSecret(ctx context.Context, automation WebhookAutomation, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewReplaceMyWebhookSecretRequest(c.Server, automation)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// ListMyWorkNames List the names the works of the caller's own bots have.
-//
-// What the caller's PCs told by `reportMyWorkNames`, to the session of the caller alone: no organization is named and no policy asked, and a bot's token and a delegated one are refused. A `bot` the caller does not own is answered 404, as one that does not exist. A running work whose PC has been silent for 90 seconds is left out until the PC is heard again. A screen reads it every 15 seconds while it shows it, and counts times from `now`. A garam of before answers 404.
-//
-// Corresponds with GET /v1/me/work-names (the `ListMyWorkNames` operationId).
-func (c *Client) ListMyWorkNames(ctx context.Context, params *ListMyWorkNamesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListMyWorkNamesRequest(c.Server, params)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// ReportMyWorkNamesWithBody Tell the names the bots of the caller's PC gave their works.
-//
-// The names alone, for their owner alone (garam ADR-0417 decision 10, garam-server ADR-0418 decision 11). The PC is the session's device. It sends at most once in 2 seconds and only as a name comes, changes or ends. An entry holds no message, step, command or output, and no word of a chat.
-//
-// The body is read strictly: a member the schema does not name, and a name of more than 60 characters or of more than one line, are refused 400, and the refusal quotes no part of either. A character that draws nothing is not refused: garam leaves it out, and drops the entry of a name with nothing left.
-//
-// The PC counts its changes in `revision`, as `reportMyRunner` does. A request with `changes` or `removed` is the one after the revision garam holds. Any other revision is not kept, and the answer's `revision` tells the PC to send `all`, which replaces all that garam holds of the PC. It does so also as it starts, as it signs in and after a report that failed. An `all` with no entry, sent as the PC signs out, removes everything.
-//
-// The caller must own each bot: its personal record is theirs, or its registration names them as its owner. Holding `iam:bot.pc-host` is not enough. A bot that fails this is named in `refused` and the rest is kept. garam keeps 200 entries of a PC, its oldest ended going first, each while its work runs and for one hour after garam first took its end, and for one hour after the PC was last heard. A bot's token and a delegated one are refused 403. A garam of before answers 404; a PC answered 404 asks again after an hour.
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with PUT /v1/me/work-names (the `ReportMyWorkNames` operationId).
-func (c *Client) ReportMyWorkNamesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewReportMyWorkNamesRequestWithBody(c.Server, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// ReportMyWorkNames Tell the names the bots of the caller's PC gave their works.
-//
-// The names alone, for their owner alone (garam ADR-0417 decision 10, garam-server ADR-0418 decision 11). The PC is the session's device. It sends at most once in 2 seconds and only as a name comes, changes or ends. An entry holds no message, step, command or output, and no word of a chat.
-//
-// The body is read strictly: a member the schema does not name, and a name of more than 60 characters or of more than one line, are refused 400, and the refusal quotes no part of either. A character that draws nothing is not refused: garam leaves it out, and drops the entry of a name with nothing left.
-//
-// The PC counts its changes in `revision`, as `reportMyRunner` does. A request with `changes` or `removed` is the one after the revision garam holds. Any other revision is not kept, and the answer's `revision` tells the PC to send `all`, which replaces all that garam holds of the PC. It does so also as it starts, as it signs in and after a report that failed. An `all` with no entry, sent as the PC signs out, removes everything.
-//
-// The caller must own each bot: its personal record is theirs, or its registration names them as its owner. Holding `iam:bot.pc-host` is not enough. A bot that fails this is named in `refused` and the rest is kept. garam keeps 200 entries of a PC, its oldest ended going first, each while its work runs and for one hour after garam first took its end, and for one hour after the PC was last heard. A bot's token and a delegated one are refused 403. A garam of before answers 404; a PC answered 404 asks again after an hour.
-//
-// Takes a body of the `application/json` content type.
-//
-// Corresponds with PUT /v1/me/work-names (the `ReportMyWorkNames` operationId).
-func (c *Client) ReportMyWorkNames(ctx context.Context, body ReportMyWorkNamesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewReportMyWorkNamesRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -38375,100 +38148,6 @@ func NewReplaceMyWebhookSecretRequest(server string, automation WebhookAutomatio
 	if err != nil {
 		return nil, err
 	}
-
-	return req, nil
-}
-
-// NewListMyWorkNamesRequest constructs an http.Request for the ListMyWorkNames method
-func NewListMyWorkNamesRequest(server string, params *ListMyWorkNamesParams) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/v1/me/work-names"
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	if params != nil {
-		// queryValues collects non-styled parameters (passthrough, JSON)
-		// that are safe to round-trip through url.Values.Encode().
-		queryValues := queryURL.Query()
-		// rawQueryFragments collects pre-encoded query fragments from
-		// styled parameters, preserving literal commas as delimiters
-		// per the OpenAPI spec (e.g. "color=blue,black,brown").
-		var rawQueryFragments []string
-
-		if params.Bot != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "bot", *params.Bot, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if encoded := queryValues.Encode(); encoded != "" {
-			rawQueryFragments = append(rawQueryFragments, encoded)
-		}
-		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewReportMyWorkNamesRequest calls the generic ReportMyWorkNames builder with application/json body
-func NewReportMyWorkNamesRequest(server string, body ReportMyWorkNamesJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := runtime.JSONMarshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewReportMyWorkNamesRequestWithBody(server, "application/json", bodyReader)
-}
-
-// NewReportMyWorkNamesRequestWithBody constructs an http.Request for the ReportMyWorkNames method, with any body, and a specified content type
-func NewReportMyWorkNamesRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := "/v1/me/work-names"
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -60167,45 +59846,6 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/me/webhooks/{automation}/secret (the `ReplaceMyWebhookSecret` operationId).
 	ReplaceMyWebhookSecretWithResponse(ctx context.Context, automation WebhookAutomation, reqEditors ...RequestEditorFn) (*ReplaceMyWebhookSecretResponse, error)
 
-	// ListMyWorkNamesWithResponse List the names the works of the caller's own bots have.
-	//
-	// What the caller's PCs told by `reportMyWorkNames`, to the session of the caller alone: no organization is named and no policy asked, and a bot's token and a delegated one are refused. A `bot` the caller does not own is answered 404, as one that does not exist. A running work whose PC has been silent for 90 seconds is left out until the PC is heard again. A screen reads it every 15 seconds while it shows it, and counts times from `now`. A garam of before answers 404.
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with GET /v1/me/work-names (the `ListMyWorkNames` operationId).
-	ListMyWorkNamesWithResponse(ctx context.Context, params *ListMyWorkNamesParams, reqEditors ...RequestEditorFn) (*ListMyWorkNamesResponse, error)
-
-	// ReportMyWorkNamesWithBodyWithResponse Tell the names the bots of the caller's PC gave their works.
-	//
-	// The names alone, for their owner alone (garam ADR-0417 decision 10, garam-server ADR-0418 decision 11). The PC is the session's device. It sends at most once in 2 seconds and only as a name comes, changes or ends. An entry holds no message, step, command or output, and no word of a chat.
-	//
-	// The body is read strictly: a member the schema does not name, and a name of more than 60 characters or of more than one line, are refused 400, and the refusal quotes no part of either. A character that draws nothing is not refused: garam leaves it out, and drops the entry of a name with nothing left.
-	//
-	// The PC counts its changes in `revision`, as `reportMyRunner` does. A request with `changes` or `removed` is the one after the revision garam holds. Any other revision is not kept, and the answer's `revision` tells the PC to send `all`, which replaces all that garam holds of the PC. It does so also as it starts, as it signs in and after a report that failed. An `all` with no entry, sent as the PC signs out, removes everything.
-	//
-	// The caller must own each bot: its personal record is theirs, or its registration names them as its owner. Holding `iam:bot.pc-host` is not enough. A bot that fails this is named in `refused` and the rest is kept. garam keeps 200 entries of a PC, its oldest ended going first, each while its work runs and for one hour after garam first took its end, and for one hour after the PC was last heard. A bot's token and a delegated one are refused 403. A garam of before answers 404; a PC answered 404 asks again after an hour.
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with PUT /v1/me/work-names (the `ReportMyWorkNames` operationId).
-	ReportMyWorkNamesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportMyWorkNamesResponse, error)
-
-	// ReportMyWorkNamesWithResponse Tell the names the bots of the caller's PC gave their works.
-	//
-	// The names alone, for their owner alone (garam ADR-0417 decision 10, garam-server ADR-0418 decision 11). The PC is the session's device. It sends at most once in 2 seconds and only as a name comes, changes or ends. An entry holds no message, step, command or output, and no word of a chat.
-	//
-	// The body is read strictly: a member the schema does not name, and a name of more than 60 characters or of more than one line, are refused 400, and the refusal quotes no part of either. A character that draws nothing is not refused: garam leaves it out, and drops the entry of a name with nothing left.
-	//
-	// The PC counts its changes in `revision`, as `reportMyRunner` does. A request with `changes` or `removed` is the one after the revision garam holds. Any other revision is not kept, and the answer's `revision` tells the PC to send `all`, which replaces all that garam holds of the PC. It does so also as it starts, as it signs in and after a report that failed. An `all` with no entry, sent as the PC signs out, removes everything.
-	//
-	// The caller must own each bot: its personal record is theirs, or its registration names them as its owner. Holding `iam:bot.pc-host` is not enough. A bot that fails this is named in `refused` and the rest is kept. garam keeps 200 entries of a PC, its oldest ended going first, each while its work runs and for one hour after garam first took its end, and for one hour after the PC was last heard. A bot's token and a delegated one are refused 403. A garam of before answers 404; a PC answered 404 asks again after an hour.
-	//
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with PUT /v1/me/work-names (the `ReportMyWorkNames` operationId).
-	ReportMyWorkNamesWithResponse(ctx context.Context, body ReportMyWorkNamesJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportMyWorkNamesResponse, error)
-
 	// ListOrgsWithResponse List organizations the caller belongs to.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -72626,151 +72266,6 @@ func (r ReplaceMyWebhookSecretResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ReplaceMyWebhookSecretResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type ListMyWorkNamesResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *MyWorkNames
-	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
-	ApplicationproblemJSON400 *Error
-	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationproblemJSON401 *Error
-	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
-	ApplicationproblemJSON403 *Error
-	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
-	ApplicationproblemJSON404 *Error
-	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
-	ApplicationproblemJSON503 *Error
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ListMyWorkNamesResponse) GetJSON200() *MyWorkNames {
-	return r.JSON200
-}
-
-// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r ListMyWorkNamesResponse) GetApplicationproblemJSON400() *Error {
-	return r.ApplicationproblemJSON400
-}
-
-// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r ListMyWorkNamesResponse) GetApplicationproblemJSON401() *Error {
-	return r.ApplicationproblemJSON401
-}
-
-// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
-func (r ListMyWorkNamesResponse) GetApplicationproblemJSON403() *Error {
-	return r.ApplicationproblemJSON403
-}
-
-// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r ListMyWorkNamesResponse) GetApplicationproblemJSON404() *Error {
-	return r.ApplicationproblemJSON404
-}
-
-// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
-func (r ListMyWorkNamesResponse) GetApplicationproblemJSON503() *Error {
-	return r.ApplicationproblemJSON503
-}
-
-// GetBody returns the raw response body bytes
-func (r ListMyWorkNamesResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r ListMyWorkNamesResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r ListMyWorkNamesResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r ListMyWorkNamesResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type ReportMyWorkNamesResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *WorkNamesState
-	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
-	ApplicationproblemJSON400 *Error
-	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationproblemJSON401 *Error
-	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
-	ApplicationproblemJSON403 *Error
-	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
-	ApplicationproblemJSON503 *Error
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ReportMyWorkNamesResponse) GetJSON200() *WorkNamesState {
-	return r.JSON200
-}
-
-// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r ReportMyWorkNamesResponse) GetApplicationproblemJSON400() *Error {
-	return r.ApplicationproblemJSON400
-}
-
-// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r ReportMyWorkNamesResponse) GetApplicationproblemJSON401() *Error {
-	return r.ApplicationproblemJSON401
-}
-
-// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
-func (r ReportMyWorkNamesResponse) GetApplicationproblemJSON403() *Error {
-	return r.ApplicationproblemJSON403
-}
-
-// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
-func (r ReportMyWorkNamesResponse) GetApplicationproblemJSON503() *Error {
-	return r.ApplicationproblemJSON503
-}
-
-// GetBody returns the raw response body bytes
-func (r ReportMyWorkNamesResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r ReportMyWorkNamesResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r ReportMyWorkNamesResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r ReportMyWorkNamesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -103833,63 +103328,6 @@ func (c *ClientWithResponses) ReplaceMyWebhookSecretWithResponse(ctx context.Con
 	return ParseReplaceMyWebhookSecretResponse(rsp)
 }
 
-// ListMyWorkNamesWithResponse List the names the works of the caller's own bots have.
-//
-// What the caller's PCs told by `reportMyWorkNames`, to the session of the caller alone: no organization is named and no policy asked, and a bot's token and a delegated one are refused. A `bot` the caller does not own is answered 404, as one that does not exist. A running work whose PC has been silent for 90 seconds is left out until the PC is heard again. A screen reads it every 15 seconds while it shows it, and counts times from `now`. A garam of before answers 404.
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with GET /v1/me/work-names (the `ListMyWorkNames` operationId).
-func (c *ClientWithResponses) ListMyWorkNamesWithResponse(ctx context.Context, params *ListMyWorkNamesParams, reqEditors ...RequestEditorFn) (*ListMyWorkNamesResponse, error) {
-	rsp, err := c.ListMyWorkNames(ctx, params, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseListMyWorkNamesResponse(rsp)
-}
-
-// ReportMyWorkNamesWithBodyWithResponse Tell the names the bots of the caller's PC gave their works.
-//
-// The names alone, for their owner alone (garam ADR-0417 decision 10, garam-server ADR-0418 decision 11). The PC is the session's device. It sends at most once in 2 seconds and only as a name comes, changes or ends. An entry holds no message, step, command or output, and no word of a chat.
-//
-// The body is read strictly: a member the schema does not name, and a name of more than 60 characters or of more than one line, are refused 400, and the refusal quotes no part of either. A character that draws nothing is not refused: garam leaves it out, and drops the entry of a name with nothing left.
-//
-// The PC counts its changes in `revision`, as `reportMyRunner` does. A request with `changes` or `removed` is the one after the revision garam holds. Any other revision is not kept, and the answer's `revision` tells the PC to send `all`, which replaces all that garam holds of the PC. It does so also as it starts, as it signs in and after a report that failed. An `all` with no entry, sent as the PC signs out, removes everything.
-//
-// The caller must own each bot: its personal record is theirs, or its registration names them as its owner. Holding `iam:bot.pc-host` is not enough. A bot that fails this is named in `refused` and the rest is kept. garam keeps 200 entries of a PC, its oldest ended going first, each while its work runs and for one hour after garam first took its end, and for one hour after the PC was last heard. A bot's token and a delegated one are refused 403. A garam of before answers 404; a PC answered 404 asks again after an hour.
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with PUT /v1/me/work-names (the `ReportMyWorkNames` operationId).
-func (c *ClientWithResponses) ReportMyWorkNamesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportMyWorkNamesResponse, error) {
-	rsp, err := c.ReportMyWorkNamesWithBody(ctx, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseReportMyWorkNamesResponse(rsp)
-}
-
-// ReportMyWorkNamesWithResponse Tell the names the bots of the caller's PC gave their works.
-//
-// The names alone, for their owner alone (garam ADR-0417 decision 10, garam-server ADR-0418 decision 11). The PC is the session's device. It sends at most once in 2 seconds and only as a name comes, changes or ends. An entry holds no message, step, command or output, and no word of a chat.
-//
-// The body is read strictly: a member the schema does not name, and a name of more than 60 characters or of more than one line, are refused 400, and the refusal quotes no part of either. A character that draws nothing is not refused: garam leaves it out, and drops the entry of a name with nothing left.
-//
-// The PC counts its changes in `revision`, as `reportMyRunner` does. A request with `changes` or `removed` is the one after the revision garam holds. Any other revision is not kept, and the answer's `revision` tells the PC to send `all`, which replaces all that garam holds of the PC. It does so also as it starts, as it signs in and after a report that failed. An `all` with no entry, sent as the PC signs out, removes everything.
-//
-// The caller must own each bot: its personal record is theirs, or its registration names them as its owner. Holding `iam:bot.pc-host` is not enough. A bot that fails this is named in `refused` and the rest is kept. garam keeps 200 entries of a PC, its oldest ended going first, each while its work runs and for one hour after garam first took its end, and for one hour after the PC was last heard. A bot's token and a delegated one are refused 403. A garam of before answers 404; a PC answered 404 asks again after an hour.
-//
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with PUT /v1/me/work-names (the `ReportMyWorkNames` operationId).
-func (c *ClientWithResponses) ReportMyWorkNamesWithResponse(ctx context.Context, body ReportMyWorkNamesJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportMyWorkNamesResponse, error) {
-	rsp, err := c.ReportMyWorkNames(ctx, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseReportMyWorkNamesResponse(rsp)
-}
-
 // ListOrgsWithResponse List organizations the caller belongs to.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -118051,121 +117489,6 @@ func ParseReplaceMyWebhookSecretResponse(rsp *http.Response) (*ReplaceMyWebhookS
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON503 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseListMyWorkNamesResponse parses an HTTP response from a ListMyWorkNamesWithResponse call
-func ParseListMyWorkNamesResponse(rsp *http.Response) (*ListMyWorkNamesResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &ListMyWorkNamesResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest MyWorkNames
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON503 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseReportMyWorkNamesResponse parses an HTTP response from a ReportMyWorkNamesWithResponse call
-func ParseReportMyWorkNamesResponse(rsp *http.Response) (*ReportMyWorkNamesResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &ReportMyWorkNamesResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest WorkNamesState
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

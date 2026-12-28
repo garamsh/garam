@@ -23,7 +23,6 @@ garam-launch
 garam-cli
 lib/design
 lib/platform-sdk-ts
-lib/remote-ts
 garam-desktop/frontend
 garam-desktop/engine
 garam-desktop

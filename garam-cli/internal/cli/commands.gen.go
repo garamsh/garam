@@ -1406,19 +1406,6 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "listMyWorkNames", Method: "GET", Path: "/v1/me/work-names",
-		Words: []string{"me", "work-names"}, Verb: "list", Short: "List the names the works of the caller's own bots have.",
-		Args: []string(nil), FromOrg: false,
-		Fields: []apiField{
-			{Name: "bot", In: "query", Kind: "string", Required: false, Help: "The GRN of one bot; absent is every bot of the caller's."},
-		},
-		Columns: []string{"bot", "id", "name", "state", "startedAt", "endedAt"},
-		Rows:    "works",
-		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
-			return sdk.NewListMyWorkNamesRequest(server, nil)
-		},
-	},
-	{
 		ID: "listMyChats", Method: "GET", Path: "/v1/me/chats",
 		Words: []string{"me", "chats"}, Verb: "list", Short: "List the caller's conversations in every organization.",
 		Args: []string(nil), FromOrg: false,

@@ -6830,6 +6830,9 @@ type CoworkPage struct {
 	// Parent The ID of the page it is under; absent at the top.
 	Parent *string `json:"parent,omitempty"`
 
+	// ParentProperties The properties the page above gives this one, answered while the organization has Cowork off, for a task whose parent is not a task and so is not named or read: what a screen draws the task's status and labels with. Absent otherwise (ADR-0475).
+	ParentProperties *[]CoworkPropertyDefinition `json:"parentProperties,omitempty"`
+
 	// ParentTitle The title of the page above, in a `recent` or `files` list alone, and only where the caller may read that page.
 	ParentTitle *string `json:"parentTitle,omitempty"`
 

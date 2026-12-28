@@ -3280,8 +3280,7 @@ var apiOperations = []apiOperation{
 		ID: "finishCoworkUpload", Method: "POST", Path: "/v1/orgs/{org}/cowork/uploads/{upload}/finish",
 		Words: []string{"cowork", "uploads"}, Verb: "finish", Short: "Make the page or its version from an upload. Requires `iam:document.write` on the page the file goes to.",
 		Args: []string{"upload"}, FromOrg: true,
-		Columns: []string{"bot", "at", "outcome", "note"},
-		Rows:    "runs",
+		Columns: []string{"id", "parent", "position", "kind", "title", "reserved", "body", "sheet.template", "sheet.folder", "sheet.drawer", "sheet.asTemplate", "access.role", "access.own", "shared", "commentsState.open", "commentsState.revision", "trashedAt", "file.name", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt", "parentTitle", "trashedUnseen"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewFinishCoworkUploadRequest(server, path[0], path[1])
 		},
@@ -3337,8 +3336,7 @@ var apiOperations = []apiOperation{
 			{Name: "fromTemplate", In: "body", Kind: "string", Required: false, Help: "The ID of a template to start from: the new page takes its title, body and property definitions, under `parent` and after `after`, and is no template."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"bot", "at", "outcome", "note"},
-		Rows:     "runs",
+		Columns:  []string{"id", "parent", "position", "kind", "title", "reserved", "body", "sheet.template", "sheet.folder", "sheet.drawer", "sheet.asTemplate", "access.role", "access.own", "shared", "commentsState.open", "commentsState.revision", "trashedAt", "file.name", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt", "parentTitle", "trashedUnseen"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewCreateCoworkPageRequestWithBody(server, path[0], contentType, body)
 		},
@@ -3347,8 +3345,7 @@ var apiOperations = []apiOperation{
 		ID: "getCoworkPage", Method: "GET", Path: "/v1/orgs/{org}/cowork/pages/{page}",
 		Words: []string{"cowork", "pages"}, Verb: "get", Short: "Read a page of the organization's Cowork. Requires `iam:document.read`.",
 		Args: []string{"page"}, FromOrg: true,
-		Columns: []string{"bot", "at", "outcome", "note"},
-		Rows:    "runs",
+		Columns: []string{"id", "parent", "position", "kind", "title", "reserved", "body", "sheet.template", "sheet.folder", "sheet.drawer", "sheet.asTemplate", "access.role", "access.own", "shared", "commentsState.open", "commentsState.revision", "trashedAt", "file.name", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt", "parentTitle", "trashedUnseen"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetCoworkPageRequest(server, path[0], path[1])
 		},
@@ -3363,8 +3360,7 @@ var apiOperations = []apiOperation{
 			{Name: "body", In: "body", Kind: "string", Required: false, Help: ""},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"bot", "at", "outcome", "note"},
-		Rows:     "runs",
+		Columns:  []string{"id", "parent", "position", "kind", "title", "reserved", "body", "sheet.template", "sheet.folder", "sheet.drawer", "sheet.asTemplate", "access.role", "access.own", "shared", "commentsState.open", "commentsState.revision", "trashedAt", "file.name", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt", "parentTitle", "trashedUnseen"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewChangeCoworkPageRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -3373,8 +3369,7 @@ var apiOperations = []apiOperation{
 		ID: "trashCoworkPage", Method: "DELETE", Path: "/v1/orgs/{org}/cowork/pages/{page}",
 		Words: []string{"cowork", "pages"}, Verb: "trash", Short: "Put a page and its children in the trash. Requires `iam:document.write`.",
 		Args: []string{"page"}, FromOrg: true,
-		Columns: []string{"bot", "at", "outcome", "note"},
-		Rows:    "runs",
+		Columns: []string{"id", "parent", "position", "kind", "title", "reserved", "body", "sheet.template", "sheet.folder", "sheet.drawer", "sheet.asTemplate", "access.role", "access.own", "shared", "commentsState.open", "commentsState.revision", "trashedAt", "file.name", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt", "parentTitle", "trashedUnseen"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewTrashCoworkPageRequest(server, path[0], path[1])
 		},
@@ -3383,8 +3378,7 @@ var apiOperations = []apiOperation{
 		ID: "restoreCoworkPage", Method: "POST", Path: "/v1/orgs/{org}/cowork/pages/{page}/restore",
 		Words: []string{"cowork", "pages"}, Verb: "restore", Short: "Bring a page back from the trash. Requires `iam:document.write`.",
 		Args: []string{"page"}, FromOrg: true,
-		Columns: []string{"bot", "at", "outcome", "note"},
-		Rows:    "runs",
+		Columns: []string{"id", "parent", "position", "kind", "title", "reserved", "body", "sheet.template", "sheet.folder", "sheet.drawer", "sheet.asTemplate", "access.role", "access.own", "shared", "commentsState.open", "commentsState.revision", "trashedAt", "file.name", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt", "parentTitle", "trashedUnseen"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewRestoreCoworkPageRequest(server, path[0], path[1])
 		},
@@ -3399,8 +3393,7 @@ var apiOperations = []apiOperation{
 			{Name: "confirmed", In: "body", Kind: "string", Required: false, Help: "The `stamp` of the preview the person confirmed."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"bot", "at", "outcome", "note"},
-		Rows:     "runs",
+		Columns:  []string{"id", "parent", "position", "kind", "title", "reserved", "body", "sheet.template", "sheet.folder", "sheet.drawer", "sheet.asTemplate", "access.role", "access.own", "shared", "commentsState.open", "commentsState.revision", "trashedAt", "file.name", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt", "parentTitle", "trashedUnseen"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewMoveCoworkPageRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -3429,8 +3422,7 @@ var apiOperations = []apiOperation{
 			{Name: "properties", In: "body", Kind: "json", Required: true, Help: "The values to set by property ID, each as `CoworkPropertyValues` has it, and null for one to clear."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"bot", "at", "outcome", "note"},
-		Rows:     "runs",
+		Columns:  []string{"id", "parent", "position", "kind", "title", "reserved", "body", "sheet.template", "sheet.folder", "sheet.drawer", "sheet.asTemplate", "access.role", "access.own", "shared", "commentsState.open", "commentsState.revision", "trashedAt", "file.name", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt", "parentTitle", "trashedUnseen"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewSetCoworkPagePropertiesRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -3444,8 +3436,7 @@ var apiOperations = []apiOperation{
 			{Name: "sheet", In: "body", Kind: "json", Required: true, Help: "What a page says of its children (ADR-0356 decision 2), and the properties it has of its own (ADR-0409)."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"bot", "at", "outcome", "note"},
-		Rows:     "runs",
+		Columns:  []string{"id", "parent", "position", "kind", "title", "reserved", "body", "sheet.template", "sheet.folder", "sheet.drawer", "sheet.asTemplate", "access.role", "access.own", "shared", "commentsState.open", "commentsState.revision", "trashedAt", "file.name", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt", "parentTitle", "trashedUnseen"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewChangeCoworkPageSheetRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -3587,8 +3578,7 @@ var apiOperations = []apiOperation{
 			{Name: "version", In: "query", Kind: "integer", Required: true, Help: "The version the file was written over."},
 		},
 		BodyType: "application/octet-stream",
-		Columns:  []string{"bot", "at", "outcome", "note"},
-		Rows:     "runs",
+		Columns:  []string{"id", "parent", "position", "kind", "title", "reserved", "body", "sheet.template", "sheet.folder", "sheet.drawer", "sheet.asTemplate", "access.role", "access.own", "shared", "commentsState.open", "commentsState.revision", "trashedAt", "file.name", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt", "parentTitle", "trashedUnseen"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewPutCoworkPageFileRequestWithBody(server, path[0], path[1], nil, contentType, body)
 		},
@@ -3640,8 +3630,7 @@ var apiOperations = []apiOperation{
 			{Name: "properties", In: "body", Kind: "json", Required: false, Help: "A page's values by property ID, each of its property's kind: a string for a text, a person's GRN for a person, a list of GRNs for people, a `CoworkStatus` for a status, an option's ID for a select and a page's ID for a relation, a number, a boolean for a checkbox, and a `CoworkDateValue` for a date."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"bot", "at", "outcome", "note"},
-		Rows:     "runs",
+		Columns:  []string{"id", "parent", "position", "kind", "title", "reserved", "body", "sheet.template", "sheet.folder", "sheet.drawer", "sheet.asTemplate", "access.role", "access.own", "shared", "commentsState.open", "commentsState.revision", "trashedAt", "file.name", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt", "parentTitle", "trashedUnseen"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewAddCoworkPageActionItemRequestWithBody(server, path[0], path[1], path[2], contentType, body)
 		},
@@ -3972,8 +3961,7 @@ var apiOperations = []apiOperation{
 			{Name: "fromTemplate", In: "body", Kind: "string", Required: false, Help: "The ID of a template to start from: the new page takes its title, body and property definitions, under `parent` and after `after`, and is no template."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"bot", "at", "outcome", "note"},
-		Rows:     "runs",
+		Columns:  []string{"id", "parent", "position", "kind", "title", "reserved", "body", "sheet.template", "sheet.folder", "sheet.drawer", "sheet.asTemplate", "access.role", "access.own", "shared", "commentsState.open", "commentsState.revision", "trashedAt", "file.name", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt", "parentTitle", "trashedUnseen"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewRememberCoworkPageRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -3982,8 +3970,7 @@ var apiOperations = []apiOperation{
 		ID: "getCoworkMemoryPage", Method: "GET", Path: "/v1/orgs/{org}/cowork/memory-pages/{bot}/{page}",
 		Words: []string{"cowork", "memory-pages"}, Verb: "get", Short: "Read a page of a registered bot's own memory. Requires being the bot or its owner, and `iam:document.read`.",
 		Args: []string{"bot", "page"}, FromOrg: true,
-		Columns: []string{"bot", "at", "outcome", "note"},
-		Rows:    "runs",
+		Columns: []string{"id", "parent", "position", "kind", "title", "reserved", "body", "sheet.template", "sheet.folder", "sheet.drawer", "sheet.asTemplate", "access.role", "access.own", "shared", "commentsState.open", "commentsState.revision", "trashedAt", "file.name", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt", "parentTitle", "trashedUnseen"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetCoworkMemoryPageRequest(server, path[0], path[1], path[2])
 		},
@@ -3998,8 +3985,7 @@ var apiOperations = []apiOperation{
 			{Name: "body", In: "body", Kind: "string", Required: false, Help: ""},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"bot", "at", "outcome", "note"},
-		Rows:     "runs",
+		Columns:  []string{"id", "parent", "position", "kind", "title", "reserved", "body", "sheet.template", "sheet.folder", "sheet.drawer", "sheet.asTemplate", "access.role", "access.own", "shared", "commentsState.open", "commentsState.revision", "trashedAt", "file.name", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt", "parentTitle", "trashedUnseen"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewChangeCoworkMemoryPageRequestWithBody(server, path[0], path[1], path[2], contentType, body)
 		},
@@ -4013,8 +3999,7 @@ var apiOperations = []apiOperation{
 			{Name: "note", In: "body", Kind: "string", Required: false, Help: ""},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"bot", "at", "outcome", "note"},
-		Rows:     "runs",
+		Columns:  []string{"id", "parent", "position", "kind", "title", "reserved", "body", "sheet.template", "sheet.folder", "sheet.drawer", "sheet.asTemplate", "access.role", "access.own", "shared", "commentsState.open", "commentsState.revision", "trashedAt", "file.name", "file.mediaType", "file.bytes", "author", "editor", "version", "size", "createdAt", "changedAt", "parentTitle", "trashedUnseen"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewRecordCoworkPageRunRequestWithBody(server, path[0], path[1], path[2], contentType, body)
 		},

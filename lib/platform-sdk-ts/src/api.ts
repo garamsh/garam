@@ -13738,6 +13738,8 @@ export interface components {
             changedAt: string;
             /** @description The title of the page above, in a `recent` or `files` list alone, and only where the caller may read that page. */
             parentTitle?: string;
+            /** @description The properties the page above gives this one, answered while the organization has Cowork off, for a task whose parent is not a task and so is not named or read: what a screen draws the task's status and labels with. Absent otherwise (ADR-0475). */
+            parentProperties?: components["schemas"]["CoworkPropertyDefinition"][];
             /** @description Answered by `trashCoworkPage` alone, while the organization has Cowork off: how many pages that are neither tasks nor tasks' files went to the trash with this task, so that a screen can say so. Absent where none did (ADR-0475). */
             trashedUnseen?: number;
         };

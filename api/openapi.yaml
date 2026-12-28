@@ -189,7 +189,8 @@ tags:
 
       A task answered while Cowork is off names a parent only where the
       parent is a task, and carries no position, no title of a page above it
-      and, of what its parent gives, the property definitions alone. The
+      and, of what its parent gives, the property definitions alone, as
+      `parentProperties`. The
       words of its body are kept as written. A write that would leave a task
       with no assignee is refused with `cowork.off`.
   - name: product
@@ -29927,6 +29928,16 @@ components:
           description: >-
             The title of the page above, in a `recent` or `files` list alone,
             and only where the caller may read that page.
+        parentProperties:
+          type: array
+          maxItems: 30
+          items:
+            $ref: '#/components/schemas/CoworkPropertyDefinition'
+          description: >-
+            The properties the page above gives this one, answered while
+            the organization has Cowork off, for a task whose parent is not
+            a task and so is not named or read: what a screen draws the
+            task's status and labels with. Absent otherwise (ADR-0475).
         trashedUnseen:
           type: integer
           minimum: 1

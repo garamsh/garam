@@ -479,7 +479,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
   `place.Client.RunsUnattended` answers runs on an API key (ADR 0377):
   its held row says why, a sign-in that could not be read apart from one
   that is no API key. An automation starts
-  on its schedule alone: no message starts one. Signals are CloudEvents
+  on its schedule, a request from outside or one pull request or CI run:
+  no message starts one. Signals are CloudEvents
   envelopes, and a file may hold the condition that says which messages
   would wake its automation, which is read and kept for a later release
   (ADR-0320 §Errata).
@@ -487,6 +488,20 @@ The app around them is [desktop-app.md](./desktop-app.md).
   also replaces that no message wakes a bot; of it,
   a message between the owner's bots wakes its recipient, and no
   message starts an automation.
+- An automation on a pull request or a CI run runs once, when the pull
+  request is merged or closed or the run has finished, and turns off. It
+  waits 7 days unless the owner says, 30 at most, and turns off with why
+  where the time passed or the connector or sign-in no longer reads it.
+  `internal/githubwait/` reads it as it reads a bot's wait, and lists the
+  repositories and open pull requests the owner picks from, whose titles
+  are shown and neither stored, logged nor given to a bot
+  ([ADR-0474](./adr/0474-the-owner-makes-a-one-time-automation-on-a-pull-request-or-a-ci-run-and-what-starts-a-bot-is-read-as-one-list.md)).
+- `internal/app/` binds what starts a bot as one list, read from the
+  automations, each bot's setting of new messages and the waits held,
+  with the owner's dropping of a wait and the tools an automation may be
+  allowed. A wait carries the bot's one-line note, and a chat shows what
+  an automation sent as one line that says so (ADR-0474). No screen
+  shows the list yet.
 - `internal/document/` holds the documents, with its SQLite code in
   `sqlite/`: a title, a description, content in `md`, `html` or `txt`,
   the folder it is in, the participant that created it and the one

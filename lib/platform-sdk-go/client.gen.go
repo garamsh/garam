@@ -8666,7 +8666,7 @@ type IamPolicy struct {
 	Choices        *IamPolicyChoices `json:"choices,omitempty"`
 	DefaultVersion int32             `json:"defaultVersion"`
 
-	// DocumentRule What a sharing setting's rule says, for one that `choices` cannot say (garam-server ADR-0427): a share of one page alone, a page shared only to those listed, and a bot's home. It is answered only where the rule's name and text are exactly what the platform writes for that setting, and to whoever is answered the rule's text. It is for reading: the rule is still written as code, and nothing sends it back. `listIamPolicies` answers it.
+	// DocumentRule What a sharing setting's rule says, for one that `choices` cannot say (garam-server ADR-0427): a share of one page alone, a page shared only to those listed, and a bot's home. It is answered only where the rule's name and text are exactly what the platform writes for that setting, and to whoever is answered the rule's text. It is for reading: the rule is still written as code, and nothing sends it back. `listIamPolicies` and `getIamPolicy` answer it.
 	DocumentRule *IamPolicyDocumentRule `json:"documentRule,omitempty"`
 	Id           string                 `json:"id"`
 	Kind         IamPolicyKind          `json:"kind"`

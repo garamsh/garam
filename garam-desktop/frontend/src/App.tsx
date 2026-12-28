@@ -86,7 +86,7 @@ import {
   settingsScreens,
   type SettingsSection,
 } from "./settings/Settings";
-import { useRemoteBuilt } from "./settings/useRemoteBuilt";
+import { useRemoteBuilt } from "./lib/useRemoteBuilt";
 import { ScreenIndicator } from "./bots/ScreenIndicator";
 import { Shell } from "./menu/Shell";
 import { MENU_WORDS, type MenuKey, menuOf, NESTS, YOU } from "./menu/shellMenu";

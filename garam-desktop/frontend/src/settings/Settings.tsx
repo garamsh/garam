@@ -55,7 +55,7 @@ import { Profile } from "../auth/Profile";
 import { Secrets } from "./Secrets";
 import { skillsPort, useSkills, useSkillsEnv } from "../skills/skillsPort";
 import { useRead } from "../lib/useRead";
-import { useRemoteBuilt } from "./useRemoteBuilt";
+import { useRemoteBuilt } from "../lib/useRemoteBuilt";
 import { WorkspaceDefault } from "../bots/WorkspaceDefault";
 
 // A screen of Settings, or "join": joining or making an organization,

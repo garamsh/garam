@@ -6,7 +6,7 @@ import type { Person } from "../core/account";
 import type { Core } from "../core/place";
 import { useT } from "../i18n";
 import { InSettings } from "../settings/InSettings";
-import { useRemoteBuilt } from "../settings/useRemoteBuilt";
+import { useRemoteBuilt } from "../lib/useRemoteBuilt";
 import { message } from "../lib/message";
 import { useRead } from "../lib/useRead";
 import { SignedInDevices } from "./SignedInDevices";

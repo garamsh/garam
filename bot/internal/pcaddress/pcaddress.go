@@ -1,5 +1,6 @@
-// Package pcaddress reads the addresses of the PC that this Linux runs in, which the Linux does not have
-// itself. On macOS and Windows garam's bots work in a Linux of garam's own (garam ADR-0477): what counts as
+// Package pcaddress reads the PC's addresses, which with their networks no workspace reaches (bot ADR 0147):
+// those of this machine's interfaces (Here), and those of the PC that this Linux runs in, which the Linux does
+// not have itself (Told). On macOS and Windows garam's bots work in a Linux of garam's own (garam ADR-0477): what counts as
 // the PC's there is told from outside it, and until it is, nothing may be reached.
 //
 // The file has the form of pctold with one member of its own, and garam's egress gateway reads it too:
@@ -15,6 +16,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"net"
 	"net/netip"
 	"slices"
 	"strings"
@@ -80,9 +82,30 @@ func read(file pctold.File) ([]netip.Prefix, error) {
 		}
 		networks = append(networks, network)
 	}
+	sort(networks)
+
+	return networks, nil
+}
+
+func sort(networks []netip.Prefix) {
 	slices.SortFunc(networks, func(a, b netip.Prefix) int {
 		return cmp.Or(a.Addr().Compare(b.Addr()), a.Bits()-b.Bits())
 	})
+}
+
+// Here are the addresses of this machine's interfaces now, in order, each with its network's prefix length.
+func Here() ([]netip.Prefix, error) {
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		return nil, fmt.Errorf("list the machine's addresses: %w", err)
+	}
+	networks := make([]netip.Prefix, len(addrs))
+	for i, a := range addrs {
+		if networks[i], err = netip.ParsePrefix(a.String()); err != nil {
+			return nil, fmt.Errorf("read the machine's addresses: %w", err)
+		}
+	}
+	sort(networks)
 
 	return networks, nil
 }
@@ -107,27 +130,27 @@ var (
 	sixToFour = netip.MustParsePrefix("2002::/16")
 )
 
-// LeadsTo reports whether addr leads to the address of one of networks: it is that address, whatever its zone,
-// or carries it, mapped into IPv6 or for a NAT64 or 6to4 gateway.
-func LeadsTo(networks []netip.Prefix, addr netip.Addr) bool {
-	leads := leadsTo(addr)
-
-	return slices.ContainsFunc(networks, func(p netip.Prefix) bool { return slices.Contains(leads, p.Addr().WithZone("").Unmap()) })
-}
-
-// LeadsInto reports whether addr leads, as LeadsTo has it, to the address of one of networks or to another of
-// its network. A prefix length that no network has, below 8 in IPv4 or 16 in IPv6, stands for the address
-// alone: it would take in every address there is.
+// LeadsInto reports whether addr, whatever its zone, is in what NetworkOf gives for one of networks, or carries
+// an address that is, mapped into IPv6 or for a NAT64 or 6to4 gateway.
 func LeadsInto(networks []netip.Prefix, addr netip.Addr) bool {
 	leads := leadsTo(addr)
 
-	return LeadsTo(networks, addr) || slices.ContainsFunc(networks, func(p netip.Prefix) bool {
-		widest := 8
-		if p.Addr().Is6() {
-			widest = 16
-		}
-		return p.Bits() >= widest && slices.ContainsFunc(leads, p.Contains)
-	})
+	return slices.ContainsFunc(networks, func(p netip.Prefix) bool { return slices.ContainsFunc(leads, NetworkOf(p).Contains) })
+}
+
+// NetworkOf is the network of p, an address with its network's prefix length. It is the address alone where no
+// network has that length, below 8 in IPv4 or 16 in IPv6: one such as a VPN's 0.0.0.0/0 or /1 would take in the
+// internet.
+func NetworkOf(p netip.Prefix) netip.Prefix {
+	widest := 8
+	if p.Addr().Is6() {
+		widest = 16
+	}
+	if p.Bits() < widest {
+		return netip.PrefixFrom(p.Addr(), p.Addr().BitLen())
+	}
+
+	return p.Masked()
 }
 
 // leadsTo are the addresses that addr leads to: itself, and the IPv4 address it carries.

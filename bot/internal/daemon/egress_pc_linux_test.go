@@ -1,7 +1,9 @@
 package daemon_test
 
 import (
+	"errors"
 	"fmt"
+	"net/netip"
 	"path/filepath"
 	"testing"
 	"time"
@@ -45,4 +47,34 @@ func TestService_AllowsNoAddressOfThePCAroundItsLinux(t *testing.T) {
 
 	tell("198.51.100.7")
 	assert.Equal(t, "HostsEnforced", reason(), "the PC has another, so the host is resolved again")
+}
+
+// On a PC that runs its bots itself, a declared host is resolved to no address of that PC's networks, and again
+// once the PC has others.
+func TestService_AllowsNoAddressOfItsOwnPCsNetworks(t *testing.T) {
+	var networks []netip.Prefix
+	var unread error
+	f := newFixture(t)
+	f.opts.HostAddresses = func() ([]netip.Prefix, error) { return networks, unread }
+	svc := startFixtureWithWorkspace(t, f, true, resolveTestHost)
+	addresses, err := resolveTestHost("example.com")
+	require.NoError(t, err)
+	for _, c := range []struct{ network, reason string }{
+		{addresses[0].Next().String() + "/24", "NoAllowedHosts"},
+		{addresses[0].String() + "/32", "NoAllowedHosts"},
+		{addresses[0].Next().String() + "/1", "HostsEnforced"},
+	} {
+		networks = []netip.Prefix{netip.MustParsePrefix(c.network)}
+		_, _, err := svc.PutObject("Bot", "ada", egressBot("ada", "example.com"), daemon.Precondition{})
+		require.NoError(t, err)
+		_, reason, _, ok := egressCondition(t, svc, "ada")
+		require.True(t, ok)
+		assert.Equal(t, c.reason, reason, c.network)
+	}
+	unread = errors.New("the kernel does not say")
+	_, _, err = svc.PutObject("Bot", "bo", egressBot("bo", "example.com"), daemon.Precondition{})
+	require.NoError(t, err)
+	_, reason, _, ok := egressCondition(t, svc, "bo")
+	require.True(t, ok)
+	assert.Equal(t, "ResolutionFailed", reason)
 }

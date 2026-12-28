@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"sync"
 	"testing"
 	"time"
 
@@ -175,12 +176,93 @@ func TestBrowser_FollowsThePCsAddressesAsThePlaceDoes(t *testing.T) {
 	require.ErrorIs(t, err, errRefused)
 }
 
-// An address of the host's own is its own also as another network carries it.
-func TestHostAddress_ReadsTheAddressAnotherCarries(t *testing.T) {
-	for addr, own := range map[string]bool{
-		"127.0.0.1": true, "::1": true, "::1%eth0": true, "64:ff9b::7f00:1": true, "2002:7f00:1::1": true,
-		"93.184.216.34": false, "64:ff9b::5db8:d822": false,
+// TestEgressProxy_ReachesNoNetworkOfItsOwnPC holds a workspace on a PC that runs its bots itself from that PC's
+// addresses and their networks, as they are at each connection, also over an open one.
+func TestEgressProxy_ReachesNoNetworkOfItsOwnPC(t *testing.T) {
+	t.Setenv(pcaddress.Variable, "")
+	require.NoError(t, os.Unsetenv(pcaddress.Variable))
+	named := func(addr netip.Addr) egressRules {
+		return newEgressRules([]v1alpha1.EgressRule{{Prefix: netip.PrefixFrom(addr, addr.BitLen()), Protocol: v1alpha1.ProtocolTCP}}, false)
+	}
+	login := newEgressRules(nil, false)
+	login.login = []string{"site.test"}
+	private := netip.MustParseAddr("10.1.2.3")
+	for name, c := range map[string]struct {
+		rules egressRules
+		to    netip.Addr
+		held  bool
+	}{
+		"the public network":           {newEgressRules(nil, true), publicAddr, true},
+		"a rule that names it":         {named(publicAddr), publicAddr, true},
+		"an engine's login":            {login, publicAddr, true},
+		"the browser's list":           {newBrowserRules([]string{"site.test"}), publicAddr, true},
+		"a rule for a private address": {named(private), private, false},
+		"developer mode":               {egressRules{any: true}, publicAddr, false},
 	} {
-		assert.Equal(t, own, hostAddress(netip.MustParseAddr(addr)), addr)
+		t.Run(name, func(t *testing.T) {
+			var mu sync.Mutex
+			var here []netip.Prefix
+			var unread error
+			has := func(err error, networks ...string) {
+				mu.Lock()
+				defer mu.Unlock()
+				here, unread = nil, err
+				for _, n := range networks {
+					here = append(here, netip.MustParsePrefix(n))
+				}
+			}
+			var far net.Conn
+			e, err := startEgress(filepath.Join(gatewayDir(t), "s"), c.rules, slog.New(slog.DiscardHandler), hostnet.Net{
+				LookupIP: func(context.Context, string) ([]netip.Addr, error) { return []netip.Addr{c.to}, nil },
+				DialAddr: func(context.Context, netip.AddrPort) (net.Conn, error) {
+					var near net.Conn
+					near, far = net.Pipe()
+					return near, nil
+				},
+				Here: func() ([]netip.Prefix, error) {
+					mu.Lock()
+					defer mu.Unlock()
+					return here, unread
+				},
+			})
+			require.NoError(t, err)
+			t.Cleanup(e.close)
+			reached := func() bool {
+				t.Helper()
+				conn, err := e.dial(t.Context(), "tcp", "site.test:443")
+				if err != nil {
+					require.ErrorIs(t, err, errRefused)
+					return false
+				}
+				t.Cleanup(func() { _ = conn.Close() })
+				return true
+			}
+
+			own, neighbour := netip.PrefixFrom(c.to, 24).String(), netip.PrefixFrom(c.to.Next(), 24).String()
+			for _, networks := range []string{own, neighbour} {
+				has(nil, networks)
+				assert.Equal(t, !c.held, reached(), networks)
+			}
+			has(errors.New("the kernel does not say"))
+			assert.Equal(t, !c.held, reached(), "they cannot be read")
+			for _, wide := range []string{"0.0.0.0/0", "8.0.0.1/1", "200.0.0.1/1", "::/0", "2606::1/3"} {
+				has(nil, wide)
+				assert.True(t, reached(), "a VPN's %s takes in no other address", wide)
+			}
+
+			has(nil, "192.0.2.7/24")
+			require.True(t, reached())
+			require.NoError(t, far.SetReadDeadline(time.Now().Add(1300*time.Millisecond)))
+			_, err = far.Read(make([]byte, 1))
+			require.ErrorIs(t, err, os.ErrDeadlineExceeded, "the PC is on another network")
+			has(nil, neighbour)
+			require.NoError(t, far.SetReadDeadline(time.Now().Add(1300*time.Millisecond)))
+			_, err = far.Read(make([]byte, 1))
+			if c.held {
+				require.ErrorIs(t, err, io.EOF, "the PC joined its network")
+			} else {
+				require.ErrorIs(t, err, os.ErrDeadlineExceeded)
+			}
+		})
 	}
 }

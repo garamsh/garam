@@ -55,6 +55,19 @@ func TestTold_RefusesTheAddressAloneWhereItsPrefixLengthIsNoNetworks(t *testing.
 	}
 }
 
+// Every address of this machine is given, loopback among them, with the length its interface has.
+func TestHere_GivesTheMachinesAddresses(t *testing.T) {
+	here, err := pcaddress.Here()
+	require.NoError(t, err)
+	require.NotEmpty(t, here)
+	for addr, own := range map[string]bool{
+		"127.0.0.1": true, "127.0.0.2": true, "64:ff9b::7f00:1": true, "2002:7f00:1::1": true,
+		"93.184.216.34": false, "64:ff9b::5db8:d822": false,
+	} {
+		assert.Equal(t, own, pcaddress.LeadsInto(here, netip.MustParseAddr(addr)), addr)
+	}
+}
+
 func TestTold_RefusesEverythingWhereNothingHolds(t *testing.T) {
 	addr := netip.MustParseAddr("93.184.216.34")
 	require.NoError(t, told(t, holding(t, 20*time.Second, `[]`)).Refuses(addr), "a PC with no address")

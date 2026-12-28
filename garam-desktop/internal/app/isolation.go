@@ -83,7 +83,7 @@ func (s *BotStatusService) Isolation(ctx context.Context, bot string) (BotIsolat
 	if err != nil {
 		daemon = place.DaemonStatus{}
 	}
-	is := place.IsolationOf(place.WorkspaceKind(kind), daemon)
+	is := place.IsolationOf(place.WorkspaceKind(kind), daemon, one.ID)
 	state := IsolationAsIs
 	switch {
 	case is.Isolated && !s.runnable(ctx, kind):

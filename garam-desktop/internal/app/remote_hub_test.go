@@ -94,6 +94,11 @@ func TestRemoteHub_ShowsOnlyBotsThatRunIsolatedAndAreThePersonsOwn(t *testing.T)
 	assert.Empty(t, h.shown(t))
 	h.daemon.DeveloperMode = false
 
+	// One bot without isolation is told of no more, and the others still are.
+	h.daemon.DeveloperMode, h.daemon.Unisolated = true, []string{"noah"}
+	assert.Equal(t, []string{"mira online"}, h.shown(t))
+	h.daemon.DeveloperMode, h.daemon.Unisolated = false, nil
+
 	h.registered.all = []registeredbot.Registration{{Bot: "noah", State: registeredbot.StateActive}}
 	assert.Equal(t, []string{"mira online"}, h.shown(t))
 	h.registered.all[0].State = registeredbot.StateEnded
@@ -276,7 +281,9 @@ func TestKeptHere_IsOfTheBotsNotShown(t *testing.T) {
 	agree(map[string]bool{"mira": false, "noah": true})
 	h.registered.all[0].State, standing["noah"] = registeredbot.StateEnded, permission.StandingLeft
 	agree(map[string]bool{"mira": false, "noah": false})
-	h.daemon.DeveloperMode = true
+	h.daemon.DeveloperMode, h.daemon.Unisolated = true, []string{"noah"}
+	agree(map[string]bool{"mira": false, "noah": true})
+	h.daemon.Unisolated = nil
 	agree(map[string]bool{"mira": true, "noah": true})
 
 	h.daemon.DeveloperMode, h.daemon.DeveloperModeKnown = false, false

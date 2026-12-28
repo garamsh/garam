@@ -62,9 +62,8 @@ func NewRemoteHub(
 }
 
 // Shown implements remote.Hub. It is the one place that decides which
-// bots leave this PC: those the daemon runs isolated, as it says now,
-// and that no organization has. A daemon in its developer mode runs them
-// all without isolation.
+// bots leave this PC: those the daemon runs isolated, as it says now of
+// each, and that no organization has (ADR-0457 decisions 17 and 18).
 func (h *RemoteHub) Shown(ctx context.Context) (remote.Shown, error) {
 	// Before all else: what is said from here on is looked at the next
 	// time.
@@ -96,11 +95,11 @@ func (h *RemoteHub) Shown(ctx context.Context) (remote.Shown, error) {
 			shown.Names = map[string]string{}
 		}
 		shown.Names[one.ID] = one.Name
-		gaps := place.IsolationOf(place.WorkspaceKind(one.WorkspaceKind), daemon).Gaps
+		gaps := place.IsolationOf(place.WorkspaceKind(one.WorkspaceKind), daemon, one.ID).Gaps
 		if slices.Contains(gaps, place.GapUnknown) {
 			return remote.Shown{}, errIsolationUnknown
 		}
-		if slices.Contains(gaps, place.GapDeveloperMode) || slices.ContainsFunc(registrations, func(r registeredbot.Registration) bool {
+		if daemon.Unsandboxed(one.ID) || slices.ContainsFunc(registrations, func(r registeredbot.Registration) bool {
 			return r.Bot == one.ID && r.State != registeredbot.StateEnded
 		}) {
 			continue
@@ -364,6 +363,6 @@ func KeptHere(
 		if !says.DeveloperModeKnown {
 			return false, errIsolationUnknown
 		}
-		return says.DeveloperMode, nil
+		return says.Unsandboxed(bot), nil
 	}
 }

@@ -584,7 +584,7 @@ func IsolationOf(client *place.Client) func(ctx context.Context, kind participan
 		if err != nil {
 			daemon = place.DaemonStatus{}
 		}
-		if place.IsolationOf(place.WorkspaceKind(kind), daemon).Isolated {
+		if place.IsolationOf(place.WorkspaceKind(kind), daemon, "").Isolated {
 			return "isolated"
 		}
 		return "on_this_pc"

@@ -210,11 +210,13 @@ func TestIsolatedBots(t *testing.T) {
 		seats     SeatPlace
 		on, known bool
 	}{
-		"no sandbox off": {daemonSays{status: place.DaemonStatus{DeveloperModeKnown: true}}, true, true},
-		"developer mode": {daemonSays{status: place.DaemonStatus{DeveloperModeKnown: true, DeveloperMode: true}}, false, true},
-		"does not say":   {daemonSays{}, false, false},
-		"cannot be read": {daemonSays{err: errors.New("down")}, false, false},
-		"no daemon":      {nil, false, false},
+		"no sandbox off":          {daemonSays{status: place.DaemonStatus{DeveloperModeKnown: true}}, true, true},
+		"developer mode":          {daemonSays{status: place.DaemonStatus{DeveloperModeKnown: true, DeveloperMode: true}}, false, true},
+		"its own isolation off":   {daemonSays{status: place.DaemonStatus{DeveloperModeKnown: true, DeveloperMode: true, Unisolated: []string{"mira"}}}, false, true},
+		"another's isolation off": {daemonSays{status: place.DaemonStatus{DeveloperModeKnown: true, DeveloperMode: true, Unisolated: []string{"noah"}}}, true, true},
+		"does not say":            {daemonSays{}, false, false},
+		"cannot be read":          {daemonSays{err: errors.New("down")}, false, false},
+		"no daemon":               {nil, false, false},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {

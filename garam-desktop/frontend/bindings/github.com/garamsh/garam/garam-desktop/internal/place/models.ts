@@ -138,6 +138,13 @@ export interface DaemonStatus {
     "developerMode": boolean;
 
     /**
+     * Unisolated are the Bots whose isolation the person turned off, in
+     * order (OBJ-12). The place's DeveloperMode is true while it holds
+     * one (PLACE-2), so what asks of one bot asks Unsandboxed.
+     */
+    "unisolated"?: string[] | null;
+
+    /**
      * BotsMemory is the limit of all Bots' memory together, nil where
      * the daemon holds them to none or serves no such release (PLACE-4).
      */

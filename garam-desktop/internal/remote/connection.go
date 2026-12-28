@@ -54,6 +54,14 @@ func (s *service) Run(ctx context.Context) {
 		if errorx.IsKind(err, errorx.KindUnauthenticated) {
 			err = ErrSignedOut
 		}
+		if errors.Is(err, ErrSignedOut) {
+			// What was read of other PCs goes with the sign-in that read
+			// it: garam ends that of a device that was removed.
+			s.change.Lock()
+			clear(s.fars)
+			s.change.Unlock()
+			s.farChanged()
+		}
 		s.mu.Lock()
 		s.connected, s.problem = false, err
 		if errors.Is(err, context.Canceled) {

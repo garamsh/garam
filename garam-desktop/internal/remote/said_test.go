@@ -143,6 +143,18 @@ func TestSaid_IsForgottenOnceNothingComesOfIt(t *testing.T) {
 	})
 }
 
+// The last row goes too: keeping none is forgetting all.
+func TestSaid_TheLastIsForgottenToo(t *testing.T) {
+	with(t, format.KindPhone, func(t *testing.T, _ *garam, a *pc, v *viewer) {
+		bot, _ := v.of("Mira")
+		only := v.keeps(format.SayChatWrite, write(bot, "goes")).Message
+		require.Equal(t, 1, count(t, a, "SELECT count(*) FROM remote_said"))
+		a.hub.remove("mira", only)
+		later(25 * time.Hour)
+		assert.Zero(t, count(t, a, "SELECT count(*) FROM remote_said"))
+	})
+}
+
 // What garam took is not given again with each new word, and once more
 // where the device asks, though not as often as it likes.
 func TestFlush_SendsWhatIsNew(t *testing.T) {

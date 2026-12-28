@@ -138,6 +138,24 @@ func TestFar_WhatIsSaidToAPCThatIsOffWaitsAndCanBeTakenBack(t *testing.T) {
 	})
 }
 
+// What was read of another PC is memory of a sign-in, and goes with it.
+func TestFar_WhatWasReadGoesWhenGaramEndsTheSignIn(t *testing.T) {
+	around2(t, func(t *testing.T, g *garam, a, b *pc) {
+		a.hub.say("mira", "ask", "secret of mira", true)
+		host := farPC(t, b)
+		_, chat := farBot(t, host, "Mira")
+		require.NotEmpty(t, opened(t, b, host.ID, chat).Items)
+
+		require.NoError(t, a.Remove(t.Context(), b.self(t)))
+		later(time.Minute)
+
+		require.ErrorIs(t, b.status(t).Problem, remote.ErrSignedOut)
+		held, err := b.Held(t.Context(), host.ID, chat, "")
+		require.NoError(t, err)
+		assert.Empty(t, held.Items)
+	})
+}
+
 func TestFar_WhatThatPCServesNoMoreIsDeletedHere(t *testing.T) {
 	around2(t, func(t *testing.T, g *garam, a, b *pc) {
 		a.hub.say("mira", "ask", "secret of mira", true)

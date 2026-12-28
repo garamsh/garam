@@ -119,6 +119,8 @@ const sendIos = <Drawn>[
   ('title', 20, 185, null, 37.5),
   ('to face', 76.7, 243.5, 30, 30),
   ('to name', 114.7, 246.5, 41.5, 24),
+  ('space mark', 168.2, 249.5, 18, 18),
+  ('space', 194.2, 247.6, 25.1, 21.75),
   ('body', 20, 284.5, 460, 160.4),
   ('refuse', 20, 804, 224, 54),
   ('send', 256, 804, 224, 54),
@@ -127,6 +129,8 @@ const sendIos = <Drawn>[
 const sendAndroid = <Drawn>[
   ('face', 20, 108, 52, 52),
   ('title', 20, 178, null, 37.5),
+  ('space mark', 168.2, 242.5, 18, 18),
+  ('space', 194.2, 240.6, 25.1, 21.75),
   ('body', 20, 277.5, 460, 160.4),
   ('refuse', 20, 814, 224, 54),
   ('send', 256, 814, 224, 54),
@@ -144,6 +148,7 @@ final homeTexts = <(String, double, int, int)>[
 final sendTexts = <(String, double, int, int)>[
   ('title', 25, 700, _foreground),
   ('to name', 16, 600, _foreground),
+  ('space', 14.5, 400, _muted),
 ];
 
 // Settings (b-settings), without its device rows, which come with a

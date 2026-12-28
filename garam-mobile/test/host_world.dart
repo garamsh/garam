@@ -189,17 +189,25 @@ class HostWorld {
     list.take(await list.signAdd(answer.newcomer, _moment, pc.approval));
   }
 
+  final _others = <Hash, _Own>{};
+  final _otherNumbers = <Hash, Numbers>{};
+
   /// Another PC that has bots, now listed.
   Future<Hash> addPc() async {
     final other = _Own(Kind.pc, '다른 PC');
     await other.make();
     await _add(other);
+    _others[other.device.id] = other;
     return other.device.id;
   }
 
   Hash get host => pc.device.id;
 
-  Exchange exchange({Hash? own}) => Exchange(
+  Exchange exchange({
+    Hash? own,
+    void Function(Hash, RandomId, SendRequest)? onSend,
+  }) => Exchange(
+    onSend: onSend,
     account: account,
     own: own ?? phone.device.id,
     list: () => list,
@@ -227,13 +235,18 @@ class HostWorld {
   final keys = <int, AgreementKey>{};
   final _numbers = Numbers();
 
-  /// Opens [envelope] as the PC does.
-  Future<Taken> open(Envelope envelope) => Recipient(
+  /// Opens [envelope] as the PC does, or as the other PC [by].
+  Future<Taken> open(Envelope envelope, {Hash? by}) => Recipient(
     account: account,
-    self: host,
+    self: by ?? host,
     list: list,
-    key: (number, suite) => number == 1 ? pc.receiving : keys[number],
-    numbers: (from) => _numbers,
+    key: (number, suite) => by != null
+        ? _others[by]!.receiving
+        : number == 1
+        ? pc.receiving
+        : keys[number],
+    numbers: (from) =>
+        by == null ? _numbers : _otherNumbers.putIfAbsent(by, Numbers.new),
   ).open(envelope, now, (taken) async {});
 
   Uint8List get hostKey => pc.receiving.privateKey;
@@ -266,6 +279,7 @@ class HostWorld {
     RandomId? answers,
     int received = 0,
     Hash? listed,
+    Hash? by,
   }) async {
     final given = number ?? (_next[envelopeClass] ?? 0) + 1;
     _next[envelopeClass] = given;
@@ -275,7 +289,7 @@ class HostWorld {
         account: account,
         at: at,
         envelopeClass: envelopeClass,
-        from: host,
+        from: by ?? host,
         key: 1,
         list: listed ?? list.newest,
         number: given,
@@ -285,7 +299,7 @@ class HostWorld {
       ),
       Word(name, data: data, answers: answers, received: received).bytes,
       phone.receiving.publicKey,
-      pc.identity,
+      by == null ? pc.identity : _others[by]!.identity,
     );
   }
 }

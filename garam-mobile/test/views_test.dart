@@ -103,6 +103,7 @@ void main() {
     said = [];
     failing = false;
     views = HostViews(
+      approvalKey: () => throw StateError('no key'),
       write: (host, name, {data}) async => RandomId.random(),
       waiting: (host) async => [],
       say: (host, name, data) async {

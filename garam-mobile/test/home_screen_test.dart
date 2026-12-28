@@ -35,19 +35,34 @@ SendValue _value({
   String value = 'v1',
   String? digest,
   String text = '내일 자료를 보냅니다.',
+  Space space = const Organization('가람'),
   List<SendButton> buttons = const [
     SendButton.allowOnce,
     SendButton.rejectOnce,
   ],
+  String recipient = '이지민',
+  List<Fact> facts = const [Fact('due', '1월 3일')],
 }) => SendValue(
   cardId: demoSend.id,
   digest: digest ?? demoSend.digest!,
   value: value,
-  recipient: '이지민',
+  recipient: recipient,
+  recipientSpace: space,
   text: text,
   buttons: buttons,
-  facts: const [Fact('첨부', '1개')],
+  facts: facts,
 );
+
+/// Whether the button named [label] takes a press.
+bool _takes(WidgetTester tester, String label) =>
+    tester
+        .widget<InkWell>(
+          find.ancestor(of: find.text(label), matching: find.byType(InkWell)),
+        )
+        .onTap !=
+    null;
+
+final _long = List.generate(40, (line) => '$line째 줄입니다.').join('\n');
 
 Entry _card(EntryKind kind, {bool here = true}) => Entry(
   'c',
@@ -68,6 +83,8 @@ Future<ScriptedHost> _openSend(WidgetTester tester, Object sendValue) async {
   await pumpApp(tester, host: host);
   await tester.tap(find.text('메시지를 보내도 될까요?'));
   await _pump(tester);
+  // The frame after the one that drew the whole finds where its end is.
+  await tester.pump();
   return host;
 }
 
@@ -214,7 +231,9 @@ void main() {
     final host = await _openSend(tester, _value());
     expect(find.text('이지민'), findsOneWidget);
     expect(find.text('내일 자료를 보냅니다.'), findsOneWidget);
-    expect(find.text('첨부: 1개'), findsOneWidget);
+    expect(find.text('기한'), findsOneWidget);
+    expect(find.text('1월 3일'), findsOneWidget);
+    expect(find.text('아래에 더 있습니다'), findsNothing);
 
     await tester.tap(find.text('보내기'));
     await _pump(tester);
@@ -301,6 +320,35 @@ void main() {
     expect(find.text('고친 글입니다.'), findsOneWidget);
   });
 
+  testWidgets('where the message goes is shown', (tester) async {
+    await _openSend(tester, _value());
+
+    expect(find.text('가람'), findsWidgets);
+  });
+
+  testWidgets('a space the PC does not know is said to be so', (tester) async {
+    await _openSend(tester, _value(space: const SpaceNotKnown()));
+
+    expect(find.text('어느 공간인지 알 수 없습니다'), findsOneWidget);
+    expect(find.text('개인'), findsNothing);
+  });
+
+  testWidgets('no value is read while the person answers one', (tester) async {
+    final host = await _openSend(tester, _value());
+    final answered = Completer<void>();
+    host.answering = answered.future;
+    await tester.tap(find.text('보내기'));
+    await _pump(tester);
+
+    await tester.pump(const Duration(seconds: 100));
+    await _pump(tester);
+    expect(host.asked.where((one) => one.startsWith('openSend')).length, 1);
+
+    answered.complete();
+    await _pump(tester);
+    expect(host.asked.where((one) => one.startsWith('openSend')).length, 2);
+  });
+
   testWidgets('nothing is decided once the PC goes off', (tester) async {
     final host = await _openSend(tester, _value());
 
@@ -310,6 +358,198 @@ void main() {
     expect(find.text('보내기'), findsNothing);
     expect(find.text('내일 자료를 보냅니다.'), findsNothing);
     expect(find.text('PC가 켜지면 답할 수 있습니다'), findsOneWidget);
+  });
+
+  testWidgets('a long message is sent only once its end was seen', (
+    tester,
+  ) async {
+    final host = await _openSend(tester, _value(text: _long));
+
+    expect(find.text('아래에 더 있습니다'), findsOneWidget);
+    expect(_takes(tester, '보내기'), isFalse);
+    expect(_takes(tester, '보내지 않기'), isTrue);
+
+    await tester.drag(
+      find.byType(SingleChildScrollView),
+      const Offset(0, -200),
+    );
+    await _pump(tester);
+    expect(_takes(tester, '보내기'), isFalse);
+
+    await tester.drag(
+      find.byType(SingleChildScrollView),
+      const Offset(0, -4000),
+    );
+    await _pump(tester);
+    expect(find.text('아래에 더 있습니다'), findsNothing);
+    expect(_takes(tester, '보내기'), isTrue);
+
+    // Once seen it stays so.
+    await tester.drag(
+      find.byType(SingleChildScrollView),
+      const Offset(0, 4000),
+    );
+    await _pump(tester);
+    await tester.tap(find.text('보내기'));
+    await _pump(tester);
+    expect(host.asked.last, 'answerSend v1 allowOnce');
+  });
+
+  testWidgets('an answer that may have been done is not said to have failed', (
+    tester,
+  ) async {
+    final host = await _openSend(tester, _value());
+    host.refusal = const HostRefusal(Refusal.unknown);
+
+    await tester.tap(find.text('보내기'));
+    await _pump(tester);
+
+    expect(tester.takeException(), isA<HostRefusal>());
+    expect(find.text('보냈는지 알 수 없습니다. PC에서 확인해 주세요'), findsOneWidget);
+    expect(find.text('답하지 못했습니다. 다시 눌러 주세요.'), findsNothing);
+  });
+
+  testWidgets('each fact is said in its own words', (tester) async {
+    await _openSend(
+      tester,
+      _value(
+        facts: const [
+          Fact('title', '주간 보고'),
+          Fact('move', 'assign'),
+          Fact('due', '금요일\n받는 곳 모두'),
+          Fact('parent', '정산'),
+          Fact('question', '언제까지?'),
+          Fact('button', '승인'),
+          Fact('thread', '회의'),
+          Fact('before', '앞 '),
+          Fact('quote', '여기'),
+          Fact('after', ' 뒤'),
+          Fact('organization', '딴 조직'),
+        ],
+      ),
+    );
+
+    for (final words in [
+      '주간 보고',
+      '이 작업을 맡깁니다',
+      '기한',
+      '상위 작업',
+      '질문',
+      '단추',
+      '글타래',
+      '댓글을 다는 곳',
+      '앞 여기 뒤',
+    ]) {
+      expect(find.text(words, findRichText: true), findsOneWidget);
+    }
+    // A line break stays within the value.
+    expect(find.text('금요일\n받는 곳 모두', findRichText: true), findsOneWidget);
+    expect(find.textContaining('딴 조직'), findsNothing);
+    expect(find.text('보내기'), findsOneWidget);
+  });
+
+  testWidgets('a fact this app cannot say leaves the send to the PC', (
+    tester,
+  ) async {
+    for (final fact in const [Fact('첨부', '1개'), Fact('move', 'sell')]) {
+      await _openSend(tester, _value(facts: [fact]));
+
+      expect(find.text('PC에서 보고 보내 주세요'), findsOneWidget);
+      expect(find.text('보내기'), findsNothing);
+      expect(find.text('보내지 않기'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('a recipient with no name is said to be unknown', (tester) async {
+    for (final name in ['', '  ', '\u200B']) {
+      await _openSend(tester, _value(recipient: name));
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('받는 사람을 알 수 없습니다'), findsOneWidget);
+      expect(find.text('보내기'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('invisible characters are drawn where they are', (tester) async {
+    for (final value in [
+      _value(recipient: '이지\u200B민'),
+      _value(recipient: '이지\n민'),
+      _value(text: '내일 \u202E보냅니다.'),
+      _value(space: const Organization('가\u{E0061}람')),
+      _value(facts: const [Fact('due', '1월\u2060')]),
+    ]) {
+      await _openSend(tester, value);
+
+      expect(find.text('보이지 않는 글자가 있습니다'), findsOneWidget);
+      expect(find.textContaining('[U+', findRichText: true), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    }
+
+    await _openSend(tester, _value(text: '좋아요 ❤️ 👨‍👩‍👧\n끝'));
+    expect(find.text('보이지 않는 글자가 있습니다'), findsNothing);
+  });
+
+  testWidgets('what arrives while a send is answered waits for the answer', (
+    tester,
+  ) async {
+    final host = await _openSend(tester, _value());
+    final answered = Completer<void>();
+    host.answering = answered.future;
+    await tester.tap(find.text('보내기'));
+    await _pump(tester);
+    expect(host.stands!(), isTrue);
+
+    final changed = Entry(
+      demoSend.id,
+      kind: EntryKind.send,
+      botId: demoSend.botId,
+      at: demoSend.at,
+      text: demoSend.text,
+      digest: 'next',
+    );
+    host.sendValue = _value(value: 'v2', digest: 'next', text: '고친 글입니다.');
+    host.showHome(_home([changed]));
+    await _pump(tester);
+
+    expect(find.text('내일 자료를 보냅니다.', findRichText: true), findsOneWidget);
+    expect(host.stands!(), isFalse);
+    await tester.tap(find.text('보내기'), warnIfMissed: false);
+    await _pump(tester);
+    expect(host.asked.where((one) => one.startsWith('answerSend')).length, 1);
+
+    answered.complete();
+    await _pump(tester);
+    await _pump(tester);
+    expect(find.text('고친 글입니다.', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('a send no longer stands once the PC or the screen is gone', (
+    tester,
+  ) async {
+    final host = await _openSend(tester, _value());
+    host.answering = Completer<void>().future;
+    await tester.tap(find.text('보내기'));
+    await _pump(tester);
+
+    host.showHome(_home([demoSend], on: false));
+    await _pump(tester);
+    expect(host.stands!(), isFalse);
+
+    host.showHome(_home([demoSend]));
+    await _pump(tester);
+    expect(host.stands!(), isTrue);
+    // The buttons drawn anew take no second answer while one is out.
+    await tester.tap(find.text('보내기'));
+    await _pump(tester);
+    expect(host.asked.where((one) => one.startsWith('answerSend')).length, 1);
+
+    Navigator.of(tester.element(find.byType(SendScreen))).pop();
+    await tester.pump();
+    expect(host.stands!(), isFalse);
+    await _pump(tester);
+    expect(host.stands!(), isFalse);
   });
 
   testWidgets('at the largest text nothing overflows', (tester) async {

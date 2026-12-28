@@ -50,7 +50,14 @@ abstract interface class HostPort {
   Future<SendValue> openSend(String cardId);
 
   /// Approves or refuses what [value] showed. Nothing is held for later.
-  Future<void> answerSend(SendValue value, SendButton button);
+  ///
+  /// Nothing is given where [stands] no longer holds once it is signed.
+  /// [Refusal.unknown] says that the PC may have acted on it.
+  Future<void> answerSend(
+    SendValue value,
+    SendButton button, {
+    required bool Function() stands,
+  });
 }
 
 sealed class ChatList {

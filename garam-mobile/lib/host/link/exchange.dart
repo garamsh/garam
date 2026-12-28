@@ -87,6 +87,7 @@ class Exchange {
     required this.post,
     required this.follow,
     this.onEnded,
+    this.onSend,
   }) : _since = store.cleared;
 
   final String account;
@@ -112,6 +113,10 @@ class Exchange {
   /// is false the PC does not have it, and else nobody knows.
   final void Function(Hash to, Waiting word, {required bool mayHaveArrived})?
   onEnded;
+
+  /// Told of a `send.value` as it was opened, ahead of its word: an
+  /// approval is made from that alone.
+  final void Function(Hash from, RandomId answers, SendRequest request)? onSend;
 
   /// Nothing is written once the phone was forgotten after this.
   final int _since;
@@ -492,6 +497,9 @@ class Exchange {
     if (word == null) return null;
     // Given on as any other: a live number that nobody sees reads as lost.
     if (word.name == 'resend') await _resend(peer, from, word.data!);
+    if (word.name == 'send.value') {
+      onSend?.call(from, word.answers!, SendRequest.of(taken));
+    }
     return (
       from: from,
       word: word,

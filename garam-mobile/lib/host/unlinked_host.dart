@@ -40,7 +40,11 @@ class UnlinkedHost implements HostPort {
       Future.error(StateError('no PC is linked'));
 
   @override
-  Future<void> answerSend(SendValue value, SendButton button) => _noPc();
+  Future<void> answerSend(
+    SendValue value,
+    SendButton button, {
+    required bool Function() stands,
+  }) => _noPc();
 
   Future<void> _noPc() => Future.error(StateError('no PC is linked'));
 }

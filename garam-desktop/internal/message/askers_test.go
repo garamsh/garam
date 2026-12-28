@@ -100,3 +100,18 @@ func TestAskers_AreAnotherOfTheOwnersBots(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, got)
 }
+
+// A bot made later by the name of one that is gone is read nothing that
+// was started for that one.
+func TestAskers_WhatWasStartedGoesWithItsBot(t *testing.T) {
+	h, start := unsandboxedNoor(t)
+	require.NoError(t, h.SetAsker(t.Context(), "noor", message.Asker{Bot: "mira", ByItself: true}))
+	sent := h.mail(t, start, "one")
+	h.deliver(t)
+	require.Len(t, h.askersOf(t, "noor", sent.ID), 1)
+
+	require.NoError(t, h.ForgetWakes(t.Context(), "noor"))
+	require.NoError(t, h.SetAsker(t.Context(), "noor", message.Asker{Bot: "mira"}))
+
+	assert.Empty(t, h.askersOf(t, "noor", sent.ID))
+}

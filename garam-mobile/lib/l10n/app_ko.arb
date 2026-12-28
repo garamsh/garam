@@ -334,5 +334,16 @@
   "notifyAsk": "알림을 받을까요?",
   "notifyAskSays": "새 메시지가 오면 알려 드립니다.\n알림에 대화 내용은 나오지 않습니다.",
   "notifyDecline": "받지 않기",
-  "notifyAccept": "받기"
+  "notifyAccept": "받기",
+  "connect": "연결",
+  "connectNamed": "{way} 연결",
+  "connected": "{way} 로그인을 연결했습니다.",
+  "connectNot": "연결할 수 없습니다",
+  "connectElsewhere": "다른 계정에서 쓰는 {way} 계정입니다. 계정을 합칠 수는 없습니다.",
+  "connectAsk": "{account} 계정에 {way} 로그인을 연결할까요?",
+  "connectWhose": "{name}의 {way} 계정입니다. 다음부터 {way}로도 로그인할 수 있습니다.",
+  "connectThen": "다음부터 {way}로도 로그인할 수 있습니다.",
+  "connectDecline": "연결하지 않기",
+  "connectEmail": "이메일 연결",
+  "connecting": "연결하는 중…"
 }

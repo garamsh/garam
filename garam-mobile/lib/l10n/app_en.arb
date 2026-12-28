@@ -466,5 +466,22 @@
   "notifyAsk": "Get notifications?",
   "notifyAskSays": "We'll tell you when a new message arrives.\nNotifications never show what was said.",
   "notifyDecline": "Don't allow",
-  "notifyAccept": "Allow"
+  "notifyAccept": "Allow",
+  "connect": "Connect",
+  "connectNamed": "Connect {way}",
+  "@connectNamed": {"placeholders": {"way": {"type": "String"}}},
+  "connected": "{way} sign-in was connected.",
+  "@connected": {"placeholders": {"way": {"type": "String"}}},
+  "connectNot": "This cannot be connected",
+  "connectElsewhere": "Another account uses this {way} account. Accounts cannot be merged.",
+  "@connectElsewhere": {"placeholders": {"way": {"type": "String"}}},
+  "connectAsk": "Connect {way} sign-in to the account {account}?",
+  "@connectAsk": {"placeholders": {"account": {"type": "String"}, "way": {"type": "String"}}},
+  "connectWhose": "This is the {way} account of {name}. You can sign in with {way} from now on.",
+  "@connectWhose": {"placeholders": {"name": {"type": "String"}, "way": {"type": "String"}}},
+  "connectThen": "You can sign in with {way} from now on.",
+  "@connectThen": {"placeholders": {"way": {"type": "String"}}},
+  "connectDecline": "Don't connect",
+  "connectEmail": "Connect email",
+  "connecting": "Connecting…"
 }

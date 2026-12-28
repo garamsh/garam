@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:garam_mobile/auth/session_port.dart';
 import 'package:garam_mobile/sign_ins/ways_port.dart';
 
 import '../demo/fake_session.dart';
@@ -106,5 +107,107 @@ void main() {
 
     expect(find.byType(Image), findsOneWidget);
     expect(find.text('계정: 샘'), findsOneWidget);
+  });
+
+  /// The ways with Google alone, on a phone that can add the other two.
+  FakeSession offering() =>
+      FakeSession(ways: {SignInWith.google, SignInWith.apple}, email: true)
+        ..methods = const [SignInMethod('google', current: true)];
+
+  testWidgets('a provider is connected once the person says so', (
+    tester,
+  ) async {
+    final session = offering();
+    await open(tester, session);
+
+    await press(tester, find.bySemanticsLabel('Apple 연결'));
+    expect(find.textContaining('샘의 Apple 계정입니다'), findsOneWidget);
+    await press(tester, find.text('연결하지 않기'));
+    expect(session.asked.single, contains('prove apple'));
+
+    await press(tester, find.bySemanticsLabel('Apple 연결'));
+    await press(tester, find.text('연결'));
+
+    expect(session.asked.last, contains('add apple'));
+    expect(find.text('Apple 로그인을 연결했습니다.'), findsOneWidget);
+    expect(find.bySemanticsLabel('Apple 연결 해제'), findsOneWidget);
+  });
+
+  testWidgets('giving up at the provider asks nothing', (tester) async {
+    final session = offering()..gaveUp = true;
+    await open(tester, session);
+
+    await press(tester, find.bySemanticsLabel('Apple 연결'));
+
+    expect(find.text('연결하지 않기'), findsNothing);
+    expect(session.asked.single, contains('prove apple'));
+  });
+
+  testWidgets('a way of another account says accounts are not merged', (
+    tester,
+  ) async {
+    final session = offering()..addRefusals.add(MethodRefusal.elsewhere);
+    await open(tester, session);
+
+    await press(tester, find.bySemanticsLabel('Apple 연결'));
+    await press(tester, find.text('연결'));
+
+    expect(find.textContaining('계정을 합칠 수는 없습니다'), findsOneWidget);
+    await press(tester, find.text('확인'));
+    expect(find.textContaining('연결했습니다'), findsNothing);
+  });
+
+  testWidgets('an old sign-in signs in again and the way is added', (
+    tester,
+  ) async {
+    final session = offering()..addRefusals.add(MethodRefusal.signInAgain);
+    await open(tester, session);
+
+    await press(tester, find.bySemanticsLabel('Apple 연결'));
+    await press(tester, find.text('연결'));
+    await press(tester, find.text('Google 계정으로 로그인'));
+
+    expect(session.asked, hasLength(4));
+    expect(session.asked[2], contains('sign in again with google'));
+    expect(find.text('Apple 로그인을 연결했습니다.'), findsOneWidget);
+  });
+
+  testWidgets('an address is connected by its code and a password', (
+    tester,
+  ) async {
+    final session = offering()..addRefusals.add(MethodRefusal.codeRejected);
+    await open(tester, session);
+
+    await press(tester, find.bySemanticsLabel('이메일 연결'));
+    await press(tester, find.text('코드 보내기'));
+    expect(session.asked, isEmpty);
+    await tester.enterText(find.byType(TextField), 'sam@example.com');
+    await press(tester, find.text('코드 보내기'));
+
+    await tester.enterText(find.byType(TextField).first, '1234 5678');
+    await tester.enterText(find.byType(TextField).last, 'too short');
+    await press(tester, find.text('이메일 연결'));
+    expect(session.asked, hasLength(1));
+    await tester.enterText(find.byType(TextField).last, 'long enough for it');
+    await press(tester, find.text('이메일 연결'));
+    expect(find.textContaining('코드가 맞지 않거나'), findsOneWidget);
+    await press(tester, find.text('이메일 연결'));
+
+    expect(session.asked.last, contains('add email 12345678 with a password'));
+    expect(find.text('이메일 로그인을 연결했습니다.'), findsOneWidget);
+  });
+
+  testWidgets('an account with a username is asked no new password', (
+    tester,
+  ) async {
+    final session = offering()
+      ..methods = const [SignInMethod('username', current: true)];
+    await open(tester, session);
+
+    await press(tester, find.bySemanticsLabel('이메일 연결'));
+    await tester.enterText(find.byType(TextField), 'sam@example.com');
+    await press(tester, find.text('코드 보내기'));
+
+    expect(find.byType(TextField), findsOneWidget);
   });
 }

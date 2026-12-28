@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/auth/account.dart';
+import 'package:garam_mobile/auth/session_port.dart';
 import 'package:garam_mobile/auth/token_vault.dart';
 import 'package:garam_mobile/sign_ins/ways_port.dart';
 
@@ -83,6 +84,49 @@ void main() {
         (await signedIn()).removeSignInMethod('email'),
         refused(why),
       );
+    });
+  }
+
+  test('a way a provider proved is added with its token', () async {
+    final proven = await (await signedIn()).proveProvider(SignInWith.apple);
+    await proven!.add();
+
+    final asked = issuer.received.last;
+    expect((asked.method, asked.path), ('POST', '/api/v1/me/sign-ins'));
+    expect(asked.json, {
+      'apple': {'idToken': 'id-token'},
+    });
+  });
+
+  test('an address is added with the flow its code was mailed for', () async {
+    final mailed = await (await signedIn()).mailWayCode('sam@example.com');
+    await mailed.add('12345678', password: 'long enough for it');
+
+    expect(issuer.received.last.json, {
+      'email': {
+        'email': 'sam@example.com',
+        'flow': 'flow-1',
+        'code': '12345678',
+        'password': 'long enough for it',
+      },
+    });
+  });
+
+  for (final (status, reason, why) in const [
+    (400, null, MethodRefusal.notTaken),
+    (401, 'code_rejected', MethodRefusal.codeRejected),
+    (401, 'id_token_rejected', MethodRefusal.proof),
+    (403, 'sign_in_again', MethodRefusal.signInAgain),
+    (409, 'way_elsewhere', MethodRefusal.elsewhere),
+    (409, 'way_exists', MethodRefusal.exists),
+    (429, null, MethodRefusal.tooMany),
+    (500, null, MethodRefusal.unreachable),
+  ]) {
+    test('adding answered $status $reason is ${why.name}', () async {
+      issuer.addition = (status, reason);
+      final proven = await (await signedIn()).proveProvider(SignInWith.google);
+
+      await expectLater(proven!.add(), refused(why));
     });
   }
 }

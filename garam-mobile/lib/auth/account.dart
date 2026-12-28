@@ -818,6 +818,83 @@ class Account extends ChangeNotifier implements WaysPort {
   }
 
   @override
+  Future<ProvenWay?> proveProvider(SignInWith way) async {
+    final (IdCredential, Map<String, Object?>)? asked;
+    try {
+      asked = await _ask(way);
+    } on SignInRefused {
+      throw const MethodRefused(MethodRefusal.proof);
+    }
+    if (asked == null) return null;
+    final given = asked.$1;
+    return _Proven(
+      way,
+      given.name,
+      () => _addWay({
+        way.name: {'idToken': given.idToken},
+      }),
+    );
+  }
+
+  @override
+  Future<MailedWay> mailWayCode(String email) async {
+    final int status;
+    final Object? json;
+    try {
+      (status, json) = await _askCode(email)
+          .timeout(const Duration(seconds: 30));
+    } on Exception catch (error) {
+      debugPrint('no code asked: ${error.runtimeType}');
+      throw const MethodRefused(MethodRefusal.unreachable);
+    }
+    final body = json is Map<String, Object?>
+        ? json
+        : const <String, Object?>{};
+    final flow = body['flow'];
+    if (status == HttpStatus.accepted && flow is String) {
+      return _MailedForWay(
+        (code, password) => _addWay({
+          'email': {
+            'email': email,
+            'flow': flow,
+            'code': code,
+            'password': ?password,
+          },
+        }),
+      );
+    }
+    throw MethodRefused(switch (status) {
+      HttpStatus.badRequest => MethodRefusal.notTaken,
+      HttpStatus.tooManyRequests => MethodRefusal.tooMany,
+      HttpStatus.conflict when body['reason'] == 'mail_suppressed' =>
+        MethodRefusal.mailSuppressed,
+      HttpStatus.conflict when body['reason'] == 'mail_unconfigured' =>
+        MethodRefusal.mailOff,
+      _ => MethodRefusal.unreachable,
+    });
+  }
+
+  Future<void> _addWay(Map<String, Object?> proven) async {
+    final (status, body) = await _wayCall('POST', '/v1/me/sign-ins', proven);
+    if (status == HttpStatus.created) return;
+    final reason = body['reason'];
+    throw MethodRefused(switch (status) {
+      HttpStatus.badRequest when reason == null => MethodRefusal.notTaken,
+      HttpStatus.unauthorized when reason == 'code_rejected' =>
+        MethodRefusal.codeRejected,
+      HttpStatus.unauthorized when reason == 'id_token_rejected' =>
+        MethodRefusal.proof,
+      HttpStatus.forbidden when reason == 'sign_in_again' =>
+        MethodRefusal.signInAgain,
+      HttpStatus.conflict when reason == 'way_elsewhere' =>
+        MethodRefusal.elsewhere,
+      HttpStatus.conflict when reason == 'way_exists' => MethodRefusal.exists,
+      HttpStatus.tooManyRequests => MethodRefusal.tooMany,
+      _ => MethodRefusal.unreachable,
+    });
+  }
+
+  @override
   Future<void> removeSignInMethod(String kind) async {
     final (status, body) = await _wayCall(
       'DELETE',
@@ -842,10 +919,11 @@ class Account extends ChangeNotifier implements WaysPort {
 
   Future<(int, Map<String, Object?>)> _wayCall(
     String method,
-    String path,
-  ) async {
+    String path, [
+    Object? body,
+  ]) async {
     try {
-      return await callApi(method, path);
+      return await callApi(method, path, body);
     } on Exception catch (error) {
       debugPrint('ways unanswered: ${error.runtimeType}');
       throw const MethodRefused(MethodRefusal.unreachable);
@@ -1299,4 +1377,28 @@ class _Mailed implements MailedCode {
     String? name,
     bool separate = false,
   }) => _use(code, password, name, separate);
+}
+
+class _Proven implements ProvenWay {
+  _Proven(this.way, this.name, this._add);
+
+  @override
+  final SignInWith way;
+
+  @override
+  final String? name;
+
+  final Future<void> Function() _add;
+
+  @override
+  Future<void> add() => _add();
+}
+
+class _MailedForWay implements MailedWay {
+  _MailedForWay(this._add);
+
+  final Future<void> Function(String code, String? password) _add;
+
+  @override
+  Future<void> add(String code, {String? password}) => _add(code, password);
 }

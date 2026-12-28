@@ -256,6 +256,105 @@ Future<void> _showWays(
   await _loadMarks(tester);
 }
 
+/// The steps of connecting a way, stopped at [state]. An iPhone connects
+/// Apple and an Android phone Google, as drawn.
+Future<void> _showConnect(
+  WidgetTester tester,
+  Phone phone,
+  String state, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  final apple = phone.platform == TargetPlatform.iOS;
+  final elsewhere = state == 'elsewhere';
+  final asked = state == 'ask';
+  final session =
+      FakeSession(
+          ways: apple ? {...SignInWith.values} : {SignInWith.google},
+          email: true,
+        )
+        ..methods = [
+          if (elsewhere || (asked && !apple))
+            const SignInMethod('email', current: true)
+          else
+            const SignInMethod('google', current: true),
+        ];
+  if (elsewhere) session.addRefusals.add(MethodRefusal.elsewhere);
+  await _show(
+    tester,
+    phone,
+    tab: AppTab.home,
+    session: session,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+  );
+  Future<void> press(Finder found) async {
+    await tester.ensureVisible(found);
+    await tester.tap(found);
+    await tester.pumpAndSettle();
+  }
+
+  await press(find.byTooltip('설정'));
+  await press(find.text('로그인 방법'));
+  if (asked || elsewhere) {
+    final way = elsewhere || !apple ? 'Google' : 'Apple';
+    await press(find.bySemanticsLabel('$way 연결'));
+    if (elsewhere) await press(find.text('연결'));
+  } else {
+    await press(find.bySemanticsLabel('이메일 연결'));
+    await tester.enterText(find.byType(TextField), 'sam@example.com');
+    if (state != 'email') {
+      await press(find.text('코드 보내기'));
+      await tester.enterText(find.byType(TextField).first, '48291306');
+      await tester.enterText(find.byType(TextField).last, 'a' * 16);
+      await tester.pump();
+    }
+    if (state == 'added') await press(find.text('이메일 연결'));
+  }
+  await _loadMarks(tester);
+}
+
+Map<String, Finder> _connectAskParts() => {
+  'title': find.textContaining('연결할까요'),
+  'line': find.textContaining('다음부터'),
+  'connect': _wideButton('연결'),
+  'decline': _wideButton('연결하지 않기'),
+};
+
+Map<String, Finder> _connectEmailParts() => {
+  'title': find.text('이메일 연결'),
+  'label': find.text('이메일'),
+  'send': _wideButton('코드 보내기'),
+};
+
+Map<String, Finder> _connectCodeParts() => {
+  'title': find.text('이메일 확인'),
+  'address': find.text('sam@example.com'),
+  'sent': find.textContaining('코드를 보냈습니다'),
+  'code label': find.text('코드'),
+  'password label': find.text('새 비밀번호'),
+  'connect': _wideButton('이메일 연결'),
+};
+
+Map<String, Finder> _connectElsewhereParts() => {
+  'title': find.textContaining('연결할 수 없'),
+  'line': find.textContaining('합칠'),
+  'ok': _wideButton('확인'),
+};
+
+Map<String, Finder> _connectAddedParts() => {
+  'name': find.text('Google'),
+  'second name': find.text('이메일'),
+  'note': find
+      .ancestor(
+        of: find.textContaining('연결했습니다'),
+        matching: find.byType(Padding),
+      )
+      .first,
+};
+
 /// The provider's mark is a picture, decoded outside the test's clock.
 Future<void> _loadMarks(WidgetTester tester) async {
   for (final image in find.byType(Image).evaluate().toList()) {
@@ -2057,6 +2156,23 @@ void main() {
             expect(tester.takeException(), isNull, reason: '$state $size');
             await _save(tester, '${phone.name}-$state-${theme.name}$size');
           }
+          for (final state in [
+            'ask',
+            'email',
+            'email-code',
+            'added',
+            'elsewhere',
+          ]) {
+            await _showConnect(
+              tester,
+              phone,
+              state,
+              theme: theme,
+              textScale: scale,
+            );
+            expect(tester.takeException(), isNull, reason: '$state $size');
+            await _save(tester, '${phone.name}-ways-$state-${theme.name}$size');
+          }
         }
       }
       debugDefaultTargetPlatformOverride = null;
@@ -2694,6 +2810,61 @@ void main() {
       (phone) => _showWays(tester, phone, remove: true, size: framed),
       _waysRemoveParts,
     );
+    for (final (state, drawings, texts, parts) in [
+      (
+        'ask',
+        [
+          (_iphone, drawing.connectAskIos),
+          (_android, drawing.connectAskAndroid),
+        ],
+        drawing.connectAskTexts,
+        _connectAskParts,
+      ),
+      (
+        'email',
+        [
+          (_iphone, drawing.connectEmailIos),
+          (_android, drawing.connectEmailAndroid),
+        ],
+        drawing.connectEmailTexts,
+        _connectEmailParts,
+      ),
+      (
+        'email-code',
+        [
+          (_iphone, drawing.connectCodeIos),
+          (_android, drawing.connectCodeAndroid),
+        ],
+        drawing.connectCodeTexts,
+        _connectCodeParts,
+      ),
+      (
+        'elsewhere',
+        [
+          (_iphone, drawing.connectElsewhereIos),
+          (_android, drawing.connectElsewhereAndroid),
+        ],
+        drawing.waysRemoveTexts,
+        _connectElsewhereParts,
+      ),
+      (
+        'added',
+        [
+          (_iphone, drawing.connectAddedIos),
+          (_android, drawing.connectAddedAndroid),
+        ],
+        drawing.waysTexts,
+        _connectAddedParts,
+      ),
+    ]) {
+      await measure(
+        'ways $state',
+        drawings,
+        texts,
+        (phone) => _showConnect(tester, phone, state, size: framed),
+        parts,
+      );
+    }
     debugDefaultTargetPlatformOverride = null;
     tester.view.reset();
     File('${_out.path}/measure.md').writeAsStringSync('${table.join('\n')}\n');

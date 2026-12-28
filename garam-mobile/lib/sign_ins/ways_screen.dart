@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../auth/form_page.dart';
-import '../auth/refusal_words.dart';
 import '../auth/session_port.dart';
 import '../design/back_arrow.dart';
 import '../design/measures.dart';
@@ -12,6 +11,8 @@ import '../design/wide_button.dart';
 import '../devices/pc_words.dart';
 import '../l10n/app_localizations.dart';
 import 'again_screen.dart';
+import 'ask_screen.dart';
+import 'email_way_screen.dart';
 import 'method_sheet.dart';
 import 'method_words.dart';
 import 'way_mark.dart';
@@ -33,6 +34,12 @@ class _WaysScreenState extends State<WaysScreen> {
   var _busy = false;
   MethodRefusal? _refused;
 
+  /// The kinds this phone can add, as garam offers them.
+  var _offered = const <String>[];
+
+  /// What was connected last, said under the list.
+  String? _added;
+
   @override
   void initState() {
     super.initState();
@@ -46,14 +53,111 @@ class _WaysScreenState extends State<WaysScreen> {
       if (mounted) setState(() => _read = read);
     } on MethodRefused {
       if (mounted) setState(() => _unread = true);
+      return;
+    }
+    try {
+      final offers = await widget.port.offers();
+      if (!mounted) return;
+      setState(
+        () => _offered = [
+          for (final way in SignInWith.values)
+            if (offers.ways.contains(way)) way.name,
+          if (offers.email) 'email',
+        ],
+      );
+    } on SignInRefused {
+      // What cannot be offered is left out: taking off still works.
     }
   }
+
+  /// Runs [send], signing in again where garam asks for a newer sign-in.
+  /// Throws [MethodRefused] for every other refusal.
+  Future<bool> _fresh(Future<void> Function() send) async {
+    try {
+      await send();
+      return true;
+    } on MethodRefused catch (refusal) {
+      if (refusal.why != MethodRefusal.signInAgain) rethrow;
+    }
+    if (!mounted || !await _again(without: null)) return false;
+    await send();
+    return true;
+  }
+
+  Future<void> _connect(String kind) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _refused = null;
+      _added = null;
+    });
+    final words = Words.of(context);
+    final name = methodName(words, kind);
+    var added = false;
+    try {
+      if (kind == 'email') {
+        added =
+            await Navigator.of(context).push<bool>(
+              MaterialPageRoute(
+                builder: (_) => EmailWayScreen(
+                  port: widget.port,
+                  asksPassword:
+                      !(_read?.ways.any((way) => way.kind == 'username') ??
+                          false),
+                  send: _fresh,
+                ),
+              ),
+            ) ??
+            false;
+      } else {
+        final proven = await widget.port.proveProvider(
+          SignInWith.values.byName(kind),
+        );
+        if (proven != null && mounted && await _ask(proven)) {
+          added = await _fresh(proven.add);
+        }
+      }
+    } on MethodRefused catch (refusal) {
+      if (!mounted) return;
+      if (refusal.why == MethodRefusal.elsewhere) {
+        await _elsewhere(name);
+      } else if (refusal.why != MethodRefusal.exists) {
+        setState(() => _refused = refusal.why);
+      }
+    }
+    if (!mounted) return;
+    await _load();
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (added) _added = name;
+    });
+  }
+
+  Future<bool> _ask(ProvenWay proven) async {
+    final asked = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) =>
+            AskScreen(nickname: _read?.nickname ?? '', proven: proven),
+      ),
+    );
+    return asked ?? false;
+  }
+
+  Future<void> _elsewhere(String name) => showMethodSheet(
+    context,
+    title: Words.of(context).connectNot,
+    text: Words.of(context).connectElsewhere(name),
+    action: Words.of(context).acknowledge,
+    cancels: false,
+  );
 
   Future<void> _remove(String kind) async {
     if (_busy) return;
     setState(() {
       _busy = true;
       _refused = null;
+      _added = null;
     });
     final words = Words.of(context);
     final name = methodName(words, kind);
@@ -198,22 +302,26 @@ class _WaysScreenState extends State<WaysScreen> {
                     for (final way in read.ways)
                       _MethodRow(
                         way.kind,
-                        onRemove: read.ways.length < 2
+                        action: words.disconnect,
+                        named: words.disconnectNamed,
+                        onPressed: read.ways.length < 2
                             ? null
                             : () => _remove(way.kind),
                       ),
+                    for (final kind in _offered)
+                      if (read.ways.every((way) => way.kind != kind))
+                        _MethodRow(
+                          kind,
+                          action: words.connect,
+                          named: words.connectNamed,
+                          onPressed: () => _connect(kind),
+                        ),
                     if (read.ways.length < 2) _note(words.onlyMethod, muted),
+                    if (_added case final name?)
+                      _note(words.connected(name), palette.foreground),
                   ],
                   if (_refused case final why?)
-                    _note(
-                      refusalWords(
-                        words,
-                        why == MethodRefusal.tooMany
-                            ? SignInRefusal.tooMany
-                            : SignInRefusal.unreachable,
-                      ),
-                      palette.danger,
-                    ),
+                    _note(methodRefusalWords(words, why), palette.danger),
                 ],
               ),
             ),
@@ -226,7 +334,7 @@ class _WaysScreenState extends State<WaysScreen> {
   Widget _note(String text, Color color) => Padding(
     padding: const EdgeInsets.symmetric(
       horizontal: SettingsMeasures.side,
-      vertical: SettingsMeasures.rowPad,
+      vertical: WaysMeasures.notePad,
     ),
     child: Semantics(
       liveRegion: true,
@@ -236,12 +344,21 @@ class _WaysScreenState extends State<WaysScreen> {
 }
 
 class _MethodRow extends StatelessWidget {
-  const _MethodRow(this.kind, {required this.onRemove});
+  const _MethodRow(
+    this.kind, {
+    required this.action,
+    required this.named,
+    required this.onPressed,
+  });
 
   final String kind;
 
-  /// Null where the way cannot go.
-  final VoidCallback? onRemove;
+  /// What the row's button says, and what it is called with the way.
+  final String action;
+  final String Function(String way) named;
+
+  /// Null where there is nothing to do with the way.
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -265,15 +382,15 @@ class _MethodRow extends StatelessWidget {
               style: WaysMeasures.name.style(palette.foreground),
             ),
           ),
-          if (onRemove != null)
+          if (onPressed != null)
             Semantics(
               container: true,
               button: true,
-              label: words.disconnectNamed(name),
+              label: named(name),
               excludeSemantics: true,
-              onTap: onRemove,
+              onTap: onPressed,
               child: InkWell(
-                onTap: onRemove,
+                onTap: onPressed,
                 borderRadius: radius,
                 child: Container(
                   constraints: const BoxConstraints(
@@ -295,7 +412,7 @@ class _MethodRow extends StatelessWidget {
                     widthFactor: 1,
                     heightFactor: 1,
                     child: Text(
-                      words.disconnect,
+                      action,
                       style: DeviceMeasures.button.style(palette.foreground),
                     ),
                   ),

@@ -1434,3 +1434,89 @@ final taskTexts = <(String, double, int, int)>[
   ('who', 14.5, 400, _muted),
   ('stage', 14, 600, _foreground),
 ];
+
+// Connecting a way (b-ways-ask, -email, -email-code, -elsewhere,
+// -added). Its words say connect where the drawings say add.
+
+const connectAskIos = <Drawn>[
+  ('title', 24, 119, 452, 35.1),
+  ('line', 24, 160.1, 452, 24),
+  ('connect', 24, 212.1, 452, 54),
+  ('decline', 24, 276.1, 452, 54),
+];
+
+const connectAskAndroid = <Drawn>[
+  ('title', 24, 112, 452, 35.1),
+  ('line', 24, 153.1, 452, 24),
+  ('connect', 24, 205.1, 452, 54),
+  ('decline', 24, 269.1, 452, 54),
+];
+
+const connectEmailIos = <Drawn>[
+  ('title', 24, 119, 452, 35.1),
+  ('label', 24, 178.1, null, 22.5),
+  ('send', 24, 290.6, 452, 54),
+];
+
+const connectEmailAndroid = <Drawn>[
+  ('title', 24, 112, 452, 35.1),
+  ('label', 24, 171.1, null, 22.5),
+  ('send', 24, 283.6, 452, 54),
+];
+
+const connectCodeIos = <Drawn>[
+  ('title', 24, 119, 452, 35.1),
+  ('address', 24, 168.1, null, 24.8),
+  ('sent', 24, 192.9, null, 24),
+  ('code label', 24, 240.9, null, 22.5),
+  ('password label', 24, 349.4, null, 22.5),
+  ('connect', 24, 490.9, 452, 54),
+];
+
+const connectCodeAndroid = <Drawn>[
+  ('title', 24, 112, 452, 35.1),
+  ('address', 24, 161.1, null, 24.8),
+  ('sent', 24, 185.9, null, 24),
+  ('code label', 24, 233.9, null, 22.5),
+  ('password label', 24, 342.4, null, 22.5),
+  ('connect', 24, 483.9, 452, 54),
+];
+
+const connectElsewhereIos = <Drawn>[
+  ('title', 20, 719.7, 460, 31.1),
+  ('line', 20, 756.8, 460, 23.3),
+  ('ok', 20, 804, 460, 54),
+];
+
+const connectElsewhereAndroid = <Drawn>[
+  ('title', 20, 729.7, 460, 31.1),
+  ('line', 20, 766.8, 460, 23.3),
+  ('ok', 20, 814, 460, 54),
+];
+
+const connectAddedIos = <Drawn>[
+  ('name', 54, 173.6, null, 24.8),
+  ('second name', 54, 241.6, null, 24.8),
+  ('note', 0, 356, 500, 41.8),
+];
+
+const connectAddedAndroid = <Drawn>[
+  ('name', 54, 166.6, null, 24.8),
+  ('second name', 54, 234.6, null, 24.8),
+  ('note', 0, 281, 500, 41.8),
+];
+
+final connectAskTexts = <(String, double, int, int)>[
+  ('title', 27, 700, _foreground),
+  ('line', 16, 400, _muted),
+];
+
+final connectEmailTexts = <(String, double, int, int)>[
+  ('title', 27, 700, _foreground),
+  ('label', 15, 600, _foreground),
+];
+
+final connectCodeTexts = <(String, double, int, int)>[
+  ('address', 16.5, 600, _foreground),
+  ('sent', 16, 400, _foreground),
+];

@@ -6,7 +6,7 @@ import (
 )
 
 // screenFaultEvent is what the page emits where one of its screens could
-// not be drawn (frontend/src/menu/ScreenBoundary.tsx).
+// not be drawn (frontend/src/components/ScreenBoundary.tsx).
 const screenFaultEvent = "screen:fault"
 
 // A screen's name or an error's kind, and nothing that holds a sentence.

@@ -27,7 +27,7 @@ import {
 } from "react";
 
 import { useReturnable } from "../menu/places";
-import { ScreenBoundary } from "../menu/ScreenBoundary";
+import { ScreenBoundary } from "../components/ScreenBoundary";
 import { Advanced } from "../computer/Advanced";
 import type { Person } from "../core/account";
 import { Automations } from "../bots/Automations";

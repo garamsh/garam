@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { ScreenBoundary } from "./ScreenBoundary";
-import { Shell } from "./Shell";
+import { Shell } from "../menu/Shell";
 
 const { emit } = vi.hoisted(() => ({ emit: vi.fn(async () => false) }));
 vi.mock("@wailsio/runtime", async (original) => ({

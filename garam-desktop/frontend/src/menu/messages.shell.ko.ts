@@ -10,6 +10,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "shell.leaveAsk": "쓰던 내용을 버리고 이동할까요?",
   "shell.leaveLoses": "저장하지 않은 내용은 사라집니다.",
   "shell.leave": "버리고 이동",
+  "shell.screenFailed": "이 화면을 표시할 수 없습니다.",
+  "shell.screenAgain": "다시 열기",
   "shell.signOutFailed": "아직 로그인되어 있습니다. 다시 로그아웃해 주세요.",
   "shell.disconnectFailed":
     "이 기기가 아직 연결되어 있습니다. 인터넷 연결을 확인하고 다시 끊어 주세요.",

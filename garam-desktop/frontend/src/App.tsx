@@ -1179,6 +1179,7 @@ function Screens({ core }: { core: Core }) {
                   ) : shown === "settings" ? (
                     <Settings
                       core={core}
+                      leave={leave}
                       section={section}
                       show={showSection}
                       org={org}

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Rows } from "../components/rows-loading";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
+import { intlLocale } from "../lib/locale";
 import { changeNote } from "./change-note";
 import { Compared } from "./compared";
 import { type PermissionsEnv, useEnv } from "./env";
@@ -97,7 +98,7 @@ export function History({
     setPending(false);
   };
   const now = new Date();
-  const locale = env.locale ?? navigator.language;
+  const locale = intlLocale(env.locale);
   return (
     <div className="flex flex-col items-start gap-3">
       {items.length === 0 ? (

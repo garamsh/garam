@@ -31,6 +31,22 @@ func TestRule_ReadsEveryVersionAndARoleLink(t *testing.T) {
 	}, rule)
 }
 
+// A rule's page names it and says who it is about from these, as its row
+// in the list does.
+func TestRule_ReadsTheResourceAndChoicesAsTheListDoes(t *testing.T) {
+	client, _ := orgFake(t, func(w http.ResponseWriter, _ *http.Request) {
+		reply(w, http.StatusOK, `{"policy":{"id":"p1","name":"Document listed only","kind":"guardrail","status":"active","defaultVersion":1,"managedBy":"documents",`+
+			`"resource":"grn:document/d1","choices":{"who":[],"actions":["document.read"],"where":[],"when":[]}},"versions":[]}`)
+	})
+
+	rule, err := client.Rule(t.Context(), "acme", "p1")
+
+	require.NoError(t, err)
+	assert.Equal(t, "grn:document/d1", rule.Policy.Resource)
+	require.NotNil(t, rule.Policy.Choices)
+	assert.Equal(t, []string{"document.read"}, rule.Policy.Choices.Actions)
+}
+
 func TestCheckRule_SendsChoicesAndReadsWhatTheyWrite(t *testing.T) {
 	client, calls := orgFake(t, func(w http.ResponseWriter, _ *http.Request) {
 		reply(w, http.StatusOK, `{"problems":[{"message":"no action","line":2,"column":3}],"text":"permit;",`+

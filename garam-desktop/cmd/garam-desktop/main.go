@@ -396,6 +396,7 @@ func main() {
 	moveTo(window, handed)
 	handKey(window)
 	webkitgtk.ForgetPresses(window)
+	wails.Event.On(screenFaultEvent, func(e *application.CustomEvent) { logScreenFault(e.Data) })
 	webkitgtk.SideButtons(window, func(by int) { wails.Event.Emit(app.Walk, by) })
 	links.Attach(func() {
 		window.Show()

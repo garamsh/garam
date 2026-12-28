@@ -72,32 +72,39 @@ func (c *Client) Policies(ctx context.Context, org string) ([]Policy, error) {
 	}
 	policies := make([]Policy, 0, len(*resp.JSON200))
 	for _, p := range *resp.JSON200 {
-		policy := Policy{
-			ID: p.Id, Name: p.Name, Kind: string(p.Kind), Status: string(p.Status), Version: int(p.DefaultVersion),
-		}
-		if p.ManagedBy != nil {
-			policy.ManagedBy = *p.ManagedBy
-		}
-		if p.Choices != nil {
-			policy.Choices = readChoices(*p.Choices)
-		}
-		if p.Body != nil {
-			policy.Text = text(p.Body.Text)
-			if l := p.Body.RoleLink; l != nil {
-				policy.Link = &administration.RoleLink{
-					Principal: l.Principal, Role: string(l.Role), Resource: l.Resource, Scope: string(l.Scope),
-				}
-			}
-		}
-		if d := p.DocumentRule; d != nil {
-			policy.DocumentRule = &administration.DocumentRule{
-				Kind: d.Kind, Principals: d.Principals, Actions: d.Actions,
-			}
-		}
-		policy.Resource, policy.UpdatedAt, policy.UpdatedBy = text(p.Resource), p.UpdatedAt, text(p.UpdatedBy)
-		policies = append(policies, policy)
+		policies = append(policies, policyOf(p))
 	}
 	return policies, nil
+}
+
+// policyOf is what a rule of the organization says, as a list and the
+// read of one rule both answer it. A field one of them leaves out is
+// left empty.
+func policyOf(p platformsdk.IamPolicy) Policy {
+	policy := Policy{
+		ID: p.Id, Name: p.Name, Kind: string(p.Kind), Status: string(p.Status), Version: int(p.DefaultVersion),
+	}
+	if p.ManagedBy != nil {
+		policy.ManagedBy = *p.ManagedBy
+	}
+	if p.Choices != nil {
+		policy.Choices = readChoices(*p.Choices)
+	}
+	if p.Body != nil {
+		policy.Text = text(p.Body.Text)
+		if l := p.Body.RoleLink; l != nil {
+			policy.Link = &administration.RoleLink{
+				Principal: l.Principal, Role: string(l.Role), Resource: l.Resource, Scope: string(l.Scope),
+			}
+		}
+	}
+	if d := p.DocumentRule; d != nil {
+		policy.DocumentRule = &administration.DocumentRule{
+			Kind: d.Kind, Principals: d.Principals, Actions: d.Actions,
+		}
+	}
+	policy.Resource, policy.UpdatedAt, policy.UpdatedBy = text(p.Resource), p.UpdatedAt, text(p.UpdatedBy)
+	return policy
 }
 
 // CheckPermissions asks whether the signed-in person may take each of

@@ -22,12 +22,8 @@ func (c *Client) Rule(ctx context.Context, org, rule string) (administration.Rul
 	if resp.JSON200 == nil {
 		return administration.Rule{}, refusal(resp.HTTPResponse, resp.Body)
 	}
-	p := resp.JSON200.Policy
 	out := administration.Rule{
-		Policy: administration.Policy{
-			ID: p.Id, Name: p.Name, Kind: string(p.Kind), Status: string(p.Status),
-			Version: int(p.DefaultVersion), ManagedBy: text(p.ManagedBy),
-		},
+		Policy:   policyOf(resp.JSON200.Policy),
 		Versions: make([]administration.RuleVersion, 0, len(resp.JSON200.Versions)),
 	}
 	for _, v := range resp.JSON200.Versions {

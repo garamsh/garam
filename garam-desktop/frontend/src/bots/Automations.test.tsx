@@ -125,6 +125,17 @@ test("makes a weekly one for the chosen bot with what was ticked and added", asy
   );
 });
 
+test("opens from anywhere on a row and not from its checkbox", async () => {
+  render(<Automations core={hubWith([daily])} />);
+  const row = await listed(daily.instruction);
+
+  fireEvent.click(within(row).getByRole("checkbox"));
+  expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+
+  fireEvent.click(within(row).getByText(daily.instruction));
+  expect(save()).toBeDefined();
+});
+
 test("keeps the form and says why when saving is refused", async () => {
   const core = hubWith([], {
     createAutomation: async () => {

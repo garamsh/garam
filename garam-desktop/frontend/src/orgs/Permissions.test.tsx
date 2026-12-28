@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
+import { LanguageProvider } from "../i18n";
 import { Permissions } from "./Permissions";
 import { Settings } from "../settings/Settings";
 import { stubAdministration } from "../testing/stubAdministration";
@@ -141,6 +142,52 @@ describe("the permissions screen come back to", () => {
 
     expect(screen.queryByText(rule.name)).toBeNull();
   });
+});
+
+test("writes dates in the app's language, not the computer's", async () => {
+  const changed = { ...rule, updatedAt: "2024-01-02T12:00:00Z" };
+  render(
+    <LanguageProvider
+      core={{ language: async () => "ko", setLanguage: async () => "ko" }}
+    >
+      {drawn({ ...answering, policies: async () => [changed] as never })}
+    </LanguageProvider>,
+  );
+
+  expect(await screen.findByText(/1월 2일/)).toBeTruthy();
+});
+
+test("the menu's press on Permissions leads back to the list", async () => {
+  const core = stubCore({
+    ...answering,
+    policy: async () => never(),
+  } as never);
+  render(
+    <Settings
+      core={core}
+      section="permissions"
+      show={() => {}}
+      changed={() => {}}
+      org={{ id: "acme", name: "Acme", joinedAt: "", registered: [] }}
+      role={{ role: "admin" }}
+      finding={false}
+      retry={() => {}}
+      setFinding={() => {}}
+      openPage={() => {}}
+      account={{
+        signedIn: true,
+        signIn: () => {},
+        signOut: () => {},
+        rename: async () => {},
+      }}
+    />,
+  );
+  fireEvent.click(await screen.findByText(rule.name));
+  expect(screen.queryByText(rule.name)).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "Permissions" }));
+
+  expect(await screen.findByText(rule.name)).toBeTruthy();
 });
 
 describe("a rule of the permissions screen", () => {

@@ -649,6 +649,12 @@ organizations, which the core reads from the public API, and signs out.
 A bound call that panics rejects in the page rather than ending the
 app, and the page puts it in its own words; the core logs the panic.
 
+A screen that fails while it is drawn takes its own pane and not the
+window: the menu stays, the pane says it cannot be shown and offers to
+open it again, and going elsewhere leaves it. The page sends the core
+the screen's name and the error's kind, which the core logs; the error's
+message is not sent.
+
 Its tokens and stylesheet are `lib/design/`'s, built by Tailwind's Vite
 plugin, and it follows the desktop's colour scheme.
 

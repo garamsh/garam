@@ -7,6 +7,7 @@ import { type ReactNode, useCallback, useState } from "react";
 
 import { Rows } from "../components/rows-loading";
 import { cn } from "../lib/class-names";
+import { intlLocale } from "../lib/locale";
 import { useRead } from "../skills/env";
 import {
   AlertDialog,
@@ -285,7 +286,7 @@ function Versions({
   const current = versions.find((one) => one.version === detail.current);
   const dated = versions.some((one) => one.at);
   const now = new Date();
-  const locale = env.locale ?? navigator.language;
+  const locale = intlLocale(env.locale);
   const chosen = versions.find(
     (one) => one.version === picked && one.version !== detail.current,
   );
@@ -606,11 +607,7 @@ export function RuleView({
             version: String(detail.current),
             author: current?.author ?? "",
             ...(current?.at && {
-              at: stamp(
-                current.at,
-                new Date(),
-                env.locale ?? navigator.language,
-              ),
+              at: stamp(current.at, new Date(), intlLocale(env.locale)),
             }),
           },
         )}

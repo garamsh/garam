@@ -79,18 +79,21 @@ say 'the bridge and the units are as the system says'
 
 # Names are asked of the servers the network tells, by the file and not through resolved: a lost
 # question is asked again in a second, and a server that changed is followed.
-override=/run/systemd/network/10-garam.network.d
-mkdir -p $override
+# A file of the test's, read before the system's, in which the network is what QEMU's is and tells the
+# one name server given.
+override=/run/systemd/network/05-test.network
+mkdir -p /run/systemd/network
 # tells <server>: has the network's name server be that one.
 tells() {
-	printf '[Network]\nDNS=%s\n[DHCPv4]\nUseDNS=no\n[IPv6AcceptRA]\nUseDNS=no\n' "$1" >$override/test.conf
+	printf '[Match]\nName=en* eth*\n[Network]\nAddress=10.0.2.15/24\nGateway=10.0.2.2\nDNS=%s\n' "$1" >$override
 	networkctl reload
 	tries=0
-	until test "$(grep '^nameserver' /etc/resolv.conf)" = "nameserver $1"; do
+	until test "$(grep '^nameserver' /etc/resolv.conf | sort -u)" = "nameserver $1"; do
 		tries=$((tries + 1))
 		test "$tries" -lt 100 || fail "/etc/resolv.conf does not follow the server $1: $(cat /etc/resolv.conf)"
 		sleep 0.2
 	done
+	grep -qx 'options timeout:1 attempts:5' /etc/resolv.conf || fail 'a lost question is not asked again in a second'
 }
 python3 -I $test_disk/names.py 127.0.0.2 192.0.2.1 &
 one=$!
@@ -107,7 +110,7 @@ done
 /usr/lib/garam/resolv.sh /dev/null
 grep -qx 'nameserver 127.0.0.3' /etc/resolv.conf || fail 'a network with no server yet took the file of before'
 kill $one $two
-rm -r $override
+rm $override
 networkctl reload
 say 'names are asked again in a second, and of the server in use'
 

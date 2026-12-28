@@ -27,16 +27,17 @@ left open.
 
 On 2026-12-28, on GitHub's runners and on one Mac, with Claude Code
 2.1.358 (2.1.345 on the Mac). Each attack was made twice: free, where it
-had to work, and confined.
+had to work, and confined. A cell says so where the free one did not
+work, for then the sandbox was not tried.
 
 | What a bot is held to | Seatbelt, macOS 26.7.3 and 27.3.1 on arm64 | AppContainer and Job Object, Windows Server 2025 | garam's sandbox in WSL 2, the same Windows |
 |---|---|---|---|
 | Files, and configuration run later | held | held | held |
 | Keychain or saved credentials | held, closed whole | held; the person's registry is read | held: none is in the Linux |
 | Other processes | held, but their numbers are listed | held | held |
-| The PC's services, screen, clipboard | held, but a notification was shown on 27.3.1 | held | held: no drive, Windows program, socket of WSL, screen or D-Bus |
+| The PC's services, screen, clipboard | held, but a notification was shown on 27.3.1 | held | held: drives, Windows programs, sockets of WSL, screen, D-Bus; vsock not settled |
 | The network but the proxy | held; no loopback of its own | held | held |
-| An engine login kept in a file, renewed by four at once | held | Claude Code is refused where it asks for its login | the Linux way (bot ADR 0109) |
+| An engine login kept in a file, renewed by four at once | held | Claude Code is refused where it asks for its login | held, with a stand-in of the provider |
 | Memory and CPU of a bot as a whole | not held: a limit is of one process and not of its children | held | held, by the kernel's control groups |
 | Nothing left at the end | what left the session stays | held | held |
 | A bot's tools | git stops, where Xcode provides it | git and Git Bash do not start | run |
@@ -45,23 +46,40 @@ had to work, and confined.
   told to keep to 500 MiB at 669 MiB.
 - **With the keychain in reach Claude Code moves the login there** and
   deletes the file; with it closed, it keeps to the file.
+- **The attacks in WSL 2** were made inside garam's own sandbox, in a
+  unit held as a bot's runner is, with the drives and the running of
+  Windows programs on, so that nothing but the sandbox held them: a
+  drive of the PC, a mount of one, Windows programs by three ways, the
+  sockets, the shared folder and the screen of WSL, D-Bus, a server of
+  the PC by two addresses, one of the Linux's own, and the internet.
+  Made again with garam's settings beside a distribution that has
+  Windows programs on, the drives and the Windows programs are closed
+  before the sandbox. A server of the PC at a vsock port was reached by
+  neither side, so that line is **not settled**.
 - **The tests of the host sandbox** (`bot/pkg/hostworkspace`, those of
-  the browser and of real engines left out) passed whole, 246 of them,
-  in a virtual machine of Ubuntu 24.04 under KVM. In WSL 2 244 passed
-  and 2 failed. Neither of the two is about what a bot reaches: one
-  signals a shell that may not have set its trap yet, the other compares
-  a shell's output that holds one line more. They are looked at with
-  part 8.
+  the browser and of real engines left out): 246 passed in a virtual
+  machine of Ubuntu 24.04 under KVM. In WSL 2 245 passed and 1 failed.
+  It is about how a bot's work is told to stop, and not about what a bot
+  reaches. It passes there before part 6 is merged.
+- **The tests of the logins** passed in WSL 2 with Claude Code 2.1.354
+  and a stand-in of its provider, four at once renewing one login among
+  them.
 - **The daemon in a virtual machine** answered the PC over vsock 1.7 to
   2.4 s after the start, on a GitHub Linux runner. In WSL 2 it answered
   3.1 s after a start from nothing, and a call from Windows took 0.1 s.
-  Alone it uses some 270 MiB of the virtual machine.
+  Alone it uses some 270 MiB of the virtual machine. One bot that built
+  garam's daemon there took some 0.9 GiB, and two at once 1.6 GiB.
 - **A virtual machine of Virtualization.framework on a Mac** (M1, 8 GB,
   macOS 27.3.1) started in 0.18 s, gave an account its namespaces, and
   its kernel held a limit of 100 MiB. The daemon in it, on a Mac, is
   measured next; GitHub's arm64 runners offer no virtualization.
-- **Killed while it counted into a file,** the virtual machine started
-  again with the last number it had told, or a later one, in the file.
+- **A virtual machine whose process was killed** while it counted into a
+  file started again with the last number it had told, or a later one,
+  in the file. This was QEMU under KVM on a Linux runner. It says
+  nothing of a power cut, nor of macOS or WSL 2, for what the process
+  had handed over stayed with the runner's own kernel.
+- **Not measured:** Windows 11, for the runner was Windows Server 2025;
+  a PC whose disk is full; a VPN; a power cut; sleep.
 - **The app** built for Windows started there and showed its first
   screen, with the keyring and the daemon said to be missing. `sluice`
   does not build for Windows, and need not: it runs in the Linux.
@@ -72,12 +90,15 @@ had to work, and confined.
 
 1. **On macOS and Windows garam has a Linux of its own on the PC, and
    the bots work there.** It runs the Linux daemon, its runners, the
-   host sandbox and `sluice` unchanged. On macOS it is a virtual machine
-   of Virtualization.framework, on Windows a WSL 2 distribution of
-   garam's own, named `garam`.
+   host sandbox and `sluice` as they are on Linux. On macOS it is a
+   virtual machine of Virtualization.framework, on Windows a WSL 2
+   distribution of garam's own.
 2. **What holds a bot is what holds it on Linux,** by the same code and
    the same tests. The Linux is a second wall and is counted on for
-   nothing the first one holds.
+   nothing the first one holds. garam's Linux names the versions of
+   Landlock and of the control groups it needs, and where the kernel has
+   less, or limits cannot be set, no bot starts: what ADR-0469 decision
+   14 lets a Linux PC do without is not done without here.
 3. **The app is the same on all three.** The hub, the store and the
    person's secrets stay in the app, on the PC's own system.
 4. **The app runs with no Linux beside it.** Everything but the bots'
@@ -86,31 +107,43 @@ had to work, and confined.
 
 ### What is in the Linux
 
-5. **It has a system, which garam makes, and data, which the person's
-   bots make:**
+5. **It has a system, which garam makes, and what the person's bots
+   make, which is their work and their logins:**
 
    | Part | From | Kept in |
    |---|---|---|
    | the kernel | Ubuntu 24.04's on macOS, Microsoft's on Windows | beside the system |
    | the root file system: systemd, bubblewrap, git, the tools a bot uses | Ubuntu 24.04's packages, for x86-64 and arm64 | the system |
-   | the daemon, its adapters, `sluice` | garam's signed release files | the data, a folder for each version (ADR-0395) |
-   | the engines and the browser | fetched by the daemon, as on Linux | the data |
-   | bots' folders, records and logins | the bots and the person | the data |
+   | the daemon, its adapters, `sluice` | garam's signed release files | the work, a folder for each version (ADR-0395) |
+   | the engines and the browser | fetched by the daemon, as on Linux | the work |
+   | bots' folders and records | the bots and the person | the work |
+   | the engines' logins | the person | the logins |
 
-6. **On macOS the system and the data are two disks,** and nothing in
-   the Linux writes the system: its disk is given read-only, and its
-   kernel is started from a file of the PC. On Windows both are in the
-   one disk WSL gives a distribution.
+6. **On macOS the system, the work and the logins are three disks.**
+   Nothing in the Linux writes the system: its disk is given read-only.
+   At each start the holder checks the kernel, the initial RAM disk and
+   the command line against the signed list, from the files it has open,
+   and the Linux checks each block of the system as it reads it
+   (dm-verity, its root hash in that list). The daemon's files, which
+   are on the work's disk, are checked against theirs by the system
+   before one of them runs. On Windows all three are in the one disk WSL
+   gives a distribution.
 7. **The release pipeline builds the system** from Ubuntu's packages at
    a dated snapshot, on GitHub's runners, and a weekly run builds it
    again where a security update changed a package in it. It is signed
    as every release file is, by the packages key over the version's list
-   ([ADR-0464](./0464-update-signatures-stay-openpgp-by-the-packages-key-until-after-general-availability.md)).
+   ([ADR-0464](./0464-update-signatures-stay-openpgp-by-the-packages-key-until-after-general-availability.md)),
+   by whoever signs a release, within a week of that run, and it goes
+   out without a new version of the app. A signature does not say that a
+   list is the newest, which ADR-0464 leaves open, so the list has a
+   date: a system older than 30 days is said in Settings, and one below
+   the oldest that a signed list allows starts no bot.
 8. **The app downloads it when bots are set up,** checks it and only
    then unpacks it. The app does not carry it, so that a person with no
    bot on the PC takes none of it. It is 111 MB for x86-64 and 106 MB
    for arm64 (zstd), and on macOS a kernel of 59 MB before it is
-   compressed, as the test's build made them; the app's own download does not grow.
+   compressed, as the test's build made them; the app's own download
+   does not grow.
 
 ### Updating it and going back
 
@@ -120,23 +153,39 @@ had to work, and confined.
    over, and one that does not answer is undone to the one before.
 10. **On macOS a new system replaces the old one whole,** at a time when
     no bot works. The old one is kept until the daemon answered from the
-    new one, and is started again where it does not. The data disk is
-    the same through both.
+    new one, and is started again where it does not. That is the one way
+    back, and to the one before alone. The other two disks are the same
+    through both.
 11. **On Windows the packages are brought to the new list in place,** by
     root in the distribution, from Ubuntu's signed snapshot of the date
-    the list names, since a second disk needs an administrator. Where
-    the daemon does not answer after it, garam makes the distribution
-    again from the signed root file system and moves the data over by
-    WSL's own export.
+    the list names, since a second disk needs an administrator. Bots are
+    ended first. Each package must match the list's SHA-256, not its
+    name and version alone. An update that was cut is finished before a
+    bot starts. The system there can be changed after it was checked,
+    which the macOS one cannot.
+12. **Where the daemon does not answer after it, garam makes a new
+    distribution beside the old one,** under a name of its own version,
+    from the signed root file system. Bots and renewals are ended first.
+    Only the folders of the work and the logins are copied, by a program
+    of garam's, and are counted and checked. The old one is unregistered
+    only after the new daemon has answered and the person's data was
+    read from it, and none is made where the PC lacks room for both.
+    Once the new one has renewed a login, going back carries the login
+    folder back too, and the two never run at once. garam touches no
+    distribution that lacks the mark it wrote when it made it.
 
 ### What of the PC the Linux has
 
-12. **No folder of the PC in the first version,** which is what a bot
-    has on Linux. macOS shares none. The Windows distribution turns off
-    the drives, the running of Windows programs, the PATH and the
-    graphics driver in its `wsl.conf`, which root alone writes. A file
-    reaches a bot as one of its chat or its Cowork.
-13. **Where a later decision lets a person show a bot a project folder,
+13. **No folder of the PC in the first version,** which is what a bot
+    has on Linux. macOS shares none. On Windows the signed system's
+    `wsl.conf`, which root alone writes, turns off the drives, the
+    mounts of `fstab`, the running of Windows programs, the PATH, the
+    graphics driver and the copy of the PC's `hosts` file. At each
+    start, before a bot, garam checks as root the account, that no drive
+    is mounted, that Windows programs are off and which kernel runs, and
+    starts no bot otherwise. A file reaches a bot as one of its chat or
+    its Cowork.
+14. **Where a later decision lets a person show a bot a project folder,
     on any system, it is held so here:**
     - One folder is one share: virtiofs on macOS, one mount of that
       folder on Windows. No parent of it, no home and no drive is ever
@@ -153,116 +202,190 @@ had to work, and confined.
       disk. The share is slower, does not tell a bot of a change made on
       the PC, and may hold two names that differ in case as one; the bot
       is told so, and garam looks at the folder again before each piece
-      of work. On Windows 2000 small files took 7.2 to 7.9 s to write in
-      the share and 0.1 s beside it.
-14. **No screen, clipboard, keychain or saved credential.** Isolation
-    cannot be turned off on macOS and Windows in the first version
+      of work. On Windows 2000 small files took 5 to 8 s to write in the
+      share and 0.1 s beside it.
+15. **No screen, clipboard, keychain or saved credential.** The first
+    version on macOS and Windows has no bot without isolation
     ([ADR-0451](./0451-one-bot-runs-without-isolation-where-its-owner-turns-it-on-at-that-pc-with-the-systems-password-and-this-replaces-developer-mode.md)):
-    such a bot would have garam's Linux and not the PC, which is not
-    what the setting says. The setting is not drawn there.
-15. **A bot has Linux tools.** One that needs Xcode, or a Windows
-    program, is not served, and the screen that makes a bot says so.
+    it would have garam's Linux and not the PC, which is not what the
+    setting says. No screen there, the one that makes a bot among them,
+    shows the choice, and the daemon in garam's Linux refuses it: it
+    reads neither the entry of ADR-0451 nor developer mode's file nor
+    its flag, and marks every bot as requiring a sandbox.
+16. **A bot has Linux tools.** One that needs Xcode, or a Windows
+    program, is not served, and the screen that makes a bot says so in
+    one line.
 
 ### The ways between the PC and the Linux
 
-16. **One bridge carries named sockets and nothing else:** the daemon's
+17. **One bridge carries named sockets and nothing else:** the daemon's
     API, a bot's screen, `sluice`'s control socket and, the other way,
     the app's token broker. It writes the gateway's lists as whole files
     at one fixed folder. It opens no address given to it.
-17. **On macOS it is virtio-vsock.** The process that holds the virtual
+18. **On macOS it is virtio-vsock.** The process that holds the virtual
     machine gives the app Unix sockets in a folder of the person's, mode
-    0700, and the Linux side takes connections of the PC alone. **On
-    Windows it is the standard input and output of `wsl.exe -d garam`,**
-    started by the app. No TCP port is opened on either.
-18. **Who can connect is who can on Linux:** the programs of the
-    person's account, and no other account of the PC. The daemon admits
-    the bridge by its account.
-19. **A bot's sandbox opens no vsock.** The runner's unit refuses the
-    address family already; a test holds that inside garam's Linux.
-20. **A bot goes out by its proxy alone,** in a network of its own, as
+    0700, and checks the account of who connects to each. **On Windows
+    it is the standard input and output of `wsl.exe` in garam's
+    distribution,** started by the app from its full path. No TCP port
+    is opened on either.
+19. **Every connection of the bridge is begun by the PC.** The PC
+    listens at no vsock port; the token broker's calls travel back over
+    a connection the PC opened. The Linux side is one unit that takes a
+    connection from the PC (CID 2) alone, refuses the local CID and its
+    own, and joins only the named sockets.
+20. **Who can connect is who can on Linux:** the programs of the
+    person's account, and no other account of the PC. The daemon cannot
+    tell what is behind the bridge, so whatever passes it is the owner.
+    The checks of decisions 18 and 19 are the wall.
+21. **A bot's sandbox opens no vsock, by any call of the kernel that
+    makes a socket.** This is held where the calls are, by the units of
+    the daemon, the runner and `sluice`, and by no setting of the
+    kernel, which on Windows the person's other distributions share. A
+    test tries each such call inside garam's Linux, in the real runner
+    unit, with an engine and the browser at work under the same rule.
+22. **A bot goes out by its proxy alone,** in a network of its own, as
     on Linux. The Linux has the PC's network behind an address
-    translation, the system's own on both, so that a VPN of the PC holds
-    for bots too.
-21. **The PC's localhost and the home network are refused** by the
-    proxy, which connects to public addresses alone and to a private one
-    only by a passage the person made
-    ([ADR-0452](./0452-a-sandboxed-bot-has-logins-of-its-own-and-reaches-a-private-network-by-passages-garam-holds-outside-the-sandbox.md)).
-    What is new is that the PC's own addresses are not the Linux's: the
-    app tells the daemon them at each start and change of the network,
-    and the proxy counts them as the host's own. Until it was told, a
-    bot goes nowhere.
+    translation, the system's own, or on Windows what the person's
+    `.wslconfig` says. No connection comes into the Linux from outside
+    it, and the daemon there opens no loopback port for a sign-in: Codex
+    shows a code.
+23. **While a VPN is up, bots go out by it as far as the PC's routes
+    do.** Whether a VPN's block on traffic outside it holds for the
+    Linux is measured on both systems before release (part 8). Where it
+    does not, or until it is measured, the app says so.
+24. **The PC's localhost and the home network are refused.** Three
+    programs decide it, each by the addresses of the machine it is on:
+    every runner's proxy, the daemon and `sluice`. In garam's Linux
+    those are not the PC's. So the holder tells the three the PC's
+    addresses, each with its network's prefix, IPv6 and those of virtual
+    interfaces among them, and they count as the machine's own.
+25. **What the holder told holds for 30 seconds** and is told again
+    before that, and at once on a change and on waking. Past that time
+    each of the three opens no new connection, and an address that
+    became the PC's closes the open ones to it. Until it was told first,
+    a bot goes nowhere.
+26. **A private address is reached only where the owner confirmed it**
+    ([ADR-0449](./0449-a-name-a-bots-secret-or-service-goes-to-is-reached-inside-a-network-only-at-the-addresses-the-owner-confirmed.md),
+    [ADR-0454](./0454-the-egress-gateway-is-given-the-addresses-the-owner-confirmed-for-each-name-and-for-the-host-of-a-model-key.md)).
+    The passages of
+    [ADR-0452](./0452-a-sandboxed-bot-has-logins-of-its-own-and-reaches-a-private-network-by-passages-garam-holds-outside-the-sandbox.md)
+    are not served on macOS and Windows until their far end runs on the
+    PC and its socket is one the bridge names: a passage is tied to a
+    tunnel of the PC, which garam's Linux does not have.
 
 ### Starting, ending, sleep
 
-22. **The Linux starts at the first need of a bot,** and at sign-in
+27. **The Linux starts at the first need of a bot,** and at sign-in
     where the owner lets bots go on with the window closed. The app's
     window waits for none of it. On macOS a login item of the app holds
     it, on Windows a process without a window that starts at sign-in,
     since a distribution ends once no program of Windows holds it.
     Neither asks for an administrator.
-23. **Closing the window ends nothing. Quitting garam for good ends the
+28. **Closing the window ends nothing. Quitting garam for good ends the
     Linux,** after the bots' runners were told to end and a login's
     renewal under way is done (bot ADR 0109 decision 22).
-24. **Where the holder is killed or the PC loses power** the Linux is
+29. **An end that comes from the system leaves seconds and not that
+    time:** the PC shuts down, the person signs out, the Store or an
+    update closes the app, `wsl --shutdown`. At its notice no renewal
+    begins and the one under way is waited for before anything else is
+    ended. An update of the app does not end the holder, or waits until
+    no bot works.
+30. **Where the holder is killed or the PC loses power** the Linux is
     gone at once, and the next start is one after a power cut on Linux:
     the disk's journal is replayed, the daemon finds what ran, and work
-    that was cut is run again or told as cut. Writes a program asked to
-    have on disk are on the PC's disk before it is answered.
-25. **The PC sleeps as it would without garam.** Bots stand still and go
+    that was cut is run again or told as cut. On macOS the disks use the
+    `full` synchronization mode, the one Virtualization.framework says
+    loses nothing at a power cut. What WSL keeps at one is not known and
+    is measured in part 8. The state of the memory is never saved and
+    restored, since an old login would come back with it.
+31. **The PC sleeps as it would without garam.** Bots stand still and go
     on after it. The holder sets the Linux's clock on waking before
     anything is sent, since a login's end and a certificate are read by
     it, and connections the sleep cut are made again as on Linux.
 
-### Memory
+### Memory and disk
 
-26. **The rule is the PC's: all bots have at most half of its memory**
+32. **The rule is the PC's: all bots have at most half of its memory**
     (ADR-0469 decision 10). The app tells the daemon the PC's memory,
     and the limits inside are computed from that and not from what the
-    Linux sees. The Linux itself may have that half and 1 GiB more: 5 of
-    8 GiB, 9 of 16, 17 of 32. The virtual machine cannot be given more,
-    so the half is held by it as well.
-27. **The memory is taken as it is used and goes back.** On macOS the
+    Linux sees. The holder also tells what is free on the PC, which the
+    check of ADR-0469 before a command reads beside the Linux's own. On
+    macOS the Linux itself may have that half and 1 GiB more: 5 of 8
+    GiB, 9 of 16, 17 of 32. On Windows garam sets no size, and WSL's own
+    is half of the PC.
+33. **The memory is taken as it is used and goes back.** On macOS the
     holder asks for what is unused by the balloon once no command runs
-    and when the system says memory is short. On Windows WSL gives it
-    back by itself. garam does not write `.wslconfig`, which is the
-    person's and holds for every distribution: where it leaves less than
-    decision 26, the smaller number counts and Settings says so.
-28. **A PC of less than 8 GiB is offered no bots.**
+    and when the system says memory is short, and lets the balloon go
+    before a command starts. The balloon is a request that the Linux may
+    refuse, so no limit counts on it. On Windows WSL gives memory back
+    by itself. garam does not write `.wslconfig`, which is the person's
+    and holds for every distribution: where it leaves less than decision
+    32, the smaller number counts and Settings says so. The daemon and
+    `sluice` use no swap, which WSL keeps in a file of the PC.
+34. **A PC of less than 8 GB has the app and no bots,** by the memory
+    installed and not by what is left beside the graphics. Whether 8 GB
+    is enough is measured on a Mac of 8 GB, with the app open and one
+    and then two bots at work: where even one is not usable, the number
+    is decided again.
+35. **The disk of the work has a largest size,** which the person sees
+    and can raise. The holder watches the PC's free room and tells the
+    daemon. Below 10 GiB no command starts and the app says so; below 5
+    GiB the bots are stopped in order, before a write of the Linux can
+    fail. Freed blocks are given back to the PC.
 
 ### Logins and secrets
 
-29. **An engine's login is a file in the Linux alone,** in the login
+36. **An engine's login is a file in the Linux alone,** in the login
     folder of its account (bot ADR 0109). The person signs in once for
-    each account from the app, in their own browser, and by a code where
-    the browser cannot come back. The login of the person's own Claude
-    Code on the PC is neither read nor copied. No program in the Linux
-    can reach the PC's keychain or credential store.
-30. **garam's own secrets stay in the PC's keychain or credential
-    store,** and reach `sluice` sealed, over the bridge.
-31. **On macOS the data disk is encrypted** in the Linux (LUKS), under a
-    key made on the PC and kept in the keychain as an item of garam's
-    signed app alone. Another program that copies the disk's file, or a
-    backup of it, has no login, and one that asks for the key is stopped
-    by the keychain's question. The file is left out of Time Machine as
-    well, since a login put back from a backup is refused by its
-    provider and stops every bot of the account.
-32. **On Windows nothing keeps the person's other programs from it:**
-    any of them can enter a WSL distribution of the account. That is
-    what holds on Linux for `~/.local/state`; other accounts of the PC
-    are kept out by the disk file's own permissions.
+    each account from the app, in their own browser, which shows a code
+    to bring back. The login of the person's own Claude Code on the PC
+    is neither read nor copied. No program in the Linux can reach the
+    PC's keychain or credential store.
+37. **garam's own secrets stay with the PC's system:** in the keychain
+    on macOS, as items of garam's signed app, and on Windows sealed
+    under the person's account by its data protection. They reach
+    `sluice` sealed, over the bridge.
+38. **On macOS the logins are on a disk of their own, encrypted** in the
+    Linux (LUKS2) under a key made on the PC. The key is an item of the
+    data protection keychain, which gives it to the app and the holder
+    by their signature and to no other program. That disk is left out of
+    backups, since a login put back from one is refused by its provider
+    and stops every bot of the account; whether macOS's snapshots on the
+    same disk leave it out too is looked at in part 7. Where the key is
+    lost the person signs in again, and nothing else is lost.
+39. **The key is given over the bridge once in a start,** to the initial
+    RAM disk, before any account or bot exists. It is on no command
+    line, disk, log or environment. After the disk is open the port is
+    closed.
+40. **The disk of the work is not encrypted by garam and is in the
+    person's backups,** as a home on Linux is. A disk that cannot be
+    read is never made anew or written: the app says so. What a backup
+    does not hold is said in Settings.
+41. **This keeps a login from a copied file, a backup and a changed
+    system.** It does not keep it from a program of the person's that
+    rewrites the disk of the work: that has a bot do what it wants, and
+    a bot reads its own login. The same program does so on Linux.
+42. **On Windows nothing keeps the person's other programs from it:**
+    any of them can enter a WSL distribution of the account, as its root
+    and with no password. For reading files that is what holds on Linux
+    for `~/.local/state`; for root it is not. Other accounts of the PC
+    are kept out by the disk file's own permissions. The disk has no
+    encryption of garam's, so where BitLocker is off a login can be read
+    from a PC that was taken. The app says this in one line.
 
 ### What is supported
 
-33. **macOS 14 or later on Apple silicon.** An Intel Mac is not served:
+43. **macOS 14 or later on Apple silicon.** An Intel Mac is not served:
     Apple's last macOS for one is 26 (Platforms State of the Union, WWDC
     2025), and each would need a system and a check of its own.
-34. **Windows 11 on x86-64, with WSL 2.** Windows 10's support ended on
+44. **Windows 11 on x86-64, with WSL 2.** It is not measured on Windows
+    11 yet, and is before it is offered. Windows 10's support ended on
     2025-10-14. Setting up bots turns WSL on by Microsoft's own
     installer, which asks for an administrator once and may need a
-    restart; garam says so first and goes on by itself after it.
-35. **Where WSL 2 cannot run, the app says which of these it is,** and
-    everything but this PC's bots works, the owner's bots on another PC
-    among it:
+    restart. garam says both before it begins, and after the restart
+    goes on where it was.
+45. **Where WSL 2 cannot run, the app says why in one sentence,** and
+    everything but this PC's bots works:
 
     | Found | The app says |
     |---|---|
@@ -274,13 +397,13 @@ had to work, and confined.
 
 ### Installing, signing and updating the app
 
-36. **macOS: a signed and notarized app in a disk image,** under the
+46. **macOS: a signed and notarized app in a disk image,** under the
     Developer ID of the Apple account garam has. The membership (99 USD
     a year) is the one the iPhone app needs and covers this; what is new
     is a Developer ID Application certificate, which the Account Holder
     alone makes. The app and the program that holds the virtual machine
     carry `com.apple.security.virtualization`.
-37. **Windows: the Microsoft Store first, as an MSIX package.** The
+47. **Windows: the Microsoft Store first, as an MSIX package.** The
     Store signs it and registration is free, so no one is warned. An
     installer from garam.sh follows once a certificate is bought, and is
     not published unsigned: Windows says "Windows protected your PC" of
@@ -298,7 +421,7 @@ had to work, and confined.
     2026-12-28 at azure.microsoft.com/pricing/details/artifact-signing,
     shop.certum.eu, ssl.com, developer.apple.com/support/enrollment and
     learn.microsoft.com/windows/apps/package-and-deploy.
-38. **Updates.** From the Store, the Store's. On macOS the app takes its
+48. **Updates.** From the Store, the Store's. On macOS the app takes its
     own as on Linux: the signed list, the check and the person's press
     of ADR-0395, then the whole app is replaced by one that carries the
     same Developer ID team, and the one before is kept until the new
@@ -306,7 +429,7 @@ had to work, and confined.
 
 ### The order of the work
 
-39. **The app without bots goes first,** in the parts 1 to 3; no part of
+49. **The app without bots goes first,** in the parts 1 to 3; no part of
     4 to 8 holds it back.
 
     1. The app on both systems: the PC's own keychain or credential
@@ -314,31 +437,59 @@ had to work, and confined.
        language, the screens that say bots are not set up, and a build
        of it for both on every pull request that touches it.
     2. The packages: the macOS app, signed and notarized, and the MSIX.
+       What needs an account, a certificate or a payment waits for the
+       owner's word.
     3. The macOS app's own updates.
     4. The system for both architectures, built weekly and signed by a
        release, with the daemon for arm64.
     5. The bridge, `sluice`'s keeper beside the daemon, the PC's memory
        and addresses told to the daemon, tried on Linux.
     6. Windows: the distribution, its setup, its holder and its end.
-    7. macOS: the virtual machine, its holder, the encrypted data disk,
-       the balloon, the clock and sleep.
+    7. macOS: the virtual machine, its holder, the three disks, the
+       balloon, the clock and sleep.
     8. The host sandbox's own tests run inside garam's Linux on both. On
        Windows CI runs them; on macOS a person does, on a Mac, for
-       GitHub's arm64 runners start no virtual machine.
+       GitHub's arm64 runners start no virtual machine. With them:
+       - the attacks are made again in the real runner unit, once with
+         Windows programs and drives on, so that the sandbox alone is
+         what holds, and once beside another distribution that has them
+         on;
+       - Windows 11, a VPN's block, a power cut and a full disk.
 
     Parts 4 to 7 are merged after a security review of each, as this
     record is.
 
 ## Lines that are not the same
 
-None of what holds a bot is lower. These differ, and the app says the
-first two:
+None of what holds a bot is lower. These differ, and the app says each:
 
-- **A bot has no tool of the PC's own system** (decision 15).
-- **Isolation cannot be turned off** (decision 14).
+- **A bot has no tool of the PC's own system** (decision 16).
+- **Isolation cannot be turned off** (decision 15).
 - **On Windows the distributions of WSL share one kernel and one
-  network.** One the person has beside garam's, with root in it, is
-  trusted as a program of the person's with root is on Linux.
+  network.** The root of one the person has beside garam's can read
+  garam's logins.
+- **On Windows any program of the person's becomes root in garam's Linux
+  with no password** (decision 42). On Linux it needs theirs.
+- **On Windows the disk has no encryption of garam's** (decision 42).
+- **A VPN's block on traffic outside it may not hold for bots,** until
+  it is measured (decision 23).
+- **A private network by a passage is not served** (decision 26).
+
+## Hard to change after release
+
+Each is filled in here before the part that first writes it is merged.
+
+| What | The rule | Before part |
+|---|---|---|
+| the distribution's name | garam's, with the system's version; a development build has another, so neither touches the other's | 6 |
+| the mark garam writes in it | a file of root's that names garam, the build and an identity of this PC's setup | 6 |
+| where its disk file is | outside the package's own folder, which Windows empties when the app is removed; removing the app says what stays | 6 |
+| the accounts' numbers | the daemon's account and the bots' have fixed uid and gid, for the macOS system is replaced under data that names them | 4 |
+| where the work and the logins are mounted | one path each, the same on both systems | 4 |
+| the file system and LUKS | ext4; LUKS2 with one key slot of garam's | 7 |
+| the form of the data | a version number in each disk, read before anything is written; a newer one than the daemon knows is not opened | 4 |
+| the vsock ports | one for the bridge and one for the key, fixed | 5 |
+| the bridge | says its version first, and each side refuses one it does not know | 5 |
 
 ## Rejected
 
@@ -373,8 +524,10 @@ first two:
 - garam ships a Linux and answers for its updates.
 - Setting up bots downloads the Linux and an engine, some 300 MB, and
   takes some GB of disk.
-- A PC of 8 GB runs few bots at once: its Linux has 5 GiB, of which bots
-  have 4.
+- A PC of 8 GB runs few bots at once: its Linux has 5 GiB on macOS and 4
+  on Windows, of which bots have at most 4.
+- garam answers for the security updates of a kernel on macOS and of a
+  system on both, so the weekly build has to be signed in time.
 - An owner whose company forbids WSL has the app without bots.
 - bot ADR 0099's macOS part (decisions 2 and 8) is replaced.
 

@@ -58,6 +58,8 @@ func TestMain(m *testing.M) {
 			os.Exit(unixConnect(os.Args[2]))
 		case "key-calls":
 			os.Exit(keyCalls())
+		case "stand-in-runner":
+			os.Exit(standInRunner(os.Args[2], os.Args[3]))
 		case "hold-session":
 			os.Exit(holdSession(os.Args[2:]))
 		case "session-keys", "--seccomp":

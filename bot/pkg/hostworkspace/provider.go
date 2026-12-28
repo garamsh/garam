@@ -168,6 +168,8 @@ type Provider struct {
 	// processes while it holds mu, and waits for a process with mu released.
 	mu   sync.Mutex
 	live map[v1alpha1.Name]*process
+	// unheld is the runs with no sandbox whose runners could not be taken over, guarded by mu.
+	unheld []unheldRun
 	// admitLogin is AdmitLogins's, guarded by mu.
 	admitLogin func(harness, account, bot string) error
 	// admitConfined is AdmitConfined's, guarded by mu.

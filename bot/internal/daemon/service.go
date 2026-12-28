@@ -320,8 +320,12 @@ type service struct {
 	hostReason string
 	workspaces map[string]v1alpha1.Workspace
 	botUIDs    map[string]string
-	// unisolated names the Bots that ran with no sandbox of their own when watchIsolationLocked last looked.
-	unisolated map[string]bool
+	// seenIsolation and seenOpen are what watchIsolationLocked saw when it last looked: what was said of
+	// each Bot whose isolation was ever off, and whether anything ran with no sandbox.
+	seenIsolation map[string]saidIsolation
+	seenOpen      bool
+	// saidUnkept is set while what said holds is not written.
+	saidUnkept bool
 	// said is what saysUnisolatedLocked last said of each Bot whose isolation it ever saw off.
 	said map[string]saidIsolation
 	// homes are, by kind and name, where each Bot's workspaces are made (homeLocked).
@@ -386,7 +390,8 @@ type service struct {
 	// switchers are the providers whose running workspaces move to the next account.
 	switchers []AccountSwitcher
 	// openRuns are the providers asked whether a run of a Bot's goes on with no sandbox.
-	openRuns []OpenRuns
+	openRuns      []OpenRuns
+	openRunsNamed bool
 	// moves brought the place to its login folders, and modelKeys is the folder of the egress gateway
 	// that lists the Bots' model keys. They are set with guard, or modelKeys with loginless.
 	moves     *LoginMoves
@@ -546,6 +551,10 @@ func (s *service) start() error {
 	// What an upgrade finds in the classes is kept at once, so that a class gone later takes no Bot's
 	// home with it.
 	dropped = s.holdHomesLocked() || dropped
+	if kept.DeveloperMode != (s.opts.UnsandboxedProvider != "") {
+		s.developerModeChangedLocked()
+		dropped = true
+	}
 	if !s.unread {
 		if err := s.dropAbsentLocked(); err != nil {
 			return err

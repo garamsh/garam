@@ -22,7 +22,7 @@ export 'src/keys.dart'
         newAgreementKey,
         provesItself;
 export 'src/numbers.dart' hide isPast;
-export 'src/offer.dart' show ListPlace;
+export 'src/offer.dart' show ListPlace, Way;
 export 'src/refusal.dart';
 export 'src/send.dart' hide sendDocument;
 export 'src/space.dart';

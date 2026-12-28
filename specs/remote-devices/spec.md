@@ -286,6 +286,8 @@ The listed device and the new one each show and take a number of six digits. Nei
 
 A device MUST NOT show the number it waits for. A wrong number ends the approval (`number`). Five wrong numbers within an hour end every approval by numbers on that device for an hour after the fifth, and the count is kept across restarts. A device refuses to begin one, or to take a number, in that hour with `tries`. What was typed is compared as text, so that a missing zero is a wrong number.
 
+A new device MUST NOT go on to another approval by itself. Where the open approval is no longer the one it took part in, it stops, and it takes part in the new one only once the person asks. Otherwise the relay could begin approvals until a first number came out right.
+
 ## 7. Suites
 
 A suite is a set of HPKE [RFC9180] algorithms, in base mode.

@@ -8,10 +8,18 @@ import 'lock_gate.dart';
 /// A screen of the way in that is opened from another: the way back, a
 /// title and what follows it, scrolling under the keyboard.
 class FormPage extends StatelessWidget {
-  const FormPage({super.key, required this.title, required this.children});
+  const FormPage({
+    super.key,
+    required this.title,
+    required this.children,
+    this.foot,
+  });
 
   final String title;
   final List<Widget> children;
+
+  /// What stands at the bottom and does not scroll.
+  final Widget? foot;
 
   @override
   Widget build(BuildContext context) => Concealed(
@@ -56,6 +64,16 @@ class FormPage extends StatelessWidget {
                 ),
               ),
             ),
+            if (foot case final foot?)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  FormMeasures.footSide,
+                  FormMeasures.footTop,
+                  FormMeasures.footSide,
+                  FormMeasures.footBottom,
+                ),
+                child: foot,
+              ),
           ],
         ),
       ),

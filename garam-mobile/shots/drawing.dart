@@ -1066,3 +1066,99 @@ const linkPhoneAndroid = <Drawn>[
   ('cancel', 24, 808, 220, 54),
   ('connect', 256, 808, 220, 54),
 ];
+
+// Allowing a browser by numbers (b-add-web-scan, -num, -num-ok, -wrong,
+// -late and -blocked).
+
+const addWebLinkIos = <Drawn>[('link', 199.5, 798, 101, 44)];
+
+const addWebNumIos = <Drawn>[
+  ('back', 4, 57, 44, 44),
+  ('title', 24, 119, 452, 70.2),
+  ('line', 24, 195.2, null, 24),
+  ('first cell', 76, 253.2, 50, 60),
+  ('third cell', 192, 253.2, 50, 60),
+  ('fourth cell', 258, 253.2, 50, 60),
+  ('last cell', 374, 253.2, 50, 60),
+];
+
+const addWebShowIos = <Drawn>[
+  ('back', 4, 57, 44, 44),
+  ('title', 24, 119, 452, 70.2),
+  ('line', 24, 195.2, null, 48),
+  ('first', 131.2, 307.2, 109.8, 54),
+  ('second', 259, 307.2, 109.8, 54),
+  ('left', 24, 383.2, 452, 24),
+  ('cancel', 20, 804, 224, 54),
+  ('next', 256, 804, 224, 54),
+];
+
+const addWebWrongIos = <Drawn>[
+  ('title', null, 382.2, null, 62.1),
+  ('then', null, 450.3, null, 46.5),
+  ('close', 24, 798, 220, 54),
+  ('again', 256, 798, 220, 54),
+];
+
+const addWebBlockedIos = <Drawn>[
+  ('title', null, 409.4, null, 31),
+  ('then', null, 446.4, null, 23.3),
+  ('close', 24, 798, 452, 54),
+];
+
+const addWebLinkAndroid = <Drawn>[('link', 199.5, 798, 101, 44)];
+
+const addWebNumAndroid = <Drawn>[
+  ('back', 4, 50, 44, 44),
+  ('title', 24, 112, 452, 70.2),
+  ('line', 24, 188.2, null, 24),
+  ('first cell', 76, 246.2, 50, 60),
+  ('third cell', 192, 246.2, 50, 60),
+  ('fourth cell', 258, 246.2, 50, 60),
+  ('last cell', 374, 246.2, 50, 60),
+];
+
+const addWebShowAndroid = <Drawn>[
+  ('back', 4, 50, 44, 44),
+  ('title', 24, 112, 452, 70.2),
+  ('line', 24, 188.2, null, 48),
+  ('first', 131.2, 300.2, 109.8, 54),
+  ('second', 259, 300.2, 109.8, 54),
+  ('left', 24, 376.2, 452, 24),
+  ('cancel', 20, 814, 224, 54),
+  ('next', 256, 814, 224, 54),
+];
+
+const addWebWrongAndroid = <Drawn>[
+  ('title', null, 383.7, null, 62.1),
+  ('then', null, 451.8, null, 46.5),
+  ('close', 24, 808, 220, 54),
+  ('again', 256, 808, 220, 54),
+];
+
+const addWebBlockedAndroid = <Drawn>[
+  ('title', null, 410.9, null, 31),
+  ('then', null, 447.9, null, 23.3),
+  ('close', 24, 808, 452, 54),
+];
+
+final addWebLinkTexts = <(String, double, int, int)>[];
+
+final addWebNumTexts = <(String, double, int, int)>[
+  ('title', 27, 700, _foreground),
+  ('line', 16, 400, _muted),
+];
+
+final addWebShowTexts = <(String, double, int, int)>[
+  ('title', 27, 700, _foreground),
+  ('line', 16, 400, _muted),
+  ('first', 54, 650, _foreground),
+  ('left', 16, 400, _muted),
+  ('next', 16, 600, _primaryInk),
+];
+
+final addWebStopTexts = <(String, double, int, int)>[
+  ('title', 23, 650, _foreground),
+  ('then', 15.5, 400, _muted),
+  ('close', 16, 600, _foreground),
+];

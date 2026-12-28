@@ -1814,11 +1814,12 @@ hub decides is how a bot reaches them:
   told apart by a digest of what it holds, which leaves out each
   participant's "later" and notice. Where the task cannot be copied
   anew, or the page was put in the trash, the page is listed as diverged
-  with the time it was last found written. No screen, tool or start of
-  the app reaches either; the tasks are still the pages'. The function
-  that lists a page before the new version writes it, and the call of
-  `Store.Copy`, come in one change: without the first, a copy reads the
-  app's own write as an earlier version's.
+  with the time it was last found written. `disk.Store.MoveTasks`
+  runs the copy, and from its first run the store lists a page there
+  before it changes it or gives it an assignee, so that a later copy
+  reads as written only what an earlier version wrote; a page it cannot
+  list it does not write. No screen, tool or start of the app reaches
+  either; the tasks are still the pages'.
 - **The tools for messages, contacts, the Cowork, comments and a bot's
   memory are `bot/api/hubtool`'s**, which a cluster's connector serves
   too

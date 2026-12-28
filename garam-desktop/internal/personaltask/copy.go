@@ -157,6 +157,36 @@ func (s *Store) Copy(ctx context.Context, pages []Page) (done Copied, err error)
 	return done, errors.Join(failed...)
 }
 
+// Listed records on the list that this version is about to write p, so
+// that Copy passes over what it wrote (ADR-0475 decision 20). made is a
+// write that gives the page its assignee, which puts it on the list: a
+// page not copied yet stays off it until Copy takes it.
+func (s *Store) Listed(ctx context.Context, p Page, made bool) (err error) {
+	release, err := s.records.Lock(ctx, lockName)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, release()) }()
+	list, err := s.moved()
+	if err != nil {
+		return err
+	}
+	e, listed := list.Pages[p.ID]
+	if !listed && !made {
+		return nil
+	}
+	digest, err := digestOf(p)
+	if err != nil {
+		return err
+	}
+	if listed && e.Digest == digest {
+		return nil
+	}
+	e.Page, e.Digest = p.Version, digest
+	list.Pages[p.ID] = e
+	return s.putMoved(list)
+}
+
 // copyPage writes the task before the list: stopped between the two, the
 // task says what it was copied from. The other order would list a page
 // whose task was never made, which would read as deleted.

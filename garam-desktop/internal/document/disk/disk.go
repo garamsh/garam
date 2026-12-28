@@ -30,6 +30,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/document/page"
+	"github.com/garamsh/garam/garam-desktop/internal/personaltask"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
 	"github.com/garamsh/garam/lib/cowork"
 )
@@ -64,6 +65,9 @@ type Store struct {
 	writes map[string]versionWrites
 	// purging is told of the pages a delete for good is about to take.
 	purging func(ctx context.Context, ids []string) error
+	// listing holds the list of the pages moved to task files, nil until
+	// MoveTasks has run.
+	listing *personaltask.Store
 	// free answers the bytes the disk holding a folder has room for.
 	free func(dir string) (uint64, error)
 
@@ -222,8 +226,14 @@ func (s *Store) put(p page.Page) error {
 	return s.seal(p)
 }
 
+// listWait is how long a write of a page waits to list it.
+const listWait = 10 * time.Second
+
 // seal keeps p in its file and in memory as it stands.
 func (s *Store) seal(p page.Page) error {
+	if err := s.listTask(s.pages[p.ID], p); err != nil {
+		return err
+	}
 	if err := s.vault.Put(p); err != nil {
 		return err
 	}

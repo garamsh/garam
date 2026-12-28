@@ -1,6 +1,7 @@
 package disk_test
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -95,4 +96,54 @@ func TestTaskSources_AreCopiedAndThePagesStayAsTheyWere(t *testing.T) {
 	assert.Equal(t, []string{trashed.Page}, done.Diverged)
 	_, err = tasks.Get(t.Context(), trashed.Page)
 	require.NoError(t, err)
+}
+
+func TestMoveTasks_ReadsAsWrittenOnlyWhatAnEarlierVersionWrote(t *testing.T) {
+	s := newTasks(t)
+	give := func(title, assignee string) string {
+		t.Helper()
+		given, err := s.Give(t.Context(), "owner", document.TaskDraft{Title: title, Body: "words", Assignee: assignee})
+		require.NoError(t, err)
+		return given.Page
+	}
+	moved := give("moved", "bot")
+	vault, err := page.Open(t.Context(), s.dir, s.ring)
+	require.NoError(t, err)
+	tasks := personaltask.New(vault, time.Now)
+	done, err := s.store.MoveTasks(t.Context(), tasks)
+	require.NoError(t, err)
+	require.Equal(t, []string{moved}, done.Made)
+
+	// This version trashes a page it moved, and gives another an
+	// assignee.
+	require.NoError(t, s.store.TrashPage(t.Context(), "owner", moved))
+	made := give("made since", "bot")
+	done, err = s.store.MoveTasks(t.Context(), tasks)
+	require.NoError(t, err)
+	assert.Empty(t, done.Made)
+	assert.Empty(t, done.Again)
+	assert.Empty(t, done.Diverged)
+	_, err = tasks.Get(t.Context(), made)
+	require.ErrorIs(t, err, personaltask.ErrUnknown)
+
+	// An earlier version lists nothing: the store it opens has not moved.
+	s.open(t, time.Now)
+	require.NoError(t, s.store.RestorePage(t.Context(), "owner", moved))
+	done, err = s.store.MoveTasks(t.Context(), tasks)
+	require.NoError(t, err)
+	assert.Equal(t, []string{moved}, done.Again)
+}
+
+func TestMoveTasks_WritesNoPageItCannotList(t *testing.T) {
+	s := newTasks(t)
+	vault, err := page.Open(t.Context(), s.dir, s.ring)
+	require.NoError(t, err)
+	_, err = s.store.MoveTasks(t.Context(), personaltask.New(vault, time.Now))
+	require.NoError(t, err)
+	before := coworkFiles(t, s.dir)
+
+	vault.Fault = func(string, string) error { return errors.New("stopped") }
+	_, err = s.Give(t.Context(), "owner", document.TaskDraft{Title: "unlisted", Assignee: "bot"})
+	require.Error(t, err)
+	assert.Equal(t, before, coworkFiles(t, s.dir))
 }

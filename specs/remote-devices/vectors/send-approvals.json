@@ -26,11 +26,10 @@
       "digest": "0f1e",
       "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
       "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
+      "value": "9zZgXq4gBx5LlN7VTNac6rQ3RPAMhldQuJs8CgWfiFQ"
     },
-    "challenge": "hvvO90DXWlBYh7e7x7gL99arF6A7-JBVhwl6H9-kkiY",
     "approval": {
-      "signature": "pgzOdRFlUntCcHx8UUBs4j-qkFO23wF54-h3Z4j4OR2doiLJPllIkYcYbyqCfPqSTyW2HpZg2W07fqpB6i5KAA"
+      "signature": "hzJVMnaKHMCEFbNyMKtzjgGESa0VG7uXvpToyQ0k3k6Qvyj3sniIgeT1uESV4BlqpFkTVG8Ov8_Gz2mSgHrnwA"
     }
   },
   {
@@ -60,11 +59,10 @@
       "digest": "0f1e",
       "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
       "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
+      "value": "9zZgXq4gBx5LlN7VTNac6rQ3RPAMhldQuJs8CgWfiFQ"
     },
-    "challenge": "2AYPHo-S9uOfoYoNSPGcu9bB82fHgGuV16oTGA3F3Fw",
     "approval": {
-      "signature": "tpG9rhGwfLn4XTyKL-20E-f490gKLj_O6VRFm0ZuIIWVtijSy6jkAcRZCr-DHv-pApV4BU1NVclk58jDr-rNGw"
+      "signature": "IcCcomB-y8Xw268cxeQmpsCQ8qCFhWFdYZfdGSRqqJadCIFoNtru4BrlStJoyZpv2U2IdTOuOxS1yYVHJtHNTA"
     }
   },
   {
@@ -94,11 +92,10 @@
       "digest": "0f1e",
       "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
       "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
+      "value": "9zZgXq4gBx5LlN7VTNac6rQ3RPAMhldQuJs8CgWfiFQ"
     },
-    "challenge": "hvvO90DXWlBYh7e7x7gL99arF6A7-JBVhwl6H9-kkiY",
     "approval": {
-      "signature": "tpG9rhGwfLn4XTyKL-20E-f490gKLj_O6VRFm0ZuIIWVtijSy6jkAcRZCr-DHv-pApV4BU1NVclk58jDr-rNGw"
+      "signature": "IcCcomB-y8Xw268cxeQmpsCQ8qCFhWFdYZfdGSRqqJadCIFoNtru4BrlStJoyZpv2U2IdTOuOxS1yYVHJtHNTA"
     },
     "refused": "approval"
   },
@@ -129,11 +126,10 @@
       "digest": "0f1e",
       "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
       "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
+      "value": "9zZgXq4gBx5LlN7VTNac6rQ3RPAMhldQuJs8CgWfiFQ"
     },
-    "challenge": "7EfXNeiTNmef1oACvX5p3Rqtgh_jMuJEk8pccDhDC1w",
     "approval": {
-      "signature": "pgzOdRFlUntCcHx8UUBs4j-qkFO23wF54-h3Z4j4OR2doiLJPllIkYcYbyqCfPqSTyW2HpZg2W07fqpB6i5KAA"
+      "signature": "hzJVMnaKHMCEFbNyMKtzjgGESa0VG7uXvpToyQ0k3k6Qvyj3sniIgeT1uESV4BlqpFkTVG8Ov8_Gz2mSgHrnwA"
     },
     "refused": "approval"
   },
@@ -164,11 +160,10 @@
       "digest": "0f1f",
       "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
       "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
+      "value": "9zZgXq4gBx5LlN7VTNac6rQ3RPAMhldQuJs8CgWfiFQ"
     },
-    "challenge": "yvvXgPoXv4fSSMGR6CGoo9ku-M-XeSKkyKRJ-ih68xE",
     "approval": {
-      "signature": "pgzOdRFlUntCcHx8UUBs4j-qkFO23wF54-h3Z4j4OR2doiLJPllIkYcYbyqCfPqSTyW2HpZg2W07fqpB6i5KAA"
+      "signature": "hzJVMnaKHMCEFbNyMKtzjgGESa0VG7uXvpToyQ0k3k6Qvyj3sniIgeT1uESV4BlqpFkTVG8Ov8_Gz2mSgHrnwA"
     },
     "refused": "approval"
   },
@@ -199,11 +194,10 @@
       "digest": "0f1e",
       "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
       "v": 1,
-      "value": "qtz5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
+      "value": "9jZgXq4gBx5LlN7VTNac6rQ3RPAMhldQuJs8CgWfiFQ"
     },
-    "challenge": "ztZPqFcDJBOrc7gw8FP1T5GNmu6hsxjxw1xsdRnNf7M",
     "approval": {
-      "signature": "pgzOdRFlUntCcHx8UUBs4j-qkFO23wF54-h3Z4j4OR2doiLJPllIkYcYbyqCfPqSTyW2HpZg2W07fqpB6i5KAA"
+      "signature": "hzJVMnaKHMCEFbNyMKtzjgGESa0VG7uXvpToyQ0k3k6Qvyj3sniIgeT1uESV4BlqpFkTVG8Ov8_Gz2mSgHrnwA"
     },
     "refused": "approval"
   },
@@ -234,11 +228,10 @@
       "digest": "0f1e",
       "host": "dCMOk9fN-38K5gPqXCbq7rScAc3BnqBcYTUlT4q-5ps",
       "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
+      "value": "9zZgXq4gBx5LlN7VTNac6rQ3RPAMhldQuJs8CgWfiFQ"
     },
-    "challenge": "WvvWNar1ps_qWWWuGSwRULGmxn4p6QtHToQpARzlM_4",
     "approval": {
-      "signature": "pgzOdRFlUntCcHx8UUBs4j-qkFO23wF54-h3Z4j4OR2doiLJPllIkYcYbyqCfPqSTyW2HpZg2W07fqpB6i5KAA"
+      "signature": "hzJVMnaKHMCEFbNyMKtzjgGESa0VG7uXvpToyQ0k3k6Qvyj3sniIgeT1uESV4BlqpFkTVG8Ov8_Gz2mSgHrnwA"
     },
     "refused": "approval"
   },
@@ -269,11 +262,10 @@
       "digest": "0f1e",
       "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
       "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
+      "value": "9zZgXq4gBx5LlN7VTNac6rQ3RPAMhldQuJs8CgWfiFQ"
     },
-    "challenge": "Bl5ghpU0SrWeLlPc-k-ztoCokiUHTkjWzUi4w7ujJ_s",
     "approval": {
-      "signature": "pgzOdRFlUntCcHx8UUBs4j-qkFO23wF54-h3Z4j4OR2doiLJPllIkYcYbyqCfPqSTyW2HpZg2W07fqpB6i5KAA"
+      "signature": "hzJVMnaKHMCEFbNyMKtzjgGESa0VG7uXvpToyQ0k3k6Qvyj3sniIgeT1uESV4BlqpFkTVG8Ov8_Gz2mSgHrnwA"
     },
     "refused": "approval"
   },
@@ -304,11 +296,10 @@
       "digest": "0f1e",
       "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
       "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
+      "value": "9zZgXq4gBx5LlN7VTNac6rQ3RPAMhldQuJs8CgWfiFQ"
     },
-    "challenge": "hvvO90DXWlBYh7e7x7gL99arF6A7-JBVhwl6H9-kkiY",
     "approval": {
-      "signature": "MEYCIQCmDM51EWVSe0JwfHxRQGziP6qQU7bfAXnj6HdniPg5HQIhAJ2iIsk-WUiRhxhvKoJ8-pJPJbYelmDZbTt-qkHqLkoA"
+      "signature": "MEYCIQCHMlUydoocwIQVs3Iwq3OOAYRJrRUbu5e-lOjJDSTeTgIhAJC_KPeyeIiB5PW4RJXgGWqkWRNUbw6_z8bPaZKAeufA"
     },
     "refused": "approval"
   },
@@ -339,11 +330,10 @@
       "digest": "0f1e",
       "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
       "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
+      "value": "9zZgXq4gBx5LlN7VTNac6rQ3RPAMhldQuJs8CgWfiFQ"
     },
-    "challenge": "oehokSbyyYrlTA17rcHMcQQ2bic3Ttku-UyjQLYAweQ",
     "approval": {
-      "signature": "JKXLlMlJ0vWBxgk6v_NBuw1kkXPGpn_ixzAqYQ_OvqOjSmZmKOW3aP0oYSL-9Xku0SRW5yDwdNiOyam4nkQsoA"
+      "signature": "XzBwcM2-7hdsdmkLPoKZLgmih7kY-Fh5QOTEIHV1aD-83e-YeEDA9ZcbkRypLpIffNbRaRQNZllQeM2F9bTQpQ"
     },
     "refused": "approval"
   },
@@ -352,12 +342,12 @@
     "device": {
       "approvalKey": {
         "alg": "p256",
-        "key": "BAHXZbCJlompuIE2mxashXpDZe8dBCweLbCxVOY3I2_hjLGawvMy2miVLPVraRlFA66lG2_FXeVECp-1VGu-hrE"
+        "key": "BC4aTH-W_zyk4kXMdYpC43U3wErj_OLK-pPP4C_xlVexl3dlEbeCxGxzfeSZSnxb_fGBBblY1MVS0NKgxzsEEIs"
       },
-      "identityKey": "BF6_5wDT7-MIC2kwQYrb0fcokw7DS_aBAfJBHrbfuRDp4AgfdjVxX-3LHGLJb0vIMGASrZ2tNpK7f1tzrJHj7pc",
+      "identityKey": "BFBFjyfQP1TRS6gO6G4HXPRzq4OjJIIGMDiobUaDonPLdeaZLyH7HzScQGg6UH1EmDHNhe3v_UNrxhkAOmHeISc",
       "keyDocument": {
-        "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiJ1QUE0OTlXUFNIdTNHMDNJZVhDS2FUelA2eFJ5MDNCQnllWUpGLVFZUVcwIiwia2V5cyI6W3sia2V5IjoiZ2M3OHoySzJEcFZVWThaUi1sSjQ4ZlV3NXNVbXdZUEM5ZVY2eEZqYmVRYyIsIm51bWJlciI6MSwic3VpdGVzIjpbMV19XSwic2VxdWVuY2UiOjEsInYiOjF9",
-        "signature": "HbHpDPV0uKLd3NfplUCUBPsAW_L7fpp6z-EA7wDztfMat16XCrZOpjlSbuWbpZ266JZSRYGwXa6HtCyO-r6dMw"
+        "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiJ3YUtHMm13QUZCd3V2NjZFSm1Ba3hXTnhraDhreUotLTlZbV9yamgyaFZjIiwia2V5cyI6W3sia2V5IjoiOTBrRUZvTjY0ZmhicWZkUVhHZ2t6R3VEYkxRV2JlMmE1OTVyUVBWazlBdyIsIm51bWJlciI6MSwic3VpdGVzIjpbMV19XSwic2VxdWVuY2UiOjEsInYiOjF9",
+        "signature": "5NJi4_GLsORu0BcHhfFlV0JvU7o84uAIhtD-EeevUoee_MirRQwL2-TL1uxFZL6t2Qxvm6rS2zsWmTcNNQkVrQ"
       },
       "kind": "phone",
       "name": "Second phone",
@@ -374,11 +364,10 @@
       "digest": "0f1e",
       "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
       "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
+      "value": "9zZgXq4gBx5LlN7VTNac6rQ3RPAMhldQuJs8CgWfiFQ"
     },
-    "challenge": "hvvO90DXWlBYh7e7x7gL99arF6A7-JBVhwl6H9-kkiY",
     "approval": {
-      "signature": "pgzOdRFlUntCcHx8UUBs4j-qkFO23wF54-h3Z4j4OR2doiLJPllIkYcYbyqCfPqSTyW2HpZg2W07fqpB6i5KAA"
+      "signature": "hzJVMnaKHMCEFbNyMKtzjgGESa0VG7uXvpToyQ0k3k6Qvyj3sniIgeT1uESV4BlqpFkTVG8Ov8_Gz2mSgHrnwA"
     },
     "refused": "approval"
   },
@@ -410,11 +399,10 @@
       "digest": "0f1e",
       "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
       "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
+      "value": "9zZgXq4gBx5LlN7VTNac6rQ3RPAMhldQuJs8CgWfiFQ"
     },
-    "challenge": "hvvO90DXWlBYh7e7x7gL99arF6A7-JBVhwl6H9-kkiY",
     "approval": {
-      "signature": "pgzOdRFlUntCcHx8UUBs4j-qkFO23wF54-h3Z4j4OR2doiLJPllIkYcYbyqCfPqSTyW2HpZg2W07fqpB6i5KAA"
+      "signature": "hzJVMnaKHMCEFbNyMKtzjgGESa0VG7uXvpToyQ0k3k6Qvyj3sniIgeT1uESV4BlqpFkTVG8Ov8_Gz2mSgHrnwA"
     },
     "refused": "approval"
   },
@@ -445,1031 +433,10 @@
       "digest": "0f1e",
       "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
       "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
+      "value": "9zZgXq4gBx5LlN7VTNac6rQ3RPAMhldQuJs8CgWfiFQ"
     },
-    "challenge": "hvvO90DXWlBYh7e7x7gL99arF6A7-JBVhwl6H9-kkiY",
     "approval": {
-      "signature": "e-1AURemSF6MDJw5Xou3MiWfDB3LghQq1OTyTd1y70uxJGjmlQyNHFCwD5z7CJJ20aSZzCxLrMmI50OhKe29AA"
-    },
-    "refused": "approval"
-  },
-  {
-    "name": "a phone's approval with a passkey's parts",
-    "device": {
-      "approvalKey": {
-        "alg": "p256",
-        "key": "BJESYR-9vq2QtfUnZJqps5nMvMCINrETANnBMb2lQ-iRTWBX33a3KQqPua-wwsIdsL_swjR_iP_zHIelcLseznk"
-      },
-      "identityKey": "BKcSejmGygfUhjf6uR43wthpL37GfqJSEFVu37J8EVojSoZ76J-WI3WAsIhYSfbYNhraw8nqhOEiZiGkqZAiV4g",
-      "keyDocument": {
-        "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiJfVFFiaVF2QTV1MUhobjVjMUZndmRzdm5mdXpvR3I2UHJuMHBIcFZjMUpnIiwia2V5cyI6W3sia2V5Ijoia2RkWmU4ejA5WExzZkh0U3BEU0xraXhYTFMyT0NoN2ppNmxrd2JtY09HVSIsIm51bWJlciI6MSwic3VpdGVzIjpbMV19XSwic2VxdWVuY2UiOjEsInYiOjF9",
-        "signature": "Luof02g3PFionxEuwT3aBbNZid_FUU9TDkFF_LRv22lq1DaY-xVW4Da7j618uXGyI6dUB-_RCAkLryHuhASoLw"
-      },
-      "kind": "phone",
-      "name": "Phone 📱",
-      "role": "viewer",
-      "suites": [
-        1
-      ]
-    },
-    "send": {
-      "account": "grn:example/iam/user/1000",
-      "button": "allow_once",
-      "card": "card-1",
-      "device": "_TQbiQvA5u1Hhn5c1FgvdsvnfuzoGr6Prn0pHpVc1Jg",
-      "digest": "0f1e",
-      "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
-      "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
-    },
-    "challenge": "hvvO90DXWlBYh7e7x7gL99arF6A7-JBVhwl6H9-kkiY",
-    "approval": {
-      "clientDataJSON": "e30",
-      "signature": "pgzOdRFlUntCcHx8UUBs4j-qkFO23wF54-h3Z4j4OR2doiLJPllIkYcYbyqCfPqSTyW2HpZg2W07fqpB6i5KAA"
-    },
-    "refused": "approval"
-  },
-  {
-    "name": "a phone's approval with an authenticator's data",
-    "device": {
-      "approvalKey": {
-        "alg": "p256",
-        "key": "BJESYR-9vq2QtfUnZJqps5nMvMCINrETANnBMb2lQ-iRTWBX33a3KQqPua-wwsIdsL_swjR_iP_zHIelcLseznk"
-      },
-      "identityKey": "BKcSejmGygfUhjf6uR43wthpL37GfqJSEFVu37J8EVojSoZ76J-WI3WAsIhYSfbYNhraw8nqhOEiZiGkqZAiV4g",
-      "keyDocument": {
-        "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiJfVFFiaVF2QTV1MUhobjVjMUZndmRzdm5mdXpvR3I2UHJuMHBIcFZjMUpnIiwia2V5cyI6W3sia2V5Ijoia2RkWmU4ejA5WExzZkh0U3BEU0xraXhYTFMyT0NoN2ppNmxrd2JtY09HVSIsIm51bWJlciI6MSwic3VpdGVzIjpbMV19XSwic2VxdWVuY2UiOjEsInYiOjF9",
-        "signature": "Luof02g3PFionxEuwT3aBbNZid_FUU9TDkFF_LRv22lq1DaY-xVW4Da7j618uXGyI6dUB-_RCAkLryHuhASoLw"
-      },
-      "kind": "phone",
-      "name": "Phone 📱",
-      "role": "viewer",
-      "suites": [
-        1
-      ]
-    },
-    "send": {
-      "account": "grn:example/iam/user/1000",
-      "button": "allow_once",
-      "card": "card-1",
-      "device": "_TQbiQvA5u1Hhn5c1FgvdsvnfuzoGr6Prn0pHpVc1Jg",
-      "digest": "0f1e",
-      "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
-      "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
-    },
-    "challenge": "hvvO90DXWlBYh7e7x7gL99arF6A7-JBVhwl6H9-kkiY",
-    "approval": {
-      "authenticatorData": "eA",
-      "signature": "pgzOdRFlUntCcHx8UUBs4j-qkFO23wF54-h3Z4j4OR2doiLJPllIkYcYbyqCfPqSTyW2HpZg2W07fqpB6i5KAA"
-    },
-    "refused": "approval"
-  },
-  {
-    "name": "a passkey",
-    "device": {
-      "approvalKey": {
-        "alg": "webauthn-es256",
-        "credential": "Y3JlZGVudGlhbCAx",
-        "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAENDWc2T59UwqxZbIoQIPfuqMQSUQ1TOlENc7Yf1maYJDdhVtyqm_vDfI-6oHx9szx2FfUtfoH_51MxzpMiuYfIA",
-        "origin": "https://chat.example.org",
-        "rpId": "chat.example.org"
-      },
-      "identityKey": "BIMhHaXI_AqgyuhROgb42i8okFo8MuqJ0x45HFfKbUlFg1rwgGUlWTzQMl1dl73Sj4FR9I8QcHUY0YS0Jwqx0-Y",
-      "keyDocument": {
-        "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiIwR3k4NWtxZGJ6bEk1UFNHQTRXVkIwb2JUTTJkNWl4UzVkaUFReU9LX3AwIiwia2V5cyI6W3sia2V5IjoiQk9RVHlJQzNWX0ZzTXp2VjVkbEROOUFUckFPTEdCUkg1RnRpeFcyVi1sU3BERHVIcUxvVVlRM1VZbU5oOUk3UWR3dXBYTWt6eTNBR0JjcW9RNnhaNFY4IiwibnVtYmVyIjoxLCJzdWl0ZXMiOlsyXX1dLCJzZXF1ZW5jZSI6MSwidiI6MX0",
-        "signature": "XGGeQheTwA8X-ISf6yQH5aZ-gTH3mZLIx6rLBD4RxZPLV7S-CK9c-Rd6f02xiODavOXmevvvSHVvNl5Qs3O3Kw"
-      },
-      "kind": "browser",
-      "name": "Browser",
-      "role": "viewer",
-      "suites": [
-        2
-      ]
-    },
-    "send": {
-      "account": "grn:example/iam/user/1000",
-      "button": "allow_once",
-      "card": "card-1",
-      "device": "0Gy85kqdbzlI5PSGA4WVB0obTM2d5ixS5diAQyOK_p0",
-      "digest": "0f1e",
-      "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
-      "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
-    },
-    "challenge": "GCl2c36-KnOt29rKSgz8768kJAWj2arTQoHVxmiV_tY",
-    "approval": {
-      "authenticatorData": "yC4dhRT9Zyx5ZFmoriKuwiO3YClQ2v4xtgPbhRtuG_sFAAAAAQ",
-      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiR0NsMmMzNi1Lbk90MjlyS1Nnejg3NjhrSkFXajJhclRRb0hWeG1pVl90WSIsIm9yaWdpbiI6Imh0dHBzOi8vY2hhdC5leGFtcGxlLm9yZyJ9",
-      "signature": "MEUCIDb_MZvYZIlnrOje182S0QcjjFiUkCKr7Y_NkAUUDic2AiEAzrUfm2f4XYOP6pYtWxkInxDkyKYcoXzEVza3k7lYxyc"
-    }
-  },
-  {
-    "name": "a passkey, with members the browser adds",
-    "device": {
-      "approvalKey": {
-        "alg": "webauthn-es256",
-        "credential": "Y3JlZGVudGlhbCAx",
-        "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAENDWc2T59UwqxZbIoQIPfuqMQSUQ1TOlENc7Yf1maYJDdhVtyqm_vDfI-6oHx9szx2FfUtfoH_51MxzpMiuYfIA",
-        "origin": "https://chat.example.org",
-        "rpId": "chat.example.org"
-      },
-      "identityKey": "BIMhHaXI_AqgyuhROgb42i8okFo8MuqJ0x45HFfKbUlFg1rwgGUlWTzQMl1dl73Sj4FR9I8QcHUY0YS0Jwqx0-Y",
-      "keyDocument": {
-        "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiIwR3k4NWtxZGJ6bEk1UFNHQTRXVkIwb2JUTTJkNWl4UzVkaUFReU9LX3AwIiwia2V5cyI6W3sia2V5IjoiQk9RVHlJQzNWX0ZzTXp2VjVkbEROOUFUckFPTEdCUkg1RnRpeFcyVi1sU3BERHVIcUxvVVlRM1VZbU5oOUk3UWR3dXBYTWt6eTNBR0JjcW9RNnhaNFY4IiwibnVtYmVyIjoxLCJzdWl0ZXMiOlsyXX1dLCJzZXF1ZW5jZSI6MSwidiI6MX0",
-        "signature": "XGGeQheTwA8X-ISf6yQH5aZ-gTH3mZLIx6rLBD4RxZPLV7S-CK9c-Rd6f02xiODavOXmevvvSHVvNl5Qs3O3Kw"
-      },
-      "kind": "browser",
-      "name": "Browser",
-      "role": "viewer",
-      "suites": [
-        2
-      ]
-    },
-    "send": {
-      "account": "grn:example/iam/user/1000",
-      "button": "allow_once",
-      "card": "card-1",
-      "device": "0Gy85kqdbzlI5PSGA4WVB0obTM2d5ixS5diAQyOK_p0",
-      "digest": "0f1e",
-      "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
-      "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
-    },
-    "challenge": "GCl2c36-KnOt29rKSgz8768kJAWj2arTQoHVxmiV_tY",
-    "approval": {
-      "authenticatorData": "yC4dhRT9Zyx5ZFmoriKuwiO3YClQ2v4xtgPbhRtuG_sdAAAAAQ",
-      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiR0NsMmMzNi1Lbk90MjlyS1Nnejg3NjhrSkFXajJhclRRb0hWeG1pVl90WSIsIm9yaWdpbiI6Imh0dHBzOi8vY2hhdC5leGFtcGxlLm9yZyIsImNyb3NzT3JpZ2luIjpmYWxzZSwib3RoZXIiOjF9",
-      "signature": "MEUCIQCkqQtBe1aiSXKfhTFUxJdwdqQZECpnhiIyi8QiKXMdpAIgCanvPFeW_FaTuQaHUdpkpReQdYBXaups6S3VAXRUMN8"
-    }
-  },
-  {
-    "name": "an RSA passkey",
-    "device": {
-      "approvalKey": {
-        "alg": "webauthn-rs256",
-        "credential": "Y3JlZGVudGlhbCAx",
-        "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1XTX3xjxrHwECmMeXwveP97a-EDraTq4MPrP7YcxFZ65UyEf5uOkUZwVXaG2niO11hTPMez-xxqLYC4XL3sZGFN-S99GJc8dFIFLPKiTde9cG7UAarbomIZiO3z-QejuLTQ2ssvP8rt-Rd_bf4g0xTxs5HqKkBYG62dHkI74zjzvno75NaZ5ncolRPzYG1zdVQDQRgJtm3cN13920POMRHGiQHWFrLhxeFMwk4m1MVD0EYTzIJeObuj4wKIXYpoE3b0PwH1D6g3V0yB6jZ0fQCD5GEWitBs6ctszypDJadD1Ci6BX5mLik9IU0yV5LSFTN-3TvSqukOYtntd8Rb-UQIDAQAB",
-        "origin": "https://chat.example.org",
-        "rpId": "chat.example.org"
-      },
-      "identityKey": "BAzF5D30Db37Pxya3--c7hg_aLWYrZYu59vEEbyxFOKXYfIXO4OpqRiRypX25wEwSuRdc9iFgmU4FvwB9RvKB44",
-      "keyDocument": {
-        "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiJUc3hFSk9yQzN6RlgwZmFPd2FJRndoNWVnSzR5bVBkVFNlcnBRNFpmWUhzIiwia2V5cyI6W3sia2V5IjoiQk5JdVdSVHhvRTVUMlBjeGE4dWwza0FfX1BYVVI4T1ROLXZvcmRTWVFzRzNfaUdyOGE5Z2k4eGUwNlJVanVmQlpYOTB4ZnRGck9uaVVzSWwtSi1oLXdZIiwibnVtYmVyIjoxLCJzdWl0ZXMiOlsyXX1dLCJzZXF1ZW5jZSI6MSwidiI6MX0",
-        "signature": "0CxDgnpYmPYh4kA8YOd4ITn_fCaTmNynN_XFeyrFv-RfhmCZKddU7I0aFxyFC2afv__KDzUSAxNCf1bDDLd2GQ"
-      },
-      "kind": "browser",
-      "name": "RSA",
-      "role": "viewer",
-      "suites": [
-        2
-      ]
-    },
-    "send": {
-      "account": "grn:example/iam/user/1000",
-      "button": "allow_once",
-      "card": "card-1",
-      "device": "TsxEJOrC3zFX0faOwaIFwh5egK4ymPdTSerpQ4ZfYHs",
-      "digest": "0f1e",
-      "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
-      "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
-    },
-    "challenge": "RPzmUk34JLGeKunyTPwnZx3bEy7dzHwb02cGAxuoDek",
-    "approval": {
-      "authenticatorData": "yC4dhRT9Zyx5ZFmoriKuwiO3YClQ2v4xtgPbhRtuG_sFAAAAAQ",
-      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiUlB6bVVrMzRKTEdlS3VueVRQd25aeDNiRXk3ZHpId2IwMmNHQXh1b0RlayIsIm9yaWdpbiI6Imh0dHBzOi8vY2hhdC5leGFtcGxlLm9yZyJ9",
-      "signature": "BvvdLtI4-ZceBvzDXxpyh1_BBVdOicq-oszXCU8npEiPCEdkB8e7H8ISM00KnFVgdualQzVxPIUL387VriUeQB_rUFvCAjy2vPSwcS_XKTj1p_ObepyTMULGKcLrRUSfGkx9kjCgDPuofWmjHmUgNrgbXQCmj6LK4ypKg0ASLJa2MHv4jmzl_-N4y9GFTbuEjWGHuk4qnJgjhuOzvsTUSf5N4jvO3rN-WwDHO_jIUxhvKKMD7FlHNWWmctu4o6yWEbuKOCs2gDyD9MsjC-FOZoh_TXaqs_m0Qa_y06Lhnfb_YHrdNzE4Wo2pQJ3Sr_VJU6FiaBkilSYN0_cQSVvjWw"
-    }
-  },
-  {
-    "name": "an RSA passkey's signature by another key",
-    "device": {
-      "approvalKey": {
-        "alg": "webauthn-rs256",
-        "credential": "Y3JlZGVudGlhbCAx",
-        "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1XTX3xjxrHwECmMeXwveP97a-EDraTq4MPrP7YcxFZ65UyEf5uOkUZwVXaG2niO11hTPMez-xxqLYC4XL3sZGFN-S99GJc8dFIFLPKiTde9cG7UAarbomIZiO3z-QejuLTQ2ssvP8rt-Rd_bf4g0xTxs5HqKkBYG62dHkI74zjzvno75NaZ5ncolRPzYG1zdVQDQRgJtm3cN13920POMRHGiQHWFrLhxeFMwk4m1MVD0EYTzIJeObuj4wKIXYpoE3b0PwH1D6g3V0yB6jZ0fQCD5GEWitBs6ctszypDJadD1Ci6BX5mLik9IU0yV5LSFTN-3TvSqukOYtntd8Rb-UQIDAQAB",
-        "origin": "https://chat.example.org",
-        "rpId": "chat.example.org"
-      },
-      "identityKey": "BAzF5D30Db37Pxya3--c7hg_aLWYrZYu59vEEbyxFOKXYfIXO4OpqRiRypX25wEwSuRdc9iFgmU4FvwB9RvKB44",
-      "keyDocument": {
-        "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiJUc3hFSk9yQzN6RlgwZmFPd2FJRndoNWVnSzR5bVBkVFNlcnBRNFpmWUhzIiwia2V5cyI6W3sia2V5IjoiQk5JdVdSVHhvRTVUMlBjeGE4dWwza0FfX1BYVVI4T1ROLXZvcmRTWVFzRzNfaUdyOGE5Z2k4eGUwNlJVanVmQlpYOTB4ZnRGck9uaVVzSWwtSi1oLXdZIiwibnVtYmVyIjoxLCJzdWl0ZXMiOlsyXX1dLCJzZXF1ZW5jZSI6MSwidiI6MX0",
-        "signature": "0CxDgnpYmPYh4kA8YOd4ITn_fCaTmNynN_XFeyrFv-RfhmCZKddU7I0aFxyFC2afv__KDzUSAxNCf1bDDLd2GQ"
-      },
-      "kind": "browser",
-      "name": "RSA",
-      "role": "viewer",
-      "suites": [
-        2
-      ]
-    },
-    "send": {
-      "account": "grn:example/iam/user/1000",
-      "button": "allow_once",
-      "card": "card-1",
-      "device": "TsxEJOrC3zFX0faOwaIFwh5egK4ymPdTSerpQ4ZfYHs",
-      "digest": "0f1e",
-      "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
-      "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
-    },
-    "challenge": "RPzmUk34JLGeKunyTPwnZx3bEy7dzHwb02cGAxuoDek",
-    "approval": {
-      "authenticatorData": "yC4dhRT9Zyx5ZFmoriKuwiO3YClQ2v4xtgPbhRtuG_sFAAAAAQ",
-      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiUlB6bVVrMzRKTEdlS3VueVRQd25aeDNiRXk3ZHpId2IwMmNHQXh1b0RlayIsIm9yaWdpbiI6Imh0dHBzOi8vY2hhdC5leGFtcGxlLm9yZyJ9",
-      "signature": "MEUCICXhoWw8ty-8D1ZP0-FQ47VB-mAMyzHU3pwsnp76F-6xAiEA55wW5eqEINjZ1ptgly4wpEK2ybRIUvtcxh0Ouwgfgw0"
-    },
-    "refused": "approval"
-  },
-  {
-    "name": "a passkey's registration",
-    "device": {
-      "approvalKey": {
-        "alg": "webauthn-es256",
-        "credential": "Y3JlZGVudGlhbCAx",
-        "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAENDWc2T59UwqxZbIoQIPfuqMQSUQ1TOlENc7Yf1maYJDdhVtyqm_vDfI-6oHx9szx2FfUtfoH_51MxzpMiuYfIA",
-        "origin": "https://chat.example.org",
-        "rpId": "chat.example.org"
-      },
-      "identityKey": "BIMhHaXI_AqgyuhROgb42i8okFo8MuqJ0x45HFfKbUlFg1rwgGUlWTzQMl1dl73Sj4FR9I8QcHUY0YS0Jwqx0-Y",
-      "keyDocument": {
-        "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiIwR3k4NWtxZGJ6bEk1UFNHQTRXVkIwb2JUTTJkNWl4UzVkaUFReU9LX3AwIiwia2V5cyI6W3sia2V5IjoiQk9RVHlJQzNWX0ZzTXp2VjVkbEROOUFUckFPTEdCUkg1RnRpeFcyVi1sU3BERHVIcUxvVVlRM1VZbU5oOUk3UWR3dXBYTWt6eTNBR0JjcW9RNnhaNFY4IiwibnVtYmVyIjoxLCJzdWl0ZXMiOlsyXX1dLCJzZXF1ZW5jZSI6MSwidiI6MX0",
-        "signature": "XGGeQheTwA8X-ISf6yQH5aZ-gTH3mZLIx6rLBD4RxZPLV7S-CK9c-Rd6f02xiODavOXmevvvSHVvNl5Qs3O3Kw"
-      },
-      "kind": "browser",
-      "name": "Browser",
-      "role": "viewer",
-      "suites": [
-        2
-      ]
-    },
-    "send": {
-      "account": "grn:example/iam/user/1000",
-      "button": "allow_once",
-      "card": "card-1",
-      "device": "0Gy85kqdbzlI5PSGA4WVB0obTM2d5ixS5diAQyOK_p0",
-      "digest": "0f1e",
-      "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
-      "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
-    },
-    "challenge": "GCl2c36-KnOt29rKSgz8768kJAWj2arTQoHVxmiV_tY",
-    "approval": {
-      "authenticatorData": "yC4dhRT9Zyx5ZFmoriKuwiO3YClQ2v4xtgPbhRtuG_sFAAAAAQ",
-      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoiR0NsMmMzNi1Lbk90MjlyS1Nnejg3NjhrSkFXajJhclRRb0hWeG1pVl90WSIsIm9yaWdpbiI6Imh0dHBzOi8vY2hhdC5leGFtcGxlLm9yZyJ9",
-      "signature": "MEQCIAxk12MvAU7hZblWNnyEmOSjX3p8CaIoPssAvHChespmAiBDk46ncmf-J2d1F4i7RicwyywGPWP9JeNR8mHXNHn8iw"
-    },
-    "refused": "approval"
-  },
-  {
-    "name": "another origin",
-    "device": {
-      "approvalKey": {
-        "alg": "webauthn-es256",
-        "credential": "Y3JlZGVudGlhbCAx",
-        "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAENDWc2T59UwqxZbIoQIPfuqMQSUQ1TOlENc7Yf1maYJDdhVtyqm_vDfI-6oHx9szx2FfUtfoH_51MxzpMiuYfIA",
-        "origin": "https://chat.example.org",
-        "rpId": "chat.example.org"
-      },
-      "identityKey": "BIMhHaXI_AqgyuhROgb42i8okFo8MuqJ0x45HFfKbUlFg1rwgGUlWTzQMl1dl73Sj4FR9I8QcHUY0YS0Jwqx0-Y",
-      "keyDocument": {
-        "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiIwR3k4NWtxZGJ6bEk1UFNHQTRXVkIwb2JUTTJkNWl4UzVkaUFReU9LX3AwIiwia2V5cyI6W3sia2V5IjoiQk9RVHlJQzNWX0ZzTXp2VjVkbEROOUFUckFPTEdCUkg1RnRpeFcyVi1sU3BERHVIcUxvVVlRM1VZbU5oOUk3UWR3dXBYTWt6eTNBR0JjcW9RNnhaNFY4IiwibnVtYmVyIjoxLCJzdWl0ZXMiOlsyXX1dLCJzZXF1ZW5jZSI6MSwidiI6MX0",
-        "signature": "XGGeQheTwA8X-ISf6yQH5aZ-gTH3mZLIx6rLBD4RxZPLV7S-CK9c-Rd6f02xiODavOXmevvvSHVvNl5Qs3O3Kw"
-      },
-      "kind": "browser",
-      "name": "Browser",
-      "role": "viewer",
-      "suites": [
-        2
-      ]
-    },
-    "send": {
-      "account": "grn:example/iam/user/1000",
-      "button": "allow_once",
-      "card": "card-1",
-      "device": "0Gy85kqdbzlI5PSGA4WVB0obTM2d5ixS5diAQyOK_p0",
-      "digest": "0f1e",
-      "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
-      "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
-    },
-    "challenge": "GCl2c36-KnOt29rKSgz8768kJAWj2arTQoHVxmiV_tY",
-    "approval": {
-      "authenticatorData": "yC4dhRT9Zyx5ZFmoriKuwiO3YClQ2v4xtgPbhRtuG_sFAAAAAQ",
-      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiR0NsMmMzNi1Lbk90MjlyS1Nnejg3NjhrSkFXajJhclRRb0hWeG1pVl90WSIsIm9yaWdpbiI6Imh0dHBzOi8vY29uc29sZS5leGFtcGxlLm9yZyJ9",
-      "signature": "MEQCIEzh95v2Xuv7x5KYa9b0RwP0W9316vsF_vuB870n4x_TAiAVlMkuE6zhmIuY_UuPzXXw8BrF1gZh0HzKRnjZVX7ZUQ"
-    },
-    "refused": "approval"
-  },
-  {
-    "name": "another site",
-    "device": {
-      "approvalKey": {
-        "alg": "webauthn-es256",
-        "credential": "Y3JlZGVudGlhbCAx",
-        "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAENDWc2T59UwqxZbIoQIPfuqMQSUQ1TOlENc7Yf1maYJDdhVtyqm_vDfI-6oHx9szx2FfUtfoH_51MxzpMiuYfIA",
-        "origin": "https://chat.example.org",
-        "rpId": "chat.example.org"
-      },
-      "identityKey": "BIMhHaXI_AqgyuhROgb42i8okFo8MuqJ0x45HFfKbUlFg1rwgGUlWTzQMl1dl73Sj4FR9I8QcHUY0YS0Jwqx0-Y",
-      "keyDocument": {
-        "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiIwR3k4NWtxZGJ6bEk1UFNHQTRXVkIwb2JUTTJkNWl4UzVkaUFReU9LX3AwIiwia2V5cyI6W3sia2V5IjoiQk9RVHlJQzNWX0ZzTXp2VjVkbEROOUFUckFPTEdCUkg1RnRpeFcyVi1sU3BERHVIcUxvVVlRM1VZbU5oOUk3UWR3dXBYTWt6eTNBR0JjcW9RNnhaNFY4IiwibnVtYmVyIjoxLCJzdWl0ZXMiOlsyXX1dLCJzZXF1ZW5jZSI6MSwidiI6MX0",
-        "signature": "XGGeQheTwA8X-ISf6yQH5aZ-gTH3mZLIx6rLBD4RxZPLV7S-CK9c-Rd6f02xiODavOXmevvvSHVvNl5Qs3O3Kw"
-      },
-      "kind": "browser",
-      "name": "Browser",
-      "role": "viewer",
-      "suites": [
-        2
-      ]
-    },
-    "send": {
-      "account": "grn:example/iam/user/1000",
-      "button": "allow_once",
-      "card": "card-1",
-      "device": "0Gy85kqdbzlI5PSGA4WVB0obTM2d5ixS5diAQyOK_p0",
-      "digest": "0f1e",
-      "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
-      "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
-    },
-    "challenge": "GCl2c36-KnOt29rKSgz8768kJAWj2arTQoHVxmiV_tY",
-    "approval": {
-      "authenticatorData": "v6vDdDKViwYzYNOtZGHJxHNa5_jt1GWSpeDwFFKy5LUFAAAAAQ",
-      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiR0NsMmMzNi1Lbk90MjlyS1Nnejg3NjhrSkFXajJhclRRb0hWeG1pVl90WSIsIm9yaWdpbiI6Imh0dHBzOi8vY2hhdC5leGFtcGxlLm9yZyJ9",
-      "signature": "MEYCIQCKm_0Vmmb9GpzmWjBrW7LtrDuUa0jSxQCWfsIc3Y7ifwIhAPovJC0oQHDkJfWHXF1_by30AwJvt3U_k-nCiu8gqyzX"
-    },
-    "refused": "approval"
-  },
-  {
-    "name": "in a frame of another site",
-    "device": {
-      "approvalKey": {
-        "alg": "webauthn-es256",
-        "credential": "Y3JlZGVudGlhbCAx",
-        "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAENDWc2T59UwqxZbIoQIPfuqMQSUQ1TOlENc7Yf1maYJDdhVtyqm_vDfI-6oHx9szx2FfUtfoH_51MxzpMiuYfIA",
-        "origin": "https://chat.example.org",
-        "rpId": "chat.example.org"
-      },
-      "identityKey": "BIMhHaXI_AqgyuhROgb42i8okFo8MuqJ0x45HFfKbUlFg1rwgGUlWTzQMl1dl73Sj4FR9I8QcHUY0YS0Jwqx0-Y",
-      "keyDocument": {
-        "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiIwR3k4NWtxZGJ6bEk1UFNHQTRXVkIwb2JUTTJkNWl4UzVkaUFReU9LX3AwIiwia2V5cyI6W3sia2V5IjoiQk9RVHlJQzNWX0ZzTXp2VjVkbEROOUFUckFPTEdCUkg1RnRpeFcyVi1sU3BERHVIcUxvVVlRM1VZbU5oOUk3UWR3dXBYTWt6eTNBR0JjcW9RNnhaNFY4IiwibnVtYmVyIjoxLCJzdWl0ZXMiOlsyXX1dLCJzZXF1ZW5jZSI6MSwidiI6MX0",
-        "signature": "XGGeQheTwA8X-ISf6yQH5aZ-gTH3mZLIx6rLBD4RxZPLV7S-CK9c-Rd6f02xiODavOXmevvvSHVvNl5Qs3O3Kw"
-      },
-      "kind": "browser",
-      "name": "Browser",
-      "role": "viewer",
-      "suites": [
-        2
-      ]
-    },
-    "send": {
-      "account": "grn:example/iam/user/1000",
-      "button": "allow_once",
-      "card": "card-1",
-      "device": "0Gy85kqdbzlI5PSGA4WVB0obTM2d5ixS5diAQyOK_p0",
-      "digest": "0f1e",
-      "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
-      "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
-    },
-    "challenge": "GCl2c36-KnOt29rKSgz8768kJAWj2arTQoHVxmiV_tY",
-    "approval": {
-      "authenticatorData": "yC4dhRT9Zyx5ZFmoriKuwiO3YClQ2v4xtgPbhRtuG_sFAAAAAQ",
-      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiR0NsMmMzNi1Lbk90MjlyS1Nnejg3NjhrSkFXajJhclRRb0hWeG1pVl90WSIsIm9yaWdpbiI6Imh0dHBzOi8vY2hhdC5leGFtcGxlLm9yZyIsImNyb3NzT3JpZ2luIjp0cnVlfQ",
-      "signature": "MEYCIQCI9St1w8rET6ZYiHAIHRZme52fh5G4nE0kehc3c5uYzAIhANIQqtotb3jhZgLPiWITtLXKNku1BO2OJfVvzJRnWyWp"
-    },
-    "refused": "approval"
-  },
-  {
-    "name": "the person present and not checked",
-    "device": {
-      "approvalKey": {
-        "alg": "webauthn-es256",
-        "credential": "Y3JlZGVudGlhbCAx",
-        "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAENDWc2T59UwqxZbIoQIPfuqMQSUQ1TOlENc7Yf1maYJDdhVtyqm_vDfI-6oHx9szx2FfUtfoH_51MxzpMiuYfIA",
-        "origin": "https://chat.example.org",
-        "rpId": "chat.example.org"
-      },
-      "identityKey": "BIMhHaXI_AqgyuhROgb42i8okFo8MuqJ0x45HFfKbUlFg1rwgGUlWTzQMl1dl73Sj4FR9I8QcHUY0YS0Jwqx0-Y",
-      "keyDocument": {
-        "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiIwR3k4NWtxZGJ6bEk1UFNHQTRXVkIwb2JUTTJkNWl4UzVkaUFReU9LX3AwIiwia2V5cyI6W3sia2V5IjoiQk9RVHlJQzNWX0ZzTXp2VjVkbEROOUFUckFPTEdCUkg1RnRpeFcyVi1sU3BERHVIcUxvVVlRM1VZbU5oOUk3UWR3dXBYTWt6eTNBR0JjcW9RNnhaNFY4IiwibnVtYmVyIjoxLCJzdWl0ZXMiOlsyXX1dLCJzZXF1ZW5jZSI6MSwidiI6MX0",
-        "signature": "XGGeQheTwA8X-ISf6yQH5aZ-gTH3mZLIx6rLBD4RxZPLV7S-CK9c-Rd6f02xiODavOXmevvvSHVvNl5Qs3O3Kw"
-      },
-      "kind": "browser",
-      "name": "Browser",
-      "role": "viewer",
-      "suites": [
-        2
-      ]
-    },
-    "send": {
-      "account": "grn:example/iam/user/1000",
-      "button": "allow_once",
-      "card": "card-1",
-      "device": "0Gy85kqdbzlI5PSGA4WVB0obTM2d5ixS5diAQyOK_p0",
-      "digest": "0f1e",
-      "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
-      "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
-    },
-    "challenge": "GCl2c36-KnOt29rKSgz8768kJAWj2arTQoHVxmiV_tY",
-    "approval": {
-      "authenticatorData": "yC4dhRT9Zyx5ZFmoriKuwiO3YClQ2v4xtgPbhRtuG_sBAAAAAQ",
-      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiR0NsMmMzNi1Lbk90MjlyS1Nnejg3NjhrSkFXajJhclRRb0hWeG1pVl90WSIsIm9yaWdpbiI6Imh0dHBzOi8vY2hhdC5leGFtcGxlLm9yZyJ9",
-      "signature": "MEUCIEDGVpF3fl2p7nxTr9XhLO12tiXillIwcIibCBhI_r3wAiEA_A-kAvInDfKY_K4ktPyy9FGvBF3b5cn4dxcSMGNRBBg"
-    },
-    "refused": "approval"
-  },
-  {
-    "name": "the person checked and not present",
-    "device": {
-      "approvalKey": {
-        "alg": "webauthn-es256",
-        "credential": "Y3JlZGVudGlhbCAx",
-        "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAENDWc2T59UwqxZbIoQIPfuqMQSUQ1TOlENc7Yf1maYJDdhVtyqm_vDfI-6oHx9szx2FfUtfoH_51MxzpMiuYfIA",
-        "origin": "https://chat.example.org",
-        "rpId": "chat.example.org"
-      },
-      "identityKey": "BIMhHaXI_AqgyuhROgb42i8okFo8MuqJ0x45HFfKbUlFg1rwgGUlWTzQMl1dl73Sj4FR9I8QcHUY0YS0Jwqx0-Y",
-      "keyDocument": {
-        "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiIwR3k4NWtxZGJ6bEk1UFNHQTRXVkIwb2JUTTJkNWl4UzVkaUFReU9LX3AwIiwia2V5cyI6W3sia2V5IjoiQk9RVHlJQzNWX0ZzTXp2VjVkbEROOUFUckFPTEdCUkg1RnRpeFcyVi1sU3BERHVIcUxvVVlRM1VZbU5oOUk3UWR3dXBYTWt6eTNBR0JjcW9RNnhaNFY4IiwibnVtYmVyIjoxLCJzdWl0ZXMiOlsyXX1dLCJzZXF1ZW5jZSI6MSwidiI6MX0",
-        "signature": "XGGeQheTwA8X-ISf6yQH5aZ-gTH3mZLIx6rLBD4RxZPLV7S-CK9c-Rd6f02xiODavOXmevvvSHVvNl5Qs3O3Kw"
-      },
-      "kind": "browser",
-      "name": "Browser",
-      "role": "viewer",
-      "suites": [
-        2
-      ]
-    },
-    "send": {
-      "account": "grn:example/iam/user/1000",
-      "button": "allow_once",
-      "card": "card-1",
-      "device": "0Gy85kqdbzlI5PSGA4WVB0obTM2d5ixS5diAQyOK_p0",
-      "digest": "0f1e",
-      "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
-      "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
-    },
-    "challenge": "GCl2c36-KnOt29rKSgz8768kJAWj2arTQoHVxmiV_tY",
-    "approval": {
-      "authenticatorData": "yC4dhRT9Zyx5ZFmoriKuwiO3YClQ2v4xtgPbhRtuG_sEAAAAAQ",
-      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiR0NsMmMzNi1Lbk90MjlyS1Nnejg3NjhrSkFXajJhclRRb0hWeG1pVl90WSIsIm9yaWdpbiI6Imh0dHBzOi8vY2hhdC5leGFtcGxlLm9yZyJ9",
-      "signature": "MEYCIQClAMgbEsVL8S5bJlyLhJt9diL5oJMWXQDeFjI-MYyS4gIhANhxLUsNGL544EaPTBaaR9Z5jlWSZbB_A2RTeMmonVKv"
-    },
-    "refused": "approval"
-  },
-  {
-    "name": "a passkey's signature as r and s",
-    "device": {
-      "approvalKey": {
-        "alg": "webauthn-es256",
-        "credential": "Y3JlZGVudGlhbCAx",
-        "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAENDWc2T59UwqxZbIoQIPfuqMQSUQ1TOlENc7Yf1maYJDdhVtyqm_vDfI-6oHx9szx2FfUtfoH_51MxzpMiuYfIA",
-        "origin": "https://chat.example.org",
-        "rpId": "chat.example.org"
-      },
-      "identityKey": "BIMhHaXI_AqgyuhROgb42i8okFo8MuqJ0x45HFfKbUlFg1rwgGUlWTzQMl1dl73Sj4FR9I8QcHUY0YS0Jwqx0-Y",
-      "keyDocument": {
-        "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiIwR3k4NWtxZGJ6bEk1UFNHQTRXVkIwb2JUTTJkNWl4UzVkaUFReU9LX3AwIiwia2V5cyI6W3sia2V5IjoiQk9RVHlJQzNWX0ZzTXp2VjVkbEROOUFUckFPTEdCUkg1RnRpeFcyVi1sU3BERHVIcUxvVVlRM1VZbU5oOUk3UWR3dXBYTWt6eTNBR0JjcW9RNnhaNFY4IiwibnVtYmVyIjoxLCJzdWl0ZXMiOlsyXX1dLCJzZXF1ZW5jZSI6MSwidiI6MX0",
-        "signature": "XGGeQheTwA8X-ISf6yQH5aZ-gTH3mZLIx6rLBD4RxZPLV7S-CK9c-Rd6f02xiODavOXmevvvSHVvNl5Qs3O3Kw"
-      },
-      "kind": "browser",
-      "name": "Browser",
-      "role": "viewer",
-      "suites": [
-        2
-      ]
-    },
-    "send": {
-      "account": "grn:example/iam/user/1000",
-      "button": "allow_once",
-      "card": "card-1",
-      "device": "0Gy85kqdbzlI5PSGA4WVB0obTM2d5ixS5diAQyOK_p0",
-      "digest": "0f1e",
-      "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
-      "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
-    },
-    "challenge": "GCl2c36-KnOt29rKSgz8768kJAWj2arTQoHVxmiV_tY",
-    "approval": {
-      "authenticatorData": "yC4dhRT9Zyx5ZFmoriKuwiO3YClQ2v4xtgPbhRtuG_sFAAAAAQ",
-      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiR0NsMmMzNi1Lbk90MjlyS1Nnejg3NjhrSkFXajJhclRRb0hWeG1pVl90WSIsIm9yaWdpbiI6Imh0dHBzOi8vY2hhdC5leGFtcGxlLm9yZyJ9",
-      "signature": "8ABfrxuraEm9ESlA3kSBx2tsnGOSLNrKrQ7NorunilAB198T-cXEV4P2-wBrD23dDaqqI4zkDuwcNxsDkGvc_g"
-    },
-    "refused": "approval"
-  },
-  {
-    "name": "an origin that is given again",
-    "device": {
-      "approvalKey": {
-        "alg": "webauthn-es256",
-        "credential": "Y3JlZGVudGlhbCAx",
-        "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAENDWc2T59UwqxZbIoQIPfuqMQSUQ1TOlENc7Yf1maYJDdhVtyqm_vDfI-6oHx9szx2FfUtfoH_51MxzpMiuYfIA",
-        "origin": "https://chat.example.org",
-        "rpId": "chat.example.org"
-      },
-      "identityKey": "BIMhHaXI_AqgyuhROgb42i8okFo8MuqJ0x45HFfKbUlFg1rwgGUlWTzQMl1dl73Sj4FR9I8QcHUY0YS0Jwqx0-Y",
-      "keyDocument": {
-        "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiIwR3k4NWtxZGJ6bEk1UFNHQTRXVkIwb2JUTTJkNWl4UzVkaUFReU9LX3AwIiwia2V5cyI6W3sia2V5IjoiQk9RVHlJQzNWX0ZzTXp2VjVkbEROOUFUckFPTEdCUkg1RnRpeFcyVi1sU3BERHVIcUxvVVlRM1VZbU5oOUk3UWR3dXBYTWt6eTNBR0JjcW9RNnhaNFY4IiwibnVtYmVyIjoxLCJzdWl0ZXMiOlsyXX1dLCJzZXF1ZW5jZSI6MSwidiI6MX0",
-        "signature": "XGGeQheTwA8X-ISf6yQH5aZ-gTH3mZLIx6rLBD4RxZPLV7S-CK9c-Rd6f02xiODavOXmevvvSHVvNl5Qs3O3Kw"
-      },
-      "kind": "browser",
-      "name": "Browser",
-      "role": "viewer",
-      "suites": [
-        2
-      ]
-    },
-    "send": {
-      "account": "grn:example/iam/user/1000",
-      "button": "allow_once",
-      "card": "card-1",
-      "device": "0Gy85kqdbzlI5PSGA4WVB0obTM2d5ixS5diAQyOK_p0",
-      "digest": "0f1e",
-      "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
-      "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
-    },
-    "challenge": "GCl2c36-KnOt29rKSgz8768kJAWj2arTQoHVxmiV_tY",
-    "approval": {
-      "authenticatorData": "yC4dhRT9Zyx5ZFmoriKuwiO3YClQ2v4xtgPbhRtuG_sFAAAAAQ",
-      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiR0NsMmMzNi1Lbk90MjlyS1Nnejg3NjhrSkFXajJhclRRb0hWeG1pVl90WSIsIm9yaWdpbiI6Imh0dHBzOi8vY2hhdC5leGFtcGxlLm9yZyIsIm9yaWdpbiI6Imh0dHBzOi8vY2hhdC5leGFtcGxlLm9yZyJ9",
-      "signature": "MEUCIFdV47gI_cHT8v2ukDFtldCid7LcxTlAsw3gQgEUJsgoAiEAqI62dqb0B1HKnMl187x1Fuc0XKHByEHkFvAGucDR91A"
-    },
-    "refused": "approval"
-  },
-  {
-    "name": "another member that is given twice",
-    "device": {
-      "approvalKey": {
-        "alg": "webauthn-es256",
-        "credential": "Y3JlZGVudGlhbCAx",
-        "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAENDWc2T59UwqxZbIoQIPfuqMQSUQ1TOlENc7Yf1maYJDdhVtyqm_vDfI-6oHx9szx2FfUtfoH_51MxzpMiuYfIA",
-        "origin": "https://chat.example.org",
-        "rpId": "chat.example.org"
-      },
-      "identityKey": "BIMhHaXI_AqgyuhROgb42i8okFo8MuqJ0x45HFfKbUlFg1rwgGUlWTzQMl1dl73Sj4FR9I8QcHUY0YS0Jwqx0-Y",
-      "keyDocument": {
-        "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiIwR3k4NWtxZGJ6bEk1UFNHQTRXVkIwb2JUTTJkNWl4UzVkaUFReU9LX3AwIiwia2V5cyI6W3sia2V5IjoiQk9RVHlJQzNWX0ZzTXp2VjVkbEROOUFUckFPTEdCUkg1RnRpeFcyVi1sU3BERHVIcUxvVVlRM1VZbU5oOUk3UWR3dXBYTWt6eTNBR0JjcW9RNnhaNFY4IiwibnVtYmVyIjoxLCJzdWl0ZXMiOlsyXX1dLCJzZXF1ZW5jZSI6MSwidiI6MX0",
-        "signature": "XGGeQheTwA8X-ISf6yQH5aZ-gTH3mZLIx6rLBD4RxZPLV7S-CK9c-Rd6f02xiODavOXmevvvSHVvNl5Qs3O3Kw"
-      },
-      "kind": "browser",
-      "name": "Browser",
-      "role": "viewer",
-      "suites": [
-        2
-      ]
-    },
-    "send": {
-      "account": "grn:example/iam/user/1000",
-      "button": "allow_once",
-      "card": "card-1",
-      "device": "0Gy85kqdbzlI5PSGA4WVB0obTM2d5ixS5diAQyOK_p0",
-      "digest": "0f1e",
-      "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
-      "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
-    },
-    "challenge": "GCl2c36-KnOt29rKSgz8768kJAWj2arTQoHVxmiV_tY",
-    "approval": {
-      "authenticatorData": "yC4dhRT9Zyx5ZFmoriKuwiO3YClQ2v4xtgPbhRtuG_sFAAAAAQ",
-      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiR0NsMmMzNi1Lbk90MjlyS1Nnejg3NjhrSkFXajJhclRRb0hWeG1pVl90WSIsIm9yaWdpbiI6Imh0dHBzOi8vY2hhdC5leGFtcGxlLm9yZyIsIm5ldyI6MSwibmV3IjoyfQ",
-      "signature": "MEUCIQCsXufrJtYOHb1ulJDjv48nX5cL5a69lyIKzNaqdmqbxQIgDRFQF_eUVzJ3G6O1HGc4faMMhSnJvBKq3ZTORc9ZlBc"
-    },
-    "refused": "approval"
-  },
-  {
-    "name": "a cross origin that is no truth value",
-    "device": {
-      "approvalKey": {
-        "alg": "webauthn-es256",
-        "credential": "Y3JlZGVudGlhbCAx",
-        "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAENDWc2T59UwqxZbIoQIPfuqMQSUQ1TOlENc7Yf1maYJDdhVtyqm_vDfI-6oHx9szx2FfUtfoH_51MxzpMiuYfIA",
-        "origin": "https://chat.example.org",
-        "rpId": "chat.example.org"
-      },
-      "identityKey": "BIMhHaXI_AqgyuhROgb42i8okFo8MuqJ0x45HFfKbUlFg1rwgGUlWTzQMl1dl73Sj4FR9I8QcHUY0YS0Jwqx0-Y",
-      "keyDocument": {
-        "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiIwR3k4NWtxZGJ6bEk1UFNHQTRXVkIwb2JUTTJkNWl4UzVkaUFReU9LX3AwIiwia2V5cyI6W3sia2V5IjoiQk9RVHlJQzNWX0ZzTXp2VjVkbEROOUFUckFPTEdCUkg1RnRpeFcyVi1sU3BERHVIcUxvVVlRM1VZbU5oOUk3UWR3dXBYTWt6eTNBR0JjcW9RNnhaNFY4IiwibnVtYmVyIjoxLCJzdWl0ZXMiOlsyXX1dLCJzZXF1ZW5jZSI6MSwidiI6MX0",
-        "signature": "XGGeQheTwA8X-ISf6yQH5aZ-gTH3mZLIx6rLBD4RxZPLV7S-CK9c-Rd6f02xiODavOXmevvvSHVvNl5Qs3O3Kw"
-      },
-      "kind": "browser",
-      "name": "Browser",
-      "role": "viewer",
-      "suites": [
-        2
-      ]
-    },
-    "send": {
-      "account": "grn:example/iam/user/1000",
-      "button": "allow_once",
-      "card": "card-1",
-      "device": "0Gy85kqdbzlI5PSGA4WVB0obTM2d5ixS5diAQyOK_p0",
-      "digest": "0f1e",
-      "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
-      "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
-    },
-    "challenge": "GCl2c36-KnOt29rKSgz8768kJAWj2arTQoHVxmiV_tY",
-    "approval": {
-      "authenticatorData": "yC4dhRT9Zyx5ZFmoriKuwiO3YClQ2v4xtgPbhRtuG_sFAAAAAQ",
-      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiR0NsMmMzNi1Lbk90MjlyS1Nnejg3NjhrSkFXajJhclRRb0hWeG1pVl90WSIsIm9yaWdpbiI6Imh0dHBzOi8vY2hhdC5leGFtcGxlLm9yZyIsImNyb3NzT3JpZ2luIjoxfQ",
-      "signature": "MEYCIQDXDbv0194m6x9VSkD3ae_kXqbiL3i81Bq8EE4pGYMnOQIhAJmPD5l8ONcq4sAiJZg8bzqvINH9HpImiwzuYyqueVcT"
-    },
-    "refused": "approval"
-  },
-  {
-    "name": "client data in another order",
-    "device": {
-      "approvalKey": {
-        "alg": "webauthn-es256",
-        "credential": "Y3JlZGVudGlhbCAx",
-        "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAENDWc2T59UwqxZbIoQIPfuqMQSUQ1TOlENc7Yf1maYJDdhVtyqm_vDfI-6oHx9szx2FfUtfoH_51MxzpMiuYfIA",
-        "origin": "https://chat.example.org",
-        "rpId": "chat.example.org"
-      },
-      "identityKey": "BIMhHaXI_AqgyuhROgb42i8okFo8MuqJ0x45HFfKbUlFg1rwgGUlWTzQMl1dl73Sj4FR9I8QcHUY0YS0Jwqx0-Y",
-      "keyDocument": {
-        "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiIwR3k4NWtxZGJ6bEk1UFNHQTRXVkIwb2JUTTJkNWl4UzVkaUFReU9LX3AwIiwia2V5cyI6W3sia2V5IjoiQk9RVHlJQzNWX0ZzTXp2VjVkbEROOUFUckFPTEdCUkg1RnRpeFcyVi1sU3BERHVIcUxvVVlRM1VZbU5oOUk3UWR3dXBYTWt6eTNBR0JjcW9RNnhaNFY4IiwibnVtYmVyIjoxLCJzdWl0ZXMiOlsyXX1dLCJzZXF1ZW5jZSI6MSwidiI6MX0",
-        "signature": "XGGeQheTwA8X-ISf6yQH5aZ-gTH3mZLIx6rLBD4RxZPLV7S-CK9c-Rd6f02xiODavOXmevvvSHVvNl5Qs3O3Kw"
-      },
-      "kind": "browser",
-      "name": "Browser",
-      "role": "viewer",
-      "suites": [
-        2
-      ]
-    },
-    "send": {
-      "account": "grn:example/iam/user/1000",
-      "button": "allow_once",
-      "card": "card-1",
-      "device": "0Gy85kqdbzlI5PSGA4WVB0obTM2d5ixS5diAQyOK_p0",
-      "digest": "0f1e",
-      "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
-      "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
-    },
-    "challenge": "GCl2c36-KnOt29rKSgz8768kJAWj2arTQoHVxmiV_tY",
-    "approval": {
-      "authenticatorData": "yC4dhRT9Zyx5ZFmoriKuwiO3YClQ2v4xtgPbhRtuG_sFAAAAAQ",
-      "clientDataJSON": "eyJjaGFsbGVuZ2UiOiJHQ2wyYzM2LUtuT3QyOXJLU2d6ODc2OGtKQVdqMmFyVFFvSFZ4bWlWX3RZIiwib3JpZ2luIjoiaHR0cHM6Ly9jaGF0LmV4YW1wbGUub3JnIiwidHlwZSI6IndlYmF1dGhuLmdldCJ9",
-      "signature": "MEUCIQCAnPu8MNTwDkAmge7ZwLOlByfeCRH-kS0ihzIGaDMYxAIgM4Yj8221zPL0ryFqaWPpNVeBX0_Hj6L9mx-8yqkwsgY"
-    },
-    "refused": "approval"
-  },
-  {
-    "name": "client data with white space",
-    "device": {
-      "approvalKey": {
-        "alg": "webauthn-es256",
-        "credential": "Y3JlZGVudGlhbCAx",
-        "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAENDWc2T59UwqxZbIoQIPfuqMQSUQ1TOlENc7Yf1maYJDdhVtyqm_vDfI-6oHx9szx2FfUtfoH_51MxzpMiuYfIA",
-        "origin": "https://chat.example.org",
-        "rpId": "chat.example.org"
-      },
-      "identityKey": "BIMhHaXI_AqgyuhROgb42i8okFo8MuqJ0x45HFfKbUlFg1rwgGUlWTzQMl1dl73Sj4FR9I8QcHUY0YS0Jwqx0-Y",
-      "keyDocument": {
-        "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiIwR3k4NWtxZGJ6bEk1UFNHQTRXVkIwb2JUTTJkNWl4UzVkaUFReU9LX3AwIiwia2V5cyI6W3sia2V5IjoiQk9RVHlJQzNWX0ZzTXp2VjVkbEROOUFUckFPTEdCUkg1RnRpeFcyVi1sU3BERHVIcUxvVVlRM1VZbU5oOUk3UWR3dXBYTWt6eTNBR0JjcW9RNnhaNFY4IiwibnVtYmVyIjoxLCJzdWl0ZXMiOlsyXX1dLCJzZXF1ZW5jZSI6MSwidiI6MX0",
-        "signature": "XGGeQheTwA8X-ISf6yQH5aZ-gTH3mZLIx6rLBD4RxZPLV7S-CK9c-Rd6f02xiODavOXmevvvSHVvNl5Qs3O3Kw"
-      },
-      "kind": "browser",
-      "name": "Browser",
-      "role": "viewer",
-      "suites": [
-        2
-      ]
-    },
-    "send": {
-      "account": "grn:example/iam/user/1000",
-      "button": "allow_once",
-      "card": "card-1",
-      "device": "0Gy85kqdbzlI5PSGA4WVB0obTM2d5ixS5diAQyOK_p0",
-      "digest": "0f1e",
-      "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
-      "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
-    },
-    "challenge": "GCl2c36-KnOt29rKSgz8768kJAWj2arTQoHVxmiV_tY",
-    "approval": {
-      "authenticatorData": "yC4dhRT9Zyx5ZFmoriKuwiO3YClQ2v4xtgPbhRtuG_sFAAAAAQ",
-      "clientDataJSON": "eyAidHlwZSI6IndlYmF1dGhuLmdldCIsImNoYWxsZW5nZSI6IkdDbDJjMzYtS25PdDI5cktTZ3o4NzY4a0pBV2oyYXJUUW9IVnhtaVZfdFkiLCJvcmlnaW4iOiJodHRwczovL2NoYXQuZXhhbXBsZS5vcmcifQ",
-      "signature": "MEQCIACfILSGSpX4c7qn45PlY-zNrHyym_EXYPapsFWJIcMjAiAMtrnQRGVnz2T6aT4OwUoYRP4FU01NE-6fhUzhoWzUJQ"
-    },
-    "refused": "approval"
-  },
-  {
-    "name": "client data with white space after its origin",
-    "device": {
-      "approvalKey": {
-        "alg": "webauthn-es256",
-        "credential": "Y3JlZGVudGlhbCAx",
-        "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAENDWc2T59UwqxZbIoQIPfuqMQSUQ1TOlENc7Yf1maYJDdhVtyqm_vDfI-6oHx9szx2FfUtfoH_51MxzpMiuYfIA",
-        "origin": "https://chat.example.org",
-        "rpId": "chat.example.org"
-      },
-      "identityKey": "BIMhHaXI_AqgyuhROgb42i8okFo8MuqJ0x45HFfKbUlFg1rwgGUlWTzQMl1dl73Sj4FR9I8QcHUY0YS0Jwqx0-Y",
-      "keyDocument": {
-        "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiIwR3k4NWtxZGJ6bEk1UFNHQTRXVkIwb2JUTTJkNWl4UzVkaUFReU9LX3AwIiwia2V5cyI6W3sia2V5IjoiQk9RVHlJQzNWX0ZzTXp2VjVkbEROOUFUckFPTEdCUkg1RnRpeFcyVi1sU3BERHVIcUxvVVlRM1VZbU5oOUk3UWR3dXBYTWt6eTNBR0JjcW9RNnhaNFY4IiwibnVtYmVyIjoxLCJzdWl0ZXMiOlsyXX1dLCJzZXF1ZW5jZSI6MSwidiI6MX0",
-        "signature": "XGGeQheTwA8X-ISf6yQH5aZ-gTH3mZLIx6rLBD4RxZPLV7S-CK9c-Rd6f02xiODavOXmevvvSHVvNl5Qs3O3Kw"
-      },
-      "kind": "browser",
-      "name": "Browser",
-      "role": "viewer",
-      "suites": [
-        2
-      ]
-    },
-    "send": {
-      "account": "grn:example/iam/user/1000",
-      "button": "allow_once",
-      "card": "card-1",
-      "device": "0Gy85kqdbzlI5PSGA4WVB0obTM2d5ixS5diAQyOK_p0",
-      "digest": "0f1e",
-      "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
-      "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
-    },
-    "challenge": "GCl2c36-KnOt29rKSgz8768kJAWj2arTQoHVxmiV_tY",
-    "approval": {
-      "authenticatorData": "yC4dhRT9Zyx5ZFmoriKuwiO3YClQ2v4xtgPbhRtuG_sFAAAAAQ",
-      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiR0NsMmMzNi1Lbk90MjlyS1Nnejg3NjhrSkFXajJhclRRb0hWeG1pVl90WSIsIm9yaWdpbiI6Imh0dHBzOi8vY2hhdC5leGFtcGxlLm9yZyIgfQ",
-      "signature": "MEQCIHOYn3uXjHXq5ku7rKZL2sBfpQLAw2CrL-DqK5luda1HAiBT2qSD-o3-LUMU-zTJMX6dvYQV6eekCLVnDQgguF6__A"
-    },
-    "refused": "approval"
-  },
-  {
-    "name": "client data with a name in capitals",
-    "device": {
-      "approvalKey": {
-        "alg": "webauthn-es256",
-        "credential": "Y3JlZGVudGlhbCAx",
-        "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAENDWc2T59UwqxZbIoQIPfuqMQSUQ1TOlENc7Yf1maYJDdhVtyqm_vDfI-6oHx9szx2FfUtfoH_51MxzpMiuYfIA",
-        "origin": "https://chat.example.org",
-        "rpId": "chat.example.org"
-      },
-      "identityKey": "BIMhHaXI_AqgyuhROgb42i8okFo8MuqJ0x45HFfKbUlFg1rwgGUlWTzQMl1dl73Sj4FR9I8QcHUY0YS0Jwqx0-Y",
-      "keyDocument": {
-        "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiIwR3k4NWtxZGJ6bEk1UFNHQTRXVkIwb2JUTTJkNWl4UzVkaUFReU9LX3AwIiwia2V5cyI6W3sia2V5IjoiQk9RVHlJQzNWX0ZzTXp2VjVkbEROOUFUckFPTEdCUkg1RnRpeFcyVi1sU3BERHVIcUxvVVlRM1VZbU5oOUk3UWR3dXBYTWt6eTNBR0JjcW9RNnhaNFY4IiwibnVtYmVyIjoxLCJzdWl0ZXMiOlsyXX1dLCJzZXF1ZW5jZSI6MSwidiI6MX0",
-        "signature": "XGGeQheTwA8X-ISf6yQH5aZ-gTH3mZLIx6rLBD4RxZPLV7S-CK9c-Rd6f02xiODavOXmevvvSHVvNl5Qs3O3Kw"
-      },
-      "kind": "browser",
-      "name": "Browser",
-      "role": "viewer",
-      "suites": [
-        2
-      ]
-    },
-    "send": {
-      "account": "grn:example/iam/user/1000",
-      "button": "allow_once",
-      "card": "card-1",
-      "device": "0Gy85kqdbzlI5PSGA4WVB0obTM2d5ixS5diAQyOK_p0",
-      "digest": "0f1e",
-      "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
-      "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
-    },
-    "challenge": "GCl2c36-KnOt29rKSgz8768kJAWj2arTQoHVxmiV_tY",
-    "approval": {
-      "authenticatorData": "yC4dhRT9Zyx5ZFmoriKuwiO3YClQ2v4xtgPbhRtuG_sFAAAAAQ",
-      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiR0NsMmMzNi1Lbk90MjlyS1Nnejg3NjhrSkFXajJhclRRb0hWeG1pVl90WSIsIk9yaWdpbiI6Imh0dHBzOi8vY2hhdC5leGFtcGxlLm9yZyJ9",
-      "signature": "MEUCIBMXK87LAcDBG_Z1-ANAWlD7JD9E8Rsj7b-qbEEw1cN0AiEA6Fo1rrMz2ZuJFFrqGe07R1aYCYV6CuVQ-wX08ploPhY"
-    },
-    "refused": "approval"
-  },
-  {
-    "name": "client data that is cut",
-    "device": {
-      "approvalKey": {
-        "alg": "webauthn-es256",
-        "credential": "Y3JlZGVudGlhbCAx",
-        "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAENDWc2T59UwqxZbIoQIPfuqMQSUQ1TOlENc7Yf1maYJDdhVtyqm_vDfI-6oHx9szx2FfUtfoH_51MxzpMiuYfIA",
-        "origin": "https://chat.example.org",
-        "rpId": "chat.example.org"
-      },
-      "identityKey": "BIMhHaXI_AqgyuhROgb42i8okFo8MuqJ0x45HFfKbUlFg1rwgGUlWTzQMl1dl73Sj4FR9I8QcHUY0YS0Jwqx0-Y",
-      "keyDocument": {
-        "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiIwR3k4NWtxZGJ6bEk1UFNHQTRXVkIwb2JUTTJkNWl4UzVkaUFReU9LX3AwIiwia2V5cyI6W3sia2V5IjoiQk9RVHlJQzNWX0ZzTXp2VjVkbEROOUFUckFPTEdCUkg1RnRpeFcyVi1sU3BERHVIcUxvVVlRM1VZbU5oOUk3UWR3dXBYTWt6eTNBR0JjcW9RNnhaNFY4IiwibnVtYmVyIjoxLCJzdWl0ZXMiOlsyXX1dLCJzZXF1ZW5jZSI6MSwidiI6MX0",
-        "signature": "XGGeQheTwA8X-ISf6yQH5aZ-gTH3mZLIx6rLBD4RxZPLV7S-CK9c-Rd6f02xiODavOXmevvvSHVvNl5Qs3O3Kw"
-      },
-      "kind": "browser",
-      "name": "Browser",
-      "role": "viewer",
-      "suites": [
-        2
-      ]
-    },
-    "send": {
-      "account": "grn:example/iam/user/1000",
-      "button": "allow_once",
-      "card": "card-1",
-      "device": "0Gy85kqdbzlI5PSGA4WVB0obTM2d5ixS5diAQyOK_p0",
-      "digest": "0f1e",
-      "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
-      "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
-    },
-    "challenge": "GCl2c36-KnOt29rKSgz8768kJAWj2arTQoHVxmiV_tY",
-    "approval": {
-      "authenticatorData": "yC4dhRT9Zyx5ZFmoriKuwiO3YClQ2v4xtgPbhRtuG_sFAAAAAQ",
-      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiR0NsMmMzNi1Lbk90MjlyS1Nnejg3NjhrSkFXajJhclRRb0hWeG1pVl90WSIsIm9yaWdpbiI6Imh0dHBzOi8vY2hhdC5leGFtcGxlLm9yZyIs",
-      "signature": "MEUCIQDWMLHn6Swj7oQ3TRHF7XX_igvXKROfWEhjWJXyx6upswIgRNQv5H5tWIJbQJbMaQ30Ri86na_3vtNhI7ExChLHW-c"
-    },
-    "refused": "approval"
-  },
-  {
-    "name": "a passkey's approval of another card",
-    "device": {
-      "approvalKey": {
-        "alg": "webauthn-es256",
-        "credential": "Y3JlZGVudGlhbCAx",
-        "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAENDWc2T59UwqxZbIoQIPfuqMQSUQ1TOlENc7Yf1maYJDdhVtyqm_vDfI-6oHx9szx2FfUtfoH_51MxzpMiuYfIA",
-        "origin": "https://chat.example.org",
-        "rpId": "chat.example.org"
-      },
-      "identityKey": "BIMhHaXI_AqgyuhROgb42i8okFo8MuqJ0x45HFfKbUlFg1rwgGUlWTzQMl1dl73Sj4FR9I8QcHUY0YS0Jwqx0-Y",
-      "keyDocument": {
-        "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiIwR3k4NWtxZGJ6bEk1UFNHQTRXVkIwb2JUTTJkNWl4UzVkaUFReU9LX3AwIiwia2V5cyI6W3sia2V5IjoiQk9RVHlJQzNWX0ZzTXp2VjVkbEROOUFUckFPTEdCUkg1RnRpeFcyVi1sU3BERHVIcUxvVVlRM1VZbU5oOUk3UWR3dXBYTWt6eTNBR0JjcW9RNnhaNFY4IiwibnVtYmVyIjoxLCJzdWl0ZXMiOlsyXX1dLCJzZXF1ZW5jZSI6MSwidiI6MX0",
-        "signature": "XGGeQheTwA8X-ISf6yQH5aZ-gTH3mZLIx6rLBD4RxZPLV7S-CK9c-Rd6f02xiODavOXmevvvSHVvNl5Qs3O3Kw"
-      },
-      "kind": "browser",
-      "name": "Browser",
-      "role": "viewer",
-      "suites": [
-        2
-      ]
-    },
-    "send": {
-      "account": "grn:example/iam/user/1000",
-      "button": "allow_once",
-      "card": "card-1",
-      "device": "0Gy85kqdbzlI5PSGA4WVB0obTM2d5ixS5diAQyOK_p0",
-      "digest": "0f1e",
-      "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
-      "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
-    },
-    "challenge": "GCl2c36-KnOt29rKSgz8768kJAWj2arTQoHVxmiV_tY",
-    "approval": {
-      "authenticatorData": "yC4dhRT9Zyx5ZFmoriKuwiO3YClQ2v4xtgPbhRtuG_sFAAAAAQ",
-      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoia2NXcUQwNFZGLXNYSnlGWmRnM3Vhb2JsYmpIRXc4cGFrd2pBMUVlQXJGUSIsIm9yaWdpbiI6Imh0dHBzOi8vY2hhdC5leGFtcGxlLm9yZyJ9",
-      "signature": "MEUCICKOKH0dtJ_zMsgHRGGvgy2sySva5cicPGCEyfyL8PC1AiEAv2Km8h3w8GWUpPVnJg9Hf0vlbDqkbItKhKGTkExDJYg"
-    },
-    "refused": "approval"
-  },
-  {
-    "name": "a passkey's signature by another key",
-    "device": {
-      "approvalKey": {
-        "alg": "webauthn-es256",
-        "credential": "Y3JlZGVudGlhbCAx",
-        "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAENDWc2T59UwqxZbIoQIPfuqMQSUQ1TOlENc7Yf1maYJDdhVtyqm_vDfI-6oHx9szx2FfUtfoH_51MxzpMiuYfIA",
-        "origin": "https://chat.example.org",
-        "rpId": "chat.example.org"
-      },
-      "identityKey": "BIMhHaXI_AqgyuhROgb42i8okFo8MuqJ0x45HFfKbUlFg1rwgGUlWTzQMl1dl73Sj4FR9I8QcHUY0YS0Jwqx0-Y",
-      "keyDocument": {
-        "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiIwR3k4NWtxZGJ6bEk1UFNHQTRXVkIwb2JUTTJkNWl4UzVkaUFReU9LX3AwIiwia2V5cyI6W3sia2V5IjoiQk9RVHlJQzNWX0ZzTXp2VjVkbEROOUFUckFPTEdCUkg1RnRpeFcyVi1sU3BERHVIcUxvVVlRM1VZbU5oOUk3UWR3dXBYTWt6eTNBR0JjcW9RNnhaNFY4IiwibnVtYmVyIjoxLCJzdWl0ZXMiOlsyXX1dLCJzZXF1ZW5jZSI6MSwidiI6MX0",
-        "signature": "XGGeQheTwA8X-ISf6yQH5aZ-gTH3mZLIx6rLBD4RxZPLV7S-CK9c-Rd6f02xiODavOXmevvvSHVvNl5Qs3O3Kw"
-      },
-      "kind": "browser",
-      "name": "Browser",
-      "role": "viewer",
-      "suites": [
-        2
-      ]
-    },
-    "send": {
-      "account": "grn:example/iam/user/1000",
-      "button": "allow_once",
-      "card": "card-1",
-      "device": "0Gy85kqdbzlI5PSGA4WVB0obTM2d5ixS5diAQyOK_p0",
-      "digest": "0f1e",
-      "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
-      "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
-    },
-    "challenge": "GCl2c36-KnOt29rKSgz8768kJAWj2arTQoHVxmiV_tY",
-    "approval": {
-      "authenticatorData": "yC4dhRT9Zyx5ZFmoriKuwiO3YClQ2v4xtgPbhRtuG_sFAAAAAQ",
-      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiR0NsMmMzNi1Lbk90MjlyS1Nnejg3NjhrSkFXajJhclRRb0hWeG1pVl90WSIsIm9yaWdpbiI6Imh0dHBzOi8vY2hhdC5leGFtcGxlLm9yZyJ9",
-      "signature": "MEQCIAsMmVmtnQhhox1yOfFaMpzV1XrLbPtBAghjHUFPSNxHAiB6xDw6QUrVmSE5zcVGhjrqifLvrPTTqva0GvnOAkwQxA"
-    },
-    "refused": "approval"
-  },
-  {
-    "name": "authenticator data that is cut",
-    "device": {
-      "approvalKey": {
-        "alg": "webauthn-es256",
-        "credential": "Y3JlZGVudGlhbCAx",
-        "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAENDWc2T59UwqxZbIoQIPfuqMQSUQ1TOlENc7Yf1maYJDdhVtyqm_vDfI-6oHx9szx2FfUtfoH_51MxzpMiuYfIA",
-        "origin": "https://chat.example.org",
-        "rpId": "chat.example.org"
-      },
-      "identityKey": "BIMhHaXI_AqgyuhROgb42i8okFo8MuqJ0x45HFfKbUlFg1rwgGUlWTzQMl1dl73Sj4FR9I8QcHUY0YS0Jwqx0-Y",
-      "keyDocument": {
-        "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiIwR3k4NWtxZGJ6bEk1UFNHQTRXVkIwb2JUTTJkNWl4UzVkaUFReU9LX3AwIiwia2V5cyI6W3sia2V5IjoiQk9RVHlJQzNWX0ZzTXp2VjVkbEROOUFUckFPTEdCUkg1RnRpeFcyVi1sU3BERHVIcUxvVVlRM1VZbU5oOUk3UWR3dXBYTWt6eTNBR0JjcW9RNnhaNFY4IiwibnVtYmVyIjoxLCJzdWl0ZXMiOlsyXX1dLCJzZXF1ZW5jZSI6MSwidiI6MX0",
-        "signature": "XGGeQheTwA8X-ISf6yQH5aZ-gTH3mZLIx6rLBD4RxZPLV7S-CK9c-Rd6f02xiODavOXmevvvSHVvNl5Qs3O3Kw"
-      },
-      "kind": "browser",
-      "name": "Browser",
-      "role": "viewer",
-      "suites": [
-        2
-      ]
-    },
-    "send": {
-      "account": "grn:example/iam/user/1000",
-      "button": "allow_once",
-      "card": "card-1",
-      "device": "0Gy85kqdbzlI5PSGA4WVB0obTM2d5ixS5diAQyOK_p0",
-      "digest": "0f1e",
-      "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
-      "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
-    },
-    "challenge": "GCl2c36-KnOt29rKSgz8768kJAWj2arTQoHVxmiV_tY",
-    "approval": {
-      "authenticatorData": "yC4dhRT9Zyx5ZFmoriKuwiO3YClQ2v4xtgPbhRtuG_sFAAAA",
-      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiR0NsMmMzNi1Lbk90MjlyS1Nnejg3NjhrSkFXajJhclRRb0hWeG1pVl90WSIsIm9yaWdpbiI6Imh0dHBzOi8vY2hhdC5leGFtcGxlLm9yZyJ9",
-      "signature": "MEYCIQC4V-4C96kWiH9hodCzwXweAs6uGFz3JIChr-pfbWyDZwIhAIpsqWBNvwtE1micYrrtfnyBaunIZXKqDVZR4qPwDROt"
-    },
-    "refused": "approval"
-  },
-  {
-    "name": "client data that is not JSON",
-    "device": {
-      "approvalKey": {
-        "alg": "webauthn-es256",
-        "credential": "Y3JlZGVudGlhbCAx",
-        "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAENDWc2T59UwqxZbIoQIPfuqMQSUQ1TOlENc7Yf1maYJDdhVtyqm_vDfI-6oHx9szx2FfUtfoH_51MxzpMiuYfIA",
-        "origin": "https://chat.example.org",
-        "rpId": "chat.example.org"
-      },
-      "identityKey": "BIMhHaXI_AqgyuhROgb42i8okFo8MuqJ0x45HFfKbUlFg1rwgGUlWTzQMl1dl73Sj4FR9I8QcHUY0YS0Jwqx0-Y",
-      "keyDocument": {
-        "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiIwR3k4NWtxZGJ6bEk1UFNHQTRXVkIwb2JUTTJkNWl4UzVkaUFReU9LX3AwIiwia2V5cyI6W3sia2V5IjoiQk9RVHlJQzNWX0ZzTXp2VjVkbEROOUFUckFPTEdCUkg1RnRpeFcyVi1sU3BERHVIcUxvVVlRM1VZbU5oOUk3UWR3dXBYTWt6eTNBR0JjcW9RNnhaNFY4IiwibnVtYmVyIjoxLCJzdWl0ZXMiOlsyXX1dLCJzZXF1ZW5jZSI6MSwidiI6MX0",
-        "signature": "XGGeQheTwA8X-ISf6yQH5aZ-gTH3mZLIx6rLBD4RxZPLV7S-CK9c-Rd6f02xiODavOXmevvvSHVvNl5Qs3O3Kw"
-      },
-      "kind": "browser",
-      "name": "Browser",
-      "role": "viewer",
-      "suites": [
-        2
-      ]
-    },
-    "send": {
-      "account": "grn:example/iam/user/1000",
-      "button": "allow_once",
-      "card": "card-1",
-      "device": "0Gy85kqdbzlI5PSGA4WVB0obTM2d5ixS5diAQyOK_p0",
-      "digest": "0f1e",
-      "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
-      "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
-    },
-    "challenge": "GCl2c36-KnOt29rKSgz8768kJAWj2arTQoHVxmiV_tY",
-    "approval": {
-      "authenticatorData": "yC4dhRT9Zyx5ZFmoriKuwiO3YClQ2v4xtgPbhRtuG_sFAAAAAQ",
-      "clientDataJSON": "aGVsbG8",
-      "signature": "MEUCIQCWzK4fKm9NvG005PUfLo7UZCp6A5INBSjHlMQaKdtrUAIgLx7O4UDCCYWDxfIbLdqvjFtJmE6nL9saXFjWXgkunBE"
-    },
-    "refused": "approval"
-  },
-  {
-    "name": "a browser without a passkey",
-    "device": {
-      "identityKey": "BAz241ubYw2dpnk9qcUb2-Q9nMlzsop7aq2VcbEbeNM1drWUoUuLueKNUVnZbfzSw064ZuYI-8Y7nR6ThCukxp4",
-      "keyDocument": {
-        "document": "eyJhY2NvdW50IjoiZ3JuOmV4YW1wbGUvaWFtL3VzZXIvMTAwMCIsImF0IjoxODAwMDAwMDAwMDAwLCJkZXZpY2UiOiJqeTFBWW9iR2xRWUhlcXgzNTJhOHZodTRFVFNxQjdUZFRNRmJZLVZOaEhJIiwia2V5cyI6W3sia2V5IjoiQkkwS2pHMWl5YzRNT2lraU9nODNSWXozWTZPc3dMbmJvcnA2aVdfQ29BZG14a1pMQUg4dURyM0JYMzZpUk1teWNJamRaOWZidW91QjdYT3R2NFJrc3pRIiwibnVtYmVyIjoxLCJzdWl0ZXMiOlsyXX1dLCJzZXF1ZW5jZSI6MSwidiI6MX0",
-        "signature": "EgtTqOj-2ekqOYyUn-NSqLCNK0KwRrgr289LmRPAEivvWfWYrCg9x6vYIW1FGfbsHD7A9SXgWLKZkvOSxqcdxg"
-      },
-      "kind": "browser",
-      "name": "No passkey",
-      "role": "viewer",
-      "suites": [
-        2
-      ]
-    },
-    "send": {
-      "account": "grn:example/iam/user/1000",
-      "button": "allow_once",
-      "card": "card-1",
-      "device": "jy1AYobGlQYHeqx352a8vhu4ETSqB7TdTMFbY-VNhHI",
-      "digest": "0f1e",
-      "host": "704jr7ZLnGdxj52Hkr8YpH55PvC9xUqeRXW-Fgzv2Mc",
-      "v": 1,
-      "value": "q9z5Ln10nqHXSehWia6HMCVyz2RsNgiJZFzesLmA9LE"
-    },
-    "challenge": "ZXwhNFKO6XDY_NZSlR7J8978Oa6XQx7ulFw_fQc-cvc",
-    "approval": {
-      "signature": "pgzOdRFlUntCcHx8UUBs4j-qkFO23wF54-h3Z4j4OR2doiLJPllIkYcYbyqCfPqSTyW2HpZg2W07fqpB6i5KAA"
+      "signature": "3Z3OkGLcJX5ai8t2QBXfR1s65CMqflW3uJISV61MuLMqaeVm7hV2x2L85RNtPq3KK7I0_qg736rskb8E-oZTQg"
     },
     "refused": "approval"
   }

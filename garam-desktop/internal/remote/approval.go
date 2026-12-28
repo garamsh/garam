@@ -659,7 +659,7 @@ func (s *service) entriesWith(ctx context.Context, a *approving) ([]format.Signe
 	if err != nil {
 		return nil, err
 	}
-	list, err := format.ReadList(a.account, entries, nil)
+	list, err := format.ReadList(a.account, entries)
 	if err != nil {
 		return nil, err
 	}

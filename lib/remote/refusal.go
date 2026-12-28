@@ -23,7 +23,6 @@ var (
 	ErrFirst         = refuse(errorx.KindInvalidArgument, "first", "a list begins with the device that signs it")
 	ErrPrevious      = refuse(errorx.KindAborted, "previous", "the entry does not go on from the last one")
 	ErrSigner        = refuse(errorx.KindPermissionDenied, "signer", "the signer is not in the list")
-	ErrSignerKind    = refuse(errorx.KindPermissionDenied, "signer_kind", "a browser signs no entry")
 	ErrDeviceKnown   = refuse(errorx.KindAlreadyExists, "device_known", "the device was in the list before")
 	ErrDeviceUnknown = refuse(errorx.KindNotFound, "device_unknown", "the device is not in the list")
 	ErrTooMany       = refuse(errorx.KindResourceExhausted, "too_many", "the list is full")

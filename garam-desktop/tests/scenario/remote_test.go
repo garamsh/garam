@@ -96,7 +96,7 @@ func (r *relay) Begin(_ context.Context, entry format.Signed, _ *format.Hash) er
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.did(entry.Document)
-	list, err := format.ReadList(remoteAccount, []format.Signed{entry}, nil)
+	list, err := format.ReadList(remoteAccount, []format.Signed{entry})
 	if err != nil {
 		return err
 	}

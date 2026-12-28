@@ -110,8 +110,8 @@ func TestApproval_Vectors(t *testing.T) {
 	}
 	offer("the new device's", "new", remote.KindPC, ofNew, "")
 	offer("the listed device's", "listed", remote.KindPC, ofListed, "")
-	offer("a new device of another kind than was chosen", "new", remote.KindBrowser, ofNew, "kind")
-	offer("a listed device that adds another kind", "listed", remote.KindBrowser, ofListed, "kind")
+	offer("a new device of another kind than was chosen", "new", "browser", ofNew, "kind")
+	offer("a listed device that adds another kind", "listed", "browser", ofListed, "kind")
 	offer("the listed device's where the new one's belongs", "new", remote.KindPC, ofListed, "offer")
 	offer("the new device's where the listed one's belongs", "listed", remote.KindPC, ofNew, "offer")
 	changeNew := func(name, refused string, oldNew ...string) {
@@ -129,8 +129,6 @@ func TestApproval_Vectors(t *testing.T) {
 	offer("the listed device's that adds nothing", "listed", remote.KindPC, resign(t, "approval-offer", ofListed, c.pc.identity, adds, ""), "offer")
 	offer("the listed device's without a list", "listed", remote.KindPC, resign(t, "approval-offer", ofListed, c.pc.identity, place, ""), "offer")
 	offer("signed by another key", "new", remote.KindPC, signRaw(t, "approval-offer", ofNew.Document, c.phone.identity), "offer")
-	_, byBrowser := offers(t, id, remote.WayNumbers, c.laptop, c.browser, l)
-	offer("a browser that approves", "listed", remote.KindPC, byBrowser, "offer")
 
 	first, second := remote.TwoNumbers(ofNew, ofListed)
 	again, _ := offers(t, id, remote.WayNumbers, c.laptop, c.pc, l)
@@ -161,7 +159,7 @@ func TestApproval_Vectors(t *testing.T) {
 		{"the first one an hour before the fifth", []int64{now, now + 1, now + 2, now + 3, now + hour}, now + hour, ""},
 	}
 
-	phoneNew, phoneListed := offers(t, id, remote.WayQR, c.browser, c.phone, l)
+	phoneNew, phoneListed := offers(t, id, remote.WayQR, c.tablet, c.phone, l)
 	for _, byNew := range []bool{true, false} {
 		shown, scanning, side := phoneNew, phoneListed, "the new device shows it"
 		if !byNew {
@@ -197,7 +195,7 @@ func TestApproval_Vectors(t *testing.T) {
 	neither := "RD1." + base64.RawURLEncoding.EncodeToString(raw)
 	made.QR = append(made.QR, qrCase{"a side that is neither", false, neither, phoneListed, phoneNew, made.QR[5].Proof, "code"})
 
-	joined, err := remote.ReadList(account, l.Entries(), nil)
+	joined, err := remote.ReadList(account, l.Entries())
 	require.NoError(t, err)
 	take := func(on *remote.List, device remote.Device, by actor) {
 		entry, err := on.SignAddUnchecked(device, now, by.id(), by.approval)
@@ -214,7 +212,7 @@ func TestApproval_Vectors(t *testing.T) {
 	}
 	join("the list goes on and adds this device", c.laptop.device, joined, "")
 	later := listed(t, c.pc, c.phone)
-	take(later, c.browser.device, c.phone)
+	take(later, c.tablet.device, c.phone)
 	take(later, c.laptop.device, c.pc)
 	at, _ := l.Newest()
 	unknown := c.pc.id().String()
@@ -305,7 +303,7 @@ func TestApproval_Vectors(t *testing.T) {
 	}
 	for _, tc := range file.Joins {
 		t.Run("join/"+tc.Name, func(t *testing.T) {
-			l, err := remote.ReadList(file.Account, tc.Entries, nil)
+			l, err := remote.ReadList(file.Account, tc.Entries)
 			require.NoError(t, err)
 			sponsor, err := remote.SponsorOf(file.Account, tc.Own, remote.WayNumbers, id, tc.Listed)
 			require.NoError(t, err)
@@ -325,7 +323,7 @@ func listMember(t *testing.T, offer remote.Signed) string {
 
 func TestReadClaim_Vectors(t *testing.T) {
 	c := newCast(t, 7)
-	l := listed(t, c.pc, c.browser)
+	l := listed(t, c.pc, c.tablet)
 	type claimVectors struct {
 		Account string          `json:"account"`
 		Entries []remote.Signed `json:"entries"`
@@ -339,29 +337,28 @@ func TestReadClaim_Vectors(t *testing.T) {
 		{"this session", "session-1", claim, ""},
 		{"another session", "session-2", claim, "claim"},
 		{"another form", "session-1", resign(t, "session", claim, c.pc.identity, `"v":1`, `"v":1,"x":1`), "form"},
-		{"another key", "session-1", signRaw(t, "session", claim.Document, c.browser.identity), "signature"},
-		{"another purpose", "session-1", signRaw(t, "leaving", claim.Document, c.pc.identity), "signature"},
+		{"another key", "session-1", signRaw(t, "session", claim.Document, c.tablet.identity), "signature"},
+		{"another purpose", "session-1", signRaw(t, "key-document", claim.Document, c.pc.identity), "signature"},
 		{"another account", "session-1", resign(t, "session", claim, c.pc.identity, "user/1000", "user/1001"), "account"},
 		{"a device that is not listed", "session-1", stranger, "device_unknown"},
 	}})
 	for _, tc := range file.Cases {
 		t.Run(tc.Name, func(t *testing.T) {
-			l, err := remote.ReadList(file.Account, file.Entries, nil)
+			l, err := remote.ReadList(file.Account, file.Entries)
 			require.NoError(t, err)
 			_, err = l.ReadClaim(tc.Claim, tc.Session)
 			requireRefused(t, tc.Refused, err)
 		})
 	}
 
-	entry, _ := l.Newest()
-	own, err := remote.Claim{Account: account, At: now, Device: c.browser.id(), Session: "s"}.Sign(c.browser.identity)
+	own, err := remote.Claim{Account: account, At: now, Device: c.tablet.id(), Session: "s"}.Sign(c.tablet.identity)
 	require.NoError(t, err)
 	id, err := l.ReadClaim(own, "s")
 	require.NoError(t, err)
-	require.Equal(t, c.browser.id(), id)
-	leaving, err := remote.Leaving{Account: account, Device: c.browser.id(), Entry: entry}.Sign(c.browser.identity)
+	require.Equal(t, c.tablet.id(), id)
+	removal, err := l.SignRemove(c.tablet.id(), now, c.pc.id(), c.pc.approval)
 	require.NoError(t, err)
-	require.NoError(t, l.Leave(leaving))
+	require.NoError(t, l.Take(removal))
 	_, err = l.ReadClaim(own, "s")
 	requireRefused(t, "device_unknown", err)
 }

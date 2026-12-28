@@ -336,9 +336,7 @@ func newOtherAs(t *testing.T, kind format.Kind, name string, role format.Role) o
 	o := other{identity: identity, approval: approval, Device: format.Device{
 		IdentityKey: identityPoint, Kind: kind, Name: name, Role: role, Suites: suites,
 	}}
-	if kind != format.KindBrowser {
-		o.ApprovalKey = &format.ApprovalKey{Alg: format.AlgorithmP256, Key: approvalPoint}
-	}
+	o.ApprovalKey = &format.ApprovalKey{Alg: format.AlgorithmP256, Key: approvalPoint}
 	// receiving is the key of suite 2, which every device here that
 	// opens anything has; a host has one of suite 1 too.
 	var err error
@@ -705,7 +703,7 @@ func TestApproval_ByACodeThatANewPhoneScans(t *testing.T) {
 // A new PC takes part only where the listed device adds a PC, or says
 // nothing of what it adds.
 func TestApproval_OfAnotherKindIsNotTheNewPCs(t *testing.T) {
-	for adds, mine := range map[format.Kind]bool{format.KindPC: true, "": true, format.KindPhone: false, format.KindBrowser: false} {
+	for adds, mine := range map[format.Kind]bool{format.KindPC: true, "": true, format.KindPhone: false, "browser": false} {
 		around(t, func(t *testing.T, g *garam, a *pc) {
 			a.turnOn(t)
 			b := newPC(t, g, "Laptop")
@@ -1037,7 +1035,7 @@ func TestFollow_AForkStopsRemoteUseUntilThePersonChooses(t *testing.T) {
 		phone := newOther(t, format.KindPhone, "Phone")
 		phone.add(t, a)
 		b.stop()
-		first, err := format.ReadList(account, entries, nil)
+		first, err := format.ReadList(account, entries)
 		require.NoError(t, err)
 		key := keyOf(t, a, "approval")
 		fork, err := first.SignRemove(b.self(t), time.Now().UnixMilli(), a.self(t), key)
@@ -1741,7 +1739,7 @@ func TestFollow_AStopEndsTheConnectionThatIsOpen(t *testing.T) {
 		phone := newOther(t, format.KindPhone, "Phone")
 		before := g.list.Entries()
 		phone.add(t, a)
-		first, err := format.ReadList(account, before, nil)
+		first, err := format.ReadList(account, before)
 		require.NoError(t, err)
 		fork, err := first.SignRemove(a.self(t), time.Now().UnixMilli(), a.self(t), keyOf(t, a, "approval"))
 		require.NoError(t, err)

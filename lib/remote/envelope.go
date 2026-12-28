@@ -358,7 +358,7 @@ func (r Recipient) check(e Envelope) (head Head, from, self Device, err error) {
 	if head.Account != r.Account || head.To != r.Self {
 		return refuse(ErrRecipient)
 	}
-	from, ok := r.List.Reachable(head.From)
+	from, ok := r.List.Device(head.From)
 	if !ok {
 		return refuse(ErrSender)
 	}

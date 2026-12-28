@@ -101,7 +101,7 @@ func (s *service) answerHeld(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		if _, ok := d.reachable(one.from); ok && peer.Marks.Through < one.number-1 {
+		if _, ok := d.list.Device(one.from); ok && peer.Marks.Through < one.number-1 {
 			at++
 			continue
 		}
@@ -143,7 +143,7 @@ func (s *service) receiveOne(ctx context.Context, e format.Envelope, acts bool) 
 	if refused != nil {
 		return s.unopened(ctx, d, e, refused)
 	}
-	from, ok := d.reachable(taken.Head.From)
+	from, ok := d.list.Device(taken.Head.From)
 	if !ok {
 		// A browser, which is answered nothing and done nothing for.
 		s.log.WarnContext(ctx, "an envelope of a device that is not spoken with was dropped", "from", taken.Head.From)
@@ -396,7 +396,7 @@ func (s *service) arrived(ctx context.Context, ready Ready) error {
 		s.withdraw(ctx, d)
 	}
 	for _, id := range d.list.Devices() {
-		if _, ok := d.reachable(id); !ok || id == d.Device {
+		if _, ok := d.list.Device(id); !ok || id == d.Device {
 			continue
 		}
 		if err := s.askMissing(ctx, d, id, ready.Kept[id]); err != nil {
@@ -478,7 +478,7 @@ func (s *service) beginSaid(ctx context.Context, d device, message string) error
 		if err != nil {
 			return err
 		}
-		if _, ok := d.reachable(said.Device); !ok {
+		if _, ok := d.list.Device(said.Device); !ok {
 			// Nothing begins for a device that was removed, least of all what
 			// waited for a number that can no longer come.
 			s.log.WarnContext(ctx, "words from a device that is served no more are not begun", "device", said.Device)

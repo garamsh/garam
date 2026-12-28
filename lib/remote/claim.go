@@ -27,7 +27,7 @@ func (l *List) ReadClaim(claim Signed, session string) (Hash, error) {
 	if c.Account != l.account {
 		return Hash{}, ErrAccount
 	}
-	device, ok := l.Reachable(c.Device)
+	device, ok := l.Device(c.Device)
 	if !ok {
 		return Hash{}, ErrDeviceUnknown
 	}

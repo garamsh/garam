@@ -14,7 +14,7 @@ import (
 const (
 	// liveFor is how long a live word may be taken (Section 8.5).
 	liveFor = 2 * time.Minute
-	// mostUndelivered is how many words one erase names (Section 10.8).
+	// mostUndelivered is how many words one erase names (Section 10.7).
 	mostUndelivered = 1000
 )
 
@@ -142,7 +142,7 @@ func (s *service) send(ctx context.Context, d device, to format.Hash, head forma
 	if err := s.on(ctx); err != nil {
 		return err
 	}
-	device, ok := d.reachable(to)
+	device, ok := d.list.Device(to)
 	if !ok {
 		return format.ErrDeviceUnknown
 	}
@@ -181,7 +181,7 @@ func (s *service) send(ctx context.Context, d device, to format.Hash, head forma
 }
 
 // erase tells a device what it is to delete, under a new number, until
-// it says that it did (Section 10.8).
+// it says that it did (Section 10.7).
 func (s *service) erase(ctx context.Context, d device, to format.Hash) error {
 	number, at, again, err := s.repository.Stamp(ctx, d.Folder, to, format.ClassLatest, s.now().UnixMilli())
 	if err != nil {
@@ -218,7 +218,7 @@ func (s *service) erase(ctx context.Context, d device, to format.Hash) error {
 // eraseAll tells each device what it was not yet told to delete.
 func (s *service) eraseAll(ctx context.Context, d device) error {
 	for _, id := range d.list.Devices() {
-		if _, ok := d.reachable(id); !ok || id == d.Device {
+		if _, ok := d.list.Device(id); !ok || id == d.Device {
 			continue
 		}
 		peer, err := s.repository.Peer(ctx, d.Folder, id)
@@ -239,7 +239,7 @@ func (s *service) eraseAll(ctx context.Context, d device) error {
 }
 
 // tellPhones gives each phone of the list a kept news and has it woken
-// (Section 10.9). names are the bots it tells of besides that of its chat.
+// (Section 10.8). names are the bots it tells of besides that of its chat.
 // Sending comes after the words are kept: a phone that is not sent to now
 // is given the word later, as any kept one is.
 func (s *service) tellPhones(ctx context.Context, d device, news format.NewsData, names []string) error {
@@ -249,7 +249,7 @@ func (s *service) tellPhones(ctx context.Context, d device, news format.NewsData
 	}
 	words := map[format.Hash]Queued{}
 	for _, id := range d.list.Devices() {
-		if phone, ok := d.reachable(id); ok && phone.Kind == format.KindPhone && id != d.Device {
+		if phone, ok := d.list.Device(id); ok && phone.Kind == format.KindPhone && id != d.Device {
 			words[id] = Queued{ID: format.NewRandomID(), Name: format.SayNews, Data: data, Names: names}
 		}
 	}
@@ -284,7 +284,7 @@ func (s *service) confirmList(ctx context.Context, d device, entries []Entry) er
 			return err
 		}
 		for _, id := range d.list.Devices() {
-			if _, ok := d.reachable(id); !ok || id == d.Device {
+			if _, ok := d.list.Device(id); !ok || id == d.Device {
 				continue
 			}
 			if err := s.repository.Queue(ctx, d.Folder, id, Queued{ID: format.NewRandomID(), Name: format.SayListConfirmed, Data: data}); err != nil {

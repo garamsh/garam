@@ -9,7 +9,6 @@ Every source cited in [spec.md](spec.md). All were checked on **2026-12-27**.
 | RFC2104 | HMAC: Keyed-Hashing for Message Authentication | Informational, 1997-02 | https://www.rfc-editor.org/rfc/rfc2104 |
 | RFC2119 | Key words for use in RFCs to Indicate Requirement Levels | BCP 14, 1997-03 | https://www.rfc-editor.org/rfc/rfc2119 |
 | RFC4648 | The Base16, Base32, and Base64 Data Encodings | Proposed Standard, 2006-10 | https://www.rfc-editor.org/rfc/rfc4648 |
-| RFC5280 | Internet X.509 Public Key Infrastructure Certificate and Certificate Revocation List (CRL) Profile | Proposed Standard, 2008-05 | https://www.rfc-editor.org/rfc/rfc5280 |
 | RFC7518 | JSON Web Algorithms (JWA) | Proposed Standard, 2015-05 | https://www.rfc-editor.org/rfc/rfc7518 |
 | RFC7748 | Elliptic Curves for Security | Informational, 2016-01 | https://www.rfc-editor.org/rfc/rfc7748 |
 | RFC8174 | Ambiguity of Uppercase vs Lowercase in RFC 2119 Key Words | BCP 14, 2017-05 | https://www.rfc-editor.org/rfc/rfc8174 |
@@ -19,7 +18,6 @@ Every source cited in [spec.md](spec.md). All were checked on **2026-12-27**.
 | FIPS180-4 | Secure Hash Standard (SHS) | NIST standard, final | https://csrc.nist.gov/pubs/fips/180-4/upd1/final |
 | FIPS186-5 | Digital Signature Standard (DSS) | NIST standard, final | https://csrc.nist.gov/pubs/fips/186-5/final |
 | SEC1 | SEC 1: Elliptic Curve Cryptography, Version 2.0 | Standards for Efficient Cryptography, 2009-05 | https://www.secg.org/sec1-v2.pdf |
-| WEBAUTHN-3 | Web Authentication: An API for accessing Public Key Credentials, Level 3 | W3C Recommendation, 2026-08-25 | https://www.w3.org/TR/webauthn-3/ |
 | JSON-SCHEMA | JSON Schema, Draft 2020-12 | Published by the JSON Schema project, not a standard of a standards body | https://json-schema.org/draft/2020-12 |
 
 ## Notes on choices

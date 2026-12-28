@@ -132,7 +132,7 @@ type far struct {
 
 	// sealed is the time of the envelope each thing held came in, erased
 	// that of the erase that named a thing, and erasedAll that of the last
-	// that named all (Section 10.8).
+	// that named all (Section 10.7).
 	sealed, erased map[format.ItemRef]int64
 	erasedAll      int64
 }
@@ -184,7 +184,7 @@ func (d device) hosts() map[format.Hash]format.Device {
 		return hosts
 	}
 	for _, id := range d.list.Devices() {
-		if one, ok := d.reachable(id); ok && id != d.Device && one.Kind == format.KindPC && one.Role.Hosts() {
+		if one, ok := d.list.Device(id); ok && id != d.Device && one.Kind == format.KindPC && one.Role.Hosts() {
 			hosts[id] = one
 		}
 	}
@@ -1002,7 +1002,7 @@ func (s *service) eraseFar(ctx context.Context, h *heard) error {
 	if err := h.word.Read(&data); err != nil {
 		return err
 	}
-	// The words are set apart before anything is deleted (Section 10.8).
+	// The words are set apart before anything is deleted (Section 10.7).
 	if err := s.repository.Undelivered(ctx, h.d.Folder, id, data.Undelivered); err != nil {
 		return err
 	}

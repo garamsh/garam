@@ -235,8 +235,6 @@ func httpListener(t *testing.T, addr netip.Addr) netip.AddrPort {
 	return netip.MustParseAddrPort(listener.Addr().String())
 }
 
-// TestSandbox_SendsOutOnlyWhatItsRulesAllow holds NET-1 through the proxy: a tunnel and a plain HTTP
-// request reach a port a rule names, the proxy refuses another port of the same host, and nothing
 // The proxy of a run on the PC's own network is at a port of the run's own and asks for a word of the
 // run's own, which no command line holds. A connection that does not show it is carried nowhere.
 func TestUnisolated_TheProxyPortAsksForTheRunsOwnWord(t *testing.T) {
@@ -282,6 +280,45 @@ func TestUnisolated_TheProxyPortAsksForTheRunsOwnWord(t *testing.T) {
 	_, said := run(t, p, "one", "bash", "-c", `curl -s -x "$1" "$2"`, "-", "http://"+one.Host, "http://"+web.String()+"/")
 	assert.Contains(t, said, "unset for that command")
 	assert.NotContains(t, said, word)
+	tunnel := func(proxy string) string {
+		_, out := run(t, p, "one", "bash", "-c", `curl -s -p -o /dev/null -w '%{http_connect}' -x "$1" "$2"`, "-", proxy, "http://"+web.String()+"/")
+		return out
+	}
+	assert.Equal(t, "407", tunnel("http://"+one.Host))
+	assert.Equal(t, "200", tunnel(one.String()))
+}
+
+// What the destination is sent holds nothing of the proxy's word, and neither does a log of the place or of the
+// run.
+func TestUnisolated_TheProxysWordReachesNoDestinationAndNoLog(t *testing.T) {
+	requireSandbox(t)
+	addr := hostAddr(t)
+	listener, err := net.Listen("tcp", netip.AddrPortFrom(addr, 0).String())
+	require.NoError(t, err)
+	sent := make(chan http.Header, 1)
+	server := &http.Server{Handler: http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { sent <- r.Header }), ReadHeaderTimeout: time.Second}
+	go func() { _ = server.Serve(listener) }()
+	t.Cleanup(func() { _ = server.Close() })
+	cfg := testConfig(t)
+	opening(&cfg)
+	logs := logged(&cfg)
+	p := newTestProvider(t, cfg)
+	running(t, p, "one", unisolatedSpec(openBot))
+	_, named := run(t, p, "one", "bash", "-c", `printf %s "$HTTP_PROXY"`)
+	proxy, err := url.Parse(named)
+	require.NoError(t, err)
+	word, _ := proxy.User.Password()
+	require.NotEmpty(t, word)
+
+	run(t, p, "one", "curl", "-s", "http://"+listener.Addr().String()+"/")
+	run(t, p, "one", "curl", "-s", "-x", "http://garam:wrong@"+proxy.Host, "http://"+listener.Addr().String()+"/")
+
+	header := <-sent
+	assert.Empty(t, header.Get("Proxy-Authorization"))
+	ran, err := os.ReadFile(filepath.Join(p.cfg.dir("one"), "log"))
+	require.NoError(t, err)
+	assert.NotContains(t, string(ran), word)
+	assert.NotContains(t, logs.String(), word)
 }
 
 // A program that cannot give the proxy's password goes out directly once the proxy variables are unset for
@@ -335,6 +372,8 @@ func TestSandbox_ReachesItsProxyWithNoUserOrPassword(t *testing.T) {
 	assert.Equal(t, "200", out)
 }
 
+// TestSandbox_SendsOutOnlyWhatItsRulesAllow holds NET-1 through the proxy: a tunnel and a plain HTTP
+// request reach a port a rule names, the proxy refuses another port of the same host, and nothing
 // leaves the workspace except through the proxy.
 func TestSandbox_SendsOutOnlyWhatItsRulesAllow(t *testing.T) {
 	requireSandbox(t)

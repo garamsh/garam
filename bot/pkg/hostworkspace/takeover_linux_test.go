@@ -901,19 +901,22 @@ func TestStart_LimitsTheUnitOnceItsRunnerStarted(t *testing.T) {
 }
 
 // A helper of an earlier version does not know the flag that asks for a word and ends at it, so its run is
-// given none and reaches its proxy at the fixed port, as it did.
+// given none and reaches its proxy at the fixed port on a network of its own, as it did, a run of a Bot whose
+// isolation is off among them.
 func TestBefore_ARunOfAnEarlierVersionReachesItsProxyAtTheFixedPort(t *testing.T) {
 	cfg, _ := outlivedConfig(t)
+	cfg.ReadOnly = append(cfg.ReadOnly, cfg.Helper)
+	opening(&cfg)
 	own, started := cfg, cfg
-	folder := t.TempDir()
+	// Not below /tmp, which a run with no sandbox has its own of.
+	folder := outsideTmp(t)
 	program, err := os.ReadFile(cfg.Helper)
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(filepath.Join(folder, filepath.Base(cfg.Helper)), program, 0o700)) //nolint:gosec // a program
 	own.Before = func() (string, string) { return "0.9", folder }
 	own.StartRunner = (&units{}).start(t, &started)
 	p := newTestProvider(t, own)
-	rule := v1alpha1.EgressRule{Prefix: netip.PrefixFrom(publicAddr, 32), Protocol: v1alpha1.ProtocolTCP}
-	running(t, p, "one", v1alpha1.Spec{Egress: []v1alpha1.EgressRule{rule}})
+	running(t, p, "one", unisolatedSpec(openBot))
 
 	_, out := run(t, p, "one", "bash", "-c", `printf %s "$HTTPS_PROXY"`)
 	code, said := run(t, p, "one", guestHelperPath, "egress-connect", netip.AddrPortFrom(publicAddr, 443).String())

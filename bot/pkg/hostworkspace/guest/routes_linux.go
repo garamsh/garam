@@ -12,7 +12,9 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
+	"sync"
 	"syscall"
 	"time"
 
@@ -225,18 +227,35 @@ func (g *helper) stop(w http.ResponseWriter, r *http.Request) {
 }
 
 // forward joins each connection to the sandbox's proxy port with one to the egress proxy's socket, and,
-// where want is set, only once the connection has shown that credential (authorized).
+// where want is set, only once the connection has shown that credential (authorized). Of the connections
+// that have not shown it yet, unshownLimit are held at most, the oldest ending for a newer one: whatever
+// shares the network may connect, and the workspace's own show the credential as soon as they connect. An
+// Accept that fails, as one does while the helper has no descriptor left, is tried again: only the
+// listener's close ends it.
 func (g *helper) forward(listener net.Listener, want string) {
+	var unshown unshownConns
+	var wait time.Duration
 	for {
 		conn, err := listener.Accept()
-		if err != nil {
+		if errors.Is(err, net.ErrClosed) {
 			return
+		}
+		if err != nil {
+			wait = min(max(2*wait, 5*time.Millisecond), time.Second)
+			time.Sleep(wait)
+			continue
+		}
+		wait = 0
+		if want != "" {
+			unshown.add(conn)
 		}
 		go func() {
 			var sent io.Reader = conn
 			if want != "" {
 				var err error
-				if sent, err = authorized(conn, want); err != nil {
+				sent, err = authorized(conn, want)
+				unshown.remove(conn)
+				if err != nil {
 					conn.Close()
 					return
 				}
@@ -249,6 +268,31 @@ func (g *helper) forward(listener net.Listener, want string) {
 			join(proxy, conn, bufio.NewReader(sent))
 		}()
 	}
+}
+
+// unshownLimit is how many connections the proxy port holds that have not shown its word.
+const unshownLimit = 128
+
+// unshownConns are those connections, oldest first.
+type unshownConns struct {
+	mu    sync.Mutex
+	conns []net.Conn
+}
+
+func (u *unshownConns) add(conn net.Conn) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if len(u.conns) == unshownLimit {
+		_ = u.conns[0].Close()
+		u.conns = u.conns[1:]
+	}
+	u.conns = append(u.conns, conn)
+}
+
+func (u *unshownConns) remove(conn net.Conn) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.conns = slices.DeleteFunc(u.conns, func(c net.Conn) bool { return c == conn })
 }
 
 func writeJSON(w http.ResponseWriter, v any) {

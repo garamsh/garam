@@ -10,6 +10,7 @@ import (
 	"crypto/subtle"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -272,6 +273,30 @@ const proxyAsksVariable = "GARAM_BOT_PROXY_ASKS"
 
 // ProxyAsks reports whether the proxy of this run asks for the word in the proxy variables.
 func ProxyAsks() bool { return os.Getenv(proxyAsksVariable) != "" }
+
+// Redact is text with the word of this run's proxy starred out, as it is and as the header carries it, so
+// that what a program printed of its proxy's address is not passed on with it. The stars are as many as
+// what they cover.
+func Redact(text string) string {
+	if !ProxyAsks() {
+		return text
+	}
+	for _, name := range proxyNames {
+		u, err := url.Parse(os.Getenv(name))
+		if err != nil || u.User == nil {
+			continue
+		}
+		word, _ := u.User.Password()
+		if word == "" {
+			continue
+		}
+		for _, secret := range []string{word, base64.StdEncoding.EncodeToString([]byte(u.User.Username() + ":" + word))} {
+			text = strings.ReplaceAll(text, secret, strings.Repeat("*", len(secret)))
+		}
+	}
+
+	return text
+}
 
 // EgressEnv is the adapter's proxy variables and the variables that name the roots its tools trust,
 // to pass on to its harness so it and the tools it runs reach what the workspace may reach. A proxy

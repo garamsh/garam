@@ -487,8 +487,6 @@ func reasonOf(err error) format.Reason {
 		return format.ReasonTooLate
 	case errors.Is(err, ErrAnswerHere), errors.Is(err, ErrStopHere):
 		return format.ReasonAnswerOnHost
-	case errors.Is(err, errLimit):
-		return format.ReasonLimit
 	}
 	return format.ReasonUnavailable
 }

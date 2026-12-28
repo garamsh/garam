@@ -338,27 +338,6 @@ func TestAnswer_OfARemovedDeviceIsNotGiven(t *testing.T) {
 	})
 }
 
-// A browser is judged before its answer is given.
-func TestAnswer_OfABrowser(t *testing.T) {
-	with(t, format.KindBrowser, func(t *testing.T, g *garam, a *pc, v *viewer) {
-		require.NoError(t, a.ServeWeb(t.Context(), true))
-		a.hub.asks("mira", "one")
-		card := v.waits("Which one?")
-		require.NoError(t, a.ServeWeb(t.Context(), false))
-		assert.Equal(t, format.ReasonWebOff, v.keeps(format.SayCardAnswer, picks(card, "0")).Reason)
-		assert.Empty(t, a.hub.presses())
-		require.NoError(t, a.ServeWeb(t.Context(), true))
-		a.stop()
-		v.numbers[format.ClassKept]++
-		word := v.word(format.SayCardAnswer, picks(card, "0"))
-		v.give(v.seal(format.ClassKept, v.numbers[format.ClassKept], word))
-		a.start()
-		synctest.Wait()
-		assert.Equal(t, format.OutcomeReceived, receiptOf(t, v.hears(), word.ID).Outcome)
-		assert.Len(t, a.hub.presses(), 1)
-	})
-}
-
 // Where the bots' daemon does not answer yet, a word waits for it and
 // those after it wait for that one.
 func TestAnswer_WaitsForTheDaemon(t *testing.T) {
@@ -470,22 +449,6 @@ func TestAnswer_OfADeviceThatViewsNothingIsNotGiven(t *testing.T) {
 		assert.Empty(t, a.hub.presses())
 		assert.Equal(t, format.OutcomeReceived, v.keeps(format.SayCardAnswer, picks(card, "0")).Outcome, "control")
 	})
-}
-
-func TestAnswer_OfABrowserThatIsNotServed(t *testing.T) {
-	for reason, end := range map[format.Reason]func(g *garam, a *pc){
-		format.ReasonReleased: func(*garam, *pc) { later(31 * day) },
-		format.ReasonClock:    func(g *garam, a *pc) { g.set(func() { g.skew = -day }); a.restart() },
-	} {
-		with(t, format.KindBrowser, func(t *testing.T, g *garam, a *pc, v *viewer) {
-			require.NoError(t, a.ServeWeb(t.Context(), true))
-			a.hub.asks("mira", "one")
-			card := v.waits("Which one?")
-			end(g, a)
-			assert.Equal(t, reason, v.keeps(format.SayCardAnswer, picks(card, "0")).Reason)
-			assert.Empty(t, a.hub.presses())
-		})
-	}
 }
 
 // under is the card of each message of a page that carries one.

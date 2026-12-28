@@ -49,8 +49,7 @@ func write(bot, text string) format.ChatWriteData {
 // Whatever a caller read before, nothing is opened or sealed once remote
 // use is off or stopped, or for a device that is not in use.
 func TestSeal_LooksEachTimeWhetherItMay(t *testing.T) {
-	with(t, format.KindBrowser, func(t *testing.T, g *garam, a *pc, v *viewer) {
-		require.NoError(t, a.ServeWeb(t.Context(), true))
+	with(t, format.KindPhone, func(t *testing.T, g *garam, a *pc, v *viewer) {
 		v.views()
 		word := v.word(format.SayAck, nil)
 		e := v.seal(format.ClassLive, 50, v.word(format.SayViewGet, format.ViewGetData{}))
@@ -71,7 +70,7 @@ func TestSeal_LooksEachTimeWhetherItMay(t *testing.T) {
 		require.NoError(t, err)
 		a.restart()
 
-		v.leave(t, g)
+		require.NoError(t, a.Remove(t.Context(), v.ID()))
 		synctest.Wait()
 		assert.ErrorIs(t, remote.SealTo(t.Context(), a.Service, v.ID(), word), format.ErrDeviceUnknown)
 		assert.Error(t, remote.OpenOf(t.Context(), a.Service, e))
@@ -279,54 +278,11 @@ func TestReceive_GaramKeepsOnlyWhatMayStillBeTaken(t *testing.T) {
 		assert.Len(t, a.hub.wrote(), 1)
 		assert.Empty(t, g.waiting[self])
 
-		again := v.seal(format.ClassLatest, 1, v.word(format.SayOpened, nil))
+		again := v.seal(format.ClassLatest, 1, v.word(format.SayViewGet, format.ViewGetData{}))
 		v.give(again)
 		assert.Empty(t, g.waiting[self])
 		v.give(again)
 		assert.Empty(t, g.waiting[self], "its number was used")
-	})
-}
-
-// A clock that was set back gives a browser no more time than garam's
-// clock agreed with.
-func TestBrowser_IsVoidByTheLatestTimeThatWasAgreed(t *testing.T) {
-	with(t, format.KindBrowser, func(t *testing.T, g *garam, a *pc, v *viewer) {
-		require.NoError(t, a.ServeWeb(t.Context(), true))
-		later(31 * day)
-		a.restart()
-		a.ahead.Store(int64(-3 * day))
-		v.at = time.Now().Add(-3 * day).UnixMilli()
-		v.give(v.seal(format.ClassLive, 1, v.word(format.SayViewGet, format.ViewGetData{})))
-		assert.Equal(t, 1, count(t, a, "SELECT void FROM remote_peers"))
-	})
-}
-
-func TestBrowser_StaysVoidOnceItWas(t *testing.T) {
-	with(t, format.KindBrowser, func(t *testing.T, g *garam, a *pc, v *viewer) {
-		require.NoError(t, a.ServeWeb(t.Context(), true))
-		a.ahead.Store(int64(31 * day))
-		v.at = time.Now().Add(31 * day).UnixMilli()
-		v.give(v.seal(format.ClassLive, 1, v.word(format.SayViewGet, format.ViewGetData{})))
-		require.Equal(t, 1, count(t, a, "SELECT void FROM remote_peers"))
-		a.ahead.Store(0)
-		assert.True(t, a.status(t).Devices[1].Released, "released, whatever the agreed time says")
-		_, err := a.db.Exec("UPDATE remote_peers SET sent_at = 0")
-		require.NoError(t, err)
-		v.at, v.read, v.numbers[format.ClassLive] = 0, len(g.sent), 1
-		assert.Equal(t, format.ReasonReleased, v.refused(format.SayViewGet, format.ViewGetData{}))
-	})
-}
-
-// An opened that garam held back counts from when it was said.
-func TestBrowser_OpenedCountsFromItsOwnTime(t *testing.T) {
-	with(t, format.KindBrowser, func(t *testing.T, g *garam, a *pc, v *viewer) {
-		require.NoError(t, a.ServeWeb(t.Context(), true))
-		opened := v.seal(format.ClassLatest, 1, v.word(format.SayOpened, nil))
-		// The PC's key is as old, so that it still opens it.
-		later(6 * day)
-		v.give(opened)
-		later(25 * day)
-		assert.Equal(t, format.ReasonReleased, v.refused(format.SayViewGet, format.ViewGetData{}))
 	})
 }
 
@@ -398,15 +354,12 @@ func TestSettled_NumbersAreToldAndForgotten(t *testing.T) {
 func TestEnded_IsNoRequest(t *testing.T) {
 	with(t, format.KindPhone, func(t *testing.T, g *garam, a *pc, v *viewer) {
 		bot, _ := v.of("Mira")
-		asked := count(t, a, "SELECT asked_at FROM remote_peers")
-		require.NotZero(t, asked)
 		lost := v.seal(format.ClassKept, 1, v.word(format.SayChatWrite, write(bot, "lost")))
 		lost.Ciphertext = nil
 		later(8 * day)
 		g.set(func() { g.ended[a.self(t)] = []format.Envelope{lost} })
 		a.restart()
 		assert.Equal(t, 1, count(t, a, "SELECT through FROM remote_peers"))
-		assert.Equal(t, asked, count(t, a, "SELECT asked_at FROM remote_peers"))
 	})
 }
 
@@ -630,25 +583,6 @@ func TestChats_TellNothingOfWhatIsNotTold(t *testing.T) {
 		v.views()
 		assert.Zero(t, count(t, a, "SELECT count(*) FROM remote_chats WHERE bot = 'noah'"))
 		assert.Zero(t, count(t, a, "SELECT count(*) FROM remote_items WHERE bot = 'noah'"))
-	})
-}
-
-// A part of a message counts as a message.
-func TestBrowser_PartsCountToo(t *testing.T) {
-	with(t, format.KindBrowser, func(t *testing.T, g *garam, a *pc, v *viewer) {
-		require.NoError(t, a.ServeWeb(t.Context(), true))
-		a.hub.say("mira", "M", "hello", false)
-		_, chat := v.of("Mira")
-		v.page(format.ChatGetData{Chat: chat})
-		_, err := a.db.Exec("UPDATE remote_given SET messages = iif(rowid = 1, 499, 0)")
-		require.NoError(t, err)
-		ask := func() string {
-			answers := v.asks(format.SayMessageGet, format.MessageGetData{Chat: chat, Message: "M"})
-			require.Len(t, answers, 1)
-			return answers[0].Name
-		}
-		assert.Equal(t, format.SayMessagePart, ask())
-		assert.Equal(t, format.SayRefused, ask())
 	})
 }
 

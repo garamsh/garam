@@ -83,11 +83,6 @@ type Use struct {
 	Stopped Stopped
 	// By is the device that named the entry of a StoppedEntry.
 	By format.Hash
-	// Web says that this PC serves the browsers of the list.
-	Web bool
-	// Agreed is the latest time of this PC's clock while garam's agreed
-	// with it, in milliseconds.
-	Agreed int64
 	// Claimed is the session of garam's that said last it is this PC.
 	Claimed string
 	// Removed is when another device removed this PC, zero where none
@@ -138,8 +133,7 @@ type Entry struct {
 
 // Followed is the list a device follows, as it is stored.
 type Followed struct {
-	Entries  []Entry
-	Leavings []format.Signed
+	Entries []Entry
 }
 
 // Document is the last key document taken of a device.
@@ -158,19 +152,11 @@ type Listed struct {
 	Role format.Role
 	// Self is this PC.
 	Self bool
-	// Left is a browser that signed out.
-	Left bool
 	// Added is when it was added, and By the device that approved it.
 	Added time.Time
 	By    format.Hash
 	// New is one the person has not yet said they saw.
 	New bool
-	// Released is a browser that this PC serves no more, for 30 days
-	// without use.
-	Released bool
-	// LimitedAt is when this PC last found a browser at a limit of
-	// messages, zero for never.
-	LimitedAt time.Time
 }
 
 // Status is how remote use stands.
@@ -193,9 +179,6 @@ type Act struct {
 	// Devices are those it is about: the one that is added, or those that
 	// are removed.
 	Devices []format.Device
-	// Left are browsers that signed out, which are removed with it
-	// (Section 5.6).
-	Left []format.Device
 	// Leaves are the devices of the list this PC follows, where the act
 	// ends that and deletes this PC's keys for it.
 	Leaves []format.Device
@@ -231,6 +214,13 @@ type device struct {
 
 // self is the device as its entry has it.
 func (d device) self() (format.Device, bool) { return d.list.Device(d.Device) }
+
+// reachable is the listed device of id that this PC speaks with. It speaks
+// with no browser, whoever added one to the list (ADR-0476).
+func (d device) reachable(id format.Hash) (format.Device, bool) {
+	one, ok := d.list.Reachable(id)
+	return one, ok && one.Kind != format.KindBrowser
+}
 
 // document is the newest key document of a listed device: the last one
 // taken, else the one of its entry.

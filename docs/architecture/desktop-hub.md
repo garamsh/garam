@@ -251,8 +251,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
     after it found the same in a build with the tag.
   - **Settings has a Devices screen,** only where the core answers for
     it: `RemoteScreenService` in `internal/app/` is bound in a build
-    with the tag alone. It turns remote use and web use on and off, adds
-    a device by a QR code or two numbers, removes one and begins a list
+    with the tag alone. It turns remote use on and off, adds a
+    device by a QR code or two numbers, removes one and begins a list
     anew (`lib/design/src/settings/remote-devices.tsx`). It holds no
     rule of its own: what may happen is the core's to say.
   - **A cancel takes back the step it was asked in,** until what the
@@ -376,22 +376,15 @@ The app around them is [desktop-app.md](./desktop-app.md).
       any turn: a list says that it is hidden, and a read and a write of
       it fail.
   - **What waits ends with what it came through:** once the device was
-    removed, the browser is served no more, remote use is off or this PC
-    is another device, it does not begin and its text is deleted. The
-    owner may begin what waits only for a number that is missing.
+    removed, remote use is off or this PC is another device, it does not
+    begin and its text is deleted. The owner may begin what waits only for a number that is missing.
   - **What has the form of a secret is covered** in what leaves, with
     the forms `internal/secretform/` knows.
-  - **Decided, not built: no browser is served**
-    ([ADR-0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)),
-    and what the hub does for one goes.
-  - **A browser is served where the person turned that on** for this
-    list, and judged once garam said that all that waited was given. It
-    is given 500 messages in any hour and 2,000 in any 24, and not after
-    30 days without its page. Nothing but what it is to delete is sealed
-    to it 5 minutes after it last asked. Where it asks past a limit the
-    phones are given `news` of it and woken, once in any hour, and the
-    status of remote use says when a limit was last met and which browser
-    this PC released.
+  - **No browser is served**
+    ([ADR-0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)).
+    This PC begins no approval of one. One that is in the list all the
+    same is in no screen's list, nothing is sealed to it, and what it
+    sends is dropped.
   - **A choice is answered on another device as on this PC's screen,**
     once and only as it was shown: the device names the digest of what
     it was given, and the first answer stands. `internal/ask/` keeps
@@ -422,13 +415,6 @@ The app around them is [desktop-app.md](./desktop-app.md).
       a secret, is answered on the PC, and so is every one by a device
       without an approval key. The space it goes to is said only where
       each recipient is a bot the device knows.
-    - 20 approvals of a browser are taken in any 24 hours, counted in
-      `hub.db` before the send is done. Each send that a browser let go
-      is told on the PC and, by `news`, on the phones. What is to be told
-      is kept with the count, so it is told also where the connection or
-      the app ends meanwhile: once a send no longer waits here, the
-      person hears of it, at least once. A task or a comment that was
-      written counts as sent also where its card could not be answered.
   - **Whatever else waits for the owner is of the time in which it was
     made,** as a card is: a held message, task or comment, a request and
     a question.

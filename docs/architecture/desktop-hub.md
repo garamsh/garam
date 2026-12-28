@@ -1817,6 +1817,23 @@ hub decides is how a bot reaches them:
   a task becomes one once, after the new version is ready, with the
   page's ID; the page stays as it was and the task links it. A version
   gone back to shows the tasks as they were at the move.
+  **Built and not called: the files and the copy.** `personaltask.Store`
+  keeps a task as a sealed record of the personal Cowork's folder, read
+  from the disk at each call and written under a lock on that folder, so
+  two programs lose no write. `Store.Copy` makes the tasks of the pages
+  `disk.Store.TaskSources` answers and writes no page. The list of the
+  pages it has copied is a record of its own, written after the task and
+  before a task is deleted. A title past 100 characters is cut and an
+  empty one kept empty, and a text a task cannot hold, or that of a
+  page that is a canvas, is left to the link. A page written again is
+  told apart by a digest of what it holds, which leaves out each
+  participant's "later" and notice. Where the task cannot be copied
+  anew, or the page was put in the trash, the page is listed as diverged
+  with the time it was last found written. No screen, tool or start of
+  the app reaches either; the tasks are still the pages'. The function
+  that lists a page before the new version writes it, and the call of
+  `Store.Copy`, come in one change: without the first, a copy reads the
+  app's own write as an earlier version's.
 - **The tools for messages, contacts, the Cowork, comments and a bot's
   memory are `bot/api/hubtool`'s**, which a cluster's connector serves
   too

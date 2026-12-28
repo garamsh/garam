@@ -54,6 +54,7 @@ const (
 	// askTooLongHold fails as askTooLong does, then holds in the conversation started anew.
 	askTooLongHold = "ask: too long, then hold"
 	askOutgrow     = "ask: outgrow" // calls a tool, then fails as askTooLong does
+	askLeaves      = "ask: leaves " // puts a command in the background, its pid in the file named, and answers
 	askChild       = "ask: child"   // starts a command in a session of its own that writes on, and holds
 	// Those that fail where the conversation is resumed, as what follows says.
 	askLimit         = "ask: limit"
@@ -177,6 +178,12 @@ func fakeClaude(args []string, in io.Reader, out, errOut io.Writer) int {
 		_ = os.WriteFile(transcript, append(before, (prompt+"|")...), 0o600)
 	}
 	switch {
+	case strings.HasPrefix(prompt, askLeaves):
+		// The shell ends at once, so what it left is a child of neither it nor this process.
+		child := exec.Command("sh", "-c", `sleep 60 >/dev/null 2>&1 & echo $! > "$0"`, strings.TrimPrefix(prompt, askLeaves))
+		child.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+		_ = child.Run()
+		say("left")
 	case prompt == askSaid:
 		say("before: " + string(before))
 	case prompt == askTooLongHold:

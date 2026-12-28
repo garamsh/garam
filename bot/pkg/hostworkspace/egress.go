@@ -49,6 +49,9 @@ type egressRules struct {
 	// reached, on port 80 or 443, at a public address that is not the host's own, so a name that
 	// resolves to a loopback, private, link-local or node address is refused as an address is.
 	names []string
+	// pcTold is set where whoever made the rules follows the addresses of a PC around this Linux, which the
+	// proxy then does too: with none told in its own environment, it reaches nothing.
+	pcTold bool
 }
 
 // newBrowserRules are the rules of a browser sandbox, which reaches the names alone.
@@ -133,20 +136,21 @@ func portIn(ranges []v1alpha1.PortRange, port uint16) bool {
 	return false
 }
 
-// hostAddress reports whether addr is one of the host's own: a workspace on the public network
+// hostAddress reports whether addr leads to one of the host's own: a workspace on the public network
 // reaches none (NET-1). An address the host cannot list counts as its own.
 func hostAddress(addr netip.Addr) bool {
 	addrs, err := net.InterfaceAddrs()
 	if err != nil {
 		return true
 	}
+	own := make([]netip.Prefix, 0, len(addrs))
 	for _, a := range addrs {
-		if prefix, err := netip.ParsePrefix(a.String()); err == nil && prefix.Addr().Unmap() == addr {
-			return true
+		if prefix, err := netip.ParsePrefix(a.String()); err == nil {
+			own = append(own, prefix)
 		}
 	}
 
-	return false
+	return pcaddress.LeadsTo(own, addr)
 }
 
 // egressProxy is one workspace's HTTP proxy on the host: CONNECT for any TCP stream, and an
@@ -246,7 +250,7 @@ func (e *egressProxy) followPC(every time.Duration) {
 		e.mu.Lock()
 		var closed []*ruledConn
 		for conn := range e.open {
-			if slices.ContainsFunc(networks, func(p netip.Prefix) bool { return p.Addr().Unmap() == conn.to.Addr() }) {
+			if pcaddress.LeadsTo(networks, conn.to.Addr()) {
 				closed = append(closed, conn)
 			}
 		}
@@ -294,6 +298,9 @@ func startEgress(path string, rules egressRules, log *slog.Logger, network hostn
 		return nil, err
 	}
 	e := &egressProxy{rules: rules, listener: listener, log: log, net: network, closed: make(chan struct{}), pc: pcaddress.FromEnvironment()}
+	if rules.pcTold {
+		e.pc = e.pc.Required()
+	}
 	if e.pc.Set() {
 		go e.followPC(time.Second)
 	}

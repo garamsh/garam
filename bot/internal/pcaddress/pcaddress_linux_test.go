@@ -1,25 +1,25 @@
 package pcaddress_test
 
 import (
-	"fmt"
 	"net/netip"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"golang.org/x/sys/unix"
 
 	"github.com/garamsh/garam/bot/internal/pcaddress"
+	"github.com/garamsh/garam/bot/internal/pcaddress/pcaddresstest"
 )
 
 // told writes content to the file the environment names.
 func told(t *testing.T, content string) pcaddress.Told {
 	t.Helper()
 	file := filepath.Join(t.TempDir(), "pc-addresses")
-	require.NoError(t, os.WriteFile(file, []byte(content), 0o600))
+	pcaddresstest.Write(t, file, content)
 	t.Setenv(pcaddress.Variable, file)
 
 	return pcaddress.FromEnvironment()
@@ -28,18 +28,16 @@ func told(t *testing.T, content string) pcaddress.Told {
 // holding is a file's content that holds for so much longer.
 func holding(t *testing.T, left time.Duration, networks string) string {
 	t.Helper()
-	var now unix.Timespec
-	require.NoError(t, unix.ClockGettime(unix.CLOCK_BOOTTIME, &now))
 
-	return fmt.Sprintf(`{"until":%f,"networks":%s}`, (time.Duration(now.Nano()) + left).Seconds(), networks)
+	return pcaddresstest.Content(t, networks, left, 0)
 }
 
 func TestTold_RefusesThePCsOwnAddressAlone(t *testing.T) {
-	pc := told(t, holding(t, 20*time.Second, `["93.184.216.34/24","2606:2800:220:1::5/64"]`))
-	for _, own := range []string{"93.184.216.34", "::ffff:93.184.216.34", "2606:2800:220:1::5"} {
+	pc := told(t, holding(t, 20*time.Second, `["93.184.216.34/24","2606:2800:220:1::5%en0/64"]`))
+	for _, own := range []string{"93.184.216.34", "::ffff:93.184.216.34", "2606:2800:220:1::5", "2606:2800:220:1::5%eth0", "64:ff9b::5db8:d822", "2002:5db8:d822::1"} {
 		require.ErrorContains(t, pc.Refuses(netip.MustParseAddr(own)), "the PC's own", own)
 	}
-	for _, other := range []string{"93.184.216.35", "2606:2800:220:1::6"} {
+	for _, other := range []string{"93.184.216.35", "2606:2800:220:1::6", "64:ff9b::5db8:d823", "2002:5db8:d823::1", "2606:2800:5db8:d822::1"} {
 		assert.NoError(t, pc.Refuses(netip.MustParseAddr(other)), other)
 	}
 }
@@ -52,6 +50,11 @@ func TestTold_RefusesEverythingWhereNothingHolds(t *testing.T) {
 		"it holds too long":    holding(t, pcaddress.Holds+time.Minute, `[]`),
 		"it names no networks": holding(t, 20*time.Second, `null`),
 		"an address is wrong":  holding(t, 20*time.Second, `["93.184.216.34"]`),
+		"an address is empty":  holding(t, 20*time.Second, `["93.184.216.35/24",""]`),
+		"an address is null":   holding(t, 20*time.Second, `[null]`),
+		"it is too large":      holding(t, 20*time.Second, `[]`) + strings.Repeat(" ", 64<<10),
+		"the clock went on":    pcaddresstest.Content(t, `[]`, 20*time.Second, -3*time.Second),
+		"the clock went back":  pcaddresstest.Content(t, `[]`, 20*time.Second, 3*time.Second),
 		"it is cut":            `{"until":`,
 		"it is empty":          ``,
 	} {
@@ -65,7 +68,12 @@ func TestTold_RefusesEverythingWhereNothingHolds(t *testing.T) {
 
 func TestTold_RefusesNothingOnAPCThatRunsItsBotsItself(t *testing.T) {
 	t.Setenv(pcaddress.Variable, "")
-	pc := pcaddress.FromEnvironment()
+	require.NoError(t, os.Unsetenv(pcaddress.Variable))
+	pc, addr := pcaddress.FromEnvironment(), netip.MustParseAddr("93.184.216.34")
 	assert.False(t, pc.Set())
-	assert.NoError(t, pc.Refuses(netip.MustParseAddr("93.184.216.34")))
+	require.NoError(t, pc.Refuses(addr))
+
+	require.ErrorIs(t, pc.Required().Refuses(addr), pcaddress.ErrNotTold, "another says that they are followed")
+	t.Setenv(pcaddress.Variable, "")
+	require.ErrorIs(t, pcaddress.FromEnvironment().Refuses(addr), pcaddress.ErrNotTold, "the variable names no file")
 }

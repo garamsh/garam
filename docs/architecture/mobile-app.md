@@ -238,8 +238,9 @@ so on each screen.
   after 15 minutes, or when a screen asks. Nothing of one session is sent
   in another, and forgetting the phone waits for the requests that are
   out. No screen starts it yet,
-  the phone does not replace its own keys, and no screen reads the lists
-  the PC confirms.
+  and the phone does not replace its own keys. The device list waits on a
+  removal for each PC until the phone has kept that PC's word that it acts
+  by the entry.
 - **The lists are put together from each PC's `view` words**
   (`lib/host/link/views.dart`), held in memory and asked for whole as the
   phone connects. While a screen watches them each PC is told every 30

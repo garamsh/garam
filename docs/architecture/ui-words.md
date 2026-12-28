@@ -36,6 +36,7 @@ it showed before.
 | Replacing a host | Move to another PC |
 | Standalone host | PC; a bot "Joined from the PC <name>" |
 | Bot hosting | Can run bots |
+| PC, the computer the desktop app runs on | "Mac" on a Mac, "이 Mac" with the particle that fits it; "another PC", "다른 PC" and "이 컴퓨터" stay ([ADR-0477](./adr/0477-on-macos-and-windows-garams-bots-work-in-a-linux-of-garams-own-on-the-pc-which-runs-the-linux-daemon-as-it-is.md)) |
 | Mail, a message that wakes nobody | Message; the desktop's screens never say "mail" ([ADR-0289](./adr/0289-the-desktop-inbox-holds-messages-in-a-thread-for-each-counterpart-and-notifications-and-chat-lists-only-the-bots-i-run.md)) |
 | Mailbox | Inbox |
 | A linked page the reader may not see, or that is gone | "A document you cannot see", "볼 수 없는 문서" ([ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md), not built) |

@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { useT } from "../i18n";
 import { message } from "../lib/message";
+import { usePlatform } from "../lib/platform";
 import type { Core } from "../core/place";
 
 // Says the keyring is locked and has the person unlock it. done runs
@@ -17,6 +18,7 @@ export function KeyringNotice({
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
+  const { os } = usePlatform();
   const unlock = () => {
     setBusy(true);
     setFailure(undefined);
@@ -28,6 +30,8 @@ export function KeyringNotice({
         done();
       });
   };
+  // Windows locks no keyring against its owner, so there is none to open.
+  if (os === "windows") return null;
   return (
     <div className="flex flex-col items-start gap-2 px-2">
       <p className="text-sm text-muted-foreground">

@@ -18,6 +18,7 @@ import { useDesign, useT } from "../env/env";
 import { reveal } from "../env/design";
 import type { Block, BlockType } from "../port/model";
 import { TEXTUAL } from "./kinds";
+import { keys } from "../../lib/keys";
 
 // What a line's hover (or focus, or a touch screen) shows at its left:
 // + adds a line with the commands open, and the handle drags the line
@@ -106,11 +107,11 @@ export function RowHandles({
         >
           <DropdownMenuItem disabled={first} onSelect={() => move(-1)}>
             {t("moveUp")}
-            <DropdownMenuShortcut>Alt ↑</DropdownMenuShortcut>
+            <DropdownMenuShortcut>{keys("Alt ↑")}</DropdownMenuShortcut>
           </DropdownMenuItem>
           <DropdownMenuItem disabled={last} onSelect={() => move(1)}>
             {t("moveDown")}
-            <DropdownMenuShortcut>Alt ↓</DropdownMenuShortcut>
+            <DropdownMenuShortcut>{keys("Alt ↓")}</DropdownMenuShortcut>
           </DropdownMenuItem>
           {column && (
             <>
@@ -148,7 +149,7 @@ export function RowHandles({
           {b.type === "todo" && (
             <DropdownMenuItem onSelect={() => turn("todo", true)}>
               {t(b.checked ? "todo.untick" : "todo.tick")}
-              <DropdownMenuShortcut>Ctrl Enter</DropdownMenuShortcut>
+              <DropdownMenuShortcut>{keys("Ctrl Enter")}</DropdownMenuShortcut>
             </DropdownMenuItem>
           )}
           <DropdownMenuSeparator />

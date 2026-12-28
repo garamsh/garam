@@ -10,7 +10,7 @@ import {
 
 import { DaemonSection } from "./DaemonSection";
 import { useFormat, useT } from "../i18n";
-import { useBotsHere } from "../lib/platform";
+import { useBotsHere, usePlatform } from "../lib/platform";
 import { message } from "../lib/message";
 import { LeftFolders } from "./LeftFolders";
 import type { Core } from "../core/place";
@@ -39,6 +39,9 @@ export function Advanced({
 }) {
   const t = useT();
   const botsHere = useBotsHere();
+  // garam.sh's releases are Linux packages: elsewhere there is nothing to
+  // check or to say but the version that runs.
+  const packaged = usePlatform().os === "linux";
   const { checks, setChecks, checked, checkNow, prepared, app, daemon } =
     useUpdates();
   const [starts, setStarts] = useState(0);
@@ -74,6 +77,14 @@ export function Advanced({
               again="update.daemonAgain"
             />
           )}
+          {!packaged && found?.current && (
+            <SettingsRow
+              id="updates"
+              title={t("advanced.daemonVersion", { version: found.current })}
+            />
+          )}
+          {packaged && (
+            <>
           <SettingsRow id="updates" title={t("advanced.checks")}>
             <SettingsSwitch
               label={t("advanced.checks")}
@@ -132,6 +143,8 @@ export function Advanced({
                 </SettingsButton>
               </div>
             </SettingsRow>
+          )}
+            </>
           )}
         </SettingsGroup>
       </SettingsSection>

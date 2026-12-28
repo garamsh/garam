@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 
 import type { T } from "../env/env";
+import { keys } from "../../lib/keys";
 
 // What the ⋯ of a page holds: the favourite, the wide view, the
 // versions, saving as a template and, apart at the foot, the trash. An
@@ -91,4 +92,4 @@ export function moreItems(
   return items.sort((a, b) => rank(a) - rank(b));
 }
 
-export const keyLabel = (k: string) => `Ctrl Alt ${k.toUpperCase()}`;
+export const keyLabel = (k: string) => keys(`Ctrl Alt ${k.toUpperCase()}`);

@@ -14,6 +14,7 @@ import type { Page } from "../port/model";
 import type { Keeping, Refusal } from "../port/port";
 import { MenuEntries } from "./menu-entries";
 import { keyLabel, type MoreItem, trashEntry } from "./more";
+import { ariaKeys } from "../../lib/keys";
 
 // "waiting" is written and not kept yet, of which nothing is said:
 // "saving" is that going on for long.
@@ -204,7 +205,9 @@ export function PageHeader({
                 aria-pressed={m.checked}
                 {...(m.key && {
                   title: keyLabel(m.key),
-                  "aria-keyshortcuts": `Control+Alt+${m.key.toUpperCase()}`,
+                  "aria-keyshortcuts": ariaKeys(
+                    `Control+Alt+${m.key.toUpperCase()}`,
+                  ),
                 })}
                 className="touch:h-11"
               >

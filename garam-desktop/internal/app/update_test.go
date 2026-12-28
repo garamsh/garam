@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -125,6 +126,24 @@ func TestCheckUpdateSaysTheSystemUpdateBringsIt(t *testing.T) {
 		if err != nil || got.ViaSystem != via {
 			t.Fatalf("got %+v, %v, want via system %v", got, err, via)
 		}
+	}
+}
+
+func TestCheckUpdateAsksNothingOffLinux(t *testing.T) {
+	var asked atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		asked.Add(1)
+		_, _ = w.Write([]byte(list))
+	}))
+	t.Cleanup(server.Close)
+	for _, goos := range []string{"darwin", "windows"} {
+		got, err := NewUpdateService("0.1.0", sources(server.URL), nil, nil, OnSystem(goos)).CheckUpdate(context.Background())
+		if err != nil || got.Available || got.Latest != "" || got.Current != "0.1.0" || asked.Load() != 0 {
+			t.Fatalf("%s: got %+v, %v after %d requests", goos, got, err, asked.Load())
+		}
+	}
+	if _, err := NewUpdateService("0.1.0", sources(server.URL), nil, nil, OnSystem("linux")).CheckUpdate(context.Background()); err != nil || asked.Load() != 1 {
+		t.Fatalf("linux: %v after %d requests", err, asked.Load())
 	}
 }
 

@@ -516,6 +516,14 @@ func (s *session) workingDir() string {
 // when it starts, so a task's is given by starting one (ENV-1), and a variable taken back leaves with
 // the agent that held it.
 func (s *session) Run(ctx context.Context, task v1alpha1.TaskRequest, emit func(v1alpha1.Event)) (v1alpha1.Outcome, string) {
+	outcome, reason := s.run(ctx, task, emit)
+
+	// A reason is shown in the chat, and may hold what the agent printed.
+	return outcome, harnessproxy.Redact(reason)
+}
+
+// run is Run before its reason is redacted.
+func (s *session) run(ctx context.Context, task v1alpha1.TaskRequest, emit func(v1alpha1.Event)) (v1alpha1.Outcome, string) {
 	s.mu.Lock()
 	a := s.agent
 	s.mu.Unlock()
@@ -848,8 +856,8 @@ func (t *tail) Write(p []byte) (int, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.buf = append(t.buf, p...)
-	if len(t.buf) > tailSize {
-		t.buf = t.buf[len(t.buf)-tailSize:]
+	if len(t.buf) > 2*tailSize {
+		t.buf = t.buf[len(t.buf)-2*tailSize:]
 	}
 
 	return len(p), nil
@@ -859,5 +867,8 @@ func (t *tail) String() string {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
-	return strings.TrimSpace(string(t.buf))
+	// Redacted before it is cut, so that no cut leaves a part of the word.
+	said := harnessproxy.Redact(string(t.buf))
+
+	return strings.TrimSpace(said[max(0, len(said)-tailSize):])
 }

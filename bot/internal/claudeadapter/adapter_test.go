@@ -1089,3 +1089,61 @@ func TestAdapter_TellsTheHarnessOfAProxyThatAsksForAWord(t *testing.T) {
 		})
 	}
 }
+
+// Where the place names the person's HOME, the harness has it and the services of their session, and keeps to
+// a configuration folder of its own, so it reads nothing of the person's.
+func TestAdapter_GivesTheHarnessThePersonsHomeAndItsOwnConfigurationFolder(t *testing.T) {
+	person, own := t.TempDir(), t.TempDir()
+	for _, login := range []bool{false, true} {
+		t.Run(fmt.Sprintf("userLogin %v", login), func(t *testing.T) {
+			t.Setenv("HOME", own)
+			t.Setenv("CLAUDE_CONFIG_DIR", "")
+			t.Setenv("GARAM_BOT_PERSON_HOME", person)
+			session := []string{"DBUS_SESSION_BUS_ADDRESS", "SSH_AUTH_SOCK", "XDG_RUNTIME_DIR", "DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY"}
+			for _, name := range session {
+				t.Setenv(name, "of-"+name)
+			}
+			t.Setenv("GARAM_BOT_GIT_NAME", "dodam")
+			r := newRig(t)
+			if login {
+				r.spec.Model = v1alpha1.Model{UserLogin: true, Name: "a-model"}
+			}
+
+			env := r.seenBy(t)
+
+			assert.Equal(t, person, env["HOME"])
+			for _, name := range session {
+				assert.Equal(t, "of-"+name, env[name])
+			}
+			assert.Equal(t, "dodam", env["GIT_AUTHOR_NAME"])
+			assert.Equal(t, "dodam", env["GIT_COMMITTER_NAME"])
+			require.NotEmpty(t, env["CLAUDE_CONFIG_DIR"])
+			assert.False(t, strings.HasPrefix(env["CLAUDE_CONFIG_DIR"], person), env["CLAUDE_CONFIG_DIR"])
+			if login {
+				assert.Equal(t, filepath.Join(own, ".claude"), env["CLAUDE_CONFIG_DIR"])
+			}
+		})
+	}
+	t.Run("the control, where the place names none", func(t *testing.T) {
+		t.Setenv("HOME", own)
+		t.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/run/user/1000/bus")
+
+		env := newRig(t).seenBy(t)
+
+		assert.NotEqual(t, person, env["HOME"])
+		assert.NotContains(t, env, "DBUS_SESSION_BUS_ADDRESS")
+	})
+}
+
+// A task's reason is shown in the chat: where the harness's words hold the word of the run's proxy, it is
+// starred out. The word here is one the harness is known to say.
+func TestAdapter_StarsTheProxysWordOutOfATasksReason(t *testing.T) {
+	t.Setenv("HTTPS_PROXY", "http://garam:gateway@127.0.0.1:40000")
+	t.Setenv("GARAM_BOT_PROXY_ASKS", "1")
+	r := newRig(t)
+	r.start("s")
+
+	end := done(t, r.run("s", "one", askFail))
+
+	assert.Equal(t, "the model ******* refused", end.Reason)
+}

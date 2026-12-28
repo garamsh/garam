@@ -27,13 +27,19 @@ void main() {
   );
   unawaited(_open(account));
   if (remoteBuilt) registerScannerLicences();
+  final pcs = remoteBuilt ? phoneHost(account) : null;
+  unawaited(pcs?.run());
   runApp(
     GaramApp(
-      host: const UnlinkedHost(),
+      host: pcs ?? const UnlinkedHost(),
       lock: DeviceLock(),
       session: account,
       link: remoteBuilt
-          ? PhoneLink(call: account.callApi, name: account.deviceName)
+          ? PhoneLink(
+              call: account.callApi,
+              name: account.deviceName,
+              onLinked: () => pcs?.wake(),
+            )
           : null,
       devices: remoteBuilt ? phoneDevices(account.callApi) : null,
     ),

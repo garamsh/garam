@@ -41,8 +41,9 @@ class Sends {
 
   final Future<RandomId> Function(Hash host, String name, Json data) say;
 
-  /// The approval key, whose every signature asks for the person.
-  final Future<SigningKey> Function() approvalKey;
+  /// The approval key, whose every signature asks for the person and says
+  /// who is sent to.
+  final Future<SigningKey> Function(String recipient) approvalKey;
 
   /// What waits for a PC's answer, by the ID of the word that asked.
   final _waiting = <String, ({Hash host, Completer<Object> answer})>{};
@@ -122,7 +123,7 @@ class Sends {
     });
     final ({Hash value, Uint8List signature}) signed;
     try {
-      signed = await approval.sign(await approvalKey());
+      signed = await approval.sign(await approvalKey(value.recipient));
     } on KeyRefused catch (refused) {
       if (refused.why == KeyRefusal.cancelled) return null;
       rethrow;

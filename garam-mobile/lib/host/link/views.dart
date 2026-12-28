@@ -36,7 +36,7 @@ class HostViews {
     required this.say,
     required this.write,
     required this.waiting,
-    required Future<SigningKey> Function() approvalKey,
+    required Future<SigningKey> Function(String recipient) approvalKey,
     this.now = DateTime.now,
     this.again = _again,
   }) {

@@ -257,6 +257,8 @@
   "scanFailed": "The camera cannot be opened",
   "scanSettings": "Open Settings",
   "signReason": "Confirm it is you to change your devices",
+  "sendReason": "Confirm it is you to answer the send to {recipient}",
+  "@sendReason": {"placeholders": {"recipient": {"type": "String"}}},
   "linkScan": "Scan QR code",
   "linkAim": "Point at your PC's or phone's QR code",
   "linkAsk": "Connect to {pc}?",

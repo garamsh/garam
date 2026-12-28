@@ -49,6 +49,7 @@ class Carrier {
     this.onLost,
     this.onPresence,
     this.onClock,
+    this.onReady,
     this.quiet = _quiet,
     this.steady = _steady,
     this.now = DateTime.now,
@@ -85,6 +86,9 @@ class Carrier {
   /// that waited was taken, or first of all where it was left undone
   /// before, and again until this ends without throwing.
   final Future<void> Function(Heard heard) onHeard;
+
+  /// Told that a stream holds again, ahead of what waited for it.
+  final Future<void> Function()? onReady;
 
   /// Told whether the phone's clock is wrong against garam's.
   final void Function(bool wrong)? onClock;
@@ -218,6 +222,8 @@ class Carrier {
 
   /// Takes one stream to its end.
   Future<void> _follow() async {
+    // Stopped while the list was read: the device is not named again.
+    if (_stop) return;
     final bytes = await open('$_root/devices/${exchange.own.text}/stream');
     if (!_stop) await exchange.reconnected();
     if (_stop) {
@@ -258,6 +264,7 @@ class Carrier {
       case 'ready':
         _readySince = now();
         final last = _arrived(event.data);
+        await onReady?.call();
         for (final host in _hosts()) {
           await _act(host);
           await _ask(host, last[host] ?? 0);

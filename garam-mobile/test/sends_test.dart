@@ -109,7 +109,8 @@ class _Phone {
       },
       write: (host, name, {data}) async => RandomId.random(),
       waiting: (host) async => [],
-      approvalKey: () async {
+      approvalKey: (recipient) async {
+        phone.named.add(recipient);
         await phone.prompt?.call();
         phone.signed++;
         return phone.key = _Recorded(world.phone.approval);
@@ -193,6 +194,9 @@ class _Phone {
   }
 
   /// What the PC read of approving a send.
+  /// Who each prompt for the key named.
+  final named = <String>[];
+
   List<String> get asked => [
     for (final one in read)
       if (one.name.startsWith('send.')) one.name,
@@ -415,7 +419,7 @@ void main() {
       },
       write: (host, name, {data}) async => RandomId.random(),
       waiting: (host) async => [],
-      approvalKey: () async => phone.world.phone.approval,
+      approvalKey: (_) async => phone.world.phone.approval,
     )..pcs({phone.world.host: 'Studio'});
     views.presence(phone.world.host, true);
     SendValue? value;

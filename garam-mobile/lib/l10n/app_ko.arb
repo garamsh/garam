@@ -171,6 +171,8 @@
   "scanFailed": "카메라를 열 수 없습니다",
   "scanSettings": "설정 열기",
   "signReason": "기기 목록을 바꾸려면 본인 확인이 필요합니다",
+  "sendReason": "{recipient}에게 보내는 답을 전하려면 본인 확인이 필요합니다",
+  "@sendReason": {"placeholders": {"recipient": {"type": "String"}}},
   "linkScan": "QR 찍기",
   "linkAim": "쓰던 PC나 휴대폰의 QR을 맞춰 주세요",
   "linkAsk": "{pc}{joiner} 연결할까요?",

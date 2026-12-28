@@ -1,9 +1,11 @@
 package account
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"sync"
+	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
 	"github.com/garamsh/garam/lib/errorx"
@@ -110,9 +112,29 @@ func (c *Client) finishSignIn(ctx context.Context, complete func(context.Context
 	return err
 }
 
+// signOutLimit is how long a sign-out waits for garam before it deletes
+// the PC's session without it.
+const signOutLimit = 10 * time.Second
+
 // SignOut ends this PC's session at garam and deletes the session and
 // its device key from the keychain, whether or not garam could be
-// reached. revoked says garam ended the session.
+// reached within signOutLimit. revoked says garam ended the session.
+// Where the keyring cannot be read, nothing is done and it fails.
 func (c *Client) SignOut(ctx context.Context) (revoked bool, err error) {
+	if err := c.KeyringReadable(); err != nil {
+		return false, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, cmp.Or(c.signOutLimit, signOutLimit))
+	defer cancel()
 	return c.session.Disconnect(ctx)
+}
+
+// KeyringReadable fails where the keyring that keeps the session cannot
+// be read. A session in such a keyring reads as none, which is not to be
+// taken for one that is gone.
+func (c *Client) KeyringReadable() error {
+	if v, ok := c.session.Store.Vault.(interface{ Reachable() error }); ok {
+		return errorx.Wrap(v.Reachable(), "read the keyring")
+	}
+	return nil
 }

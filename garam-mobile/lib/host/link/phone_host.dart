@@ -4,6 +4,7 @@
 library;
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:garam_remote/garam_remote.dart' hide Refusal, SendButton;
@@ -19,13 +20,26 @@ import 'views.dart';
 /// How long a phone that has no PC to reach waits to look again.
 const _look = Duration(seconds: 30);
 
+/// The wait where the list is not one this phone is served by: another
+/// account, another list, a list that parted or no remote use.
+const _aside = Duration(minutes: 15);
+
+/// The longest wait after garam asked to be left alone or failed.
+const _longest = Duration(minutes: 5);
+
 /// The keys of the account signed in, as the system keeps them.
 typedef HostKeys = ({
   Future<SigningKey> Function(String account) identity,
   Future<AgreementKey> Function(String account, int number) receiving,
 
-  /// Asks for the person at each signature, naming who is sent to.
-  Future<SigningKey> Function(String account, String recipient) approval,
+  /// Asks for the person at each signature, naming what [button] does and
+  /// who is sent to.
+  Future<SigningKey> Function(
+    String account,
+    String recipient,
+    SendButton button,
+  )
+  approval,
 });
 
 class PhoneHost implements HostPort {
@@ -36,6 +50,7 @@ class PhoneHost implements HostPort {
     required this.call,
     required this.open,
     required this.follow,
+    required this.kept,
     required this.connected,
     required this.keys,
     required this.store,
@@ -46,7 +61,8 @@ class PhoneHost implements HostPort {
       say: (host, name, data) => _linked.say(host, name, data: data),
       write: (host, name, {data}) => _linked.write(host, name, data: data),
       waiting: (host) => _linked.waiting(host),
-      approvalKey: (recipient) => keys.approval(_account!, recipient),
+      approvalKey: (recipient, button) =>
+          keys.approval(_account!, recipient, button),
       now: now,
     );
     changes.addListener(_moved);
@@ -63,6 +79,9 @@ class PhoneHost implements HostPort {
 
   /// As [ListFollower.follow].
   final Future<Followed?> Function() follow;
+
+  /// As [ListFollower.held], read without garam.
+  final Future<Followed?> Function() kept;
 
   /// The IDs of the account's devices that are connected to garam.
   final Future<Set<String>> Function() connected;
@@ -85,21 +104,50 @@ class PhoneHost implements HostPort {
 
   /// Reaches the PCs whenever there are any, until [dispose].
   Future<void> run() async {
+    var back = look;
     while (!_disposed) {
       _woken = Completer<void>();
+      var wait = look;
       if (signedIn() ?? false) {
+        final session = this.session();
         try {
-          await _serve();
+          final served = await _serve();
+          wait = served ? look : _aside;
+          back = look;
+          _drop();
         } on Object catch (error) {
           debugPrint('PCs not reached: ${error.runtimeType}');
+          _drop();
+          if (error case RelayRefused(:final status, :final retryAfter)
+              when status == HttpStatus.tooManyRequests ||
+                  status >= HttpStatus.internalServerError) {
+            wait = retryAfter != null && retryAfter > back ? retryAfter : back;
+            back = back * 2 > _longest ? _longest : back * 2;
+          }
+          await _offline(session);
         }
-        _drop();
       }
       if (_disposed) return;
       final over = Completer<void>();
-      final timer = Timer(look, over.complete);
+      final timer = Timer(wait, over.complete);
       await Future.any([over.future, _woken.future]);
       timer.cancel();
+    }
+  }
+
+  /// Where garam is not reached, the kept list says whether the phone is
+  /// connected and to what.
+  Future<void> _offline(int session) async {
+    try {
+      final held = await kept();
+      if (_disposed || session != this.session()) return;
+      if (held == null) {
+        _views.none();
+      } else if (_serves(held)) {
+        _pcs(held);
+      }
+    } on Object catch (error) {
+      debugPrint('kept list not read: ${error.runtimeType}');
     }
   }
 
@@ -122,6 +170,7 @@ class PhoneHost implements HostPort {
       final carrier = _carrier;
       // At once, so nothing of another session's stays on the screen.
       _drop();
+      _views.forget();
       if (carrier != null) unawaited(carrier.stop());
     }
     wake();
@@ -134,14 +183,25 @@ class PhoneHost implements HostPort {
     _views.clear();
   }
 
-  Future<void> _serve() async {
-    _served = session();
+  /// A list that is another's, or parted, is neither shown nor sent by.
+  static bool _serves(Followed followed) =>
+      followed.standing == Standing.latest ||
+      followed.standing == Standing.behind;
+
+  /// Serves the PCs until there is no more to serve them by. False where
+  /// the list is not one this phone is served by.
+  Future<bool> _serve() async {
+    final served = _served = session();
+    bool over() => _disposed || served != session();
     final followed = await follow();
-    // Another account's keys do not fit a list that is not its own.
-    if (followed == null ||
-        (followed.standing != Standing.latest &&
-            followed.standing != Standing.behind)) {
-      return;
+    if (over()) return true;
+    if (followed == null) {
+      _views.none();
+      return true;
+    }
+    if (!_serves(followed)) {
+      _views.none();
+      return false;
     }
     final account = followed.list.account;
     final own = followed.own;
@@ -155,15 +215,25 @@ class PhoneHost implements HostPort {
     }
     final identity = await keys.identity(account);
     // Signed out while the keys were read.
-    if (_disposed || session() != _served) return;
+    if (over()) return true;
     _account = account;
-    final carrier = _carrier = Carrier(
+    var serves = true;
+    late final Carrier carrier;
+    carrier = _carrier = Carrier(
       session: session,
       call: call,
       open: open,
       follow: () async {
         final next = await follow();
-        if (next != null && session() == _served) _pcs(next);
+        if (over() || !identical(carrier, _carrier)) return next;
+        if (next != null && _serves(next)) {
+          _pcs(next);
+        } else {
+          // Before the carrier ends, so that nothing is left to press.
+          serves = next == null;
+          _hosts = [];
+          _views.none();
+        }
         return next;
       },
       exchange: (list, post, follow) => Exchange(
@@ -182,10 +252,11 @@ class PhoneHost implements HostPort {
       ),
       onHeard: (heard) async => _views.heard(heard),
       onPresence: _views.presence,
-      onReady: _ready,
+      onReady: () => _ready(carrier, served),
       now: now,
     );
     await carrier.run();
+    return serves;
   }
 
   void _pcs(Followed followed) {
@@ -199,16 +270,18 @@ class PhoneHost implements HostPort {
   }
 
   /// What came and went while there was no stream is read anew.
-  Future<void> _ready() async {
+  Future<void> _ready(Carrier carrier, int served) async {
+    bool over() => !identical(carrier, _carrier) || served != session();
     try {
       final there = await connected();
+      if (over()) return;
       for (final host in _hosts) {
         _views.presence(host, there.contains(host.text));
       }
     } on Exception catch (error) {
       debugPrint('connections not read: ${error.runtimeType}');
     }
-    _views.connected();
+    if (!over()) _views.connected();
   }
 
   @override

@@ -43,7 +43,8 @@ class Sends {
 
   /// The approval key, whose every signature asks for the person and says
   /// who is sent to.
-  final Future<SigningKey> Function(String recipient) approvalKey;
+  final Future<SigningKey> Function(String recipient, SendButton button)
+  approvalKey;
 
   /// What waits for a PC's answer, by the ID of the word that asked.
   final _waiting = <String, ({Hash host, Completer<Object> answer})>{};
@@ -123,7 +124,7 @@ class Sends {
     });
     final ({Hash value, Uint8List signature}) signed;
     try {
-      signed = await approval.sign(await approvalKey(value.recipient));
+      signed = await approval.sign(await approvalKey(value.recipient, button));
     } on KeyRefused catch (refused) {
       if (refused.why == KeyRefusal.cancelled) return null;
       rethrow;

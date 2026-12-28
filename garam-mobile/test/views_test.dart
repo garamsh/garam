@@ -103,7 +103,7 @@ void main() {
     said = [];
     failing = false;
     views = HostViews(
-      approvalKey: (_) => throw StateError('no key'),
+      approvalKey: (_, _) => throw StateError('no key'),
       write: (host, name, {data}) async => RandomId.random(),
       waiting: (host) async => [],
       say: (host, name, data) async {
@@ -429,6 +429,29 @@ void main() {
     views.presence(_pc, true);
 
     expect(said.single.$2, 'view.get');
+  });
+
+  test('a chat ends once what was held of it is dropped', () async {
+    views.heard(
+      view(
+        _pc,
+        more: {
+          'chats': [chat('c')],
+        },
+      ),
+    );
+    var ended = false;
+    final listening = views
+        .watchChat('${_pc.text}/c')
+        .listen((_) {}, onDone: () => ended = true);
+    await Future<void>.delayed(Duration.zero);
+    expect(ended, isFalse);
+
+    views.none();
+    await Future<void>.delayed(Duration.zero);
+
+    expect(ended, isTrue);
+    await listening.cancel();
   });
 
   test('a PC no longer listed is dropped, and another is asked', () async {

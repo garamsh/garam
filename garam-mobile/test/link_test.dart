@@ -21,6 +21,15 @@ class _SaysTwice extends UnlinkedHost {
       Stream.fromIterable(const [NoHomeHost(), NoHomeHost()]);
 }
 
+class _Says extends UnlinkedHost {
+  const _Says(this.homes);
+
+  final Stream<Home> homes;
+
+  @override
+  Stream<Home> watchHome() => homes;
+}
+
 Future<void> open(
   WidgetTester tester,
   FakeLink? link, {
@@ -52,6 +61,21 @@ const _title = '쓰던 PC나 휴대폰에서\nQR을 띄우고 찍어 주세요';
 void main() {
   testWidgets('a build that cannot link shows none of it', (tester) async {
     await open(tester, null);
+    expect(find.text('QR 찍기'), findsNothing);
+  });
+
+  testWidgets('a phone whose PCs are not yet known, or that has one, is not '
+      'led to linking', (tester) async {
+    final homes = StreamController<Home>();
+    addTearDown(homes.close);
+    await open(tester, FakeLink(), host: _Says(homes.stream));
+    expect(find.text('QR 찍기'), findsNothing);
+
+    homes.add(const HostHome(pcs: [], missing: ['PC']));
+    await tester.pumpAndSettle();
+    homes.add(const NoHomeHost());
+    await tester.pumpAndSettle();
+
     expect(find.text('QR 찍기'), findsNothing);
   });
 

@@ -22,10 +22,6 @@ const _root = '/v1/me/remote';
 /// How long a stream may say nothing. garam writes every 30 seconds.
 const _quiet = Duration(seconds: 90);
 
-/// The wait where garam has nothing for this phone as things stand:
-/// another account, another list, a list that parted or no remote use.
-const _aside = Duration(minutes: 15);
-
 /// How long a stream holds before the next loss counts as the first again,
 /// as on a PC.
 const _steady = Duration(minutes: 1);
@@ -62,6 +58,9 @@ class Carrier {
 
   /// The carriers that may still send or take something.
   static final _live = <Carrier>{};
+
+  @visibleForTesting
+  static int get running => _live.length;
 
   /// Stops every carrier, and returns once none has a request out. What
   /// forgets the phone calls it first, so that nothing of the device that
@@ -130,11 +129,11 @@ class Carrier {
   var _retry = const Duration(seconds: 1);
 
   /// Keeps a stream open until [stop], opening it again after one second at
-  /// first and doubling to 30, with a random part, and after 15 minutes
-  /// where garam has nothing for this phone as things stand. It ends by
-  /// itself where this phone is in no list, is another device of it, or was
-  /// forgotten.
-  Future<void> run() => _running ??= _run();
+  /// first and doubling to 30, with a random part. It ends by itself where
+  /// this phone is in no list, is another device of it, was forgotten, or
+  /// the list is not one it is served by: another account's or another
+  /// list, one that parted, or no remote use.
+  Future<void> run() => _running ??= _run().whenComplete(_halt);
 
   /// Looks again at once, as when a screen that shows the PCs is opened.
   void wake() {
@@ -150,7 +149,6 @@ class Carrier {
   /// Sends and takes nothing from now on. [stop] also waits for [run],
   /// which what forgets the phone may be called from.
   Future<void> _halt() async {
-    _live.remove(this);
     if (!_stop) _stopped.complete();
     final stream = _stream;
     _stream = null;
@@ -158,30 +156,28 @@ class Carrier {
     if (ended != null && !ended.isCompleted) ended.complete();
     await stream?.cancel();
     await Future.wait(_out.toList());
+    // Only now, so that whoever forgets the phone waits for what is out.
+    _live.remove(this);
   }
 
   Future<void> _run() async {
     var delay = const Duration(seconds: 1);
     while (!_stop) {
-      var aside = false;
       try {
         final session = this.session();
         final followed = await follow();
         // Another device now, which another carrier serves.
         if (followed == null || followed.own != exchange.own) return;
+        // Looked at before anything of it is taken: nothing is said or
+        // heard by a list that is not this phone's.
+        if (!_serves(followed)) return;
         _list = followed.list;
         _session = session;
-        // Nothing is said or heard by a list that is not garam's.
-        if (followed.standing == Standing.latest ||
-            followed.standing == Standing.behind) {
-          // What was left undone does not wait for the stream.
-          for (final host in _hosts()) {
-            await _act(host);
-          }
-          await _follow();
-        } else {
-          aside = true;
+        // What was left undone does not wait for the stream.
+        for (final host in _hosts()) {
+          await _act(host);
         }
+        await _follow();
       } on StateForgotten {
         return;
       } on Object catch (error) {
@@ -193,10 +189,6 @@ class Carrier {
         delay = const Duration(seconds: 1);
       }
       if (_stop) return;
-      if (aside) {
-        await _pause(_aside);
-        continue;
-      }
       await _pause(delay * (1 + _jitter() / 2));
       delay = delay * 2;
       if (delay > const Duration(seconds: 30)) {
@@ -204,6 +196,10 @@ class Carrier {
       }
     }
   }
+
+  static bool _serves(Followed followed) =>
+      followed.standing == Standing.latest ||
+      followed.standing == Standing.behind;
 
   Future<void> _pause(Duration time) async {
     final woken = _woken = Completer<void>();
@@ -329,8 +325,9 @@ class Carrier {
     final followed = await follow();
     if (followed == null ||
         followed.own != exchange.own ||
-        (followed.standing != Standing.latest &&
-            followed.standing != Standing.behind)) {
+        !_serves(followed)) {
+      // At once: nothing more goes out, and [run] ends.
+      unawaited(_halt());
       throw const HttpException('the list is no longer followed');
     }
     _list = followed.list;

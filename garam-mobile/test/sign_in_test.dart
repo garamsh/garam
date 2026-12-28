@@ -46,6 +46,19 @@ void main() {
     expect(find.text('홈'), findsNothing);
   });
 
+  testWidgets('the app is off the screen as soon as sign-out is pressed', (
+    tester,
+  ) async {
+    final session = _Leaving();
+    await pumpApp(tester, session: session);
+    expect(find.text('홈'), findsWidgets);
+
+    session.press();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('홈'), findsNothing);
+  });
+
   testWidgets('a refusal is said and the password is not kept', (tester) async {
     final session = FakeSession(signedIn: false, refusal: SignInRefusal.wrong);
     await openPassword(tester, session);
@@ -73,4 +86,17 @@ void main() {
     expect(field().obscureText, isTrue);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
   });
+}
+
+/// A session whose sign-out has not ended yet.
+class _Leaving extends FakeSession {
+  var _pressed = false;
+
+  @override
+  bool get leaving => _pressed;
+
+  void press() {
+    _pressed = true;
+    notifyListeners();
+  }
 }

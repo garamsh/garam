@@ -5,9 +5,11 @@ library;
 import 'dart:ui';
 
 import 'package:flutter/widgets.dart';
-import 'package:garam_remote/garam_remote.dart';
+import 'package:garam_remote/garam_remote.dart' hide SendButton;
 
 import '../auth/account.dart';
+import '../home/hidden_marks.dart';
+import '../host/host_port.dart' show SendButton;
 import '../host/link/phone_host.dart';
 import '../l10n/app_localizations.dart';
 import 'adding.dart';
@@ -104,22 +106,58 @@ ListFollower _follower(Relay relay, ListStore store) => ListFollower(
   forgetPeers: forgetPeers,
 );
 
+/// The most characters of a name the system's prompt is given.
+const _longestName = 60;
+
+/// What the system's prompt says as [button] is signed. The name is a
+/// word's, so it is shown as the screen of the approval shows it: hidden
+/// characters marked, set apart from the words beside it, and cut where
+/// it is long.
+String sendReason(Words words, String recipient, SendButton button) {
+  final String name;
+  if (seen(recipient).isEmpty) {
+    name = words.recipientNotKnown;
+  } else {
+    var shown = marked(
+      recipient,
+      lines: false,
+    ).map((piece) => piece.text).join().characters;
+    if (shown.length > _longestName) {
+      // Both ends: an address is told apart by either.
+      shown =
+          '${shown.take(_longestName * 2 ~/ 3)}…'
+                  '${shown.takeLast(_longestName ~/ 3)}'
+              .characters;
+    }
+    // Isolated: a mark in [shown] is all that is left of one that would
+    // have ended it.
+    name = '\u2068$shown\u2069';
+  }
+  return switch (button) {
+    SendButton.allowOnce => words.sendReasonAllow(name),
+    SendButton.rejectOnce => words.sendReasonReject(name),
+  };
+}
+
 /// The PCs of the person signed in to [account].
 PhoneHost phoneHost(Account account) {
   final relay = Relay(account.callApi);
+  final follower = _follower(relay, SecureListStore());
   return PhoneHost(
     changes: account,
     session: () => account.session,
-    signedIn: () => account.signedIn,
+    // Nobody is, from the moment a sign-out is pressed.
+    signedIn: () => account.leaving ? false : account.signedIn,
     call: account.callApi,
     open: account.openStream,
-    follow: _follower(relay, SecureListStore()).follow,
+    follow: follower.follow,
+    kept: follower.held,
     connected: relay.connected,
     keys: (
       identity: (id) => PhoneKeys(id).identity(),
       receiving: (id, number) => PhoneKeys(id).receiving(number),
-      approval: (id, recipient) =>
-          PhoneKeys(id).approval(_words().sendReason(recipient)),
+      approval: (id, recipient, button) =>
+          PhoneKeys(id).approval(sendReason(_words(), recipient, button)),
     ),
     store: phonePeers(),
   );

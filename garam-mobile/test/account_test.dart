@@ -200,6 +200,24 @@ void main() {
     expect(forgot, 1);
   });
 
+  test('a sign-out is told of as it is pressed, and as it ends', () async {
+    final phone = await signedIn();
+    issuer.held.add('/api/v1/auth/logout');
+    final told = <bool>[];
+    phone.addListener(() => told.add(phone.leaving));
+
+    final left = phone.signOut();
+
+    expect(phone.leaving, isTrue);
+    expect(told, [true]);
+    // The session and the keys stay until garam was asked to end it.
+    expect(phone.signedIn, isTrue);
+    await left;
+    expect(told.last, isFalse);
+    expect(phone.leaving, isFalse);
+    expect(phone.signedIn, isFalse);
+  });
+
   test('signing out forgets the session where garam is not reached', () async {
     final phone = await signedIn();
     await issuer.stop();

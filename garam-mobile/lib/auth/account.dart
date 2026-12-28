@@ -126,6 +126,11 @@ class Account extends ChangeNotifier implements DeletionPort {
   @override
   bool? get signedIn => _opened ? _tokens != null : null;
 
+  var _leaving = false;
+
+  @override
+  bool get leaving => _leaving;
+
   String get _issuer => '$endpoint/api';
 
   // Tokens cross it: https, or plain http to this machine alone.
@@ -553,15 +558,22 @@ class Account extends ChangeNotifier implements DeletionPort {
     _turn++;
     _unsure = false;
     final session = _session;
+    // The screen is cleared at once; ending it takes as long as it takes.
+    _leaving = true;
+    notifyListeners();
     try {
       await _endAtGaram().timeout(patience);
     } on Exception catch (error) {
       // The session lapses at garam by itself.
       debugPrint('sign-out did not reach garam: ${error.runtimeType}');
     } finally {
-      if (session == _session) {
-        await _forget();
-        await _forgetDevice();
+      try {
+        if (session == _session) {
+          await _forget();
+          await _forgetDevice();
+        }
+      } finally {
+        _leaving = false;
         notifyListeners();
       }
     }

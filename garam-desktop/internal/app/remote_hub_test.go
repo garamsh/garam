@@ -301,3 +301,45 @@ func TestRemoteHub_KnowsWhichChainsGoOn(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"M1", "GONE"}, chains)
 }
+
+// A work is told as the hub has it, and one that ended changes its
+// message for a device that was away.
+func TestRemoteHub_TellsTheWorksOfAChat(t *testing.T) {
+	h := newRemoteHub(t)
+	require.NoError(t, h.Write(t.Context(), remote.Words{Message: "ASK", Bot: "mira", Text: "build"}))
+	before, err := h.LastChange(t.Context())
+	require.NoError(t, err)
+	_, through, _, err := h.Changes(t.Context(), "mira", 0, 100)
+	require.NoError(t, err)
+
+	works, err := h.Works(t.Context())
+	require.NoError(t, err)
+	require.Len(t, works, 1)
+	assert.Equal(t, "ASK", works[0].Message)
+	assert.Equal(t, remote.WorkWaiting, works[0].State)
+	assert.True(t, works[0].InHand())
+	bot, err := h.WorkBot(t.Context(), "ASK")
+	require.NoError(t, err)
+	assert.Equal(t, "mira", bot)
+	_, err = h.WorkBot(t.Context(), "none")
+	assert.ErrorIs(t, err, remote.ErrNoBot)
+
+	_, err = h.db.Exec("UPDATE tasks SET state = 'done', ended_at = ? WHERE message = 'ASK'", time.Now().UnixMilli())
+	require.NoError(t, err)
+	after, err := h.LastChange(t.Context())
+	require.NoError(t, err)
+	assert.Greater(t, after, before)
+	changes, _, _, err := h.Changes(t.Context(), "mira", through, 100)
+	require.NoError(t, err)
+	require.NotEmpty(t, changes)
+	for _, one := range changes {
+		assert.Equal(t, "ASK", one.Message)
+		assert.NotZero(t, one.Place)
+		assert.False(t, one.At.IsZero())
+	}
+	works, err = h.ChatWorks(t.Context(), "mira")
+	require.NoError(t, err)
+	require.Len(t, works, 1)
+	assert.False(t, works[0].InHand())
+	assert.ErrorIs(t, h.Stop(t.Context(), "ASK"), remote.ErrWorkEnded)
+}

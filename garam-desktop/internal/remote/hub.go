@@ -3,6 +3,7 @@ package remote
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/garamsh/garam/lib/errorx"
@@ -139,6 +140,46 @@ type Press struct {
 	Device, ID string
 }
 
+// The states of a work that is in hand. One that ended has another.
+const (
+	WorkWaiting  = "waiting"
+	WorkRunning  = "running"
+	WorkStopping = "stopping"
+)
+
+// Work is one work of a bot, done for a message of a chat.
+type Work struct {
+	// Message is the ID of that message.
+	Message, Bot, Name string
+	Done, Total        *int
+	State              string
+	StartedAt, EndedAt time.Time
+	Steps              int
+}
+
+// InHand says whether the work has not ended.
+func (w Work) InHand() bool {
+	return w.State == WorkWaiting || w.State == WorkRunning || w.State == WorkStopping
+}
+
+// WorkStep is one step of a work, as this PC's own screen shows it.
+type WorkStep struct {
+	ID, Parent, Name, Tool, Kind, Title, Command, State, Output string
+	// OutputBytes is the size of the whole output where Output is not all
+	// of it, zero where it is.
+	OutputBytes        int
+	ExitCode           *int
+	StartedAt, EndedAt time.Time
+}
+
+// The refusals of a stop.
+var (
+	// ErrWorkEnded is a stop of a work that has ended.
+	ErrWorkEnded = errorx.New(errorx.KindFailedPrecondition, "the work has ended")
+	// ErrStopHere is a work that this PC's own screen alone can see to.
+	ErrStopHere = errorx.New(errorx.KindPermissionDenied, "the work is not stopped from a device")
+)
+
 // Words are the owner's, to be put into their chat with a bot.
 type Words struct {
 	// Message is the ID that the hub's message takes. Written twice, they
@@ -175,6 +216,19 @@ type Hub interface {
 	// Chains are those of messages that began a chain of which the hub
 	// still has a message.
 	Chains(ctx context.Context, messages []string) ([]string, error)
+	// Works are those in hand, and those that ended a short while ago.
+	Works(ctx context.Context) ([]Work, error)
+	// ChatWorks are all the works of the owner's chat with a bot.
+	ChatWorks(ctx context.Context, bot string) ([]Work, error)
+	// WorkBot is whose work it is, ErrNoBot where there is none.
+	WorkBot(ctx context.Context, message string) (string, error)
+	Steps(ctx context.Context, message string) ([]WorkStep, error)
+	// Stop asks a bot to stop a work. It is ErrWorkEnded where the work
+	// has ended.
+	Stop(ctx context.Context, message string) error
+	// LastChange is a number that rises with each change of a chat, a work
+	// or a card.
+	LastChange(ctx context.Context) (int64, error)
 }
 
 // served is what the owner's other devices may know of at one moment.
@@ -323,6 +377,42 @@ func (v served) markRead(ctx context.Context, bot string, place int64) error {
 	return v.hub.MarkRead(ctx, bot, place)
 }
 
+// works are those of the bots that are shown.
+func (v served) works(ctx context.Context) ([]Work, error) {
+	all, err := v.hub.Works(ctx)
+	return slices.DeleteFunc(all, func(w Work) bool { return v.has(w.Bot) != nil }), err
+}
+
+func (v served) chatWorks(ctx context.Context, bot string) ([]Work, error) {
+	if err := v.has(bot); err != nil {
+		return nil, err
+	}
+	return v.hub.ChatWorks(ctx, bot)
+}
+
+// workBot is the bot of a work, where that one is shown.
+func (v served) workBot(ctx context.Context, message string) (string, error) {
+	bot, err := v.hub.WorkBot(ctx, message)
+	if err != nil {
+		return "", err
+	}
+	return bot, v.has(bot)
+}
+
+func (v served) stepsOf(ctx context.Context, bot, message string) ([]WorkStep, error) {
+	if err := v.has(bot); err != nil {
+		return nil, err
+	}
+	return v.hub.Steps(ctx, message)
+}
+
+func (v served) stopWork(ctx context.Context, bot, message string) error {
+	if err := v.has(bot); err != nil {
+		return err
+	}
+	return v.hub.Stop(ctx, message)
+}
+
 // reasonOf is what a request that failed is refused with. Only what a
 // device may know is told apart.
 func reasonOf(err error) format.Reason {
@@ -331,7 +421,9 @@ func reasonOf(err error) format.Reason {
 		return format.ReasonUnknown
 	case errors.Is(err, ErrCardChanged):
 		return format.ReasonChanged
-	case errors.Is(err, ErrAnswerHere):
+	case errors.Is(err, ErrWorkEnded):
+		return format.ReasonTooLate
+	case errors.Is(err, ErrAnswerHere), errors.Is(err, ErrStopHere):
 		return format.ReasonAnswerOnHost
 	case errors.Is(err, errLimit):
 		return format.ReasonLimit

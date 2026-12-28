@@ -199,6 +199,15 @@ func (r *Repository) UnreadIn(ctx context.Context, recipient, sender string) ([]
 	return ids, nil
 }
 
+// LastChange answers the number of the latest change there is, 0 for
+// none.
+func (r *Repository) LastChange(ctx context.Context) (number int64, err error) {
+	if err := r.db.QueryRowContext(ctx, "SELECT COALESCE(MAX(number), 0) FROM changes").Scan(&number); err != nil {
+		return 0, fmt.Errorf("read the last change: %w", err)
+	}
+	return number, nil
+}
+
 // LastPlace answers the place of the last message there is, 0 for none.
 func (r *Repository) LastPlace(ctx context.Context) (place int64, err error) {
 	if err := r.db.QueryRowContext(ctx, "SELECT COALESCE(MAX(seq), 0) FROM messages").Scan(&place); err != nil {

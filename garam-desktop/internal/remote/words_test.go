@@ -51,6 +51,13 @@ type hub struct {
 	refuseWaiting error
 	// onWrite is what Write answers for certain words.
 	onWrite func(remote.Words) error
+	// works are the bots' works, steps those of each, and stopped the ones
+	// asked to stop. turns counts the changes beside those of messages.
+	works      []remote.Work
+	steps      map[string][]remote.WorkStep
+	stopped    []string
+	turns      int64
+	refuseStop error
 }
 
 type change struct {
@@ -428,6 +435,7 @@ func (v *viewer) views() format.ViewData {
 		assert.EqualValues(v.t, len(answers), page.Pages)
 		all.Bots, all.Chats, all.Have = append(all.Bots, page.Bots...), append(all.Chats, page.Chats...), append(all.Have, page.Have...)
 		all.Entries, all.EntriesTotal = append(all.Entries, page.Entries...), page.EntriesTotal
+		all.Works, all.WorksTotal = append(all.Works, page.Works...), page.WorksTotal
 	}
 	return all
 }
@@ -1214,8 +1222,8 @@ func TestWhatLeaves_HoldsNoSecret(t *testing.T) {
 
 func TestWords_ThatAreNotServedAreRefused(t *testing.T) {
 	with(t, format.KindPhone, func(t *testing.T, g *garam, a *pc, v *viewer) {
-		assert.Equal(t, format.ReasonUnavailable, v.refused(format.SayWorkStop, format.WorkStopData{Work: "x"}))
-		assert.Equal(t, format.ReasonUnavailable, v.refused(format.SayStepsGet, format.StepsGetData{Work: "x"}))
+		assert.Equal(t, format.ReasonUnknown, v.refused(format.SayWorkStop, format.WorkStopData{Work: "x"}))
+		assert.Equal(t, format.ReasonUnknown, v.refused(format.SayStepsGet, format.StepsGetData{Work: "x"}))
 		assert.Equal(t, format.ReasonUnknown, v.keeps(format.SayCardAnswer, format.CardAnswerData{Card: "x", Digest: "x", Action: "decline"}).Reason)
 		assert.Equal(t, format.ReasonUnknownWord, v.refused("files.get", nil))
 		assert.Equal(t, format.ReasonUnknownWord, v.keeps("files.put", nil).Reason)
@@ -1248,6 +1256,7 @@ func TestHub_IsReachedThroughWhatIsShownAlone(t *testing.T) {
 	assert.Equal(t, map[string]int{
 		"serve": 2, "conversations": 1, "changes": 1, "messages": 1, "write": 1, "markRead": 1, "forgetSaid": 1,
 		"entries": 1, "waits": 1, "card": 1, "answer": 1,
+		"works": 1, "chatWorks": 1, "workBot": 1, "stepsOf": 1, "stopWork": 1, "lastChange": 1,
 	}, in)
 }
 

@@ -440,10 +440,16 @@ The app around them is [desktop-app.md](./desktop-app.md).
   - **A word waits for the bots' daemon** where that does not answer yet,
     and the later ones of its device wait for it. A request is answered
     as unavailable meanwhile.
-  - **Served so far:** the lists, a chat, one message, the owner's words,
-    what they read, an answer to a choice and the approval of a send. A
-    letter, taking words back, the steps of a work and stopping one are
-    answered as unavailable.
+  - **A work goes with its message.** A device is given a work only
+    where it was told of the message it is done for. The lists have those
+    in hand, a chat's item has its own, and a work that ended changes its
+    item, so that a device that was away learns how it ended. Steps are
+    given for a chat that is open, and stopping one is what this PC's own
+    screen does.
+  - **An open view or chat is sent what changes** for a minute after it
+    was last said open, gathered for half a second.
+  - **Served so far:** all a viewer may ask but what goes between PCs: a
+    letter is answered as unavailable.
   - A test holds that the package reaches none of those that hold a
     login ([ADR-0447](./adr/0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)
     §What keeps a login on its PC).

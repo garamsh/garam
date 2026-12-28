@@ -40,6 +40,7 @@ func (s *service) Run(ctx context.Context) {
 	var looking sync.WaitGroup
 	defer looking.Wait()
 	looking.Go(func() { s.keepLooking(ctx) })
+	looking.Go(func() { s.keepSending(ctx) })
 	failed := 0
 	for ctx.Err() == nil {
 		// Set before connect reads whether remote use is on, so that

@@ -128,7 +128,13 @@ type service struct {
 	// this PC could not raise yet. A restart tells the phones once more.
 	phonesTold map[int64]bool
 	dropped    time.Time
-	wake       chan struct{}
+	// watches are what the devices have on their screens, and numbered is
+	// the last number rising gave.
+	watches  map[watched]*watch
+	numbered int64
+	wake     chan struct{}
+	// opened wakes the sending of changes.
+	opened chan struct{}
 
 	mu        sync.Mutex
 	hangUp    context.CancelFunc
@@ -168,6 +174,7 @@ func NewService(c Config) Service {
 		beyond: map[format.Hash]int64{}, values: map[opened]sendValue{}, sent: map[sentWord]bool{}, resent: map[format.Hash]time.Time{}, phonesTold: map[int64]bool{},
 		repository: c.Repository, keyring: c.Keyring, relay: c.Relay, confirmer: c.Confirmer, hub: c.Hub, notices: c.Notices,
 		person: c.Person, now: c.Now, lookEvery: cmp.Or(c.LookEvery, lookEvery), log: cmp.Or(c.Log, slog.Default()), wake: make(chan struct{}, 1),
+		opened: make(chan struct{}, 1), watches: map[watched]*watch{},
 	}
 	now := s.now
 	if now == nil {

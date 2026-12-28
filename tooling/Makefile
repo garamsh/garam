@@ -62,8 +62,8 @@ lint: check-case-names check-names
 # tooling/release-purge-test.sh, tooling/browser-pin-test.sh (ADR-0368),
 # tooling/skills-catalog-publish-test.sh (ADR-0431),
 # tooling/registry-config-test.sh (ADR-0232),
-# tooling/ci/affected-test.sh (#1661) and
-# tooling/ci/warm-test.sh.
+# tooling/ci/affected-test.sh (#1661),
+# tooling/ci/warm-test.sh and tooling/ci/gradle-test.sh.
 test:
 	$(go-test)
 	@cd $(REPO_ROOT) && tooling/release-version-test.sh
@@ -77,6 +77,7 @@ test:
 	@cd $(REPO_ROOT) && tooling/registry-config-test.sh
 	@cd $(REPO_ROOT) && tooling/ci/affected-test.sh
 	@cd $(REPO_ROOT) && tooling/ci/warm-test.sh
+	@cd $(REPO_ROOT) && tooling/ci/gradle-test.sh
 
 # Every compose file git knows, a new one not yet committed included.
 check-compose-ports:

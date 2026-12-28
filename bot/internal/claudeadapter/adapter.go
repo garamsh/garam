@@ -354,11 +354,9 @@ func (s *session) claudeRun(ctx context.Context, task v1alpha1.TaskRequest, clau
 		late.Stop()
 	}
 	close(run.ended)
-	if ctx.Err() != nil || !end.Seen {
-		// A harness that did not end by itself may have left a command running, which would write in the
-		// worktree beside the conversation's next turn.
-		run.kill()
-	}
+	// What the harness or a command of it left running would write in the worktree beside the
+	// conversation's next turn, and outlive the run that may be held to account for it.
+	run.kill()
 	if end.Seen {
 		if asks && end.Suggestion != "" && ctx.Err() == nil {
 			emit(v1alpha1.Event{Type: v1alpha1.EventSuggestion, Text: end.Suggestion})

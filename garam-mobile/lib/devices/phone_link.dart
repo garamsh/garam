@@ -112,35 +112,45 @@ ListFollower _follower(Relay relay, ListStore store) => ListFollower(
 /// The most characters of a name the system's prompt is given.
 const _longestName = 60;
 
-/// What the system's prompt says as [button] is signed. The name is a
-/// word's, so it is shown as the screen of the approval shows it: hidden
-/// characters marked, set apart from the words beside it, and cut where
-/// it is long.
-String sendReason(Words words, String recipient, SendButton button) {
-  final String name;
-  if (seen(recipient).isEmpty) {
-    name = words.recipientNotKnown;
-  } else {
-    var shown = marked(
-      recipient,
-      lines: false,
-    ).map((piece) => piece.text).join().characters;
-    if (shown.length > _longestName) {
-      // Both ends: an address is told apart by either.
-      shown =
-          '${shown.take(_longestName * 2 ~/ 3)}…'
-                  '${shown.takeLast(_longestName ~/ 3)}'
-              .characters;
-    }
-    // Isolated: a mark in [shown] is all that is left of one that would
-    // have ended it.
-    name = '\u2068$shown\u2069';
+/// [name] as the system's prompt is given it: hidden characters marked,
+/// cut where it is long, and set apart from the words beside it.
+String _prompted(String name) {
+  var shown = marked(
+    name,
+    lines: false,
+  ).map((piece) => piece.text).join().characters;
+  if (shown.length > _longestName) {
+    // Both ends: an address is told apart by either.
+    shown =
+        '${shown.take(_longestName * 2 ~/ 3)}…'
+                '${shown.takeLast(_longestName ~/ 3)}'
+            .characters;
   }
+  // Isolated: a mark in [shown] is all that is left of one that would
+  // have ended it.
+  return '\u2068$shown\u2069';
+}
+
+/// What the system's prompt says as [button] is signed. The name is a
+/// word's, so it is shown as the screen of the approval shows it.
+String sendReason(Words words, String recipient, SendButton button) {
+  final name = seen(recipient).isEmpty
+      ? words.recipientNotKnown
+      : _prompted(recipient);
   return switch (button) {
     SendButton.allowOnce => words.sendReasonAllow(name),
     SendButton.rejectOnce => words.sendReasonReject(name),
   };
 }
+
+/// What the system's prompt says as the device [name] is added. The new
+/// device chose its name.
+String addReason(Words words, String name) =>
+    words.signAddReason(_prompted(name));
+
+/// What it says as the device [name] is removed.
+String removeReason(Words words, String name) =>
+    words.signRemoveReason(_prompted(name));
 
 /// The PCs of the person signed in to [account].
 PhoneHost phoneHost(Account account, {PhonePush? push}) {
@@ -194,7 +204,8 @@ DevicesPort phoneDevices(ApiCall call) {
     keys: const _PhoneAllowingKeys(),
     tries: SecureTriesStore(),
     now: phoneMoment,
-    reason: () => _words().signReason,
+    addReason: (name) => addReason(_words(), name),
+    removeReason: (name) => removeReason(_words(), name),
     camera: (onCode) => PhoneScanner(
       accepts: (text) => isCode(text, byNew: true),
       onCode: onCode,

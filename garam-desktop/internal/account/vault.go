@@ -15,6 +15,10 @@ import (
 // kept under, apart from the hub's secrets and the connectors' tokens.
 const vaultRefPrefix = "desktop-session/"
 
+// sessionValue is the value the keyring is asked for to see whether it
+// answers.
+const sessionValue = "credentials"
+
 // NewVault is where the app keeps its session and the device key it is
 // bound to (ADR-0367 decision 4): the Secret Service keyring where ring
 // answers, and the process's memory alone where none does, so the
@@ -73,13 +77,24 @@ func (v *resilientVault) Set(name string, value []byte) error {
 func (v *resilientVault) Delete(name string) error {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	// A locked keyring keeps the session, so it is not said forgotten.
-	// One that cannot forget leaves a token the platform has revoked,
-	// which the next start finds refused.
-	if err := v.keyring.Delete(name); errors.Is(err, secret.ErrKeyringLocked) {
+	// A keyring that did not delete still holds the value, so it is not
+	// said forgotten.
+	if err := v.keyring.Delete(name); err != nil {
 		return err
 	}
 	return v.memory.Delete(name)
+}
+
+// Reachable fails where the keyring cannot be read, so what it holds
+// can be neither seen nor deleted.
+func (v *resilientVault) Reachable() error {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	_, err := v.keyring.Get(sessionValue)
+	if errors.Is(err, session.ErrNoValue) {
+		return nil
+	}
+	return err
 }
 
 // flush hands a value memory holds to the keyring and forgets the copy

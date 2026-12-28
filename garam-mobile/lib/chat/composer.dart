@@ -85,6 +85,8 @@ class _ComposerState extends State<Composer> {
                   ? ComposerMeasures.linesAtLargeText
                   : ComposerMeasures.lines,
               textInputAction: TextInputAction.newline,
+              // A keyboard keeps nothing of what is said to a bot.
+              enableIMEPersonalizedLearning: false,
               style: ComposerMeasures.text.style(palette.foreground),
               cursorColor: palette.brand,
               cursorWidth: ComposerMeasures.cursor,

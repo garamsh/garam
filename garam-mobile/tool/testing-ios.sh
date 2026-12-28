@@ -3,11 +3,14 @@
 # its export for the store, signed for distribution. It is read and
 # thrown away, never handed out. What is secret comes from the
 # environment, and the keychain, the profile and every file made from
-# them are removed however this ends.
+# them are removed however this ends. Where GARAM_LOCK_DIR names a
+# directory, the .ipa is left there locked to GARAM_LOCK_CERTS
+# (tool/lock.sh) and in no other form.
 set -eu
 cd "$(dirname "$0")/.."
 tool/require-env.sh NUMBER APPLE_TEAM_ID APPLE_DIST_CERT_P12_BASE64 \
 	APPLE_DIST_CERT_PASSWORD APPLE_PROFILE_BASE64
+test -z "${GARAM_LOCK_DIR:-}" || tool/require-env.sh GARAM_LOCK_CERTS
 version=$(tool/version.sh)
 
 umask 077
@@ -120,3 +123,7 @@ grep -aqF sh.garam.mobile/device-keys "$app/Frameworks/App.framework/App" \
 ! grep -aqF garam-demo-data "$app/Frameworks/App.framework/App" \
 	|| { echo 'testing-ios: the app holds the demo data' >&2; exit 1; }
 echo "testing-ios: signed $version ($NUMBER)"
+if test -n "${GARAM_LOCK_DIR:-}"; then
+	mkdir -p "$GARAM_LOCK_DIR"
+	tool/lock.sh "$work"/export/*.ipa "$GARAM_LOCK_DIR/garam-$version-$NUMBER.ipa.cms"
+fi

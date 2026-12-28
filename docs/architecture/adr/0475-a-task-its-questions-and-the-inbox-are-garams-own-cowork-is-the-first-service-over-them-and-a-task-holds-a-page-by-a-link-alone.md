@@ -585,3 +585,26 @@ the owner has yet to see drawn.
   the call of the copy; a task's comments and readers, whose fields are
   in the file's first format before 9b is released; and the Inbox's
   notices.
+- 2026-12-28 — The specification of the base's routes: decision 11's
+  text names no way for a reader added to find the task. `listMyTasks`
+  has one filter, `as=reader`, for the tasks the caller was added to
+  read and is no party of. Adding a reader makes no Inbox row: whoever
+  wants them told mentions them in a comment.
+- 2026-12-28 — A link is answered in the Inbox with its latest 20 rows.
+  The answer names the links that have more, and their older rows are
+  read by the link, so a bot that must see every row can.
+- 2026-12-28 — A bot alone marks its rows. Decision 11 makes a mark the
+  reader's, so a bot's owner reads its Inbox and changes no mark of it.
+- 2026-12-28 — No operation answers a record of changes in the first
+  version. Decision 3 says the history says who changed a task and
+  when. The record is kept (garam-server ADR 0470), and the history
+  answered holds a change only for a task that was a page.
+- 2026-12-28 — The copy of a shared personal page has a link of its
+  own, `grn:root/iam/document/<id>`, with the ID the server gave the
+  copy. It is of no organization, so decision 14's links of a task never
+  hold it, and decision 12 alone says who reads it.
+- 2026-12-28 — Decision 9's `reply` also names a mail: the row of a mail
+  is answered by one line that is sent as one mail back to who sent it,
+  by the mail operation there already is, and the row is then done. It is
+  nothing where the sender cannot be answered. On a bot's row the bot's
+  right to send mail and its rules hold as for any mail.

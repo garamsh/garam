@@ -111,18 +111,18 @@ func TestBotForms_DeclareTheBotToGaramAsItIsMadeAndDeleteTheDeclarationWithIt(t 
 	assert.Equal(t, []string{"mira"}, gone, "what goes on for the bot is told by its name")
 }
 
-func TestDisconnectDevice_DropsTheDecisionsAndAnswersThatGaramWasNotReached(t *testing.T) {
+func TestSignOut_DropsTheDecisionsAndUnbindsTheBots(t *testing.T) {
 	decisions := &forgetting{}
 	client := account.New(session.New(account.App, "http://127.0.0.1:1", t.TempDir()+"/session.json", nil))
 	gate := app.NewNotifyGate(nil, nil)
 
 	var unbound int
 	answer, err := app.NewAccountServiceWith(client, gate, nil, decisions,
-		app.AccountHooks{Disconnected: func(context.Context) error { unbound++; return nil }}).DisconnectDevice(t.Context())
+		app.AccountHooks{Unbind: func(context.Context) error { unbound++; return nil }}).SignOut(t.Context())
 
 	require.NoError(t, err)
 	assert.Equal(t, 1, unbound, "what the broker bound for the bots is dropped")
-	assert.False(t, answer.Revoked)
+	assert.True(t, answer.Revoked, "no session is left for garam to end")
 	assert.Equal(t, []string{""}, decisions.forgot)
 	assert.False(t, client.SignedIn(t.Context()))
 }

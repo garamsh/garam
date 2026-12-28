@@ -32,6 +32,7 @@ import (
 	"github.com/garamsh/garam/bot/internal/agentserver"
 	"github.com/garamsh/garam/bot/internal/harnessproxy"
 	"github.com/garamsh/garam/bot/internal/loginrenewal"
+	"github.com/garamsh/garam/bot/internal/runleft"
 )
 
 // Config is what the bridge is made of.
@@ -171,6 +172,9 @@ type agent struct {
 	conn   *conn
 	stdin  io.WriteCloser
 	stderr *tail
+	// mark is the entry of the environment of the agent and what it starts, by which runleft finds
+	// them.
+	mark string
 	// exited is closed once the process has ended.
 	exited chan struct{}
 	// id is the ACP session's identifier.
@@ -351,7 +355,8 @@ func spawn(command []string, dir string, env []string, handle func(a *agent, met
 	cmd.Env = env
 	// The agent's own children, such as the harness an ACP agent drives, stop with it.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	a := &agent{cmd: cmd, stderr: &tail{}, exited: make(chan struct{})}
+	a := &agent{cmd: cmd, mark: runleft.Mark(), stderr: &tail{}, exited: make(chan struct{})}
+	cmd.Env = append(cmd.Env, a.mark)
 	cmd.Stderr = a.stderr
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
@@ -586,6 +591,9 @@ func (s *session) run(ctx context.Context, task v1alpha1.TaskRequest, emit func(
 		}
 	}
 
+	// However the task ends, nothing it detached outlives it.
+	defer a.endLeft()
+
 	s.mu.Lock()
 	s.emit, s.steps, s.order = emit, map[string]*step{}, nil
 	s.text.Reset()
@@ -805,6 +813,7 @@ func (a *agent) stop() { a.stopBy(time.Now().Add(loginrenewal.Limit)) }
 
 // stopBy is stop, which waits for a renewal until then at most.
 func (a *agent) stopBy(until time.Time) {
+	defer a.endLeft()
 	select {
 	case <-a.exited:
 	default:
@@ -818,6 +827,17 @@ func (a *agent) stopBy(until time.Time) {
 	}
 	_ = syscall.Kill(-a.cmd.Process.Pid, syscall.SIGKILL)
 	<-a.exited
+}
+
+// endLeft ends what the agent's tasks left running: once the agent has ended, every process of it,
+// and while it runs, those it no longer holds, so that its tool servers and what it still waits for
+// go on.
+func (a *agent) endLeft() {
+	keep := a.cmd.Process.Pid
+	if a.hasExited() {
+		keep = 0
+	}
+	runleft.End(a.mark, keep)
 }
 
 // reason is err with what the agent last wrote to its error output, where it exited.

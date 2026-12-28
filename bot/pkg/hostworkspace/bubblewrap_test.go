@@ -46,7 +46,9 @@ func missingBounds(argv []string, box bubblewrap) []string {
 			missing = append(missing, strings.Join(run, " "))
 		}
 	}
-	if slices.Contains(inner, "--landlock=false") {
+	// --confined says the helper has confined itself already, which only the helper may say.
+	if slices.Contains(inner, "--landlock=false") ||
+		slices.ContainsFunc(inner, func(arg string) bool { return strings.HasPrefix(arg, "--confined") }) {
 		missing = append(missing, "Landlock")
 	}
 
@@ -114,6 +116,12 @@ func TestBubblewrap_BoundsAWorkspaceAndTheCheckAlike(t *testing.T) {
 		t.Errorf("a workspace's helper is not given the egress proxy's socket: %q", workspace)
 	}
 
+	// The control: a command line saying the helper is confined already would skip Landlock.
+	skipped := slices.Clone(workspace)
+	skipped = slices.Insert(skipped, slices.Index(skipped, "serve")+1, "--confined")
+	if missing := missingBounds(skipped, box); !slices.Contains(missing, "Landlock") {
+		t.Errorf("a command line carrying --confined lacks %v, want Landlock", missing)
+	}
 	// The control: developer mode's workspace drops the bounds, and missingBounds says so, so the
 	// sandboxes above pass for carrying them and not for a check that sees nothing.
 	p.cfg.Unsandboxed = true

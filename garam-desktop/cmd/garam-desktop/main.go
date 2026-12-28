@@ -208,13 +208,15 @@ func main() {
 		// It asks garam once for each bot, which the sign-in does not
 		// wait for.
 		go personalBots.Retry(ctx)
-	}, Known: unsent.KeepFor, Left: devices.left, SignedOut: func() {
-		devices.changed()
-		files.EndOrganizations()
-		changed()
-	}}
+	}, Known: unsent.KeepFor, Left: devices.left,
+		Unfinished: app.OpenUnfinishedSignOut(filepath.Join(filepath.Dir(cowork.Location()), "sign-out-unfinished")),
+		SignedOut: func() {
+			devices.changed()
+			files.EndOrganizations()
+			changed()
+		}}
 	if hub.Apps != nil {
-		hooks.Disconnected = hub.Apps.Unbind
+		hooks.Unbind = hub.Apps.Unbind
 	}
 	coworkNodes := app.NewCoworkService(cowork, disk.OpenPins(disk.PinsPath(cowork.Location())), func(event string, data any) {
 		wails.Event.Emit(event, data)
@@ -227,6 +229,7 @@ func main() {
 	accountService = app.WithOrganizationList(app.WithKeyringRead(
 		app.WithKeyringAsk(app.NewAccountServiceWith(signedIn, gate, speech, hub.Decisions, hooks), ask), keyringLocked),
 		hub.Organizations)
+	app.FinishSignOut(working, accountService)
 	pages := app.WithKeyringAsk(app.WithUnlocked(app.NewCoworkPageService(cowork, signedIn, coworkNodes,
 		disk.OpenMenus(disk.MenusPath(cowork.Location())), hub.Messages),
 		func(ctx context.Context) error {
@@ -558,7 +561,7 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 		return nil, app.Hub{}, nil, "", errors.Join(err, db.Close())
 	}
 	garam := account.RegisteredBots{Client: signedIn, PC: pc}
-	hub, err := app.NewHub(ctx, db, cmp.Or(current.Name, current.Username), app.HubParts{
+	hub, err := app.NewHub(ctx, db, personName(runtime.GOOS, current), app.HubParts{
 		Daemon: local, Keyring: keyring.Keyring{}, Values: secretkeyring.Keyring{}, Now: time.Now, Sleep: place.ClockSleep,
 		Foundry: app.FoundryOf(os.UserHomeDir),
 		Account: app.AccountOrganizations{Client: signedIn}, DecisionMaxAge: maxAge,

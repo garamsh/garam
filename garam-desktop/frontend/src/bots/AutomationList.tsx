@@ -69,7 +69,7 @@ export function StateMark({ state }: { state: string }) {
   const [Icon, tone] = STATE_ICONS[state] ?? STATE_ICONS.off;
   const word = STATES[state];
   return (
-    <span className="inline-flex items-center gap-2 font-medium whitespace-nowrap">
+    <span className="flex items-center gap-2 font-medium whitespace-nowrap">
       <Icon aria-hidden className={cn("size-4", tone)} />
       <span className={cn(state === "failed" && "text-danger", tone)}>
         {word ? t(word) : state}

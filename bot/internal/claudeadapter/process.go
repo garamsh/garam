@@ -1,21 +1,14 @@
 package claudeadapter
 
 import (
-	"bytes"
 	"errors"
 	"io"
-	"os"
 	"os/exec"
-	"path/filepath"
-	"strconv"
 	"syscall"
 	"time"
-)
 
-// runVariable is the variable every process of one run is given a value of its own in. Claude Code
-// starts each shell command in a session of its own, which the run's process group does not hold, so
-// what a run leaves behind is found by it. It is no secret and names nothing.
-const runVariable = "GARAM_BOT_RUN"
+	"github.com/garamsh/garam/bot/internal/runleft"
+)
 
 // stopGrace is how long a stopped run has to end, and to end what it started, before it is killed.
 const stopGrace = 5 * time.Second
@@ -23,7 +16,7 @@ const stopGrace = 5 * time.Second
 // processes are the processes of one run.
 type processes struct {
 	cmd *exec.Cmd
-	// mark is runVariable's entry in the environment of each.
+	// mark is the entry of the environment of each, by which runleft finds them.
 	mark string
 	// out is the end of the harness's output the adapter reads.
 	out io.Closer
@@ -34,7 +27,7 @@ type processes struct {
 // group has cmd, not started yet and its output read from out, lead a process group, its processes
 // marked, and end by stop where its context does.
 func group(cmd *exec.Cmd, out io.Closer) *processes {
-	p := &processes{cmd: cmd, out: out, mark: runVariable + "=" + uuid(), ended: make(chan struct{})}
+	p := &processes{cmd: cmd, out: out, mark: runleft.Mark(), ended: make(chan struct{})}
 	cmd.Env = append(cmd.Env, p.mark)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = p.stop
@@ -60,29 +53,10 @@ func (p *processes) stop() error {
 	return syscall.Kill(-p.cmd.Process.Pid, syscall.SIGTERM)
 }
 
-// kill kills every process of the run: its group, and those that carry its mark, which are found
-// where the system has a /proc.
+// kill kills every process of the run: its group, and those that carry its mark.
 func (p *processes) kill() {
 	_ = syscall.Kill(-p.cmd.Process.Pid, syscall.SIGKILL)
-	// A process may start another while the list is read, so it is read until it names none.
-	for range 10 {
-		found := false
-		environs, _ := filepath.Glob("/proc/[0-9]*/environ")
-		for _, path := range environs {
-			raw, err := os.ReadFile(path)
-			if err != nil || !bytes.Contains(append([]byte{0}, raw...), []byte("\x00"+p.mark+"\x00")) {
-				continue
-			}
-			if pid, err := strconv.Atoi(filepath.Base(filepath.Dir(path))); err == nil {
-				found = true
-				_ = syscall.Kill(pid, syscall.SIGKILL)
-			}
-		}
-		if !found {
-			return
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	runleft.End(p.mark, 0)
 }
 
 // bySignal is whether err, of a Wait, says a signal ended the process: itself, or what it ran, which a

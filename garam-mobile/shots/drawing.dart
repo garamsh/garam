@@ -47,6 +47,8 @@ final texts = <(String, double, int, int)>[
 // down to the composer. The drawing's work line, panel, plus and model
 // name are not built.
 const chatIos = <Drawn>[
+  ('work', 16, 412.1, null, 26),
+  ('work time', 94.6, null, null, null),
   ('header', 0, 47, 500, 64),
   ('back', 4, 56.5, 44, 44),
   ('face', 48, 56.5, 44, 44),
@@ -61,6 +63,8 @@ const chatIos = <Drawn>[
 ];
 
 const chatAndroid = <Drawn>[
+  ('work', 16, 422.1, null, 26),
+  ('work time', 94.6, null, null, null),
   ('header', 0, 40, 500, 64),
   ('back', 4, 49.5, 44, 44),
   ('face', 48, 49.5, 44, 44),
@@ -1365,4 +1369,72 @@ const noticeBlockedIos = <Drawn>[
   ('name', 16, 463.8, null, 24.8),
   ('note', 16, 488.5, null, 21.8),
   ('open', 396.6, 465, 87.4, 44),
+];
+
+// The account's ways to sign in (b-ways), the sheet that asks before
+// one goes (b-ways-remove) and the one way left (b-ways-one). The
+// button's words are longer than the drawing's, so its width is free.
+const waysIos = <Drawn>[
+  ('back', 4, 57, 44, 44),
+  ('account', 0, 111, 500, 41),
+  ('name', 54, 173.6, null, 24.8),
+  ('button', null, 164, null, 44),
+  ('second name', 54, 241.6, null, 24.8),
+];
+
+const waysAndroid = <Drawn>[
+  ('back', 4, 50, 44, 44),
+  ('account', 0, 104, 500, 41),
+  ('name', 54, 166.6, null, 24.8),
+  ('button', null, 157, null, 44),
+  ('second name', 54, 234.6, null, 24.8),
+];
+
+final waysTexts = <(String, double, int, int)>[
+  ('name', 16.5, 600, _foreground),
+];
+
+const waysRemoveIos = <Drawn>[
+  ('title', 20, 719.7, 460, 31.1),
+  ('line', 20, 756.8, 460, 23.3),
+  ('cancel', 20, 804, 225, 54),
+  ('remove', 255, 804, 225, 54),
+];
+
+const waysRemoveAndroid = <Drawn>[
+  ('title', 20, 729.7, 460, 31.1),
+  ('line', 20, 766.8, 460, 23.3),
+  ('cancel', 20, 814, 225, 54),
+  ('remove', 255, 814, 225, 54),
+];
+
+final waysRemoveTexts = <(String, double, int, int)>[
+  ('title', 23, 650, _foreground),
+  ('line', 15.5, 400, _muted),
+];
+
+// The task list (phone-tasks of the inbox drawings), drawn for the
+// iPhone alone.
+const tasksIos = <Drawn>[
+  ('header', 0, 47, 500, 64),
+  ('back', 4, 57, 44, 44),
+  ('title', 48, 64.8, null, 28.5),
+  ('segments', 16, 115, 468, 44),
+  ('chosen', 19, 115, 231, 44),
+  ('first row', 0, 167, 500, 68),
+  ('second row', 0, 235, 500, 68),
+  ('face', 16, 177, 48, 48),
+  ('name', 78, 177.1, null, 24.8),
+  ('time', 448.8, 179.8, 35.2, 19.5),
+  ('who', 78, 202.1, null, 21.8),
+  ('stage', 444.4, 202.5, 39.6, 21),
+];
+
+final taskTexts = <(String, double, int, int)>[
+  ('title', 19, 650, _foreground),
+  ('chosen', 15, 600, _foreground),
+  ('name', 16.5, 600, _foreground),
+  ('time', 13, 400, _muted),
+  ('who', 14.5, 400, _muted),
+  ('stage', 14, 600, _foreground),
 ];

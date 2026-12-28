@@ -178,15 +178,17 @@ func serve(ctx context.Context, stream io.ReadWriteCloser, c config, log *slog.L
 }
 
 // listen serves a Unix socket at path, in a folder that this account
-// alone opens, in the place of one that an earlier bridge left.
+// alone opens, in the place of one of an earlier bridge. It is renamed over
+// that one, so that no program finds the path without a socket meanwhile.
 func listen(ctx context.Context, path string) (net.Listener, error) {
 	if info, err := os.Stat(filepath.Dir(path)); err != nil || info.Mode().Perm()&0o077 != 0 {
 		return nil, fmt.Errorf("the folder %s of the token broker's socket is not this account's alone", filepath.Dir(path))
 	}
-	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return nil, fmt.Errorf("remove the socket of an earlier bridge: %w", err)
+	beside := path + "." + strconv.Itoa(os.Getpid())
+	if err := os.Remove(beside); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("remove the socket of a bridge that was cut off: %w", err)
 	}
-	l, err := (&net.ListenConfig{}).Listen(ctx, "unix", path)
+	l, err := (&net.ListenConfig{}).Listen(ctx, "unix", beside)
 	if err != nil {
 		return nil, fmt.Errorf("serve the token broker's socket: %w", err)
 	}
@@ -194,8 +196,11 @@ func listen(ctx context.Context, path string) (net.Listener, error) {
 	if u, ok := l.(*net.UnixListener); ok {
 		u.SetUnlinkOnClose(false)
 	}
-	if err := os.Chmod(path, 0o600); err != nil {
-		return nil, errors.Join(fmt.Errorf("narrow the token broker's socket: %w", err), l.Close())
+	if err := os.Chmod(beside, 0o600); err != nil {
+		return nil, errors.Join(fmt.Errorf("narrow the token broker's socket: %w", err), l.Close(), os.Remove(beside))
+	}
+	if err := os.Rename(beside, path); err != nil {
+		return nil, errors.Join(fmt.Errorf("put the token broker's socket in its place: %w", err), l.Close(), os.Remove(beside))
 	}
 	return l, nil
 }

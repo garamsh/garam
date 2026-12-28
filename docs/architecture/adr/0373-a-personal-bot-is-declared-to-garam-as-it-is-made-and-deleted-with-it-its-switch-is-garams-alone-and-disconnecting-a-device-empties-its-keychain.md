@@ -4,7 +4,10 @@
 > superseded in part by
 > [ADR-0398](./0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)
 > (decision 1: a record is the PC's that declared it, and one of the
-> same name on another PC is not deleted, not built)
+> same name on another PC is not deleted, not built) and by
+> [ADR-0479](./0479-a-desktop-has-one-sign-out-which-leaves-no-login-on-the-pc-whether-or-not-garam-was-reached.md)
+> (decision 5, and sign-out keeping the session where garam did not
+> answer)
 > Date: 2026-12-22
 
 Drafted for the desktop's screens and automatic declaration of the bot

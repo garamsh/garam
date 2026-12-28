@@ -546,7 +546,8 @@ test("older mail is shown on request, by the token of the last page read, until 
   render(
     <Inbox
       core={chatOf({})}
-      orgMail={async () => ({ mail: mailsOf(100), nextPageToken: "t1" })}
+      // The token offers older mail, not the size of the page, so two do.
+      orgMail={async () => ({ mail: mailsOf(2), nextPageToken: "t1" })}
       olderOrgMail={older}
     />,
   );

@@ -1,9 +1,9 @@
 // What the task screens draw of garam's own records (ADR-0475): the
 // shapes of `api/openapi.yaml` in the names the screens use.
-import type { AskButton, Outcome, Sender } from "../arrivals/model";
+import type { AskButton, Outcome, Sender, Space } from "../arrivals/model";
 import type { Stage } from "../cowork/port/model";
 
-export type { AskButton, LinkPreview, Sender } from "../arrivals/model";
+export type { AskButton, LinkPreview, Sender, Space } from "../arrivals/model";
 export type { Stage };
 
 // The moves a person makes on these screens. A bot's own, such as
@@ -43,6 +43,8 @@ export interface Comment {
 }
 
 export interface TaskDetail extends TaskSummary {
+  // Whose the task is, as its card beside a page says it.
+  space?: Space;
   text?: string;
   // The words could not be read.
   unreadable?: boolean;
@@ -59,6 +61,12 @@ export interface TaskRead {
   tasks: readonly TaskSummary[];
   // The organizations or places that could not be read, by name.
   unread: readonly { id: string; name: string; why: "failed" | "old" }[];
+}
+
+// A linked page the assignee cannot read and the giver may share.
+export interface Unshared {
+  link: string;
+  title: string;
 }
 
 export interface Draft {

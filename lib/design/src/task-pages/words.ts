@@ -63,4 +63,10 @@ export type Word =
   | "taskPages.draft.nextMonth"
   | "taskPages.draft.clearDue"
   | "taskPages.cancel"
-  | "taskPages.create";
+  | "taskPages.create"
+  | "taskPages.share.title"
+  | "taskPages.share.yes"
+  | "taskPages.share.no"
+  | "taskPages.ofPage"
+  | "taskPages.openTask"
+  | "taskPages.ownSpace";

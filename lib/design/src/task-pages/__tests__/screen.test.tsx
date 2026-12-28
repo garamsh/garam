@@ -36,15 +36,16 @@ function show(
     list: vi.fn(async () => ({ tasks, unread: [] })),
     get: vi.fn(async () => one),
     documents: vi.fn(async () => []),
-    move: vi.fn(async () => {}),
+    move: vi.fn(async () => []),
     remove: vi.fn(async () => {}),
     answer: vi.fn(async () => {}),
     comment: vi.fn(async () => {}),
     link: vi.fn(async () => {}),
     people: vi.fn(async () => [person("Sam"), person("Jin", true)]),
-    create: vi.fn(async () => {}),
+    create: vi.fn(async () => []),
     myBots: vi.fn(async () => [person("Roa", true)]),
-    give: vi.fn(async () => {}),
+    give: vi.fn(async () => []),
+    share: vi.fn(async () => {}),
     ...over,
   };
   function App() {
@@ -129,7 +130,7 @@ describe("TasksScreen", () => {
       {
         move: vi.fn(
           () =>
-            new Promise<void>(
+            new Promise<never>(
               (_, reject) => (fail = () => reject(new Error("changed"))),
             ),
         ),
@@ -217,6 +218,7 @@ describe("TasksScreen", () => {
     let down = true;
     const create = vi.fn<TaskPort["create"]>(async () => {
       if (down) throw new Error("offline");
+      return [];
     });
     show([task()], { create });
     await userEvent.click(await button("taskPages.new"));
@@ -281,5 +283,31 @@ describe("TasksScreen", () => {
     down = false;
     await userEvent.click(await button("taskPages.retry"));
     expect(await screen.findByText("taskPages.empty")).toBeInTheDocument();
+  });
+
+  it("asks whether to share a page the new assignee cannot read", async () => {
+    let fail = true;
+    const share = vi.fn(async () => {
+      if (fail) throw new Error("offline");
+    });
+    const one = detail({ moves: ["assign"] });
+    const move = vi.fn(async () => [{ link: "grn:page", title: "Plan" }]);
+    show([task()], { move, share }, one);
+    await openTask();
+    await userEvent.click(await button("Sam"));
+    await userEvent.click(await screen.findByRole("menuitem", { name: /Jin/ }));
+    const ask = await screen.findByRole("alertdialog", {
+      name: "taskPages.share.title",
+    });
+    expect(ask).toHaveTextContent("Plan");
+    const yes = within(ask).getByRole("button", {
+      name: "taskPages.share.yes",
+    });
+    await userEvent.click(yes);
+    expect(await within(ask).findByRole("alert")).toHaveTextContent("offline");
+    fail = false;
+    await userEvent.click(yes);
+    expect(share).toHaveBeenLastCalledWith(one.id, "grn:page");
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   });
 });

@@ -271,4 +271,14 @@ describe("InboxScreen", () => {
     expect(await line(/arrivals.doc.hidden/)).toBeInTheDocument();
     expect(screen.queryByText("Secret plan")).toBeNull();
   });
+
+  it("replies to a mail, and offers no line where none can", async () => {
+    const mail = row({ id: "m", link: "m", title: "Dates", reply: "mail" });
+    const port = show([mail, row({ id: "n", link: "n", title: "Closed" })]);
+    await userEvent.click(await line(/Dates/));
+    await userEvent.type(pane().getByRole("textbox"), "Yes{Enter}");
+    expect(port.reply).toHaveBeenCalledWith(mail, "Yes");
+    await userEvent.click(await line(/Closed/));
+    expect(pane().queryByRole("textbox")).toBeNull();
+  });
 });

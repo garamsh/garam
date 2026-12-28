@@ -9,7 +9,7 @@ import type { InboxRow } from "./model";
 import type { InboxPort } from "./port";
 
 // The one filled button keeps its clear border; the rest are outlined.
-const press = "h-9.5 rounded-row px-4.5 font-choice";
+const press = "h-10 rounded-row px-4 font-choice";
 const outlined = "border-foreground/16";
 
 // What a row is answered with: its buttons, a finish, one line, or how
@@ -60,7 +60,7 @@ export function AnswerArea({
   if (outcome)
     return (
       <>
-        <p className="mt-4.5 flex items-center gap-2 text-sm font-choice">
+        <p className="mt-5 flex items-center gap-2 text-sm font-choice">
           {outcome.takenBack ? (
             <>
               <XIcon aria-hidden className="size-4 text-muted-foreground" />
@@ -87,7 +87,7 @@ export function AnswerArea({
   if (!row.ask && !row.finishable && !box) return null;
   return (
     <>
-      <div className="mt-4.5 flex flex-wrap gap-2">
+      <div className="mt-5 flex flex-wrap gap-2">
         {row.ask?.buttons.map((button, place) => (
           <Button
             key={button.label}
@@ -124,7 +124,7 @@ export function AnswerArea({
             placeholder={placeholderOf(t, row)}
             value={words}
             disabled={busy}
-            className="h-9.5 min-w-48 flex-1 rounded-row py-0 pr-2.5 pl-3 text-sm dark:bg-transparent"
+            className="h-10 min-w-48 flex-1 rounded-row py-0 px-3 text-sm dark:bg-transparent"
             onChange={(event) => setWords(event.target.value)}
             onKeyDown={(event) => {
               // Enter that ends a Hangul syllable is not the line's end.

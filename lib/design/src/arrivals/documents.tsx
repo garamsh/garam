@@ -9,8 +9,7 @@ import type { InboxPort } from "./port";
 
 type Read = { links: readonly LinkPreview[] } | { failed: unknown } | undefined;
 
-const line =
-  "flex h-10.5 w-full items-center gap-2.5 border-t text-left text-sm";
+const line = "flex h-10 w-full items-center gap-2 border-t text-left text-sm";
 
 // The pages a row's task or card links, read as they are shown. Those
 // the reader may not see are said once, together.

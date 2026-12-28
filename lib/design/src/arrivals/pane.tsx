@@ -12,7 +12,7 @@ import { type Group, headOf } from "./group";
 import { RowFace } from "./list";
 
 const headButton =
-  "h-8.5 rounded-row border-foreground/16 px-3.5 text-sm touch:min-h-11";
+  "h-9 rounded-row border-foreground/16 px-3 text-sm touch:min-h-11";
 
 // What is opened from a line, in one fixed order: who, what, what was
 // said, the answer and the links. A part a row has nothing for is left

@@ -15,8 +15,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
-import { Input } from "../ui/input";
 import { TaskMenu } from "./actions";
+import { CommentBox } from "./comment-box";
 import { useEnv } from "./env";
 import type { MoveKind, Question, Sender, TaskDetail } from "./model";
 import type { TaskPort } from "./port";
@@ -32,6 +32,7 @@ export function TaskPage({
   stamp,
   busy,
   act,
+  give,
   move,
   remove,
   back,
@@ -44,6 +45,7 @@ export function TaskPage({
   busy: boolean;
   // Runs one change of this task, saying a failure.
   act: (call: () => Promise<void>) => void;
+  give: (task: TaskDetail, bot: string) => void;
   move: (task: TaskDetail, to: MoveKind, assignee?: string) => void;
   remove: (task: TaskDetail) => void;
   back: () => void;
@@ -77,7 +79,9 @@ export function TaskPage({
         </nav>
         {task && (
           <>
-            {task.givable && <Give port={port} task={task} act={act} />}
+            {task.givable && (
+              <Give port={port} give={(bot) => give(task, bot)} />
+            )}
             {(["finish", "reopen"] as const)
               .filter((kind) => task.moves.includes(kind))
               .map((kind) => (
@@ -268,21 +272,13 @@ function Assignee({
 }
 
 // "Give it to my bot", which names one of the reader's own.
-function Give({
-  port,
-  task,
-  act,
-}: {
-  port: TaskPort;
-  task: TaskDetail;
-  act: (call: () => Promise<void>) => void;
-}) {
+function Give({ port, give }: { port: TaskPort; give: (bot: string) => void }) {
   const { t } = useEnv();
   return (
     <Pick
       load={() => port.myBots()}
       none={t("taskPages.give.none")}
-      choose={(bot) => act(() => port.give(task, bot.id))}
+      choose={(bot) => give(bot.id)}
     >
       <Button variant="outline" className="h-9 rounded-row px-3 text-sm">
         {t("taskPages.give")}
@@ -408,56 +404,5 @@ function Heading({
       )}
       <span className="ml-auto">{action}</span>
     </div>
-  );
-}
-
-// One line, sent by Enter. What did not go stays in the box.
-function CommentBox({
-  send,
-  sent,
-}: {
-  send: (body: string) => Promise<void>;
-  sent: () => void;
-}) {
-  const { t, why } = useEnv();
-  const [body, setBody] = useState("");
-  const [sending, setSending] = useState(false);
-  const [failed, setFailed] = useState<string>();
-  const submit = async () => {
-    const said = body.trim();
-    if (!said || sending) return;
-    setSending(true);
-    setFailed(undefined);
-    try {
-      await send(said);
-      setBody("");
-      sent();
-    } catch (error) {
-      setFailed(why(error));
-    } finally {
-      setSending(false);
-    }
-  };
-  return (
-    <>
-      <Input
-        aria-label={t("taskPages.comment")}
-        placeholder={t("taskPages.comment")}
-        value={body}
-        readOnly={sending}
-        aria-busy={sending}
-        className="mt-2 h-11 shrink-0 rounded-row px-3 text-sm read-only:opacity-50 dark:bg-transparent"
-        onChange={(event) => setBody(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && !event.nativeEvent.isComposing)
-            void submit();
-        }}
-      />
-      {failed && (
-        <p role="alert" className="mt-2 text-sm text-danger">
-          {failed}
-        </p>
-      )}
-    </>
   );
 }

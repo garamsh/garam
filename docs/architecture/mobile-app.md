@@ -344,6 +344,16 @@ until Cowork is read there.
   ([ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)),
   by the same operations and rows as the desktop. The web has neither.
 
+- **What it encrypts with is listed in
+  [mobile-cryptography.md](./mobile-cryptography.md).**
+- **Licences are read from Flutter's `LicenseRegistry`.** Settings lists
+  what each system's build links, and what the registry does not collect
+  is added in `lib/settings/licences.dart`: the font, the iPhone's and
+  Android's own libraries, and BoringSSL and the scanner's in a build
+  with remote use.
+- **The icon and the launch screen are drawn in `icon/`**; the two
+  systems' resources are made from those files.
+
 ## Rationale
 
 A trial of three toolkits chose Flutter on what a person notices: input
@@ -355,6 +365,5 @@ The list of what a viewer may do and what the phone shows are
 ## Open questions
 
 - How the iPhone app is signed, and how each is handed to its store.
-- Its own app icon.
 - Whether the cover alone is in time for the picture that Android 11 and
   12 keep of a recent app: not yet seen on a device.

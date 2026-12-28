@@ -1,18 +1,23 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../auth/lock_port.dart';
+import '../auth/session_port.dart';
 import '../deletion/delete_login_screen.dart';
 import '../deletion/deletion_port.dart';
-import '../design/back_arrow.dart';
+import '../design/icons.dart';
 import '../design/measures.dart';
 import '../design/small_button.dart';
+import '../design/sub_header.dart';
 import '../design/theme.dart';
 import '../devices/device_list.dart';
 import '../devices/devices_port.dart';
 import '../l10n/app_localizations.dart';
 import '../notices/notices_port.dart';
+import 'licences_screen.dart';
 
 /// What the person sets on this phone.
 class SettingsScreen extends StatefulWidget {
@@ -48,13 +53,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// has said, and not where it takes none. A read that failed keeps it.
   var _deletable = false;
 
+  /// The installed app's, null until the phone has told.
+  String? _version;
+
   @override
   void initState() {
     super.initState();
     unawaited(_readDeletion());
+    unawaited(_readVersion());
     widget.lock.isOn().then((on) {
       if (mounted) setState(() => _on = on);
     });
+  }
+
+  Future<void> _readVersion() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      if (mounted) setState(() => _version = info.version);
+    } on PlatformException catch (error) {
+      debugPrint('version not told: ${error.code}');
+    } on MissingPluginException {
+      // The row is left out.
+    }
   }
 
   Future<void> _readDeletion() async {
@@ -66,6 +86,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
     if (mounted) setState(() => _deletable = deletable);
   }
+
+  /// The page the sign-up screens open.
+  void _read(LegalPage page) => unawaited(
+    widget.session.read(
+      page,
+      korean: Localizations.localeOf(context).languageCode == 'ko',
+    ),
+  );
 
   /// Turning the lock off asks for the person once more.
   Future<void> _toggle(bool on) async {
@@ -90,26 +118,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              constraints: const BoxConstraints(
-                minHeight: ChatHeaderMeasures.minHeight,
-              ),
-              padding: const EdgeInsets.only(left: ChatHeaderMeasures.start),
-              child: Row(
-                children: [
-                  const BackArrow(),
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        words.settings,
-                        style: SettingsMeasures.title.style(palette.foreground),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            SubHeader(words.settings),
             Expanded(
               child: ListView(
                 children: [
@@ -173,6 +182,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ),
                     ),
+                  _Section(words.about),
+                  _ActionRow(
+                    words.terms,
+                    color: palette.foreground,
+                    opens: true,
+                    onTap: () => _read(LegalPage.terms),
+                  ),
+                  _ActionRow(
+                    words.privacyPolicy,
+                    color: palette.foreground,
+                    opens: true,
+                    onTap: () => _read(LegalPage.privacy),
+                  ),
+                  _ActionRow(
+                    words.licences,
+                    color: palette.foreground,
+                    opens: true,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const LicencesScreen(),
+                      ),
+                    ),
+                  ),
+                  if (_version case final version?)
+                    _VersionRow(version: version),
                 ],
               ),
             ),
@@ -291,13 +325,20 @@ class _SwitchRow extends StatelessWidget {
   );
 }
 
-/// A row that is pressed for what it names.
+/// A row that is pressed for what it names, with a mark at the end where
+/// it opens a page.
 class _ActionRow extends StatelessWidget {
-  const _ActionRow(this.label, {required this.color, required this.onTap});
+  const _ActionRow(
+    this.label, {
+    required this.color,
+    required this.onTap,
+    this.opens = false,
+  });
 
   final String label;
   final Color color;
   final VoidCallback onTap;
+  final bool opens;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -314,10 +355,61 @@ class _ActionRow extends StatelessWidget {
           horizontal: SettingsMeasures.side,
           vertical: SettingsMeasures.rowPad,
         ),
-        child: Text(label, style: SettingsMeasures.action.style(color)),
+        child: Row(
+          spacing: SettingsMeasures.gap,
+          children: [
+            Expanded(
+              child: Text(label, style: SettingsMeasures.action.style(color)),
+            ),
+            if (opens)
+              Line(
+                LineIcon.chevronForward,
+                size: SettingsMeasures.chevron,
+                color: paletteOf(context).mutedForeground,
+              ),
+          ],
+        ),
       ),
     ),
   );
+}
+
+/// The app's version, which nothing is pressed on.
+class _VersionRow extends StatelessWidget {
+  const _VersionRow({required this.version});
+
+  final String version;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = paletteOf(context);
+    return MergeSemantics(
+      child: Container(
+        constraints: const BoxConstraints(
+          minHeight: SettingsMeasures.actionRow,
+        ),
+        padding: const EdgeInsets.symmetric(
+          horizontal: SettingsMeasures.side,
+          vertical: SettingsMeasures.rowPad,
+        ),
+        child: Row(
+          spacing: SettingsMeasures.gap,
+          children: [
+            Expanded(
+              child: Text(
+                Words.of(context).version,
+                style: SettingsMeasures.action.style(palette.foreground),
+              ),
+            ),
+            Text(
+              version,
+              style: SettingsMeasures.version.style(palette.mutedForeground),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// The drawing's switch; the row around it takes the press.

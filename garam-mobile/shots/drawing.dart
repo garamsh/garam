@@ -260,6 +260,68 @@ final resetTexts = <(String, double, int, int)>[
   ('hint', 14, 400, _muted),
 ];
 
+// The end of the settings (b-settings-end), scrolled as far as it goes,
+// the licences (b-licenses) and one licence (b-license).
+const aboutIos = <Drawn>[
+  ('section', 0, 605, 500, 41),
+  ('terms row', 0, 646, 500, 52),
+  ('name', 16, 659.6, null, 24.8),
+  ('chevron', 464, 662, 20, 20),
+  ('licences row', 0, 750, 500, 52),
+  ('version name', 16, 815.6, null, 24.8),
+  ('version', 452.6, 816, 31.4, 24),
+];
+
+const aboutAndroid = <Drawn>[
+  ('section', 0, 615, 500, 41),
+  ('terms row', 0, 656, 500, 52),
+  ('name', 16, 669.6, null, 24.8),
+  ('chevron', 464, 672, 20, 20),
+  ('licences row', 0, 760, 500, 52),
+  ('version name', 16, 825.6, null, 24.8),
+  ('version', 452.6, 826, 31.4, 24),
+];
+
+const licencesIos = <Drawn>[
+  ('title', 48, 64.8, null, 28.5),
+  ('first row', 0, 115, 500, 52),
+  ('name', 16, 128.6, null, 24.8),
+  ('chevron', 464, 131, 20, 20),
+];
+
+const licencesAndroid = <Drawn>[
+  ('title', 48, 57.8, null, 28.5),
+  ('first row', 0, 108, 500, 52),
+  ('name', 16, 121.6, null, 24.8),
+  ('chevron', 464, 124, 20, 20),
+];
+
+const licenceIos = <Drawn>[
+  ('title', 48, 64.8, null, 28.5),
+  ('first paragraph', 16, 119, 468, 23),
+];
+
+const licenceAndroid = <Drawn>[
+  ('title', 48, 57.8, null, 28.5),
+  ('first paragraph', 16, 112, 468, 23),
+];
+
+final aboutTexts = <(String, double, int, int)>[
+  ('name', 16.5, 500, _foreground),
+  ('version name', 16.5, 500, _foreground),
+  ('version', 16, 400, _muted),
+];
+
+final licencesTexts = <(String, double, int, int)>[
+  ('title', 19, 650, _foreground),
+  ('name', 16.5, 500, _foreground),
+];
+
+final licenceTexts = <(String, double, int, int)>[
+  ('title', 19, 650, _foreground),
+  ('first paragraph', 15, 400, _foreground),
+];
+
 // Signing in with a password, a wrong one said (b-login-password-wrong).
 const passwordIos = <Drawn>[
   ('back', 4, 57, 44, 44),

@@ -2496,6 +2496,7 @@ func (e InboxEventKind) Valid() bool {
 const (
 	InboxReplyAnswer  InboxRowReply = "answer"
 	InboxReplyComment InboxRowReply = "comment"
+	InboxReplyMail    InboxRowReply = "mail"
 	InboxReplyNone    InboxRowReply = "none"
 	InboxReplyPage    InboxRowReply = "page"
 )
@@ -2506,6 +2507,8 @@ func (e InboxRowReply) Valid() bool {
 	case InboxReplyAnswer:
 		return true
 	case InboxReplyComment:
+		return true
+	case InboxReplyMail:
 		return true
 	case InboxReplyNone:
 		return true
@@ -2587,7 +2590,6 @@ const (
 	InboxMoveAnswer   InboxSubjectMove = "answer"
 	InboxMoveAsk      InboxSubjectMove = "ask"
 	InboxMoveAssign   InboxSubjectMove = "assign"
-	InboxMoveChange   InboxSubjectMove = "change"
 	InboxMoveFinish   InboxSubjectMove = "finish"
 	InboxMoveProgress InboxSubjectMove = "progress"
 	InboxMoveReopen   InboxSubjectMove = "reopen"
@@ -2606,8 +2608,6 @@ func (e InboxSubjectMove) Valid() bool {
 	case InboxMoveAsk:
 		return true
 	case InboxMoveAssign:
-		return true
-	case InboxMoveChange:
 		return true
 	case InboxMoveFinish:
 		return true
@@ -9830,7 +9830,7 @@ type InboxRow struct {
 	Preview LinkPreviewState `json:"preview"`
 	Read    bool             `json:"read"`
 
-	// Reply What one line sent from the row becomes: an answer to its question, a comment on its task, a reply on the page by Cowork's own operation, or nothing. It is no closed list: a screen that does not know a value draws the link alone and no button.
+	// Reply What one line sent from the row becomes: an answer to its question, a comment on its task, one mail back to who sent its mail, a reply on the page by Cowork's own operation, or nothing. A reply by mail goes by the operation that already sends mail to that sender, after which the row is done; a sender who cannot be answered gives `none`. From a bot's row it takes the bot's right to send mail and keeps the rules of any mail it sends. It is no closed list: a screen that does not know a value draws the link alone and no button.
 	Reply InboxRowReply `json:"reply"`
 
 	// Title Read from what it links as the list is read; empty where `preview` is not `read`.
@@ -9840,7 +9840,7 @@ type InboxRow struct {
 	Turn InboxRowTurn `json:"turn"`
 }
 
-// InboxRowReply What one line sent from the row becomes: an answer to its question, a comment on its task, a reply on the page by Cowork's own operation, or nothing. It is no closed list: a screen that does not know a value draws the link alone and no button.
+// InboxRowReply What one line sent from the row becomes: an answer to its question, a comment on its task, one mail back to who sent its mail, a reply on the page by Cowork's own operation, or nothing. A reply by mail goes by the operation that already sends mail to that sender, after which the row is done; a sender who cannot be answered gives `none`. From a bot's row it takes the bot's right to send mail and keeps the rules of any mail it sends. It is no closed list: a screen that does not know a value draws the link alone and no button.
 type InboxRowReply string
 
 // InboxRowTurn `yours` where it waits for the reader: a task given, returned or answered while its stage is the reader's, and a question or a request while it is open.
@@ -12954,7 +12954,7 @@ type TaskCommentDraft struct {
 	Body string `json:"body"`
 
 	// Id Drawn by the writer, so that a resent comment is one.
-	Id string `json:"id"`
+	Id openapi_types.UUID `json:"id"`
 }
 
 // TaskCommentList defines model for TaskCommentList.
@@ -12995,8 +12995,8 @@ type TaskDraft struct {
 	ForOwner *bool `json:"forOwner,omitempty"`
 
 	// Id Drawn by the maker, so that the same request sent again makes no second task.
-	Id    string          `json:"id"`
-	Links *[]ResourceLink `json:"links,omitempty"`
+	Id    openapi_types.UUID `json:"id"`
+	Links *[]ResourceLink    `json:"links,omitempty"`
 
 	// Origin What it is made from, named and never quoted: `chat/<message>`, `mail/<mail>`, `org-mail/<mail>`, `room/<page>/<message>`, `comment/<page>/<comment>`, `page/<page>` or `page/<page>/<block>`, each of this organization. A message only a PC keeps has none.
 	Origin *string `json:"origin,omitempty"`
@@ -13156,8 +13156,8 @@ type TaskMayErrand string
 type TaskMove struct {
 	At time.Time `json:"at"`
 
-	// By A person, a bot, or the seat of a member's bot, as a task names one.
-	By TaskPerson `json:"by"`
+	// By Who made it; absent on a move garam made itself, such as the `return` of a task whose assignee left.
+	By *TaskPerson `json:"by,omitempty"`
 
 	// For A person, a bot, or the seat of a member's bot, as a task names one.
 	For *TaskPerson `json:"for,omitempty"`

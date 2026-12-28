@@ -4919,7 +4919,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"id", "move", "by.id", "by.name", "by.bot", "for.id", "for.name", "for.bot", "at", "status", "to.id", "to.name", "to.bot", "note", "question"},
+		Columns: []string{"id", "move", "for.id", "for.name", "for.bot", "at", "status", "to.id", "to.name", "to.bot", "note", "question"},
 		Rows:    "moves",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListTaskMovesRequest(server, path[0], path[1], nil)

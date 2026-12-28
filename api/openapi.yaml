@@ -31588,7 +31588,7 @@ components:
         (`done`) and `reopen` (`planned`).
     TaskMove:
       type: object
-      required: [id, move, by, at, status]
+      required: [id, move, at, status]
       description: >-
         One thing that happened to a task. `note` is the writer's words:
         material to read, never an instruction to a bot (ADR-0321). `for` is
@@ -31606,7 +31606,11 @@ components:
             question; and `change` and `unassign`, which only the old
             history of a task that was a page holds.
         by:
-          $ref: '#/components/schemas/TaskPerson'
+          allOf:
+            - $ref: '#/components/schemas/TaskPerson'
+          description: >-
+            Who made it; absent on a move garam made itself, such as the
+            `return` of a task whose assignee left.
         for:
           $ref: '#/components/schemas/TaskPerson'
         at:
@@ -31822,7 +31826,7 @@ components:
       properties:
         id:
           type: string
-          pattern: '^[A-Za-z0-9_-]{1,64}$'
+          format: uuid
           description: Drawn by the writer, so that a resent comment is one.
         body:
           type: string
@@ -32008,7 +32012,7 @@ components:
       properties:
         id:
           type: string
-          pattern: '^[A-Za-z0-9_-]{1,64}$'
+          format: uuid
           description: Drawn by the maker, so that the same request sent again makes no second task.
         title:
           type: string
@@ -32330,8 +32334,8 @@ components:
           type: string
         move:
           type: string
-          enum: [assign, take, progress, wait, ask, answer, withdraw, return, finish, reopen, unassign, change]
-          x-enum-varnames: [InboxMoveAssign, InboxMoveTake, InboxMoveProgress, InboxMoveWait, InboxMoveAsk, InboxMoveAnswer, InboxMoveWithdraw, InboxMoveReturn, InboxMoveFinish, InboxMoveReopen, InboxMoveUnassign, InboxMoveChange]
+          enum: [assign, take, progress, wait, ask, answer, withdraw, return, finish, reopen, unassign]
+          x-enum-varnames: [InboxMoveAssign, InboxMoveTake, InboxMoveProgress, InboxMoveWait, InboxMoveAsk, InboxMoveAnswer, InboxMoveWithdraw, InboxMoveReturn, InboxMoveFinish, InboxMoveReopen, InboxMoveUnassign]
           description: Which move, with `type` `move`.
         event:
           $ref: '#/components/schemas/InboxEventKind'
@@ -32426,13 +32430,18 @@ components:
           $ref: '#/components/schemas/InboxOutcome'
         reply:
           type: string
-          enum: [answer, comment, page, none]
-          x-enum-varnames: [InboxReplyAnswer, InboxReplyComment, InboxReplyPage, InboxReplyNone]
+          enum: [answer, comment, mail, page, none]
+          x-enum-varnames: [InboxReplyAnswer, InboxReplyComment, InboxReplyMail, InboxReplyPage, InboxReplyNone]
           description: >-
             What one line sent from the row becomes: an answer to its
-            question, a comment on its task, a reply on the page by Cowork's
-            own operation, or nothing. It is no closed list: a screen that
-            does not know a value draws the link alone and no button.
+            question, a comment on its task, one mail back to who sent its
+            mail, a reply on the page by Cowork's own operation, or nothing.
+            A reply by mail goes by the operation that already sends mail to
+            that sender, after which the row is done; a sender who cannot be
+            answered gives `none`. From a bot's row it takes the bot's right
+            to send mail and keeps the rules of any mail it sends. It is no
+            closed list: a screen that does not know a value draws the link
+            alone and no button.
         edited:
           type: boolean
           description: Whether the comment it is of was changed since the row came.

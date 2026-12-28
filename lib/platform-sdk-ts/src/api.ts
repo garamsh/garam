@@ -14281,7 +14281,8 @@ export interface components {
              * @enum {string}
              */
             move: "assign" | "take" | "progress" | "wait" | "ask" | "answer" | "withdraw" | "return" | "finish" | "reopen" | "unassign" | "change";
-            by: components["schemas"]["TaskPerson"];
+            /** @description Who made it; absent on a move garam made itself, such as the `return` of a task whose assignee left. */
+            by?: components["schemas"]["TaskPerson"];
             for?: components["schemas"]["TaskPerson"];
             /** Format: date-time */
             at: string;
@@ -14388,7 +14389,10 @@ export interface components {
             nextPageToken?: string;
         };
         TaskCommentDraft: {
-            /** @description Drawn by the writer, so that a resent comment is one. */
+            /**
+             * Format: uuid
+             * @description Drawn by the writer, so that a resent comment is one.
+             */
             id: string;
             /** @description At most 8 KiB, which is fewer characters where they take more than a byte. */
             body: string;
@@ -14476,7 +14480,10 @@ export interface components {
             nextPageToken?: string;
         };
         TaskDraft: {
-            /** @description Drawn by the maker, so that the same request sent again makes no second task. */
+            /**
+             * Format: uuid
+             * @description Drawn by the maker, so that the same request sent again makes no second task.
+             */
             id: string;
             /** @description One line. */
             title: string;
@@ -14640,7 +14647,7 @@ export interface components {
              * @description Which move, with `type` `move`.
              * @enum {string}
              */
-            move?: "assign" | "take" | "progress" | "wait" | "ask" | "answer" | "withdraw" | "return" | "finish" | "reopen" | "unassign" | "change";
+            move?: "assign" | "take" | "progress" | "wait" | "ask" | "answer" | "withdraw" | "return" | "finish" | "reopen" | "unassign";
             event?: components["schemas"]["InboxEventKind"];
             /** @description Whether the comment mentions the reader, with `type` `comment`. */
             mentioned?: boolean;
@@ -14690,10 +14697,10 @@ export interface components {
             ask?: components["schemas"]["InboxAsk"];
             outcome?: components["schemas"]["InboxOutcome"];
             /**
-             * @description What one line sent from the row becomes: an answer to its question, a comment on its task, a reply on the page by Cowork's own operation, or nothing. It is no closed list: a screen that does not know a value draws the link alone and no button.
+             * @description What one line sent from the row becomes: an answer to its question, a comment on its task, one mail back to who sent its mail, a reply on the page by Cowork's own operation, or nothing. A reply by mail goes by the operation that already sends mail to that sender, after which the row is done; a sender who cannot be answered gives `none`. From a bot's row it takes the bot's right to send mail and keeps the rules of any mail it sends. It is no closed list: a screen that does not know a value draws the link alone and no button.
              * @enum {string}
              */
-            reply: "answer" | "comment" | "page" | "none";
+            reply: "answer" | "comment" | "mail" | "page" | "none";
             /** @description Whether the comment it is of was changed since the row came. */
             edited: boolean;
             /** @description Whether the comment it is of was deleted; `line` is then empty. */

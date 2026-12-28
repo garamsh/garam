@@ -193,6 +193,10 @@ const forgotAndroid = <Drawn>[
   ('back link', 187.8, 345.6, 124.4, 44),
 ];
 
+/// The line above the button saying other devices are signed out, which
+/// the drawing does not have: what is under it sits this much lower.
+const _signsOut = 30.2;
+
 const resetIos = <Drawn>[
   ('title', 24, 119, null, 35.1),
   ('email', 24, 168.1, null, 24.8),
@@ -202,9 +206,9 @@ const resetIos = <Drawn>[
   ('code field', 24, 296.4, 452, 54),
   ('password label', 24, 374.4, null, 22.5),
   ('password field', 24, 404.9, 452, 54),
-  ('button', 24, 515.8, 452, 54),
-  ('again', 24, 577.8, 70.8, 44),
-  ('other', 374.6, 577.8, 101.4, 44),
+  ('button', 24, 515.8 + _signsOut, 452, 54),
+  ('again', 24, 577.8 + _signsOut, 70.8, 44),
+  ('other', 374.6, 577.8 + _signsOut, 101.4, 44),
 ];
 
 const resetAndroid = <Drawn>[
@@ -216,9 +220,9 @@ const resetAndroid = <Drawn>[
   ('code field', 24, 289.4, 452, 54),
   ('password label', 24, 367.4, null, 22.5),
   ('password field', 24, 397.9, 452, 54),
-  ('button', 24, 508.8, 452, 54),
-  ('again', 24, 570.8, 70.8, 44),
-  ('other', 374.6, 570.8, 101.4, 44),
+  ('button', 24, 508.8 + _signsOut, 452, 54),
+  ('again', 24, 570.8 + _signsOut, 70.8, 44),
+  ('other', 374.6, 570.8 + _signsOut, 101.4, 44),
 ];
 
 const resetElsewhereIos = <Drawn>[

@@ -378,5 +378,10 @@
   "backToSignIn": "Back to sign-in",
   "newPasswordField": "New password",
   "signUpWithProvider": "If you signed up with Google or Apple, sign in with that button.",
-  "accountAbsent": "No account has this address. Enter a name to make one."
+  "accountAbsent": "No account has this address. Enter a name to make one.",
+  "passwordMaybeChanged": "Your password may have changed. Try signing in with the new one.",
+  "mailOff": "This server sends no mail.",
+  "signsOthersOut": "All other devices will be signed out.",
+  "madeWithElsewhere": "This account was made with {provider}. Sign in with {provider} on a device that offers it, or on the web, to add a password.",
+  "@madeWithElsewhere": {"placeholders": {"provider": {"type": "String"}}}
 }

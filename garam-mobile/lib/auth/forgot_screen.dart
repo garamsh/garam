@@ -83,9 +83,11 @@ class _ForgotScreenState extends State<ForgotScreen> {
           action: TextInputAction.done,
           onDone: _send,
           locked: _busy,
-          error: _unfit ? words.emailRefused : null,
+          error: _unfit || _refused == SignInRefusal.notAddress
+              ? words.emailRefused
+              : null,
         ),
-        if (_refused case final why?)
+        if (_refused case final why? when why != SignInRefusal.notAddress)
           FormRefusal(refusalWords(words, why), top: FormMeasures.refusalTop),
         const SizedBox(height: FormMeasures.buttonTop),
         WideButton(

@@ -352,6 +352,74 @@ void main() {
     });
   }
 
+  test('a reset sends no name', () async {
+    final phone = account();
+    await phone.open(firstRun: false);
+    final code = await phone.mailCode('sam@example.com');
+
+    await code.use('12345678', password: 'a long password');
+
+    expect(issuer.received.last.json['emailCode'], isNot(contains('nickname')));
+  });
+
+  test('a reset garam fails on may have changed the password', () async {
+    final phone = account();
+    await phone.open(firstRun: false);
+    final code = await phone.mailCode('sam@example.com');
+    issuer.refused = (503, 'anything');
+
+    await expectLater(
+      code.use('12345678', password: 'a long password'),
+      throwsA(
+        isA<SignInRefused>().having(
+          (e) => e.why,
+          'why',
+          SignInRefusal.passwordUnsure,
+        ),
+      ),
+    );
+  });
+
+  test('a reset with no answer may have changed the password', () async {
+    final phone = Account(
+      endpoint: issuer.origin,
+      vault: vault,
+      key: key,
+      identity: identity,
+      signInPatience: const Duration(milliseconds: 300),
+    );
+    await phone.open(firstRun: false);
+    final code = await phone.mailCode('sam@example.com');
+    issuer.held.add('/api/v1/auth/app/session');
+
+    await expectLater(
+      code.use('12345678', password: 'a long password'),
+      throwsA(
+        isA<SignInRefused>().having(
+          (e) => e.why,
+          'why',
+          SignInRefusal.passwordUnsure,
+        ),
+      ),
+    );
+  });
+
+  for (final (status, reason, why) in [
+    (409, 'mail_unconfigured', SignInRefusal.mailOff),
+    (400, 'invalid', SignInRefusal.notAddress),
+  ]) {
+    test('a code not mailed for $status says why', () async {
+      final phone = account();
+      await phone.open(firstRun: false);
+      issuer.codeRefused = (status, reason);
+
+      await expectLater(
+        phone.mailCode('sam@example.com'),
+        throwsA(isA<SignInRefused>().having((e) => e.why, 'why', why)),
+      );
+    });
+  }
+
   test('accounts made elsewhere are named, and another is asked for', () async {
     final phone = account();
     await phone.open(firstRun: false);

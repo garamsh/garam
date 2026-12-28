@@ -20,6 +20,15 @@ enum SignInRefusal {
   /// No answer came to a request that may have made the account.
   unanswered,
 
+  /// No answer came to a request that may have replaced the password.
+  passwordUnsure,
+
+  /// garam sends no mail.
+  mailOff,
+
+  /// garam takes what was typed for no address.
+  notAddress,
+
   /// The address was added to the account too lately to reset its
   /// password.
   addedRecently,

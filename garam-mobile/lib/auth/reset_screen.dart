@@ -49,6 +49,7 @@ class _ResetScreenState extends State<ResetScreen> {
   final _typed = TextEditingController();
   final _password = TextEditingController();
   final _name = TextEditingController();
+  late final _address = TextEditingController(text: widget.email);
   late final _terms = TapGestureRecognizer()
     ..onTap = () => unawaited(
       widget.session.read(
@@ -77,6 +78,7 @@ class _ResetScreenState extends State<ResetScreen> {
     _typed.dispose();
     _password.dispose();
     _name.dispose();
+    _address.dispose();
     _terms.dispose();
     super.dispose();
   }
@@ -116,7 +118,8 @@ class _ResetScreenState extends State<ResetScreen> {
         switch (refusal.why) {
           case SignInRefusal.accountAbsent:
             _absent = true;
-          case SignInRefusal.elsewhere:
+          // Accounts of no kind known here are only told of.
+          case SignInRefusal.elsewhere when refusal.accounts.isNotEmpty:
             _elsewhere = refusal.accounts;
           case SignInRefusal.accountExists:
             // One was made since: the same code now sets its password.
@@ -158,6 +161,8 @@ class _ResetScreenState extends State<ResetScreen> {
 
   Future<void> _provider(SignInWith way) async {
     if (_busy) return;
+    // Nothing typed here is kept for a sign-in that takes no password.
+    _password.clear();
     setState(() {
       _busy = true;
       _refused = null;
@@ -213,6 +218,19 @@ class _ResetScreenState extends State<ResetScreen> {
               ],
             ),
           ),
+          // The address the new password is kept under.
+          Offstage(
+            child: ExcludeFocus(
+              child: TextField(
+                controller: _address,
+                readOnly: true,
+                autofillHints: const [
+                  AutofillHints.username,
+                  AutofillHints.email,
+                ],
+              ),
+            ),
+          ),
           FormInput(
             label: words.codeField,
             controller: _typed,
@@ -236,7 +254,17 @@ class _ResetScreenState extends State<ResetScreen> {
           if (_absent) ..._newAccount(words, palette.foreground),
           if (_refused case final why?)
             FormRefusal(refusalWords(words, why), top: FormMeasures.refusalTop),
+          if (_refused == SignInRefusal.passwordUnsure) _toSignIn(words),
           const SizedBox(height: FormMeasures.buttonTop),
+          // garam ends every sign-in of an account whose password is reset.
+          if (!_absent)
+            Padding(
+              padding: const EdgeInsets.only(bottom: FormMeasures.noteTop),
+              child: Text(
+                words.signsOthersOut,
+                style: FormMeasures.note.style(palette.mutedForeground),
+              ),
+            ),
           WideButton(
             label: _absent
                 ? (_busy ? words.creating : words.createAccount)
@@ -263,6 +291,18 @@ class _ResetScreenState extends State<ResetScreen> {
       ),
     );
   }
+
+  Widget _toSignIn(Words words) => Padding(
+    padding: const EdgeInsets.only(top: FormMeasures.linkTop),
+    child: Align(
+      alignment: Alignment.centerLeft,
+      child: FormLink(
+        words.backToSignIn,
+        onPressed: () =>
+            Navigator.of(context).popUntil((route) => route.isFirst),
+      ),
+    ),
+  );
 
   /// What making the account asks for, as registering does.
   List<Widget> _newAccount(Words words, Color ink) => [
@@ -322,14 +362,6 @@ class _ResetScreenState extends State<ResetScreen> {
       for (final way in SignInWith.values)
         if (_elsewhere.contains(way) && widget.ways.contains(way)) way,
     ];
-    final made = [
-      for (final way in SignInWith.values)
-        if (_elsewhere.contains(way))
-          switch (way) {
-            SignInWith.google => 'Google',
-            SignInWith.apple => 'Apple',
-          },
-    ].join('·');
     return FormPage(
       title: words.existsTitle,
       children: [
@@ -345,9 +377,12 @@ class _ResetScreenState extends State<ResetScreen> {
           child: Semantics(
             liveRegion: true,
             child: Text(
-              here.isEmpty && !iPhone
-                  ? words.madeWithAppleElsewhere
-                  : words.madeWith(made),
+              madeElsewhereWords(
+                words,
+                _elsewhere,
+                here: here.isNotEmpty,
+                iPhone: iPhone,
+              ),
               style: CodeMeasures.sent.style(palette.foreground),
             ),
           ),
@@ -355,15 +390,7 @@ class _ResetScreenState extends State<ResetScreen> {
         if (_refused case final why?)
           FormRefusal(refusalWords(words, why), top: FormMeasures.refusalTop),
         if (here.isEmpty) ...[
-          const SizedBox(height: FormMeasures.linkTop),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: FormLink(
-              words.backToSignIn,
-              onPressed: () =>
-                  Navigator.of(context).popUntil((route) => route.isFirst),
-            ),
-          ),
+          _toSignIn(words),
         ] else
           const SizedBox(height: CodeMeasures.madeWithTop),
         for (final way in here) ...[

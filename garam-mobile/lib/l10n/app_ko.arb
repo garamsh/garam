@@ -292,5 +292,9 @@
   "backToSignIn": "로그인으로 돌아가기",
   "newPasswordField": "새 비밀번호",
   "signUpWithProvider": "Google이나 Apple로 가입했다면 그 단추로 로그인하세요.",
-  "accountAbsent": "이 주소의 계정이 없습니다. 이름을 적으면 새로 만듭니다."
+  "accountAbsent": "이 주소의 계정이 없습니다. 이름을 적으면 새로 만듭니다.",
+  "passwordMaybeChanged": "비밀번호가 바뀌었을 수 있습니다. 새 비밀번호로 로그인해 보세요.",
+  "mailOff": "메일을 보낼 수 없는 서버입니다.",
+  "signsOthersOut": "다른 기기는 모두 로그아웃됩니다.",
+  "madeWithElsewhere": "{provider}로 만든 계정입니다. {provider} 로그인이 되는 기기나 웹에서 로그인해 비밀번호를 추가하세요."
 }

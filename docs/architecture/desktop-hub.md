@@ -2348,9 +2348,8 @@ signs.
   — accepted, not built: a bot without isolation is known at its PC
   alone, and what of a bot is withdrawn from garam
 - [ADR-0417](./adr/0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)
-  — built: a work's name, steps, output and stop. Not built: garam being
-  sent a work's name, for the bot's owner; a PC with remote use on is to
-  send none (ADR-0447)
+  — built: a work's name, steps, output and stop. garam is sent no
+  work's name and takes none (ADR-0476)
 - [ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)
   — not built: a personal bot does its owner's task in an organization,
   apart from the person's things

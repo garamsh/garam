@@ -82,8 +82,8 @@ the tree until it is taken out.
   a bot's Inbox.
 - **The owner's personal bots are reached first,** and no bot with a
   seat in an organization.
-- **A PC with remote use on tells garam no names of its bots' works,**
-  and none is to be sent with it off either (ADR-0476 decision 9).
+- **A PC tells garam no names of its bots' works,** with remote use on
+  or off, and garam takes none (ADR-0476 decision 9).
 - **A viewer asks for what a closed table holds** and nothing else. No
   row carries a login, a secret, a file or a setting.
 

@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 )
 
 // maxList bounds one list, as the largest of the gateway's is
@@ -29,11 +30,13 @@ var listName = regexp.MustCompile(`^(` + PCAddresses + `|models-listed|w[0-9a-f]
 const removed = -1
 
 // Files takes a list and puts it whole in the place of the one before, or
-// removes it. The PC's addresses go to the folder told, and every other
+// removes it. The PC numbers what it says, and what comes after a later one
+// of the same name, as one that was given up may, is dropped. The PC's addresses go to the folder told, and every other
 // list to the folder gateway.
 func Files(told, gateway string) Target {
+	f := &files{told: told, gateway: gateway, latest: map[string]uint64{}}
 	return func(_ context.Context, c net.Conn) error {
-		err := take(c, told, gateway)
+		err := f.take(c)
 		answer := byte(joined)
 		if err != nil {
 			answer = refused
@@ -43,30 +46,45 @@ func Files(told, gateway string) Target {
 	}
 }
 
-func take(c net.Conn, told, gateway string) error {
+type files struct {
+	told, gateway string
+	mu            sync.Mutex
+	// latest is the number of the last of each name.
+	latest map[string]uint64
+}
+
+func (f *files) take(c net.Conn) error {
 	line, err := readLine(c)
 	if err != nil {
 		return err
 	}
-	name, sizeText, _ := strings.Cut(line, " ")
+	name, rest, _ := strings.Cut(line, " ")
+	sizeText, numberText, _ := strings.Cut(rest, " ")
 	size, err := strconv.Atoi(sizeText)
-	if err != nil || !listName.MatchString(name) || size < removed || size > maxList {
+	number, numberErr := strconv.ParseUint(numberText, 10, 64)
+	if err != nil || numberErr != nil || !listName.MatchString(name) || size < removed || size > maxList {
 		return fmt.Errorf("the bridge takes no list %q", line)
 	}
-	dir := gateway
+	dir := f.gateway
 	if name == PCAddresses {
-		dir = told
+		dir = f.told
 	}
 	path := filepath.Join(dir, name)
+	content := make([]byte, max(size, 0))
+	if _, err := io.ReadFull(c, content); err != nil {
+		return fmt.Errorf("read a list: %w", err)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if number <= f.latest[name] {
+		return fmt.Errorf("the list %s was said again since", name)
+	}
+	f.latest[name] = number
 	if size == removed {
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("remove a list: %w", err)
 		}
 		return nil
-	}
-	content := make([]byte, size)
-	if _, err := io.ReadFull(c, content); err != nil {
-		return fmt.Errorf("read a list: %w", err)
 	}
 	return replace(path, content)
 }
@@ -91,15 +109,16 @@ func replace(path string, content []byte) error {
 
 // Put has the other side hold content as the list name.
 func (b *Bridge) Put(ctx context.Context, name string, content []byte) error {
-	return b.list(ctx, fmt.Sprintf("%s %d\n%s", name, len(content), content))
+	return b.list(ctx, name, len(content), content)
 }
 
 // Remove has the other side hold no list name.
 func (b *Bridge) Remove(ctx context.Context, name string) error {
-	return b.list(ctx, fmt.Sprintf("%s %d\n", name, removed))
+	return b.list(ctx, name, removed, nil)
 }
 
-func (b *Bridge) list(ctx context.Context, said string) error {
+func (b *Bridge) list(ctx context.Context, name string, size int, content []byte) error {
+	said := fmt.Sprintf("%s %d %d\n%s", name, size, b.said.Add(1), content)
 	c, err := b.Dial(ctx, Lists)
 	if err != nil {
 		return err

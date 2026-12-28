@@ -540,3 +540,19 @@ Each is filled in here before the part that first writes it is merged.
 - WSL is missing or forbidden on many of the PCs garam is installed on.
 - An update of macOS or WSL stops garam's Linux from starting.
 - The bridge grows calls that the daemon's API on Linux does not have.
+
+## Errata
+
+- 2026-12-28 — §Hard to change after release says that each row is filled
+  in before its part is merged, and a merged body is frozen, so the rows
+  of part 5 are filled in here.
+  - The bridge listens at the vsock port 477 and the key is told at 478.
+    Both are below 1024, where a program needs a capability to listen, so
+    none of an account's own answers the PC in the place of either. The
+    service manager holds the bridge's socket and hands it to the bridge,
+    which takes one at no other port.
+  - The bridge's version is 1 and stays: what the bridge learns to do
+    later has a name of its own, and a side refuses a name that it does
+    not know.
+  - No way of making garam's Linux anew goes over the bridge, since a
+    side of another version is not joined.

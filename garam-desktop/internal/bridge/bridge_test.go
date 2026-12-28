@@ -1,6 +1,7 @@
 package bridge_test
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"io"
@@ -71,8 +72,8 @@ func join(t *testing.T, pc, linux io.ReadWriteCloser, onPC, onLinux map[string]b
 	return fromPC, there.b
 }
 
-// upper serves a Unix socket that answers what it was sent, once that
-// ended, in capitals.
+// upper serves a Unix socket that answers the line it was sent in
+// capitals and ends.
 func upper(t *testing.T) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "s")
@@ -86,8 +87,8 @@ func upper(t *testing.T) string {
 				return
 			}
 			go func() {
-				said, _ := io.ReadAll(c)
-				_, _ = c.Write([]byte(strings.ToUpper(string(said))))
+				said, _ := bufio.NewReader(c).ReadString('\n')
+				_, _ = c.Write([]byte(strings.ToUpper(strings.TrimSuffix(said, "\n"))))
 				_ = c.Close()
 			}()
 		}
@@ -101,9 +102,8 @@ func ask(t *testing.T, b *bridge.Bridge, name, said string) string {
 	require.NoError(t, err)
 	defer func() { _ = c.Close() }()
 	require.NoError(t, c.SetDeadline(time.Now().Add(20*time.Second)))
-	_, err = io.WriteString(c, said)
+	_, err = io.WriteString(c, said+"\n")
 	require.NoError(t, err)
-	require.NoError(t, c.(interface{ CloseWrite() error }).CloseWrite())
 	answer, err := io.ReadAll(c)
 	require.NoError(t, err)
 	return string(answer)
@@ -150,6 +150,19 @@ func TestJoin_RefusesAnotherVersion(t *testing.T) {
 	require.ErrorIs(t, err, bridge.ErrVersion)
 	_, err = io.ReadAll(linux)
 	require.NoError(t, err, "the stream is closed")
+}
+
+// A program that failed to start the bridge is not one of another version,
+// and what it says is kept.
+func TestJoin_KeepsWhatASideThatIsNoBridgeSays(t *testing.T) {
+	for _, said := range []string{"no", "There is no distribution with the supplied name.\n"} {
+		pc, linux := sockets(t)
+		go func() { _, _ = io.WriteString(linux, said); _ = linux.Close() }()
+		_, err := bridge.Join(t.Context(), pc, bridge.PC, nil, quiet)
+		require.ErrorIs(t, err, bridge.ErrNoBridge)
+		require.NotErrorIs(t, err, bridge.ErrVersion)
+		assert.ErrorContains(t, err, strings.TrimSuffix(said, "\n"))
+	}
 }
 
 func TestJoin_WaitsForNoSilentSide(t *testing.T) {

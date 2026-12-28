@@ -1,8 +1,8 @@
 // Command garam-linux-bridge is the end of the bridge (package bridge)
-// in a Linux of garam's own on a PC. With --vsock-port it takes the
-// stream from the PC over virtio-vsock, as on macOS. Without it the
-// stream is its standard input and output, as `wsl.exe` gives them on
-// Windows.
+// in a Linux of garam's own on a PC. With --vsock it takes the stream
+// from the PC over virtio-vsock, as on macOS, at a socket the service
+// manager listens at and hands it. Without it the stream is its standard
+// input and output, as `wsl.exe` gives them on Windows.
 package main
 
 import (
@@ -15,8 +15,11 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"strconv"
 	"sync"
 	"syscall"
+	"time"
 
 	"github.com/mdlayher/vsock"
 
@@ -24,14 +27,18 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/bridge"
 )
 
+// endWait is how long the bridge ends by itself once it is told to. A read
+// of the standard input that waits for the PC ends by nothing else.
+const endWait = 3 * time.Second
+
 type config struct {
-	port                                uint
+	vsock                               bool
 	daemon, egress, broker, lists, told string
 }
 
 func main() {
 	var c config
-	flag.UintVar(&c.port, "vsock-port", 0, "the vsock port the PC opens; unset, the stream is the standard input and output")
+	flag.BoolVar(&c.vsock, "vsock", false, "take the PC's stream at the vsock socket the service manager hands over; unset, the stream is the standard input and output")
 	flag.StringVar(&c.daemon, "daemon", v1alpha1.SocketPath(), "the daemon's socket")
 	flag.StringVar(&c.egress, "egress", "", "the socket of the gateway's keeper")
 	flag.StringVar(&c.broker, "token-broker", "", "the socket to serve the PC's token broker on")
@@ -42,6 +49,10 @@ func main() {
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
+	defer context.AfterFunc(ctx, func() {
+		time.Sleep(endWait)
+		os.Exit(0)
+	})()
 	if err := run(ctx, c, log); err != nil && ctx.Err() == nil {
 		log.Error("the bridge ended", "error", err)
 		stop()
@@ -55,10 +66,10 @@ func run(ctx context.Context, c config, log *slog.Logger) error {
 			return fmt.Errorf("--%s is not set", name)
 		}
 	}
-	if c.port == 0 {
+	if !c.vsock {
 		return serve(ctx, stdio{}, c, log)
 	}
-	l, err := vsock.Listen(uint32(c.port), nil) //nolint:gosec // a port out of range is refused by the kernel
+	l, err := handed()
 	if err != nil {
 		return fmt.Errorf("listen for the PC: %w", err)
 	}
@@ -67,6 +78,35 @@ func run(ctx context.Context, c config, log *slog.Logger) error {
 			log.Warn("the PC's stream ended", "error", err)
 		}
 	}, log)
+}
+
+// handedFD is the first descriptor the service manager hands over
+// (sd_listen_fds(3)).
+const handedFD = 3
+
+// handed is the vsock listener the service manager handed over, which
+// listens at bridge.Port alone.
+func handed() (net.Listener, error) {
+	if os.Getenv("LISTEN_PID") != strconv.Itoa(os.Getpid()) || os.Getenv("LISTEN_FDS") != "1" {
+		return nil, errors.New("the service manager hands over no socket")
+	}
+	f := os.NewFile(handedFD, "vsock")
+	l, err := vsock.FileListener(f)
+	if err := errors.Join(err, f.Close()); err != nil {
+		return nil, err
+	}
+	if err := atPort(l.Addr()); err != nil {
+		return nil, errors.Join(err, l.Close())
+	}
+	return l, nil
+}
+
+// atPort refuses an address that is not vsock's at bridge.Port.
+func atPort(addr net.Addr) error {
+	if a, ok := addr.(*vsock.Addr); !ok || a.Port != bridge.Port {
+		return fmt.Errorf("the socket is at %v and not at the vsock port %d", addr, bridge.Port)
+	}
+	return nil
 }
 
 // fromPC serves the streams that the PC opens at l, one at a time: a new
@@ -140,18 +180,22 @@ func serve(ctx context.Context, stream io.ReadWriteCloser, c config, log *slog.L
 // listen serves a Unix socket at path, in a folder that this account
 // alone opens, in the place of one that an earlier bridge left.
 func listen(ctx context.Context, path string) (net.Listener, error) {
+	if info, err := os.Stat(filepath.Dir(path)); err != nil || info.Mode().Perm()&0o077 != 0 {
+		return nil, fmt.Errorf("the folder %s of the token broker's socket is not this account's alone", filepath.Dir(path))
+	}
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, fmt.Errorf("remove the socket of an earlier bridge: %w", err)
 	}
 	l, err := (&net.ListenConfig{}).Listen(ctx, "unix", path)
-	if err == nil {
-		err = os.Chmod(path, 0o600)
-	}
 	if err != nil {
-		if l != nil {
-			err = errors.Join(err, l.Close())
-		}
 		return nil, fmt.Errorf("serve the token broker's socket: %w", err)
+	}
+	// By the time this ends, the path may be the socket of a later bridge.
+	if u, ok := l.(*net.UnixListener); ok {
+		u.SetUnlinkOnClose(false)
+	}
+	if err := os.Chmod(path, 0o600); err != nil {
+		return nil, errors.Join(fmt.Errorf("narrow the token broker's socket: %w", err), l.Close())
 	}
 	return l, nil
 }

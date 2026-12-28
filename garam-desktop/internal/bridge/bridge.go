@@ -17,6 +17,7 @@ import (
 	"net"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/hashicorp/yamux"
@@ -36,17 +37,35 @@ const (
 	TokenBroker = "token-broker"
 )
 
+// Port is the vsock port the Linux takes the PC's stream at. A program
+// needs a capability to listen at one below 1024, so none of a bot's
+// answers for the bridge.
+const Port = 477
+
 const (
 	// hello is what each side says first. A side that says another
-	// version is not joined.
-	hello = "garam-bridge 1\n"
+	// version is not joined: what the bridge learns to do later has a name
+	// of its own, and the version stays.
+	greeting = "garam-bridge "
+	hello    = greeting + "1\n"
 	// maxLine bounds a line of the bridge's own, the name among them.
 	maxLine = 64
 	// settle bounds the first words of the stream, and of a connection.
 	settle = 10 * time.Second
 	// maxOpen bounds the connections one side has open at the other.
 	maxOpen = 1024
+	// maxStreams bounds what yamux holds for both sides, those the other
+	// side never ended among it: past it the stream ends.
+	maxStreams = 2 * maxOpen
+	// ends bounds a connection that this side closed and the other did not.
+	ends = 30 * time.Second
+	// maxHeard bounds what is kept of another side that is no bridge.
+	maxHeard = 1 << 10
 )
+
+// ErrNoBridge is another side that is no bridge, such as a program that
+// failed to start one: the error has what it said.
+var ErrNoBridge = errors.New("the other side is no bridge")
 
 // ErrRefused is a name the other side does not join.
 var ErrRefused = errors.New("the other side of the bridge joins no such name")
@@ -74,6 +93,8 @@ type Bridge struct {
 	log     *slog.Logger
 	serving sync.WaitGroup
 	slots   chan struct{}
+	// said numbers the lists this side puts and removes (Files).
+	said atomic.Uint64
 }
 
 // Join says hello over stream and answers the other side's connections
@@ -88,13 +109,14 @@ func Join(ctx context.Context, stream io.ReadWriteCloser, side Side, targets map
 	// with the PC is not dead.
 	config.EnableKeepAlive = false
 	config.ConnectionWriteTimeout = 30 * time.Second
+	config.StreamCloseTimeout = ends
 	config.LogOutput = nil
 	config.Logger = slog.NewLogLogger(log.Handler(), slog.LevelDebug)
 	open := yamux.Server
 	if side == PC {
 		open = yamux.Client
 	}
-	session, err := open(stream, config)
+	session, err := open(&pingless{ReadWriteCloser: stream}, config)
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("join the bridge: %w", err), stream.Close())
 	}
@@ -110,24 +132,18 @@ func Join(ctx context.Context, stream io.ReadWriteCloser, side Side, targets map
 // greet says this side's hello and reads the other's, which may be on
 // its way at once.
 func greet(ctx context.Context, stream io.ReadWriteCloser) error {
-	said := make(chan error, 2)
+	said, heard := make(chan error, 1), make(chan error, 1)
 	go func() {
 		_, err := io.WriteString(stream, hello)
 		said <- err
 	}()
-	go func() {
-		heard := make([]byte, len(hello))
-		_, err := io.ReadFull(stream, heard)
-		if err == nil && string(heard) != hello {
-			err = fmt.Errorf("%w: it says %q", ErrVersion, heard)
-		}
-		said <- err
-	}()
+	go func() { heard <- hear(stream) }()
 	ctx, cancel := context.WithTimeout(ctx, settle)
 	defer cancel()
-	for range 2 {
+	// What the other side says tells more than that it took nothing.
+	for _, done := range []chan error{heard, said} {
 		select {
-		case err := <-said:
+		case err := <-done:
 			if err != nil {
 				return fmt.Errorf("greet the other side of the bridge: %w", err)
 			}
@@ -138,14 +154,27 @@ func greet(ctx context.Context, stream io.ReadWriteCloser) error {
 	return nil
 }
 
+// hear reads the other side's hello.
+func hear(stream io.Reader) error {
+	heard := make([]byte, len(hello))
+	n, err := io.ReadFull(stream, heard)
+	switch {
+	case !strings.HasPrefix(string(heard[:n]), greeting[:min(n, len(greeting))]):
+		more, _ := io.ReadAll(io.LimitReader(stream, maxHeard))
+		return fmt.Errorf("%w: it says %q", ErrNoBridge, append(heard[:n], more...))
+	case err == nil && string(heard) != hello:
+		return fmt.Errorf("%w: it says %q", ErrVersion, heard)
+	}
+	return err
+}
+
 // Dial opens a connection to what the other side joins name to. It is
 // ErrRefused where it joins none.
 func (b *Bridge) Dial(ctx context.Context, name string) (net.Conn, error) {
-	stream, err := b.session.OpenStream()
+	c, err := b.open(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("open %s over the bridge: %w", name, err)
 	}
-	c := &conn{Stream: stream}
 	stop := context.AfterFunc(ctx, func() { _ = c.Close() })
 	defer stop()
 	_ = c.SetDeadline(time.Now().Add(settle))
@@ -166,6 +195,33 @@ func (b *Bridge) Dial(ctx context.Context, name string) (net.Conn, error) {
 	return c, nil
 }
 
+// open is OpenStream, which waits where the other side takes no more,
+// until ctx ends.
+func (b *Bridge) open(ctx context.Context) (*conn, error) {
+	ctx, cancel := context.WithTimeout(ctx, settle)
+	defer cancel()
+	type opening struct {
+		stream *yamux.Stream
+		err    error
+	}
+	opened := make(chan opening, 1)
+	go func() {
+		stream, err := b.session.OpenStream()
+		opened <- opening{stream, err}
+	}()
+	select {
+	case o := <-opened:
+		return &conn{Stream: o.stream}, o.err
+	case <-ctx.Done():
+		go func() {
+			if o := <-opened; o.err == nil {
+				_ = o.stream.Close()
+			}
+		}()
+		return nil, ctx.Err()
+	}
+}
+
 // The answers to a name.
 const (
 	joined  = '+'
@@ -173,9 +229,15 @@ const (
 )
 
 func (b *Bridge) accept(ctx context.Context) {
+	// Nobody would answer a stream that goes on after this.
+	defer func() { _ = b.session.Close() }()
 	for {
 		stream, err := b.session.AcceptStream()
 		if err != nil {
+			return
+		}
+		if b.session.NumStreams() > maxStreams {
+			b.log.Error("the bridge ends: the other side leaves too many connections open")
 			return
 		}
 		select {
@@ -194,8 +256,7 @@ func (b *Bridge) accept(ctx context.Context) {
 
 func (b *Bridge) serve(ctx context.Context, c *conn) {
 	defer func() { _ = c.Close() }()
-	_ = c.SetDeadline(time.Now().Add(settle))
-	name, err := readLine(c)
+	name, err := readName(c)
 	if err != nil {
 		b.log.Warn("a connection of the bridge names nothing", "error", err)
 		return
@@ -227,16 +288,24 @@ func (b *Bridge) Close() error {
 }
 
 // conn is a connection of the bridge. What yamux calls the close of a
-// stream ends its writing alone.
+// stream ends its writing alone, which the bridge does not offer: a
+// connection that stays so is cut after ends, and the cut looks like an
+// end to its reader.
 type conn struct{ *yamux.Stream }
-
-// CloseWrite ends the connection's write side.
-func (c *conn) CloseWrite() error { return c.Stream.Close() }
 
 // Close ends both sides: nothing more is read either.
 func (c *conn) Close() error {
 	err := c.Stream.Close()
 	return errors.Join(err, c.SetReadDeadline(time.Now()))
+}
+
+// readName reads the name a connection is for, for as long as settle. The
+// deadline stays for the answer.
+func readName(c net.Conn) (string, error) {
+	if err := c.SetDeadline(time.Now().Add(settle)); err != nil {
+		return "", err
+	}
+	return readLine(c)
 }
 
 // readLine reads one short line byte by byte, so that nothing behind it

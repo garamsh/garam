@@ -1,7 +1,9 @@
 package bridge_test
 
 import (
+	"context"
 	"io"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -56,18 +58,52 @@ func TestFiles_TakesNoOtherNameAndNoLargerList(t *testing.T) {
 func TestFiles_KeepsTheListBeforeOneThatIsCut(t *testing.T) {
 	told, gateway := t.TempDir(), t.TempDir()
 	pc, linux := pipes(t)
-	b, _ := join(t, pc, linux, nil, map[string]bridge.Target{bridge.Lists: bridge.Files(told, gateway)})
+	over, files := make(chan error, 2), bridge.Files(told, gateway)
+	b, _ := join(t, pc, linux, nil, map[string]bridge.Target{bridge.Lists: func(ctx context.Context, c net.Conn) error {
+		err := files(ctx, c)
+		over <- err
+		return err
+	}})
 	require.NoError(t, b.Put(t.Context(), bridge.PCAddresses, []byte("whole")))
+	require.NoError(t, <-over)
 	c, err := b.Dial(t.Context(), bridge.Lists)
 	require.NoError(t, err)
-	_, err = io.WriteString(c, bridge.PCAddresses+" 100\ncut")
+	_, err = io.WriteString(c, bridge.PCAddresses+" 100 9\ncut")
 	require.NoError(t, err)
-	require.NoError(t, c.(interface{ CloseWrite() error }).CloseWrite())
-	answer, _ := io.ReadAll(c)
-	assert.Equal(t, "-", string(answer))
+	require.NoError(t, c.Close())
+	require.Error(t, <-over)
 	got, err := os.ReadFile(filepath.Join(told, bridge.PCAddresses))
 	require.NoError(t, err)
 	assert.Equal(t, "whole", string(got))
+}
+
+// A list that was given up may arrive after the next of its name: it is
+// dropped, also where the next removed it.
+func TestFiles_DropsAListThatComesAfterALaterOne(t *testing.T) {
+	told, gateway := t.TempDir(), t.TempDir()
+	pc, linux := pipes(t)
+	b, _ := join(t, pc, linux, nil, map[string]bridge.Target{bridge.Lists: bridge.Files(told, gateway)})
+	say := func(line string) string {
+		c, err := b.Dial(t.Context(), bridge.Lists)
+		require.NoError(t, err)
+		defer func() { _ = c.Close() }()
+		_, err = io.WriteString(c, line)
+		require.NoError(t, err)
+		answer := make([]byte, 1)
+		_, err = io.ReadFull(c, answer)
+		require.NoError(t, err)
+		return string(answer)
+	}
+	assert.Equal(t, "+", say("models-listed 3 5\nnew"))
+	assert.Equal(t, "-", say("models-listed 3 4\nold"))
+	assert.Equal(t, "-", say("models-listed 3 5\nold"))
+	got, err := os.ReadFile(filepath.Join(gateway, "models-listed"))
+	require.NoError(t, err)
+	assert.Equal(t, "new", string(got))
+	assert.Equal(t, "+", say("models-listed -1 7\n"))
+	assert.Equal(t, "-", say("models-listed 3 6\nold"))
+	assert.Equal(t, "+", say(bridge.PCAddresses+" 3 1\nown"), "each name has its own numbers")
+	assert.Empty(t, names(t, gateway))
 }
 
 func names(t *testing.T, dir string) []string {

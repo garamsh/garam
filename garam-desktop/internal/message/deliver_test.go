@@ -200,7 +200,7 @@ func (h *hub) start(t *testing.T) {
 	h.Service = message.NewService(settings{kept, h}, participants, h.permissions, h, h.now, message.WithRegistrar(&h.applications),
 		message.WithKeptHere(func(_ context.Context, bot string) (bool, error) { return h.keptHere == bot, h.keptUnknown }),
 		message.WithEngines(h),
-		message.WithMeetings(func(_ context.Context, bot string) (bool, error) {
+		message.WithOwnWakes(func(_ context.Context, bot string) (bool, error) {
 			return !h.unwakeable[bot], nil
 		}),
 		message.WithWaking(func(_ context.Context, bot string) (bool, error) {

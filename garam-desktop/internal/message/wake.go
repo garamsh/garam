@@ -154,10 +154,23 @@ func WithWaking(may func(ctx context.Context, bot string) (bool, error)) Option 
 	return func(s *service) { s.waking = may }
 }
 
-// WithMeetings says whether a meeting's start may still wake a bot,
-// asked as its wake is given.
-func WithMeetings(may func(ctx context.Context, bot string) (bool, error)) Option {
-	return func(s *service) { s.meeting = may }
+// WithOwnWakes says whether what the owner or the bot itself set going,
+// a meeting of the owner's or a wait of the bot's, may wake a bot: also
+// one that runs with no sandbox (ADR-0451 decision 11). Without it those
+// are judged as what another bot sends.
+func WithOwnWakes(may func(ctx context.Context, bot string) (bool, error)) Option {
+	return func(s *service) { s.own = may }
+}
+
+// wakesItself is WithOwnWakes' answer for bot.
+func (s *service) wakesItself(ctx context.Context, bot string) (bool, error) {
+	switch {
+	case s.own != nil:
+		return s.own(ctx, bot)
+	case s.waking != nil:
+		return s.waking(ctx, bot)
+	}
+	return false, nil
 }
 
 // wake announces to each bot with nothing to do what waits for it, in
@@ -374,12 +387,9 @@ func (s *service) stillWakes(ctx context.Context, task Task) (bool, error) {
 // made: the bot may have been registered, or the meeting's page marked,
 // since. One that no longer holds is taken back and not made again.
 func (s *service) stillMeets(ctx context.Context, task Task) (bool, error) {
-	may := s.waking != nil
-	if s.meeting != nil {
-		var err error
-		if may, err = s.meeting(ctx, task.Bot); err != nil {
-			return false, err
-		}
+	may, err := s.wakesItself(ctx, task.Bot)
+	if err != nil {
+		return false, err
 	}
 	marks, err := s.repository.ItemsMarked(ctx, []string{task.Message.Woke.Page})
 	if err != nil || (may && !marks.Outside()) {
@@ -399,8 +409,10 @@ func (s *service) mayWake(ctx context.Context, e WakeEvent) (Message, bool, erro
 	if err != nil || !known || m.Marks.Outside() {
 		return m, false, err
 	}
-	ids := []string{e.Bot}
+	// A wait is the bot's own, and every other event one of a sender's.
+	ids, waking := []string{e.Bot}, s.wakesItself
 	if e.Due.IsZero() {
+		waking = s.waking
 		if e.Sender == e.Bot {
 			return m, false, nil
 		}
@@ -420,7 +432,7 @@ func (s *service) mayWake(ctx context.Context, e WakeEvent) (Message, bool, erro
 		if p.ID != id || p.Kind != participant.KindBot {
 			return m, false, nil
 		}
-		may, err := s.waking(ctx, id)
+		may, err := waking(ctx, id)
 		if err != nil || !may {
 			return m, false, err
 		}

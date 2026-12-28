@@ -1180,7 +1180,10 @@ task and what is said on it are refused. No bot is chosen for it yet and
 no request is started. No webhook is made for such a bot, and one there
 is deleted. In developer mode, where the daemon runs every bot so and
 names none, a webhook is refused and kept, and its requests wait until
-the mode is off. They do not reach what the bot itself
+the mode is off. A wait of its own wakes it, as a meeting of the owner's
+does. Owner-made GitHub automations are not in ADR 0451 decision 11's
+table: they carry no outside text, and outside events decide only when
+they run. They do not reach what the bot itself
 once answered, which a new conversation of its engine is given again.
 The switch and its screens are not built.
 The daemon says neither when a bot's isolation last changed nor, for the

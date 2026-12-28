@@ -86,7 +86,9 @@ picking the chosen one opens its home. A person in no organization has
 the way to join or create one there. An organization's mark is tinted by
 its ID (`orgColor` in `lib/design`), the same wherever it is marked.
 Under them a search field opens the palette Ctrl+K opens; at the foot
-are the row of the settings and the account menu. Between
+are the row of the settings and the account menu, and above them, for
+a person garam answers to be the organization's owner or admin, a row
+that opens its console in the browser. Between
 them is the menu in two groups
 ([ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md), `menuOf`
 in `shellMenu.ts`): the person's own, Chat, Inbox, My bots and My

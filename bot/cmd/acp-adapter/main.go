@@ -1,7 +1,8 @@
 // Command acp-adapter serves the agent interface, v1alpha1 (api/agent/v1alpha1), in a workspace by
 // driving an agent that speaks the Agent Client Protocol (ADR 0048). Its one argument names the
 // harness, one of internal/acpadapter's profiles: `acp-adapter codex`. It listens on the
-// interface's port and reads the bearer token from the interface's token file at each request.
+// interface's port, or at the socket its environment names (T-2), and reads the bearer token from the
+// interface's token file at each request.
 package main
 
 import (
@@ -17,8 +18,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/acpadapter"
+	"github.com/garamsh/garam/bot/internal/agentserver"
 )
 
 func main() {
@@ -36,16 +37,20 @@ func run(ctx context.Context, args []string, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	socket := agentserver.TakeSocket()
 	probe, cancel := context.WithTimeout(ctx, 30*time.Second)
 	version := acpadapter.Version(probe, profile)
 	cancel()
 	srv := &http.Server{
-		Addr:              fmt.Sprintf(":%d", v1alpha1.Port),
 		Handler:           acpadapter.New(acpadapter.Config{Profile: profile, Version: version, Log: log}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
+	listener, err := agentserver.Listen(ctx, socket)
+	if err != nil {
+		return err
+	}
 	errc := make(chan error, 1)
-	go func() { errc <- srv.ListenAndServe() }()
+	go func() { errc <- srv.Serve(listener) }()
 	select {
 	case err := <-errc:
 		return err

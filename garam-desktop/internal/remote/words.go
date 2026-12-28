@@ -10,7 +10,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/garamsh/garam/lib/errorx"
 	format "github.com/garamsh/garam/lib/remote"
 )
 
@@ -33,7 +32,7 @@ type heard struct {
 func (s *service) receive(ctx context.Context, e format.Envelope, acts bool) error {
 	s.change.Lock()
 	defer s.change.Unlock()
-	if err := s.receiveOne(ctx, e, acts, acts); err != nil {
+	if err := s.receiveOne(ctx, e, acts); err != nil {
 		return err
 	}
 	return s.answerHeld(ctx)
@@ -102,13 +101,13 @@ func (s *service) answerHeld(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		if _, ok := d.list.Reachable(one.from); ok && peer.Marks.Through < one.number-1 {
+		if _, ok := d.reachable(one.from); ok && peer.Marks.Through < one.number-1 {
 			at++
 			continue
 		}
 		s.held = slices.Delete(s.held, at, at+1)
 		tried[one.heldNumber] = true
-		if err := s.receiveOne(ctx, one.envelope, true, true); err != nil {
+		if err := s.receiveOne(ctx, one.envelope, true); err != nil {
 			return err
 		}
 		if last := s.beyond[one.from]; last > 0 && s.holds(one.from) == 0 {
@@ -122,10 +121,8 @@ func (s *service) answerHeld(ctx context.Context) error {
 	return nil
 }
 
-// receiveOne is receive with change held. judges says that it is known
-// what waited: before that nothing but an opened is taken of a browser,
-// since that opened may be what keeps it (Section 5.7).
-func (s *service) receiveOne(ctx context.Context, e format.Envelope, acts, judges bool) error {
+// receiveOne is receive with change held.
+func (s *service) receiveOne(ctx context.Context, e format.Envelope, acts bool) error {
 	d, err := s.active(ctx)
 	if err != nil {
 		return err
@@ -146,7 +143,13 @@ func (s *service) receiveOne(ctx context.Context, e format.Envelope, acts, judge
 	if refused != nil {
 		return s.unopened(ctx, d, e, refused)
 	}
-	from, _ := d.list.Device(taken.Head.From)
+	from, ok := d.reachable(taken.Head.From)
+	if !ok {
+		// A browser, which is answered nothing and done nothing for.
+		s.log.WarnContext(ctx, "an envelope of a device that is not spoken with was dropped", "from", taken.Head.From)
+		s.took(ctx, d, taken.Head)
+		return nil
+	}
 	h := &heard{d: d, from: from, head: taken.Head, took: Took{
 		From: taken.Head.From, Change: taken.Change, Now: s.now().UnixMilli(),
 	}}
@@ -155,13 +158,6 @@ func (s *service) receiveOne(ctx context.Context, e format.Envelope, acts, judge
 	}
 	var refusal error
 	h.word, refusal = taken.Word()
-	if from.Kind == format.KindBrowser && !judges && h.word.Name != format.SayOpened {
-		s.deferred = append(s.deferred, e)
-		return nil
-	}
-	if refusal == nil {
-		refusal = s.serves(ctx, h, judges)
-	}
 	if refusal == nil && h.word.Name == format.SayCardAnswer && (!acts || h.took.Change.Marks.Through < h.head.Number) {
 		return s.hold(ctx, h, e, acts)
 	}
@@ -391,30 +387,16 @@ func (s *service) arrived(ctx context.Context, ready Ready) error {
 	}
 	now := s.now()
 	apart := now.Sub(ready.Now).Abs() > format.ClockTolerance
-	if !apart {
-		if err := s.repository.Agreed(ctx, now.UnixMilli()); err != nil {
-			return err
-		}
-	}
 	s.mu.Lock()
 	s.apart = apart
 	s.mu.Unlock()
-	deferred := s.deferred
-	s.deferred, s.settled = nil, true
-	for _, e := range deferred {
-		if err := s.receiveOne(ctx, e, false, true); err != nil {
-			return err
-		}
-	}
-	if d, err = s.active(ctx); err != nil {
-		return err
-	}
+	s.settled = true
 	self, _ := d.self()
 	if self.Role.Hosts() {
 		s.withdraw(ctx, d)
 	}
 	for _, id := range d.list.Devices() {
-		if _, ok := d.list.Reachable(id); !ok || id == d.Device {
+		if _, ok := d.reachable(id); !ok || id == d.Device {
 			continue
 		}
 		if err := s.askMissing(ctx, d, id, ready.Kept[id]); err != nil {
@@ -449,18 +431,10 @@ func (s *service) arrived(ctx context.Context, ready Ready) error {
 }
 
 // withdraw has the devices delete what they are no longer served, also
-// where none of them asks for anything, and tells of the sends that the
-// person was not told of. change is held.
+// where none of them asks for anything. change is held.
 func (s *service) withdraw(ctx context.Context, d device) {
-	v, err := s.serve(ctx, d)
-	if err != nil {
-		if ctx.Err() == nil {
-			s.log.InfoContext(ctx, "it is not known now which bots the devices are served", "err", err)
-		}
-		return
-	}
-	if err := s.tellUntold(ctx, d, v); err != nil && ctx.Err() == nil {
-		s.log.WarnContext(ctx, "the person is told later of a send that a browser approved", "err", err)
+	if _, err := s.serve(ctx, d); err != nil && ctx.Err() == nil {
+		s.log.InfoContext(ctx, "it is not known now which bots the devices are served", "err", err)
 	}
 }
 
@@ -498,21 +472,15 @@ func (s *service) beginSaid(ctx context.Context, d device, message string) error
 		s.log.InfoContext(ctx, "words from another device wait", "err", err)
 		return nil
 	}
-	use, err := s.repository.Use(ctx)
-	if err != nil {
-		return err
-	}
 	held := map[string]bool{}
 	for _, said := range waiting {
 		peer, err := s.repository.Peer(ctx, d.Folder, said.Device)
 		if err != nil {
 			return err
 		}
-		from, ok := d.list.Reachable(said.Device)
-		if !ok || from.Kind == format.KindBrowser && (peer.Void || !use.Web) {
+		if _, ok := d.reachable(said.Device); !ok {
 			// Nothing begins for a device that was removed, least of all what
-			// waited for a number that can no longer come, and nothing for a
-			// browser that is served no more.
+			// waited for a number that can no longer come.
 			s.log.WarnContext(ctx, "words from a device that is served no more are not begun", "device", said.Device)
 			if err := s.repository.SetSaid(ctx, said.Message, SaidUndelivered); err != nil {
 				return err
@@ -608,5 +576,3 @@ func refusedFor(err error) format.Reason {
 type refusal struct{ reason format.Reason }
 
 func (r refusal) Error() string { return "the word is refused: " + string(r.reason) }
-
-var errLimit = errorx.New(errorx.KindResourceExhausted, "the browser was given as much as it may have now")

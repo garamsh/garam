@@ -162,13 +162,6 @@ export function Seen(device: string): $CancellablePromise<void> {
 }
 
 /**
- * ServeWeb turns on or off that this PC serves the browsers of the list.
- */
-export function ServeWeb(on: boolean): $CancellablePromise<void> {
-    return $Call.ByID(324731300, on);
-}
-
-/**
  * ShowFars says that the other PCs' lists are on the screen, which keeps
  * them saying what they have for a minute. The page calls it as it opens
  * them and on a timer, never on a change.

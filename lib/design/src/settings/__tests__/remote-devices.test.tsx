@@ -12,7 +12,6 @@ const listed: RemoteStatus = {
   on: true,
   stopped: "",
   listed: true,
-  web: false,
   name: "desk",
   devices: [
     {
@@ -23,8 +22,6 @@ const listed: RemoteStatus = {
       added: 1,
       by: "",
       fresh: false,
-      left: false,
-      released: false,
     },
     {
       id: "bb",
@@ -34,8 +31,6 @@ const listed: RemoteStatus = {
       added: 1,
       by: "desk",
       fresh: false,
-      left: false,
-      released: false,
     },
   ],
   problem: "",
@@ -72,7 +67,6 @@ function fake(status: RemoteStatus, more: Partial<RemotePort> = {}) {
     turnOn: vi.fn(async () => {}),
     startAnew: vi.fn(async () => {}),
     turnOff: vi.fn(async () => {}),
-    serveWeb: vi.fn(async () => {}),
     goOn: vi.fn(async () => {}),
     add: vi.fn(async () => set({})),
     join: vi.fn(async () => set({ side: "new" })),
@@ -109,12 +103,9 @@ const soon = { timeout: 3000 };
 describe("the devices of remote use", () => {
   it("offers nothing to add to a PC that is in no list", async () => {
     show(fake(fresh).port);
-    const web = await screen.findByRole("switch", { name: "remote.web" });
-    expect(web).toHaveProperty("disabled", true);
     for (const name of [
       "remote.addPhone: remote.showQR",
       "remote.addPC: remote.byNumbers",
-      "remote.addBrowser: remote.byNumbers",
     ]) {
       expect(await button(name)).toHaveProperty("disabled", true);
     }
@@ -193,8 +184,8 @@ describe("the devices of remote use", () => {
   it("ends the approval the person cancels", async () => {
     const { port } = fake(listed);
     show(port);
-    await userEvent.click(await button("remote.addBrowser: remote.byNumbers"));
-    expect(await screen.findByText("remote.signInBrowser")).toBeDefined();
+    await userEvent.click(await button("remote.addPC: remote.byNumbers"));
+    expect(await screen.findByText("remote.newPC")).toBeDefined();
     await userEvent.click(await button("remote.cancel"));
     expect(port.cancel).toHaveBeenCalledOnce();
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -213,7 +204,6 @@ describe("the devices of remote use", () => {
     for (const [other, word] of [
       [{ kind: "pc", role: "both" }, "new one"],
       [{ kind: "phone", role: "viewer" }, "remote.devicePhone"],
-      [{ kind: "browser", role: "viewer" }, "remote.deviceBrowser"],
     ] as const) {
       const { port, set } = fake(listed);
       const shown = show(port);
@@ -313,24 +303,12 @@ describe("the devices of remote use", () => {
         self!,
         { ...phone!, fresh: true },
         { ...phone!, id: "bb2", name: "slate", fresh: true },
-        { ...phone!, id: "cc", name: "old tab", kind: "browser", left: true },
-        { ...phone!, id: "dd", name: "idle", released: true },
       ],
     });
     show(port);
     expect(await screen.findAllByText(/^remote.fresh · /)).toHaveLength(2);
-    expect(screen.getByText("remote.signedOut")).toBeDefined();
-    expect(screen.getByText("remote.released")).toBeDefined();
     expect(port.seen).not.toHaveBeenCalled();
     await userEvent.click(await button("remote.seen: slate"));
     expect(port.seen).toHaveBeenCalledExactlyOnceWith("bb2");
-  });
-
-  it("turns web use on and says it is needed until then", async () => {
-    const { port } = fake(listed);
-    show(port);
-    expect(await screen.findByText("remote.addBrowserNeedsWeb")).toBeDefined();
-    await userEvent.click(screen.getByRole("switch", { name: "remote.web" }));
-    expect(port.serveWeb).toHaveBeenCalledWith(true);
   });
 });

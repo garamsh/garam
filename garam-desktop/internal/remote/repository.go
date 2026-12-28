@@ -44,19 +44,17 @@ type Repository interface {
 	// f, and turns remote use on. The one before has ended.
 	List(ctx context.Context, folder string, f Followed, own Document) error
 	// End ends a device: what it followed is deleted, its keys are to be,
-	// and what the others wrote to it and has not begun will not. The next
-	// one serves no browser until the person says so. Where it was removed
-	// by another device, at, remote use is off.
+	// and what the others wrote to it and has not begun will not. Where it
+	// was removed by another device, at, remote use is off.
 	End(ctx context.Context, folder string, removed time.Time) error
 	// Forget deletes a device that ended, once its keys are deleted.
 	Forget(ctx context.Context, folder string) error
 
 	// Followed is the list a device follows.
 	Followed(ctx context.Context, folder string) (Followed, error)
-	// Follow adds the entries that follow those kept, puts leavings in
-	// place of those kept, and forgets the key documents of the devices
-	// that are not in listed.
-	Follow(ctx context.Context, folder string, added []Entry, leavings []format.Signed, listed []format.Hash) error
+	// Follow adds the entries that follow those kept, and forgets the key
+	// documents of the devices that are not in listed.
+	Follow(ctx context.Context, folder string, added []Entry, listed []format.Hash) error
 	// Told records that the person saw which device an entry added.
 	Told(ctx context.Context, folder string, sequence int64) error
 	Documents(ctx context.Context, folder string) ([]Document, error)
@@ -76,10 +74,6 @@ type Repository interface {
 // WordStore keeps what passes between this PC and its owner's other
 // devices. A device is counted for from the first word on.
 type WordStore interface {
-	// SetWeb has this PC serve browsers, or not.
-	SetWeb(ctx context.Context, on bool) error
-	// Agreed records that garam's clock agreed with this PC's at now.
-	Agreed(ctx context.Context, now int64) error
 	// StopBy stops where a device named an entry that garam lacks. It
 	// takes the place of no other stop.
 	StopBy(ctx context.Context, by format.Hash) error
@@ -100,10 +94,8 @@ type WordStore interface {
 	Ends(ctx context.Context, folder string, to format.Hash, number, until int64) error
 	// Expire drops the kept words that ended before a time.
 	Expire(ctx context.Context, folder string, to format.Hash, before int64) error
-	// Tell keeps a kept word for each of words and, where met is a
-	// browser, that the person was told at now that it met a limit, all
-	// at once.
-	Tell(ctx context.Context, folder string, words map[format.Hash]Queued, met *format.Hash, now int64) error
+	// Tell keeps a kept word for each of words, all at once.
+	Tell(ctx context.Context, folder string, words map[format.Hash]Queued) error
 	// Stamp gives the time of the next envelope to a device and, but for
 	// a kept one, its number. again is format.NextAt's.
 	Stamp(ctx context.Context, folder string, to format.Hash, class format.Class, now int64) (number, at int64, again bool, err error)
@@ -161,9 +153,6 @@ type WordStore interface {
 	// Number gives changes the device's own numbers and places. through
 	// is the hub's number they reach to.
 	Number(ctx context.Context, folder string, to format.Hash, bot string, changes []MessageChange, through int64) error
-	// Preview records the message that a browser was given as the last of
-	// a chat.
-	Preview(ctx context.Context, folder string, to format.Hash, bot, message string) error
 	// ToldOf are those of messages that a device was told of.
 	ToldOf(ctx context.Context, folder string, to format.Hash, bot string, messages []string) (map[string]bool, error)
 	// Heard forgets the messages that are gone, up to a change the device
@@ -175,33 +164,6 @@ type WordStore interface {
 
 	// Erase numbers all that a device is to delete, and answers it.
 	Erase(ctx context.Context, folder string, to format.Hash, number int64) (Erase, error)
-
-	// Given are how many messages a device was given since a time.
-	Given(ctx context.Context, folder string, to format.Hash, since int64) (int, error)
-	Give(ctx context.Context, folder string, to format.Hash, now int64, messages int) error
-	// Approvals are how many send approvals of a browser were taken since
-	// a time, and Approved counts one more. It keeps untold too, nil for
-	// none, and answers its ID.
-	Approvals(ctx context.Context, folder string, of format.Hash, since int64) (int, error)
-	Approved(ctx context.Context, folder string, of format.Hash, now int64, untold *Untold) (id int64, err error)
-	// Untold are those that are kept, the first first.
-	Untold(ctx context.Context, folder string) ([]Untold, error)
-	DropUntold(ctx context.Context, id int64) error
-}
-
-// Untold is a send that a browser let go and that the person was not told
-// of yet.
-type Untold struct {
-	ID int64 `json:"-"`
-	// Browser is what the browser is called, and Device its ID.
-	Browser string
-	Device  format.Hash
-	// Name is what the bot was called, and Send the card as it then
-	// stands.
-	Name string
-	Send Waiting
-	// At is when it was approved, in milliseconds.
-	At int64
 }
 
 // Peer is what is counted for another device, times in milliseconds.
@@ -210,15 +172,6 @@ type Peer struct {
 	// Kept is the last number given to a kept word, and Oldest the lowest
 	// that is still kept, or the next.
 	Kept, Oldest int64
-	// AskedAt is when an envelope of its was last taken.
-	AskedAt int64
-	// OpenedAt is when a browser's page was last opened, 0 for never, and
-	// Void says that it is served no more.
-	OpenedAt int64
-	Void     bool
-	// LimitedAt is when the person was last told that a browser met a
-	// limit, 0 for never.
-	LimitedAt int64
 	// Erase is the number of the word to delete that it has not
 	// confirmed, and Unsaid says that there is more to delete.
 	Erase  int64
@@ -256,9 +209,6 @@ type Took struct {
 	Answered *Answered
 	// Erased is the number of the word to delete that was carried out.
 	Erased int64
-	// Opened is when a browser's page was opened, and Void ends it.
-	Opened int64
-	Void   bool
 }
 
 // WordState is what is known of a kept word of a device.
@@ -300,8 +250,6 @@ type Said struct {
 // by the device's own.
 type Told struct {
 	Through, Change, Place int64
-	// Shown is the message a browser was last given as the chat's last.
-	Shown string
 }
 
 // ToldItem is a message with the device's own numbers.

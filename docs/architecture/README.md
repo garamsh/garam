@@ -1041,7 +1041,7 @@ ADRs:
   own organization only, and no operation that issues a key, an
   invitation or an operation authority or approves an enrollment; not
   yet built;
-  superseded in part by 0476 and 0478
+  superseded in part by 0476 and 0480
 - [0124](./adr/0124-an-operator-is-registered-as-a-pair-in-one-step-and-its-control-service-names-its-manager.md)
   — an Operator is registered as a pair in one step, its cluster
   manager and its control service in one transaction, each keeping its
@@ -3400,9 +3400,10 @@ ADRs:
   sign-in, one account screen and the pages for anyone; an
   organization is managed there alone, and it is offered to whoever
   has something to do in it; a bot that manages does no more than who
-  asked, and a change takes that person's press; no browser talks with
-  a PC's bots; supersedes 0123, 0272, 0308, 0370, 0417, 0427 and 0457
-  in part, and not 0393 (its Errata); accepted, not built
+  asked, and a change takes that person's press, which 0480
+  supersedes; no browser talks with a PC's bots; supersedes 0123, 0272,
+  0308, 0370, 0417, 0427 and 0457 in part, and not 0393 (its Errata);
+  accepted, not built
 - [0477](./adr/0477-on-macos-and-windows-garams-bots-work-in-a-linux-of-garams-own-on-the-pc-which-runs-the-linux-daemon-as-it-is.md)
   — on macOS and Windows the bots work in a Linux of garam's own, a
   virtual machine or a WSL 2 distribution, which runs the Linux daemon
@@ -3417,5 +3418,20 @@ ADRs:
   is guarded as a document the bot reads is, asked for the owner and the
   bot, recorded and said in the chat; a change to people or teams is
   proposed from a closed list and pressed; a cluster's bot, a task and a
-  command line come later; settles 0476's decision 8, supersedes 0123 in
-  part; accepted, not built
+  command line come later; superseded by 0480, never built
+- [0480](./adr/0480-a-bot-manages-its-organization-as-a-person-does-by-permission-alone-and-never-past-what-it-and-its-owner-hold.md)
+  — a bot does what the console does wherever it and its owner are
+  permitted, without asking, on a PC and on a cluster, whose bots have
+  the organization as owner; 173 operations take a bot's token, and
+  deleting the organization, handing it over and a person's own account
+  stay a person's, with why; an organization's bot does and reads only
+  what who asked it may, and a cluster's waits for 0450's rules; a
+  refusal goes on to a request for the right, which can be narrow; after
+  30 changes in an hour a person is asked once; nobody gives what they
+  do not hold or loosens a guardrail that is on them; the question and
+  the write are one step; one table makes the tools and the commands, by
+  a token for the one call; a secret is kept for a person to fetch; each
+  change stands beside people's in the access records and is undone
+  there;
+  supersedes 0478, and 0123, 0429 and 0476 in part, and not 0393;
+  accepted, not built

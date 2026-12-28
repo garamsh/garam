@@ -1,0 +1,132 @@
+// What these screens draw of garam's own records (ADR-0475): the
+// shapes of `api/openapi.yaml` in the names the screens use. The app
+// that mounts a screen reads them and maps them to these.
+import type { AnsweredLook } from "../lib/bot-look";
+import type { BotStatus } from "../components/status-mark";
+
+export interface Sender {
+  id: string;
+  name: string;
+  bot: boolean;
+  look?: AnsweredLook | null;
+  status?: BotStatus | null;
+  // The team the sender is said to be of, under an open row's head.
+  team?: string;
+}
+
+// The organization a row or a task is in. `own` is the reader's space,
+// which a bot of their own is in.
+export interface Space {
+  id: string;
+  name: string;
+  own?: boolean;
+}
+
+export type ButtonKind = "primary" | "default" | "danger";
+
+export interface AskButton {
+  label: string;
+  kind: ButtonKind;
+}
+
+export type PreviewState = "read" | "hidden" | "off" | "unavailable";
+
+export interface LinkPreview {
+  link: string;
+  state: PreviewState;
+  title?: string;
+}
+
+export type RowKind = "task" | "question" | "mail" | "request" | "event";
+
+export type RowWhat =
+  | "assign"
+  | "take"
+  | "progress"
+  | "wait"
+  | "ask"
+  | "answer"
+  | "withdraw"
+  | "return"
+  | "finish"
+  | "reopen"
+  | "unassign"
+  | "change"
+  | "comment"
+  | "question"
+  | "mention"
+  | "reply"
+  | "shared"
+  | "gone"
+  | "mail"
+  | "announcement"
+  | "permission"
+  | "send"
+  | "seat"
+  | "connector";
+
+// What one line sent from a row becomes, or nothing.
+export type ReplyKind = "answer" | "comment" | "page" | "mail" | "none";
+
+export interface Outcome {
+  by?: Sender;
+  at: string;
+  takenBack: boolean;
+  label?: string;
+  words?: string;
+  // What holds from then on, such as what an allowed request lets the
+  // bot do.
+  note?: string;
+}
+
+export interface InboxRow {
+  id: string;
+  // None for a row of the reader's own space.
+  space?: Space;
+  at: string;
+  kind: RowKind;
+  link: string;
+  what: RowWhat;
+  from?: Sender;
+  // Read from what the row links; empty where it cannot be read.
+  title: string;
+  line?: string;
+  turn: boolean;
+  ask?: {
+    buttons: readonly AskButton[];
+    // What a press leads to, under the buttons.
+    note?: string;
+  };
+  outcome?: Outcome;
+  // A task the reader may finish from the row.
+  finishable?: boolean;
+  reply: ReplyKind;
+  preview: PreviewState;
+  // What "open" leads to: the task, the page or the chat.
+  opens?: "task" | "page" | "chat";
+  read: boolean;
+  done: boolean;
+  // Until when the reader put the row off.
+  later?: string;
+}
+
+// A task somebody is doing for the reader now, listed beside the rows.
+export interface WorkingTask {
+  link: string;
+  space?: Space;
+  at: string;
+  from: Sender;
+  title: string;
+}
+
+export interface InboxRead {
+  rows: readonly InboxRow[];
+  working: readonly WorkingTask[];
+  // The organizations to narrow by, each with what waits there.
+  orgs: readonly { id: string; name: string; yours: number }[];
+  yours: number;
+  // The organizations that could not be read, and those whose server has
+  // yet to move its tasks, by name.
+  unread: readonly { id: string; name: string; why: "failed" | "old" }[];
+  more?: string;
+}

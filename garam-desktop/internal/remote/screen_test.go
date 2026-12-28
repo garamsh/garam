@@ -6,8 +6,6 @@ import (
 	format "github.com/garamsh/garam/lib/remote"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/garamsh/garam/garam-desktop/internal/remote"
 )
 
 // A new PC learns that the account has a list, and that a device of it
@@ -38,15 +36,5 @@ func TestElsewhere_SaysAListThisPCIsNotInAndAnApprovalToTakeUp(t *testing.T) {
 		require.NoError(t, err)
 		assert.True(t, open)
 		assert.Empty(t, b.person.asked, "nothing was asked of the new PC's person")
-	})
-}
-
-func TestServeWeb_IsOfAListedPCAndToldOfByStatus(t *testing.T) {
-	around(t, func(t *testing.T, _ *garam, a *pc) {
-		assert.ErrorIs(t, a.ServeWeb(t.Context(), true), remote.ErrOff)
-		a.turnOn(t)
-		assert.False(t, a.status(t).Web, "off until the person turns it on")
-		require.NoError(t, a.ServeWeb(t.Context(), true))
-		assert.True(t, a.status(t).Web)
 	})
 }

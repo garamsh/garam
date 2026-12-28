@@ -133,7 +133,7 @@ func TestRemote_CarriesTheListAndTheKeys(t *testing.T) {
 	assert.JSONEq(t, twoText, api.sent["POST "+entries])
 	known, err := r.Known(ctx)
 	require.NoError(t, err)
-	assert.Equal(t, []remote.Known{{Device: device, Document: one, Leaving: &two, Connected: true}}, known)
+	assert.Equal(t, []remote.Known{{Device: device, Document: one, Connected: true}}, known)
 	require.NoError(t, r.Publish(ctx, device, one))
 	assert.JSONEq(t, oneText, api.sent["PUT "+own+"/key-document"])
 	require.NoError(t, r.Claim(ctx, device, two))
@@ -203,7 +203,7 @@ func TestRemote_NamesWhatADeviceActsBy(t *testing.T) {
 func TestRemote_FollowsTheStream(t *testing.T) {
 	device := hashOf(2)
 	at := remote.Place{ID: hashOf(1), Hash: hashOf(3), Sequence: 2}
-	leaving, leavingText := signedText(`{"leaving":1}`)
+	_, leavingText := signedText(`{"leaving":1}`)
 	now, leaver := time.Date(2027, 1, 15, 8, 0, 0, 0, time.UTC), hashOf(5)
 	stream := "GET /v1/me/remote/devices/" + device.String() + "/stream"
 	r, _ := newRemote(t, map[string]remoteAnswer{stream: {200, "event: list\ndata: " + placeText(at) + "\n\n: still here\n\n" +
@@ -215,7 +215,7 @@ func TestRemote_FollowsTheStream(t *testing.T) {
 		got = append(got, e)
 		return nil
 	}))
-	assert.Equal(t, []remote.Event{{Moved: &at}, {Ready: &remote.Ready{Now: now, Kept: map[format.Hash]int64{leaver: 4}}}, {Keys: true}, {Leaving: &leaving}}, got)
+	assert.Equal(t, []remote.Event{{Moved: &at}, {Ready: &remote.Ready{Now: now, Kept: map[format.Hash]int64{leaver: 4}}}, {Keys: true}}, got, "a browser that signs out is no event here")
 
 	stop := errorx.New(errorx.KindAborted, "stop")
 	assert.ErrorIs(t, r.Follow(t.Context(), device, func(remote.Event) error { return stop }), stop)

@@ -49,18 +49,23 @@ How garam-server stores, wakes and judges these is garam-server's
   is held for it until such a person confirms it. For a bot on a cluster
   garam keeps the switches, asks of the owner and the bot, and records
   each change (garam-server ADR-0392); the tools are its connector's.
-- **Decided, not built: a registered bot of a PC reads its
-  organization's people, roles and teams**
-  ([ADR-0478](./adr/0478-a-bot-reads-its-organizations-people-roles-and-teams-only-in-a-turn-its-owner-typed-at-that-pc-and-a-change-takes-the-owners-press.md)).
-  Its owner turns that on for it, off at first. It reads only in a turn
-  that began with words the owner typed in the app at that PC, a few
-  rows at a time, and is guarded from then on as after a document of the
-  organization. garam asks the owner and the bot at each read, records
-  it and draws a line in the chat. Rules, e-mail addresses and access
-  records are the console's alone. A change to people or teams comes
-  later, as a proposal from a closed list that the owner presses. An
-  organization's bot on a cluster, a task and a command line come later
-  too.
+- **Decided, not built: a bot manages its organization as a person
+  does**
+  ([ADR-0480](./adr/0480-a-bot-manages-its-organization-as-a-person-does-by-permission-alone-and-never-past-what-it-and-its-owner-hold.md)).
+  What it is permitted it does without asking, reading and changing
+  alike, and there is no switch or press. A registered bot is bounded by
+  its owner's rights, and one the organization declared on a cluster by
+  what it was given and by the rights of who asked it, for a read as for
+  a change. A cluster's bot is let in when ADR-0450's rules are built
+  there. A new bot manages nothing. A refusal goes on to a request for
+  the right in the Inbox, and after 30 changes in an hour the owner, or
+  who asked an organization's bot, is asked once whether it goes on.
+  Nobody, person or bot, gives a right they do not hold or loosens a
+  guardrail that is on them. Only the owner, a person, deletes the
+  organization or hands it over. A secret an operation issues is fetched
+  by a person. Each change stands in the access records beside people's,
+  with whose bot it was, and is undone there by who may do that.
+  What it does to other bots stays by the switches above.
 - **Decided, not built: every bot shows which AI runs it and where**
   ([ADR-0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md) decision 19):
   the model, and this PC or an organization's cluster. A cluster's is

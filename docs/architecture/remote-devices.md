@@ -19,8 +19,8 @@ phone app itself is built is [mobile-app.md](./mobile-app.md).
 **No browser talks with a PC's bots**
 ([ADR-0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)).
 ADR-0457 approved one as a device; no web chat is made now. The
-browser's part of the format, in the hub and in the spec, is still in
-the tree until it is taken out.
+browser's part of the format, in the spec, is still in the tree until
+it is taken out.
 
 ## Current decisions
 

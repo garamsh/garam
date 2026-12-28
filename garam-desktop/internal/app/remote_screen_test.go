@@ -52,7 +52,7 @@ func TestRemoteScreen_SaysWhoAllowedEachDevice(t *testing.T) {
 	first, second := format.Hash{1}, format.Hash{2}
 	added := time.UnixMilli(1000)
 	screen := app.NewRemoteScreenService(&screened{status: remote.Status{
-		Use: remote.Use{On: true, Web: true},
+		Use: remote.Use{On: true},
 		Devices: []remote.Listed{
 			{ID: first, Name: "Studio", Kind: format.KindPC, Self: true, By: first, Added: added},
 			{ID: second, Name: "Pocket", Kind: format.KindPhone, By: first, Added: added},
@@ -63,7 +63,6 @@ func TestRemoteScreen_SaysWhoAllowedEachDevice(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.True(t, status.Listed)
-	assert.True(t, status.Web)
 	assert.Equal(t, "Studio", status.Name)
 	require.Len(t, status.Devices, 2)
 	assert.Empty(t, status.Devices[0].By, "the one that began the list allowed itself")
@@ -71,7 +70,7 @@ func TestRemoteScreen_SaysWhoAllowedEachDevice(t *testing.T) {
 	assert.Equal(t, hex.EncodeToString(second[:]), status.Devices[1].ID)
 }
 
-func TestRemoteScreen_AddsAPhoneByACodeAndTheRestByNumbers(t *testing.T) {
+func TestRemoteScreen_AddsAPhoneByACodeAndAPCByNumbers(t *testing.T) {
 	service := &screened{}
 	screen := app.NewRemoteScreenService(service)
 
@@ -81,11 +80,9 @@ func TestRemoteScreen_AddsAPhoneByACodeAndTheRestByNumbers(t *testing.T) {
 	require.NotEmpty(t, shown.QR)
 	assert.Len(t, shown.QR[0], len(shown.QR))
 
-	for _, kind := range []string{"pc", "browser"} {
-		_, err = screen.Add(t.Context(), kind)
-		require.NoError(t, err)
-		assert.Equal(t, format.WayNumbers, service.way, kind)
-	}
+	_, err = screen.Add(t.Context(), "pc")
+	require.NoError(t, err)
+	assert.Equal(t, format.WayNumbers, service.way)
 }
 
 func TestRemoteScreen_RemovesTheDeviceOfTheRow(t *testing.T) {

@@ -158,7 +158,7 @@ func (s *service) sendChanges(ctx context.Context) (watching bool, err error) {
 		if w.seen == seen {
 			continue
 		}
-		from, listed := d.list.Reachable(of.device)
+		from, listed := d.reachable(of.device)
 		if !listed || of.folder != d.Folder {
 			delete(s.watches, of)
 			continue
@@ -166,7 +166,7 @@ func (s *service) sendChanges(ctx context.Context) (watching bool, err error) {
 		h := &heard{d: d, from: from, took: Took{Now: now.UnixMilli()}}
 		more, err := s.sendOne(ctx, h, of, w)
 		switch {
-		case errors.Is(err, ErrNoBot), errors.Is(err, errLimit):
+		case errors.Is(err, ErrNoBot):
 			delete(s.watches, of)
 			continue
 		case err != nil:
@@ -201,7 +201,7 @@ func (s *service) sendOne(ctx context.Context, h *heard, of watched, w *watch) (
 	if v.names.Chat[of.bot] != w.chat {
 		return false, ErrNoBot
 	}
-	page, messages, err := s.pageOf(ctx, h, v, of.bot, format.ChatGetData{Chat: w.chat, After: &w.after})
+	page, err := s.pageOf(ctx, h, v, of.bot, format.ChatGetData{Chat: w.chat, After: &w.after})
 	if err != nil {
 		return false, err
 	}
@@ -212,9 +212,6 @@ func (s *service) sendOne(ctx context.Context, h *heard, of watched, w *watch) (
 	if len(page.Items) == 0 && len(page.Gone) == 0 && string(works) == string(w.works) {
 		w.after = page.Change
 		return page.More, nil
-	}
-	if err := s.gave(ctx, h, messages); err != nil {
-		return false, err
 	}
 	if err := s.say(ctx, h.d, of.device, format.SayChatPage, nil, page); err != nil {
 		return false, err

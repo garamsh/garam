@@ -16,7 +16,8 @@ until Cowork is read there.
 
 - **Flutter, one code base for both systems** (ADR-0458). Oldest
   supported: iOS 17 and Android 11. Identifier `sh.garam.mobile`, and
-  the name a person reads is `garam`.
+  the name a person reads is `garam`. It is built for the iPhone alone,
+  not the iPad.
 - **Folders by subject under `lib/`**: `app`, `home`, `chat`, `cowork`,
   `auth`, `settings`, `host`, `design`, and `l10n` for the Korean and
   English words.

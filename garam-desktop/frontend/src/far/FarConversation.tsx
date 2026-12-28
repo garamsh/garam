@@ -129,8 +129,16 @@ export function FarConversation({
       today: date.toDateString() === new Date().toDateString(),
     };
   };
+  // A line for what stays on that PC carries no time: it stands on the day
+  // of what was said next to it, and on none where nothing was.
+  const stampedLine = (index: number) => {
+    const near =
+      items.slice(0, index).findLast((one) => !one.Kept) ??
+      items.slice(index).find((one) => !one.Kept);
+    return near ? stamped(near.At) : { ...stamped(0), day: "", today: true };
+  };
   const lines: ChatLine[] = [
-    ...items.map((item): ChatLine => {
+    ...items.map((item, index): ChatLine => {
       const card = item.Card;
       const answers = wrote.filter((one) => card && one.Card === card.ID);
       // A press that PC did not take may be made again.
@@ -138,7 +146,7 @@ export function FarConversation({
         (one) => one.State === "refused" || one.State === "undelivered",
       );
       return {
-        ...stamped(item.At),
+        ...(item.Kept ? stampedLine(index) : stamped(item.At)),
         id: item.ID,
         note: item.Kept,
         mine: item.Mine,
@@ -168,7 +176,7 @@ export function FarConversation({
             {item.Files > 0 && (
               <p className="text-xs text-muted-foreground">
                 <Named
-                  word="far.files"
+                  word={item.Files === 1 ? "far.filesOne" : "far.files"}
                   name={pc.Name}
                   values={{ count: item.Files }}
                 />

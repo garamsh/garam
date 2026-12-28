@@ -1,6 +1,6 @@
 // The dialogs a device is approved in (ADR-0447 Section 5): on the PC in
 // use over the Devices screen, and on a new one over the whole window.
-import { GlobeIcon, MonitorIcon, SmartphoneIcon } from "lucide-react";
+import { MonitorIcon, SmartphoneIcon } from "lucide-react";
 import { type ComponentType, type ReactNode, useEffect, useState } from "react";
 
 import { BrandMark } from "../components/brand-mark";
@@ -140,7 +140,6 @@ export function DialogLink({
 }
 
 export function DeviceMark({ kind }: { kind: RemoteKind }) {
-  if (kind === "browser") return <GlobeIcon />;
   return kind === "phone" ? <SmartphoneIcon /> : <MonitorIcon />;
 }
 

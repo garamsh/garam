@@ -85,8 +85,6 @@ type Service interface {
 	TakeBackFar(ctx context.Context, host format.Hash, word format.RandomID) error
 	// Remove removes a device from the list, this PC too.
 	Remove(ctx context.Context, id format.Hash) error
-	// ServeWeb has this PC serve the browsers of the list, or not.
-	ServeWeb(ctx context.Context, on bool) error
 	// Waiting are the words from other devices that did not begin yet, as
 	// they came.
 	Waiting(ctx context.Context) ([]Said, error)
@@ -123,7 +121,6 @@ type service struct {
 	relay      Relay
 	confirmer  Confirmer
 	hub        Hub
-	notices    Notices
 	person     func() (string, error)
 	now        func() time.Time
 	lookEvery  time.Duration
@@ -132,10 +129,7 @@ type service struct {
 	change sync.Mutex
 	// discarded says that no device an earlier run made is left.
 	discarded bool
-	// deferred are what browsers sent before garam said that all that
-	// waited was given, and settled says that it has.
-	deferred []format.Envelope
-	settled  bool
+	settled   bool
 	// held are the words that wait for what came before them or for what
 	// this PC does them with, and beyond the last number of each device
 	// that was one too many to hold.
@@ -147,12 +141,9 @@ type service struct {
 	// sent are the kept words that garam took on this connection, resent
 	// is when a device was last sent again what it missed, and dropped when
 	// this PC last looked for words to forget.
-	sent   map[sentWord]bool
-	resent map[format.Hash]time.Time
-	// phonesTold are the approved sends that the phones know of and that
-	// this PC could not raise yet. A restart tells the phones once more.
-	phonesTold map[int64]bool
-	dropped    time.Time
+	sent    map[sentWord]bool
+	resent  map[format.Hash]time.Time
+	dropped time.Time
 	// watches are what the devices have on their screens, and numbered is
 	// the last number rising gave.
 	watches  map[watched]*watch
@@ -185,7 +176,6 @@ type Config struct {
 	Relay      Relay
 	Confirmer  Confirmer
 	Hub        Hub
-	Notices    Notices
 	// Person says who is signed in, without reaching garam, "" for
 	// nobody known. What was kept of another's devices is then not told.
 	// Nil tells it whoever is signed in.
@@ -205,8 +195,8 @@ type Config struct {
 // before Run or a step of the person's.
 func NewService(c Config) Service {
 	s := &service{
-		beyond: map[format.Hash]int64{}, values: map[opened]sendValue{}, sent: map[sentWord]bool{}, resent: map[format.Hash]time.Time{}, phonesTold: map[int64]bool{},
-		repository: c.Repository, keyring: c.Keyring, relay: c.Relay, confirmer: c.Confirmer, hub: c.Hub, notices: c.Notices,
+		beyond: map[format.Hash]int64{}, values: map[opened]sendValue{}, sent: map[sentWord]bool{}, resent: map[format.Hash]time.Time{},
+		repository: c.Repository, keyring: c.Keyring, relay: c.Relay, confirmer: c.Confirmer, hub: c.Hub,
 		person: c.Person, now: c.Now, lookEvery: cmp.Or(c.LookEvery, lookEvery), log: cmp.Or(c.Log, slog.Default()), wake: make(chan struct{}, 1),
 		opened: make(chan struct{}, 1), watches: map[watched]*watch{}, fars: map[format.Hash]*far{}, changed: c.Changed,
 	}
@@ -258,7 +248,7 @@ func (s *service) kept(ctx context.Context) (device, error) {
 	for i, entry := range f.Entries {
 		signed[i] = entry.Signed
 	}
-	if d.list, err = format.ReadList(d.Account, signed, f.Leavings); err != nil {
+	if d.list, err = format.ReadList(d.Account, signed, nil); err != nil {
 		return device{}, errorx.Wrap(err, "read the list of devices that is kept here")
 	}
 	documents, err := s.repository.Documents(ctx, d.Folder)
@@ -323,28 +313,6 @@ func (s *service) Status(ctx context.Context) (Status, error) {
 	if status.Devices, err = d.listed(); err != nil {
 		return Status{}, err
 	}
-	if self, _ := d.self(); !self.Role.Hosts() {
-		return status, nil
-	}
-	for i, one := range status.Devices {
-		if one.Kind != format.KindBrowser {
-			continue
-		}
-		peer, err := s.repository.Peer(ctx, d.Folder, one.ID)
-		if err != nil {
-			return Status{}, err
-		}
-		last := peer.OpenedAt
-		if last == 0 {
-			last = one.Added.UnixMilli()
-		}
-		// By the agreed time, so that a clock that is wrong releases
-		// none.
-		status.Devices[i].Released = peer.Void || format.BrowserVoid(last, use.Agreed)
-		if peer.LimitedAt != 0 {
-			status.Devices[i].LimitedAt = time.UnixMilli(peer.LimitedAt)
-		}
-	}
 	return status, nil
 }
 
@@ -373,7 +341,7 @@ func (s *service) Approvable(ctx context.Context) (bool, error) {
 }
 
 // forPC is the open approval that this PC may take up as the new device,
-// or ErrNoApproval: one that adds a phone or a browser is not its.
+// or ErrNoApproval: one that adds another kind of device is not its.
 func (s *service) forPC(ctx context.Context) (Carried, error) {
 	open, err := s.relay.OpenApproval(ctx)
 	if err == nil && open.Adds != "" && open.Adds != format.KindPC {
@@ -408,14 +376,6 @@ func (s *service) known(ctx context.Context) error {
 // none says whether err leaves who is signed in without a device here.
 func none(err error) bool {
 	return errors.Is(err, ErrOff) || errors.Is(err, ErrOtherAccount)
-}
-
-// ServeWeb implements Service.
-func (s *service) ServeWeb(ctx context.Context, on bool) error {
-	if _, err := s.load(ctx); err != nil && (on || !errors.Is(err, ErrOff)) {
-		return err
-	}
-	return s.repository.SetWeb(ctx, on)
 }
 
 // Told implements Service.

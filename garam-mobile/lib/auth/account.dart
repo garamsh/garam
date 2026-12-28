@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../deletion/deletion_port.dart';
+import '../sign_ins/ways_port.dart';
 import 'device_key.dart';
 import 'dpop.dart';
 import 'identity_port.dart';
@@ -48,7 +49,7 @@ class StreamRefused implements Exception {
 
 /// The session of the person on this phone: keeping its tokens, renewing
 /// them and ending them.
-class Account extends ChangeNotifier implements DeletionPort {
+class Account extends ChangeNotifier implements WaysPort {
   Account({
     required String endpoint,
     required this.vault,
@@ -147,6 +148,28 @@ class Account extends ChangeNotifier implements DeletionPort {
     return Uri.parse(uri.origin);
   }
 
+  /// Runs before the next sign-in, where the key store could not be used
+  /// at the open of what may be a first run.
+  Future<void> Function()? _unsettled;
+  Future<void>? _settling;
+
+  /// Opens with nothing read. [settle] is run before a sign-in, which is
+  /// refused while it fails.
+  void openUnread(Future<void> Function() settle) {
+    _unsettled = settle;
+    _opened = true;
+    notifyListeners();
+  }
+
+  Future<void> _settle() async {
+    final settle = _unsettled;
+    if (settle == null) return;
+    // Once: a second run would delete what the first sign-in kept.
+    await (_settling ??= settle()
+        .then((_) => _unsettled = null)
+        .whenComplete(() => _settling = null));
+  }
+
   /// Reads what the phone keeps. On the [firstRun] after an install what
   /// an earlier one left in the key store is deleted first, since an
   /// iPhone keeps it past the app.
@@ -154,6 +177,7 @@ class Account extends ChangeNotifier implements DeletionPort {
     if (firstRun) {
       await _forget();
       await _inTurn(vault.forgetKnown);
+      await _inTurn(vault.forgetLeaving);
       await _forgetDevice();
     }
     _tokens = await _read();
@@ -164,7 +188,10 @@ class Account extends ChangeNotifier implements DeletionPort {
   Future<Tokens?> _read() async {
     for (var tried = 1; ; tried++) {
       try {
-        return await vault.read();
+        if (!await vault.readLeaving()) return await vault.read();
+        // A sign-out that the app did not live through.
+        await _leave();
+        return null;
       } on FormatException catch (error) {
         // Read, and not a session: nothing will make it one.
         debugPrint('session unreadable: ${error.runtimeType}');
@@ -380,6 +407,7 @@ class Account extends ChangeNotifier implements DeletionPort {
     final int status;
     final Map<String, Object?> body;
     try {
+      await _settle();
       (status, body) = await _appSession(
         credential,
         attempt,
@@ -424,6 +452,7 @@ class Account extends ChangeNotifier implements DeletionPort {
         _session++;
         _refreshing = null;
         sessionChanged?.call();
+        await _finishLeaving();
         await _keep(body, _session);
         _unsure = false;
         if (replaced != null) unawaited(_endAccess(replaced));
@@ -578,6 +607,9 @@ class Account extends ChangeNotifier implements DeletionPort {
     // The screen is cleared at once; ending it takes as long as it takes.
     _leaving = true;
     notifyListeners();
+    // Kept before garam is asked, so that an app closed while it waits
+    // is still signed out at its next launch.
+    await _markLeaving();
     try {
       await _endAtGaram().timeout(patience);
     } on Exception catch (error) {
@@ -585,14 +617,19 @@ class Account extends ChangeNotifier implements DeletionPort {
       debugPrint('sign-out did not reach garam: ${error.runtimeType}');
     } finally {
       try {
-        if (session == _session) {
-          await _forget();
-          await _forgetDevice();
-        }
+        if (session == _session) await _leave();
       } finally {
         _leaving = false;
         notifyListeners();
       }
+    }
+  }
+
+  Future<void> _markLeaving() async {
+    try {
+      await _inTurn(vault.writeLeaving);
+    } on Exception catch (error) {
+      debugPrint('sign-out not marked: ${error.runtimeType}');
     }
   }
 
@@ -756,6 +793,63 @@ class Account extends ChangeNotifier implements DeletionPort {
     }
 
     return call().timeout(const Duration(seconds: 30));
+  }
+
+  @override
+  Future<SignInMethods> signInMethods() async {
+    final (status, me) = await _wayCall('GET', '/v1/me');
+    final (listed, body) = await _wayCall('GET', '/v1/me/sign-ins');
+    final nickname = me['nickname'];
+    final ways = body['ways'];
+    if (status != HttpStatus.ok ||
+        listed != HttpStatus.ok ||
+        nickname is! String ||
+        ways is! List<Object?>) {
+      throw const MethodRefused(MethodRefusal.unreachable);
+    }
+    return SignInMethods(
+      nickname: nickname,
+      ways: [
+        for (final way in ways)
+          if (way case {'kind': final String kind, 'current': final current})
+            SignInMethod(kind, current: current == true),
+      ],
+    );
+  }
+
+  @override
+  Future<void> removeSignInMethod(String kind) async {
+    final (status, body) = await _wayCall(
+      'DELETE',
+      '/v1/me/sign-ins/${Uri.encodeComponent(kind)}',
+    );
+    final reason = body['reason'];
+    if (status == HttpStatus.noContent || status == HttpStatus.notFound) {
+      return;
+    }
+    throw MethodRefused(switch (status) {
+      HttpStatus.forbidden when reason == 'sign_in_again' =>
+        MethodRefusal.signInAgain,
+      HttpStatus.forbidden when reason == 'sign_in_other_way' =>
+        MethodRefusal.otherWay,
+      HttpStatus.forbidden when reason == 'way_added_recently' =>
+        MethodRefusal.addedRecently,
+      HttpStatus.conflict when reason == 'last_way' => MethodRefusal.last,
+      HttpStatus.tooManyRequests => MethodRefusal.tooMany,
+      _ => MethodRefusal.unreachable,
+    });
+  }
+
+  Future<(int, Map<String, Object?>)> _wayCall(
+    String method,
+    String path,
+  ) async {
+    try {
+      return await callApi(method, path);
+    } on Exception catch (error) {
+      debugPrint('ways unanswered: ${error.runtimeType}');
+      throw const MethodRefused(MethodRefusal.unreachable);
+    }
   }
 
   /// The token a deletion's call is made with. Nothing has been asked
@@ -930,8 +1024,9 @@ class Account extends ChangeNotifier implements DeletionPort {
     if (status == HttpStatus.ok && body['dueAt'] is String) {
       // A session taken since is not the one the request ends.
       if (session != _session) return;
-      await _forget();
-      await _forgetDevice();
+      // The deletion is taken, so the phone's part goes either way.
+      await _markLeaving();
+      await _leave();
       notifyListeners();
       return;
     }
@@ -1004,13 +1099,42 @@ class Account extends ChangeNotifier implements DeletionPort {
     });
   }
 
-  Future<void> _forgetDevice() async {
+  /// Deletes what a sign-out deletes: the session, and what makes this
+  /// phone a device, each whether or not the other goes. The mark goes
+  /// last and only once both are gone, so one cut short is finished at
+  /// the next launch.
+  Future<void> _leave() async {
+    final bool gone;
+    try {
+      await _forget();
+    } finally {
+      gone = await _forgetDevice();
+    }
+    if (gone) await _inTurn(vault.forgetLeaving);
+  }
+
+  /// Finishes a sign-out that a new session overtook, before that one is
+  /// kept. The key the new one is bound to stays. The mark goes even
+  /// where the device's keys stay, or the next launch would end the new
+  /// session; they are destroyed before new ones are made.
+  Future<void> _finishLeaving() => _inTurn(() async {
+    if (!await vault.readLeaving()) return;
+    _tokens = null;
+    _who = null;
+    await vault.clear();
+    await _forgetDevice();
+    await vault.forgetLeaving();
+  });
+
+  /// Whether nothing of the device is left.
+  Future<bool> _forgetDevice() async {
     try {
       await forgetDevice?.call();
+      return true;
     } on Exception catch (error) {
-      // Neither a sign-out nor a first run waits for it: keys left over
-      // are destroyed before new ones are made.
+      // Neither a sign-out nor a first run waits for it.
       debugPrint('device not forgotten: ${error.runtimeType}');
+      return false;
     }
   }
 

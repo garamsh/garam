@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/hostnet"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
 )
 
@@ -198,6 +199,8 @@ type runnerEgress struct {
 	Dir   hostText `json:"dir"`
 	Any   bool     `json:"any,omitempty"`
 	Login []string `json:"login,omitempty"`
+	// PCTold is the place's own (egressRules.pcTold).
+	PCTold bool `json:"pcTold,omitempty"`
 	// RenewsAt, LoginFile, RenewsUnder and RenewsWithin are the host, file, lock and time of a renewal (renewing).
 	RenewsAt     string        `json:"renewsAt,omitempty"`
 	LoginFile    hostText      `json:"loginFile,omitempty"`
@@ -282,10 +285,17 @@ type runnerBrowser struct {
 	Argv   hostTexts `json:"argv"`
 	Egress hostText  `json:"egress"`
 	Hosts  []string  `json:"hosts"`
+	// PCTold is the place's own (egressRules.pcTold).
+	PCTold bool `json:"pcTold,omitempty"`
 	// Label is its caller's, who reads by it whose browser it is.
 	Label json.RawMessage `json:"label"`
 	// Version is the program's that the runner was asked to run.
 	Version string `json:"version"`
+}
+
+// reaches is what runBrowser reads of the browser's spec, over network.
+func (l runnerBrowser) reaches(network hostnet.Net) BrowserSpec {
+	return BrowserSpec{Hosts: l.Hosts, pcTold: l.PCTold, Network: network}
 }
 
 // runnerProcess is the process of a runner, as what started it or took it over holds it.

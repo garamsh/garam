@@ -606,6 +606,44 @@ func TestGroups_ARunnerOfBeforeRunsOnAndTheNextStartHasGroups(t *testing.T) {
 	assert.Equal(t, mine, theirs, "a runner that is not alone in its group stays in it")
 }
 
+// Where limits are required, a workspace whose unit is not held does not
+// start, and does once its unit is.
+func TestLimitUnit_StartsNoneUnheldWhereLimitsAreRequired(t *testing.T) {
+	for _, required := range []bool{false, true} {
+		t.Run(fmt.Sprintf("required=%t", required), func(t *testing.T) {
+			cfg, _ := outlivedConfig(t)
+			var refuses atomic.Bool
+			refuses.Store(true)
+			cfg.Limits, cfg.LimitsRequired = fixed(smallLimits()), required
+			cfg.LimitUnit = func(context.Context, string, Bound) error {
+				if refuses.Load() {
+					return errors.New("the system refused")
+				}
+				return nil
+			}
+			p := newTestProvider(t, cfg)
+			if !required {
+				running(t, p, "one", v1alpha1.Spec{})
+				return
+			}
+			_, _, err := p.Create(t.Context(), "one", v1alpha1.Spec{Resources: resources})
+			require.NoError(t, err)
+			waitPhase(t, p, "one", v1alpha1.PhaseFailed)
+
+			refuses.Store(false)
+			_, err = p.Start(t.Context(), "one")
+			require.NoError(t, err)
+			waitPhase(t, p, "one", v1alpha1.PhaseRunning)
+		})
+	}
+	cfg, _ := outlivedConfig(t)
+	cfg.LimitsRequired = true
+	p := newTestProvider(t, cfg)
+	_, _, err := p.Create(t.Context(), "one", v1alpha1.Spec{Resources: resources})
+	require.NoError(t, err)
+	waitPhase(t, p, "one", v1alpha1.PhaseFailed)
+}
+
 // roomLimits are smallLimits with a big command of 200 MiB.
 func roomLimits() Limits {
 	limits := smallLimits()
@@ -704,8 +742,8 @@ until test -e /tmp/held; do sleep 0.05; done
 setsid `+guest.ShellPath+` '`+guest.BigName+` touch /tmp/ran' >/dev/null 2>/tmp/said &
 w=$!
 until grep -q "waiting for memory" /tmp/said; do sleep 0.05; done
-kill -KILL -- -$w
-wait $w 2>/dev/null
+{ kill -KILL -- -$w
+wait $w; } 2>/dev/null
 touch /tmp/release
 wait %1
 sleep 1.5

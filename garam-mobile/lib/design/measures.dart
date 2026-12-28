@@ -167,6 +167,7 @@ abstract final class ComposerMeasures {
 }
 
 abstract final class HomeMeasures {
+  static const double sectionChevron = 18;
   static const double countGap = 9;
   static const count = TextSpec(
     size: 20,
@@ -331,6 +332,21 @@ abstract final class SettingsMeasures {
   static const section = TextSpec(size: 14);
   static const name = TextSpec(size: 16.5, weight: 600);
   static const note = TextSpec(size: 14.5);
+  static const version = TextSpec(size: 16);
+  static const double chevron = 20;
+}
+
+/// The licences of what the app holds, by name and then in words.
+abstract final class LicenceMeasures {
+  static const double listTop = 4;
+  static const double side = 16;
+  static const double top = 8;
+  static const double bottom = 24;
+  static const double paragraph = 14;
+
+  /// What one step of a paragraph's indent takes.
+  static const double indent = 16;
+  static const text = TextSpec(size: 15, height: 23 / 15);
 }
 
 /// Deleting the account, and an account being deleted.
@@ -658,4 +674,46 @@ abstract final class SheetMeasures {
   /// A sheet of rows to choose from: they reach both sides.
   static const double rowsTop = 14;
   static const double rowsBottom = 6;
+}
+
+abstract final class WaysMeasures {
+  static const double accountTop = 16;
+  static const double accountBottom = 4;
+  static const account = TextSpec(size: 14, height: 1.5);
+  static const note = TextSpec(size: 14.5, height: 1.5);
+  static const double markBox = 24;
+  static const double mark = 22;
+  static const double appleWidth = 17;
+  static const double appleHeight = 20;
+  static const name = TextSpec(size: 16.5, weight: 600, height: 1.5);
+  static const double buttonWidth = 64;
+  static const sheetTitle = TextSpec(
+    size: 23,
+    weight: 650,
+    height: 1.35,
+    letterSpacing: -0.02,
+  );
+  static const double textTop = 6;
+  static const sheetText = TextSpec(size: 15.5, height: 1.5);
+}
+
+/// The task list.
+abstract final class TaskMeasures {
+  static const double side = 16;
+  static const double row = 68;
+  static const double segments = 44;
+  static const double segmentsTop = 4;
+  static const double segmentsBottom = 8;
+  static const double segmentsPad = 3;
+  static const double segmentsRadius = 12;
+  static const double segmentRadius = 9;
+
+  /// How much of the foreground the chosen side is tinted with in the
+  /// dark.
+  static const double raisedTint = 0.16;
+  static const title = TextSpec(size: 19, weight: 650, letterSpacing: -0.01);
+  static const chosen = TextSpec(size: 15, weight: 600, tabular: true);
+  static const other = TextSpec(size: 15, tabular: true);
+  static const stage = TextSpec(size: 14);
+  static const yours = TextSpec(size: 14, weight: 600);
 }

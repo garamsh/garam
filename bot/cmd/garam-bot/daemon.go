@@ -375,7 +375,10 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 		return err
 	}
 	cfg.options = opts
-	cfg = limitBots(ctx, cfg)
+	cfg, err = limitBots(ctx, cfg)
+	if err != nil {
+		return err
+	}
 	if cfg.sandbox.limits != nil {
 		go cfg.sandbox.limits.follow(ctx)
 		room := filepath.Join(cfg.sandbox.runtimeDir, roomSocket)

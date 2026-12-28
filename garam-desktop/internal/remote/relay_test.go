@@ -22,7 +22,6 @@ type garam struct {
 	mu        sync.Mutex
 	list      *format.List
 	documents map[format.Hash]format.Signed
-	leavings  map[format.Hash]format.Signed
 	claimed   map[string]format.Hash
 	// revoked are the sessions of devices that were removed.
 	revoked map[string]bool
@@ -61,8 +60,8 @@ type garam struct {
 
 func newGaram() *garam {
 	return &garam{
-		documents: map[format.Hash]format.Signed{}, leavings: map[format.Hash]format.Signed{},
-		claimed: map[string]format.Hash{}, signIns: map[string]int{}, revoked: map[string]bool{}, recent: map[string]bool{}, streams: map[format.Hash]chan remote.Event{},
+		documents: map[format.Hash]format.Signed{},
+		claimed:   map[string]format.Hash{}, signIns: map[string]int{}, revoked: map[string]bool{}, recent: map[string]bool{}, streams: map[format.Hash]chan remote.Event{},
 		calls: map[string]int{}, answer: map[string]func() error{}, after: map[string]func() error{},
 		waiting: map[format.Hash][]format.Envelope{}, ended: map[format.Hash][]format.Envelope{},
 	}
@@ -291,9 +290,6 @@ func (r sessionOf) Known(context.Context) ([]remote.Known, error) {
 	var all []remote.Known
 	for _, id := range r.list.Devices() {
 		one := remote.Known{Device: id, Document: r.documents[id], Connected: r.streams[id] != nil}
-		if leaving, ok := r.leavings[id]; ok {
-			one.Leaving = &leaving
-		}
 		all = append(all, one)
 	}
 	return all, nil

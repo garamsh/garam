@@ -104,8 +104,8 @@ every pull request merged under it rather than settled once.
 
 **A pull request passes the fast checks over what it reaches, and `dev`
 runs the whole set.** The slow checks, which run after the merge, are
-`packages`, `engines-privileged`, `mobile-android`, `mobile-ios` and the
-operator's and the connector's kind suites; `tooling/ci/affected.sh`
+`packages`, `engines-privileged`, `desktop-macos`, `mobile-android`,
+`mobile-ios` and the operator's and the connector's kind suites; `tooling/ci/affected.sh`
 names the paths whose change runs those it reaches before the merge too,
 and the `full-ci` label does so by hand (`docs/convention/ci.md` §What
 runs before and after a merge). The PM watches the runs on `dev`; a

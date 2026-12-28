@@ -4,7 +4,10 @@
 > by
 > [ADR-0431](./0431-a-skill-reaches-a-bot-through-hub-a-persons-own-are-kept-on-their-pc-and-a-public-one-is-text-pinned-to-the-version-a-person-added.md)
 > (decision 15's member turning a skill on for a bot of their own is
-> decided, and an administrator may apply a public skill)
+> decided, and an administrator may apply a public skill);
+> superseded in part by
+> [ADR-0480](./0480-a-bot-manages-its-organization-as-a-person-does-by-permission-alone-and-never-past-what-it-and-its-owner-hold.md)
+> (decisions 3 and 5: a bot with the right applies and switches one)
 > Date: 2026-12-26
 
 This is the whole decision, garam-server's part included.

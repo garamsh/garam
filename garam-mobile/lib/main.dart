@@ -7,12 +7,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'app/garam_app.dart';
 import 'auth/account.dart';
 import 'auth/device_key.dart';
+import 'auth/first_run.dart';
 import 'auth/device_lock.dart';
 import 'auth/platform_identity.dart';
 import 'auth/token_vault.dart';
 import 'devices/phone_link.dart';
 import 'devices/remote_build.dart';
 import 'host/unlinked_host.dart';
+import 'settings/licences.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,6 +28,7 @@ void main() {
     sessionChanged: remoteBuilt ? forgetConfirmed : null,
   );
   unawaited(_open(account));
+  registerLicences();
   if (remoteBuilt) registerRemoteLicences();
   final push = remoteBuilt ? phonePush(account) : null;
   final pcs = remoteBuilt ? phoneHost(account, push: push) : null;
@@ -50,11 +53,11 @@ void main() {
   );
 }
 
-/// An iPhone keeps its key store past the app, so the first run after an
-/// install forgets what an earlier one left there.
-Future<void> _open(Account account) async {
+Future<void> _open(Account account) {
   final preferences = SharedPreferencesAsync();
-  final ran = await preferences.getBool('ran') ?? false;
-  await account.open(firstRun: !ran);
-  if (!ran) await preferences.setBool('ran', true);
+  return openAccount(
+    account,
+    ran: () => preferences.getBool('ran'),
+    setRan: () => preferences.setBool('ran', true),
+  );
 }

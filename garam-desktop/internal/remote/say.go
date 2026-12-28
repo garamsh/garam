@@ -14,9 +14,6 @@ import (
 const (
 	// liveFor is how long a live word may be taken (Section 8.5).
 	liveFor = 2 * time.Minute
-	// browserAsked is how long after a browser's request something may be
-	// sealed to it (Section 10.7).
-	browserAsked = 5 * time.Minute
 	// mostUndelivered is how many words one erase names (Section 10.8).
 	mostUndelivered = 1000
 )
@@ -110,8 +107,6 @@ func (s *service) flush(ctx context.Context, d device, to format.Hash) error {
 				return err
 			}
 			s.farChanged()
-		case errors.Is(err, errAside):
-			// The next may be one that a browser is told all the same.
 		case err != nil:
 			s.log.InfoContext(ctx, "a word waits here for a device", "to", to, "word", q.Name, "err", err)
 			return nil
@@ -142,53 +137,18 @@ func (s *service) sealAnew(ctx context.Context, d device, to format.Hash, at int
 	return s.flush(ctx, d, to)
 }
 
-// errAside is a browser that is sent nothing now.
-var errAside = errors.New("nothing is sealed to this browser now")
-
-// mayHear says whether a browser is told a word now (Sections 5.7 and
-// 10.7). One that is served no more hears that and nothing else, and one
-// of a PC that serves none also what it is to delete, and how to ask in a
-// way that is read.
-func mayHear(word format.Word, peer Peer, web bool, now time.Time) bool {
-	var why struct{ Reason format.Reason }
-	if word.Name == format.SayRefused || word.Name == format.SayReceipt {
-		if json.Unmarshal(word.Data, &why) != nil {
-			return false
-		}
-	}
-	atAnyTime := word.Name == format.SayErase || word.Name == format.SayTakenBack
-	asked := now.Sub(time.UnixMilli(peer.AskedAt)).Abs() <= browserAsked
-	switch {
-	case peer.Void:
-		return asked && why.Reason == format.ReasonReleased
-	case !web && !atAnyTime:
-		return asked && (why.Reason == format.ReasonWebOff || why.Reason == format.ReasonClock ||
-			word.Name == format.SayResend || word.Name == format.SayAck)
-	}
-	return atAnyTime || asked
-}
-
 // send seals a word to a device's newest key and gives it to garam.
 func (s *service) send(ctx context.Context, d device, to format.Hash, head format.Head, word format.Word) error {
 	if err := s.on(ctx); err != nil {
 		return err
 	}
-	device, ok := d.list.Reachable(to)
+	device, ok := d.reachable(to)
 	if !ok {
 		return format.ErrDeviceUnknown
 	}
 	peer, err := s.repository.Peer(ctx, d.Folder, to)
 	if err != nil {
 		return err
-	}
-	if device.Kind == format.KindBrowser {
-		use, err := s.repository.Use(ctx)
-		if err != nil {
-			return err
-		}
-		if !mayHear(word, peer, use.Web, s.now()) {
-			return errAside
-		}
 	}
 	held := d.document(to, device)
 	document, err := format.NextKeyDocument(held, held, d.Account, device)
@@ -258,7 +218,7 @@ func (s *service) erase(ctx context.Context, d device, to format.Hash) error {
 // eraseAll tells each device what it was not yet told to delete.
 func (s *service) eraseAll(ctx context.Context, d device) error {
 	for _, id := range d.list.Devices() {
-		if _, ok := d.list.Reachable(id); !ok || id == d.Device {
+		if _, ok := d.reachable(id); !ok || id == d.Device {
 			continue
 		}
 		peer, err := s.repository.Peer(ctx, d.Folder, id)
@@ -280,26 +240,20 @@ func (s *service) eraseAll(ctx context.Context, d device) error {
 
 // tellPhones gives each phone of the list a kept news and has it woken
 // (Section 10.9). names are the bots it tells of besides that of its chat.
+// Sending comes after the words are kept: a phone that is not sent to now
+// is given the word later, as any kept one is.
 func (s *service) tellPhones(ctx context.Context, d device, news format.NewsData, names []string) error {
-	return s.tell(ctx, d, news, names, nil)
-}
-
-// tell is tellPhones that also records, in one change with the words,
-// that the browser met a limit, where met is one. Sending comes after:
-// a phone that is not sent to now is given the word later, as any kept
-// one is.
-func (s *service) tell(ctx context.Context, d device, news format.NewsData, names []string, met *format.Hash) error {
 	data, err := json.Marshal(news)
 	if err != nil {
 		return err
 	}
 	words := map[format.Hash]Queued{}
 	for _, id := range d.list.Devices() {
-		if phone, ok := d.list.Reachable(id); ok && phone.Kind == format.KindPhone && id != d.Device {
+		if phone, ok := d.reachable(id); ok && phone.Kind == format.KindPhone && id != d.Device {
 			words[id] = Queued{ID: format.NewRandomID(), Name: format.SayNews, Data: data, Names: names}
 		}
 	}
-	if err := s.repository.Tell(ctx, d.Folder, words, met, news.At); err != nil {
+	if err := s.repository.Tell(ctx, d.Folder, words); err != nil {
 		return err
 	}
 	for id := range words {
@@ -330,7 +284,7 @@ func (s *service) confirmList(ctx context.Context, d device, entries []Entry) er
 			return err
 		}
 		for _, id := range d.list.Devices() {
-			if _, ok := d.list.Reachable(id); !ok || id == d.Device {
+			if _, ok := d.reachable(id); !ok || id == d.Device {
 				continue
 			}
 			if err := s.repository.Queue(ctx, d.Folder, id, Queued{ID: format.NewRandomID(), Name: format.SayListConfirmed, Data: data}); err != nil {

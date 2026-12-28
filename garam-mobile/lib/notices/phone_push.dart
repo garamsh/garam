@@ -16,7 +16,8 @@ abstract interface class PushSystem {
   /// phone's settings say.
   Future<String> may();
 
-  /// Whether the system asks for them itself, as Android does from 13.
+  /// Whether the system asks for them itself, as an iPhone does and Android
+  /// from 13.
   Future<bool> prompts();
 
   /// Shows that prompt, and says whether they were allowed.
@@ -31,7 +32,8 @@ abstract interface class PushSystem {
   Future<void> openSettings();
 }
 
-/// The Android half (android/app/src/remote/kotlin/sh/garam/mobile/Push.kt).
+/// The phone's half: android/app/src/remote/kotlin/sh/garam/mobile/Push.kt
+/// and ios/Runner/Push.swift.
 class NativePush implements PushSystem {
   const NativePush();
 
@@ -66,6 +68,7 @@ class PhonePush extends ChangeNotifier implements NoticesPort {
   PhonePush({
     required this.relay,
     required this.system,
+    required this.platform,
     required this.chosen,
     required this.keep,
     required this.language,
@@ -73,6 +76,9 @@ class PhonePush extends ChangeNotifier implements NoticesPort {
 
   final Relay relay;
   final PushSystem system;
+
+  /// `ios` or `android`.
+  final String platform;
 
   final Future<PushChoice?> Function() chosen;
 
@@ -184,7 +190,7 @@ class PhonePush extends ChangeNotifier implements NoticesPort {
     if (_told == telling) return;
     await relay.givePushToken(
       own,
-      platform: 'android',
+      platform: platform,
       token: token,
       language: words,
     );

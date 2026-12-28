@@ -3,14 +3,15 @@ import 'package:flutter/material.dart';
 import '../auth/lock_gate.dart';
 import '../auth/lock_port.dart';
 import '../auth/session_gate.dart';
-import '../deletion/deletion_port.dart';
 import '../design/theme.dart';
 import '../devices/devices_port.dart';
 import '../devices/link_port.dart';
 import '../host/host_port.dart';
 import '../l10n/app_localizations.dart';
 import '../notices/notices_port.dart';
+import '../tasks/tasks_port.dart';
 import 'tab_shell.dart';
+import '../sign_ins/ways_port.dart';
 
 class GaramApp extends StatelessWidget {
   const GaramApp({
@@ -21,6 +22,7 @@ class GaramApp extends StatelessWidget {
     this.link,
     this.devices,
     this.notices,
+    this.tasks,
     this.startTab = AppTab.home,
     this.cowork = true,
     this.now = DateTime.now,
@@ -30,7 +32,7 @@ class GaramApp extends StatelessWidget {
 
   final HostPort host;
   final LockPort lock;
-  final DeletionPort session;
+  final WaysPort session;
 
   /// Null where this build cannot link a phone to a PC, which is every
   /// release until linking is released.
@@ -42,6 +44,10 @@ class GaramApp extends StatelessWidget {
 
   /// Null where this build sends no notifications.
   final NoticesPort? notices;
+
+  /// Null where this build has no tasks, which is every release until
+  /// garam serves them to the phone.
+  final TasksPort? tasks;
   final AppTab startTab;
 
   /// Whether the menu has Cowork.
@@ -75,6 +81,7 @@ class GaramApp extends StatelessWidget {
         link: link,
         devices: devices,
         notices: notices,
+        tasks: tasks,
         startTab: startTab,
         cowork: cowork,
         now: now,

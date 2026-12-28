@@ -518,6 +518,14 @@ and not in the same place on every surface.
   stores and filters nothing
   (garam-server's `audit.md` §The policy service's record). The CLI
   derives `garam audit-records list` from it.
+- **An organization's access log is one list on `iam:audit.read`.**
+  `listAccessLog` (`GET /v1/orgs/{org}/access-log`) answers its changes,
+  the policy service's writes and denials and the openings of its
+  members' bots, filtered and paged by one position (garam-server's
+  ADR-0473, decisions 11 to 15). Lines of the openings also require
+  `iam:bot.register`. Where one of the databases it reads does not
+  answer it is refused with 503. The CLI derives `garam access-log list`
+  from it.
 - **A team takes mail at its address**: `sendTeamMail` (`POST
   /v1/orgs/{org}/groups/{group}/mail`). The contact the team names
   receives it, else the nearest team's above, else the owners and
@@ -770,12 +778,16 @@ and `api/openapi.yaml` declares no scheme for anything else.
   creation, and invitations by token — and `issueOperatorKey`,
   `createInvitation`, `mintOperationAuthority` and
   `approveBotEnrollment` inside it.
-- **Its policies are no longer enough for a change**
-  ([ADR-0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)
-  decision 8), nor for a read, of what manages an organization. A read
-  takes a token that names it, which the app asks for and no command
-  line holds, and a change the press of the person who asked
-  ([ADR-0478](./adr/0478-a-bot-reads-its-organizations-people-roles-and-teams-only-in-a-turn-its-owner-typed-at-that-pc-and-a-change-takes-the-owners-press.md)).
+- **What manages an organization is decided anew**
+  ([ADR-0480](./adr/0480-a-bot-manages-its-organization-as-a-person-does-by-permission-alone-and-never-past-what-it-and-its-owner-hold.md)).
+  A bot's token for the one call, which names its owner, opens every
+  operation of the garam console with the bot's right and its owner's,
+  but those that are a person's. Each operation says in
+  `api/openapi.yaml` which it is, its area, whether it reads or changes,
+  the fields that hold a secret and what undoes it. An operation that
+  issues a secret is done and keeps the secret for a person to fetch, so
+  the refusals above of `issueOperatorKey` and `createInvitation` do not
+  hold for it.
 - **What records it.** The request line names the bot's GRN in the
   machine principal's field, not the user's.
 

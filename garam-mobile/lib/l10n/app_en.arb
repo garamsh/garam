@@ -45,6 +45,16 @@
   "picture": "Picture",
   "nothingWaits": "Nothing waits for you.",
   "working": "Working",
+  "tasksTitle": "Tasks",
+  "tasksOpen": "Open {count}",
+  "@tasksOpen": {"placeholders": {"count": {"type": "int"}}},
+  "tasksDone": "Done {count}",
+  "@tasksDone": {"placeholders": {"count": {"type": "int"}}},
+  "tasksNone": "No tasks",
+  "stageDelivered": "Delivered",
+  "stageDoing": "In progress",
+  "stageWaiting": "Waiting",
+  "stageDone": "Done",
   "answerOnPc": "Answer it on your PC",
   "answerWhenOn": "You can answer once the PC is on",
   "answerSending": "Sending",
@@ -129,6 +139,9 @@
   },
   "answerFailed": "Your answer did not go through. Press again.",
   "settings": "Settings",
+  "about": "About",
+  "licences": "Open source licenses",
+  "version": "Version",
   "security": "Security",
   "appLock": "App lock",
   "appLockSays": "Checks it is you when the app opens",
@@ -152,6 +165,63 @@
   "unreachable": "garam cannot be reached now. Try again in a while.",
   "account": "Account",
   "signOut": "Sign out",
+  "signInMethods": "Sign-in methods",
+  "methodsAccount": "Account: {name}",
+  "@methodsAccount": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "usernameWay": "Username",
+  "emailWay": "Email",
+  "otherWayName": "Another method",
+  "disconnect": "Disconnect",
+  "disconnectNamed": "Disconnect {way}",
+  "@disconnectNamed": {
+    "placeholders": {
+      "way": {
+        "type": "String"
+      }
+    }
+  },
+  "onlyMethod": "You can't disconnect your only method.",
+  "disconnectAsk": "Disconnect {way} sign-in?",
+  "@disconnectAsk": {
+    "placeholders": {
+      "way": {
+        "type": "String"
+      }
+    }
+  },
+  "disconnectMeans": "Devices signed in with {way} will be signed out.",
+  "@disconnectMeans": {
+    "placeholders": {
+      "way": {
+        "type": "String"
+      },
+      "particle": {
+        "type": "String"
+      }
+    }
+  },
+  "disconnectNotNow": "You can't disconnect it now",
+  "disconnectAddedRecently": "Wait 7 days after connecting this method to disconnect another.",
+  "disconnectOtherWay": "You signed in with {way}. Sign in another way to disconnect it.",
+  "@disconnectOtherWay": {
+    "placeholders": {
+      "way": {
+        "type": "String"
+      },
+      "particle": {
+        "type": "String"
+      }
+    }
+  },
+  "signInAgainTitle": "Sign in again",
+  "methodsSignInAgain": "Sign in once more to make changes.",
+  "acknowledge": "OK",
   "signInGoogle": "Sign in with Google",
   "signInUnfinished": "Sign-in did not finish. Try again or use another way.",
   "offlineTitle": "Can't reach garam\nright now",
@@ -258,7 +328,10 @@
   "scanDenied": "Allow the camera to scan the QR code",
   "scanFailed": "The camera cannot be opened",
   "scanSettings": "Open Settings",
-  "signReason": "Confirm it is you to change your devices",
+  "signAddReason": "Add a device: {name}",
+  "@signAddReason": {"placeholders": {"name": {"type": "String"}}},
+  "signRemoveReason": "Remove a device: {name}",
+  "@signRemoveReason": {"placeholders": {"name": {"type": "String"}}},
   "sendReasonAllow": "Confirm it is you to allow the send to {recipient}",
   "@sendReasonAllow": {"placeholders": {"recipient": {"type": "String"}}},
   "sendReasonReject": "Confirm it is you to refuse the send to {recipient}",
@@ -336,6 +409,7 @@
   "hiddenCharacters": "There are invisible characters",
   "moveAssign": "Hands over this task",
   "moveAsk": "Asks for this task",
+  "factOrganization": "Organization",
   "factDue": "Due",
   "factParent": "Parent task",
   "factQuestion": "Question",

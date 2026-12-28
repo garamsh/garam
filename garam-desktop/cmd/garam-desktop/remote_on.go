@@ -30,7 +30,6 @@ func newRemoteUse(g remoteGiven) remoteUse {
 		Relay:      account.Remote{Client: g.signedIn, Open: g.open, Finish: g.finish},
 		Confirmer:  pkexec.New(),
 		Daemon:     g.daemon,
-		Send:       g.send,
 		Speech:     g.speech,
 		Person:     g.signedIn.Person,
 		Changed:    g.farChanged,

@@ -47,7 +47,7 @@ func deviceName(host string, err error) string {
 type RemoteDevice struct {
 	ID   string
 	Name string
-	// Kind is "pc", "phone" or "browser".
+	// Kind is "pc" or "phone".
 	Kind string
 	// Self is this PC.
 	Self bool
@@ -55,12 +55,8 @@ type RemoteDevice struct {
 	// of the device that approved it, "" for the one that began the list.
 	Added int64
 	By    string
-	// New is one the person has not yet said they saw, Left a browser
-	// that signed out, and Released one unused for so long that this PC
-	// serves it no more.
-	New      bool
-	Left     bool
-	Released bool
+	// New is one the person has not yet said they saw.
+	New bool
 }
 
 // RemoteStatus is how remote use stands.
@@ -71,8 +67,6 @@ type RemoteStatus struct {
 	Stopped string
 	// Listed says that this PC is in a list of devices.
 	Listed bool
-	// Web says that this PC serves the browsers of the list.
-	Web bool
 	// Name is what the other devices call this PC.
 	Name    string
 	Devices []RemoteDevice
@@ -122,7 +116,6 @@ func (s *RemoteScreenService) Status(ctx context.Context) (RemoteStatus, error) 
 	}
 	out := RemoteStatus{
 		On:         status.On,
-		Web:        status.Web,
 		Stopped:    string(status.Stopped),
 		Name:       s.name,
 		Devices:    []RemoteDevice{},
@@ -144,15 +137,13 @@ func (s *RemoteScreenService) Status(ctx context.Context) (RemoteStatus, error) 
 			out.Listed, out.Name = true, one.Name
 		}
 		out.Devices = append(out.Devices, RemoteDevice{
-			ID:       hex.EncodeToString(one.ID[:]),
-			Name:     one.Name,
-			Kind:     string(one.Kind),
-			Self:     one.Self,
-			Added:    one.Added.UnixMilli(),
-			By:       by,
-			New:      one.New,
-			Left:     one.Left,
-			Released: one.Released,
+			ID:    hex.EncodeToString(one.ID[:]),
+			Name:  one.Name,
+			Kind:  string(one.Kind),
+			Self:  one.Self,
+			Added: one.Added.UnixMilli(),
+			By:    by,
+			New:   one.New,
 		})
 	}
 	return out, nil
@@ -184,11 +175,6 @@ func (s *RemoteScreenService) StartAnew(ctx context.Context) error {
 // TurnOff turns remote use off.
 func (s *RemoteScreenService) TurnOff(ctx context.Context) error {
 	return worded(s.remote.TurnOff(ctx))
-}
-
-// ServeWeb turns on or off that this PC serves the browsers of the list.
-func (s *RemoteScreenService) ServeWeb(ctx context.Context, on bool) error {
-	return worded(s.remote.ServeWeb(ctx, on))
 }
 
 // GoOn goes on after a stop.

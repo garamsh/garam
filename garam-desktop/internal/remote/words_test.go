@@ -867,6 +867,18 @@ func (v *viewer) opened(from int) []string {
 	return all
 }
 
+// A PC with no bot answers its devices with an empty view, and one that
+// lost its last bot withdraws it.
+func TestShown_APCWithNoBotAnswers(t *testing.T) {
+	with(t, format.KindPhone, func(t *testing.T, _ *garam, a *pc, v *viewer) {
+		a.hub.say("mira", "M", "hello", false)
+		require.Len(t, v.views().Bots, 2)
+		a.hub.bots = nil
+		assert.Empty(t, v.views().Bots)
+		assert.Empty(t, v.views().Chats)
+	})
+}
+
 // Where the daemon does not say how it runs the bots, all of them are
 // unavailable alike, one that never was too.
 func TestShown_AnUnansweredDaemonTellsNothing(t *testing.T) {
@@ -1144,125 +1156,6 @@ func TestSend_TimesAndNumbersRise(t *testing.T) {
 			}
 		}
 		assert.NotZero(t, kept, "what was not taken is sealed anew")
-	})
-}
-
-func TestBrowser_IsServedOnlyWhereThatIsOn(t *testing.T) {
-	with(t, format.KindBrowser, func(t *testing.T, g *garam, a *pc, v *viewer) {
-		a.hub.say("mira", "M", "hello", false)
-		assert.Equal(t, format.ReasonWebOff, v.refused(format.SayViewGet, format.ViewGetData{}))
-		assert.Equal(t, format.ReasonWebOff, v.keeps(format.SayChatWrite, format.ChatWriteData{Bot: "x", Text: "x"}).Reason)
-		require.NoError(t, a.ServeWeb(t.Context(), true))
-		_, chat := v.of("Mira")
-		assert.Len(t, v.page(format.ChatGetData{Chat: chat}).Items, 1)
-
-		opened := func() {
-			v.numbers[format.ClassLatest]++
-			e := v.seal(format.ClassLatest, v.numbers[format.ClassLatest], v.word(format.SayOpened, nil))
-			v.give(e)
-		}
-		later(29 * 24 * time.Hour)
-		opened()
-		later(29 * 24 * time.Hour)
-		a.restart()
-		assert.Len(t, v.page(format.ChatGetData{Chat: chat}).Items, 1)
-		later(24 * time.Hour)
-		a.restart()
-		assert.Equal(t, format.ReasonReleased, v.refused(format.SayViewGet, format.ViewGetData{}))
-		opened()
-		assert.Equal(t, format.ReasonReleased, v.refused(format.SayViewGet, format.ViewGetData{}), "it is not taken back")
-	})
-}
-
-func TestBrowser_ThatNeverSaidOpenedIsVoidAfter30Days(t *testing.T) {
-	with(t, format.KindBrowser, func(t *testing.T, g *garam, a *pc, v *viewer) {
-		require.NoError(t, a.ServeWeb(t.Context(), true))
-		later(30*24*time.Hour - time.Hour)
-		assert.NotEmpty(t, v.views().Bots)
-		later(time.Hour)
-		assert.Equal(t, format.ReasonReleased, v.refused(format.SayViewGet, format.ViewGetData{}))
-	})
-}
-
-func TestBrowser_IsRefusedWhileTheClocksAreApart(t *testing.T) {
-	with(t, format.KindBrowser, func(t *testing.T, g *garam, a *pc, v *viewer) {
-		require.NoError(t, a.ServeWeb(t.Context(), true))
-		g.set(func() { g.skew = -31 * 24 * time.Hour })
-		a.restart()
-		assert.True(t, a.status(t).ClockWrong)
-		assert.Equal(t, format.ReasonClock, v.refused(format.SayViewGet, format.ViewGetData{}))
-		g.set(func() { g.skew = 0 })
-		a.restart()
-		assert.False(t, a.status(t).ClockWrong)
-		assert.NotEmpty(t, v.views().Bots)
-	})
-}
-
-func TestBrowser_IsGivenSoManyMessages(t *testing.T) {
-	with(t, format.KindBrowser, func(t *testing.T, g *garam, a *pc, v *viewer) {
-		require.NoError(t, a.ServeWeb(t.Context(), true))
-		for i := range 50 {
-			a.hub.say("mira", fmt.Sprint("M", i), "x", false)
-		}
-		_, chat := v.of("Mira")
-		// The list gave the last one.
-		given := 1
-		ask := func() bool {
-			answers := v.asks(format.SayChatGet, format.ChatGetData{Chat: chat, Limit: 49})
-			require.Len(t, answers, 1)
-			if answers[0].Name == format.SayRefused {
-				assert.Equal(t, format.ReasonLimit, read[format.RefusedData](t, answers[0]).Reason)
-				return false
-			}
-			given += len(read[format.ChatPageData](t, answers[0]).Items)
-			return true
-		}
-		all := func() {
-			for range 20 {
-				if !ask() {
-					return
-				}
-			}
-		}
-		all()
-		require.Equal(t, 500, given)
-		later(59 * time.Minute)
-		a.restart()
-		assert.False(t, ask(), "a restart gives no more")
-		later(time.Minute)
-		for hour := range 3 {
-			all()
-			require.Equal(t, 1000+500*hour, given)
-			later(time.Hour + time.Second)
-		}
-		assert.False(t, ask(), "2,000 in 24 hours")
-		later(21 * time.Hour)
-		assert.True(t, ask())
-	})
-}
-
-// Nothing is sealed to a browser that did not ask in the last 5 minutes,
-// but for what it is to delete.
-func TestBrowser_IsSentNothingItDidNotAskFor(t *testing.T) {
-	with(t, format.KindBrowser, func(t *testing.T, g *garam, a *pc, v *viewer) {
-		require.NoError(t, a.ServeWeb(t.Context(), true))
-		bot, _ := v.of("Mira")
-		v.keeps(format.SayChatWrite, format.ChatWriteData{Bot: bot, Text: "x"})
-		later(6 * time.Minute)
-		v.hears()
-		from := v.read
-		a.restart()
-		v.hears()
-		for _, e := range g.sent[from:] {
-			head, _ := format.ReadHead(e)
-			assert.NotEqual(t, v.ID(), head.To)
-		}
-		a.hub.hide("mira", true)
-		other := view(t, g, a, format.KindPhone)
-		other.views()
-		all := strings.Join(v.opened(v.read), "\n")
-		assert.Contains(t, all, `"`+format.SayTakenBack+`"`, "a receipt that waited names the bot no longer")
-		assert.Equal(t, []string{format.SayErase}, v.names())
 	})
 }
 

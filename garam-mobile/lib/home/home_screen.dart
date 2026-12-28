@@ -23,6 +23,7 @@ class HomeScreen extends StatelessWidget {
     required this.onOpenChat,
     required this.onOpenSend,
     required this.onOpenSettings,
+    this.onOpenTasks,
   });
 
   /// Null until the port has answered.
@@ -33,6 +34,9 @@ class HomeScreen extends StatelessWidget {
   final void Function(String chatId) onOpenChat;
   final void Function(String cardId) onOpenSend;
   final VoidCallback onOpenSettings;
+
+  /// Null where this build has no tasks.
+  final VoidCallback? onOpenTasks;
 
   @override
   Widget build(BuildContext context) {
@@ -85,10 +89,12 @@ class HomeScreen extends StatelessWidget {
           for (final entry in pc.entries) () => _entry(pc, entry),
         ],
       if (home.waiting == 0) () => const _NothingWaits(),
-      if (working > 0 || off.isNotEmpty)
+      // The way to the tasks, whether or not a bot works now.
+      if (working > 0 || off.isNotEmpty || onOpenTasks != null)
         () => _Section(
           words.working,
           count: off.isEmpty && home.lost.isEmpty ? working : null,
+          onOpen: onOpenTasks,
         ),
       for (final pc in on)
         for (final work in pc.works)
@@ -279,43 +285,57 @@ class _NothingWaits extends StatelessWidget {
 }
 
 class _Section extends StatelessWidget {
-  const _Section(this.title, {required this.count});
+  const _Section(this.title, {required this.count, required this.onOpen});
 
   final String title;
 
   /// Null where it is not known.
   final int? count;
+  final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) {
     final palette = paletteOf(context);
     return Semantics(
+      container: true,
       header: true,
-      child: Container(
-        constraints: const BoxConstraints(
-          minHeight: HomeMeasures.sectionHeight,
-        ),
-        margin: EdgeInsets.only(
-          top: Theme.of(context).platform == TargetPlatform.iOS
-              ? HomeMeasures.sectionTopIos
-              : HomeMeasures.sectionTopAndroid,
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: HomeMeasures.side),
-        child: Row(
-          spacing: HomeMeasures.sectionGap,
-          children: [
-            Expanded(
-              child: Text(
-                title,
-                style: HomeMeasures.section.style(palette.foreground),
+      button: onOpen != null,
+      child: InkWell(
+        onTap: onOpen,
+        child: Container(
+          constraints: const BoxConstraints(
+            minHeight: HomeMeasures.sectionHeight,
+          ),
+          margin: EdgeInsets.only(
+            top: Theme.of(context).platform == TargetPlatform.iOS
+                ? HomeMeasures.sectionTopIos
+                : HomeMeasures.sectionTopAndroid,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: HomeMeasures.side),
+          child: Row(
+            spacing: HomeMeasures.sectionGap,
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: HomeMeasures.section.style(palette.foreground),
+                ),
               ),
-            ),
-            if (count case final count?)
-              Text(
-                '$count',
-                style: HomeMeasures.sectionCount.style(palette.mutedForeground),
-              ),
-          ],
+              if (count case final count?)
+                Text(
+                  '$count',
+                  style: HomeMeasures.sectionCount.style(
+                    palette.mutedForeground,
+                  ),
+                ),
+              if (onOpen != null)
+                Line(
+                  LineIcon.chevronForward,
+                  size: HomeMeasures.sectionChevron,
+                  color: palette.mutedForeground,
+                ),
+            ],
+          ),
         ),
       ),
     );

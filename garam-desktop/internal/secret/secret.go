@@ -257,6 +257,9 @@ var (
 	// ErrKeyring is a keyring that refused to keep, read or delete a
 	// value.
 	ErrKeyring = errorx.NewWithCode(errorx.KindUnavailable, "secret.keyring_refused", "the Secret Service keyring refused", nil)
+	// ErrUnreadable is a value that is kept and cannot be opened.
+	ErrUnreadable = errorx.NewWithCode(errorx.KindFailedPrecondition, "secret.unreadable",
+		"the value kept on this computer cannot be read", nil)
 	// ErrValueGone is a secret whose value the keyring no longer holds.
 	ErrValueGone = errorx.New(errorx.KindFailedPrecondition,
 		"the keyring no longer holds the secret's value; the owner sets it again")

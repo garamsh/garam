@@ -275,26 +275,19 @@ export function RemoteDevices({
           added: 0,
           by: "",
           fresh: false,
-          left: false,
-          released: false,
         },
       ];
   const detail = (device: RemoteDevice) => {
     if (device.self) return t("remote.thisPC");
-    if (device.left) return t("remote.signedOut");
-    if (device.released) return t("remote.released");
     const date = formatDate(device.added);
     const added = device.by
       ? t("remote.addedBy", { date, by: isolated(device.by) })
       : t("remote.added", { date });
-    const of =
-      device.kind === "browser" ? t("remote.kindBrowser", { added }) : added;
-    return device.fresh ? `${t("remote.fresh")} · ${of}` : of;
+    return device.fresh ? `${t("remote.fresh")} · ${added}` : added;
   };
   const adds = [
     { kind: "phone", word: "remote.addPhone", way: "remote.showQR" },
     { kind: "pc", word: "remote.addPC", way: "remote.byNumbers" },
-    { kind: "browser", word: "remote.addBrowser", way: "remote.byNumbers" },
   ] as const;
 
   return (
@@ -323,31 +316,14 @@ export function RemoteDevices({
         <SettingsGroup>
           <SettingsRow
             title={t("remote.use")}
+            detail={t("remote.useDetail")}
             wrap
-            detail={
-              <>
-                {t("remote.useDetail")}
-                <span className="mt-1 block">{t("remote.useNames")}</span>
-              </>
-            }
           >
             <SettingsSwitch
               label={t("remote.use")}
               checked={status.on}
               disabled={pending}
               onChange={(on) => void turn(on)}
-            />
-          </SettingsRow>
-          <SettingsRow
-            title={t("remote.web")}
-            detail={t("remote.webDetail")}
-            wrap
-          >
-            <SettingsSwitch
-              label={t("remote.web")}
-              checked={status.web}
-              disabled={pending || !status.listed}
-              onChange={(on) => void act(() => port.serveWeb(on))}
             />
           </SettingsRow>
         </SettingsGroup>
@@ -388,11 +364,6 @@ export function RemoteDevices({
               leading={<RowMark kind={kind} />}
               title={t(word)}
               wrap
-              detail={
-                kind === "browser" && !status.web
-                  ? t("remote.addBrowserNeedsWeb")
-                  : undefined
-              }
             >
               <SettingsButton
                 aria-label={`${t(word)}: ${t(way)}`}
@@ -551,7 +522,6 @@ export function RemoteDevices({
       {flow?.at === "add" && (
         <Adding
           t={t}
-          kind={flow.kind}
           approval={flow.approval}
           pending={pending}
           failure={failure}
@@ -602,7 +572,6 @@ function named(t: RemoteT, word: RemoteWord, name: string) {
 function deviceWord({
   kind,
 }: NonNullable<RemoteApproval["other"]>): RemoteWord | undefined {
-  if (kind === "browser") return "remote.deviceBrowser";
   if (kind === "phone") return "remote.devicePhone";
   return undefined;
 }
@@ -639,13 +608,11 @@ function Ended({
   t,
   approval,
   whole,
-  browser,
   cancel,
   again,
   failure,
 }: Pick<Steps, "t" | "approval" | "cancel" | "again" | "failure"> & {
   whole?: RemoteDevicesProps["link"];
-  browser?: boolean;
 }) {
   const reason = approval.reason;
   const retried = reason !== "tries";
@@ -680,13 +647,7 @@ function Ended({
         <DialogText>{t("remote.tooManyDetail")}</DialogText>
       )}
       {(reason === "number" || reason === "late") && (
-        <DialogText>
-          {t(
-            browser
-              ? "remote.startNumbersAgainBrowser"
-              : "remote.startNumbersAgain",
-          )}
-        </DialogText>
+        <DialogText>{t("remote.startNumbersAgain")}</DialogText>
       )}
     </RemoteDialog>
   );
@@ -694,7 +655,6 @@ function Ended({
 
 // The dialogs of the PC in use while it adds a device.
 function Adding({
-  kind,
   t,
   approval,
   pending,
@@ -703,8 +663,7 @@ function Adding({
   confirm,
   type,
   again,
-}: Steps & { kind: RemoteKind }) {
-  const browser = kind === "browser";
+}: Steps) {
   // The number typed here, which stays in view beside the one to give.
   const [typed, setTyped] = useState("");
   if (approval.step === "ended") {
@@ -712,7 +671,6 @@ function Adding({
       <Ended
         t={t}
         approval={approval}
-        browser={browser}
         cancel={cancel}
         again={again}
         failure={failure}
@@ -746,7 +704,6 @@ function Adding({
         t={t}
         approval={approval}
         typed={typed}
-        browser={browser}
         failure={failure}
         cancel={cancel}
         pending={pending}
@@ -757,14 +714,13 @@ function Adding({
   if (approval.step === "other" || approval.step === "number") {
     return (
       <RemoteDialog
-        title={t(browser ? "remote.browser" : "remote.newPC")}
+        title={t("remote.newPC")}
         onClose={cancel}
         failure={failure}
         actions={stop}
       >
-        {browser && <DialogText>{t("remote.signInBrowser")}</DialogText>}
         <NumberCells
-          label={t(browser ? "remote.shownOnBrowser" : "remote.shownOnNew")}
+          label={t("remote.shownOnNew")}
           disabled={pending || approval.step === "other"}
           onTyped={(number) => {
             setTyped(number);
@@ -793,7 +749,6 @@ function Numbers({
   t,
   approval,
   typed,
-  browser,
   pending,
   failure,
   cancel,
@@ -801,7 +756,7 @@ function Numbers({
 }: Pick<
   Steps,
   "t" | "approval" | "pending" | "failure" | "cancel" | "confirm"
-> & { typed: string; browser: boolean }) {
+> & { typed: string }) {
   const [given, setGiven] = useState(false);
   if (given) {
     return (
@@ -817,7 +772,7 @@ function Numbers({
   }
   return (
     <RemoteDialog
-      title={t(browser ? "remote.browser" : "remote.newPC")}
+      title={t("remote.newPC")}
       onClose={cancel}
       actions={
         <>
@@ -831,14 +786,11 @@ function Numbers({
       <ShownNumber
         small
         mark={<CheckIcon aria-hidden className="size-4 text-ok" />}
-        label={t(browser ? "remote.shownOnBrowser" : "remote.shownOnNew")}
+        label={t("remote.shownOnNew")}
         number={typed}
       />
       <hr className="mt-7 border-border" />
-      <ShownNumber
-        label={t(browser ? "remote.typeOnBrowser" : "remote.typeOnNew")}
-        number={approval.number}
-      />
+      <ShownNumber label={t("remote.typeOnNew")} number={approval.number} />
     </RemoteDialog>
   );
 }
@@ -858,7 +810,6 @@ function Allow({
   const other = approval.other;
   const name = other?.name ?? "";
   const word = other && deviceWord(other);
-  const browser = other?.kind === "browser";
   const writing = approval.step === "list";
   const [settled, setSettled] = useState(false);
   useEffect(() => {
@@ -868,11 +819,7 @@ function Allow({
   return (
     <RemoteDialog
       mark={other && <DeviceMark kind={other.kind} />}
-      title={
-        browser
-          ? t("remote.allowBrowserTitle")
-          : named(t, "remote.allowTitle", name)
-      }
+      title={named(t, "remote.allowTitle", name)}
       onClose={cancel}
       failure={failure}
       actions={
@@ -888,22 +835,9 @@ function Allow({
         </>
       }
     >
-      {browser && (
-        <p className="mt-2 font-semibold wrap-anywhere">
-          <bdi>{name}</bdi>
-        </p>
-      )}
       {word && <p className="mt-2 font-semibold">{t(word)}</p>}
-      {browser ? (
-        <>
-          <DialogText>{t("remote.browserReads")}</DialogText>
-        </>
-      ) : (
-        <>
-          <DialogText>{t("remote.allowReads")}</DialogText>
-          <DialogText>{t("remote.allowTalks")}</DialogText>
-        </>
-      )}
+      <DialogText>{t("remote.allowReads")}</DialogText>
+      <DialogText>{t("remote.allowTalks")}</DialogText>
       <DialogText>{t("remote.allowIfYou")}</DialogText>
     </RemoteDialog>
   );

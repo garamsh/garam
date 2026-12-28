@@ -1,0 +1,162 @@
+import { CheckIcon, XIcon } from "lucide-react";
+import { useState } from "react";
+
+import { cn } from "../lib/class-names";
+import { Button } from "../ui/button";
+import { Input } from "../ui/input";
+import type { AskButton, Outcome } from "./model";
+
+// The one filled button keeps its clear border; the rest are outlined.
+const press = "h-10 rounded-row px-4 font-choice";
+const outlined = "border-foreground/16";
+
+// How a question or a row ended: who answered with what, or that it was
+// taken back.
+export function Ended({
+  outcome,
+  takenBack,
+  when,
+}: {
+  outcome: Outcome;
+  takenBack: string;
+  when: (at: string) => string;
+}) {
+  return (
+    <>
+      <p className="mt-5 flex items-center gap-2 text-sm font-choice">
+        {outcome.takenBack ? (
+          <>
+            <XIcon aria-hidden className="size-4 text-muted-foreground" />
+            {takenBack}
+          </>
+        ) : (
+          <>
+            <CheckIcon aria-hidden className="size-4 text-ok" />
+            {outcome.label ?? outcome.words}
+            <small className="ml-1 text-xs font-normal text-muted-foreground">
+              {outcome.by
+                ? `${outcome.by.name}, ${when(outcome.at)}`
+                : when(outcome.at)}
+            </small>
+          </>
+        )}
+      </p>
+      {outcome.note && <Note>{outcome.note}</Note>}
+    </>
+  );
+}
+
+// Buttons, a finish and one line, answered once: while an answer is on
+// its way, and after it has gone, nothing else can be pressed.
+export function Answers({
+  buttons,
+  finish,
+  line,
+  note,
+  why,
+  sent: answered,
+  low,
+}: {
+  buttons?: readonly (AskButton & { press: () => Promise<void> })[];
+  finish?: { label: string; press: () => Promise<void> };
+  line?: { label: string; send: (words: string) => Promise<void> };
+  note?: string;
+  why: (error: unknown) => string;
+  // Told once garam has answered, to read again.
+  sent: () => void;
+  // The lower row of a card: 36 pixels high, and no space over it.
+  low?: boolean;
+}) {
+  const [words, setWords] = useState("");
+  // The button that was pressed, or -1 for a line.
+  const [sending, setSending] = useState<number>();
+  const [gone, setGone] = useState(false);
+  const [failed, setFailed] = useState<string>();
+  const send = async (which: number, call: () => Promise<void>) => {
+    setSending(which);
+    setFailed(undefined);
+    try {
+      await call();
+      setGone(true);
+      answered();
+    } catch (error) {
+      setFailed(why(error));
+      // Another may have answered first, which the next read says.
+      answered();
+    } finally {
+      setSending(undefined);
+    }
+  };
+  const busy = sending !== undefined || gone;
+  const submit = () => {
+    const said = words.trim();
+    if (line && said && !busy) void send(-1, () => line.send(said));
+  };
+  if (!buttons && !finish && !line) return null;
+  return (
+    <>
+      <div className={cn("flex flex-wrap gap-2", !low && "mt-5")}>
+        {buttons?.map((button, place) => (
+          <Button
+            key={button.label}
+            variant={
+              button.kind === "primary"
+                ? "default"
+                : button.kind === "danger"
+                  ? "destructive"
+                  : "outline"
+            }
+            className={cn(
+              press,
+              low && "h-9",
+              button.kind === "default" && outlined,
+            )}
+            disabled={busy}
+            aria-busy={sending === place}
+            onClick={() => void send(place, button.press)}
+          >
+            {button.label}
+          </Button>
+        ))}
+        {finish && (
+          <Button
+            className={cn(press, low && "h-9")}
+            disabled={busy}
+            aria-busy={sending === 0}
+            onClick={() => void send(0, finish.press)}
+          >
+            {finish.label}
+          </Button>
+        )}
+        {line && (
+          <Input
+            aria-label={line.label}
+            placeholder={line.label}
+            value={words}
+            disabled={busy}
+            className={cn(
+              "h-10 min-w-48 flex-1 rounded-row px-3 py-0 text-sm dark:bg-transparent",
+              low && "h-9",
+            )}
+            onChange={(event) => setWords(event.target.value)}
+            onKeyDown={(event) => {
+              // Enter that ends a Hangul syllable is not the line's end.
+              if (event.key === "Enter" && !event.nativeEvent.isComposing)
+                submit();
+            }}
+          />
+        )}
+      </div>
+      {note && <Note>{note}</Note>}
+      {failed && (
+        <p role="alert" className="mt-3 text-sm text-danger">
+          {failed}
+        </p>
+      )}
+    </>
+  );
+}
+
+function Note({ children }: { children: string }) {
+  return <p className="mt-3 text-sm text-muted-foreground">{children}</p>;
+}

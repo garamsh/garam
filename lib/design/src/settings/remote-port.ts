@@ -1,6 +1,6 @@
 // What the Devices screen asks of the app that mounts it (ADR-0447).
 
-export type RemoteKind = "pc" | "phone" | "browser";
+export type RemoteKind = "pc" | "phone";
 
 export interface RemoteDevice {
   id: string;
@@ -14,10 +14,6 @@ export interface RemoteDevice {
   by: string;
   // One the person has not yet said they saw.
   fresh: boolean;
-  // A browser that signed out, and one unused for so long that this PC
-  // serves it no more.
-  left: boolean;
-  released: boolean;
 }
 
 export interface RemoteStatus {
@@ -26,8 +22,6 @@ export interface RemoteStatus {
   stopped: string;
   // Whether this PC is in a list of devices.
   listed: boolean;
-  // Whether this PC serves the browsers of the list.
-  web: boolean;
   // What the other devices call this PC.
   name: string;
   devices: RemoteDevice[];
@@ -63,7 +57,6 @@ export interface RemotePort {
   turnOn(): Promise<void>;
   startAnew(): Promise<void>;
   turnOff(): Promise<void>;
-  serveWeb(on: boolean): Promise<void>;
   goOn(): Promise<void>;
   add(kind: RemoteKind): Promise<RemoteApproval>;
   join(): Promise<RemoteApproval>;

@@ -3,6 +3,7 @@ import type { ComponentPropsWithRef, ComponentType, ReactNode } from "react";
 
 import { inboxRow, InboxRowBody } from "../components/inbox";
 import { useLongPress } from "../hooks/use-long-press";
+import { cn } from "../lib/class-names";
 import { Button } from "../ui/button";
 import {
   DropdownMenu,
@@ -50,6 +51,8 @@ export interface RowProps {
   more: string;
   // What a test or the app finds the row by.
   id?: string;
+  // What a screen sets over the row's own classes, such as its height.
+  className?: string;
 }
 
 export function InboxListRow({
@@ -68,6 +71,7 @@ export function InboxListRow({
   actions = [],
   more,
   id,
+  className,
 }: RowProps) {
   const press = useLongPress();
   const body = (
@@ -94,7 +98,7 @@ export function InboxListRow({
   const shared = {
     "data-row": id,
     "aria-current": current ? ("true" as const) : undefined,
-    className: inboxRow,
+    className: cn(inboxRow, className),
   };
   return (
     <div

@@ -1078,6 +1078,28 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "listAccessLog", Method: "GET", Path: "/v1/orgs/{org}/access-log",
+		Words: []string{"access-log"}, Verb: "list", Short: "Read an organization's access log, newest first. Requires `iam:audit.read`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "who", In: "query", Kind: "strings", Required: false, Help: "The GRNs whose lines to read."},
+			{Name: "whoKind", In: "query", Kind: "string", Required: false, Help: "With `who`, `person` leaves a person's own acts alone and `bot` their bots' acts alone."},
+			{Name: "kind", In: "query", Kind: "strings", Required: false, Help: "The kinds of line to read; every kind where absent."},
+			{Name: "result", In: "query", Kind: "string", Required: false, Help: ""},
+			{Name: "from", In: "query", Kind: "string", Required: false, Help: "Lines at this time and later."},
+			{Name: "to", In: "query", Kind: "string", Required: false, Help: "Lines before this time."},
+			{Name: "q", In: "query", Kind: "string", Required: false, Help: "At least 2 characters of a name."},
+			{Name: "automatic", In: "query", Kind: "boolean", Required: false, Help: "Whether to answer the lines that nobody of the organization caused, such as a cluster's connector asking or garam's own upkeep."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many lines; 0 or absent mean 50, and anything above 100 means 100."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"id", "at", "who.kind", "who.grn", "who.name", "owner.grn", "owner.name", "kind", "event", "item.grn", "item.name", "member.grn", "member.name", "result", "before.role", "before.state", "before.on", "before.version", "before.name", "after.role", "after.state", "after.on", "after.version", "after.name", "count", "lastAt", "openedAt", "turn.start", "turn.outsideContent", "signIn.kind", "signIn.method", "signIn.at", "device", "undoable", "undoneBy.id", "undoneBy.at", "undoes.id", "undoes.at", "undoes.event"},
+		Rows:    "lines",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListAccessLogRequest(server, path[0], nil)
+		},
+	},
+	{
 		ID: "listApps", Method: "GET", Path: "/v1/orgs/{org}/apps",
 		Words: []string{"apps"}, Verb: "list", Short: "List the apps an organization may install. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,

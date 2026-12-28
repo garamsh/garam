@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/garamsh/garam/garam-desktop/internal/folders"
 	_ "modernc.org/sqlite"
 )
 
@@ -36,19 +37,13 @@ const oldestReader = 68
 // in a form that this one cannot work on.
 var ErrNewerSchema = errors.New("the hub's database was written by a newer app")
 
-// Path is where the database lies: under $XDG_DATA_HOME, or
-// ~/.local/share where that is unset or relative (XDG base directory
-// specification).
+// Path is where the database lies, in the app's data folder.
 func Path(getenv func(string) string, home func() (string, error)) (string, error) {
-	data := getenv("XDG_DATA_HOME")
-	if !filepath.IsAbs(data) {
-		dir, err := home()
-		if err != nil {
-			return "", fmt.Errorf("find the home directory: %w", err)
-		}
-		data = filepath.Join(dir, ".local", "share")
+	data, err := folders.Data(folders.Env{Getenv: getenv, Home: home})
+	if err != nil {
+		return "", fmt.Errorf("find the app's data folder: %w", err)
 	}
-	return filepath.Join(data, "garam", "desktop", "hub.db"), nil
+	return filepath.Join(data, "hub.db"), nil
 }
 
 // Open opens the database at path, creating it and its directory, and

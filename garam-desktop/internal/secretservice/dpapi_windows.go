@@ -13,6 +13,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
+	"github.com/garamsh/garam/garam-desktop/internal/folders"
 	"github.com/garamsh/garam/lib/errorx"
 )
 
@@ -39,12 +40,12 @@ func Unlock(context.Context) error { return nil }
 // path is the file of ref's value, named by the hash of ref, which a
 // reference's own characters need not fit.
 func path(ref string) (string, error) {
-	data, err := os.UserCacheDir()
+	data, err := folders.Data(folders.Env{Getenv: os.Getenv, Home: os.UserHomeDir})
 	if err != nil {
 		return "", errorx.Wrap(err, "find the app's data folder")
 	}
 	name := sha256.Sum256([]byte(ref))
-	return filepath.Join(data, "garam", "desktop", "secrets", hex.EncodeToString(name[:])), nil
+	return filepath.Join(data, "secrets", hex.EncodeToString(name[:])), nil
 }
 
 // entropy binds a locked value to its reference, so that one reference's

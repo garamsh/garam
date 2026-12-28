@@ -14,7 +14,7 @@
 set -eu
 
 # The packages whose tests are each system's own, apart by a space.
-packages='./internal/secretservice/'
+packages='./internal/secretservice/ ./internal/folders/ ./internal/store/ ./internal/account/ ./internal/tokenbroker/ ./internal/document/disk/'
 
 fail() { echo "desktop-os: $*" >&2; exit 1; }
 
@@ -35,6 +35,8 @@ mkdir -p "$out"
 echo "desktop-os: testing $(echo "$packages" | wc -w | tr -d ' ') packages on $os: $packages"
 # shellcheck disable=SC2086
 go test -count=1 -timeout 3m $packages
+# Cowork's files are written over one another by a rename.
+go test -count=1 -timeout 3m -run '^TestCoworkFiles' ./internal/app/
 
 if test "$os" = windows; then
 	CGO_ENABLED=0 go build -tags production -trimpath -buildvcs=false -ldflags='-w -s -H windowsgui' \

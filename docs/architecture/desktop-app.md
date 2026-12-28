@@ -1231,6 +1231,20 @@ Manager holding no value past 2560 bytes. Neither macOS nor Windows has
 a keyring the app unlocks: where the Keychain is locked macOS asks the
 person itself, and a refusal is read as a locked keyring.
 
+**Where the app's files are follows the system too** (ADR-0477), and
+`internal/folders` alone says where. What this document writes as an XDG
+path is Linux's:
+
+| Holds | Linux | macOS | Windows |
+| --- | --- | --- | --- |
+| the hub's database, Cowork, what lies beside them | `$XDG_DATA_HOME/garam/desktop` | `~/Library/Application Support/garam/desktop` | `%LOCALAPPDATA%\garam\desktop` |
+| the sign-in's credentials path | `$XDG_CONFIG_HOME/garam/desktop` | `~/Library/Application Support/garam/config` | `%LOCALAPPDATA%\garam\config` |
+| the session's lock | `$XDG_RUNTIME_DIR` | `~/Library/Caches/garam/run` | `%LOCALAPPDATA%\garam\run` |
+
+Only Linux reads an XDG variable. Windows keeps no mode that says who may
+open a folder, so where Linux and macOS ask that the folder of a socket
+be its owner's alone, Windows asks that the signed-in account own it.
+
 The local hub changes this: it keeps its own records
 in the person's data directory and its connectors' tokens in the
 keyring, and calls the connectors' servers itself.

@@ -74,5 +74,5 @@ export interface RemotePort {
   // approval. It fails where what they confirmed is being signed.
   cancel(): Promise<void>;
   remove(id: string): Promise<void>;
-  seen(): Promise<void>;
+  seen(id: string): Promise<void>;
 }

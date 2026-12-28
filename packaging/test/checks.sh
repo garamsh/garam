@@ -26,6 +26,8 @@ check_installed() {
 		/usr/lib/garam/garam-launch \
 		/usr/lib/garam/garam-install \
 		/usr/share/polkit-1/actions/sh.garam.update.policy \
+		/usr/lib/garam/garam-confirm \
+		/usr/share/polkit-1/actions/sh.garam.remote.policy \
 		/usr/lib/systemd/user/garam-egress@.service \
 		/usr/lib/garam/sluice \
 		/usr/lib/garam/update.json \
@@ -38,6 +40,9 @@ check_installed() {
 	do
 		[ -e "$file" ] || fail "$file is not installed"
 	done
+	# The program the password is asked for is root's alone to change.
+	mode /usr/lib/garam/garam-confirm '755 root:root'
+	mode /usr/share/polkit-1/actions/sh.garam.remote.policy '644 root:root'
 	grep -qx 'MimeType=x-scheme-handler/garam;' /usr/share/applications/garam-desktop.desktop ||
 		fail "the desktop entry takes no garam address"
 	# What a person and the units start is the launcher, and the programs it

@@ -84,8 +84,8 @@ export const remoteCore: RemotePort & { built(): Promise<boolean> } = {
   remove: async (id) => {
     await RemoteScreenService.Remove(id);
   },
-  seen: async () => {
-    await RemoteScreenService.Seen();
+  seen: async (id) => {
+    await RemoteScreenService.Seen(id);
   },
 };
 

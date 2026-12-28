@@ -68,8 +68,8 @@ type Service interface {
 	// BeginWaiting begins the words of a message for the owner, who does
 	// not wait for the ones before them that did not come (Section 9.5).
 	BeginWaiting(ctx context.Context, message string) error
-	// Told records that the person saw every device added so far.
-	Told(ctx context.Context) error
+	// Told records that the person saw that device was added.
+	Told(ctx context.Context, device format.Hash) error
 
 	// Approve begins the approval of a new device on this listed PC.
 	Approve(ctx context.Context, adds format.Kind, way format.Way) (Approval, error)
@@ -324,11 +324,21 @@ func (s *service) Elsewhere(ctx context.Context) (bool, error) {
 
 // Approvable implements Service.
 func (s *service) Approvable(ctx context.Context) (bool, error) {
-	_, err := s.relay.OpenApproval(ctx)
+	_, err := s.forPC(ctx)
 	if errors.Is(err, ErrNoApproval) {
 		return false, nil
 	}
 	return err == nil, err
+}
+
+// forPC is the open approval that this PC may take up as the new device,
+// or ErrNoApproval: one that adds a phone or a browser is not its.
+func (s *service) forPC(ctx context.Context) (Carried, error) {
+	open, err := s.relay.OpenApproval(ctx)
+	if err == nil && open.Adds != "" && open.Adds != format.KindPC {
+		return Carried{}, ErrNoApproval
+	}
+	return open, err
 }
 
 // own says whether account is who is signed in.
@@ -368,14 +378,23 @@ func (s *service) ServeWeb(ctx context.Context, on bool) error {
 }
 
 // Told implements Service.
-func (s *service) Told(ctx context.Context) error {
+func (s *service) Told(ctx context.Context, device format.Hash) error {
 	s.change.Lock()
 	defer s.change.Unlock()
 	d, err := s.load(ctx)
 	if err != nil {
 		return err
 	}
-	return s.repository.Told(ctx, d.Folder, int64(len(d.entries)))
+	additions, err := d.additions(device)
+	if err != nil {
+		return err
+	}
+	for _, sequence := range additions {
+		if err := s.repository.Told(ctx, d.Folder, sequence); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // ready has the keyring open for a step of the person's, and deletes

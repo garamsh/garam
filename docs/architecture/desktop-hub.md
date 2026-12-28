@@ -267,6 +267,14 @@ The app around them is [desktop-app.md](./desktop-app.md).
     show that a password was typed just then: polkit may keep an
     earlier answer, and the owner's own polkit rules can allow it
     always, which the app does not prevent.
+  - **The deb, rpm and Arch packages word the question:** `pkexec` runs
+    `/usr/lib/garam/garam-confirm`, which does nothing, under the action
+    `sh.garam.remote.confirm` (`packaging/polkit/`), which takes an
+    administrator's password in any session, a remote desktop's too,
+    and keeps none.
+    Where a PC has not both files, as where its package is older than the
+    app that updated itself, the app runs `pkexec /usr/bin/true` as
+    before and polkit words the question for that program.
   - **Signing out or disconnecting deletes this PC's keys and list,**
     with no password asked, once the session is known to be over: one
     behind a locked keyring is not. A sign-in that garam ended deletes

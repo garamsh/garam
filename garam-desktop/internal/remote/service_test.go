@@ -602,6 +602,7 @@ func TestApproval_ByNumbersBetweenTwoPCs(t *testing.T) {
 		require.Len(t, act.Devices, 1)
 		assert.Equal(t, "Laptop", act.Devices[0].Name)
 		assert.Equal(t, "Studio", b.Approval().Other.Name)
+		g.set(func() { assert.Equal(t, format.KindPC, g.adds, "garam is told what kind is being added") })
 
 		_, err := b.Join(t.Context(), "Laptop", format.RoleBoth)
 		assert.ErrorIs(t, err, remote.ErrBegun)
@@ -618,7 +619,7 @@ func TestApproval_ByACodeThatThisPCShows(t *testing.T) {
 		defer b.close()
 
 		scan := format.AsListed{List: g.list, Device: phone.Device, Identity: phone.identity, Adds: format.KindPC}.BeginScan(time.Now())
-		require.NoError(t, b.relay.BeginApproval(t.Context(), scan.ApprovalID(), format.WayQR))
+		require.NoError(t, b.relay.BeginApproval(t.Context(), scan.ApprovalID(), format.KindPC, format.WayQR))
 		shown, err := b.Join(t.Context(), "Laptop", format.RoleHost)
 		require.NoError(t, err)
 		later(2 * time.Second)
@@ -661,7 +662,7 @@ func TestApproval_AddedByAnotherDeviceIsNotJoined(t *testing.T) {
 		defer b.close()
 
 		scan := format.AsListed{List: g.list, Device: phone.Device, Identity: phone.identity, Adds: format.KindPC}.BeginScan(time.Now())
-		require.NoError(t, b.relay.BeginApproval(t.Context(), scan.ApprovalID(), format.WayQR))
+		require.NoError(t, b.relay.BeginApproval(t.Context(), scan.ApprovalID(), format.KindPC, format.WayQR))
 		shown, err := b.Join(t.Context(), "Laptop", format.RoleHost)
 		require.NoError(t, err)
 		scanned, err := scan.Scan(shown.Code, time.Now())
@@ -713,6 +714,40 @@ func TestApproval_ByACodeThatANewPhoneScans(t *testing.T) {
 	})
 }
 
+// A new PC takes part only where the listed device adds a PC, or says
+// nothing of what it adds.
+func TestApproval_OfAnotherKindIsNotTheNewPCs(t *testing.T) {
+	for adds, mine := range map[format.Kind]bool{format.KindPC: true, "": true, format.KindPhone: false, format.KindBrowser: false} {
+		around(t, func(t *testing.T, g *garam, a *pc) {
+			a.turnOn(t)
+			b := newPC(t, g, "Laptop")
+			defer b.close()
+			require.NoError(t, b.relay.BeginApproval(t.Context(), format.NewRandomID(), adds, format.WayNumbers))
+
+			open, err := b.Approvable(t.Context())
+			require.NoError(t, err)
+			assert.Equal(t, mine, open, "adds %q", adds)
+			_, err = b.Join(t.Context(), "Laptop", format.RoleHost)
+			if mine {
+				assert.NoError(t, err, "adds %q", adds)
+				return
+			}
+			assert.ErrorIs(t, err, remote.ErrNoApproval, "adds %q", adds)
+		})
+	}
+}
+
+func TestApprove_TellsGaramTheKindItAdds(t *testing.T) {
+	for adds, way := range map[format.Kind]format.Way{format.KindPhone: format.WayQR, format.KindBrowser: format.WayNumbers} {
+		around(t, func(t *testing.T, g *garam, a *pc) {
+			a.turnOn(t)
+			_, err := a.Approve(t.Context(), adds, way)
+			require.NoError(t, err)
+			g.set(func() { assert.Equal(t, adds, g.adds) })
+		})
+	}
+}
+
 func TestApproval_AWayThatNeedsACameraIsRefused(t *testing.T) {
 	around(t, func(t *testing.T, g *garam, a *pc) {
 		a.turnOn(t)
@@ -723,6 +758,9 @@ func TestApproval_AWayThatNeedsACameraIsRefused(t *testing.T) {
 		_, err := a.Approve(t.Context(), format.KindPhone, format.WayQR)
 		require.NoError(t, err)
 		synctest.Wait()
+		// A garam that does not say what an approval adds: the way alone
+		// keeps a PC off one that shows a code.
+		g.set(func() { g.approval.Adds = "" })
 		b := newPC(t, g, "Laptop")
 		defer b.close()
 		_, err = b.Join(t.Context(), "Laptop", format.RoleHost)
@@ -1009,15 +1047,20 @@ func TestStatus_TellsOfANewDeviceUntilThePersonSawIt(t *testing.T) {
 		assert.False(t, b.status(t).Devices[0].New, "a new PC is not told of those that were there")
 		phone := newOther(t, format.KindPhone, "Phone")
 		phone.add(t, a)
+		tablet := newOther(t, format.KindPhone, "Tablet")
+		tablet.add(t, a)
 		for _, one := range []*pc{a, b} {
 			one.restart()
 			devices := one.status(t).Devices
-			require.Len(t, devices, 3)
+			require.Len(t, devices, 4)
 			assert.True(t, devices[2].New)
 			assert.Equal(t, a.self(t), devices[2].By)
 			assert.False(t, devices[2].Added.IsZero())
-			require.NoError(t, one.Told(t.Context()))
-			assert.False(t, one.status(t).Devices[2].New)
+			require.NoError(t, one.Told(t.Context(), devices[2].ID))
+			one.restart()
+			devices = one.status(t).Devices
+			assert.False(t, devices[2].New)
+			assert.True(t, devices[3].New, "the person said nothing of this one")
 		}
 	})
 }

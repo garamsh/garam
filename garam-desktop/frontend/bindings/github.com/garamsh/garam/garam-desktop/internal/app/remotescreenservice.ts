@@ -90,10 +90,10 @@ export function Remove(id: string): $CancellablePromise<void> {
 }
 
 /**
- * Seen records that the person saw every device added so far.
+ * Seen records that the person saw that device was added.
  */
-export function Seen(): $CancellablePromise<void> {
-    return $Call.ByID(1155422544);
+export function Seen(device: string): $CancellablePromise<void> {
+    return $Call.ByID(1155422544, device);
 }
 
 /**

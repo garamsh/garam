@@ -130,7 +130,7 @@ func (s *service) Approve(ctx context.Context, adds format.Kind, way format.Way)
 	if err != nil {
 		return Approval{}, err
 	}
-	if err := s.relay.BeginApproval(ctx, a.id, way); err != nil {
+	if err := s.relay.BeginApproval(ctx, a.id, adds, way); err != nil {
 		return Approval{}, err
 	}
 	return s.start(ctx, a), nil
@@ -262,7 +262,7 @@ func (s *service) join(ctx context.Context, name string, role format.Role, confi
 		// It came into a list while the person was asked.
 		return nil, ErrListMoved
 	}
-	open, err := s.relay.OpenApproval(ctx)
+	open, err := s.forPC(ctx)
 	if err != nil {
 		return nil, err
 	}

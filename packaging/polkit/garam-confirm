@@ -1,0 +1,4 @@
+#!/bin/sh
+# Does nothing. That polkit let pkexec run it, under sh.garam.remote.confirm,
+# says that an administrator's password was given.
+exit 0

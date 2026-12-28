@@ -504,8 +504,10 @@ func (r Remote) Taken(ctx context.Context, device format.Hash, taken []devices.N
 }
 
 // BeginApproval implements remote.Relay.
-func (r Remote) BeginApproval(ctx context.Context, id format.RandomID, way format.Way) error {
-	body := platformsdk.RemoteApprovalBegin{Approval: approvalID(id), Way: platformsdk.RemoteApprovalBeginWay(way)}
+func (r Remote) BeginApproval(ctx context.Context, id format.RandomID, adds format.Kind, way format.Way) error {
+	body := platformsdk.RemoteApprovalBegin{
+		Approval: approvalID(id), Way: platformsdk.RemoteApprovalBeginWay(way), Adds: new(platformsdk.RemoteApprovalBeginAdds(adds)),
+	}
 	return r.call(ctx, "begin the approval of a device", http.StatusCreated, func(ctx context.Context, api *platformsdk.ClientWithResponses) (*http.Response, []byte, error) {
 		resp, err := api.BeginMyRemoteApprovalWithResponse(ctx, body)
 		if err != nil {
@@ -534,6 +536,9 @@ func (r Remote) OpenApproval(ctx context.Context) (devices.Carried, error) {
 		return devices.Carried{}, unread("the approval", errNoBody)
 	}
 	c := devices.Carried{Way: format.Way(got.Way)}
+	if got.Adds != nil {
+		c.Adds = format.Kind(*got.Adds)
+	}
 	if err := c.ID.UnmarshalText([]byte(got.Approval)); err != nil {
 		return devices.Carried{}, unread("the approval's ID", err)
 	}

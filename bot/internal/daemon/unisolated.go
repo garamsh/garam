@@ -38,6 +38,11 @@ func (s *service) unisolatedLocked(bot *declaration.Bot) bool {
 	if sandboxRequired(bot) || bot.Spec.Agent.Harness != hostworkspace.ClaudeHarness || s.providerOfLocked(bot) != s.opts.HostProvider {
 		return false
 	}
+	// A Bot that may run on a login account is isolated: that account's login folder is one that Bots in a
+	// sandbox write too.
+	if bot.Spec.Agent.Auth != declaration.AuthAPIKey {
+		return false
+	}
 	uid, held := s.botUIDs[bot.Name]
 
 	return held && s.opts.Unisolates(uid)
@@ -86,4 +91,24 @@ func (s *service) watchIsolationLocked() {
 	}
 	s.unisolated = open
 	s.changed(v1alpha1.ChangePlace, v1alpha1.ChangePlace)
+}
+
+// OpenRuns is a provider that knows whether a run of a Bot's goes on with no sandbox.
+type OpenRuns interface {
+	RunsOpen(uid string) bool
+}
+
+// runsOpenLocked reports whether a run of the Bot's goes on with no sandbox, which it does for a moment
+// after its isolation is turned on again. s.mu is held.
+func (s *service) runsOpenLocked(name string) bool {
+	uid, held := s.botUIDs[name]
+
+	return held && slices.ContainsFunc(s.openRuns, func(p OpenRuns) bool { return p.RunsOpen(uid) })
+}
+
+// SetOpenRuns names the providers asked whether a run goes on with no sandbox.
+func (s *service) SetOpenRuns(providers []OpenRuns) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.openRuns = slices.Clone(providers)
 }

@@ -18,29 +18,56 @@ var errIsolated = errors.New("the bot's isolation is on: this workspace is made 
 // asksOpen reports whether spec was made to run with no sandbox.
 func asksOpen(spec v1alpha1.Spec) bool { return spec.Labels[LabelUnisolated] != "" }
 
-// opened reports whether spec is one Bot's run with no sandbox that the PC still allows.
+// opened reports whether spec is one Bot's run with no sandbox that the PC still allows. One that names an
+// engine account is not: its login folder is one that workspaces in a sandbox write too.
 func (p *Provider) opened(spec v1alpha1.Spec) bool {
-	return asksOpen(spec) && p.cfg.Unisolates != nil && p.cfg.Unisolates(spec.Labels[LabelBotUID])
+	return asksOpen(spec) && spec.Labels[LabelAccount] == "" && p.cfg.Unisolates != nil && p.cfg.Unisolates(spec.Labels[LabelBotUID])
 }
 
 // unsandboxed reports whether a run of spec has no sandbox: the place's developer mode, or its Bot's own
 // isolation turned off.
 func (p *Provider) unsandboxed(spec v1alpha1.Spec) bool { return p.cfg.Unsandboxed || p.opened(spec) }
 
-// Isolate stops, at once, each workspace that runs with no sandbox for a Bot that keep does not name by
-// its identity. It leaves their data.
-func (p *Provider) Isolate(keep func(uid string) bool) error {
+// RunsOpen reports whether a run of a workspace of the Bot of identity goes on with no sandbox.
+func (p *Provider) RunsOpen(identity string) bool {
 	p.mu.Lock()
-	var names []v1alpha1.Name
-	for name := range p.live {
-		if rec, err := p.cfg.load(name); err == nil && asksOpen(rec.Spec) && !keep(rec.Spec.Labels[LabelBotUID]) {
-			names = append(names, name)
+	defer p.mu.Unlock()
+	for _, run := range p.live {
+		if run.bot == identity && run.made.Unsandboxed && run.alive() {
+			return true
+		}
+	}
+
+	return false
+}
+
+// Isolate stops, at once, each workspace that runs with no sandbox, or is made to, for a Bot that keep does
+// not name by its identity. It leaves their data. keep is asked with no lock of the provider's held.
+func (p *Provider) Isolate(keep func(uid string) bool) error {
+	type open struct {
+		name v1alpha1.Name
+		run  *process
+		bot  string
+	}
+	p.mu.Lock()
+	var found []open
+	for name, run := range p.live {
+		rec, err := p.cfg.load(name)
+		switch {
+		case run.made.Unsandboxed && run.alive():
+			// What runs is asked about, whatever the record holds by now.
+			found = append(found, open{name, run, run.bot})
+		case err == nil && asksOpen(rec.Spec):
+			found = append(found, open{name, run, rec.Spec.Labels[LabelBotUID]})
 		}
 	}
 	p.mu.Unlock()
 	var failed []error
-	for _, name := range names {
-		if _, err := p.stop(name, time.Duration(0), false); err != nil {
+	for _, one := range found {
+		if keep(one.bot) {
+			continue
+		}
+		if _, err := p.stopRun(one.name, one.run, time.Duration(0), false); err != nil {
 			failed = append(failed, err)
 		}
 	}

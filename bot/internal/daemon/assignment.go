@@ -441,7 +441,7 @@ func (s *service) declaredUnsandboxedLocked(bot *declaration.Bot) bool {
 // unsandboxedLocked is declaredUnsandboxedLocked, and true also while the Bot holds a workspace with no
 // sandbox that it leaves at its next acquire. s.mu is held.
 func (s *service) unsandboxedLocked(bot *declaration.Bot) bool {
-	if s.declaredUnsandboxedLocked(bot) || s.unisolatedLocked(bot) {
+	if s.declaredUnsandboxedLocked(bot) || s.unisolatedLocked(bot) || s.runsOpenLocked(bot.Name) {
 		return true
 	}
 	for _, ws := range s.workspaces {

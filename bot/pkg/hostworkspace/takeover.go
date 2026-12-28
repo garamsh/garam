@@ -98,6 +98,9 @@ func (p *Provider) takeOver(name v1alpha1.Name) *process {
 	p.live[name] = run
 	p.mu.Unlock()
 	rec, why := p.cfg.load(name)
+	if why == nil {
+		run.bot = rec.Spec.Labels[LabelBotUID]
+	}
 	withheld := why == nil && rec.Spec.Labels[LabelAccount] != "" && profileOf(rec.Spec).KeyOnly()
 	var version runnerVersion
 	err = runner.take(ctx)
@@ -110,6 +113,7 @@ func (p *Provider) takeOver(name v1alpha1.Name) *process {
 		err = runner.ask(ctx, http.MethodGet, runnerVersionPath, nil, nil, &version)
 	}
 	if err == nil && !speaks(version.Protocol) {
+		run.made.Unsandboxed = version.Unsandboxed
 		if version.Unsandboxed != p.unsandboxed(rec.Spec) || withheld {
 			log.Warn(endsAt(withheld), "sandbox", !version.Unsandboxed)
 			run.runner.process.tell()

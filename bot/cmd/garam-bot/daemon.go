@@ -435,6 +435,7 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 		_ = closeProvider()
 	}()
 	svc.SetAccountSwitchers(switchersOf(workspaces))
+	svc.SetOpenRuns(openRunsOf(workspaces))
 	for _, p := range workspaces {
 		if p.Guard != nil {
 			svc.SetLoginFolders(&p)
@@ -554,6 +555,20 @@ func afterRenewals(ctx context.Context, workspaces []daemon.WorkspaceProvider, f
 	})
 
 	return runs, renewed
+}
+
+// openRunsOf is each linked provider that can run a workspace with no sandbox of its own.
+func openRunsOf(linked []daemon.WorkspaceProvider) []daemon.OpenRuns {
+	var out []daemon.OpenRuns
+	for _, w := range linked {
+		for _, p := range []workspace.Provider{w.Provider, w.Isolated} {
+			if runs, ok := p.(daemon.OpenRuns); ok {
+				out = append(out, runs)
+			}
+		}
+	}
+
+	return out
 }
 
 // switchersOf is each linked provider that seeds a running workspace from another engine account, the

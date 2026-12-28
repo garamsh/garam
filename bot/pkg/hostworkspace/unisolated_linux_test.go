@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -161,6 +162,91 @@ func TestTakeOver_EndsARunWithNoSandboxWhoseBotsIsolationWasTurnedOnMeanwhile(t 
 				return
 			}
 			assert.Zero(t, left(processes), "before the place answers anything")
+		})
+	}
+}
+
+func TestIsolate_AsksWithNoLockHeld(t *testing.T) {
+	requireSandbox(t)
+	cfg := testConfig(t)
+	opening(&cfg)
+	p := newTestProvider(t, cfg)
+	running(t, p, "open", unisolatedSpec(openBot))
+
+	done := make(chan error, 1)
+	go func() {
+		done <- p.Isolate(func(uid string) bool { return p.RunsOpen(uid) })
+	}()
+
+	select {
+	case err := <-done:
+		require.NoError(t, err)
+	case <-time.After(10 * time.Second):
+		t.Fatal("keep called the provider back and it never answered")
+	}
+}
+
+func TestIsolate_EndsARunWithNoSandboxWhateverItsRecordHolds(t *testing.T) {
+	for name, change := range map[string]func(t *testing.T, p *Provider){
+		"a record of a run in a sandbox": func(t *testing.T, p *Provider) {
+			require.NoError(t, p.cfg.save("open", record{Spec: v1alpha1.Spec{Resources: resources}, Running: true}))
+		},
+		"a record that cannot be read": func(t *testing.T, p *Provider) {
+			require.NoError(t, os.WriteFile(filepath.Join(p.cfg.dir("open"), recordFile), []byte("{"), 0o600))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			requireSandbox(t)
+			cfg := testConfig(t)
+			opening(&cfg)
+			p := newTestProvider(t, cfg)
+			running(t, p, "open", unisolatedSpec(openBot))
+			processes := sandboxProcesses(t, runOf(p, "open"))
+			require.True(t, p.RunsOpen(openBot), "control")
+			change(t, p)
+
+			_ = p.Isolate(func(string) bool { return false })
+
+			require.Eventually(t, func() bool { return left(processes) == 0 }, leaseGrace, 10*time.Millisecond)
+			assert.False(t, p.RunsOpen(openBot))
+		})
+	}
+}
+
+func TestUnisolated_AWorkspaceOnAnEngineAccountIsNotRunWithNoSandbox(t *testing.T) {
+	cfg := Config{Unisolates: func(string) bool { return true }}
+	p := &Provider{cfg: cfg}
+	spec := unisolatedSpec(openBot)
+	require.True(t, p.opened(spec), "control")
+
+	spec.Labels[LabelAccount] = "0a1b"
+
+	assert.False(t, p.opened(spec))
+}
+
+func TestTakeOver_AnotherVersionsRunnerWithNoSandboxEndsOnceItsBotIsIsolatedAgain(t *testing.T) {
+	for name, stays := range map[string]bool{"still off": true, "on again": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			cfg, u := outlivedConfig(t)
+			cfg.ReadOnly = append(cfg.ReadOnly, cfg.Helper)
+			on := opening(&cfg)
+			before := newTestProvider(t, cfg)
+			running(t, before, "one", unisolatedSpec(openBot))
+			says(t, before, "one", agent.SessionWorking)
+			processes := sandboxProcesses(t, runOf(before, "one"))
+			require.NoError(t, before.Close())
+			ofALaterProtocol(t, cfg, u)
+
+			on.Store(stays)
+			p := newTestProvider(t, cfg)
+
+			if stays {
+				assert.NotZero(t, left(processes), "its task runs on")
+				assert.True(t, p.RunsOpen(openBot), "and it is known to have no sandbox")
+				return
+			}
+			require.Eventually(t, func() bool { return left(processes) == 0 }, leaseGrace, 10*time.Millisecond)
 		})
 	}
 }

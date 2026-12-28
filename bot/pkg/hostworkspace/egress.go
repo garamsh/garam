@@ -202,12 +202,13 @@ func (e *egressProxy) narrow(rules egressRules) {
 		}
 	}
 	e.mu.Unlock()
-	e.closeAll(closed)
+	e.closeAll(closed, errRefused.Error())
 }
 
-func (e *egressProxy) closeAll(conns []*ruledConn) {
+// closeAll closes conns and logs why.
+func (e *egressProxy) closeAll(conns []*ruledConn, why string) {
 	for _, conn := range conns {
-		e.log.Info("egress closed", "destination", conn.to)
+		e.log.Info("egress closed", "destination", conn.to, "reason", why)
 		_ = conn.Close()
 	}
 }
@@ -226,7 +227,7 @@ func (e *egressProxy) refusesPC(addr netip.Addr) error {
 		return err
 	}
 	if pcaddress.LeadsInto(here, addr) {
-		return fmt.Errorf("%s is the PC's own or in a network of the PC's", addr)
+		return pcaddress.Refusal(addr)
 	}
 
 	return nil
@@ -261,7 +262,7 @@ func (e *egressProxy) followPC(every time.Duration) {
 			}
 		}
 		e.mu.Unlock()
-		e.closeAll(closed)
+		e.closeAll(closed, "it became an address of this PC or of a network it is on")
 	}
 }
 
@@ -466,7 +467,7 @@ func closeWrite(c net.Conn) {
 // refuse answers a destination the rules do not allow with 403, and any other failure with 502.
 func (e *egressProxy) refuse(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.Is(err, errRefused) {
-		e.log.Info("egress refused", "destination", r.Host)
+		e.log.Info("egress refused", "destination", r.Host, "reason", err)
 		http.Error(w, err.Error(), http.StatusForbidden)
 		return
 	}

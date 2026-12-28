@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/netip"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -67,9 +68,10 @@ func TestService_AllowsNoAddressOfItsOwnPCsNetworks(t *testing.T) {
 		networks = []netip.Prefix{netip.MustParsePrefix(c.network)}
 		_, _, err := svc.PutObject("Bot", "ada", egressBot("ada", "example.com"), daemon.Precondition{})
 		require.NoError(t, err)
-		_, reason, _, ok := egressCondition(t, svc, "ada")
+		_, reason, message, ok := egressCondition(t, svc, "ada")
 		require.True(t, ok)
 		assert.Equal(t, c.reason, reason, c.network)
+		assert.Equal(t, c.reason == "NoAllowedHosts", strings.Contains(message, "example.com (an address of this PC or of a network it is on)"), message)
 	}
 	unread = errors.New("the kernel does not say")
 	_, _, err = svc.PutObject("Bot", "bo", egressBot("bo", "example.com"), daemon.Precondition{})

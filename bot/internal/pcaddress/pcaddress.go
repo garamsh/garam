@@ -115,10 +115,15 @@ func (t Told) Refuses(addr netip.Addr) error {
 		return err
 	}
 	if LeadsInto(networks, addr) {
-		return fmt.Errorf("%s is the PC's own or in a network of the PC's", addr)
+		return Refusal(addr)
 	}
 
 	return nil
+}
+
+// Refusal is why addr, which LeadsInto finds, is not reached, in words for the Bot and the log.
+func Refusal(addr netip.Addr) error {
+	return fmt.Errorf("%s is blocked as an address of this PC or of a network it is on", addr)
 }
 
 // nat64 and sixToFour are the prefixes whose addresses lead to the IPv4 address they carry.

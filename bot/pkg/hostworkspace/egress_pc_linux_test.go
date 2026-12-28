@@ -376,3 +376,48 @@ func TestEgressProxy_ReachesNoNetworkOfItsOwnPC(t *testing.T) {
 		})
 	}
 }
+
+// Who has a Bot refused, or cut off, by the network their PC is on reads why, in the Bot's answer and in the log.
+func TestEgressProxy_SaysThatAnAddressIsOfThePCsNetwork(t *testing.T) {
+	t.Setenv(pcaddress.Variable, "")
+	require.NoError(t, os.Unsetenv(pcaddress.Variable))
+	var joined atomic.Bool
+	joined.Store(true)
+	log := &lockedBuffer{}
+	socket := filepath.Join(gatewayDir(t), "s")
+	e, err := startEgress(socket, newEgressRules(nil, true), slog.New(slog.NewTextHandler(log, nil)), hostnet.Net{
+		LookupIP: func(context.Context, string) ([]netip.Addr, error) { return []netip.Addr{publicAddr}, nil },
+		DialAddr: func(context.Context, netip.AddrPort) (net.Conn, error) {
+			near, _ := net.Pipe()
+			return near, nil
+		},
+		Here: func() ([]netip.Prefix, error) {
+			if !joined.Load() {
+				return nil, nil
+			}
+			return []netip.Prefix{netip.PrefixFrom(publicAddr.Next(), 24)}, nil
+		},
+	})
+	require.NoError(t, err)
+	t.Cleanup(e.close)
+	bot, err := net.Dial("unix", socket)
+	require.NoError(t, err)
+	defer bot.Close()
+	_, err = io.WriteString(bot, "CONNECT site.test:443 HTTP/1.1\r\nHost: site.test:443\r\nConnection: close\r\n\r\n")
+	require.NoError(t, err)
+	answer, err := io.ReadAll(bot)
+	require.NoError(t, err)
+	const why = "93.184.216.34 is blocked as an address of this PC or of a network it is on"
+	assert.Contains(t, string(answer), "403 Forbidden")
+	assert.Contains(t, string(answer), why)
+	assert.Contains(t, log.String(), why)
+
+	joined.Store(false)
+	conn, err := e.dial(t.Context(), "tcp", "site.test:443")
+	require.NoError(t, err)
+	defer conn.Close()
+	joined.Store(true)
+	require.Eventually(t, func() bool {
+		return strings.Contains(log.String(), "it became an address of this PC or of a network it is on")
+	}, 5*time.Second, 20*time.Millisecond, log)
+}

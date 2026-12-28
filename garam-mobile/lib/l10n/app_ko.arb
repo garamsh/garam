@@ -296,5 +296,14 @@
   "passwordMaybeChanged": "비밀번호가 바뀌었을 수 있습니다. 새 비밀번호로 로그인해 보세요.",
   "mailOff": "메일을 보낼 수 없는 서버입니다.",
   "signsOthersOut": "다른 기기는 모두 로그아웃됩니다.",
-  "madeWithElsewhere": "{provider}로 만든 계정입니다. {provider} 로그인이 되는 기기나 웹에서 로그인해 비밀번호를 추가하세요."
+  "madeWithElsewhere": "{provider}로 만든 계정입니다. {provider} 로그인이 되는 기기나 웹에서 로그인해 비밀번호를 추가하세요.",
+  "notifications": "알림",
+  "notificationsSays": "새 메시지가 오면 알려 줍니다",
+  "notificationsBlocked": "휴대폰 설정에서 꺼져 있습니다",
+  "openSettings": "설정 열기",
+  "notificationsAndSecurity": "알림과 보안",
+  "notifyAsk": "알림을 받을까요?",
+  "notifyAskSays": "새 메시지가 오면 알려 드립니다.\n알림에 대화 내용은 나오지 않습니다.",
+  "notifyDecline": "받지 않기",
+  "notifyAccept": "받기"
 }

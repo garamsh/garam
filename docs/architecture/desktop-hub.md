@@ -1176,11 +1176,22 @@ to it with no allow, and a seat's bot, which asks of the whole PC, runs
 on no PC with one such bot. The bot's Inbox, task and search tools say
 that something waits for its owner in place of another bot's mail and
 task, and of what bears the outside mark among them; a write to such a
-task and what is said on it are refused. No bot is chosen for it yet and
-no request is started. No webhook is made for such a bot, and one there
+task and what is said on it are refused. The core keeps, for such a bot, the
+bots its owner chose to ask it. One on that list sends it letters and
+tasks with no allow of the owner's, except from a turn marked as begun
+outside. One chosen as starting by itself wakes it, and a request is
+started when that wake is given: of it the tools give what the bots
+that started it wrote, and a task also only where no other bot handed
+it on since its owner did. Taking a bot off, or setting it back to ask
+each time, drops what it had started. A request marked as begun outside,
+or away from this PC, starts nothing and wakes nobody there. No screen
+chooses the bots yet, and no press starts a request. No webhook is made for such a bot, and one there
 is deleted. In developer mode, where the daemon runs every bot so and
 names none, a webhook is refused and kept, and its requests wait until
-the mode is off. They do not reach what the bot itself
+the mode is off. A wait of its own wakes it, as a meeting of the owner's
+does. Owner-made GitHub automations are not in ADR 0451 decision 11's
+table: they carry no outside text, and outside events decide only when
+they run. They do not reach what the bot itself
 once answered, which a new conversation of its engine is given again.
 The switch and its screens are not built.
 The daemon says neither when a bot's isolation last changed nor, for the
@@ -1402,10 +1413,19 @@ refuse such a bot when they are built (decision 16).
   to another. The mail limit and the wake chain's limits are the
   owner's settings; the bot-to-bot switch is gone (decision 13,
   ADR-0321, migration 0051).
-- **Decided, not built: what a bot changes takes a person's press**
-  ([ADR-0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)
-  decision 8). It replaces, below, doing without asking; how is
-  ADR-0478's.
+- **Decided, not built: a bot reads its organization's people, roles and
+  teams**
+  ([ADR-0478](./adr/0478-a-bot-reads-its-organizations-people-roles-and-teams-only-in-a-turn-its-owner-typed-at-that-pc-and-a-change-takes-the-owners-press.md)).
+  The hub serves two tools to a registered bot whose owner turned it on.
+  It asks at every call that the turn in hand began with words typed in
+  the app at this PC, and not on another device, by the press of a card
+  or by garam, and that no other tool gave the turn outside content. It
+  keeps with each message whether it was typed here. What the tools
+  answer marks the turn as a document of the organization does. Where
+  two have one name the owner chooses on a card. The hub holds the
+  read's token in memory. A PC with a bot that runs without isolation
+  has no such tool, unless the organization allowed that PC. A change to
+  people or teams is to take the owner's press.
 - **Decided, not built: a personal bot manages the PC's other personal
   bots by switches**, rows of `grants` that `internal/permission`
   answers, off at first and set by the owner in the profile's "What this
@@ -1797,6 +1817,23 @@ hub decides is how a bot reaches them:
   a task becomes one once, after the new version is ready, with the
   page's ID; the page stays as it was and the task links it. A version
   gone back to shows the tasks as they were at the move.
+  **Built and not called: the files and the copy.** `personaltask.Store`
+  keeps a task as a sealed record of the personal Cowork's folder, read
+  from the disk at each call and written under a lock on that folder, so
+  two programs lose no write. `Store.Copy` makes the tasks of the pages
+  `disk.Store.TaskSources` answers and writes no page. The list of the
+  pages it has copied is a record of its own, written after the task and
+  before a task is deleted. A title past 100 characters is cut and an
+  empty one kept empty, and a text a task cannot hold, or that of a
+  page that is a canvas, is left to the link. A page written again is
+  told apart by a digest of what it holds, which leaves out each
+  participant's "later" and notice. Where the task cannot be copied
+  anew, or the page was put in the trash, the page is listed as diverged
+  with the time it was last found written. No screen, tool or start of
+  the app reaches either; the tasks are still the pages'. The function
+  that lists a page before the new version writes it, and the call of
+  `Store.Copy`, come in one change: without the first, a copy reads the
+  app's own write as an earlier version's.
 - **The tools for messages, contacts, the Cowork, comments and a bot's
   memory are `bot/api/hubtool`'s**, which a cluster's connector serves
   too
@@ -2348,9 +2385,8 @@ signs.
   — accepted, not built: a bot without isolation is known at its PC
   alone, and what of a bot is withdrawn from garam
 - [ADR-0417](./adr/0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)
-  — built: a work's name, steps, output and stop. Not built: garam being
-  sent a work's name, for the bot's owner; a PC with remote use on is to
-  send none (ADR-0447)
+  — built: a work's name, steps, output and stop. garam is sent no
+  work's name and takes none (ADR-0476)
 - [ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)
   — not built: a personal bot does its owner's task in an organization,
   apart from the person's things

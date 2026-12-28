@@ -96,13 +96,15 @@ decision, and the same partitioning serves one deployable or many.
     the filter, sort and grouping
     of its views, the roles a share names
     ([ADR-0363](./adr/0363-cowork-pages-are-served-by-a-page-family-of-operations-beside-the-deprecated-node-one-and-lib-cowork-holds-the-kinds-checks-and-view-rules.md)),
-    a task's stages, moves and questions
+    a task's stages, moves and questions, until the old operations go
     ([ADR-0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)),
     and where a comment's words stand in a page's body
     ([ADR-0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md));
-    A task's rules move to `lib/task/`, a module of its own that neither
-    imports `lib/cowork/` nor is imported by it (not built,
-    [ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md));
+  - `lib/task/`, the rules of a task the platform and the desktop app
+    apply: its stages, moves and parties, its questions, comments,
+    errand, origin and limits. It imports neither `lib/cowork/` nor a
+    client, and nothing imports it yet
+    ([ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md));
   - `lib/platform-sdk-go/`, the Go client generated from
     `api/openapi.yaml`, with `lib/platform-sdk-go/machine` generated
     from `api/machine.yaml` for a caller of the machine listener;
@@ -113,10 +115,6 @@ decision, and the same partitioning serves one deployable or many.
     `specs/remote-devices/`, held to its test vectors, which that
     folder also gives as a Go module for tests alone
     ([ADR-0459](./adr/0459-what-an-owners-devices-exchange-is-fixed-in-a-public-spec-as-one-form-of-json-that-gives-the-same-bytes-in-every-language.md));
-  - `lib/remote-ts/`, the same format for an approved browser, the
-    viewer's part alone
-    ([ADR-0467](./adr/0467-the-approved-browsers-format-is-a-typescript-package-of-its-own-that-holds-the-viewers-part-alone-and-loads-no-library.md)). `make -C lib/remote-ts check-browsers` asks
-    Chromium, Firefox and WebKit whether they keep its keys;
   - `lib/session/`, the person's session with garam-server: the
     credentials file, the device grant, the authorization code with
     PKCE the desktop app signs in by (ADR-0340) and the refresh, which

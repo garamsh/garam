@@ -158,15 +158,23 @@ func (s *service) send(
 		if !free {
 			answer, err = s.granted(ctx, Grant{Principal: from.ID, Action: action, Resource: to.ID})
 		}
+		// The list of who may ask the recipient stands for the grant.
+		if err == nil && answer == AnswerNeedsGrant {
+			chosen, failed := s.asker(ctx, from.ID, to.ID, about)
+			if failed != nil {
+				return "", failed
+			}
+			if chosen {
+				return s.letterPaced(ctx, from.ID, letter, AnswerAllow)
+			}
+		}
 		if err == nil && answer == AnswerNeedsGrant && unsure && about.Waited {
 			return AnswerWait, nil
 		}
-		if err != nil || !letter {
+		if err != nil {
 			return answer, err
 		}
-		// A letter that asks the owner is paced too, so that no bot
-		// piles requests on them past its hour.
-		return s.paced(ctx, from.ID, answer)
+		return s.letterPaced(ctx, from.ID, letter, answer)
 	}
 	// 5 and 7, which allow only what goes to a person; the hand-off
 	// rule, 6, retired with the hub's products (ADR-0275)
@@ -184,6 +192,16 @@ func (s *service) send(
 	}
 	// 8 and 9
 	return s.granted(ctx, Grant{Principal: from.ID, Action: action, Resource: to.ID})
+}
+
+// letterPaced is answer of what a bot sends another: a letter is paced,
+// one that asks the owner too, so that no bot piles requests on them past
+// its hour.
+func (s *service) letterPaced(ctx context.Context, from string, letter bool, answer Answer) (Answer, error) {
+	if !letter {
+		return answer, nil
+	}
+	return s.paced(ctx, from, answer)
 }
 
 // paced is answer, and AnswerWait where the bot from has sent the

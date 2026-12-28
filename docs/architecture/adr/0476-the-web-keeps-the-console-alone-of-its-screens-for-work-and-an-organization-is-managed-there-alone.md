@@ -3,9 +3,11 @@
 > Status: accepted, not built; supersedes in part ADR-0123 (a bot's own
 > policies alone admit it), ADR-0272 (the console's Store, and decision
 > 4), ADR-0308 (decision 3's screen under People), ADR-0370 (decision 2,
-> the console's `CoworkPort`), ADR-0393 (decision 2, done without
-> asking), ADR-0417 (decision 10), ADR-0427 (decisions 1 to 3 and 6) and
-> ADR-0457 (decisions 1 to 16)
+> the console's `CoworkPort`), ADR-0417 (decision 10), ADR-0427
+> (decisions 1 to 3 and 6) and ADR-0457 (decisions 1 to 16); decision 8
+> settled by
+> [ADR-0478](./0478-a-bot-reads-its-organizations-people-roles-and-teams-only-in-a-turn-its-owner-typed-at-that-pc-and-a-change-takes-the-owners-press.md);
+> ADR-0393 is not superseded (§Errata)
 > Date: 2026-12-28
 
 The owner (sauce) decided on 2026-12-28 that the console is the
@@ -242,3 +244,17 @@ Each lands alone and can be deployed alone.
 - Changes a bot asks for are left unconfirmed, or confirmed without
   being read.
 - People without the macOS or Windows app cannot do their day's work.
+
+## Errata
+
+- 2026-12-28 — this record says that it changes ADR-0393's decision 2,
+  and that the owner wants a press on each change a bot makes to other
+  bots. That was wrong when it was written. The owner (sauce) decided on
+  2026-12-22 that what a bot may do to other bots is set by the switches
+  of its profile, off at first, and that a bot does not ask where one is
+  on. The decision of 2026-12-28 is about managing an organization:
+  people, teams and rights. So decision 8 stands for that and does not
+  reach ADR-0393, which stands whole, and garam-server's ADR-0392 with
+  it. What is wrong is in the fourth point of the Context, the row of
+  0393 and the line on garam-server's ADR-0392 in §What each earlier ADR
+  keeps, and the last rejected alternative.

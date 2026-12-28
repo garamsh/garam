@@ -123,6 +123,7 @@ type's names.
 | `iam` | `instance` | one running copy of an installation's app, registered with a one-time token and a key it generated; garam mints the identifier, and its installation is its parent in policy (built, garam-server's `platform/internal/app`, ADR-0192) | `grn:acme/iam/instance/5f60710a1b2c3d4e` |
 | `iam` | `bot` | a bot garam declares, its identifier the declaration's; the bot records ADR-0179 renamed, which share its identifier space (its token exchange built, garam-server's `platform/internal/bot/bot.go`; the bot records moved here by migration 000100, ADR-0203) | `grn:acme/iam/bot/decl-0a1b2c3d4e5f6071` |
 | `iam` | `policy` | stored policy document | `grn:acme/iam/policy/a1b2c3d4` |
+| `iam` | `task` | a task of garam's, which is no document; no decision names one and no task is told to the policy service (declared, [ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)) | `grn:acme/iam/task/a1b2c3d4` |
 | `codehub` | `repo` | a repository codehub stores, owned by an organization, or by a project as `project/<id>/repo/<id>` once that step is taken (ADR-0141, ADR-0149; declared by the `Codehub` manifest) | `grn:acme/codehub/repo/4821` |
 
 The table holds exactly the types the catalogue declares, so a type
@@ -135,10 +136,7 @@ one bot on a standalone host until garam kept none
 the manifests dropped it with #3081, so a stored
 `iam/supervisor` name is refused as undeclared. `tool`,
 `model-provider` and `workspace` are planned under `iam` (ADR-0189,
-ADR-0180). `task` is
-planned under `iam` as `grn:<org>/iam/task/<id>`, a task of garam's that
-is no document
-([ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)).
+ADR-0180).
 The owner of `doc` and `secret` is not decided (both
 planned; a `secret` is a reference to a value an external store holds,
 never the value, ADR-0036), so any service name written for them is

@@ -252,6 +252,15 @@ type Repository interface {
 	// Unended says whether a task of a message of the automation's is
 	// pending or given.
 	Unended(ctx context.Context, automation string) (bool, error)
+	Askers(ctx context.Context, bot string) ([]Asker, error)
+	SetAsker(ctx context.Context, bot string, asker Asker) error
+	RemoveAsker(ctx context.Context, bot, asker string) error
+	// StartRequests keeps starts of bot's as started, each only where its
+	// asker's requests start by themselves now.
+	StartRequests(ctx context.Context, bot string, starts []Started) error
+	// StartedBy answers who started the request ref of bot's and is still
+	// on its list.
+	StartedBy(ctx context.Context, bot, ref string) ([]string, error)
 	// ForgetWakes drops what is kept of waking a bot that is gone.
 	ForgetWakes(ctx context.Context, bot string) error
 	// WakeEvents answers what waits to be announced to a bot with no

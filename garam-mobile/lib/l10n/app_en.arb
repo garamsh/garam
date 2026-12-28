@@ -383,5 +383,14 @@
   "mailOff": "This server sends no mail.",
   "signsOthersOut": "All other devices will be signed out.",
   "madeWithElsewhere": "This account was made with {provider}. Sign in with {provider} on a device that offers it, or on the web, to add a password.",
-  "@madeWithElsewhere": {"placeholders": {"provider": {"type": "String"}}}
+  "@madeWithElsewhere": {"placeholders": {"provider": {"type": "String"}}},
+  "notifications": "Notifications",
+  "notificationsSays": "Tells you when a message arrives",
+  "notificationsBlocked": "Turned off in your phone's settings",
+  "openSettings": "Open settings",
+  "notificationsAndSecurity": "Notifications and security",
+  "notifyAsk": "Get notifications?",
+  "notifyAskSays": "We'll tell you when a new message arrives.\nNotifications never show what was said.",
+  "notifyDecline": "Don't allow",
+  "notifyAccept": "Allow"
 }

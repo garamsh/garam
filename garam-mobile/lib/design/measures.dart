@@ -522,6 +522,12 @@ abstract final class LinkMeasures {
   static const double crewBottom = 30;
 }
 
+/// Asking whether to be told of new messages.
+abstract final class NotifyMeasures {
+  static const double tileIcon = 42;
+  static const double buttonGap = 12;
+}
+
 /// Allowing a browser by two numbers.
 abstract final class NumberMeasures {
   static const int digits = 6;

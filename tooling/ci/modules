@@ -16,13 +16,13 @@ lib/platform-sdk-go
 lib/remote
 lib/session
 lib/skilltext
+lib/task
 lib/tracing
 lib/versions
 garam-launch
 garam-cli
 lib/design
 lib/platform-sdk-ts
-lib/remote-ts
 garam-desktop/frontend
 garam-desktop/engine
 garam-desktop

@@ -165,6 +165,17 @@ type Service interface {
 	Watches(ctx context.Context) ([]Watch, error)
 	Watching(ctx context.Context, id, data string, seen time.Time) error
 	EndWatch(ctx context.Context, id, how string) error
+	// Askers answers the bots chosen to ask bot, which count where it
+	// runs with no sandbox; SetAsker chooses one, or how its requests
+	// start, and RemoveAsker takes it off. These are the owner's: no tool
+	// of a bot reaches them (ADR-0451 decisions 13 and 16).
+	Askers(ctx context.Context, bot string) ([]Asker, error)
+	SetAsker(ctx context.Context, bot string, asker Asker) error
+	RemoveAsker(ctx context.Context, bot, asker string) error
+	// AskersOf answers whose words bot is given of the request ref, a
+	// message or a task's page: those of its askers where the request was
+	// started, and none otherwise.
+	AskersOf(ctx context.Context, bot, ref string) ([]string, error)
 	// ForgetWakes drops what is kept of waking a bot that is gone.
 	ForgetWakes(ctx context.Context, bot string) error
 	// TellLimited calls tell once for each bot a limit newly holds back
@@ -241,8 +252,8 @@ type Service interface {
 }
 
 type service struct {
-	waking  func(ctx context.Context, bot string) (bool, error)
-	meeting func(ctx context.Context, bot string) (bool, error)
+	waking func(ctx context.Context, bot string) (bool, error)
+	own    func(ctx context.Context, bot string) (bool, error)
 	// deciding holds from a check to the record of what it allowed:
 	// permission.Check reserves neither the one reply nor a place under a
 	// limit, so two sends at once could both pass.
@@ -586,6 +597,7 @@ func (s *service) about(ctx context.Context, m Message) (permission.About, error
 		RepliedTo: m.RepliedTo,
 		Chain:     permission.Chain{Depth: m.Depth, Wakes: wakes, BegunOutside: outside},
 		Letter:    m.Kind == KindMail,
+		Outside:   m.Marks.Outside(),
 	}, nil
 }
 

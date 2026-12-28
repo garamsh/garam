@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -279,6 +280,10 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	permissions := permission.NewService(permissionsqlite.New(db), participants, kept, parts.Now,
 		permission.WithOrganizations(decisions), permission.WithRegistrations(registrations),
 		permission.WithIsolation(isolatedBots(parts.Seats)),
+		permission.WithAskers(func(ctx context.Context, bot, asker string) (bool, error) {
+			askers, err := kept.Askers(ctx, bot)
+			return slices.ContainsFunc(askers, func(a message.Asker) bool { return a.Bot == asker }), err
+		}),
 		permission.WithModelKeys(func(ctx context.Context, id string) (bool, error) {
 			k, err := secretRepository.Get(ctx, id)
 			return err == nil && k.Kind == secret.KindModel, err
@@ -321,9 +326,9 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 			barrier, err := wakeBarrier(ctx, bot)
 			return err == nil && barrier == "", err
 		}),
-		// A meeting of the owner's wakes a bot that runs without isolation
-		// too, and no registered one.
-		message.WithMeetings(func(ctx context.Context, bot string) (bool, error) {
+		// A meeting of the owner's and a wait of its own wake a bot that
+		// runs without isolation too, and no registered one.
+		message.WithOwnWakes(func(ctx context.Context, bot string) (bool, error) {
 			barrier, err := wakeBarrier(ctx, bot)
 			if errors.Is(err, errWakeIsolationUnknown) {
 				return true, nil

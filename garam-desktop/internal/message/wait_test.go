@@ -232,3 +232,18 @@ func TestDropWait_TheOwnerDropsAWaitWithNoTurn(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, held)
 }
+
+// ADR-0451 decision 11: a wait of its own wakes a bot that runs without
+// isolation, which no other bot's words do.
+func TestAddWait_WakesABotThatRunsWithoutIsolation(t *testing.T) {
+	h, start := working(t)
+	h.isolated = false
+	_, err := h.AddWait(t.Context(), "mira", start.ID, after(time.Hour))
+	require.NoError(t, err)
+	h.end(t, "mira", start.ID, v1alpha1.OutcomeDone)
+
+	h.later = time.Hour + time.Minute
+	h.deliver(t)
+
+	require.Len(t, h.wakes(t, "mira"), 1)
+}

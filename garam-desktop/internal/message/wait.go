@@ -85,11 +85,9 @@ func (s *service) AddWait(ctx context.Context, bot, task string, when When) (Wai
 		return Wait{}, errorx.New(errorx.KindPermissionDenied,
 			"a turn that read outside content cannot make a wait")
 	}
-	may := false
-	if s.waking != nil {
-		if may, err = s.waking(ctx, bot); err != nil {
-			return Wait{}, err
-		}
+	may, err := s.wakesItself(ctx, bot)
+	if err != nil {
+		return Wait{}, err
 	}
 	if !may {
 		return Wait{}, errorx.New(errorx.KindPermissionDenied, "garam does not wake you on this PC")

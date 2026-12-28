@@ -41,12 +41,14 @@ void forgetConfirmed() {
   );
 }
 
-/// Adds what the Android build reads codes with to the app's licences.
-void registerScannerLicences() {
+/// Adds what the Android build reads codes and is woken with to the app's
+/// licences.
+void registerRemoteLicences() {
   LicenseRegistry.addLicense(() async* {
     for (final (package, holder) in const [
       ('CameraX (androidx.camera)', 'The Android Open Source Project'),
       ('ZXing core', 'ZXing authors'),
+      ('Firebase Cloud Messaging (com.google.firebase)', 'Google LLC'),
     ]) {
       yield LicenseEntryWithLineBreaks(
         [package],

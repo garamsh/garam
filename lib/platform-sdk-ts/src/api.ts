@@ -2943,36 +2943,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/me/work-names": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the names the works of the caller's own bots have.
-         * @description What the caller's PCs told by `reportMyWorkNames`, to the session of the caller alone: no organization is named and no policy asked, and a bot's token and a delegated one are refused. A `bot` the caller does not own is answered 404, as one that does not exist. A running work whose PC has been silent for 90 seconds is left out until the PC is heard again. A screen reads it every 15 seconds while it shows it, and counts times from `now`. A garam of before answers 404.
-         */
-        get: operations["listMyWorkNames"];
-        /**
-         * Tell the names the bots of the caller's PC gave their works.
-         * @description The names alone, for their owner alone (garam ADR-0417 decision 10, garam-server ADR-0418 decision 11). The PC is the session's device. It sends at most once in 2 seconds and only as a name comes, changes or ends. An entry holds no message, step, command or output, and no word of a chat.
-         *
-         *     The body is read strictly: a member the schema does not name, and a name of more than 60 characters or of more than one line, are refused 400, and the refusal quotes no part of either. A character that draws nothing is not refused: garam leaves it out, and drops the entry of a name with nothing left.
-         *
-         *     The PC counts its changes in `revision`, as `reportMyRunner` does. A request with `changes` or `removed` is the one after the revision garam holds. Any other revision is not kept, and the answer's `revision` tells the PC to send `all`, which replaces all that garam holds of the PC. It does so also as it starts, as it signs in and after a report that failed. An `all` with no entry, sent as the PC signs out, removes everything.
-         *
-         *     The caller must own each bot: its personal record is theirs, or its registration names them as its owner. Holding `iam:bot.pc-host` is not enough. A bot that fails this is named in `refused` and the rest is kept. garam keeps 200 entries of a PC, its oldest ended going first, each while its work runs and for one hour after garam first took its end, and for one hour after the PC was last heard. A bot's token and a delegated one are refused 403. A garam of before answers 404; a PC answered 404 asks again after an hour.
-         */
-        put: operations["reportMyWorkNames"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/me/remote": {
         parameters: {
             query?: never;
@@ -12681,71 +12651,6 @@ export interface components {
             /** @description Reads the next page; absent at the end. */
             nextPageToken?: string;
         };
-        WorkNamesReport: {
-            /**
-             * Format: int64
-             * @description The PC's count of its changes: with `changes` or `removed`, the count these make it; with `all`, the one it is at.
-             */
-            revision: number;
-            /** @description The works that came, changed or ended. With `all`, those the PC has, up to 200: the running ones first, then the latest ended. */
-            changes?: components["schemas"]["WorkName"][];
-            /** @description The `id`s of works to take back, as those of a deleted chat are. */
-            removed?: string[];
-            /**
-             * @description True where `changes` replaces all that garam holds of the PC.
-             * @default false
-             */
-            all: boolean;
-        };
-        /** @description One named work of a bot of the PC. A work with no name is not sent. */
-        WorkName: {
-            /** @description The bot's GRN. */
-            bot: string;
-            /** @description Drawn at random by the PC, and derived from nothing. */
-            id: string;
-            /** @description The name the bot gave the work, one line. garam leaves out every character that draws nothing (a control or format character, a private or unassigned code point, a variation selector, a filler drawn as a blank, U+2800), and keeps no entry of a name with nothing left. */
-            name: string;
-            /** @enum {string} */
-            state: "running" | "done" | "failed" | "stopped";
-            /**
-             * Format: int64
-             * @description How long before this request the work began.
-             */
-            startedSecondsAgo: number;
-            /**
-             * Format: int64
-             * @description How long before this request it ended; absent while it runs.
-             */
-            endedSecondsAgo?: number;
-        };
-        WorkNamesState: {
-            /**
-             * Format: int64
-             * @description The revision garam holds of the PC; 0 where it holds none.
-             */
-            revision: number;
-            /** @description The GRNs of the bots the caller does not own, whose entries were not kept. */
-            refused: string[];
-        };
-        MyWorkNames: {
-            /**
-             * Format: date-time
-             * @description garam's present time, which the times beside it are of.
-             */
-            now: string;
-            works: components["schemas"]["MyWorkName"][];
-        };
-        MyWorkName: {
-            bot: string;
-            id: string;
-            name: string;
-            /** @enum {string} */
-            state: "running" | "done" | "failed" | "stopped";
-            /** Format: date-time */
-            startedAt: string;
-            /** Format: date-time */
-            endedAt?: string;
-        };
         /**
          * @deprecated
          * @enum {string}
@@ -20051,62 +19956,6 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    listMyWorkNames: {
-        parameters: {
-            query?: {
-                /** @description The GRN of one bot; absent is every bot of the caller's. */
-                bot?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The names. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MyWorkNames"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    reportMyWorkNames: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WorkNamesReport"];
-            };
-        };
-        responses: {
-            /** @description What garam holds of the PC. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WorkNamesState"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

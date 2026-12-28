@@ -33,6 +33,30 @@ const insert = "INSERT INTO messages " +
 	"(id, kind, sender, recipient, group_id, body, replied_to, sent_at, state, chain, depth, result, automation, standing, own, for_organization, outside, outside_cut, card, card_note, by_itself, marks, wake, status_only, woke) " +
 	"VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
 
+// answered has insert make a kept message the reply that has its
+// identifier: what the bot chatted in the turn and then answered with.
+const answered = " ON CONFLICT (id) DO UPDATE SET replied_to = excluded.replied_to, result = 1"
+
+// TurnChats implements message.Repository.
+func (r *Repository) TurnChats(ctx context.Context, id, recipient string) (all []message.Message, err error) {
+	rows, err := r.db.QueryContext(ctx,
+		"SELECT "+columns+" FROM turn_chats c JOIN messages m ON m.id = c.message "+
+			"WHERE c.task = ? AND m.recipient = ? AND m.state = 'sent' AND m.group_id = '' ORDER BY m.seq",
+		id, recipient)
+	if err != nil {
+		return nil, fmt.Errorf("read what the turn chatted: %w", err)
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var m message.Message
+		if err := scan(rows, &m); err != nil {
+			return nil, fmt.Errorf("read what the turn chatted: %w", err)
+		}
+		all = append(all, m)
+	}
+	return all, rows.Err()
+}
+
 // messageMarks is the marks of the message m: the ones kept with it,
 // and the outside mark, bit 1, for a request from outside or what the
 // message server carried, which a release before the marks were kept
@@ -65,6 +89,12 @@ func (r *Repository) Add(ctx context.Context, m message.Message, bot string) err
 		if m.Untold {
 			if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO untold_mail (bot, sender) VALUES (?, ?)",
 				m.Recipient, m.Sender); err != nil {
+				return err
+			}
+		}
+		if m.Turn != "" && m.Kind == message.KindChat {
+			if _, err := tx.ExecContext(ctx, "INSERT INTO turn_chats (message, task) VALUES (?, ?)",
+				m.ID, m.Turn); err != nil {
 				return err
 			}
 		}
@@ -316,7 +346,7 @@ func (r *Repository) Finish(ctx context.Context, id string, state message.TaskSt
 		if err := closeSteps(ctx, tx, id); err != nil || reply == nil {
 			return err
 		}
-		if _, err = tx.ExecContext(ctx, insert, values(*reply)...); err != nil {
+		if _, err = tx.ExecContext(ctx, insert+answered, values(*reply)...); err != nil {
 			return err
 		}
 		// The turn may have been marked since the task was read.

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
@@ -195,6 +196,9 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 			return nil, err
 		}
 		if m.Body != "" {
+			if m.ID, err = s.saidAlready(ctx, m); err != nil {
+				return nil, err
+			}
 			reply = &m
 		}
 	}
@@ -415,6 +419,25 @@ func (s *service) reply(ctx context.Context, task Task, result Result) (Message,
 	m.Chain, m.Depth, m.Result = task.Message.Chain, task.Message.Depth+1, true
 	m.Marks = task.Sends()
 	return m, nil
+}
+
+// saidAlready answers the identifier of the chat of reply's turn that
+// says the same as reply does but for the space around it, or reply's
+// own where there is none.
+func (s *service) saidAlready(ctx context.Context, reply Message) (string, error) {
+	if reply.Kind != KindChat || reply.Recipient != participant.OwnerID {
+		return reply.ID, nil
+	}
+	said, err := s.repository.TurnChats(ctx, reply.RepliedTo, reply.Recipient)
+	if err != nil {
+		return "", err
+	}
+	for _, m := range slices.Backward(said) {
+		if strings.TrimSpace(m.Body) == strings.TrimSpace(reply.Body) {
+			return m.ID, nil
+		}
+	}
+	return reply.ID, nil
 }
 
 // reasonWord is the form of every reason a daemon names (MSG-12). What

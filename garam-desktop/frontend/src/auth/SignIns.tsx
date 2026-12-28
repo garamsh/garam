@@ -30,6 +30,7 @@ import {
   useAccounts,
   USUAL,
 } from "./accounts";
+import { CopyAddress } from "./CopyAddress";
 
 // How often a sign-in the daemon is still working on is read again.
 const FOLLOW_EVERY = 2_000;
@@ -422,6 +423,13 @@ export function SignInStep({
   // It is typed into this window alone, and is given to no other.
   useBusyHands(code !== "");
   const one = signing[harness];
+  // That a sign-in expired is not said again once this is left.
+  const expired = one?.account === account && one.session?.state === "expired";
+  const leave = useRef<() => void>(undefined);
+  useEffect(() => {
+    leave.current = expired ? () => cancel(harness) : undefined;
+  });
+  useEffect(() => () => leave.current?.(), []);
   if (one?.account !== account) return null;
   const { session, wrong, failed, unsent, renewing } = one;
   const waits = !failed && session?.state === "waitingForCode";
@@ -498,6 +506,7 @@ export function SignInStep({
               {t("aiAccounts.openAgain")}
             </Button>
           )}
+          {session.url && <CopyAddress url={session.url} />}
           {/* Codex's sign-in in the browser shows no code and takes none. */}
           {harness === "codex" && !session.userCode && !session.takesCode && (
             <Button

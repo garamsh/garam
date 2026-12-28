@@ -109,6 +109,8 @@ export const shellEn = {
     "garam opened its sign-in page in your browser. Sign in there, and this window carries on by itself.",
   "signIn.waiting": "Waiting for the browser…",
   "signIn.openAgain": "Open the page again",
+  "signIn.copyAddress": "Copy address",
+  "signIn.addressCopied": "Address copied",
   "signIn.cancel": "Cancel",
   "signIn.title": "Sign in to garam",
   "signIn.why":

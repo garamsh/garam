@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import {
   SettingsButton,
   SettingsGroup,
@@ -37,6 +39,7 @@ export function Advanced({
   const t = useT();
   const { checks, setChecks, checked, checkNow, prepared, app, daemon } =
     useUpdates();
+  const [starts, setStarts] = useState(0);
   const found = checked?.state === "found" ? checked.update : undefined;
   const fromPackage =
     !prepared || (prepared.state === "done" && !!packageWhy(prepared.update));
@@ -128,8 +131,8 @@ export function Advanced({
           )}
         </SettingsGroup>
       </SettingsSection>
-      <DaemonSection core={core} />
-      <LeftFolders core={core} />
+      <DaemonSection core={core} started={() => setStarts((n) => n + 1)} />
+      <LeftFolders core={core} starts={starts} />
     </div>
   );
 }

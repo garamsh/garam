@@ -12,6 +12,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { Advanced } from "./Advanced";
 import { stubCore } from "../testing/stubCore";
+import { ListingState } from "../core/place";
 import { PackageReason } from "../core/hub";
 import type { PreparedUpdate, Update } from "../core/hub";
 import { UpdateNotice } from "./UpdateNotice";
@@ -508,4 +509,33 @@ it("a version that changes the system says so, and asks before it changes", asyn
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   await waitFor(() => expect(c.changeVersion).toHaveBeenCalledOnce());
   expect(c.installUpdate.mock.calls).toEqual([["0.1.1"], ["0.1.1"]]);
+});
+
+it("reads the folders of deleted bots again once a service started here answers", async () => {
+  let up = false;
+  const running = stubCore().daemonStatus;
+  const c = {
+    ...core(async () => update()),
+    daemonStatus: async () => {
+      const answer = await running();
+      return up ? answer : { ...answer, state: ListingState.ListingDown };
+    },
+    startService: async () => {
+      up = true;
+      return {} as never;
+    },
+    leftFolders: async () => {
+      if (!up) throw new Error("no socket");
+      return [];
+    },
+  };
+  render(withCheck(c, <Advanced core={c} />));
+  const unread = /Couldn’t read the folders of deleted bots/;
+  expect(await screen.findByText(unread)).toBeTruthy();
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Start the service" }),
+  );
+
+  await waitFor(() => expect(screen.queryByText(unread)).toBeNull());
 });

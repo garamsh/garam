@@ -13,8 +13,28 @@ import 'package:garam_remote/garam_remote.dart'
 import '../../devices/phone_keys.dart';
 import '../host_port.dart';
 
-/// How long an answer of a PC is waited for.
-const _answered = Duration(seconds: 10);
+/// How long a PC is waited for when asked for the whole of a message.
+const _opened = Duration(seconds: 10);
+
+/// How long it is waited for once it was given an answer: longer than the
+/// 30 seconds it may take to send.
+const _sent = Duration(seconds: 45);
+
+/// The reasons by which a PC says that an answer did nothing.
+const _nothingWent = {
+  'answer_on_host',
+  'approval',
+  'changed',
+  'clock',
+  'limit',
+  'released',
+  'too_late',
+  'unknown',
+  'unknown_word',
+  'value',
+  'web_off',
+  'word',
+};
 
 class Sends {
   Sends({required this.say, required this.approvalKey});
@@ -54,7 +74,7 @@ class Sends {
     required String held,
     required Space Function(remote.Space space) space,
   }) async {
-    final reply = await _ask(host, 'send.open', {'card': card});
+    final reply = await _ask(host, 'send.open', {'card': card}, _opened);
     if (reply is! remote.SendRequest) throw _refusal(reply);
     if (reply.card != card) throw const HostRefusal(Refusal.unavailable);
     final value = SendValue(
@@ -83,7 +103,13 @@ class Sends {
   /// Signs [button] of what [value] showed and gives it to the PC [host].
   /// It answers the card as it then stands, or null where the person
   /// turned back from the key's prompt, after which [value] still serves.
-  Future<Json?> answer(Hash host, SendValue value, SendButton button) async {
+  /// Nothing is given where [stands] no longer holds once it is signed.
+  Future<Json?> answer(
+    Hash host,
+    SendValue value,
+    SendButton button, {
+    required bool Function() stands,
+  }) async {
     bool current() => identical(_shown[value.cardId]?.$1, value);
     final shown = _shown[value.cardId];
     if (shown == null || !current() || !value.buttons.contains(button)) {
@@ -102,20 +128,32 @@ class Sends {
       rethrow;
     }
     // Forgotten or read anew while the person was asked.
-    if (!current()) throw const HostRefusal(Refusal.unavailable);
+    if (!current() || !stands()) {
+      throw const HostRefusal(Refusal.unavailable);
+    }
     // The PC takes a value once, whatever comes of it.
     _shown.remove(value.cardId);
-    final reply = await _ask(host, 'send.answer', {
-      'card': request.card,
-      'digest': request.digest,
-      'button': approval.button.text,
-      'value': signed.value.text,
-      'approval': {'signature': remote.toBase64(signed.signature)},
-    });
+    final Object reply;
+    try {
+      reply = await _ask(host, 'send.answer', {
+        'card': request.card,
+        'digest': request.digest,
+        'button': approval.button.text,
+        'value': signed.value.text,
+        'approval': {'signature': remote.toBase64(signed.signature)},
+      }, _sent);
+    } on Object {
+      // What was given may have reached the PC.
+      throw const HostRefusal(Refusal.unknown);
+    }
     if (reply case Word(name: 'send.result', :final data?)) {
       return data['entry']! as Json;
     }
-    throw _refusal(reply);
+    if (reply case Word(name: 'refused', data: {'reason': final String reason})
+        when _nothingWent.contains(reason)) {
+      throw _refusal(reply);
+    }
+    throw const HostRefusal(Refusal.unknown);
   }
 
   /// Drops what was shown, and fails what waits, of the PCs that [gone]
@@ -132,7 +170,12 @@ class Sends {
     }
   }
 
-  Future<Object> _ask(Hash host, String name, Json data) async {
+  Future<Object> _ask(
+    Hash host,
+    String name,
+    Json data,
+    Duration within,
+  ) async {
     final RandomId id;
     _saying++;
     final (Hash, Object)? early;
@@ -149,7 +192,7 @@ class Sends {
     _waiting[id.text] = (host: host, answer: answer);
     try {
       return await answer.future.timeout(
-        _answered,
+        within,
         onTimeout: () => throw const HostRefusal(Refusal.unavailable),
       );
     } finally {

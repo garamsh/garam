@@ -73,9 +73,17 @@ class ScriptedHost extends UnlinkedHost {
   /// Set, an answer to a send waits for it.
   Future<void>? answering;
 
+  /// Whether what was last answered is still to be given.
+  bool Function()? stands;
+
   @override
-  Future<void> answerSend(SendValue value, SendButton button) async {
+  Future<void> answerSend(
+    SendValue value,
+    SendButton button, {
+    required bool Function() stands,
+  }) async {
     asked.add('answerSend ${value.value} ${button.name}');
+    this.stands = stands;
     await answering;
     if (refusal case final refusal?) throw refusal;
   }

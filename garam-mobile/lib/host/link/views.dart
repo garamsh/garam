@@ -294,9 +294,18 @@ class HostViews {
   }
 
   /// Approves or refuses what [value] showed.
-  Future<void> answerSend(SendValue value, SendButton button) async {
+  Future<void> answerSend(
+    SendValue value,
+    SendButton button, {
+    required bool Function() stands,
+  }) async {
     final (host, id) = _reachable(value.cardId);
-    final entry = await _sends.answer(host, value, button);
+    final entry = await _sends.answer(
+      host,
+      value,
+      button,
+      stands: () => stands() && (_hosts[host]?.on ?? false),
+    );
     final held = _hosts[host]?.entries;
     if (entry != null && held != null && held.containsKey(id)) {
       // The card as it now stands, ahead of the next view.

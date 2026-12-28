@@ -242,6 +242,9 @@ enum Refusal {
   /// Only the PC's own screen does this.
   answerOnHost,
 
+  /// What was answered may have been done all the same.
+  unknown,
+
   /// Every other reason of the spec.
   unavailable,
 }

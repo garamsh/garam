@@ -101,7 +101,11 @@ class FakeHost implements HostPort {
   }
 
   @override
-  Future<void> answerSend(SendValue value, SendButton button) async {
+  Future<void> answerSend(
+    SendValue value,
+    SendButton button, {
+    required bool Function() stands,
+  }) async {
     if (!pcOn) throw const HostRefusal(Refusal.unavailable);
     _card(value.cardId, done: true);
   }

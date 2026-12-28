@@ -13,6 +13,8 @@ import 'package:garam_remote/src/send.dart' show sendDocument;
 
 import 'host_world.dart';
 
+bool _stands() => true;
+
 final _value = Hash.read('A' * 43);
 final _digest = 'C' * 43;
 
@@ -30,12 +32,24 @@ class _Phone {
   /// The PC's answers, by the name of the word they answer.
   final replies = <String, (String, Json)?>{};
 
+  /// The last whole of a message that a PC gave.
+  SendRequest? given;
+
   /// The words the PC read.
   final read = <Word>[];
   var signed = 0;
 
   /// The ID of the last word the phone said.
   late RandomId said;
+
+  /// Set, what is said from now on fails as it goes out.
+  var lost = false;
+
+  /// The other PCs that answer too.
+  final others = <Hash>[];
+
+  /// Where each word the PCs read went.
+  final went = <(Hash, Word)>[];
 
   /// Set, the PC has answered before the phone learns what it said.
   var early = false;
@@ -48,11 +62,14 @@ class _Phone {
     await world.start();
     final phone = _Phone._(world);
     phone.exchange = world.exchange(
-      onSend: (from, answers, request) =>
-          phone.views.offered(from, answers, request),
+      onSend: (from, answers, request) {
+        phone.given = request;
+        phone.views.offered(from, answers, request);
+      },
     );
     phone.views = HostViews(
       say: (host, name, data) async {
+        if (phone.lost) throw StateError('no network');
         final id = await phone.exchange.say(host, name, data: data);
         phone.said = id;
         phone._pc = phone._pc.then((_) => phone._answer());
@@ -93,9 +110,9 @@ class _Phone {
   Json value({
     List<String> buttons = const ['allow_once', 'reject_once'],
     Json? space,
-    String card = 'k',
+    String? card,
   }) => {
-    'card': card,
+    'card': ?card,
     'digest': _digest,
     'value': _value.text,
     'recipient': '이지민',
@@ -103,7 +120,7 @@ class _Phone {
     'text': '내일 보냅니다.',
     'buttons': buttons,
     'facts': [
-      {'name': '첨부', 'value': '1개'},
+      {'name': 'due', 'value': '1월 3일'},
     ],
   };
 
@@ -111,24 +128,31 @@ class _Phone {
     final given = [...world.posted];
     world.posted.clear();
     for (final one in given) {
-      final Taken taken;
-      try {
-        taken = await world.open(one);
-      } on wire.Refusal {
-        // It is for another PC.
-        continue;
+      for (final by in [null, ...others]) {
+        final Taken taken;
+        try {
+          taken = await world.open(one, by: by);
+        } on wire.Refusal {
+          // It is for another PC.
+          continue;
+        }
+        read.add(taken.word);
+        went.add((by ?? world.host, taken.word));
+        final reply = replies[taken.word.name];
+        if (reply == null) break;
+        await hear(
+          await world.from(
+            reply.$1,
+            data: reply.$1 == 'send.value'
+                ? {'card': taken.word.data!['card'], ...reply.$2}
+                : reply.$2,
+            answers: taken.id,
+            envelopeClass: EnvelopeClass.live,
+            by: by,
+          ),
+        );
+        break;
       }
-      read.add(taken.word);
-      final reply = replies[taken.word.name];
-      if (reply == null) continue;
-      await hear(
-        await world.from(
-          reply.$1,
-          data: reply.$2,
-          answers: taken.id,
-          envelopeClass: EnvelopeClass.live,
-        ),
-      );
     }
   }
 
@@ -163,7 +187,7 @@ void main() {
     expect(value.cardId, phone.held);
     expect(value.recipient, '이지민');
     expect(value.text, '내일 보냅니다.');
-    expect(value.facts.single.name, '첨부');
+    expect(value.facts.single.name, 'due');
     expect(value.buttons, [SendButton.allowOnce, SendButton.rejectOnce]);
     expect(value.recipientSpace, isA<SpaceNotKnown>());
   });
@@ -190,7 +214,7 @@ void main() {
   test('a press is signed by the approval key, over what was shown', () async {
     final value = await phone.views.openSend(phone.held);
 
-    await phone.views.answerSend(value, SendButton.rejectOnce);
+    await phone.views.answerSend(value, SendButton.rejectOnce, stands: _stands);
 
     final data = phone.word('send.answer').data!;
     expect(data['card'], 'k');
@@ -218,10 +242,10 @@ void main() {
 
   test('a value is answered once', () async {
     final value = await phone.views.openSend(phone.held);
-    await phone.views.answerSend(value, SendButton.allowOnce);
+    await phone.views.answerSend(value, SendButton.allowOnce, stands: _stands);
 
     await expectLater(
-      phone.views.answerSend(value, SendButton.allowOnce),
+      phone.views.answerSend(value, SendButton.allowOnce, stands: _stands),
       _refused(),
     );
     expect(phone.signed, 1);
@@ -232,7 +256,7 @@ void main() {
     await phone.views.openSend(phone.held);
 
     await expectLater(
-      phone.views.answerSend(old, SendButton.allowOnce),
+      phone.views.answerSend(old, SendButton.allowOnce, stands: _stands),
       _refused(),
     );
     expect(phone.signed, 0);
@@ -246,7 +270,7 @@ void main() {
     final value = await phone.views.openSend(phone.held);
 
     await expectLater(
-      phone.views.answerSend(value, SendButton.allowOnce),
+      phone.views.answerSend(value, SendButton.allowOnce, stands: _stands),
       _refused(),
     );
     expect(phone.signed, 0);
@@ -256,11 +280,11 @@ void main() {
     final value = await phone.views.openSend(phone.held);
     phone.prompt = () async => throw const KeyRefused(KeyRefusal.cancelled);
 
-    await phone.views.answerSend(value, SendButton.allowOnce);
+    await phone.views.answerSend(value, SendButton.allowOnce, stands: _stands);
 
     expect(phone.asked, ['send.open']);
     phone.prompt = null;
-    await phone.views.answerSend(value, SendButton.allowOnce);
+    await phone.views.answerSend(value, SendButton.allowOnce, stands: _stands);
     expect(phone.word('send.answer').data!['button'], 'allow_once');
   });
 
@@ -269,7 +293,7 @@ void main() {
     phone.prompt = () async => throw const KeyRefused(KeyRefusal.locked);
 
     await expectLater(
-      phone.views.answerSend(value, SendButton.allowOnce),
+      phone.views.answerSend(value, SendButton.allowOnce, stands: _stands),
       throwsA(isA<KeyRefused>()),
     );
   });
@@ -279,7 +303,7 @@ void main() {
     phone.prompt = () async => phone.views.clear();
 
     await expectLater(
-      phone.views.answerSend(value, SendButton.allowOnce),
+      phone.views.answerSend(value, SendButton.allowOnce, stands: _stands),
       _refused(),
     );
     expect(phone.asked, ['send.open']);
@@ -294,13 +318,137 @@ void main() {
     );
   });
 
-  test('a refused answer fails', () async {
+  test('a PC that says nothing went fails the answer', () async {
+    for (final reason in ['changed', 'value', 'approval', 'too_late']) {
+      final value = await phone.views.openSend(phone.held);
+      phone.replies['send.answer'] = ('refused', {'reason': reason});
+
+      await expectLater(
+        phone.views.answerSend(value, SendButton.allowOnce, stands: _stands),
+        _refused(),
+      );
+    }
+  });
+
+  test('a PC that cannot say what came of it is not taken for no', () async {
     final value = await phone.views.openSend(phone.held);
-    phone.replies['send.answer'] = ('refused', {'reason': 'too_late'});
+    phone.replies['send.answer'] = ('refused', {'reason': 'unavailable'});
 
     await expectLater(
-      phone.views.answerSend(value, SendButton.allowOnce),
+      phone.views.answerSend(value, SendButton.allowOnce, stands: _stands),
+      _refused(Refusal.unknown),
+    );
+  });
+
+  test('an answer that fails on its way out may have gone', () async {
+    final value = await phone.views.openSend(phone.held);
+    phone.prompt = () async => phone.lost = true;
+
+    await expectLater(
+      phone.views.answerSend(value, SendButton.allowOnce, stands: _stands),
+      _refused(Refusal.unknown),
+    );
+  });
+
+  test('a PC taken off the list may have acted on an answer', () async {
+    final value = await phone.views.openSend(phone.held);
+    phone.replies['send.answer'] = null;
+    final answered = phone.views.answerSend(
+      value,
+      SendButton.allowOnce,
+      stands: _stands,
+    );
+    final failed = expectLater(answered, _refused(Refusal.unknown));
+    await pumpEventQueue();
+
+    phone.views.pcs({});
+
+    await failed.timeout(const Duration(seconds: 1));
+  });
+
+  testWidgets('an answer is waited for longer than a PC takes to send', (
+    tester,
+  ) async {
+    await tester.runAsync(() => phone.views.openSend(phone.held));
+    // Views of their own, whose words no exchange has to carry: the
+    // clock of this test drives their timers alone.
+    final said = <RandomId>[];
+    final views = HostViews(
+      say: (host, name, data) async {
+        final id = RandomId.random();
+        said.add(id);
+        return id;
+      },
+      write: (host, name, {data}) async => RandomId.random(),
+      waiting: (host) async => [],
+      approvalKey: () async => phone.world.phone.approval,
+    )..pcs({phone.world.host: 'Studio'});
+    views.presence(phone.world.host, true);
+    SendValue? value;
+    unawaited(views.openSend(phone.held).then((read) => value = read));
+    await tester.pump();
+    views.offered(phone.world.host, said.last, phone.given!);
+    await tester.pump();
+
+    Object? failed;
+    unawaited(
+      views
+          .answerSend(value!, SendButton.allowOnce, stands: _stands)
+          .then((_) {}, onError: (Object error) => failed = error),
+    );
+    await tester.pump(const Duration(seconds: 31));
+    expect(failed, isNull);
+    await tester.pump(const Duration(seconds: 30));
+
+    expect((failed! as HostRefusal).reason, Refusal.unknown);
+    // What still runs by the clock ends with the views.
+    views.clear();
+  });
+
+  test('what no longer stands once signed is not given', () async {
+    final value = await phone.views.openSend(phone.held);
+
+    await expectLater(
+      phone.views.answerSend(value, SendButton.allowOnce, stands: () => false),
       _refused(),
+    );
+    expect(phone.signed, 1);
+    expect(phone.asked, ['send.open']);
+  });
+
+  test('a PC that goes off at the prompt is given nothing', () async {
+    final value = await phone.views.openSend(phone.held);
+    phone.prompt = () async => phone.views.presence(phone.world.host, false);
+
+    await expectLater(
+      phone.views.answerSend(value, SendButton.allowOnce, stands: _stands),
+      _refused(),
+    );
+    expect(phone.asked, ['send.open']);
+  });
+
+  test('two cards of two PCs are each answered to their own', () async {
+    final other = await phone.world.addPc();
+    phone.others.add(other);
+    phone.views.pcs({phone.world.host: 'Studio', other: 'Laptop'});
+    phone.views.presence(other, true);
+
+    final shown = await Future.wait([
+      phone.views.openSend(phone.held),
+      phone.views.openSend('${phone.world.host.text}/j'),
+      phone.views.openSend('${other.text}/k'),
+    ]);
+    await Future.wait([
+      for (final value in shown)
+        phone.views.answerSend(value, SendButton.allowOnce, stands: _stands),
+    ]);
+
+    expect(
+      {
+        for (final (to, word) in phone.went)
+          if (word.name == 'send.answer') (to, word.data!['card']),
+      },
+      {(phone.world.host, 'k'), (phone.world.host, 'j'), (other, 'k')},
     );
   });
 
@@ -376,7 +524,7 @@ void main() {
     addTearDown(listening.cancel);
     final value = await phone.views.openSend(phone.held);
 
-    await phone.views.answerSend(value, SendButton.allowOnce);
+    await phone.views.answerSend(value, SendButton.allowOnce, stands: _stands);
     await pumpEventQueue();
 
     final entry = (shown! as HostHome).pcs.single.entries.single;

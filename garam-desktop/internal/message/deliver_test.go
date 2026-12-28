@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -45,6 +46,8 @@ type hub struct {
 	isolated bool
 	// unwakeable are the bots that neither wake nor are woken.
 	unwakeable map[string]bool
+	// unsandboxed are the bots that run with no sandbox.
+	unsandboxed map[string]bool
 	// unsure has the daemon not say whether bots run isolated.
 	unsure bool
 	// lost drops the answer of that many gives, which the daemon took.
@@ -196,7 +199,13 @@ func (h *hub) start(t *testing.T) {
 	h.kept = kept
 	h.participants = participants
 	h.permissions = permission.NewService(permissionsqlite.New(db), participants, kept, h.now,
-		permission.WithIsolation(func(context.Context, string) (bool, bool) { return h.isolated, !h.unsure }))
+		permission.WithIsolation(func(_ context.Context, bot string) (bool, bool) {
+			return h.isolated && !h.unsandboxed[bot], !h.unsure
+		}),
+		permission.WithAskers(func(ctx context.Context, bot, asker string) (bool, error) {
+			askers, err := kept.Askers(ctx, bot)
+			return slices.ContainsFunc(askers, func(a message.Asker) bool { return a.Bot == asker }), err
+		}))
 	h.Service = message.NewService(settings{kept, h}, participants, h.permissions, h, h.now, message.WithRegistrar(&h.applications),
 		message.WithKeptHere(func(_ context.Context, bot string) (bool, error) { return h.keptHere == bot, h.keptUnknown }),
 		message.WithEngines(h),
@@ -207,7 +216,7 @@ func (h *hub) start(t *testing.T) {
 			if h.unsure {
 				return false, message.ErrUnreachable
 			}
-			return h.isolated && !h.unwakeable[bot], nil
+			return h.isolated && !h.unwakeable[bot] && !h.unsandboxed[bot], nil
 		}),
 		message.WithKeySpent(func(_ context.Context, bot string) (bool, error) { return h.spent == bot, h.unknown }))
 	all, err := participants.List(t.Context())

@@ -307,7 +307,11 @@ func (t markedTasks) List(ctx context.Context, done bool) (tasktool.List, error)
 		return tasktool.List{}, err
 	} else if open {
 		for i, one := range l.Tasks {
-			l.Tasks[i] = askedLast(t.call, one)
+			askers, err := t.service.askersOf(ctx, t.call, one.ID)
+			if err != nil {
+				return tasktool.List{}, err
+			}
+			l.Tasks[i] = askedLast(t.call, askers, one)
 		}
 	}
 	for i, one := range l.Tasks {
@@ -339,10 +343,14 @@ func (t markedTasks) Read(ctx context.Context, id string) (tasktool.Page, error)
 			return tasktool.Page{}, err
 		}
 		if open {
-			if !asks(t.call, p) {
+			askers, err := t.service.askersOf(ctx, t.call, id)
+			if err != nil {
+				return tasktool.Page{}, err
+			}
+			if !asks(t.call, askers, p) {
 				return tasktool.Page{}, errWaiting
 			}
-			p = askedPage(t.call, p)
+			p = askedPage(t.call, askers, p)
 		}
 	}
 	if err := t.service.took(ctx, t.call, t.limited, p.Task.ID); err != nil {

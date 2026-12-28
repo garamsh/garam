@@ -37,7 +37,9 @@ type service struct {
 	participants Participants
 	history      History
 	// isolated says whether a bot runs isolated; nil says none does.
-	isolated      func(ctx context.Context, bot string) (on, known bool)
+	isolated func(ctx context.Context, bot string) (on, known bool)
+	// listed says whether a bot is on another's list; nil says none is.
+	listed        func(ctx context.Context, bot, asker string) (bool, error)
 	now           func() time.Time
 	organizations orgpolicy.Service
 	registrations Registrations

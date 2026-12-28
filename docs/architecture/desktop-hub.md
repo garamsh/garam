@@ -1176,8 +1176,16 @@ to it with no allow, and a seat's bot, which asks of the whole PC, runs
 on no PC with one such bot. The bot's Inbox, task and search tools say
 that something waits for its owner in place of another bot's mail and
 task, and of what bears the outside mark among them; a write to such a
-task and what is said on it are refused. No bot is chosen for it yet and
-no request is started. No webhook is made for such a bot, and one there
+task and what is said on it are refused. The core keeps, for such a bot, the
+bots its owner chose to ask it. One on that list sends it letters and
+tasks with no allow of the owner's, except from a turn marked as begun
+outside. One chosen as starting by itself wakes it, and a request is
+started when that wake is given: of it the tools give what the bots
+that started it wrote, and a task also only where no other bot handed
+it on since its owner did. Taking a bot off, or setting it back to ask
+each time, drops what it had started. A request marked as begun outside,
+or away from this PC, starts nothing and wakes nobody there. No screen
+chooses the bots yet, and no press starts a request. No webhook is made for such a bot, and one there
 is deleted. In developer mode, where the daemon runs every bot so and
 names none, a webhook is refused and kept, and its requests wait until
 the mode is off. A wait of its own wakes it, as a meeting of the owner's
@@ -2360,9 +2368,8 @@ signs.
   — accepted, not built: a bot without isolation is known at its PC
   alone, and what of a bot is withdrawn from garam
 - [ADR-0417](./adr/0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)
-  — built: a work's name, steps, output and stop. Not built: garam being
-  sent a work's name, for the bot's owner; a PC with remote use on is to
-  send none (ADR-0447)
+  — built: a work's name, steps, output and stop. garam is sent no
+  work's name and takes none (ADR-0476)
 - [ADR-0398](./adr/0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)
   — not built: a personal bot does its owner's task in an organization,
   apart from the person's things

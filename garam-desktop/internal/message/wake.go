@@ -374,8 +374,11 @@ func (s *service) stillWakes(ctx context.Context, task Task) (bool, error) {
 			dropped = append(dropped, e.ID)
 		}
 	}
+	// Only here is a request started: what is taken back below, or was
+	// made and never given, stays unread.
 	if len(dropped) == 0 {
-		return true, nil
+		err := s.start(ctx, task.Bot, events)
+		return err == nil, err
 	}
 	if err := s.repository.DropWakeEvents(ctx, dropped); err != nil {
 		return false, err
@@ -409,6 +412,15 @@ func (s *service) mayWake(ctx context.Context, e WakeEvent) (Message, bool, erro
 	if err != nil || !known || m.Marks.Outside() {
 		return m, false, err
 	}
+	// A bot with no sandbox is given nothing that began away from this PC
+	// (ADR-0457 decision 22), and a wake that carried it would hold back
+	// all the wake carries.
+	if m.Marks.Away() {
+		open, err := s.unsandboxed(ctx, e.Bot)
+		if err != nil || open {
+			return m, false, err
+		}
+	}
 	// A wait is the bot's own, and every other event one of a sender's.
 	ids, waking := []string{e.Bot}, s.wakesItself
 	if e.Due.IsZero() {
@@ -420,6 +432,20 @@ func (s *service) mayWake(ctx context.Context, e WakeEvent) (Message, bool, erro
 			return m, false, err
 		}
 		ids = []string{e.Sender, e.Bot}
+		// A bot with no sandbox is woken by another only where its owner
+		// lets that one's requests start by themselves (ADR-0451
+		// decisions 11 and 13), whether that one runs isolated or not.
+		open, err := s.unsandboxed(ctx, e.Bot)
+		if err != nil {
+			return m, false, err
+		}
+		if open {
+			chosen, err := s.startsByItself(ctx, e.Bot, e.Sender)
+			if err != nil || !chosen {
+				return m, false, err
+			}
+			waking = s.wakesItself
+		}
 	}
 	for _, id := range ids {
 		p, err := s.participants.Resolve(ctx, id)

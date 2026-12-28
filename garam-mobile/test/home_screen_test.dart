@@ -188,6 +188,9 @@ void main() {
     expect(find.text('거실 PC'), findsOneWidget);
     // What waits there is not known.
     expect(find.text('지금 기다리는 일이 없습니다'), findsNothing);
+    // It is not said to be off.
+    expect(find.textContaining('꺼져 있어'), findsNothing);
+    expect(find.text('하는 일'), findsNothing);
   });
 
   testWidgets('the count is of everything that waits, and hidden while a '

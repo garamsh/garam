@@ -85,7 +85,7 @@ class HomeScreen extends StatelessWidget {
           for (final entry in pc.entries) () => _entry(pc, entry),
         ],
       if (home.waiting == 0) () => const _NothingWaits(),
-      if (working > 0 || off.isNotEmpty || home.lost.isNotEmpty)
+      if (working > 0 || off.isNotEmpty)
         () => _Section(
           words.working,
           count: off.isEmpty && home.lost.isEmpty ? working : null,
@@ -100,7 +100,6 @@ class HomeScreen extends StatelessWidget {
             onOpen: _opening(work.chatId),
           ),
       for (final pc in off) () => _Aside(words.workUnknown(pc.name)),
-      for (final name in home.lost) () => _Aside(words.workUnknown(name)),
     ];
     return ListView.builder(
       controller: scroll,

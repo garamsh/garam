@@ -172,7 +172,7 @@ object Push {
         manager.notify(
             1,
             android.app.Notification.Builder(context, MESSAGES)
-                .setSmallIcon(R.drawable.ic_notification)
+                .setSmallIcon(R.drawable.ic_stat_garam)
                 .setContentTitle(context.getString(R.string.push_message))
                 .setContentIntent(
                     PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_IMMUTABLE),

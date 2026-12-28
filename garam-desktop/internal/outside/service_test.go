@@ -599,8 +599,8 @@ func TestDeclare_GivesTheToolsOfTheAllowedOutputsAlone(t *testing.T) {
 	assert.ElementsMatch(t, []string{bottool.SendMail, hubtool.NameWork}, names)
 }
 
-// A confined Bot's call is made as its owner's bot, which may have had its
-// isolation turned off since the request was given.
+// A confined Bot's call is made as its owner's bot, which may have had
+// its isolation turned off since the request was given.
 func TestAdmit_RefusesWhereTheOwnersBotRunsUnisolatedNow(t *testing.T) {
 	r := newRig(t)
 	m := r.fire("body")

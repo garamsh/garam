@@ -176,8 +176,8 @@ func WithIsolation(of func(ctx context.Context, bot string) (string, error)) Opt
 	return func(s *service) { s.isolation = of }
 }
 
-// isolationOf is WithIsolation's answer for bot, ErrUnreachable where it
-// cannot be read.
+// isolationOf is WithIsolation's answer for bot, ErrUnreachable where
+// it cannot be read.
 func (s *service) isolationOf(ctx context.Context, bot string) (string, error) {
 	if s.isolation == nil {
 		return "", nil
@@ -189,8 +189,9 @@ func (s *service) isolationOf(ctx context.Context, bot string) (string, error) {
 	return now, nil
 }
 
-// forgetSwitched drops the waits made under another isolation than their
-// bot's now. One whose bot's cannot be read is kept and wakes nobody.
+// forgetSwitched drops the waits made under another isolation than
+// their bot's now. One whose bot's cannot be read is kept and wakes
+// nobody.
 func (s *service) forgetSwitched(ctx context.Context) error {
 	waits, err := s.repository.HeldWaits(ctx)
 	if err != nil {

@@ -80,5 +80,7 @@ DevicesPort phoneDevices(ApiCall call) {
       accepts: (text) => isCode(text, byNew: true),
       onCode: onCode,
     ),
+    confirms: (host) async =>
+        (await phonePeers().read(host))?.confirmed ?? const [],
   );
 }

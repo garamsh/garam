@@ -23,6 +23,14 @@ void main() {
     world.appended = null;
   });
 
+  /// What each PC has said it acts by.
+  late Map<remote.Hash, List<remote.Hash>> said;
+  Object? unread;
+  setUp(() {
+    said = {};
+    unread = null;
+  });
+
   PhoneDevices devices() => PhoneDevices(
     relay: Relay(world.call),
     store: world.store,
@@ -31,6 +39,10 @@ void main() {
     now: () async => world.moment(),
     reason: () => '확인합니다',
     camera: (_) => const SizedBox.shrink(),
+    confirms: (host) async {
+      if (unread case final Exception error) throw error;
+      return said[host] ?? const [];
+    },
   );
 
   Future<Devices> watched() => devices().watch().first;
@@ -142,6 +154,37 @@ void main() {
     expect((await seen()).last.awaiting, ['새 PC', '거실 PC']);
   });
 
+  test('a PC that acts by the removal is no longer waited for', () async {
+    final second = await world.added('거실 PC');
+    final third = await world.added('서재 PC');
+    await devices().remove(third.id.text);
+    final removal = (await world.follow())!.list.newest;
+
+    said[pc.id] = [removal];
+    expect((await seen()).last.awaiting, ['거실 PC']);
+
+    said[second.id] = [removal];
+    expect(
+      [for (final one in await seen()) one.name],
+      ['휴대폰', '새 PC', '거실 PC'],
+    );
+  });
+
+  test(
+    'a confirmation of another entry, or none read, is waited for',
+    () async {
+      final second = await world.added('거실 PC');
+      final before = (await world.follow())!.list.newest;
+      await devices().remove(second.id.text);
+
+      said[pc.id] = [before];
+      expect((await seen()).last.awaiting, ['새 PC']);
+
+      unread = const FormatException();
+      expect((await seen()).last.awaiting, ['새 PC']);
+    },
+  );
+
   test('one that no PC there then can know of is not listed', () async {
     await devices().remove(pc.id.text);
     await world.added('거실 PC');
@@ -154,7 +197,7 @@ void main() {
     await devices().remove(pc.id.text);
     final later = await world.added('서재 PC');
 
-    final list = devicesOf(world.list, later.id, const {});
+    final list = devicesOf(world.list, later.id, const {}, const {});
     expect([for (final one in list) one.name], ['휴대폰', '거실 PC', '서재 PC']);
   });
 

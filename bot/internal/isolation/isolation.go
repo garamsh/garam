@@ -1,7 +1,7 @@
-// Package isolation reads which Bots of a PC their owner turned isolation off for (garam ADR-0451).
+// Package isolation keeps which Bots of a PC their owner turned isolation off for (garam ADR-0451).
 //
 // The choice is one file for one Bot, <Dir>/<user ID>/<Bot's identity>, in a folder only root writes.
-// Nothing in this daemon writes it.
+// The daemon only reads it; "garam-bot isolation-off" and "isolation-on", run as root, write it.
 package isolation
 
 import (

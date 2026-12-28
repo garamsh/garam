@@ -23,6 +23,7 @@ import {
   org,
   pick,
   rowOf,
+  status,
   who,
 } from "../testing/automations";
 
@@ -467,4 +468,51 @@ test("is in Korean, and calls a request from outside 외부 요청", async () =>
 
   expect(screen.getByRole("radio", { name: "외부 요청" })).toBeTruthy();
   expect(document.body.textContent).not.toContain("바깥 요청");
+});
+
+test("turns on a failed automation that is off", async () => {
+  const late = {
+    ...daily,
+    spec: { ...daily.spec, on: false },
+    status: { ...status, error: "late" },
+  };
+  const core = hubWith([late], {
+    automationRows: async () => [rowOf(late, { state: "failed" })],
+  });
+  render(<Automations core={core} />);
+  await pick(await listed(late.instruction), "Turn on");
+
+  await waitFor(() =>
+    expect(core.changeAutomation).toHaveBeenCalledWith("a1", {
+      spec: { ...late.spec, on: true },
+      instruction: late.instruction,
+    }),
+  );
+});
+
+test("tells the signed out to sign in for an outside request", async () => {
+  render(
+    <Automations
+      core={hubWith([], { automationUnusable: async () => "signedOut" })}
+    />,
+  );
+  await openNew();
+  fireEvent.click(screen.getByRole("radio", { name: "Outside request" }));
+
+  expect((await screen.findByRole("status")).textContent).toBe(
+    "Sign in to garam to use outside requests.",
+  );
+});
+
+test("turns the pages of one bot's tab past its fiftieth", async () => {
+  const many = Array.from({ length: 51 }, (_, i) => ({
+    ...daily,
+    id: `a${i}`,
+    instruction: `Job ${String(i).padStart(2, "0")}`,
+  }));
+  render(<Automations core={hubWith(many)} bot="ada" />);
+  await screen.findByText("Job 00");
+  fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+
+  expect(await screen.findByText("Job 50")).toBeTruthy();
 });

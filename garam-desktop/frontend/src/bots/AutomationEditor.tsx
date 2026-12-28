@@ -562,11 +562,13 @@ export function Editor({
               )}
               {why && (
                 <p role="status">
-                  {t("automations.unableBot", {
-                    name,
-                    topic: topicParticle(name),
-                    why: t(UNABLE_WHY[why] ?? "automations.unable.signedOut"),
-                  })}
+                  {UNABLE_WHY[why]
+                    ? t("automations.unableBot", {
+                        name,
+                        topic: topicParticle(name),
+                        why: t(UNABLE_WHY[why]),
+                      })
+                    : t("automations.unableSignedOut")}
                 </p>
               )}
               {kind === "request" &&

@@ -149,22 +149,28 @@ export function Automations({
     } else close();
   };
 
+  // An automation's row may say it failed while it is off, so only its
+  // own switch says which way to turn it.
+  const on = (one: AutomationRow) =>
+    one.automation
+      ? one.automation.spec.on
+      : one.state !== "off" && one.state !== "done";
   const turn = (one: AutomationRow) => {
     setTurnFailure(undefined);
-    const off = one.state !== "off" && one.state !== "done";
+    const { automation } = one;
+    const off = on(one);
     const failed = (error: unknown) =>
       setTurnFailure(
         t(off ? "automations.turnOffFailed" : "automations.turnOnFailed", {
           reason: message(error, t),
         }),
       );
-    const { automation } = one;
     const sent = automation
       ? core.changeAutomation(automation.id, {
           instruction: automation.instruction,
-          spec: { ...automation.spec, on: !automation.spec.on },
+          spec: { ...automation.spec, on: !off },
         })
-      : core.setBotWaking(one.bot, one.state === "off");
+      : core.setBotWaking(one.bot, !off);
     sent.then(refresh, failed);
   };
 
@@ -204,7 +210,7 @@ export function Automations({
     });
 
   const toggle = (one: AutomationRow): RowAct => {
-    const off = one.state === "off" || one.state === "done";
+    const off = !on(one);
     return {
       label: t(off ? "automations.turnOn" : "automations.turnOff"),
       icon: off ? CirclePlayIcon : CirclePauseIcon,

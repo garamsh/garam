@@ -316,6 +316,7 @@ export const settingsEn = {
     "{name} {why}, so an outside request cannot be chosen.",
   "automations.unableWhy.subscription": "runs on a subscription",
   "automations.unableWhy.organization": "is in an organization",
+  "automations.unableSignedOut": "Sign in to garam to use outside requests.",
   "automations.unable.subscription":
     "Outside requests need more than a subscription",
   "automations.unable.organization":

@@ -62,6 +62,7 @@ func TestAutomationRows_PutsWhatStartsABotInOneList(t *testing.T) {
 			of("f", automation.Spec{Schedule: &day, On: true}, automation.Status{Error: "no"}),
 			of("r", automation.Spec{Webhook: true}, automation.Status{}),
 			of("g", automation.Spec{GitHub: &automation.GitHubEvent{}, On: true}, automation.Status{}),
+			of("x", automation.Spec{Schedule: &day}, automation.Status{Error: "late"}),
 		}},
 		Participants: listedBots{all: []participant.Participant{
 			{ID: "mira", Kind: participant.KindBot}, {ID: "noor", Kind: participant.KindBot},
@@ -81,12 +82,14 @@ func TestAutomationRows_PutsWhatStartsABotInOneList(t *testing.T) {
 
 	assert.Equal(t, []string{
 		"time mira on", "time mira failed", "request mira off", "github mira waiting",
+		"time mira failed",
 		"message mira on", "message noor off", "message kai held", "wait mira waiting",
 	}, states())
 
 	bots.stopped = true
 	assert.Equal(t, []string{
 		"time mira stopped", "time mira stopped", "request mira off", "github mira stopped",
+		"time mira failed",
 		"message mira stopped", "message noor off", "message kai stopped", "wait mira stopped",
 	}, states())
 }

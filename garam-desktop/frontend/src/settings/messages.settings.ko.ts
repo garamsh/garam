@@ -316,6 +316,8 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
     "{name}{topic} {why} 외부 요청을 선택할 수 없습니다.",
   "automations.unableWhy.subscription": "구독 계정을 쓰는 봇이라",
   "automations.unableWhy.organization": "조직에 있는 봇이라",
+  "automations.unableSignedOut":
+    "garam에 로그인하면 외부 요청을 쓸 수 있습니다.",
   "automations.unable.subscription": "구독 계정은 외부 요청을 쓸 수 없음",
   "automations.unable.organization": "조직 봇은 외부 요청을 쓸 수 없음",
   "automations.unable.signedOut": "garam에 로그인하면 쓸 수 있습니다",

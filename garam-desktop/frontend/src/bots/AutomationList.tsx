@@ -331,37 +331,40 @@ export function AutomationList({
             </Button>
           </>
         )}
-        {action ? (
-          <div className="ml-auto">{action}</div>
-        ) : (
-          <div className="ml-auto flex items-center gap-1 text-sm text-muted-foreground">
-            <span>
-              {t("automations.range", {
-                from: shown.length === 0 ? 0 : at * PAGE + 1,
-                to: at * PAGE + onPage.length,
-                total: shown.length,
-              })}
-            </span>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={t("automations.previous")}
-              disabled={at === 0}
-              onClick={() => setPage(at - 1)}
-            >
-              <ChevronLeftIcon />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={t("automations.following")}
-              disabled={at >= pages - 1}
-              onClick={() => setPage(at + 1)}
-            >
-              <ChevronRightIcon />
-            </Button>
-          </div>
-        )}
+        <div className="ml-auto flex items-center gap-2">
+          {/* A caller's action takes the pager's place while one page
+              holds everything. */}
+          {(!action || pages > 1) && (
+            <div className="flex items-center gap-1 text-sm text-muted-foreground">
+              <span>
+                {t("automations.range", {
+                  from: shown.length === 0 ? 0 : at * PAGE + 1,
+                  to: at * PAGE + onPage.length,
+                  total: shown.length,
+                })}
+              </span>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={t("automations.previous")}
+                disabled={at === 0}
+                onClick={() => setPage(at - 1)}
+              >
+                <ChevronLeftIcon />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={t("automations.following")}
+                disabled={at >= pages - 1}
+                onClick={() => setPage(at + 1)}
+              >
+                <ChevronRightIcon />
+              </Button>
+            </div>
+          )}
+          {action}
+        </div>
       </div>
       {shown.length === 0 ? (
         <p className="px-3 py-5 text-sm text-muted-foreground">

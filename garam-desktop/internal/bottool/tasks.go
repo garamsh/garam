@@ -356,7 +356,12 @@ func (s *service) askInTask(ctx context.Context, c Call, a askOwnerArguments) (t
 	defer s.asking.Unlock()
 	t, asked, err := s.coworks.PersonalTasks.Asked(ctx, c.Bot, a.ID, *ask)
 	switch {
-	case err != nil || asked:
+	case err != nil:
+	case asked:
+		// The one that waits is answered as a read of it would be.
+		if t, err = s.shownTask(ctx, c, t); err != nil {
+			return none, err
+		}
 	case a.ID != "":
 		t, err = tasks.Move(ctx, a.ID, tasktool.MoveDraft{
 			Move: tasktool.MoveAsk, Over: *a.Over, To: participant.OwnerID, Ask: ask,

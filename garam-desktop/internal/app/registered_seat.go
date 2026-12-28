@@ -84,6 +84,22 @@ func (h registeredHub) daemon(ctx context.Context) (place.DaemonStatus, bool) {
 	return daemon, daemon.DeveloperModeKnown
 }
 
+// unisolatedBots says whether a bot of this PC runs with no sandbox, and
+// is an error where that cannot be told. It is nil on a PC with no daemon.
+func unisolatedBots(seats SeatPlace) func(ctx context.Context, bot string) (bool, error) {
+	if seats == nil {
+		return nil
+	}
+	isolated := isolatedBots(seats)
+	return func(ctx context.Context, bot string) (bool, error) {
+		on, known := isolated(ctx, bot)
+		if !known {
+			return false, errIsolationUnknown
+		}
+		return !on, nil
+	}
+}
+
 // isolatedBots says whether a bot of this PC runs isolated now, each by
 // its own (ADR-0451 decision 26). A daemon that cannot be read, or that
 // does not say, leaves it unknown, which counts as not (ADR-0453).

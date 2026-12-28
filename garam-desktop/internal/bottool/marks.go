@@ -48,19 +48,31 @@ var errWithheld = errorx.New(errorx.KindPermissionDenied,
 	"hidden: it came from outside, and a turn that garam started is not given it. Ask your owner about it.")
 
 // withheld answers what a list of c's says in place of item's words,
-// empty where it gives them.
+// empty where it gives them: the item's marks, or its being another's
+// task of a bot with no sandbox, has them withheld.
 func (s *service) withheld(ctx context.Context, c Call, item string) (string, error) {
 	marks, err := s.messages.ItemsMarked(ctx, []string{item})
 	if err != nil {
 		return "", err
 	}
-	return s.stands(ctx, c, marks)
+	instead, err := s.stands(ctx, c, marks)
+	if err != nil || instead != "" {
+		return instead, err
+	}
+	anothers, err := s.anothersTask(ctx, c, item)
+	if anothers {
+		return waiting, nil
+	}
+	return "", err
 }
 
 // stands is withheld of words that bear marks. Those that began away and
 // are given mark the turn.
 func (s *service) stands(ctx context.Context, c Call, marks message.Marks) (string, error) {
 	if marks.Outside() {
+		if open, err := s.open(ctx, c); err != nil || open {
+			return waiting, err
+		}
 		return hidden, nil
 	}
 	if !marks.Away() {
@@ -116,6 +128,11 @@ func (s *service) took(ctx context.Context, c Call, outside bool, items ...strin
 // tookMarked is took of what bears marks.
 func (s *service) tookMarked(ctx context.Context, c Call, marks message.Marks) error {
 	if marks.Outside() {
+		if open, err := s.open(ctx, c); err != nil {
+			return err
+		} else if open {
+			return errWaiting
+		}
 		woken, err := s.messages.Woken(ctx, c.Bot, c.Task)
 		if err != nil {
 			return err
@@ -286,6 +303,13 @@ func (t markedTasks) List(ctx context.Context, done bool) (tasktool.List, error)
 	if t.limited {
 		return l, t.service.took(ctx, t.call, true)
 	}
+	if open, err := t.service.open(ctx, t.call); err != nil {
+		return tasktool.List{}, err
+	} else if open {
+		for i, one := range l.Tasks {
+			l.Tasks[i] = askedLast(t.call, one)
+		}
+	}
 	for i, one := range l.Tasks {
 		instead, err := t.service.withheld(ctx, t.call, one.ID)
 		if err != nil {
@@ -308,6 +332,18 @@ func (t markedTasks) Read(ctx context.Context, id string) (tasktool.Page, error)
 	p, err := t.Tasks.Read(ctx, id)
 	if err != nil {
 		return p, err
+	}
+	if !t.limited {
+		open, err := t.service.open(ctx, t.call)
+		if err != nil {
+			return tasktool.Page{}, err
+		}
+		if open {
+			if !asks(t.call, p) {
+				return tasktool.Page{}, errWaiting
+			}
+			p = askedPage(t.call, p)
+		}
 	}
 	if err := t.service.took(ctx, t.call, t.limited, p.Task.ID); err != nil {
 		return p, err
@@ -336,6 +372,9 @@ func (t markedTasks) Give(ctx context.Context, d tasktool.Draft) (tasktool.Task,
 
 // Move implements tasktool.Tasks.
 func (t markedTasks) Move(ctx context.Context, id string, d tasktool.MoveDraft) (tasktool.Task, error) {
+	if err := t.mayWrite(ctx, id); err != nil {
+		return tasktool.Task{}, err
+	}
 	if err := t.service.left(ctx, t.call, id); err != nil {
 		return tasktool.Task{}, err
 	}
@@ -377,6 +416,9 @@ func (t markedTasks) tell(ctx context.Context, to, page string) error {
 func (t markedTasks) Answer(
 	ctx context.Context, id, question string, d tasktool.AnswerDraft,
 ) (tasktool.Task, error) {
+	if err := t.mayWrite(ctx, id); err != nil {
+		return tasktool.Task{}, err
+	}
 	if err := t.service.left(ctx, t.call, id); err != nil {
 		return tasktool.Task{}, err
 	}

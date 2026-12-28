@@ -77,6 +77,7 @@ func (s *service) Call(ctx context.Context, c Call) Answer {
 	if refused, ok := s.unallowed(ctx, c); ok {
 		return refused
 	}
+	c.seen = &seen{anothers: map[string]bool{}}
 	answer := s.call(ctx, c)
 	// Only a call that was made is a use: a refused or failed one is
 	// not shown, and naming the work is no step of it. A use that cannot

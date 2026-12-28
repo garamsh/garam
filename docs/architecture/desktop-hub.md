@@ -1165,13 +1165,19 @@ it on the bot's answer while the place reads as developer mode. The app
 asks of each bot by its own (`place.DaemonStatus.Unsandboxed`) before it
 shows the bot to another device, runs an errand by it or lets a letter go
 to it with no allow, and a seat's bot, which asks of the whole PC, runs
-on no PC with one such bot. The switch and its screens are not built.
+on no PC with one such bot. The bot's Inbox, task and search tools say
+that something waits for its owner in place of another bot's mail and
+task, and of what bears the outside mark among them; a write to such a
+task and what is said on it are refused. No bot is chosen for it yet and
+no request is started. They do not reach what the bot itself
+once answered, which a new conversation of its engine is given again.
+The switch and its screens are not built.
 The daemon says neither when a bot's isolation last changed nor, for the
 moment it takes to end a run that was without it, that the run still is:
 a device that was not asked in between may be given that time's chat. The
-switch is not offered before the daemon says both (ADR-0457 decision 19). No tool of a
-bot changes another bot yet; the tools of ADR-0393 are to refuse such a
-bot when they are built (decision 16).
+switch is not offered before the daemon says both (ADR-0457 decision 19).
+No tool of a bot changes another bot yet; the tools of ADR-0393 are to
+refuse such a bot when they are built (decision 16).
 
 - Each personal bot has the setting "Isolation", on at first. The owner
   alone turns it off, in the app's window at that PC and with the

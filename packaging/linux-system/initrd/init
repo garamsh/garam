@@ -1,0 +1,49 @@
+#!/bin/busybox sh
+# The first program of garam's Linux on macOS. It opens the system's disk through dm-verity, with the
+# root hash of the command line, which the holder checked against the signed list (ADR-0477 decision 6),
+# and hands over to it. Anything that fails turns the machine off: no other root is ever started.
+set -eu
+
+off() {
+	echo "garam: the system is not the one signed, or cannot be read: $*"
+	/bin/busybox poweroff -f
+}
+trap 'off "the initial RAM disk ended early"' EXIT
+
+/bin/busybox mount -t proc proc /proc
+/bin/busybox mount -t sysfs sys /sys
+/bin/busybox mount -t devtmpfs dev /dev
+# What the kernel does not have built in, in the order it has to be loaded.
+if [ -f /modules/order ]; then
+	while read -r module; do
+		/bin/busybox insmod "$module" || off "no module $module"
+	done </modules/order
+fi
+
+hash='' offset=''
+for word in $(/bin/busybox cat /proc/cmdline); do
+	case $word in
+	garam.verity=*) hash=${word#*=} ;;
+	garam.hashoffset=*) offset=${word#*=} ;;
+	esac
+done
+case $hash in '' | *[!0-9a-f]*) off 'the command line names no root hash' ;; esac
+case $offset in '' | *[!0-9]*) off 'the command line names no place of the hashes' ;; esac
+
+# The system is the first disk, which the holder attaches read-only.
+tries=0
+while [ ! -b /dev/vda ]; do
+	tries=$((tries + 1))
+	[ "$tries" -lt 100 ] || off 'there is no disk'
+	/bin/busybox sleep 0.1
+done
+
+DM_DISABLE_UDEV=1 /usr/sbin/veritysetup open --panic-on-corruption --hash-offset="$offset" \
+	/dev/vda system /dev/vda "$hash" || off 'the root hash does not match'
+/bin/busybox mount -t squashfs -o ro /dev/mapper/system /newroot || off 'the system cannot be read'
+
+for d in dev sys proc; do
+	/bin/busybox mount -o move "/$d" "/newroot/$d"
+done
+trap - EXIT
+exec /bin/busybox switch_root /newroot /usr/sbin/init

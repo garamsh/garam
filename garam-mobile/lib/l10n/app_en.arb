@@ -50,6 +50,8 @@
   "takeBackAnswer": "Take back",
   "refuseSend": "Don't send",
   "allowSend": "Send",
+  "olderChat": "Show earlier messages",
+  "showRest": "Show more",
   "sendTo": "To",
   "asOf": "As of {time}",
   "@asOf": {

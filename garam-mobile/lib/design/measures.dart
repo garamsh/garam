@@ -133,6 +133,8 @@ abstract final class ConversationMeasures {
   static const double statusGap = 6;
 
   /// How near the end still counts as reading the end.
+  static const double olderWithin = 300;
+  static const double moreHeight = 44;
   static const double followWithin = 40;
   static const text = TextSpec(size: 16, height: 1.55);
   static const time = TextSpec(size: 13.5, height: 1.55, tabular: true);

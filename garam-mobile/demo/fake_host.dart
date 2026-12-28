@@ -94,6 +94,13 @@ class FakeHost implements HostPort {
   @override
   Future<void> takeBackAnswer(String cardId) async => _card(cardId);
 
+  /// The demo chats are held whole.
+  @override
+  Future<void> loadOlder(String chatId) async {}
+
+  @override
+  Future<void> loadRest(String chatId, String entryId) async {}
+
   @override
   Future<SendValue> openSend(String cardId) async {
     if (!pcOn) throw const HostRefusal(Refusal.unavailable);

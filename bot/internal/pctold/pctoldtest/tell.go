@@ -1,5 +1,5 @@
-// Package pcaddresstest writes, for a test, what pcaddress reads.
-package pcaddresstest
+// Package pctoldtest writes, for a test, what pctold reads.
+package pctoldtest
 
 import (
 	"fmt"
@@ -8,14 +8,14 @@ import (
 	"time"
 )
 
-// Tell puts the PC's addresses, a JSON list, at file, to hold for left.
-func Tell(t *testing.T, file, networks string, left time.Duration) {
+// Tell puts members, those of the JSON object that are its own, at file, to hold for left.
+func Tell(t *testing.T, file, members string, left time.Duration) {
 	t.Helper()
-	Write(t, file, Content(t, networks, left, 0))
+	Write(t, file, Content(t, members, left, 0))
 }
 
-// Content is a file's content that holds for left, whose wall clock is off by so much.
-func Content(t *testing.T, networks string, left, off time.Duration) string {
+// Content is a file's content with members that holds for left, whose wall clock is off by so much.
+func Content(t *testing.T, members string, left, off time.Duration) string {
 	t.Helper()
 	raw, err := os.ReadFile("/proc/uptime")
 	if err != nil {
@@ -28,7 +28,7 @@ func Content(t *testing.T, networks string, left, off time.Duration) string {
 	until := up + left.Seconds()
 	wall := (time.Duration(time.Now().UnixNano()) + left + off).Seconds()
 
-	return fmt.Sprintf(`{"until":%f,"wall":%f,"networks":%s}`, until, wall, networks)
+	return fmt.Sprintf(`{"until":%f,"wall":%f,%s}`, until, wall, members)
 }
 
 // Write replaces file whole.

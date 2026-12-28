@@ -1804,7 +1804,8 @@ hub decides is how a bot reaches them:
   **Built and not called: the files and the copy.** `personaltask.Store`
   keeps a task as a sealed record of the personal Cowork's folder, read
   from the disk at each call and written under a lock on that folder, so
-  two programs lose no write. `Store.Copy` makes the tasks of the pages
+  two programs lose no write. A task's added readers and its comments are
+  kept in its record, by `lib/task`'s limits. `Store.Copy` makes the tasks of the pages
   `disk.Store.TaskSources` answers and writes no page. The list of the
   pages it has copied is a record of its own, written after the task and
   before a task is deleted. A title past 100 characters is cut and an

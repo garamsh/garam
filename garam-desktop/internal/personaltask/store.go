@@ -101,8 +101,8 @@ func (s *Store) Create(ctx context.Context, t Task) (kept Task, err error) {
 
 // Change runs change on the task id as it stands and keeps what it
 // leaves as its next version. read is the Version its caller read the
-// task's words at: where the title, text, due date or links were
-// written since, it is task.ErrChanged (ADR-0475 decision 3). A move
+// task's words at: where the title, text, due date, links or readers
+// were written since, it is task.ErrChanged (ADR-0475 decision 3). A move
 // reads none and passes 0. An error of change keeps nothing.
 func (s *Store) Change(ctx context.Context, id string, read int, change func(*Task) error) (kept Task, err error) {
 	release, err := s.records.Lock(ctx, lockName)
@@ -122,7 +122,9 @@ func (s *Store) Change(ctx context.Context, id string, read int, change func(*Ta
 	if err != nil {
 		return Task{}, err
 	}
-	if err := change(&t); err != nil {
+	if err := change(&t); errors.Is(err, errAsItStands) {
+		return t, nil
+	} else if err != nil {
 		return Task{}, err
 	}
 	after, err := wordsOf(t)
@@ -138,7 +140,7 @@ func (s *Store) Change(ctx context.Context, id string, read int, change func(*Ta
 
 // wordsOf is what a writer names the version of.
 func wordsOf(t Task) ([]byte, error) {
-	data, err := json.Marshal([]any{t.Title, t.Text, t.Due, t.Links})
+	data, err := json.Marshal([]any{t.Title, t.Text, t.Due, t.Links, t.Readers})
 	if err != nil {
 		return nil, errorx.Wrap(err, "read a task's words")
 	}

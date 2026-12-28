@@ -318,6 +318,19 @@ func TestPaused_IsWhatTheOwnerStopped(t *testing.T) {
 	require.ErrorIs(t, err, errand.ErrGone)
 }
 
+// unisolated has the daemon say that the isolation of the bot name is off.
+func unisolated(name string) func(string, map[string]any) {
+	return func(path string, answer map[string]any) {
+		switch path {
+		case v1alpha1.Prefix + "/place":
+			answer["developerMode"] = true
+		case v1alpha1.Prefix + "/objects/Bot":
+			answer["items"] = []any{map[string]any{"unisolated": true,
+				"object": map[string]any{"kind": "Bot", "metadata": map[string]any{"name": name}}}}
+		}
+	}
+}
+
 func TestUnable_SaysWhyAndNeverVouchesForWhatItDoesNotKnow(t *testing.T) {
 	bot := func(reason string) func(string, map[string]any) {
 		return func(path string, answer map[string]any) {
@@ -340,6 +353,8 @@ func TestUnable_SaysWhyAndNeverVouchesForWhatItDoesNotKnow(t *testing.T) {
 				answer["developerMode"] = true
 			}
 		}, errand.ReasonDeveloperMode},
+		"its own isolation off":       {unisolated("scout"), errand.ReasonDeveloperMode},
+		"another bot's isolation off": {unisolated("noah"), ""},
 		"an older daemon": {func(path string, answer map[string]any) {
 			if path == v1alpha1.VersionsPath {
 				answer["versions"] = []any{map[string]any{"version": v1alpha1.Version, "specRelease": "0.35.0"}}

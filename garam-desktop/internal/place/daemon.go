@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
@@ -26,6 +27,10 @@ type DaemonStatus struct {
 	// DeveloperMode is whether the host sandbox's workspaces run with
 	// no sandbox (PLACE-2), where DeveloperModeKnown.
 	DeveloperMode bool `json:"developerMode"`
+	// Unisolated are the Bots whose isolation the person turned off, in
+	// order (OBJ-12). The place's DeveloperMode is true while it holds
+	// one (PLACE-2), so what asks of one bot asks Unsandboxed.
+	Unisolated []string `json:"unisolated,omitempty"`
 	// BotsMemory is the limit of all Bots' memory together, nil where
 	// the daemon holds them to none or serves no such release (PLACE-4).
 	BotsMemory *v1alpha1.BotsMemory `json:"botsMemory,omitempty"`
@@ -42,6 +47,21 @@ type DaemonStatus struct {
 	Run   string    `json:"-"`
 	Since time.Time `json:"-"`
 }
+
+// Unsandboxed says whether bot runs with no sandbox, where
+// DeveloperModeKnown: its own isolation is off, or the daemon is in the
+// developer mode that runs them all so. The daemon turns no one bot's
+// isolation off in that mode, so a Bot named says it is not on.
+func (d DaemonStatus) Unsandboxed(bot string) bool {
+	if len(d.Unisolated) > 0 {
+		return slices.Contains(d.Unisolated, bot)
+	}
+	return d.DeveloperMode
+}
+
+// unisolatedSince is the release whose Bots say whether their isolation
+// is off (OBJ-12).
+const unisolatedSince = "0.57.0"
 
 // workspaceVersionSince is the release whose workspaces say which
 // version runs them (WS-3).
@@ -81,6 +101,11 @@ func (c *Client) Daemon(ctx context.Context) (DaemonStatus, error) {
 		if v.Version == v1alpha1.Version && covers(v.SpecRelease, sandboxRequiredSince) {
 			status.KeepsSandboxed = true
 		}
+		if v.Version == v1alpha1.Version && covers(v.SpecRelease, unisolatedSince) && held.DeveloperMode {
+			if status.Unisolated, err = c.unisolated(ctx); err != nil {
+				return DaemonStatus{}, err
+			}
+		}
 		if v.Version == v1alpha1.Version && covers(v.SpecRelease, workspaceVersionSince) {
 			if status.Behind, err = c.behind(ctx, status.Version); err != nil {
 				return DaemonStatus{}, err
@@ -113,6 +138,22 @@ func (c *Client) SetBotsMemory(ctx context.Context, limit uint64) error {
 		return a.failure(http.MethodPut, path)
 	}
 	return nil
+}
+
+// unisolated are the names of the Bots whose isolation is off.
+func (c *Client) unisolated(ctx context.Context) ([]string, error) {
+	objects, err := c.list(ctx, v1alpha1.KindBot)
+	if err != nil {
+		return nil, err
+	}
+	var bots []string
+	for key, e := range objects {
+		if e.Unisolated {
+			bots = append(bots, strings.TrimPrefix(key, v1alpha1.KindBot+"/"))
+		}
+	}
+	slices.Sort(bots)
+	return bots, nil
 }
 
 // behind are the Bots that a version other than version still runs.

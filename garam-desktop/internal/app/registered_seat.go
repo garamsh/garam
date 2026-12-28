@@ -65,26 +65,32 @@ func (h registeredHub) RequireSandbox(ctx context.Context, bot string) error {
 // DeveloperMode implements registeredbot.Hub. A daemon that cannot be
 // read leaves it unknown.
 func (h registeredHub) DeveloperMode(ctx context.Context) (on, known bool) {
+	daemon, known := h.daemon(ctx)
+	return daemon.DeveloperMode, known
+}
+
+// daemon is what the daemon says, and whether it says how it runs bots.
+func (h registeredHub) daemon(ctx context.Context) (place.DaemonStatus, bool) {
 	if h.seats == nil {
-		return false, false
+		return place.DaemonStatus{}, false
 	}
 	ctx, cancel := context.WithTimeout(ctx, listWait)
 	defer cancel()
 	daemon, err := h.seats.Daemon(ctx)
 	if err != nil {
 		slog.WarnContext(ctx, "the daemon did not say whether it runs bots with no sandbox", "error", err)
-		return false, false
+		return place.DaemonStatus{}, false
 	}
-	return daemon.DeveloperMode, daemon.DeveloperModeKnown
+	return daemon, daemon.DeveloperModeKnown
 }
 
-// isolatedBots says whether a bot of this PC runs isolated now: the
-// daemon runs all of them one way. One that cannot be read, or that does
-// not say, leaves it unknown, which counts as not (ADR-0453).
+// isolatedBots says whether a bot of this PC runs isolated now, each by
+// its own (ADR-0451 decision 26). A daemon that cannot be read, or that
+// does not say, leaves it unknown, which counts as not (ADR-0453).
 func isolatedBots(seats SeatPlace) func(ctx context.Context, bot string) (on, known bool) {
-	return func(ctx context.Context, _ string) (bool, bool) {
-		developer, known := registeredHub{seats: seats}.DeveloperMode(ctx)
-		return known && !developer, known
+	return func(ctx context.Context, bot string) (bool, bool) {
+		daemon, known := registeredHub{seats: seats}.daemon(ctx)
+		return known && !daemon.Unsandboxed(bot), known
 	}
 }
 

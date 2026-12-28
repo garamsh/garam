@@ -33,7 +33,7 @@ func translate(err error) error {
 }
 
 // Unable implements errand.Place. A daemon that does not say whether it
-// runs in developer mode is not vouched for. A bot that is to stop after
+// runs the bot with no sandbox is not vouched for. A bot that is to stop after
 // its task counts as paused, which is what its owner asked for.
 func (p *Place) Unable(ctx context.Context, bot string) (errand.Reason, error) {
 	d, err := p.client.Describe(ctx, bot)
@@ -54,7 +54,7 @@ func (p *Place) Unable(ctx context.Context, bot string) (errand.Reason, error) {
 	if err != nil {
 		return "", err
 	}
-	if !status.DeveloperModeKnown || status.DeveloperMode {
+	if !status.DeveloperModeKnown || status.Unsandboxed(bot) {
 		return errand.ReasonDeveloperMode, nil
 	}
 	if d.Settings.Environment.Kind != place.KindHostSandbox {

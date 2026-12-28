@@ -1,6 +1,11 @@
 package place_test
 
 import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -95,4 +100,36 @@ func TestLeftRecords_ReadsTheReferencePlaces(t *testing.T) {
 
 	_, err = client.LeftRecords(t.Context(), "opencode")
 	require.ErrorIs(t, err, place.ErrNoAccounts)
+}
+
+// The daemon says developerMode while any bot's isolation is off
+// (PLACE-2), and which on each bot (OBJ-12).
+func TestDaemon_NamesTheBotsWhoseIsolationIsOff(t *testing.T) {
+	daemon := reference.New(reference.Options{Admitted: []int{os.Getuid()}, Owners: []int{os.Getuid()}})
+	next := daemon.Handler()
+	serveHandler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/place"):
+			answer := httptest.NewRecorder()
+			next.ServeHTTP(answer, r)
+			var held map[string]any
+			assert.NoError(t, json.Unmarshal(answer.Body.Bytes(), &held))
+			held["developerMode"] = true
+			w.Header().Set("Content-Type", "application/json")
+			assert.NoError(t, json.NewEncoder(w).Encode(held))
+		case strings.HasSuffix(r.URL.Path, "/objects/Bot"):
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"items":[{"unisolated":true,"object":{"kind":"Bot","metadata":{"name":"noah"}}},{"object":{"kind":"Bot","metadata":{"name":"mira"}}}]}`))
+		default:
+			next.ServeHTTP(w, r)
+		}
+	}))
+
+	status, err := place.New(nil).Daemon(t.Context())
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"noah"}, status.Unisolated)
+	assert.True(t, status.Unsandboxed("noah"))
+	assert.False(t, status.Unsandboxed("mira"))
+	assert.True(t, place.DaemonStatus{DeveloperMode: true}.Unsandboxed("mira"), "the developer mode that runs them all so")
 }

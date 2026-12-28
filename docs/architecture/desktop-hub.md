@@ -1137,8 +1137,15 @@ The organization's list of registered bots shows it
 once the registered bot's record carries the value (#2779;
 [ADR-0253](./adr/0253-a-bot-reaches-no-other-principals-workspace-by-path-in-any-workspace-kind-and-what-the-pc-cannot-close-is-shown-on-its-status.md)).
 
-**Decided, not built: one bot runs without isolation, and developer mode
-goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-turns-it-on-at-that-pc-with-the-systems-password-and-this-replaces-developer-mode.md)).
+**Decided, built in part: one bot runs without isolation, and developer
+mode goes** ([ADR-0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-turns-it-on-at-that-pc-with-the-systems-password-and-this-replaces-developer-mode.md)).
+
+Built: the daemon runs one bot so where the PC's entry says, and names
+it on the bot's answer while the place reads as developer mode. The app
+asks of each bot by its own (`place.DaemonStatus.Unsandboxed`) before it
+shows the bot to another device, runs an errand by it or lets a letter go
+to it with no allow, and a seat's bot, which asks of the whole PC, runs
+on no PC with one such bot. The switch and its screens are not built.
 
 - Each personal bot has the setting "Isolation", on at first. The owner
   alone turns it off, in the app's window at that PC and with the

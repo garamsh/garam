@@ -68,6 +68,35 @@ void main() {
     expect(find.text('PC에서만 볼 수 있는 대화가 있습니다'), findsOneWidget);
   });
 
+  testWidgets('a work shows its steps, and a step what it put out', (
+    tester,
+  ) async {
+    usePhone(tester);
+    await _open(tester, FakeHost(), chatId: demoChats.first.id);
+    expect(find.text('작업 4개'), findsOneWidget);
+    expect(find.text('1분 20초'), findsOneWidget);
+
+    await tester.tap(find.text('작업 4개'));
+    await tester.pumpAndSettle();
+    expect(find.text('작업 기록'), findsOneWidget);
+    expect(find.text('결제 기록 읽기'), findsOneWidget);
+    expect(find.text('287'), findsNothing);
+
+    await tester.tap(find.text('결제 기록 읽기'));
+    await tester.pumpAndSettle();
+    expect(find.text('287'), findsOneWidget);
+  });
+
+  testWidgets('the steps are not offered while the PC is off', (tester) async {
+    usePhone(tester);
+    await _open(tester, FakeHost(pcOn: false), chatId: demoChats.first.id);
+
+    await tester.tap(find.text('작업 4개'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('작업 기록'), findsNothing);
+  });
+
   testWidgets('a growing reply is followed only from the end', (tester) async {
     usePhone(tester);
     final host = ScriptedHost(_talk(40));

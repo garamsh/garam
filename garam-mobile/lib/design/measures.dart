@@ -717,3 +717,20 @@ abstract final class TaskMeasures {
   static const stage = TextSpec(size: 14);
   static const yours = TextSpec(size: 14, weight: 600);
 }
+
+/// The line of what a bot did for a message, and the sheet of its steps.
+abstract final class WorkMeasures {
+  static const double height = 26;
+  static const double gap = 7;
+  static const double icon = 16;
+  static const double chevron = 15;
+  static const text = TextSpec(size: 14);
+  static const title = TextSpec(size: 18, weight: 700);
+  static const step = TextSpec(size: 15);
+  static const code = TextSpec(size: 13, height: 1.45);
+  static const double stepTop = 10;
+  static const double nest = 24;
+
+  /// The most of the screen the sheet of steps takes.
+  static const double sheet = 0.8;
+}

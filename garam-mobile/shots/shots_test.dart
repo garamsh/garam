@@ -13,6 +13,8 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:garam_mobile/devices/page_tile.dart';
 import 'package:garam_mobile/notices/notices_port.dart';
 import 'package:garam_mobile/notices/notify_ask_screen.dart';
+import 'package:garam_mobile/chat/conversation.dart';
+import 'package:garam_mobile/chat/work_line.dart';
 import 'package:garam_mobile/app/garam_app.dart';
 import 'package:garam_mobile/app/tab_shell.dart';
 import 'package:garam_mobile/auth/lock_port.dart';
@@ -142,6 +144,10 @@ Future<void> _show(
     ),
   );
   await tester.pump(const Duration(milliseconds: 300));
+  await _loadImages(tester);
+}
+
+Future<void> _loadImages(WidgetTester tester) async {
   await tester.runAsync(() async {
     for (final element in find.byType(Image).evaluate().toList()) {
       await precacheImage((element.widget as Image).image, element);
@@ -1196,6 +1202,8 @@ Map<String, Finder> _chatParts() {
       .first;
   return {
     'header': header,
+    'work': find.byType(WorkLineView),
+    'work time': find.text('1분 20초'),
     'back': _within(header, find.byType(InkResponse)),
     'face': _within(header, find.byType(BotAvatar)),
     'name': _within(header, find.text('진')),
@@ -1953,6 +1961,44 @@ void main() {
         await _showChat(tester, phone, theme: theme, textScale: phone.largest);
         expect(tester.takeException(), isNull);
         await _save(tester, '${phone.name}-talk-${theme.name}-largest');
+        for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
+          await _show(
+            tester,
+            phone,
+            theme: theme,
+            textScale: scale,
+            host: FakeHost(),
+          );
+          // The running mark never stops, so nothing here settles.
+          for (final finder in [
+            find.byType(ChatRow).first,
+            find.text('작업 4개'),
+            find.text('결제 기록 읽기'),
+          ]) {
+            // Larger text leaves the work's line above what is built.
+            if (finder.evaluate().isEmpty) {
+              await tester.dragUntilVisible(
+                finder,
+                find
+                    .descendant(
+                      of: find.byType(Conversation),
+                      matching: find.byType(Scrollable),
+                    )
+                    .first,
+                const Offset(0, 120),
+              );
+            }
+            await tester.ensureVisible(finder);
+            await tester.pump();
+            await tester.tap(finder);
+            await tester.pump();
+            await tester.pump(const Duration(seconds: 1));
+          }
+          expect(tester.takeException(), isNull);
+          await _loadImages(tester);
+          await _save(tester, '${phone.name}-steps-${theme.name}$size');
+          await tester.pumpWidget(const SizedBox());
+        }
         await _showKept(tester, phone, theme: theme);
         await _save(tester, '${phone.name}-kept-${theme.name}');
         await _showKept(tester, phone, theme: theme, textScale: phone.largest);

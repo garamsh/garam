@@ -7,6 +7,7 @@ import '../l10n/app_localizations.dart';
 import 'more_row.dart';
 import 'owner_words.dart';
 import 'reply.dart';
+import 'work_line.dart';
 
 /// What was said, the latest at the bottom. What was there when the chat
 /// opened lies above the centre of the scroll and what came after below
@@ -20,6 +21,7 @@ class Conversation extends StatefulWidget {
     required this.onSendAgain,
     required this.onOlder,
     required this.onRest,
+    required this.onSteps,
   });
 
   final Chat chat;
@@ -28,6 +30,7 @@ class Conversation extends StatefulWidget {
   final void Function(String wordsId) onSendAgain;
   final VoidCallback onOlder;
   final void Function(String entryId) onRest;
+  final void Function(String workId) onSteps;
 
   @override
   State<Conversation> createState() => _ConversationState();
@@ -133,6 +136,13 @@ class _ConversationState extends State<Conversation> {
               ),
             ),
           ),
+        ),
+        WorkLine() => WorkLineView(
+          entry,
+          now: widget.now,
+          onOpen: widget.chat.pcOn && entry.steps > 0
+              ? () => widget.onSteps(entry.work)
+              : null,
         ),
         BotReply() => whole(
           entry,

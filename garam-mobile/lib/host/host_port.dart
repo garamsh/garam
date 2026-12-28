@@ -25,6 +25,10 @@ abstract interface class HostPort {
   /// Reads the rest of an entry whose text was cut, likewise.
   Future<void> loadRest(String chatId, String entryId);
 
+  /// The steps of the work [workId] of a chat that is being read, and
+  /// again as they change. Nothing comes before the PC has told them.
+  Stream<List<WorkStep>> watchSteps(String chatId, String workId);
+
   /// Takes the owner's words for the chat. It completes once this phone
   /// holds them; the chat's stream shows how far they get.
   Future<void> send(String chatId, String text);

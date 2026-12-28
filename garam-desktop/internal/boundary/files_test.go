@@ -33,6 +33,7 @@ var writersInto = map[string]string{
 	"internal/app/cowork_files.go OpenFile":                                   "makes a file the person saves outside the folder, and only a new one",
 	"internal/app/skillfile_unix.go OpenFile":                                 "reads the file the person picked",
 	"internal/app/daemon.go WriteFile":                                        "writes into the daemon's folder of before",
+	"internal/instance/instance.go OpenFile":                                  "opens a lock, which stays empty",
 	"internal/launched/launched.go OpenFile":                                  "makes a mark in the launcher's folder",
 	"internal/update/disk_linux.go OpenFile":                                  "opens a lock in the folder of versions, which stays empty",
 	"internal/update/download.go OpenFile":                                    "goes on with a download in the folder of versions, from where it was cut short",

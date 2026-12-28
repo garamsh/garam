@@ -2,7 +2,11 @@
 
 > Status: accepted; supersedes in part ADR-0269 (an organization's
 > screens under its Admin) and ADR-0397 (the groups' place, Manage's
-> members and invitations)
+> members and invitations);
+> superseded in part by
+> [ADR-0476](./0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)
+> (decisions 1 to 3 and 6: the settings hold no screen of an
+> organization; not built)
 > Date: 2026-12-26
 
 ## Context

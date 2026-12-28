@@ -42,10 +42,14 @@ How garam-server stores, wakes and judges these is garam-server's
   ([ADR-0393](./adr/0393-what-a-bot-may-do-to-other-bots-is-switches-on-its-profile-off-at-first-done-without-asking-where-on-and-never-past-what-the-bot-and-its-owner-hold.md)):
   make, change, start and stop, give connectors and secrets, change
   permissions, delete, and manage bots with more rights. All are off at
-  first, and one that is on is done without asking. A bot never acts on
-  itself, gives nothing it does not hold, and changes no bot that holds
-  more unless the last is on. Only a person who could do the same chats
-  with it or gives it a task, and a task whose page anybody else changes
+  first, and one that is on was to be done without asking. That no
+  longer holds: a change takes the press of the person who asked, who
+  may do no less
+  ([ADR-0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)
+  decision 8), and the rest is ADR-0478's. A bot never acts on itself,
+  gives nothing it does not hold, and changes no bot that holds more
+  unless the last is on. Only a person who could do the same chats with
+  it or gives it a task, and a task whose page anybody else changes
   is held for it until such a person confirms it. For a bot on a cluster
   garam keeps the switches, asks of the owner and the bot, and records
   each change (garam-server ADR-0392); the tools are its connector's.

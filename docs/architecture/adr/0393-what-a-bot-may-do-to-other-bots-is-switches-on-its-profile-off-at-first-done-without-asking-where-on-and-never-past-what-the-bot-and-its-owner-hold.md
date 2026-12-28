@@ -4,7 +4,11 @@
 > [ADR-0451](./0451-one-bot-runs-without-isolation-where-its-owner-turns-it-on-at-that-pc-with-the-systems-password-and-this-replaces-developer-mode.md)
 > (no bot changes one that runs without isolation); decision 17 built in
 > part by
-> [ADR-0453](./0453-a-letter-between-the-owners-bots-on-one-pc-goes-with-no-allow.md)
+> [ADR-0453](./0453-a-letter-between-the-owners-bots-on-one-pc-goes-with-no-allow.md);
+> superseded in part by
+> [ADR-0476](./0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)
+> (decision 2: a switch that is on no longer does without asking; not
+> built)
 > Date: 2026-12-22
 
 The owner's decision of 2026-12-22 (sauce), with its answers of the same

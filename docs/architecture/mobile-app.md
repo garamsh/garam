@@ -125,6 +125,9 @@ until Cowork is read there.
   nothing opens.
 - **Android libraries are pinned by version**, with no file of their
   hashes.
+- **Decided, not built: no browser is a device**
+  ([ADR-0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)),
+  so what the two points below do for a browser goes.
 - **The settings list the account's devices and allow a new PC or a
   browser**: each device but this phone can be taken away once the person
   says so. The person first chooses a phone, a PC or a browser, which the

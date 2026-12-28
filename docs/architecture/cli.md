@@ -149,6 +149,10 @@ built it is read where the session's bearer is answered,
 - **The API still decides.** The organization comes from `--org` as
   for anyone. garam refuses any but the bot's own, as it refuses the
   operations ADR-0123 keeps from a bot whatever its policies say.
+- **The bot's own policies are no longer enough for a change**
+  ([ADR-0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)
+  decision 8): it takes the press of the person who asked. How is
+  ADR-0478's.
 
 ## What it keeps
 

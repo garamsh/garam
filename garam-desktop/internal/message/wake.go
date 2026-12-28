@@ -339,7 +339,8 @@ func (s *service) wakeBot(ctx context.Context, bot string, events []WakeEvent, s
 	var dropped []int64
 	limited := false
 	for _, e := range events {
-		if e.Pressed {
+		// A quiet one wakes nobody, also where it could not be judged above.
+		if e.Pressed || e.Quiet {
 			continue
 		}
 		m, may, err := s.mayWake(ctx, e)

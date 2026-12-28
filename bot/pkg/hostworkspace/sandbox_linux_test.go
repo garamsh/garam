@@ -237,17 +237,17 @@ func httpListener(t *testing.T, addr netip.Addr) netip.AddrPort {
 
 // TestSandbox_SendsOutOnlyWhatItsRulesAllow holds NET-1 through the proxy: a tunnel and a plain HTTP
 // request reach a port a rule names, the proxy refuses another port of the same host, and nothing
-// The proxy of a workspace is at a port of the run's own and asks for a word of the run's own, which no
-// command line holds. A connection that does not show it is carried nowhere.
-func TestSandbox_TheProxyPortAsksForTheRunsOwnWord(t *testing.T) {
+// The proxy of a run on the PC's own network is at a port of the run's own and asks for a word of the
+// run's own, which no command line holds. A connection that does not show it is carried nowhere.
+func TestUnisolated_TheProxyPortAsksForTheRunsOwnWord(t *testing.T) {
 	requireSandbox(t)
 	addr := hostAddr(t)
 	web := httpListener(t, addr)
-	p := newTestProvider(t, testConfig(t))
-	rule := v1alpha1.EgressRule{Prefix: netip.PrefixFrom(addr, addr.BitLen()), Protocol: v1alpha1.ProtocolTCP}
-	spec := v1alpha1.Spec{Egress: []v1alpha1.EgressRule{rule}}
-	running(t, p, "one", spec)
-	running(t, p, "two", spec)
+	cfg := testConfig(t)
+	opening(&cfg)
+	p := newTestProvider(t, cfg)
+	running(t, p, "one", unisolatedSpec(openBot))
+	running(t, p, "two", unisolatedSpec(openBot))
 	named := func(name v1alpha1.Name) *url.URL {
 		_, out := run(t, p, name, "bash", "-c", `printf %s "$HTTP_PROXY"`)
 		proxy, err := url.Parse(out)
@@ -278,6 +278,60 @@ func TestSandbox_TheProxyPortAsksForTheRunsOwnWord(t *testing.T) {
 	assert.Equal(t, "200", through(one.String()))
 	// As git asks: first with nothing, then again with the word.
 	_, out := run(t, p, "one", "bash", "-c", `curl -s -o /dev/null -w '%{http_code}' --proxy-anyauth "$1"`, "-", "http://"+web.String()+"/")
+	assert.Equal(t, "200", out)
+	_, said := run(t, p, "one", "bash", "-c", `curl -s -x "$1" "$2"`, "-", "http://"+one.Host, "http://"+web.String()+"/")
+	assert.Contains(t, said, "unset for that command")
+	assert.NotContains(t, said, word)
+}
+
+// A program that cannot give the proxy's password goes out directly once the proxy variables are unset for
+// it, on a run on the PC's own network. With them, what is bound for a secret goes to the PC's egress
+// gateway, which puts the secret in.
+func TestUnisolated_ACommandWithTheProxyVariablesUnsetGoesOutDirectly(t *testing.T) {
+	requireSandbox(t)
+	addr := hostAddr(t)
+	web := httpListener(t, addr)
+	cfg := testConfig(t)
+	opening(&cfg)
+	cfg.EgressGateway = outsideTmp(t)
+	connects := fakeGateway(t, cfg.EgressGateway, "gamma", "")
+	require.NoError(t, egresssocket.WriteHosts(cfg.EgressGateway, "gamma", []string{web.String()}))
+	p := newTestProvider(t, cfg)
+	spec := unisolatedSpec(openBot)
+	spec.Labels[LabelBotName] = "gamma"
+	running(t, p, "gamma", spec)
+	const unset = `env -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY -u http_proxy -u https_proxy -u all_proxy `
+	get := `curl -s -o /dev/null -w '%{http_code}' -m 5 http://` + web.String() + `/`
+
+	_, direct := run(t, p, "gamma", "bash", "-c", unset+get)
+
+	assert.Equal(t, "200", direct)
+	assert.Empty(t, connects, "a direct request reaches no gateway")
+
+	run(t, p, "gamma", "bash", "-c", get)
+
+	select {
+	case connect := <-connects:
+		assert.Equal(t, "CONNECT "+web.String(), connect)
+	case <-time.After(5 * time.Second):
+		t.Fatal("the request with the proxy variables did not reach the gateway")
+	}
+}
+
+// A workspace with a network of its own reaches its proxy with no user or password, as a program that can
+// give none does.
+func TestSandbox_ReachesItsProxyWithNoUserOrPassword(t *testing.T) {
+	requireSandbox(t)
+	addr := hostAddr(t)
+	web := httpListener(t, addr)
+	p := newTestProvider(t, testConfig(t))
+	rule := v1alpha1.EgressRule{Prefix: netip.PrefixFrom(addr, addr.BitLen()), Protocol: v1alpha1.ProtocolTCP}
+	running(t, p, "one", v1alpha1.Spec{Egress: []v1alpha1.EgressRule{rule}})
+
+	_, named := run(t, p, "one", "bash", "-c", `printf %s "$HTTP_PROXY ${GARAM_BOT_PROXY_ASKS-none}"`)
+	_, out := run(t, p, "one", "bash", "-c", `curl -s -o /dev/null -w '%{http_code}' -x "http://127.0.0.1:3128" "$1"`, "-", "http://"+web.String()+"/")
+
+	assert.Equal(t, "http://127.0.0.1:3128 none", named)
 	assert.Equal(t, "200", out)
 }
 

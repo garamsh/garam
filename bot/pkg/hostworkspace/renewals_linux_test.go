@@ -130,12 +130,9 @@ func connectsOn(t *testing.T) (*Provider, v1alpha1.Spec) {
 	spec := engineSpec(ClaudeHarness, DefaultAccount)
 	spec.Env, spec.Resources = map[string]string{"RIGHTS": "old"}, resources
 	running(t, p, "one", spec)
-	const connect = `proxy=${HTTPS_PROXY#http://}
-	word=$(printf %s "${proxy%@*}" | base64 -w0)
-	at=${proxy#*@}
-	while :; do
-		exec 3<>"/dev/tcp/${at%:*}/${at#*:}"
-		printf 'CONNECT platform.claude.com:443 HTTP/1.1\r\nHost: platform.claude.com:443\r\nProxy-Authorization: Basic %s\r\n\r\n' "$word" >&3
+	const connect = `while :; do
+		exec 3<>/dev/tcp/127.0.0.1/3128
+		printf 'CONNECT platform.claude.com:443 HTTP/1.1\r\nHost: platform.claude.com:443\r\n\r\n' >&3
 		sleep 0.02
 	done`
 	go func() {

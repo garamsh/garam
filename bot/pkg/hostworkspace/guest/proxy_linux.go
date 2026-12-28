@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strconv"
 	"time"
 )
 
@@ -22,6 +23,15 @@ const (
 	// headTime is how long a connection has to show the word.
 	headTime = 30 * time.Second
 )
+
+// proxyAsksVariable tells an adapter that the run's proxy variables carry the proxy's word, which its
+// harness and commands are given. The adapters spell it for themselves.
+const proxyAsksVariable = "GARAM_BOT_PROXY_ASKS"
+
+// unauthorizedAnswer is the body of the answer to a request without the word, so that the output of a
+// program that cannot give it says why it failed.
+const unauthorizedAnswer = "This proxy asks for the name and password in HTTP_PROXY. Run a program that " +
+	"cannot give them with the proxy variables, upper and lower case, unset for that command.\n"
 
 // proxyVariables are the variables that name the egress proxy to a program of the workspace.
 var proxyVariables = []string{"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"}
@@ -40,6 +50,10 @@ func askingProxy() (net.Listener, string, error) {
 		if err := os.Setenv(name, url); err != nil {
 			return nil, "", errors.Join(err, listener.Close())
 		}
+	}
+
+	if err := os.Setenv(proxyAsksVariable, "1"); err != nil {
+		return nil, "", errors.Join(err, listener.Close())
 	}
 
 	return listener, "Basic " + base64.StdEncoding.EncodeToString([]byte(proxyUser+":"+word)), nil
@@ -64,7 +78,8 @@ func authorized(conn net.Conn, want string) (io.Reader, error) {
 	}
 	if subtle.ConstantTimeCompare([]byte(request.Header.Get("Proxy-Authorization")), []byte(want)) != 1 {
 		_, err := io.WriteString(conn, "HTTP/1.1 407 Proxy Authentication Required\r\n"+
-			"Proxy-Authenticate: Basic realm=\"garam\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+			"Proxy-Authenticate: Basic realm=\"garam\"\r\nContent-Type: text/plain\r\nContent-Length: "+
+			strconv.Itoa(len(unauthorizedAnswer))+"\r\nConnection: close\r\n\r\n"+unauthorizedAnswer)
 		return nil, errors.Join(errors.New("the connection did not show the proxy's word"), err)
 	}
 	if err := conn.SetReadDeadline(time.Time{}); err != nil {

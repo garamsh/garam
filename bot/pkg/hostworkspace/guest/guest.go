@@ -12,9 +12,10 @@
 // starts write under the workspace's own folders alone, starts the workspace's entrypoint, and serves
 // the provider's calls on the listener it inherits: a command (Exec), a file (ReadFile, WriteFile), a
 // connection to a port on the sandbox's loopback (Dial), and a stop. Where the workspace may send
-// out, it also listens on the sandbox's loopback for the provider's egress proxy on the host, which
-// allows what the workspace's rules allow: at a port of the kernel's choice, where a connection shows a
-// word made for that run before it is joined to the proxy.
+// out, it also listens on the sandbox's loopback at ProxyPort and joins each connection to the
+// provider's egress proxy on the host, which allows what the workspace's rules allow. A sandbox on the
+// host's network listens at a port of the kernel's choice instead, where a connection shows a word made
+// for that run before it is joined (--proxy-word).
 //
 // "run" takes serve's place in the sandbox hostworkspace.Sandbox.Check builds, which holds no
 // workspace and sends nothing out: it confines itself the same way and runs one command on its own
@@ -36,9 +37,8 @@ import (
 	"time"
 )
 
-// ProxyPort is the port on the loopback of a sandbox that runs one command, the browser's and a login's,
-// where the egress proxy is reached, which its HTTP_PROXY and HTTPS_PROXY name. Each such sandbox has a
-// network of its own. A workspace's is reached elsewhere (--proxy-word).
+// ProxyPort is the port on the loopback of a sandbox with a network of its own where the egress proxy is
+// reached, which the workspace's HTTP_PROXY and HTTPS_PROXY name.
 const ProxyPort = 3128
 
 // FencedVariable is set to "1" in the environment of what the serve

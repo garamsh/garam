@@ -266,10 +266,18 @@ var proxyNames = []string{"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", 
 // host sandbox sets where the workspace reaches the PC's egress gateway, whose CA is among them.
 var trustNames = []string{"SSL_CERT_FILE", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE", "GIT_SSL_CAINFO", "NODE_EXTRA_CA_CERTS"}
 
+// proxyAsksVariable is the place's, which spells it for itself: set, the proxy variables carry a word
+// made for this run, which the proxy asks every program for.
+const proxyAsksVariable = "GARAM_BOT_PROXY_ASKS"
+
+// ProxyAsks reports whether the proxy of this run asks for the word in the proxy variables.
+func ProxyAsks() bool { return os.Getenv(proxyAsksVariable) != "" }
+
 // EgressEnv is the adapter's proxy variables and the variables that name the roots its tools trust,
 // to pass on to its harness so it and the tools it runs reach what the workspace may reach. A proxy
 // address that carries a user's name or password is not passed on, since nothing that is a
-// credential reaches the harness from the adapter's own environment (MODEL-1).
+// credential reaches the harness from the adapter's own environment (MODEL-1), except where it is the
+// run's own word to its proxy (ProxyAsks), which opens that proxy and nothing else.
 func EgressEnv() []string {
 	var env []string
 	for _, name := range proxyNames {
@@ -277,7 +285,7 @@ func EgressEnv() []string {
 		if value == "" {
 			continue
 		}
-		if u, err := url.Parse(value); err == nil && u.User != nil {
+		if u, err := url.Parse(value); err == nil && u.User != nil && !ProxyAsks() {
 			continue
 		}
 		env = append(env, name+"="+value)

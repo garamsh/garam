@@ -28,33 +28,34 @@ func unreadable() error {
 // network namespace.
 const unprivilegedPortStart = "/proc/sys/net/ipv4/ip_unprivileged_port_start"
 
-// network brings the namespace's loopback up, lets any port be bound in it, has no link followed in
+// network brings the namespace's loopback up and lets any port be bound in it, neither where
+// --host-network says the namespace is the host's, has no link followed in
 // the folders of --no-links, and replaces the helper with args after "--": the bubblewrap that builds
 // the workspace, which has an empty session keyring of its own and is given the filter that refuses the
 // kernel's key calls, unless --key-calls leaves them open.
 func network(args []string) error {
 	var noLinks listFlag
-	var openKeyCalls bool
+	var openKeyCalls, hostNetwork bool
 	flags := flag.NewFlagSet("net", flag.ContinueOnError)
 	flags.SetOutput(stdio)
 	flags.Var(&noLinks, "no-links", "a folder no link is followed in, wherever the workspace shows it, repeated for each")
 	flags.BoolVar(&openKeyCalls, "key-calls", false, "leave the kernel's key calls open to the workspace")
+	flags.BoolVar(&hostNetwork, "host-network", false, "the network is the host's: it is left as it is")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	if args = flags.Args(); len(args) < 1 {
-		return errors.New("net: usage: net [--no-links <folder>]... [--key-calls] -- <bwrap> <args>")
+		return errors.New("net: usage: net [--no-links <folder>]... [--key-calls] [--host-network] -- <bwrap> <args>")
 	}
 	for _, dir := range noLinks {
 		if err := mountWithoutLinks(dir); err != nil {
 			return fmt.Errorf("net: %w", err)
 		}
 	}
-	if err := loopbackUp(); err != nil {
-		return fmt.Errorf("net: bring loopback up: %w", err)
-	}
-	if err := os.WriteFile(unprivilegedPortStart, []byte("0"), 0); err != nil {
-		return fmt.Errorf("net: %w", err)
+	if !hostNetwork {
+		if err := ownNetwork(); err != nil {
+			return fmt.Errorf("net: %w", err)
+		}
 	}
 	path, err := exec.LookPath(args[0])
 	if err != nil {
@@ -73,6 +74,15 @@ func network(args []string) error {
 	}
 
 	return syscall.Exec(path, args, os.Environ()) //nolint:gosec // the provider names the program
+}
+
+// ownNetwork readies the namespace's own network.
+func ownNetwork() error {
+	if err := loopbackUp(); err != nil {
+		return fmt.Errorf("bring loopback up: %w", err)
+	}
+
+	return os.WriteFile(unprivilegedPortStart, []byte("0"), 0)
 }
 
 // mountWithoutLinks mounts dir over itself so that the kernel follows no link in it. bubblewrap's own

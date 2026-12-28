@@ -3,7 +3,6 @@ package hostworkspace
 import (
 	"bufio"
 	"context"
-	"encoding/base64"
 	"fmt"
 	"io"
 	"net"
@@ -111,7 +110,7 @@ func egressConnect(address string) int {
 	}
 	defer conn.Close()
 	_ = conn.SetDeadline(time.Now().Add(20 * time.Second))
-	fmt.Fprintf(conn, "CONNECT %s HTTP/1.1\r\nHost: %s\r\n%s\r\n", address, address, proxyAuthorization(proxy.User))
+	fmt.Fprintf(conn, "CONNECT %s HTTP/1.1\r\nHost: %s\r\n\r\n", address, address)
 	reader := bufio.NewReader(conn)
 	res, err := http.ReadResponse(reader, &http.Request{Method: http.MethodConnect})
 	if err != nil {
@@ -133,16 +132,6 @@ func egressConnect(address string) int {
 	}
 
 	return 0
-}
-
-// proxyAuthorization is the header a proxy URL's user asks for, empty where it names none.
-func proxyAuthorization(user *url.Userinfo) string {
-	if user == nil {
-		return ""
-	}
-	password, _ := user.Password()
-
-	return "Proxy-Authorization: Basic " + base64.StdEncoding.EncodeToString([]byte(user.Username()+":"+password)) + "\r\n"
 }
 
 // egressGet sends a plain HTTP request to rawURL through the workspace's proxy and exits 0 on a 200.

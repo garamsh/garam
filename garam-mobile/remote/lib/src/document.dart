@@ -16,7 +16,6 @@ enum Purpose {
   commitment('approval-commit'),
   qrCode('approval-qr'),
   numbers('approval-numbers'),
-  leaving('leaving'),
   session('session'),
   envelope('envelope'),
   seal('seal'),

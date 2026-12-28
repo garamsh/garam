@@ -274,7 +274,7 @@ void main() {
       );
     }
 
-    final forAnother = p.listedOne(adds: Kind.browser).beginScan(now);
+    final forAnother = p.listedOne(adds: Kind.pc).beginScan(now);
     final phone = await p.newOne().showCode(forAnother.approvalId, now);
     final scanned = forAnother.scan(phone.next.code, now);
     await expectThrows(Refusal.kind, () => scanned.offer(phone.own, now));
@@ -298,7 +298,7 @@ void main() {
     // person is asked again and it is signed anew. From garam it would be
     // a fork.
     final entry = await p.list.signAdd(newcomer, now, p.cast.pc.approval);
-    p.list.take(await signAdd(p.list, p.cast.browser, p.cast.pc));
+    p.list.take(await signAdd(p.list, p.cast.tablet, p.cast.pc));
     await expectThrows(Refusal.fork, () => p.list.take(entry));
     await p.joins(newcomer, by.sponsor);
   });

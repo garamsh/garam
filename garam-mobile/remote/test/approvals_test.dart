@@ -78,7 +78,7 @@ void main() {
           Signed offer,
         ) => shownBy(text, offer, account: account, own: kind);
 
-        expect(name(shown).device.kind, isNot(Kind.browser));
+        expect(() => name(shown), returnsNormally);
         expect(() => name(Signed.of(one['scanning'])), throwsA(Refusal.offer));
       });
     }

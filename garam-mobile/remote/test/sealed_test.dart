@@ -12,7 +12,7 @@ import 'cast.dart';
 void main() {
   test('envelopes for lib/remote to open', () async {
     final c = await newCast();
-    final list = await listed(c.pc, [c.laptop, c.phone, c.browser]);
+    final list = await listed(c.pc, [c.laptop, c.phone]);
     final cases = <Json>[];
     Future<void> add(Actor from, Actor to, EnvelopeClass of, Word word) async {
       final sealed = await seal(
@@ -34,7 +34,6 @@ void main() {
 
     const live = EnvelopeClass.live, kept = EnvelopeClass.kept;
     await add(c.phone, c.pc, live, Word('view.get', data: {'after': 3}));
-    await add(c.browser, c.pc, EnvelopeClass.latest, Word('opened'));
     Word write(String text) =>
         Word('chat.write', data: {'bot': 'b1', 'text': text, 'writtenAt': now});
     await add(c.phone, c.laptop, kept, write('안녕 "\\\n📱'));
@@ -62,7 +61,6 @@ void main() {
               one.id.text: {'1': toBase64(one.receivingPrivate)},
           },
           'entries': [for (final entry in list.entries) entry.json],
-          'leaving': (await signLeaving(c.browser, list.newest)).json,
           'cases': cases,
         }),
       );

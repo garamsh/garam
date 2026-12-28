@@ -10,7 +10,6 @@ import 'refusal.dart';
 extension type const Kind(String name) {
   static const pc = Kind('pc');
   static const phone = Kind('phone');
-  static const browser = Kind('browser');
 }
 
 /// Which side of the talk a device takes.
@@ -28,56 +27,22 @@ extension type const Role(String name) {
 
 /// The public part of the key a person unlocks to approve.
 final class ApprovalKey {
-  /// A P-256 key that is no passkey, as a phone and a PC have it.
-  ApprovalKey.p256(this.key)
-    : algorithm = 'p256',
-      credential = null,
-      origin = null,
-      rpId = null;
+  /// A P-256 key, as a phone and a PC have it.
+  ApprovalKey.p256(this.key) : algorithm = 'p256';
 
   ApprovalKey._read(Members members)
     : algorithm = members.text('alg'),
-      credential = members.maybe('credential', members.bytes),
-      key = members.bytes('key'),
-      origin = members.maybe('origin', members.text),
-      rpId = members.maybe('rpId', members.text);
+      key = members.bytes('key');
 
-  /// `p256`, or for a passkey `webauthn-es256` or `webauthn-rs256`.
   final String algorithm;
 
-  /// An uncompressed point, or a passkey's SubjectPublicKeyInfo.
+  /// An uncompressed point.
   final Uint8List key;
 
-  /// A passkey's.
-  final Uint8List? credential;
-  final String? origin, rpId;
-
-  Json get json => {
-    'alg': algorithm,
-    if (credential case final credential?) 'credential': toBase64(credential),
-    'key': toBase64(key),
-    'origin': ?origin,
-    'rpId': ?rpId,
-  };
+  Json get json => {'alg': algorithm, 'key': toBase64(key)};
 
   /// Whether this is a key that may sign the list.
-  bool get signsEntries =>
-      algorithm == 'p256' &&
-      credential == null &&
-      origin == null &&
-      rpId == null &&
-      isP256Point(key);
-
-  bool get _isPasskey {
-    final credential = this.credential;
-    if (credential == null || credential.length > 1023) return false;
-    if (origin == null || rpId == null) return false;
-    return switch (passkeyKind(key)) {
-      PasskeyKind.es256 => algorithm == 'webauthn-es256',
-      PasskeyKind.rs256 => algorithm == 'webauthn-rs256',
-      null => false,
-    };
-  }
+  bool get signsEntries => algorithm == 'p256' && isP256Point(key);
 }
 
 /// What the others know a device by. It is changed only by approving the
@@ -107,7 +72,7 @@ final class Device {
 
   static Device of(Object? value) => Members.all(value, Device._read);
 
-  /// Null only for a browser without a passkey.
+  /// Null is refused by [check], as every kind of device has one.
   final ApprovalKey? approvalKey;
   final Uint8List identityKey;
   final Signed keyDocument;
@@ -136,7 +101,6 @@ final class Device {
     final keeps = switch (kind) {
       Kind.pc => (role.hosts || role.views) && signs,
       Kind.phone => role == Role.viewer && signs,
-      Kind.browser => role == Role.viewer && (approvalKey?._isPasskey ?? true),
       _ => false,
     };
     if (!keeps ||

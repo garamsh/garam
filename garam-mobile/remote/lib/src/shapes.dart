@@ -236,11 +236,7 @@ const dataShapes = <String, ObjectOf>{
     'digest': textShape,
     'button': textShape,
     'value': _hash,
-    'approval': ObjectOf(
-      {'signature': _bytes},
-      optional: {'authenticatorData': _bytes, 'clientDataJSON': _bytes},
-      rule: _hasBothOrNone,
-    ),
+    'approval': ObjectOf({'signature': _bytes}),
   }),
   'receipt': ObjectOf(
     {'outcome': textShape},
@@ -255,7 +251,6 @@ const dataShapes = <String, ObjectOf>{
   'news': ObjectOf(
     {'about': textShape, 'at': integerShape},
     optional: {
-      'device': _hash,
       'bot': textShape,
       'name': textShape,
       'chat': textShape,
@@ -322,11 +317,7 @@ const dataShapes = <String, ObjectOf>{
   'refused': ObjectOf({'reason': textShape}),
   'erase': ObjectOf(
     {'items': ListOf(_itemRef)},
-    optional: {
-      'all': _flag,
-      'keys': _flag,
-      'undelivered': ListOf(randomIdShape),
-    },
+    optional: {'all': _flag, 'undelivered': ListOf(randomIdShape)},
   ),
   'letter': ObjectOf({
     'bot': textShape,
@@ -372,10 +363,6 @@ bool _accepts(Json members) => members['action'] == 'accept'
 
 bool _hasOneDirection(Json members) =>
     !members.containsKey('after') || !members.containsKey('before');
-
-bool _hasBothOrNone(Json members) =>
-    members.containsKey('authenticatorData') ==
-    members.containsKey('clientDataJSON');
 
 bool _hasReason(Json members) =>
     members['outcome'] != 'refused' || _says(members, 'reason');

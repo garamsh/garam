@@ -13,7 +13,6 @@ enum Refusal implements Exception {
   first('first'),
   previous('previous'),
   signer('signer'),
-  signerKind('signer_kind'),
   deviceKnown('device_known'),
   deviceUnknown('device_unknown'),
   tooMany('too_many'),

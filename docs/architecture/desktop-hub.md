@@ -286,7 +286,7 @@ The app around them is [desktop-app.md](./desktop-app.md).
   - **The three private keys are in the keyring alone,** under
     `remote-device/<folder>/`. `hub.db` names the folder before a key is
     made, so no key is left that nothing names, and holds only what
-    garam holds too: the list, the key documents and the leavings. A
+    garam holds too: the list and the key documents. A
     key is read back before anyone is told of it. With no keyring, or a
     locked one the person does not open, remote use is not turned on.
   - **The approval key is read only after the person confirmed** what

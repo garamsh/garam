@@ -101,9 +101,7 @@ final class Reading {
   /// [own].
   Offer ofListed(Signed given, Kind own) {
     final offer = _of(given);
-    if (offer.adds == null ||
-        offer.list == null ||
-        offer.device.kind == Kind.browser) {
+    if (offer.adds == null || offer.list == null) {
       throw Refusal.offer;
     }
     if (offer.adds != own) throw Refusal.kind;

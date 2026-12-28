@@ -293,7 +293,7 @@ final class Recipient {
     );
     if (body == null) throw Refusal.open;
     // The sender may have been removed while this waited.
-    if (list.reachable(head.from) == null) throw Refusal.sender;
+    if (list.device(head.from) == null) throw Refusal.sender;
     final (:word, :id, :received, :oldest, refused: unread) = readWord(
       _unpad(body),
     );
@@ -361,7 +361,7 @@ final class Recipient {
       ),
     );
     if (head.account != account || head.to != self) throw Refusal.recipient;
-    final from = list.reachable(head.from);
+    final from = list.device(head.from);
     if (from == null) throw Refusal.sender;
     final own = list.device(self);
     if (own == null) throw Refusal.recipient;

@@ -160,6 +160,7 @@ func TestServer(t *testing.T) {
 	t.Run("server/logins/answers-an-https-url-alone", since040(loginsAnswerHTTPSAlone))
 	t.Run("server/logins/a-restart-drops-the-session-and-keeps-the-login", since040(loginsRestartDropsTheSession))
 	t.Run("server/logins/refuses-a-bot-session-it-cannot-sign-in", since0150(loginsRefuseABotSession))
+	t.Run("server/logins/refuses-an-own-login-it-cannot-sign-in", sinceLoginRelease(58, loginsRefuseAnOwnLogin))
 	t.Run("server/logins/refuses-a-method-it-does-not-have", since0450(loginsRefuseAMethod))
 	t.Run("server/logins/list-every-bot-session-the-place-holds", since0160(loginsListEveryBotSession))
 	t.Run("server/logins/are-the-place-owners-alone", since040(loginsAreTheOwnersAlone))

@@ -495,6 +495,28 @@ func loginsRefuseABotSession(t *testing.T, _ string) {
 	}
 }
 
+// loginsRefuseAnOwnLogin holds LOGIN-15's refusals on every login the place keeps, and that a refusal
+// starts no session.
+func loginsRefuseAnOwnLogin(t *testing.T, _ string) {
+	for _, l := range loginList(t) {
+		path := "/logins/" + l.Harness + "/session"
+		before := loginOf(t, l.Harness)
+		for why, start := range map[string]v1alpha1.LoginSessionStart{
+			"with no account":      {OfBot: "no-such-bot"},
+			"with another account": {OfBot: "no-such-bot", Account: v1alpha1.NewAccount},
+			"beside a Bot":         {OfBot: "no-such-bot", Account: v1alpha1.OwnAccount, Bot: "no-such-bot"},
+		} {
+			body, _ := json.Marshal(start)
+			assert.Equal(t, http.StatusBadRequest, api(t, http.MethodPost, path, body).status, l.Harness+" "+why)
+		}
+		unknown, _ := json.Marshal(v1alpha1.LoginSessionStart{OfBot: "no-such-bot", Account: v1alpha1.OwnAccount})
+		got := api(t, http.MethodPost, path, unknown)
+		assert.Equal(t, http.StatusNotFound, got.status, l.Harness+" a Bot the place does not hold: "+string(got.raw))
+		// Control: the refusals started no session.
+		assert.Equal(t, before.Session, loginOf(t, l.Harness).Session, l.Harness)
+	}
+}
+
 // loginsRefuseAMethod holds LOGIN-13's refusals on every login the place keeps, and that a refusal starts
 // no session. A session that signs in to a Console account needs the engine's own sign-in and is held by
 // the daemon's own tests.

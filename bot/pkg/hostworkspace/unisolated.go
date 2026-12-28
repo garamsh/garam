@@ -20,10 +20,28 @@ var errIsolated = errors.New("the bot's isolation is on: this workspace is made 
 // asksOpen reports whether spec was made to run with no sandbox.
 func asksOpen(spec v1alpha1.Spec) bool { return spec.Labels[LabelUnisolated] != "" }
 
+// errOwnLogin is a workspace whose LabelAccount names the own login of a Bot whose run it is not.
+var errOwnLogin = errors.New("the account is one bot's own login, which only its unisolated run has")
+
 // opened reports whether spec is one Bot's run with no sandbox that the PC still allows. One that names an
-// engine account is not: its login folder is one that workspaces in a sandbox write too.
+// engine account is not, unless the account is that Bot's own login: the login folder of any other is one
+// that workspaces in a sandbox write too.
 func (p *Provider) opened(spec v1alpha1.Spec) bool {
-	return asksOpen(spec) && spec.Labels[LabelAccount] == "" && p.cfg.Unisolates != nil && p.cfg.Unisolates(spec.Labels[LabelBotUID])
+	if !asksOpen(spec) || p.cfg.Unisolates == nil || !p.cfg.Unisolates(spec.Labels[LabelBotUID]) {
+		return false
+	}
+	account := spec.Labels[LabelAccount]
+
+	return account == "" || p.ownerOf(harnessOf(spec), account) == spec.Labels[LabelBotUID] && spec.Labels[LabelBotUID] != ""
+}
+
+// ownerOf is the identity of the Bot whose own login the account is, empty for one of the place.
+func (p *Provider) ownerOf(harness, account string) string {
+	if p.cfg.AccountOwner == nil {
+		return ""
+	}
+
+	return p.cfg.AccountOwner(harness, account)
 }
 
 // personHomeVariable names to an adapter the person's HOME, which it gives its harness in place of its own,

@@ -160,3 +160,22 @@ func TestDaemon_AskedAsTheLastBotIsIsolatedAgainNamesNoBot(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, status.Unsandboxed("mira"))
 }
+
+func TestEngineAccounts_ABotsOwnLoginIsNoAccountOfThePC(t *testing.T) {
+	daemon := reference.New(reference.Options{Admitted: []int{os.Getuid()}, Owners: []int{os.Getuid()}})
+	next := daemon.Handler()
+	serveHandler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.Contains(r.URL.Path, "/accounts") {
+			next.ServeHTTP(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"items":[{"id":"default"},{"id":"0a1b","botIdentity":"uid-a"}]}`))
+	}))
+
+	listed, err := place.New(nil).EngineAccounts(t.Context(), reference.AccountHarness)
+
+	require.NoError(t, err)
+	require.Len(t, listed, 1)
+	assert.Equal(t, "default", listed[0].ID)
+}

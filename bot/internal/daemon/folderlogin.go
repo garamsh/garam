@@ -420,7 +420,8 @@ func (s *service) refreshFolderLoginLocked(harness string) {
 	}
 	state := v1alpha1.LoginMissing
 	for _, a := range list {
-		if s.guard != nil && !s.guard.SignedInOnce(harness, a.ID) {
+		// A Bot's own login is none of the place's.
+		if a.Bot != "" || s.guard != nil && !s.guard.SignedInOnce(harness, a.ID) {
 			continue
 		}
 		if a.State != accounts.StateExpired {
@@ -445,7 +446,8 @@ func (s *service) refreshFolderLoginLocked(harness string) {
 
 // folderSignInLocked is the sign-in a session of an engine with login folders starts. An account made
 // for it is removed again where it does not complete. s.mu is held.
-func (s *service) folderSignInLocked(harness, account, method string) (func(context.Context) (LoginSignIn, error), error) {
+// ownerUID, where it is not empty, is the identity of the Bot whose own login a new account is.
+func (s *service) folderSignInLocked(harness, account, method, ownerUID string) (func(context.Context) (LoginSignIn, error), error) {
 	served := method == "" ||
 		method == v1alpha1.MethodConsole && harness == hostworkspace.ClaudeHarness ||
 		method == v1alpha1.MethodBrowser && harness == hostworkspace.CodexHarness
@@ -475,7 +477,11 @@ func (s *service) folderSignInLocked(harness, account, method string) (func(cont
 	return func(ctx context.Context) (LoginSignIn, error) {
 		id := account
 		if made {
-			if id, err = store.CreatePending(""); err != nil {
+			create := func() (string, error) { return store.CreatePending("") }
+			if ownerUID != "" {
+				create = func() (string, error) { return store.CreatePendingOwn(ownerUID) }
+			}
+			if id, err = create(); err != nil {
 				return nil, errors.New("the account could not be made")
 			}
 		}
@@ -486,6 +492,14 @@ func (s *service) folderSignInLocked(harness, account, method string) (func(cont
 					return store.Remove(harness, id)
 				}
 				return nil
+			}
+			// The Bot may have been deleted, or be one that runs isolated whatever is asked, since the
+			// session began. What it was signed in with is then thrown away.
+			if ownerUID != "" && !s.takesOwnLogin(harness, ownerUID) {
+				if err := guard.forget(harness, id, func() error { return store.Remove(harness, id) }); err != nil {
+					return err
+				}
+				return errors.New("the bot takes no login of its own any more")
 			}
 			if err := s.signedIn(harness, id, guard); err != nil {
 				return err

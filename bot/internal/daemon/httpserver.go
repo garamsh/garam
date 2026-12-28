@@ -721,6 +721,10 @@ func (h *handler) startLogin(w http.ResponseWriter, r *http.Request) {
 	var l v1alpha1.Login
 	var err error
 	switch {
+	case body.OfBot != "" && (body.Bot != "" || body.Account != v1alpha1.OwnAccount):
+		err = fmt.Errorf("%w: a session that signs in a Bot's own login names the account %q and no Bot's workspace", ErrInvalidRequest, v1alpha1.OwnAccount)
+	case body.OfBot != "":
+		l, err = h.svc.StartOwnLogin(r.Context(), r.PathValue("harness"), body.OfBot, body.Method)
 	case body.Bot != "" && body.Account != "":
 		err = fmt.Errorf("%w: a session signs in a Bot's workspace or an account, not both", ErrInvalidRequest)
 	case body.Bot != "" && body.Method != "":

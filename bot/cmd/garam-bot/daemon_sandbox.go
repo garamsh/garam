@@ -17,6 +17,7 @@ import (
 	"github.com/garamsh/garam/bot/api/engineprograms"
 	workspacev1alpha1 "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/daemon"
+	"github.com/garamsh/garam/bot/internal/daemon/accounts"
 	"github.com/garamsh/garam/bot/internal/daemon/loginrun"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
@@ -341,6 +342,12 @@ func hostSandboxConfig(cfg daemonConfig, place string, network bool) hostworkspa
 			}
 		}
 	}
+	var owner func(harness, account string) string
+	if cfg.loginsDir != "" {
+		// What the store knows of an account it reads from its records each time, so this one answers as the
+		// daemon's own does.
+		owner = accounts.Open(nil).WithLogins(daemon.AccountsDir(cfg.options.StateDir), cfg.loginsDir).Owner
+	}
 	var ceilings func() hostworkspace.Limits
 	var limitUnit func(context.Context, string, hostworkspace.Bound) error
 	if sb.limits != nil {
@@ -370,6 +377,7 @@ func hostSandboxConfig(cfg daemonConfig, place string, network bool) hostworkspa
 		PersonHome:     sb.personHome,
 		PersonSession:  sb.personSession,
 		Logins:         cfg.loginsDir,
+		AccountOwner:   owner,
 		LoginStops:     loginStops,
 		ClaudeCommand:  sb.claudeCommand,
 		Unsandboxed:    sb.developerMode,

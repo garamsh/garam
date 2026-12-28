@@ -76,10 +76,10 @@ func TestUnisolated_StaysIsolated(t *testing.T) {
 		},
 		"a place that reads no entry": func(_ *testing.T, kept *service) { kept.opts.Unisolates = nil },
 		"developer mode":              func(_ *testing.T, kept *service) { kept.opts.UnsandboxedProvider = "other" },
-		"a Bot on a login": func(t *testing.T, kept *service) {
+		"a Bot on a login, where no account is kept": func(t *testing.T, kept *service) {
 			bot(t, kept, "", `"harness":"claude-code","auth":"subscription"`)
 		},
-		"a Bot that may run on a login": func(t *testing.T, kept *service) { bot(t, kept, "", `"harness":"claude-code"`) },
+		"a Bot that may run on a login, where no account is kept": func(t *testing.T, kept *service) { bot(t, kept, "", `"harness":"claude-code"`) },
 		"a Bot that requires a sandbox": func(t *testing.T, kept *service) {
 			bot(t, kept, `,"annotations":{"`+v1alpha1.SandboxAnnotation+`":"true"}`, claude)
 		},

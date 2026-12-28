@@ -119,6 +119,9 @@ type Config struct {
 	// Unisolates, where set, reports whether the owner turned off, at this PC, the isolation of the Bot
 	// of an identity (LabelUnisolated). Nil, no Bot's is.
 	Unisolates func(uid string) bool
+	// AccountOwner, where set, answers the identity of the Bot whose own login an account of Logins is,
+	// empty for an account of the place. Only that Bot's unisolated run is given such a login.
+	AccountOwner func(harness, account string) string
 	// Limits, where set, are the ceilings of this PC's Bots (garam
 	// ADR-0469). They hold a workspace whose runner StartRunner started,
 	// of the program's own version. A claude-code workspace has its

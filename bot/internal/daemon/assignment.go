@@ -333,6 +333,8 @@ func (s *service) forgetLocked(name string) {
 	delete(s.reports, name)
 	s.endUnreportedLocked(name)
 	delete(s.activity, name)
+	// Its own login goes with it (garam ADR-0451 decision 9).
+	s.forsakeOwnLoginLocked(s.botUIDs[name])
 	// A Bot made again under the same name is another one, with new workspaces (interface 7's WS-1).
 	s.forgetUIDLocked(name)
 	delete(s.egress, name)

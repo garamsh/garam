@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	declared "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
@@ -235,5 +236,7 @@ func (c *Client) accounts(ctx context.Context, method, path string, want int, bo
 	if err := json.Unmarshal(a.body, &list); err != nil {
 		return nil, fmt.Errorf("read the accounts' answer: %w", err)
 	}
-	return list.Items, nil
+	// A bot's own login is that bot's alone (ADR-0451 decision 9): the app
+	// offers it nowhere an account of the PC is shown or chosen.
+	return slices.DeleteFunc(list.Items, func(a EngineAccount) bool { return a.BotIdentity != "" }), nil
 }

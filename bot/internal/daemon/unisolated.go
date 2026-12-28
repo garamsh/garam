@@ -6,6 +6,7 @@ import (
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/daemon/accounts"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
@@ -38,14 +39,36 @@ func (s *service) unisolatedLocked(bot *declaration.Bot) bool {
 	if sandboxRequired(bot) || bot.Spec.Agent.Harness != hostworkspace.ClaudeHarness || s.providerOfLocked(bot) != s.opts.HostProvider {
 		return false
 	}
-	// A Bot that may run on a login account is isolated: that account's login folder is one that Bots in a
-	// sandbox write too.
-	if bot.Spec.Agent.Auth != declaration.AuthAPIKey {
+	// A Bot that runs on a login runs on one of its own (decision 9), so where the place keeps no accounts
+	// it is isolated: the login it would run on is one that Bots in a sandbox write too.
+	if bot.Spec.Agent.Auth != declaration.AuthAPIKey && !s.accountEngine(bot.Spec.Agent.Harness) {
 		return false
 	}
 	uid, held := s.botUIDs[bot.Name]
 
 	return held && s.opts.Unisolates(uid)
+}
+
+// ownLoginLocked reports whether the Bot runs on its own login and on no account of the place, and the
+// identity it has. s.mu is held.
+func (s *service) ownLoginLocked(bot *declaration.Bot) (string, bool) {
+	if !s.unisolatedLocked(bot) || !s.usesLoginLocked(bot) {
+		return "", false
+	}
+
+	return s.botUIDs[bot.Name], true
+}
+
+// lacksOwnLoginLocked reports whether the Bot runs on its own login and the person has signed none in for
+// it. s.mu is held.
+func (s *service) lacksOwnLoginLocked(bot *declaration.Bot) bool {
+	uid, own := s.ownLoginLocked(bot)
+	if !own {
+		return false
+	}
+	list, err := s.opts.Accounts.Own(bot.Spec.Agent.Harness, accounts.OwnLogin(uid))
+
+	return err == nil && len(list) == 0
 }
 
 // Unisolated reports whether the Bot of the identity uid runs with no sandbox.

@@ -231,6 +231,10 @@ type LoginSession struct {
 // Since 0.11.0.
 const NewAccount = "new"
 
+// OwnAccount is the account a session names beside OfBot (LOGIN-15). No account has this id, so a daemon
+// that does not know OfBot refuses the session, and signs in no login of the place. Since 0.58.0.
+const OwnAccount = "own"
+
 // LoginSessionStart is the optional body of the request that starts a session (LOGIN-4, ACCT-5).
 // Since 0.11.0.
 type LoginSessionStart struct {
@@ -245,6 +249,10 @@ type LoginSessionStart struct {
 	// MethodBrowser for a sign-in of codex that the person's browser comes back from, and empty for the
 	// engine's usual sign-in. It is given with no Bot. Since 0.45.0.
 	Method string `json:"method,omitempty"`
+	// OfBot is the name of the Bot whose own login is signed in, which it runs on while it is unisolated
+	// and no other Bot runs on (LOGIN-15). Account is OwnAccount with it, and Bot is not given. Since
+	// 0.58.0.
+	OfBot string `json:"ofBot,omitempty"`
 }
 
 // MethodConsole signs claude-code in to a Claude Console account, whose use is billed as the API's, and
@@ -285,6 +293,9 @@ type Account struct {
 	// Method is MethodConsole where the account is signed in to with it (LOGIN-13), and absent otherwise.
 	// Since 0.45.0.
 	Method string `json:"method,omitempty"`
+	// BotIdentity is the identity (OBJ-12) of the one Bot whose own login this is, and absent of an account
+	// of the place (ACCT-12). Since 0.58.0.
+	BotIdentity string `json:"botIdentity,omitempty"`
 }
 
 // AccountUsage is one of an account's usage limits (ACCT-9). Since 0.31.0.

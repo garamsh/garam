@@ -192,10 +192,15 @@ func (p *Provider) accountFolder(harness, account string) (string, error) {
 
 // namedLogin is the host folder of the login the spec's LabelAccount label names, empty where it
 // names none or the place keeps none (bot ADR 0109). An engine with no account folders has none to name.
+// The own login of a Bot is refused to every run but that Bot's unisolated one (garam ADR-0451 decision 9).
 func (p *Provider) namedLogin(spec v1alpha1.Spec) (string, error) {
 	account := spec.Labels[LabelAccount]
 	if account == "" || p.cfg.Logins == "" {
 		return "", nil
+	}
+
+	if p.ownerOf(harnessOf(spec), account) != "" && !p.opened(spec) {
+		return "", errOwnLogin
 	}
 
 	return p.accountFolder(harnessOf(spec), account)

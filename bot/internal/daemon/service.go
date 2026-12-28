@@ -182,6 +182,8 @@ type Service interface {
 	StartLogin(ctx context.Context, harness, account, method string) (v1alpha1.Login, error)
 	// StartBotLogin starts a session that signs in the workspace of a Bot of the harness (LOGIN-11).
 	StartBotLogin(ctx context.Context, harness, bot string) (v1alpha1.Login, error)
+	// StartOwnLogin starts a session that signs in the own login of a Bot (LOGIN-15).
+	StartOwnLogin(ctx context.Context, harness, bot, method string) (v1alpha1.Login, error)
 	// AnswerLoginCode hands a session the code the person pasted, once (LOGIN-6).
 	AnswerLoginCode(ctx context.Context, harness, id, code string) (v1alpha1.Login, error)
 	// CancelLogin ends the running session of the place's own login, or of bot's workspace sign-in where
@@ -340,9 +342,11 @@ type service struct {
 	logins        map[string]*login
 	// botSlots hold the session of each Bot's workspace sign-in, by Bot (LOGIN-11).
 	botSlots map[string]*login
-	keys     []*signingKey
-	scanned  scanned
-	tools    tools
+	// forsaking are the identities of deleted Bots whose own logins could not be marked for removal yet.
+	forsaking map[string]bool
+	keys      []*signingKey
+	scanned   scanned
+	tools     tools
 	// environments holds each Bot's messages' variables, in memory alone and never in the state
 	// directory, a log or an answer of interface 12 (MSG-9).
 	environments map[string]map[string]map[string]string
@@ -585,6 +589,7 @@ func (s *service) Run(ctx context.Context) {
 			s.refreshAccountBotsLocked()
 			s.watchIsolationLocked()
 			s.mu.Unlock()
+			s.sweepOwnLogins()
 		}
 	}
 }

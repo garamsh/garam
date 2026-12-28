@@ -83,6 +83,9 @@ type Account struct {
 	// Console is set where the account's login is of a Claude Console account, whose use is billed as the
 	// API's (bot ADR 0137).
 	Console bool `json:"console,omitempty"`
+	// Bot is the identity of the one Bot whose own login this is (garam ADR-0451 decision 9), empty for an
+	// account of the place. No other Bot runs on it, and it is never the one in use.
+	Bot string `json:"-"`
 	// rests is meta's ModelRests, those that are not over, and guesses is meta's Guessed.
 	rests   map[string]time.Time
 	guesses map[string]bool
@@ -136,6 +139,8 @@ type meta struct {
 	// Made is set on a Claude folder the daemon created, which Remove deletes; a folder the person
 	// made is theirs, and Remove sets it aside instead.
 	Made bool `json:"made,omitempty"`
+	// Bot is Account's.
+	Bot string `json:"bot,omitempty"`
 	// Pending is set on a made folder whose sign-in has not completed: the store does not list it, so
 	// no Bot is moved to an account that holds no login yet.
 	Pending bool `json:"pending,omitempty"`
@@ -149,6 +154,26 @@ type meta struct {
 	// Removed is set on an adopted account the person removed, whose earlier folder may still be there
 	// and is not adopted again.
 	Removed bool `json:"removed,omitempty"`
+	// Gone is set on the own login of a Bot that was deleted, until it is removed.
+	Gone bool `json:"gone,omitempty"`
+	// own is set where the record's name says it is a Bot's own login, and broken where the record could
+	// not be read. Neither is in the record.
+	own, broken bool
+}
+
+// ownRecord ends the name of the record of a Bot's own login, before ".json". The record's name says whose
+// kind it is, so an earlier daemon, which lists no record with a dot in its id, and a record that cannot be
+// read both leave the login to no other Bot.
+const ownRecord = ".own"
+
+// recordIn is the path of the record of the account id in the folder dir, and whether it is a Bot's own.
+func recordIn(dir, id string) (string, bool) {
+	own := filepath.Join(dir, id+ownRecord+".json")
+	if _, err := os.Lstat(own); !errors.Is(err, fs.ErrNotExist) {
+		return own, true
+	}
+
+	return filepath.Join(dir, id+".json"), false
 }
 
 // Store is a place's accounts of the engines with login folders (bot ADR 0109), Claude Code and Codex.
@@ -203,16 +228,29 @@ func (s *Store) known(harness string) error {
 	return nil
 }
 
-func (s *Store) metaPath(harness, id string) string { return filepath.Join(s.Dir(harness), id+".json") }
+func (s *Store) metaPath(harness, id string) string {
+	path, _ := recordIn(s.Dir(harness), id)
+
+	return path
+}
 
 func (s *Store) readMeta(harness, id string) meta { return metaIn(s.Dir(harness), id) }
 
-// metaIn is what is known of the account id in the folder dir of records.
+// metaIn is what is known of the account id in the folder dir of records. A record that is there and cannot
+// be read is broken, but for the default account's, which is the engine's own login whatever its record says.
 func metaIn(dir, id string) meta {
 	var m meta
-	if raw, err := os.ReadFile(filepath.Join(dir, id+".json")); err == nil {
-		_ = json.Unmarshal(raw, &m)
+	path, own := recordIn(dir, id)
+	raw, err := os.ReadFile(path)
+	if err == nil {
+		err = json.Unmarshal(raw, &m)
 	}
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		m = meta{broken: id != DefaultID}
+	}
+	m.own = own
+	// The daemon made every folder of a Bot's own login.
+	m.Made = m.Made || own
 	if m.State == "" {
 		m.State = StateReady
 	}
@@ -221,6 +259,9 @@ func metaIn(dir, id string) meta {
 }
 
 func (s *Store) writeMeta(harness, id string, m meta) error {
+	if m.broken {
+		return fmt.Errorf("accounts: the record of %s of %s cannot be read", id, harness)
+	}
 	raw, err := json.Marshal(m)
 	if err != nil {
 		return err
@@ -228,8 +269,12 @@ func (s *Store) writeMeta(harness, id string, m meta) error {
 	if err := os.MkdirAll(s.Dir(harness), 0o700); err != nil {
 		return err
 	}
+	path := filepath.Join(s.Dir(harness), id+".json")
+	if m.own || m.Bot != "" {
+		path = filepath.Join(s.Dir(harness), id+ownRecord+".json")
+	}
 
-	return writeWhole(s.metaPath(harness, id), raw)
+	return writeWhole(path, raw)
 }
 
 // writeWhole writes the file so that a reader finds the old or the new one whole.
@@ -276,7 +321,7 @@ func (s *Store) listLocked(harness string) ([]Account, error) {
 	}
 	for _, id := range ids {
 		m := s.readMeta(harness, id)
-		if m.Pending || m.Removed {
+		if m.Pending || !m.usable() {
 			continue
 		}
 		all = append(all, s.build(harness, id, "Account "+id[:min(4, len(id))], KindSubscription))
@@ -303,7 +348,8 @@ func (s *Store) furtherIDs(harness string) ([]string, error) {
 	var ids []string
 	for _, e := range entries {
 		id, account := strings.CutSuffix(e.Name(), ".json")
-		if account && id != DefaultID && !strings.Contains(id, ".") {
+		id = strings.TrimSuffix(id, ownRecord)
+		if account && id != DefaultID && !strings.Contains(id, ".") && !slices.Contains(ids, id) {
 			ids = append(ids, id)
 		}
 	}
@@ -319,7 +365,7 @@ func (s *Store) build(harness, id, label string, kind Kind) Account {
 		m.Email = ""
 	}
 	label = cmp.Or(m.Label, m.Email, label)
-	a := Account{ID: id, Label: label, Kind: kind, State: m.State, RestUntil: m.RestUntil, Usage: s.usageOfLocked(harness, id), Console: m.Login == LoginConsole}
+	a := Account{ID: id, Label: label, Kind: kind, State: m.State, RestUntil: m.RestUntil, Usage: s.usageOfLocked(harness, id), Console: m.Login == LoginConsole, Bot: m.Bot}
 	if a.State == StateResting && m.RestUntil != nil && !m.RestUntil.After(s.now()) {
 		a.State, a.RestUntil = StateReady, nil
 	}
@@ -340,16 +386,30 @@ func (s *Store) List(harness string) ([]Account, error) {
 // Create makes a further Claude account, named by a random id with no dot, and answers it. It has no
 // login folder until its sign-in makes it. The label is the person's and may be empty.
 func (s *Store) Create(label string) (Account, error) {
-	return s.create(label, false)
+	return s.create(label, "", false)
 }
 
 // CreatePending is Create for an account whose sign-in is about to run: the account is not listed, and
 // so is chosen by no Bot, until Complete.
 func (s *Store) CreatePending(label string) (string, error) {
-	a, err := s.create(label, true)
+	a, err := s.create(label, "", true)
 
 	return a.ID, err
 }
+
+// CreatePendingOwn is CreatePending for the account that is the own login of the Bot of the identity bot.
+func (s *Store) CreatePendingOwn(bot string) (string, error) {
+	a, err := s.create("", bot, true)
+
+	return a.ID, err
+}
+
+// ownMark begins the one entry of a list that asks for a Bot's own account. It holds a byte no account is
+// named with, so no declaration's list asks for one: an account's id there is a name.
+const ownMark = "\x00own:"
+
+// OwnLogin is the list of a Bot that runs on its own login alone, as Ordered and the others take it.
+func OwnLogin(bot string) []string { return []string{ownMark + bot} }
 
 // Complete lists an account made by CreatePending, once its sign-in has completed.
 func (s *Store) Complete(harness, id string) error {
@@ -376,7 +436,7 @@ func (s *Store) Holds(harness, id string) bool {
 	}
 	ids, err := s.furtherIDs(harness)
 
-	return err == nil && slices.Contains(ids, id) && !s.readMeta(harness, id).Removed
+	return err == nil && slices.Contains(ids, id) && s.readMeta(harness, id).usable()
 }
 
 // Known are the accounts the place holds, and apart from them those whose sign-in has not completed.
@@ -390,6 +450,9 @@ func (s *Store) Known(harness string) (held, pending []string, err error) {
 	held = []string{DefaultID}
 	for _, id := range ids {
 		switch m := s.readMeta(harness, id); {
+		case m.Gone:
+			// Its folder stays until it is removed.
+			held = append(held, id)
 		case m.Pending:
 			pending = append(pending, id)
 		case !m.Removed:
@@ -398,6 +461,43 @@ func (s *Store) Known(harness string) (held, pending []string, err error) {
 	}
 
 	return held, pending, nil
+}
+
+// usable reports whether the record is of an account the place still holds and can read.
+func (m meta) usable() bool { return !m.Removed && !m.Gone && !m.broken && (!m.own || m.Bot != "") }
+
+// Forsake marks the own logins of the Bot of the identity bot gone: no Bot runs on one from here on, and
+// Gone answers each until it is removed.
+func (s *Store) Forsake(harness, bot string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.known(harness); err != nil {
+		return err
+	}
+	ids, err := s.furtherIDs(harness)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if m := s.readMeta(harness, id); m.own && !m.broken && m.Bot == bot && !m.Gone {
+			m.Gone = true
+			err = errors.Join(err, s.writeMeta(harness, id, m))
+		}
+	}
+
+	return err
+}
+
+// Gone are the own logins of deleted Bots that are not removed yet.
+func (s *Store) Gone(harness string) ([]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ids, err := s.furtherIDs(harness)
+	if err != nil {
+		return nil, err
+	}
+
+	return slices.DeleteFunc(ids, func(id string) bool { return !s.readMeta(harness, id).Gone }), nil
 }
 
 // newID is a random id of an account.
@@ -410,7 +510,7 @@ func newID() (string, error) {
 	return hex.EncodeToString(raw), nil
 }
 
-func (s *Store) create(label string, pending bool) (Account, error) {
+func (s *Store) create(label, bot string, pending bool) (Account, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.known(hostworkspace.ClaudeHarness); err != nil {
@@ -423,7 +523,7 @@ func (s *Store) create(label string, pending bool) (Account, error) {
 	if err != nil {
 		return Account{}, err
 	}
-	if err := s.writeMeta(hostworkspace.ClaudeHarness, id, meta{Label: label, State: StateReady, Made: true, Pending: pending}); err != nil {
+	if err := s.writeMeta(hostworkspace.ClaudeHarness, id, meta{Label: label, State: StateReady, Made: true, Pending: pending, Bot: bot}); err != nil {
 		return Account{}, err
 	}
 	if pending {
@@ -442,7 +542,8 @@ func (s *Store) create(label string, pending bool) (Account, error) {
 	return Account{}, ErrNotFound
 }
 
-// SetOrder puts the accounts in the order of ids, which must name every account of the harness once.
+// SetOrder puts the accounts in the order of ids, which must name every account of the harness once. One
+// that is a Bot's own need not be named.
 func (s *Store) SetOrder(harness string, ids []string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -451,10 +552,15 @@ func (s *Store) SetOrder(harness string, ids []string) error {
 		return err
 	}
 	have := make([]string, 0, len(list))
+	own := map[string]bool{}
 	for _, a := range list {
+		if a.Bot != "" {
+			own[a.ID] = true
+			continue
+		}
 		have = append(have, a.ID)
 	}
-	want := slices.Clone(ids)
+	want := slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return own[id] })
 	slices.Sort(want)
 	slices.Sort(have)
 	if !slices.Equal(want, have) {
@@ -762,6 +868,26 @@ func (s *Store) Renewed(harness, id string) error {
 	return s.readyLocked(harness, id, StateExpired)
 }
 
+// nobody is the owner of an account no Bot runs on, since its record does not say whose it is. No Bot's
+// identity holds its first byte.
+const nobody = "\x00nobody"
+
+// Owner is the identity of the Bot whose own login the account is, empty for one of the place.
+func (s *Store) Owner(harness, id string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.Keeps(harness) || id != filepath.Base(id) {
+		return ""
+	}
+
+	m := s.readMeta(harness, id)
+	if m.broken || m.own && m.Bot == "" {
+		return nobody
+	}
+
+	return m.Bot
+}
+
 // LoginOf is the kind of the account's login, empty where none is kept.
 func (s *Store) LoginOf(harness, id string) Login {
 	s.mu.Lock()
@@ -919,11 +1045,17 @@ func (s *Store) Own(harness string, wanted []string) ([]Account, error) {
 	return s.ownLocked(harness, list, wanted), nil
 }
 
-// ownLocked are the accounts of list a Bot's own list names, in its order, or all where it is empty. s.mu
-// is held.
+// ownLocked are the accounts of list a Bot's own list names, in its order, or all where it is empty. An
+// account that is a Bot's own is among them only where the list is OwnLogin of that Bot. s.mu is held.
 func (s *Store) ownLocked(harness string, list []Account, wanted []string) []Account {
+	if len(wanted) == 1 {
+		if bot, asks := strings.CutPrefix(wanted[0], ownMark); asks {
+			return slices.DeleteFunc(slices.Clone(list), func(a Account) bool { return bot == "" || a.Bot != bot })
+		}
+	}
+	list = shared(list)
 	if len(wanted) == 0 {
-		return slices.Clone(list)
+		return list
 	}
 	byID := map[string]Account{}
 	for _, a := range list {
@@ -942,6 +1074,11 @@ func (s *Store) ownLocked(harness string, list []Account, wanted []string) []Acc
 	}
 
 	return own
+}
+
+// shared are the accounts of list that are of no one Bot.
+func shared(list []Account) []Account {
+	return slices.DeleteFunc(slices.Clone(list), func(a Account) bool { return a.Bot != "" })
 }
 
 // Choose answers the account a Bot uses: the first of Ordered that is ready, and none

@@ -70,11 +70,14 @@ func (s *service) forgetUIDLocked(name string) {
 	delete(s.homes, v1alpha1.KindBot+"/"+name)
 }
 
-// wantedLocked are the accounts the Bot may run on, as accounts.Store takes them: the list it declares,
-// and for a confined Bot those of it on a personal plan (OBJ-11). Where none is, it keeps its list and
+// wantedLocked are the accounts the Bot may run on, as accounts.Store takes them: its own login alone for
+// one that runs unisolated on a login (garam ADR-0451 decision 9), else the list it declares, and for a confined Bot those of it on a personal plan (OBJ-11). Where none is, it keeps its list and
 // confinedWaitLocked holds it. s.mu is held.
 func (s *service) wantedLocked(bot *declaration.Bot) []string {
 	agent := bot.Spec.Agent
+	if uid, own := s.ownLoginLocked(bot); own {
+		return accounts.OwnLogin(uid)
+	}
 	if !agent.Confined || s.guard == nil {
 		return agent.Accounts
 	}

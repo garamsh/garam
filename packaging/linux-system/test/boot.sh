@@ -49,7 +49,7 @@ esac
 
 code=0
 # shellcheck disable=SC2086
-timeout "$limit" $qemu -enable-kvm -cpu host -smp 2 -m "${GARAM_VM_MEMORY:-3G}" \
+timeout "$limit" $qemu -enable-kvm -cpu host -smp "$(nproc)" -m "${GARAM_VM_MEMORY:-3G}" \
 	-nodefaults -no-reboot -display none -serial none \
 	-device virtio-serial-pci -chardev "file,id=console,path=$log" -device virtconsole,chardev=console \
 	-kernel "$system/vmlinuz" -initrd "$system/initrd.img" -append "$cmdline" \

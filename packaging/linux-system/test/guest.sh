@@ -99,6 +99,13 @@ python3 -I $test_disk/names.py 127.0.0.2 192.0.2.1 &
 one=$!
 python3 -I $test_disk/names.py 127.0.0.3 192.0.2.2 &
 two=$!
+# A port that nothing listens at yet refuses at once, which is not the loss this is about.
+tries=0
+until test "$(ss -H -lun 'sport = :53' | grep -c -E '127\.0\.0\.[23]:53')" = 2; do
+	tries=$((tries + 1))
+	test "$tries" -lt 100 || fail 'the test has no name servers'
+	sleep 0.1
+done
 for answered in '127.0.0.2 192.0.2.1' '127.0.0.3 192.0.2.2'; do
 	tells "${answered% *}"
 	began=$(date +%s%3N)

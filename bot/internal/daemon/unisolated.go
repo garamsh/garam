@@ -3,6 +3,7 @@ package daemon
 import (
 	"maps"
 	"slices"
+	"time"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
@@ -86,22 +87,54 @@ func (s *service) Unisolated(uid string) bool {
 	return false
 }
 
-// anyUnisolatedLocked reports whether some Bot of the place runs with no sandbox of its own. s.mu is held.
+// saidIsolation is what the daemon last said of a Bot's isolation, kept so that a restart says the same.
+type saidIsolation struct {
+	Unisolated bool      `json:"unisolated"`
+	Changed    time.Time `json:"changed"`
+}
+
+// saysUnisolatedLocked is what a Bot's entry says of its isolation, and when that last changed, zero
+// where it never did (OBJ-12). It says unisolated while the owner's choice has the Bot so or a run of
+// its goes on with no sandbox, so what a client holds back from such a Bot is held until that run has
+// ended. s.mu is held.
+func (s *service) saysUnisolatedLocked(bot *declaration.Bot) (bool, time.Time) {
+	now := s.unisolatedLocked(bot) || s.runsOpenLocked(bot.Name)
+	said := s.said[bot.Name]
+	if now != said.Unisolated {
+		said = saidIsolation{Unisolated: now, Changed: s.opts.Now().UTC()}
+		s.said[bot.Name] = said
+		// What is not written now is written with the next change of the place's.
+		if err := s.saveLocked(); err != nil {
+			s.log.Warn("when a Bot's isolation changed was not kept", "bot", bot.Name, "error", err)
+		}
+	}
+
+	return now, said.Changed
+}
+
+// anyUnisolatedLocked reports whether some Bot of the place says it runs with no sandbox. s.mu is held.
 func (s *service) anyUnisolatedLocked() bool {
 	return slices.ContainsFunc(slices.Collect(maps.Keys(s.botUIDs)), func(name string) bool {
 		bot, ok := s.botLocked(name)
 
-		return ok && s.unisolatedLocked(bot)
+		if !ok {
+			return false
+		}
+		open, _ := s.saysUnisolatedLocked(bot)
+
+		return open
 	})
 }
 
-// watchIsolationLocked reports a change of each Bot whose isolation was turned off or on since it was last
-// looked at, which nothing but its entry says, and of the place with it. s.mu is held.
+// watchIsolationLocked reports a change of each Bot whose entry says another isolation than when it was
+// last looked at, which nothing else does, and of the place with it. s.mu is held.
 func (s *service) watchIsolationLocked() {
 	open := map[string]bool{}
 	for name := range s.botUIDs {
-		if bot, ok := s.botLocked(name); ok && s.unisolatedLocked(bot) {
-			open[name] = true
+		if bot, ok := s.botLocked(name); ok {
+			if unisolated, _ := s.saysUnisolatedLocked(bot); unisolated {
+				open[name] = true
+			}
 		}
 	}
 	if maps.Equal(open, s.unisolated) {

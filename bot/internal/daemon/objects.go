@@ -49,7 +49,11 @@ func (s *service) entry(o *object) v1alpha1.Entry {
 		if bot, ok := o.value.(*declaration.Bot); ok {
 			// An identity that could not be kept is left out: the next answer asks again.
 			entry.Identity, _ = s.identifyLocked(o.name, bot)
-			entry.Unisolated = s.unisolatedLocked(bot)
+			unisolated, changed := s.saysUnisolatedLocked(bot)
+			entry.Unisolated = unisolated
+			if !changed.IsZero() {
+				entry.IsolationChangedAt = &changed
+			}
 			entry.AuthKind = s.authKindLocked(bot)
 			entry.ConfinedReason = s.confinableLocked(bot)
 		}

@@ -322,6 +322,8 @@ type service struct {
 	botUIDs    map[string]string
 	// unisolated names the Bots that ran with no sandbox of their own when watchIsolationLocked last looked.
 	unisolated map[string]bool
+	// said is what saysUnisolatedLocked last said of each Bot whose isolation it ever saw off.
+	said map[string]saidIsolation
 	// homes are, by kind and name, where each Bot's workspaces are made (homeLocked).
 	homes map[string]keptHome
 	// botConfined names the Bots of botUIDs that are confined, and withheld those that a declaration file
@@ -480,6 +482,7 @@ func NewService(opts Options) (Service, error) {
 		botUIDs:       map[string]string{},
 		homes:         map[string]keptHome{},
 		botConfined:   map[string]bool{},
+		said:          map[string]saidIsolation{},
 		withheld:      map[string]bool{},
 		egress:        map[string]egressEntry{},
 		egressRemade:  map[string]bool{},
@@ -527,6 +530,9 @@ func (s *service) start() error {
 	}
 	for _, name := range kept.ConfinedBots {
 		s.botConfined[name] = true
+	}
+	if kept.Isolation != nil {
+		s.said = kept.Isolation
 	}
 	if kept.Homes != nil {
 		s.homes = kept.Homes

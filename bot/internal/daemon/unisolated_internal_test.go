@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -187,4 +188,41 @@ func TestUnisolated_WritesNoEgressRuleForTheHostsItsBotDeclares(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, all, 1)
 	assert.Empty(t, all[0].Spec.Egress)
+}
+
+func TestUnisolated_AnEntrySaysSoUntilWhatRanSoHasEndedAndWhenThatChanged_OBJ12(t *testing.T) {
+	_, place, _, kept := turnedOff(t)
+	at := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	kept.opts.Now = func() time.Time { return at }
+	says := func(svc Service) (bool, time.Time) {
+		t.Helper()
+		entry, err := svc.Object(v1alpha1.KindBot, "ada")
+		require.NoError(t, err)
+		require.NotNil(t, entry.IsolationChangedAt)
+		assert.Equal(t, entry.Unisolated, svc.Place().DeveloperMode, "the place says what its Bot's entry does")
+		return entry.Unisolated, *entry.IsolationChangedAt
+	}
+	unisolated, first := says(kept)
+	require.True(t, unisolated)
+
+	// Isolation is turned on again while a run with no sandbox goes on.
+	kept.SetOpenRuns([]OpenRuns{opened{place.uid}})
+	kept.opts.Unisolates = func(string) bool { return false }
+	at = at.Add(time.Minute)
+	unisolated, changed := says(kept)
+	assert.True(t, unisolated, "the run has not ended")
+	assert.Equal(t, first, changed)
+
+	kept.SetOpenRuns(nil)
+	at = at.Add(time.Minute)
+	unisolated, changed = says(kept)
+	assert.False(t, unisolated)
+	assert.Equal(t, at, changed)
+
+	again, err := NewService(kept.opts)
+	require.NoError(t, err)
+	at = at.Add(time.Minute)
+	unisolated, changed = says(again)
+	assert.False(t, unisolated)
+	assert.Equal(t, at.Add(-time.Minute), changed, "kept over a restart")
 }

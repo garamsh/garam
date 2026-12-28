@@ -43,6 +43,8 @@ type kept struct {
 	// ConfinedBots names those of BotUIDs that are confined, in name order. A place kept before it was
 	// written had none.
 	ConfinedBots []string `json:"confinedBots,omitempty"`
+	// Isolation is what was last said of the isolation of those of BotUIDs that ran without it.
+	Isolation map[string]saidIsolation `json:"isolation,omitempty"`
 	// Tools are the tool lists of each Bot's controller-mode entries (TOOLS-4).
 	Tools map[string]map[string]v1alpha1.ToolList `json:"tools,omitempty"`
 	// Homes are, by kind and name, what the old form of an object has no place for (garam ADR-0442).
@@ -124,6 +126,12 @@ func (s *service) saveLocked() error {
 				k.BotUIDs = map[string]string{}
 			}
 			k.BotUIDs[name] = uid
+			if said, ok := s.said[name]; ok {
+				if k.Isolation == nil {
+					k.Isolation = map[string]saidIsolation{}
+				}
+				k.Isolation[name] = said
+			}
 			if s.botConfined[name] {
 				k.ConfinedBots = append(k.ConfinedBots, name)
 			}

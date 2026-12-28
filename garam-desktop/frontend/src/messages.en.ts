@@ -243,7 +243,7 @@ export const en = {
   "advanced.developerAskOn": "Turn on developer mode?",
   "advanced.developerAskOff": "Turn off developer mode?",
   "advanced.developerWarnOn":
-    "Every bot’s work on this PC will run with no sandbox. Each bot’s harness runs with its permission prompts off and can reach every file and network address of the garam-bot account. Use it only to develop garam.",
+    "Every bot’s work on this PC will run with no sandbox. Each bot’s harness runs with its permission prompts off and can reach every file and network address of the garam-bot account. Bots registered with an organization do not run while it is on. Use it only to develop garam.",
   "advanced.developerWarnOff":
     "Every bot’s work on this PC will run in the sandbox again.",
   "advanced.developerRestart":

@@ -201,7 +201,7 @@ type DaemonService struct {
 // SeatSandboxer keeps the seats' bots in a sandbox when the PC is made
 // to run bots with none.
 type SeatSandboxer interface {
-	SandboxSeats(ctx context.Context) error
+	SandboxRegistered(ctx context.Context) error
 }
 
 // NewDaemonService returns the service over runner, which keeps the
@@ -395,7 +395,7 @@ func (s *DaemonService) SetDeveloperMode(ctx context.Context, on bool) DaemonDev
 		state = "on"
 	}
 	if on && s.seats != nil {
-		if err := s.seats.SandboxSeats(ctx); err != nil {
+		if err := s.seats.SandboxRegistered(ctx); err != nil {
 			return DaemonDeveloperMode{Outcome: DeveloperFailed, Detail: err.Error()}
 		}
 	}

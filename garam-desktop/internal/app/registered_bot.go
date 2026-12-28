@@ -111,6 +111,7 @@ func (h registeredHub) TakeBack(ctx context.Context, bot string, g registeredbot
 func (h registeredHub) CreateBot(ctx context.Context, name, soul, kind string) (string, error) {
 	bot, err := h.participants.CreateBot(ctx, participant.NewBot{
 		Name: name, Role: RegisteredBotRole, SOUL: soul, WorkspaceKind: participant.WorkspaceKind(kind),
+		Sandboxed: true,
 	})
 	if err != nil {
 		return "", err

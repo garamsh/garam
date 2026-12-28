@@ -683,7 +683,7 @@ func TestSync_KeepsASeatWhoseMoveHereLostItsAnswer(t *testing.T) {
 	assert.Equal(t, "b1", repository.all["r1"].Bot)
 }
 
-func TestSandboxSeats_KeepsEachSeatsBotSandboxedOrRefuses(t *testing.T) {
+func TestSandboxRegistered_KeepsEachRegisteredBotSandboxedOrRefuses(t *testing.T) {
 	second := inSeat()
 	second.ID, second.Seat, second.Slug, second.Bot = "r2", "s2", "bot-s2", "b2"
 	unseated := inSeat()
@@ -693,14 +693,14 @@ func TestSandboxSeats_KeepsEachSeatsBotSandboxedOrRefuses(t *testing.T) {
 		sandboxed []string
 		err       error
 	}{
-		"each":             {sandboxed: []string{"b1", "b2"}},
+		"each":             {sandboxed: []string{"b1", "b2", "b3"}},
 		"a daemon too old": {h: pc{old: true}, err: registeredbot.ErrDaemonOld},
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := c.h
 			service := seats(keeping(inSeat(), second, unseated), &server{}, &h)
 
-			err := service.SandboxSeats(t.Context())
+			err := service.SandboxRegistered(t.Context())
 
 			assert.ErrorIs(t, err, c.err)
 			assert.ElementsMatch(t, c.sandboxed, h.sandboxed)
@@ -724,7 +724,7 @@ func TestSync_LeavesABusySeatBotToTheNextSync(t *testing.T) {
 	service := seats(keeping(inSeat()), &server{seats: []registeredbot.Seat{filled(&thisPC)}}, h)
 
 	require.NoError(t, service.Sync(t.Context()))
-	assert.ErrorIs(t, service.SandboxSeats(t.Context()), registeredbot.ErrBotBusy)
+	assert.ErrorIs(t, service.SandboxRegistered(t.Context()), registeredbot.ErrBotBusy)
 	assert.NoError(t, service.Remove(t.Context(), "acme", "s1"))
 	assert.Equal(t, []string{"b1", "b1"}, h.sandboxed)
 }
@@ -796,4 +796,18 @@ func TestAccept_ConnectsAHeldBot(t *testing.T) {
 		registeredbot.Choice{Engine: "claude-code"}))
 
 	assert.Equal(t, registeredbot.StateActive, repository.all["r1"].State)
+}
+
+func TestSync_KeepsARegisteredBotWithNoSeatSandboxedAndLeftRunningByTheSeatsRule(t *testing.T) {
+	r := inSeat()
+	r.Seat, r.Slug = "", "reg-1"
+	ended := r
+	ended.ID, ended.Slug, ended.Bot, ended.State, ended.Disconnected = "r2", "reg-2", "b2", registeredbot.StateEnded, true
+	h := &pc{developer: true}
+	service := seats(keeping(r, ended), &server{err: errors.New("no route")}, h)
+
+	_ = service.Sync(t.Context())
+
+	assert.Equal(t, []string{"b1"}, h.sandboxed)
+	assert.NotContains(t, h.done, "halt")
 }

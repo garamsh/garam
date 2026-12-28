@@ -1,0 +1,8 @@
+[Unit]
+Description=The name servers the network tells
+
+[Path]
+PathChanged=/run/systemd/resolve/resolv.conf
+
+[Install]
+WantedBy=paths.target

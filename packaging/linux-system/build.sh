@@ -120,8 +120,8 @@ macos() {
 	install -m 644 /dev/null "$system/etc/fstab"
 	cp "$system/usr/share/systemd/tmp.mount" "$system/etc/systemd/system/tmp.mount"
 	systemctl --root="$system" enable tmp.mount systemd-networkd.service systemd-resolved.service \
-		garam-linux-bridge.socket
-	ln -s ../run/systemd/resolve/stub-resolv.conf "$system/etc/resolv.conf"
+		garam-linux-bridge.socket garam-resolv.path garam-resolv.service
+	ln -s ../run/garam-resolv.conf "$system/etc/resolv.conf"
 
 	# The modules the system is opened with: busybox does not read zstd, so the initial RAM disk has
 	# them unpacked, in the order they have to be loaded.

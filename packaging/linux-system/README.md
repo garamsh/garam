@@ -34,6 +34,11 @@ beside them in drop-ins. It holds none of garam's programs: the daemon, its
 adapters and the bridge are release files, which go on the disk of the work (ADR-0477
 decision 5).
 
+On macOS names are asked of the network's own name servers, again after one
+second and five times in all (`garam-resolv.service`), and not through
+systemd-resolved, which asks a lost question again only after the daemon has
+given up. resolved stays to learn the servers. WSL has a way of its own.
+
 ## What cannot change after a release
 
 A system that replaces another meets the work and the logins the other left

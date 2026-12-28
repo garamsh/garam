@@ -77,6 +77,40 @@ for unit in garam-bot-daemon.service garam-bot-runner@test.service; do
 done
 say 'the bridge and the units are as the system says'
 
+# Names are asked of the servers the network tells, by the file and not through resolved: a lost
+# question is asked again in a second, and a server that changed is followed.
+override=/run/systemd/network/10-garam.network.d
+mkdir -p $override
+# tells <server>: has the network's name server be that one.
+tells() {
+	printf '[Network]\nDNS=%s\n[DHCPv4]\nUseDNS=no\n[IPv6AcceptRA]\nUseDNS=no\n' "$1" >$override/test.conf
+	networkctl reload
+	tries=0
+	until test "$(grep '^nameserver' /etc/resolv.conf)" = "nameserver $1"; do
+		tries=$((tries + 1))
+		test "$tries" -lt 100 || fail "/etc/resolv.conf does not follow the server $1: $(cat /etc/resolv.conf)"
+		sleep 0.2
+	done
+}
+python3 -I $test_disk/names.py 127.0.0.2 192.0.2.1 &
+one=$!
+python3 -I $test_disk/names.py 127.0.0.3 192.0.2.2 &
+two=$!
+for answered in '127.0.0.2 192.0.2.1' '127.0.0.3 192.0.2.2'; do
+	tells "${answered% *}"
+	began=$(date +%s%3N)
+	address=$(getent ahostsv4 garam.test | awk 'NR == 1 { print $1 }')
+	took=$(($(date +%s%3N) - began))
+	test "$address" = "${answered#* }" || fail "the server ${answered% *} was not asked: '$address'"
+	test "$took" -lt 2000 || fail "a name whose first question was lost took $took ms"
+done
+/usr/lib/garam/resolv.sh /dev/null
+grep -qx 'nameserver 127.0.0.3' /etc/resolv.conf || fail 'a network with no server yet took the file of before'
+kill $one $two
+rm -r $override
+networkctl reload
+say 'names are asked again in a second, and of the server in use'
+
 # Told in full, and counted: a run in which every test skipped would otherwise read as one that passed.
 report=/tmp/garam-tests
 as_garam systemd-run --user --pipe --quiet -p Delegate=yes -p "WorkingDirectory=$test_disk/pkg/hostworkspace" \
@@ -86,6 +120,9 @@ as_garam systemd-run --user --pipe --quiet -p Delegate=yes -p "WorkingDirectory=
 code=$?
 passed=$(grep -c -E '^ *--- PASS:' $report)
 say "tests of the host sandbox: $passed passed, $(grep -c -E '^ *--- FAIL:' $report) failed, $(grep -c -E '^ *--- SKIP:' $report) skipped, without the browser's and the engines'"
-grep -E -A20 '^ *--- (FAIL|SKIP):|^panic:' $report | head -n 300
-test "$code" = 0 && test "$passed" -gt 0 || fail 'the tests of the host sandbox'
+grep -E '^ *--- SKIP:' $report
+if [ "$code" != 0 ] || [ "$passed" = 0 ]; then
+	cat $report
+	fail 'the tests of the host sandbox'
+fi
 say PASS

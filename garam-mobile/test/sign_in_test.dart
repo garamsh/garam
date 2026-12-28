@@ -69,6 +69,7 @@ void main() {
     final password = tester.widget<TextField>(find.byType(TextField).last);
     expect(password.controller!.text, isEmpty);
     expect(password.obscureText, isTrue);
+    expect(password.enableIMEPersonalizedLearning, isFalse);
   });
 
   testWidgets('a password shown is hidden once the app is not in front', (

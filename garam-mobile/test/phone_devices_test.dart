@@ -38,7 +38,8 @@ void main() {
     follow: world.follow,
     keys: world.keys,
     now: () async => world.moment(),
-    reason: () => '확인합니다',
+    addReason: (name) => '$name 더합니다',
+    removeReason: (name) => '$name 뺍니다',
     camera: (_) => const SizedBox.shrink(),
     confirms: (host) async {
       if (unread case final Exception error) throw error;
@@ -104,7 +105,8 @@ void main() {
   test('a removal is signed by the approval key and given to garam', () async {
     await devices().remove(pc.id.text);
 
-    expect(world.keys.reason, '확인합니다');
+    // The system's prompt says which device is taken away.
+    expect(world.keys.reason, '${pc.name} 뺍니다');
     expect(world.list.device(pc.id), isNull);
   });
 

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 /// A session's tokens as the issuer last answered them.
@@ -33,6 +34,16 @@ abstract interface class TokenVault {
   Future<String?> readKnown();
   Future<void> writeKnown(String known);
   Future<void> forgetKnown();
+
+  /// The mark that a sign-out has begun and what this phone keeps of
+  /// the session is still to be deleted.
+  Future<bool> readLeaving();
+  Future<void> writeLeaving();
+  Future<void> forgetLeaving();
+
+  /// Whether the store can be used at all. An iPhone's cannot before the
+  /// first unlock after a restart.
+  Future<bool> readable();
 }
 
 /// The Keychain, or storage sealed under an Android Keystore key. Neither
@@ -85,4 +96,26 @@ class SecureVault implements TokenVault {
 
   @override
   Future<void> forgetKnown() => _storage.delete(key: 'known');
+
+  @override
+  Future<bool> readLeaving() async =>
+      await _storage.read(key: 'leaving') != null;
+
+  @override
+  Future<void> writeLeaving() => _storage.write(key: 'leaving', value: 'yes');
+
+  @override
+  Future<void> forgetLeaving() => _storage.delete(key: 'leaving');
+
+  @override
+  Future<bool> readable() async {
+    try {
+      await _storage.write(key: 'probe', value: 'yes');
+      await _storage.delete(key: 'probe');
+      return true;
+    } on Exception catch (error) {
+      debugPrint('key store not usable: ${error.runtimeType}');
+      return false;
+    }
+  }
 }

@@ -481,3 +481,18 @@ from the code each touches.
   asked at the send, and under "Ask me each time" the press is all the
   owner is asked. A send from a turn marked as begun outside, and one
   from a bot not on the list, ask as before.
+- 2026-12-28 — decision 12 says a bot without isolation is given nothing
+  of outside content, which read alone was wrong of one case when
+  written: a request the owner presses Start on (decision 15) is read out,
+  that one request and in the turn the press started, and decision 12
+  holds for everything not pressed.
+- 2026-12-28 — decision 13 says a press starts that request, which read
+  beside ADR-0450 decision 3, announcing a failed wake again, was wrong
+  of a pressed one when written: a press is one start. A turn that was
+  given to the bot and failed or was stopped is not made again, and the
+  request waits for another press. One that never reached the bot is
+  tried again. A press is the owner's own start (ADR-0450 decision 23):
+  the stop switch and the limits on what starts by itself do not hold it.
+- 2026-12-28 — decision 15 reads out a pressed request in the turn the
+  press started, which is what the tools read out: the text stays in the
+  conversation of that chat, and a later turn of it bears no mark.

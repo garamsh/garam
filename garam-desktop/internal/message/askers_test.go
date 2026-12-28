@@ -255,6 +255,7 @@ func TestAskers_IsolationTurnedOffBeforeAWakeIsGiven(t *testing.T) {
 			assert.Len(t, h.wakes(t, "noor"), 1)
 		} else {
 			assert.Empty(t, h.wakes(t, "noor"), "taken back")
+			assert.Len(t, h.waitsFor(t, "noor"), 1, "and held for a press")
 		}
 	}
 }

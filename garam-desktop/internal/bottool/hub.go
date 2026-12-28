@@ -221,7 +221,7 @@ func (m messagesAs) Inbox(ctx context.Context) ([]hubtool.Mail, error) {
 	all, err := m.service.messages.Inbox(ctx, m.call.Bot)
 	out := make([]hubtool.Mail, 0, len(all))
 	given, marks := m.gives(), message.Marks(0)
-	open, refused := false, make([]bool, len(all))
+	open, refused, pressed := false, make([]bool, len(all)), make([]bool, len(all))
 	if !m.limited {
 		// Of an isolated bot nothing more is read.
 		is, failed := m.service.open(ctx, m.call)
@@ -232,6 +232,13 @@ func (m messagesAs) Inbox(ctx context.Context) ([]hubtool.Mail, error) {
 	}
 	if open {
 		for i, one := range all {
+			started, failed := m.service.messages.PressedFor(ctx, m.call.Bot, m.call.Task, one.ID)
+			if failed != nil {
+				return nil, failed
+			}
+			if pressed[i] = started; started {
+				continue
+			}
 			no, failed := m.notAsked(ctx, one)
 			if failed != nil {
 				return nil, failed
@@ -249,6 +256,9 @@ func (m messagesAs) Inbox(ctx context.Context) ([]hubtool.Mail, error) {
 			body = ""
 		case open && refused[i]:
 			body = waiting
+		case pressed[i]:
+			// The turn bears the request's marks since its wake.
+			marks |= one.Marks &^ message.MarkOutside
 		case m.limited:
 			marks |= one.Marks | message.MarkOutside
 		case m.call.Name == hubtool.ReadMail:
@@ -299,6 +309,9 @@ func (m messagesAs) withheldMail(ctx context.Context, id string) (bool, error) {
 	i := slices.IndexFunc(all, func(one message.Mail) bool { return one.ID == id })
 	if i < 0 {
 		return false, nil
+	}
+	if pressed, err := m.service.messages.PressedFor(ctx, m.call.Bot, m.call.Task, id); err != nil || pressed {
+		return false, err
 	}
 	if refused, err := m.notAsked(ctx, all[i]); err != nil || !refused {
 		return false, err

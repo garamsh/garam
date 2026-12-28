@@ -143,6 +143,39 @@ describe("the permissions screen come back to", () => {
   });
 });
 
+test("the menu's press on Permissions leads back to the list", async () => {
+  const core = stubCore({
+    ...answering,
+    policy: async () => never(),
+  } as never);
+  render(
+    <Settings
+      core={core}
+      section="permissions"
+      show={() => {}}
+      changed={() => {}}
+      org={{ id: "acme", name: "Acme", joinedAt: "", registered: [] }}
+      role={{ role: "admin" }}
+      finding={false}
+      retry={() => {}}
+      setFinding={() => {}}
+      openPage={() => {}}
+      account={{
+        signedIn: true,
+        signIn: () => {},
+        signOut: () => {},
+        rename: async () => {},
+      }}
+    />,
+  );
+  fireEvent.click(await screen.findByText(rule.name));
+  expect(screen.queryByText(rule.name)).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "Permissions" }));
+
+  expect(await screen.findByText(rule.name)).toBeTruthy();
+});
+
 describe("a rule of the permissions screen", () => {
   test("saves an edit as a new version of its own effect", async () => {
     const saveRuleVersion = vi.fn(async () => {});

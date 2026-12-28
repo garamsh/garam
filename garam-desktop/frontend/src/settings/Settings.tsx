@@ -16,9 +16,10 @@ import {
 } from "@garam/design/settings/sections";
 import { SkillsProvider } from "@garam/design/skills/env";
 import { SkillsSettings } from "@garam/design/skills/screen";
-import { useHeldScroll } from "@garam/design/hooks/use-held";
+import { useHeld, useHeldScroll } from "@garam/design/hooks/use-held";
 import {
   type ReactNode,
+  Fragment,
   useCallback,
   useEffect,
   useMemo,
@@ -135,8 +136,11 @@ export function Settings({
   reached,
   openChat,
   newBot,
+  leave = (act) => act(),
 }: {
   core: Core;
+  // Runs a move once what is unsent may be left.
+  leave?: (act: () => void) => void;
   // Opens the chat with a bot, and the card a bot is made with.
   openChat?: (bot: string) => void;
   newBot?: () => void;
@@ -205,6 +209,21 @@ export function Settings({
       .daemonStatus()
       .then((s) => setDeveloper(s.state === ListingState.ListingRead));
   }, [core, finding]);
+  // The menu's press on the screen already shown leads back from what
+  // was opened on it: the screen is drawn anew, and the automation left
+  // open, which is held past that, is closed.
+  const [again, setAgain] = useState(0);
+  const [, , closeAutomation] = useHeld<string | undefined>(
+    { org: "", screen: "automations" },
+    undefined,
+  );
+  const press = (key: SettingsKey) => {
+    if (key !== shown) return show(key);
+    leave(() => {
+      closeAutomation();
+      setAgain((n) => n + 1);
+    });
+  };
   const signedIn = account.signedIn !== false;
   const rows = findRows(t, (one) => {
     switch (one) {
@@ -236,7 +255,7 @@ export function Settings({
             screens={screens}
             current={shown === "join" ? undefined : shown}
             reading={!!org && !role}
-            to={(key) => ({ onSelect: () => show(key) })}
+            to={(key) => ({ onSelect: () => press(key) })}
           />
         </MenuProvider>
       </InColumn>
@@ -258,64 +277,66 @@ export function Settings({
           ref={page}
           className="mx-auto flex w-full max-w-220 flex-col gap-4 has-[[data-wide]]:max-w-none"
         >
-          {shown === "join" ? (
-            // Joining is a page of its own, opened by the menu's +.
-            <JoinOrg
-              core={core}
-              overview={overview}
-              changed={changed}
-              signIn={account.signIn}
-            />
-          ) : org && ofOrganization(shown) ? (
-            <>
-              {role?.failure && (
-                <div className="flex flex-wrap items-center gap-3">
-                  <SettingsFailure>
-                    {t("admin.roleFailed", { reason: role.failure })}
-                  </SettingsFailure>
-                  <SettingsButton onClick={retry}>
-                    {t("prefs.retry")}
-                  </SettingsButton>
-                </div>
-              )}
-              {shown === "skills" ? (
-                screens.includes(shown) && account.person ? (
-                  <OrgSkills
+          <Fragment key={again}>
+            {shown === "join" ? (
+              // Joining is a page of its own, opened by the menu's +.
+              <JoinOrg
+                core={core}
+                overview={overview}
+                changed={changed}
+                signIn={account.signIn}
+              />
+            ) : org && ofOrganization(shown) ? (
+              <>
+                {role?.failure && (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <SettingsFailure>
+                      {t("admin.roleFailed", { reason: role.failure })}
+                    </SettingsFailure>
+                    <SettingsButton onClick={retry}>
+                      {t("prefs.retry")}
+                    </SettingsButton>
+                  </div>
+                )}
+                {shown === "skills" ? (
+                  screens.includes(shown) && account.person ? (
+                    <OrgSkills
+                      key={org.id}
+                      core={core}
+                      account={account.person.id}
+                      org={org.id}
+                      openPage={openPage}
+                    />
+                  ) : (
+                    <SettingsPage title={t(SECTION_WORDS.skills)}>
+                      <Rows label={t("shell.checking")} />
+                    </SettingsPage>
+                  )
+                ) : role || shown === "products" ? (
+                  <OrganizationPage
                     key={org.id}
                     core={core}
-                    account={account.person.id}
-                    org={org.id}
-                    openPage={openPage}
+                    org={org}
+                    role={role?.role ?? ""}
+                    section={shown}
+                    changed={changed}
                   />
                 ) : (
-                  <SettingsPage title={t(SECTION_WORDS.skills)}>
+                  <SettingsPage title={t(SECTION_WORDS[shown])}>
                     <Rows label={t("shell.checking")} />
                   </SettingsPage>
-                )
-              ) : role || shown === "products" ? (
-                <OrganizationPage
-                  key={org.id}
-                  core={core}
-                  org={org}
-                  role={role?.role ?? ""}
-                  section={shown}
-                  changed={changed}
-                />
-              ) : (
-                <SettingsPage title={t(SECTION_WORDS[shown])}>
-                  <Rows label={t("shell.checking")} />
-                </SettingsPage>
-              )}
-            </>
-          ) : (
-            <Page
-              core={core}
-              section={shown}
-              account={account}
-              openChat={openChat}
-              newBot={newBot}
-            />
-          )}
+                )}
+              </>
+            ) : (
+              <Page
+                core={core}
+                section={shown}
+                account={account}
+                openChat={openChat}
+                newBot={newBot}
+              />
+            )}
+          </Fragment>
         </div>
       </div>
     </InSettings>

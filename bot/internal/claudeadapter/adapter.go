@@ -28,6 +28,13 @@ import (
 // Harness is the name Info answers: what a Bot's spec.agent.harness names.
 const Harness = "claude-code"
 
+// proxyRule is what the harness is told where the run's proxy asks for a word: only a run on the PC's
+// own network does, so a command can go around it.
+const proxyRule = "A program that cannot give the proxy's password, such as Chromium or Java, is run with " +
+	"the proxy variables, upper and lower case (HTTP_PROXY, HTTPS_PROXY, ALL_PROXY, http_proxy, " +
+	"https_proxy, all_proxy), unset for that command alone. Stand-ins for secrets and app connections " +
+	"are not replaced in what such a command sends."
+
 // placeholderToken is what the harness is given as its API credential. The proxy replaces it with
 // the model token, so it is not a secret, and a harness that sent it anywhere else would find it
 // worth nothing.
@@ -222,6 +229,15 @@ func (s *session) Run(ctx context.Context, task v1alpha1.TaskRequest, emit func(
 // continues where resume is set, and returns how it ended. The harness's own notices of a task
 // that names a conversation are held in what it returns.
 func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, claudeID string, resume bool, emit func(v1alpha1.Event)) outcome {
+	end := s.claudeRun(ctx, task, claudeID, resume, emit)
+	// A reason is shown in the chat, and may hold what the harness or a program of its printed.
+	end.Reason = harnessproxy.Redact(end.Reason)
+
+	return end
+}
+
+// claudeRun is runClaude before its reason is redacted.
+func (s *session) claudeRun(ctx context.Context, task v1alpha1.TaskRequest, claudeID string, resume bool, emit func(v1alpha1.Event)) outcome {
 	// An earlier run of the task may have answered before it failed, as one of a conversation the harness
 	// cannot continue does. This one has no answer yet, so a stop of it is a stop.
 	agentserver.Settle(ctx, false)
@@ -283,6 +299,9 @@ func (s *session) runClaude(ctx context.Context, task v1alpha1.TaskRequest, clau
 	}
 	if lean() {
 		instructions = strings.TrimSpace(instructions + "\n\n" + leanRules)
+	}
+	if harnessproxy.ProxyAsks() {
+		instructions = strings.TrimSpace(instructions + "\n\n" + proxyRule)
 	}
 	if instructions != "" {
 		args = append(args, "--append-system-prompt", instructions)
@@ -503,8 +522,8 @@ func (t *tail) Write(p []byte) (int, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.buf = append(t.buf, p...)
-	if len(t.buf) > tailSize {
-		t.buf = t.buf[len(t.buf)-tailSize:]
+	if len(t.buf) > 2*tailSize {
+		t.buf = t.buf[len(t.buf)-2*tailSize:]
 	}
 
 	return len(p), nil
@@ -514,7 +533,10 @@ func (t *tail) String() string {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
-	return strings.TrimSpace(string(t.buf))
+	// Redacted before it is cut, so that no cut leaves a part of the word.
+	said := harnessproxy.Redact(string(t.buf))
+
+	return strings.TrimSpace(said[max(0, len(said)-tailSize):])
 }
 
 // uuid returns a random version 4 UUID, which the harness takes as a session identifier.

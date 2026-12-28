@@ -145,6 +145,9 @@ type sandboxSpec struct {
 	// unsandboxed is developer mode: no namespace but the user's, the mounts' and the network's, and
 	// folders are its files whole, the system paths not laid out beneath them.
 	unsandboxed bool
+	// hostNetwork has the sandbox share the PC's network, loopback among it: the run of a Bot whose
+	// isolation is off.
+	hostNetwork bool
 }
 
 // environment is a sandbox's whole environment, built from nothing: none of its caller's own reaches it,
@@ -195,14 +198,22 @@ func (b bubblewrap) unseen(s sandboxSpec, fd int) (argv, options []string) {
 // parts are the sandbox's command line: the outer bubblewrap's up to the inner one's name, the inner one's
 // options, and the helper's stage it runs.
 func (b bubblewrap) parts(s sandboxSpec) (outer, inner, stage []string) {
-	outer = []string{
-		b.path,
-		"--unshare-user", "--unshare-net", "--uid", "0", "--gid", "0", "--cap-add", "ALL",
+	// A helper of a version before has its network of its own, as it was made.
+	shared := s.hostNetwork && !b.before
+	outer = []string{b.path, "--unshare-user"}
+	if !shared {
+		outer = append(outer, "--unshare-net")
+	}
+	outer = append(outer,
+		"--uid", "0", "--gid", "0", "--cap-add", "ALL",
 		"--die-with-parent", "--bind", "/", "/", "--dev", "/dev", "--proc", "/proc",
 		"--", b.helper,
-	}
+	)
 	outer = append(outer, b.helperArgs...)
 	outer = append(outer, "net")
+	if shared {
+		outer = append(outer, "--host-network")
+	}
 	if s.login != "" {
 		outer = append(outer, "--no-links", s.login)
 	}
@@ -260,6 +271,10 @@ func (b bubblewrap) parts(s sandboxSpec) (outer, inner, stage []string) {
 	}
 	if s.egressDir != "" {
 		stage = append(stage, "--egress", egressMount+"/"+egressSocketName)
+		// A network of the sandbox's own holds no other account's program, so only a shared one asks.
+		if shared && len(s.stage) > 0 && s.stage[0] == "serve" {
+			stage = append(stage, "--proxy-word")
+		}
 	}
 	stage = append(stage, "--")
 	stage = append(stage, s.argv...)

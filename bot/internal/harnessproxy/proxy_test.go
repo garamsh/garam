@@ -63,6 +63,15 @@ func TestEgressEnv_PassesOnTheProxyAndTheTrustedRoots(t *testing.T) {
 	}
 }
 
+func TestEgressEnv_PassesOnTheRunsOwnWordWhereItsProxyAsksForOne(t *testing.T) {
+	t.Setenv("HTTPS_PROXY", "http://garam:word@127.0.0.1:40000")
+	t.Setenv("GARAM_BOT_PROXY_ASKS", "1")
+
+	env := EgressEnv()
+
+	assert.Contains(t, env, "HTTPS_PROXY=http://garam:word@127.0.0.1:40000")
+}
+
 func TestProxy_AnswersOnlyARequestThatBeginsWithItsWord(t *testing.T) {
 	var reached []string
 	upstream := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {

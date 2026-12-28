@@ -119,6 +119,7 @@ func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout, rel
 		noLandlock:  p.noLandlock || open,
 		keyCalls:    open,
 		unsandboxed: open,
+		hostNetwork: p.opened(spec),
 	}
 	if open {
 		s.folders = p.unsandboxedMounts(l)

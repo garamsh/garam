@@ -22,8 +22,13 @@ func unisolatedSpec(identity string) v1alpha1.Spec {
 	return v1alpha1.Spec{Resources: resources, Labels: map[string]string{LabelBotUID: identity, LabelUnisolated: "true"}}
 }
 
-// opening is a Config.Unisolates of openBot alone, which the test takes back and gives again.
+// opening is a Config.Unisolates of openBot alone, which the test takes back and gives again. The test's
+// image echoes on port 7, which a run on the PC's network has no right to bind, so in its place the entrypoint
+// only waits.
 func opening(cfg *Config) *atomic.Bool {
+	if filepath.Base(cfg.Entrypoint[0]) == "conformanceimage" {
+		cfg.Entrypoint = []string{"/usr/bin/sleep", "infinity"}
+	}
 	on := &atomic.Bool{}
 	on.Store(true)
 	cfg.Unisolates = func(identity string) bool { return on.Load() && identity == openBot }

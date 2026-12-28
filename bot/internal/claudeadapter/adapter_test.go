@@ -1070,3 +1070,22 @@ func TestAdapter_NamesTheBotToGitWhereThePlaceNamesIt(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, string(written), `email = "dodam@users.noreply.garam.sh"`)
 }
+
+// Where the place's proxy asks for the run's own word, the harness is given the variables that carry it, so
+// that its commands reach the proxy, and is told how to run a program that cannot give it.
+func TestAdapter_TellsTheHarnessOfAProxyThatAsksForAWord(t *testing.T) {
+	for name, asks := range map[string]string{"it asks": "1", "it does not": ""} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("HTTPS_PROXY", "http://garam:word@127.0.0.1:40000")
+			t.Setenv("GARAM_BOT_PROXY_ASKS", asks)
+			r := newRig(t)
+			r.start("s")
+
+			var seen harnessSeen
+			require.NoError(t, json.Unmarshal([]byte(said(t, r.run("s", "one", askEnv))), &seen))
+
+			assert.Equal(t, asks != "", slices.Contains(seen.Env, "HTTPS_PROXY=http://garam:word@127.0.0.1:40000"))
+			assert.Equal(t, asks != "", strings.Contains(flagValue(seen.Args, "--append-system-prompt"), "Chromium"))
+		})
+	}
+}

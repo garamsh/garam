@@ -79,8 +79,12 @@ type Name struct {
 
 // Carried is an approval with the parts that garam was given so far.
 type Carried struct {
-	ID          format.RandomID
-	Way         format.Way
+	ID  format.RandomID
+	Way format.Way
+	// Adds is the kind the listed device wrote that it adds, empty where
+	// it wrote none. garam carries it unsigned: a device chooses by it
+	// whether to take part, and believes nothing for it.
+	Adds        format.Kind
 	Commitment  *format.Hash
 	ListedOffer *format.Signed
 	NewOffer    *format.Signed

@@ -536,6 +536,9 @@ func (r Remote) OpenApproval(ctx context.Context) (devices.Carried, error) {
 		return devices.Carried{}, unread("the approval", errNoBody)
 	}
 	c := devices.Carried{Way: format.Way(got.Way)}
+	if got.Adds != nil {
+		c.Adds = format.Kind(*got.Adds)
+	}
 	if err := c.ID.UnmarshalText([]byte(got.Approval)); err != nil {
 		return devices.Carried{}, unread("the approval's ID", err)
 	}

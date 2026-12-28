@@ -2,6 +2,7 @@ package pkexec
 
 import (
 	"context"
+	"encoding/xml"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -117,15 +118,36 @@ func want(dir, program string) string {
 	return "--disable-internal-agent " + filepath.Join(dir, program)
 }
 
-// The action names the program by its path, and keeps no password it was
-// given.
+// The action names the program by its path, asks every session for the
+// administrator's password and keeps none it was given.
 func TestNew_RunsWhatThePackagesActionNames(t *testing.T) {
 	policy, err := os.ReadFile("../../../../packaging/polkit/" + filepath.Base(wordedAction))
 	require.NoError(t, err)
+	var read struct {
+		Actions []struct {
+			ID       string `xml:"id,attr"`
+			Defaults struct {
+				Any      string `xml:"allow_any"`
+				Inactive string `xml:"allow_inactive"`
+				Active   string `xml:"allow_active"`
+			} `xml:"defaults"`
+			Annotations []struct {
+				Key   string `xml:"key,attr"`
+				Value string `xml:",chardata"`
+			} `xml:"annotate"`
+		} `xml:"action"`
+	}
+	require.NoError(t, xml.Unmarshal(policy, &read))
 
-	assert.Contains(t, string(policy), `<annotate key="org.freedesktop.policykit.exec.path">`+New().worded+`</annotate>`)
-	assert.Contains(t, string(policy), "<allow_active>auth_admin</allow_active>")
-	assert.NotContains(t, string(policy), "_keep")
+	require.Len(t, read.Actions, 1)
+	action := read.Actions[0]
+	assert.Equal(t, "sh.garam.remote.confirm", action.ID)
+	assert.Equal(t, "auth_admin", action.Defaults.Any)
+	assert.Equal(t, "auth_admin", action.Defaults.Inactive)
+	assert.Equal(t, "auth_admin", action.Defaults.Active)
+	require.Len(t, action.Annotations, 1)
+	assert.Equal(t, "org.freedesktop.policykit.exec.path", action.Annotations[0].Key)
+	assert.Equal(t, New().worded, action.Annotations[0].Value)
 	nfpm, err := os.ReadFile("../../../../packaging/nfpm.yaml")
 	require.NoError(t, err)
 	assert.Contains(t, string(nfpm), "dst: "+wordedProgram+"\n")

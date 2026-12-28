@@ -262,7 +262,7 @@ func (s *service) join(ctx context.Context, name string, role format.Role, confi
 		// It came into a list while the person was asked.
 		return nil, ErrListMoved
 	}
-	open, err := s.relay.OpenApproval(ctx)
+	open, err := s.forPC(ctx)
 	if err != nil {
 		return nil, err
 	}

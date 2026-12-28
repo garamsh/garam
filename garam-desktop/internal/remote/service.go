@@ -324,11 +324,21 @@ func (s *service) Elsewhere(ctx context.Context) (bool, error) {
 
 // Approvable implements Service.
 func (s *service) Approvable(ctx context.Context) (bool, error) {
-	_, err := s.relay.OpenApproval(ctx)
+	_, err := s.forPC(ctx)
 	if errors.Is(err, ErrNoApproval) {
 		return false, nil
 	}
 	return err == nil, err
+}
+
+// forPC is the open approval that this PC may take up as the new device,
+// or ErrNoApproval: one that adds a phone or a browser is not its.
+func (s *service) forPC(ctx context.Context) (Carried, error) {
+	open, err := s.relay.OpenApproval(ctx)
+	if err == nil && open.Adds != "" && open.Adds != format.KindPC {
+		return Carried{}, ErrNoApproval
+	}
+	return open, err
 }
 
 // own says whether account is who is signed in.

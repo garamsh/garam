@@ -714,6 +714,40 @@ func TestApproval_ByACodeThatANewPhoneScans(t *testing.T) {
 	})
 }
 
+// A new PC takes part only where the listed device adds a PC, or says
+// nothing of what it adds.
+func TestApproval_OfAnotherKindIsNotTheNewPCs(t *testing.T) {
+	for adds, mine := range map[format.Kind]bool{format.KindPC: true, "": true, format.KindPhone: false, format.KindBrowser: false} {
+		around(t, func(t *testing.T, g *garam, a *pc) {
+			a.turnOn(t)
+			b := newPC(t, g, "Laptop")
+			defer b.close()
+			require.NoError(t, b.relay.BeginApproval(t.Context(), format.NewRandomID(), adds, format.WayNumbers))
+
+			open, err := b.Approvable(t.Context())
+			require.NoError(t, err)
+			assert.Equal(t, mine, open, "adds %q", adds)
+			_, err = b.Join(t.Context(), "Laptop", format.RoleHost)
+			if mine {
+				assert.NoError(t, err, "adds %q", adds)
+				return
+			}
+			assert.ErrorIs(t, err, remote.ErrNoApproval, "adds %q", adds)
+		})
+	}
+}
+
+func TestApprove_TellsGaramTheKindItAdds(t *testing.T) {
+	for adds, way := range map[format.Kind]format.Way{format.KindPhone: format.WayQR, format.KindBrowser: format.WayNumbers} {
+		around(t, func(t *testing.T, g *garam, a *pc) {
+			a.turnOn(t)
+			_, err := a.Approve(t.Context(), adds, way)
+			require.NoError(t, err)
+			g.set(func() { assert.Equal(t, adds, g.adds) })
+		})
+	}
+}
+
 func TestApproval_AWayThatNeedsACameraIsRefused(t *testing.T) {
 	around(t, func(t *testing.T, g *garam, a *pc) {
 		a.turnOn(t)
@@ -724,6 +758,9 @@ func TestApproval_AWayThatNeedsACameraIsRefused(t *testing.T) {
 		_, err := a.Approve(t.Context(), format.KindPhone, format.WayQR)
 		require.NoError(t, err)
 		synctest.Wait()
+		// A garam that does not say what an approval adds: the way alone
+		// keeps a PC off one that shows a code.
+		g.set(func() { g.approval.Adds = "" })
 		b := newPC(t, g, "Laptop")
 		defer b.close()
 		_, err = b.Join(t.Context(), "Laptop", format.RoleHost)

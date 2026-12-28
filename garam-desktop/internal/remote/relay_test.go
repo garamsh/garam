@@ -396,7 +396,7 @@ func (r sessionOf) BeginApproval(_ context.Context, id format.RandomID, adds for
 	if err := r.did("begin approval"); err != nil {
 		return err
 	}
-	r.approval, r.adds = &remote.Carried{ID: id, Way: way}, adds
+	r.approval, r.adds = &remote.Carried{ID: id, Adds: adds, Way: way}, adds
 	return nil
 }
 

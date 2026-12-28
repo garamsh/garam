@@ -1,7 +1,6 @@
 import { InboxDetailHead } from "../components/inbox";
 import { Button } from "../ui/button";
 import { useEnv } from "./env";
-import { Face } from "./face";
 import type { InboxRow } from "./model";
 import type { Answering, InboxPort } from "./port";
 import { senderOf, titleOf } from "./words-of";
@@ -10,6 +9,7 @@ import { SpaceBadge } from "./badge";
 import { Documents } from "./documents";
 import { type Group, headOf } from "./group";
 import { RowFace } from "./list";
+import { Mentions, Said } from "./said";
 
 const headButton =
   "h-9 rounded-row border-foreground/16 px-3 text-sm touch:min-h-11";
@@ -68,7 +68,12 @@ export function InboxPane({
             </p>
           )}
           {said.map((row) => (
-            <Said key={row.id} row={row} />
+            <Said
+              key={row.id}
+              from={row.from}
+              time={when(row.at)}
+              text={row.line ?? ""}
+            />
           ))}
           <AnswerArea
             key={head.id}
@@ -76,40 +81,27 @@ export function InboxPane({
             port={answering}
             answered={answered}
           />
-          <Documents key={`links-${head.id}`} row={head} port={port} />
+          <Links key={`links-${head.id}`} row={head} port={port} />
         </div>
       </div>
     </>
   );
 }
 
-function Said({ row }: { row: InboxRow }) {
-  const { when } = useEnv();
+function Links({ row, port }: { row: InboxRow; port: InboxPort }) {
+  const { t, why, openLink } = useEnv();
   return (
-    <div className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-3 py-2 text-sm leading-6">
-      {row.from && <Face sender={row.from} size={24} />}
-      <p className="col-start-2 row-start-1 flex leading-6 font-title">
-        <span className="min-w-0 truncate">{row.from?.name}</span>
-        <time className="ml-auto pl-2 text-xs font-normal text-muted-foreground">
-          {when(row.at)}
-        </time>
-      </p>
-      <p className="col-start-2 leading-6 wrap-anywhere">
-        <Mentions text={row.line ?? ""} />
-      </p>
-    </div>
-  );
-}
-
-// A mention stands out in what was said.
-function Mentions({ text }: { text: string }) {
-  return text.split(/(@[^\s,.]+)/).map((part, place) =>
-    place % 2 ? (
-      <span key={place} className="font-choice text-brand">
-        {part}
-      </span>
-    ) : (
-      part
-    ),
+    <Documents
+      of={`${row.id} ${row.link}`}
+      load={() => port.documents(row)}
+      open={openLink}
+      why={why}
+      words={{
+        loading: t("arrivals.doc.loading"),
+        retry: t("arrivals.retry"),
+        hidden: t("arrivals.doc.hidden"),
+        hiddenMany: (n) => t("arrivals.doc.hiddenMany", { n: String(n) }),
+      }}
+    />
   );
 }

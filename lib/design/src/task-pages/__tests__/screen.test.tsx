@@ -1,0 +1,285 @@
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { describe, expect, it, vi } from "vitest";
+
+import { type TaskPagesEnv, TaskPagesProvider } from "../env";
+import type { TaskDetail, TaskSummary } from "../model";
+import type { TaskPort } from "../port";
+import { TasksScreen } from "../screen";
+import { detail, person, task } from "./records";
+
+const env: TaskPagesEnv = {
+  t: (word, values) =>
+    values ? `${word} ${Object.values(values).join(" ")}` : word,
+  when: (at) => at.slice(11, 16),
+  due: (day) => day,
+  language: "en",
+  why: (error) => (error as Error).message,
+  openLink: vi.fn(),
+  pickDocument: vi.fn(async () => ({ link: "grn:page", title: "Plan" })),
+};
+
+function show(
+  tasks: readonly TaskSummary[],
+  over: Partial<TaskPort> = {},
+  one: TaskDetail = detail(),
+) {
+  const port: TaskPort = {
+    list: vi.fn(async () => ({ tasks, unread: [] })),
+    get: vi.fn(async () => one),
+    documents: vi.fn(async () => []),
+    move: vi.fn(async () => {}),
+    remove: vi.fn(async () => {}),
+    answer: vi.fn(async () => {}),
+    comment: vi.fn(async () => {}),
+    link: vi.fn(async () => {}),
+    people: vi.fn(async () => [person("Sam"), person("Jin", true)]),
+    create: vi.fn(async () => {}),
+    myBots: vi.fn(async () => [person("Roa", true)]),
+    give: vi.fn(async () => {}),
+    ...over,
+  };
+  function App() {
+    const [open, choose] = useState<string>();
+    return <TasksScreen port={port} task={open} choose={choose} />;
+  }
+  render(
+    <TaskPagesProvider env={env}>
+      <App />
+    </TaskPagesProvider>,
+  );
+  return port;
+}
+
+const button = (name: RegExp | string) => screen.findByRole("button", { name });
+const openTask = async () => userEvent.click(await button("Title"));
+
+describe("TasksScreen", () => {
+  it("counts open and done, and lists each under its tab", async () => {
+    show([task(), task({ id: "d", title: "Old", stage: "done" })]);
+    expect(
+      await screen.findByRole("tab", { name: /taskPages.open\s*1/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Old" })).toBeNull();
+    await userEvent.click(
+      screen.getByRole("tab", { name: /taskPages.done\s*1/ }),
+    );
+    expect(await button("Old")).toBeInTheDocument();
+  });
+
+  it("says where a search leaves nothing", async () => {
+    show([task()]);
+    await userEvent.type(await screen.findByRole("searchbox"), "zzz");
+    expect(screen.getByText("taskPages.noMatch")).toBeInTheDocument();
+  });
+
+  it("moves between tasks by arrow, opens by Enter and leaves by Escape", async () => {
+    show([task(), task({ id: "u", title: "Second" })]);
+    (await button("Title")).focus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(await button("Second")).toHaveFocus();
+    await userEvent.keyboard("{ArrowUp}{Enter}");
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(
+      "Title",
+    );
+    await userEvent.keyboard("{Escape}");
+    expect(await button("Second")).toBeInTheDocument();
+  });
+
+  it("finishes a task from its menu, opened by the keys", async () => {
+    const one = task({ moves: ["finish"] });
+    const port = show([one]);
+    const line = await button("Title");
+    line.focus();
+    fireEvent.keyDown(line, { key: "F10", shiftKey: true });
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "taskPages.move.finish" }),
+    );
+    expect(port.move).toHaveBeenCalledWith(one, "finish", undefined);
+  });
+
+  it("asks before it deletes", async () => {
+    const one = task({ deletes: true });
+    const port = show([one]);
+    fireEvent.contextMenu(await button("Title"));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "taskPages.delete" }),
+    );
+    expect(port.remove).not.toHaveBeenCalled();
+    await userEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "taskPages.delete",
+      }),
+    );
+    expect(port.remove).toHaveBeenCalledWith(one);
+  });
+
+  it("holds a move's button while it is on its way and says a refusal", async () => {
+    let fail = () => {};
+    show(
+      [task()],
+      {
+        move: vi.fn(
+          () =>
+            new Promise<void>(
+              (_, reject) => (fail = () => reject(new Error("changed"))),
+            ),
+        ),
+      },
+      detail({ moves: ["finish"] }),
+    );
+    await openTask();
+    const finish = await button("taskPages.move.finish");
+    await userEvent.click(finish);
+    expect(finish).toBeDisabled();
+    await act(async () => fail());
+    expect(screen.getByRole("alert")).toHaveTextContent("changed");
+    expect(finish).toBeEnabled();
+  });
+
+  const asked = detail({
+    questions: [
+      {
+        id: "q",
+        text: "Two minutes?",
+        buttons: [{ label: "Two", kind: "primary" }],
+        by: person("Jin", true),
+        at: "2026-12-28T14:31:00Z",
+        yours: true,
+      },
+    ],
+  });
+
+  it("answers a question by its button or one line", async () => {
+    const port = show([task()], {}, asked);
+    await openTask();
+    await userEvent.click(await button("Two"));
+    expect(port.answer).toHaveBeenCalledWith(asked, "q", { button: 0 });
+    expect(screen.getByRole("button", { name: "Two" })).toBeDisabled();
+  });
+
+  it("offers no answer to a question that is another's", async () => {
+    show(
+      [task()],
+      {},
+      detail({ questions: [{ ...asked.questions[0], yours: false }] }),
+    );
+    await openTask();
+    expect(await screen.findByText("Two minutes?")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Two" })).toBeNull();
+  });
+
+  it("sends a comment on Enter and keeps one that did not go", async () => {
+    let down = true;
+    const port = show([task()], {
+      comment: vi.fn(async () => {
+        if (down) throw new Error("offline");
+      }),
+    });
+    await openTask();
+    const box = await screen.findByRole("textbox", {
+      name: "taskPages.comment",
+    });
+    await userEvent.type(box, "Done");
+    fireEvent.keyDown(box, { key: "Enter", isComposing: true });
+    expect(port.comment).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Enter}");
+    expect(box).toHaveValue("Done");
+    down = false;
+    await userEvent.keyboard("{Enter}");
+    expect(port.comment).toHaveBeenLastCalledWith(detail(), "Done");
+    expect(box).toHaveValue("");
+  });
+
+  it("links a picked page and gives the task on", async () => {
+    const one = detail({ writes: true, moves: ["assign"], givable: true });
+    const port = show([task()], {}, one);
+    await openTask();
+    await userEvent.click(await button("taskPages.link"));
+    expect(port.link).toHaveBeenCalledWith(one, "grn:page");
+    await userEvent.click(await button("Sam"));
+    await userEvent.click(await screen.findByRole("menuitem", { name: /Jin/ }));
+    expect(port.move).toHaveBeenCalledWith(one, "assign", "Jin");
+    await userEvent.click(await button("taskPages.give"));
+    await userEvent.click(await screen.findByRole("menuitem", { name: /Roa/ }));
+    expect(port.give).toHaveBeenCalledWith(one, "Roa");
+  });
+
+  it("makes a task with answer buttons, once, under one ID", async () => {
+    let down = true;
+    const create = vi.fn<TaskPort["create"]>(async () => {
+      if (down) throw new Error("offline");
+    });
+    show([task()], { create });
+    await userEvent.click(await button("taskPages.new"));
+    const make = await button("taskPages.create");
+    expect(make).toBeDisabled();
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "taskPages.draft.title" }),
+      "Notice",
+    );
+    await userEvent.click(await button("taskPages.draft.addButton"));
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "taskPages.draft.button" }),
+      "Yes",
+    );
+    await userEvent.click(make);
+    expect(screen.getByRole("alert")).toHaveTextContent("offline");
+    down = false;
+    await userEvent.click(make);
+    expect(create.mock.calls[1][0]).toEqual({
+      id: create.mock.calls[0][0].id,
+      title: "Notice",
+      assignee: "Sam",
+      links: [],
+      buttons: [{ label: "Yes", kind: "primary" }],
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole("textbox", { name: /draft/ })).toBeNull(),
+    );
+  });
+
+  it("keeps what was written when the window is left, not when given up", async () => {
+    show([task()]);
+    await userEvent.click(await button("taskPages.new"));
+    const title = () =>
+      screen.getByRole("textbox", { name: "taskPages.draft.title" });
+    await userEvent.type(title(), "Half");
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(await button("taskPages.new"));
+    expect(title()).toHaveValue("Half");
+    await userEvent.click(await button("taskPages.cancel"));
+    await userEvent.click(await button("taskPages.new"));
+    expect(title()).toHaveValue("");
+  });
+
+  it("says nothing is here yet, with the way to make one", async () => {
+    show([]);
+    expect(await screen.findByText("taskPages.empty")).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("button", { name: "taskPages.new" }),
+    ).toHaveLength(1);
+  });
+
+  it("says a failed read and reads again when asked", async () => {
+    let down = true;
+    show([], {
+      list: vi.fn(async () => {
+        if (down) throw new Error("offline");
+        return { tasks: [], unread: [] };
+      }),
+    });
+    expect(await screen.findByText("taskPages.failed")).toBeInTheDocument();
+    down = false;
+    await userEvent.click(await button("taskPages.retry"));
+    expect(await screen.findByText("taskPages.empty")).toBeInTheDocument();
+  });
+});

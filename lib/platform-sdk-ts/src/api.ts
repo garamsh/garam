@@ -3914,6 +3914,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read which services the organization has on. Requires membership.
+         * @description Every service an organization can turn off, and whether it is on (ADR-0475). Members read it, and so do the organization's bots, so that a screen or a tool offers what is served. A service the organization never turned off is on. A client that does not know a service's name leaves it alone.
+         */
+        get: operations["listOrgServices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/services/{service}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Turn a service of the organization on or off. Requires `iam:org.update`.
+         * @description A person's alone: a bot is refused with 403, whatever it holds (ADR-0475). Turning a service off moves and deletes nothing, and turning it on brings back what was there. A change is recorded with who made it and when, and `listOrgEvents` answers it as `service_off` or `service_on`; a value the service already has records nothing. No write of the service that ends after the change is answered takes effect. A live editing stream and a file being read that the service no longer serves end within 5 seconds. A name that is no service answers 404.
+         */
+        put: operations["changeOrgService"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/events": {
         parameters: {
             query?: never;
@@ -6109,7 +6149,7 @@ export interface paths {
         };
         /**
          * Read a published page.
-         * @description It needs no session: holding the link's token is the whole claim. The page answers its name, its organization's name and its body rendered as HTML with no script, style, frame or form. A page unpublished, trashed or gone answers 404 `cowork.unpublished` (ADR-0299).
+         * @description It needs no session: holding the link's token is the whole claim. The page answers its name, its organization's name and its body rendered as HTML with no script, style, frame or form. A page unpublished, trashed or gone answers 404 `cowork.unpublished` (ADR-0299), and so does one of an organization that has Cowork off, a task included (ADR-0475).
          */
         get: operations["getPublishedCoworkPage"];
         put?: never;
@@ -6258,6 +6298,8 @@ export interface paths {
         /**
          * List the children of a page of the organization's Cowork, or its trash. Requires `iam:document.read`.
          * @description The children of the page `parent` names, the top pages where absent, in their order and without their bodies, 200 to a page. A page in the trash is not listed under its parent; with `trashed`, the pages in the trash whose parent is not are listed instead, the latest trashed first. Only what the caller may read is listed, and nothing of the bots' memory (ADR-0356, ADR-0363).
+         *
+         *     While the organization has Cowork off it answers only with a `parent` that is a task, and lists that task's files and subtasks alone; every other use is refused with `cowork.off`, `trashed`, `recent` and `files` among them (ADR-0475).
          */
         get: operations["listCoworkPages"];
         put?: never;
@@ -9051,6 +9093,21 @@ export interface components {
         OrganizationCreate: {
             name: string;
         };
+        /**
+         * @description A service an organization turns on and off (ADR-0475).
+         * @enum {string}
+         */
+        OrganizationServiceName: "cowork";
+        OrganizationService: {
+            service: components["schemas"]["OrganizationServiceName"];
+            on: boolean;
+        };
+        OrganizationServiceList: {
+            services: components["schemas"]["OrganizationService"][];
+        };
+        OrganizationServiceChange: {
+            on: boolean;
+        };
         OrganizationPatch: {
             name?: string;
             coworkDefaultRole?: components["schemas"]["CoworkDefaultRole"];
@@ -11282,14 +11339,14 @@ export interface components {
         OrgEvent: {
             id: string;
             /**
-             * @description `bot_model_limit` is a limit of a model route an org bot's calls reached, as its cluster's egress gateway reported it (garam#3103). The three of an app say why one of another organization is no longer installed: its owner deleted it, made it private, or was deleted itself. The last is said once the owner is gone; until then the app reads as deleted.
+             * @description `bot_model_limit` is a limit of a model route an org bot's calls reached, as its cluster's egress gateway reported it (garam#3103). The three of an app say why one of another organization is no longer installed: its owner deleted it, made it private, or was deleted itself. The last is said once the owner is gone; until then the app reads as deleted. `service_on` and `service_off` are a service turned on or off (ADR-0475); `who` is the person who did it.
              * @enum {string}
              */
-            kind: "member_joined" | "invitation_accepted" | "bot_registered" | "bot_ended" | "mail_sent" | "bot_model_limit" | "app_deleted" | "app_unpublished" | "app_owner_deleted";
+            kind: "member_joined" | "invitation_accepted" | "bot_registered" | "bot_ended" | "mail_sent" | "bot_model_limit" | "app_deleted" | "app_unpublished" | "app_owner_deleted" | "service_on" | "service_off";
             /** @description The GRN of the principal it concerns; of an app, the organization that owned it. */
             who: string;
             whoName: string;
-            /** @description The role a member came in with, the bot's name, the mail's subject, the app's name, or, for `bot_model_limit`, the route, the model and the limit, as `<route> <model> <limit>`. */
+            /** @description The role a member came in with, the bot's name, the mail's subject, the app's name, the service's name, or, for `bot_model_limit`, the route, the model and the limit, as `<route> <model> <limit>`. */
             detail: string;
             /** Format: date-time */
             at: string;
@@ -11953,7 +12010,7 @@ export interface components {
             instance?: string;
             /** @description errorx kind, e.g. `not_found`, `permission_denied`. */
             kind: string;
-            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin. */
+            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Services (ADR-0475): `cowork.off`, on the 403 that refuses a route of an organization's Cowork, or of a page shared from it, that is not served while the organization has Cowork off. Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin. */
             reason?: string;
             /** @description A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document. */
             path?: string;
@@ -13309,7 +13366,7 @@ export interface components {
             shares: components["schemas"]["CoworkShare"][];
             /** @description Whether only those listed reach the page and the pages under it. */
             listedOnly: boolean;
-            /** @description The ID of the nearest page above this one that only those listed reach, which narrows this page too. Absent where none does. */
+            /** @description The ID of the nearest page above this one that only those listed reach, which narrows this page too. Absent where none does, and while the organization has Cowork off (ADR-0475). */
             listedAbove?: string;
             publication?: components["schemas"]["CoworkPublication"];
             /** @description Who it may be shared with. */
@@ -13681,6 +13738,8 @@ export interface components {
             changedAt: string;
             /** @description The title of the page above, in a `recent` or `files` list alone, and only where the caller may read that page. */
             parentTitle?: string;
+            /** @description Answered by `trashCoworkPage` alone, while the organization has Cowork off: how many pages that are neither tasks nor tasks' files went to the trash with this task, so that a screen can say so. Absent where none did (ADR-0475). */
+            trashedUnseen?: number;
         };
         CoworkPageList: {
             pages: components["schemas"]["CoworkPage"][];
@@ -21721,6 +21780,67 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrgBotAccessList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listOrgServices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The services. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationServiceList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    changeOrgService: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A service's name, as `listOrgServices` answers it. */
+                service: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationServiceChange"];
+            };
+        };
+        responses: {
+            /** @description The service as it now is. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationService"];
                 };
             };
             400: components["responses"]["Error"];

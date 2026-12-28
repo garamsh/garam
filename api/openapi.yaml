@@ -123,6 +123,75 @@ tags:
       An organization's Cowork: a tree of folders, pages, chat rooms,
       schedules, to-dos, files and canvases keyed by path, every node a
       markdown body plus properties and every change a version (ADR-0287).
+
+
+      Cowork is a service an organization turns on and off with
+      `changeOrgService`; it is on until turned off (ADR-0475). While it is
+      off, a route of the organization's Cowork or of a page shared from it
+      answers 403 with `reason` `cowork.off` in place of what it would have
+      answered with success; every other answer is the one given while it
+      is on, so a caller with no membership or no permission learns nothing
+      from it. A route this description does not name as served is refused,
+      one added later included.
+
+
+      A task is a page with an assignee, done ones included. A task's file
+      is a page of kind `file` directly under a task. These stay served:
+
+
+      - for a task, or a task's file, alone: `getCoworkPage`,
+        `changeCoworkPage`, `setCoworkPageProperties`, `editCoworkPage`,
+        `listCoworkPageBlocks`, `revertCoworkPage`,
+        `takeBackCoworkPageChanges`, `trashCoworkPage`, `restoreCoworkPage`,
+        `listCoworkPageVersions`, `getCoworkPageVersion`,
+        `nameCoworkPageVersion`, `pushCoworkPageLive`, `putCoworkPageFile`,
+        `viewCoworkFile`, `getCoworkTask`, `listCoworkPageTasks`,
+        `listCoworkTaskMoves`, `moveCoworkTask`, `deferCoworkTask`,
+        `resumeCoworkTask`, `listCoworkQuestions`, `answerCoworkQuestion`,
+        `withdrawCoworkQuestion`, `assignTaskToMyBot`,
+        `releaseTaskFromMyBot`, `recordCoworkPageRun`,
+        `recordCoworkTodoRun`, the errand routes, and of the routes by node
+        `joinCoworkLive`, `pushCoworkLive`, `catchUpCoworkLive`,
+        `streamCoworkLive`, `putCoworkCursor`, `listCoworkComments`,
+        `commentCoworkNode`, `changeCoworkComment`, `deleteCoworkComment`,
+        `listCoworkNodeVersions`, `getCoworkNodeVersion`, `getCoworkFile`,
+        `putCoworkFile`, `checkCoworkBotRead`, `getCoworkSharing` and
+        `setCoworkShares` (a task alone, not its file);
+      - `listCoworkPages` where `parent` is a task, listing that task's
+        files and subtasks alone, without `trashed`, `recent` or `files`;
+      - `createCoworkTask` and `createCoworkPage` where what is made is a
+        task, at the top or under a task;
+      - `startCoworkUpload`, `putCoworkUploadPart` and `finishCoworkUpload`
+        where the file goes under a task or replaces a task's file, and
+        `getCoworkUpload`, `cancelCoworkUpload` and `makeCoworkDraftKey`;
+      - the bots' memory: the `memory` and `memory-pages` routes,
+        `listMyBotMemories` and `deleteMyBotMemory`;
+      - the organization's skills, apart from their text: every read of
+        them, `acceptSeatSkills` and `changeOrgSkill`, while
+        `createOrgSkill`, `addPublicSkill`, `applyOrgSkill` and
+        `deleteOrgSkill` are refused;
+      - what one person or bot sees across pages, holding tasks alone:
+        `listMyCoworkTasks`, `listMyDoneCoworkTasks`, `listBotCoworkTasks`,
+        `listMyCoworkNotices`, `readMyCoworkNotices`,
+        `listBotCoworkNotices`, `readBotCoworkNotices`,
+        `listMyCoworkTodos`, `listMyCoworkSchedule`,
+        `listMyAssignedCoworkPages`, `listMyScheduledCoworkPages`,
+        `listCoworkSharedWithMe` and `listBotCoworkShared`;
+      - the other routes of a page shared from the organization, for a task
+        alone, `exportCoworkSharedPage` excepted.
+
+
+      A person's own copies and who they may be shared with (the
+      `/v1/me/cowork/copies` routes and `listCoworkRecipients`) belong to
+      no organization and do not change. A public link answers as one that
+      is not there, and the same address works again once Cowork is on.
+
+
+      A task answered while Cowork is off names a parent only where the
+      parent is a task, and carries no position, no title of a page above it
+      and, of what its parent gives, the property definitions alone. The
+      words of its body are kept as written. A write that would leave a task
+      with no assignee is refused with `cowork.off`.
   - name: product
     description: >-
       An organization's products, their process board, the orders they
@@ -8608,6 +8677,85 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/services:
+    get:
+      operationId: listOrgServices
+      tags: [org]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+      summary: Read which services the organization has on. Requires membership.
+      description: >-
+        Every service an organization can turn off, and whether it is on
+        (ADR-0475). Members read it, and so do the organization's bots, so
+        that a screen or a tool offers what is served. A service the
+        organization never turned off is on. A client that does not know a
+        service's name leaves it alone.
+      parameters:
+        - $ref: '#/components/parameters/org'
+      responses:
+        '200':
+          description: The services.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationServiceList'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/services/{service}:
+    put:
+      operationId: changeOrgService
+      tags: [org]
+      summary: Turn a service of the organization on or off. Requires `iam:org.update`.
+      description: >-
+        A person's alone: a bot is refused with 403, whatever it holds
+        (ADR-0475). Turning a service off moves and deletes nothing, and
+        turning it on brings back what was there. A change is recorded with
+        who made it and when, and `listOrgEvents` answers it as
+        `service_off` or `service_on`; a value the service already has
+        records nothing. No write of the service that ends after the change
+        is answered takes effect. A live editing stream and a file being
+        read that the service no longer serves end within 5 seconds. A name
+        that is no service answers 404.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - name: service
+          in: path
+          required: true
+          description: A service's name, as `listOrgServices` answers it.
+          schema:
+            type: string
+            maxLength: 32
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrganizationServiceChange'
+      responses:
+        '200':
+          description: The service as it now is.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationService'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/events:
     get:
       operationId: listOrgEvents
@@ -13725,7 +13873,8 @@ paths:
         The page answers its name, its organization's name and its body
         rendered as HTML with no script, style, frame or form. A page
         unpublished, trashed or gone answers 404 `cowork.unpublished`
-        (ADR-0299).
+        (ADR-0299), and so does one of an organization that has Cowork
+        off, a task included (ADR-0475).
       security: []
       parameters:
         - name: token
@@ -14057,6 +14206,12 @@ paths:
         trash whose parent is not are listed instead, the latest trashed
         first. Only what the caller may read is listed, and nothing of the
         bots' memory (ADR-0356, ADR-0363).
+
+
+        While the organization has Cowork off it answers only with a
+        `parent` that is a task, and lists that task's files and subtasks
+        alone; every other use is refused with `cowork.off`, `trashed`,
+        `recent` and `files` among them (ADR-0475).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/withoutTasks'
@@ -20459,6 +20614,33 @@ components:
         name:
           type: string
           minLength: 1
+    OrganizationServiceName:
+      type: string
+      description: A service an organization turns on and off (ADR-0475).
+      enum: [cowork]
+      x-enum-varnames: [OrganizationServiceCowork]
+    OrganizationService:
+      type: object
+      required: [service, "on"]
+      properties:
+        service:
+          $ref: '#/components/schemas/OrganizationServiceName'
+        "on":
+          type: boolean
+    OrganizationServiceList:
+      type: object
+      required: [services]
+      properties:
+        services:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrganizationService'
+    OrganizationServiceChange:
+      type: object
+      required: ["on"]
+      properties:
+        "on":
+          type: boolean
     OrganizationPatch:
       type: object
       properties:
@@ -24935,7 +25117,7 @@ components:
           type: string
         kind:
           type: string
-          enum: [member_joined, invitation_accepted, bot_registered, bot_ended, mail_sent, bot_model_limit, app_deleted, app_unpublished, app_owner_deleted]
+          enum: [member_joined, invitation_accepted, bot_registered, bot_ended, mail_sent, bot_model_limit, app_deleted, app_unpublished, app_owner_deleted, service_on, service_off]
           description: >-
             `bot_model_limit` is a limit of a model route an org bot's
             calls reached, as its cluster's egress gateway reported it
@@ -24943,6 +25125,8 @@ components:
             organization is no longer installed: its owner deleted it,
             made it private, or was deleted itself. The last is said
             once the owner is gone; until then the app reads as deleted.
+            `service_on` and `service_off` are a service turned on or off
+            (ADR-0475); `who` is the person who did it.
         who:
           type: string
           description: >-
@@ -24954,7 +25138,8 @@ components:
           type: string
           description: >-
             The role a member came in with, the bot's name, the mail's
-            subject, the app's name, or, for `bot_model_limit`, the route,
+            subject, the app's name, the service's name, or, for
+            `bot_model_limit`, the route,
             the model and the limit, as `<route> <model> <limit>`.
         at:
           type: string
@@ -26347,6 +26532,9 @@ components:
             character nobody sees: a control, zero-width or direction
             character, a line or paragraph separator or a Hangul filler
             (garam-server ADR-0394 decision 6).
+            Services (ADR-0475): `cowork.off`, on the 403 that refuses a
+            route of an organization's Cowork, or of a page shared from
+            it, that is not served while the organization has Cowork off.
             Skills (ADR-0429): `skill.text`, on the 400 that refuses
             applying a text that is empty, too long, or holds a
             character nobody sees or one that turns the text's
@@ -28972,7 +29160,8 @@ components:
           type: string
           description: >-
             The ID of the nearest page above this one that only those listed
-            reach, which narrows this page too. Absent where none does.
+            reach, which narrows this page too. Absent where none does, and
+            while the organization has Cowork off (ADR-0475).
         publication:
           $ref: '#/components/schemas/CoworkPublication'
         recipients:
@@ -29738,6 +29927,14 @@ components:
           description: >-
             The title of the page above, in a `recent` or `files` list alone,
             and only where the caller may read that page.
+        trashedUnseen:
+          type: integer
+          minimum: 1
+          description: >-
+            Answered by `trashCoworkPage` alone, while the organization has
+            Cowork off: how many pages that are neither tasks nor tasks'
+            files went to the trash with this task, so that a screen can
+            say so. Absent where none did (ADR-0475).
     CoworkPageList:
       type: object
       required: [pages]
@@ -31561,7 +31758,8 @@ components:
         bot's own memory there (ADR-0295). It also asks for the organization's app
         connections' short access tokens for that bot's gateway
         (ADR-0346), and lists and reads the skills the bot is given
-        (ADR-0429). The bot is the principal the policy service decides
+        (ADR-0429), and reads which services the organization has on
+        (ADR-0475). The bot is the principal the policy service decides
         there, and a route that does not name it refuses it.
     sessionCookie:
       type: apiKey

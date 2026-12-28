@@ -730,6 +730,15 @@ what the commitment binds is the surface that serves that domain when it
 arrives
 ([ADR-0036](./adr/0036-a-secret-in-garam-is-a-reference-not-a-value.md)).
 
+**Decided, not built:** a service an organization turned off. Cowork is
+the one such service. After admission and permission, a route of the
+organization's Cowork that is not served while it is off answers 403
+`cowork.off`, and a route that says nothing of the state is one of
+those. `api/openapi.yaml`'s `cowork` tag is authoritative for which
+routes stay served, and `listOrgServices` and `changeOrgService` for
+reading and changing the state
+([ADR-0475](./adr/0475-an-organization-turns-cowork-off-and-its-tasks-and-its-bots-memory-stay-served.md)).
+
 ## The registry
 
 **Built (#1788).**
@@ -1288,3 +1297,6 @@ document owes an update.
   — a stored message carries the `traceparent` of the request that
   stored it as `Message.traceparent`; traces are exported only where
   the standard environment names an endpoint
+- [ADR-0475](./adr/0475-an-organization-turns-cowork-off-and-its-tasks-and-its-bots-memory-stay-served.md)
+  — an organization turns Cowork off, and the server refuses all of it
+  but tasks, bot memory and applied skills

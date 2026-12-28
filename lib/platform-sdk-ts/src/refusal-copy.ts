@@ -174,6 +174,7 @@ const BY_REASON: Record<string, () => string> = {
     "This bot's cluster isn't known to carry interface 1 release 0.18.0. Whoever runs the cluster updates its connector.",
   code_rejected: () =>
     "That code isn't right or is no longer good. Check it, or send another.",
+  "cowork.off": () => "Cowork is turned off for this organization.",
   email_required: () => "Sign up with an email address, Google or Apple.",
   invitation_accepted: () =>
     "This invitation has already been used. Ask an admin of the organization for a new one.",

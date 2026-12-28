@@ -3375,3 +3375,7 @@ ADRs:
   — the owner makes an automation that runs once when a pull request or
   a CI run ends; what starts a bot is read as one list; a bot may note
   its wait; amends 0450; accepted, built in part
+- [0475](./adr/0475-an-organization-turns-cowork-off-and-its-tasks-and-its-bots-memory-stay-served.md)
+  — an organization turns Cowork off; the server refuses its routes and
+  keeps its tasks and its bots' memory served; a route that says nothing
+  is refused; accepted, not built

@@ -47,7 +47,7 @@ class BottomMenu extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: MenuMeasures.height),
             child: Row(
               children: [
-                for (final tab in AppTab.values)
+                for (final tab in labels.keys)
                   Expanded(
                     child: _Tab(
                       key: ValueKey(tab),

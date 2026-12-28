@@ -35,6 +35,7 @@ Future<void> pumpApp(
   DateTime Function()? now,
   AppTab startTab = AppTab.home,
   Locale locale = const Locale('ko'),
+  bool cowork = true,
 }) async {
   await tester.pumpWidget(
     GaramApp(
@@ -42,6 +43,7 @@ Future<void> pumpApp(
       lock: lock ?? FakeLock(on: false),
       session: session ?? FakeSession(),
       startTab: startTab,
+      cowork: cowork,
       locale: locale,
       now: now ?? () => demoNow,
     ),

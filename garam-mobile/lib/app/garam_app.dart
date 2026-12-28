@@ -20,6 +20,7 @@ class GaramApp extends StatelessWidget {
     this.link,
     this.devices,
     this.startTab = AppTab.home,
+    this.cowork = true,
     this.now = DateTime.now,
     this.locale,
     this.themeMode = ThemeMode.system,
@@ -37,6 +38,9 @@ class GaramApp extends StatelessWidget {
   /// every release until remote use ships.
   final DevicesPort? devices;
   final AppTab startTab;
+
+  /// Whether the menu has Cowork.
+  final bool cowork;
   final DateTime Function() now;
 
   /// Null follows the phone.
@@ -66,6 +70,7 @@ class GaramApp extends StatelessWidget {
         link: link,
         devices: devices,
         startTab: startTab,
+        cowork: cowork,
         now: now,
       ),
     ),

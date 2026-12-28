@@ -82,4 +82,12 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     }
   });
+
+  testWidgets('a menu without Cowork has no screen of it', (tester) async {
+    usePhone(tester);
+    await pumpApp(tester, cowork: false);
+
+    expect(find.text('Cowork', skipOffstage: false), findsNothing);
+    expect(find.byKey(const ValueKey(AppTab.chat)), findsOneWidget);
+  });
 }

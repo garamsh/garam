@@ -182,32 +182,32 @@ func (l *lockable) Delete(name string) error {
 // A session that is still held behind a locked keyring keeps what is
 // kept for it.
 func TestAccountHooks_LeftWaitsWhereTheKeyringLockedWhileSigningOutFailed(t *testing.T) {
-			keyring := &lockable{values: map[string][]byte{}}
-			issuer := issuertest.New()
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				path := strings.TrimPrefix(r.URL.Path, "/api")
-				if path == "/v1/auth/logout" {
-					keyring.locked.Store(true)
-					w.WriteHeader(http.StatusInternalServerError)
-					return
-				}
-				issuer.ServeHTTP(w, r)
-			}))
-			t.Cleanup(srv.Close)
-			held := session.New(account.App, srv.URL, "", srv.Client())
-			held.Store = session.Store{Vault: keyring}
-			client := account.New(held)
-			shown, err := client.StartSignIn(t.Context())
-			require.NoError(t, err)
-			_, err = issuertest.Approve(srv.Client(), shown.URL)
-			require.NoError(t, err)
-			gate := app.NewNotifyGate(func(context.Context) (account.Notifications, error) { return account.Notifications{}, nil }, nil)
-			left, unbound := 0, 0
-			service := app.NewAccountServiceWith(client, gate, app.NewSpeech(nil, ""), &forgetting{}, app.AccountHooks{
-				Left:   func(context.Context) error { left++; return nil },
-				Unbind: func(context.Context) error { unbound++; return nil },
-			})
-			require.NoError(t, service.FinishSignIn(t.Context()))
+	keyring := &lockable{values: map[string][]byte{}}
+	issuer := issuertest.New()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path := strings.TrimPrefix(r.URL.Path, "/api")
+		if path == "/v1/auth/logout" {
+			keyring.locked.Store(true)
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		issuer.ServeHTTP(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	held := session.New(account.App, srv.URL, "", srv.Client())
+	held.Store = session.Store{Vault: keyring}
+	client := account.New(held)
+	shown, err := client.StartSignIn(t.Context())
+	require.NoError(t, err)
+	_, err = issuertest.Approve(srv.Client(), shown.URL)
+	require.NoError(t, err)
+	gate := app.NewNotifyGate(func(context.Context) (account.Notifications, error) { return account.Notifications{}, nil }, nil)
+	left, unbound := 0, 0
+	service := app.NewAccountServiceWith(client, gate, app.NewSpeech(nil, ""), &forgetting{}, app.AccountHooks{
+		Left:   func(context.Context) error { left++; return nil },
+		Unbind: func(context.Context) error { unbound++; return nil },
+	})
+	require.NoError(t, service.FinishSignIn(t.Context()))
 
 	_, err = service.SignOut(t.Context())
 

@@ -142,6 +142,17 @@ func (r *Repository) ChatEntries(ctx context.Context, a, b string, ids []string)
 	return all, nil
 }
 
+// ChatAsked answers the messages ids of the chat between a and b and
+// those of it that answer one of them, oldest first.
+func (r *Repository) ChatAsked(ctx context.Context, a, b string, ids []string) ([]message.PlacedEntry, error) {
+	all, err := r.placed(ctx, inChat+" AND (m.id IN (SELECT value FROM json_each(?3)) "+
+		"OR m.replied_to IN (SELECT value FROM json_each(?3)))", a, b, list(ids))
+	if err != nil {
+		return nil, fmt.Errorf("read messages of the chat: %w", err)
+	}
+	return all, nil
+}
+
 // placed answers the entries of chats where holds, oldest first, as
 // Conversation shows each.
 func (r *Repository) placed(ctx context.Context, where string, args ...any) (all []message.PlacedEntry, err error) {

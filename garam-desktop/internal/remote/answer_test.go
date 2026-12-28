@@ -21,7 +21,7 @@ func (h *hub) asks(bot, key string) {
 	h.say(bot, "turn of "+key, "do it", true)
 	h.set(func() {
 		h.cards = append(h.cards, remote.Waiting{
-			Key: key, Kind: "choose", Bot: bot, InChat: true, Turn: "turn of " + key, Text: "Which " + key + "?",
+			Key: key, Kind: "choose", Bot: bot, InChat: true, Turn: "turn of " + key, Under: "turn of " + key, Text: "Which " + key + "?",
 			Buttons: []format.Button{{Const: "0", Title: "Yes"}, {Const: "1", Title: "No"}},
 			At:      time.Now(), Digest: "digest of " + key,
 		})
@@ -486,4 +486,79 @@ func TestAnswer_OfABrowserThatIsNotServed(t *testing.T) {
 			assert.Empty(t, a.hub.presses())
 		})
 	}
+}
+
+// under is the card of each message of a page that carries one.
+func under(page format.ChatPageData) map[string]format.WaitingEntry {
+	cards := map[string]format.WaitingEntry{}
+	for _, one := range page.Items {
+		if one.Card != nil && one.Text != nil {
+			cards[*one.Text] = *one.Card
+		}
+	}
+	return cards
+}
+
+func TestCard_OfAChatIsOnItsMessageAndClosesWhereverItIsAnswered(t *testing.T) {
+	for where, answer := range map[string]func(*pc, *viewer, format.WaitingEntry){
+		"from a device": func(_ *pc, v *viewer, card format.WaitingEntry) {
+			v.keeps(format.SayCardAnswer, picks(card, "1"))
+		},
+		"on the PC": func(a *pc, _ *viewer, _ format.WaitingEntry) {
+			a.hub.set(func() { a.hub.settle(0, remote.Press{Action: "accept", Pick: "1"}) })
+		},
+	} {
+		t.Run(where, func(t *testing.T) {
+			with(t, format.KindPhone, func(t *testing.T, g *garam, a *pc, v *viewer) {
+				a.hub.asks("mira", "one")
+				_, chat := v.of("Mira")
+				waiting := v.waits("Which one?")
+				opened := v.asks(format.SayChatOpen, format.ChatGetData{Chat: chat})
+				require.Len(t, opened, 1)
+				card := under(read[format.ChatPageData](t, opened[0]))["do it"]
+				assert.Equal(t, waiting, card, "as it is listed among what waits")
+
+				answer(a, v, waiting)
+
+				var sent format.WaitingEntry
+				for _, w := range v.later() {
+					if w.Name == format.SayChatPage {
+						sent = under(read[format.ChatPageData](t, w))["do it"]
+					}
+				}
+				assert.Equal(t, remote.EntryAnswered, sent.State, "in the chat that is open")
+				assert.Equal(t, "1", sent.Answer.Pick)
+				assert.False(t, sent.Here)
+				assert.Empty(t, v.views().Entries, "and it waits no more")
+			})
+		})
+	}
+}
+
+func TestCard_ThatWaitsStandsBeforeAnAnsweredOneOnOneMessage(t *testing.T) {
+	with(t, format.KindPhone, func(t *testing.T, g *garam, a *pc, v *viewer) {
+		a.hub.asks("mira", "two")
+		time.Sleep(time.Second)
+		a.hub.asks("mira", "one")
+		a.hub.set(func() {
+			a.hub.cards[1].Under, a.hub.cards[1].Turn = a.hub.cards[0].Under, a.hub.cards[0].Turn
+			a.hub.settle(1, remote.Press{Action: "accept", Pick: "1"})
+		})
+		_, chat := v.of("Mira")
+
+		cards := under(v.page(format.ChatGetData{Chat: chat}))
+
+		assert.Equal(t, "Which two?", cards["do it"].Text, "of the message they are both under")
+	})
+}
+
+func TestCard_ThatIsShownNowhereInTheChatIsOnNoMessage(t *testing.T) {
+	with(t, format.KindPhone, func(t *testing.T, g *garam, a *pc, v *viewer) {
+		a.hub.asks("mira", "one")
+		a.hub.set(func() { a.hub.cards[0].Under = "" })
+		_, chat := v.of("Mira")
+
+		assert.Empty(t, under(v.page(format.ChatGetData{Chat: chat})))
+		assert.Len(t, v.views().Entries, 1, "it waits still")
+	})
 }

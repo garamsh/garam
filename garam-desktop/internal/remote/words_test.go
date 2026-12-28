@@ -180,6 +180,12 @@ func (h *hub) Answer(ctx context.Context, press remote.Press) error {
 
 // settle answers the card at a place. mu is held.
 func (h *hub) settle(at int, press remote.Press) {
+	// The hub numbers a card's change as one of the message it is under.
+	for _, m := range h.said[h.cards[at].Bot] {
+		if m.ID == h.cards[at].Under {
+			defer h.note(h.cards[at].Bot, m.ID, m.Place, m.At, false)
+		}
+	}
 	h.cards[at].State, h.cards[at].Press = remote.EntryAnswered, press.ID
 	h.cards[at].Answer = &format.EntryAnswer{
 		Action: press.Action, Pick: press.Pick, Words: press.Words, At: time.Now().UnixMilli(), Device: press.Device,
@@ -1328,7 +1334,7 @@ func TestHub_IsReachedThroughWhatIsShownAlone(t *testing.T) {
 	}
 	assert.Equal(t, map[string]int{
 		"serve": 2, "conversations": 1, "changes": 1, "messages": 1, "write": 1, "markRead": 1, "forgetSaid": 1,
-		"entries": 1, "waits": 1, "card": 1, "answer": 1,
+		"entries": 1, "waits": 1, "card": 1, "under": 1, "answer": 1,
 		"works": 1, "worksOf": 1, "pressed": 1, "stepsOf": 1, "stopWork": 1, "lastChange": 1,
 	}, in)
 }

@@ -720,6 +720,10 @@ func (s *service) pageOf(ctx context.Context, h *heard, v served, bot string, da
 	if err != nil {
 		return format.ChatPageData{}, 0, err
 	}
+	cards, err := v.under(ctx, bot, ids)
+	if err != nil {
+		return format.ChatPageData{}, 0, err
+	}
 	messages, last := 0, int64(0)
 	for _, one := range items {
 		grown, counts := page, 0
@@ -735,12 +739,19 @@ func (s *service) pageOf(ctx context.Context, h *heard, v served, bot string, da
 			}
 			counts = 1
 			item := h.item(v, bot, one, message, away, works)
+			if card, ok := cards[message.ID]; ok {
+				data := card.given(h.from)
+				item = carded(item, &data)
+			}
 			for size := textBytes; ; size /= 2 {
 				grown.Items = append(slices.Clone(page.Items), item(size))
 				if len(page.Items)+len(page.Gone) > 0 || size < 64 || fits(grown) {
 					break
 				}
 			}
+		}
+		if len(page.Items)+len(page.Gone) == 0 {
+			grown = bared(grown)
 		}
 		if !fits(grown) {
 			page.More = true
@@ -783,6 +794,60 @@ func (h *heard) item(v served, bot string, told ToldItem, m Message, away map[st
 		}
 		return item
 	}
+}
+
+// carded is item with card under its words.
+func carded(item func(int) format.Item, card *format.WaitingEntry) func(int) format.Item {
+	return func(size int) format.Item {
+		one := item(size)
+		one.Card = card
+		return one
+	}
+}
+
+// bared is a page of one message with its card's buttons and facts left
+// out where the two do not fit in one word: a card that is not whole has
+// no button.
+func bared(page format.ChatPageData) format.ChatPageData {
+	if fits(page) || len(page.Items) != 1 || page.Items[0].Card == nil {
+		return page
+	}
+	card := *page.Items[0].Card
+	card.Buttons, card.Facts, card.Here = nil, nil, false
+	page.Items = []format.Item{page.Items[0]}
+	page.Items[0].Card = &card
+	return page
+}
+
+// under are the cards of the chat with bot that are shown under one of
+// ids, one to a message: a message's item carries one, so the one that
+// waits stands before those that were answered, and then the latest.
+func (v served) under(ctx context.Context, bot string, ids []string) (map[string]entry, error) {
+	open, err := v.entries(ctx)
+	if err != nil {
+		return nil, err
+	}
+	all, err := v.hub.Cards(ctx, bot)
+	if err != nil {
+		return nil, err
+	}
+	past, err := v.told(ctx, all)
+	if err != nil {
+		return nil, err
+	}
+	waits := func(one entry) bool { return one.data.State == EntryOpen }
+	under := map[string]entry{}
+	for _, one := range append(open, past...) {
+		at := one.of.Under
+		if at == "" || one.of.Bot != bot || !slices.Contains(ids, at) {
+			continue
+		}
+		had, ok := under[at]
+		if !ok || waits(one) && !waits(had) || waits(one) == waits(had) && one.data.At > had.data.At {
+			under[at] = one
+		}
+	}
+	return under, nil
 }
 
 // cut is the beginning of text of at most size bytes, at a character,

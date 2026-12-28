@@ -446,6 +446,11 @@ The app around them is [desktop-app.md](./desktop-app.md).
     item, so that a device that was away learns how it ended. Steps are
     given for a chat that is open, and stopping one is what this PC's own
     screen does.
+  - **A card goes with the message it is shown under** on this PC: the
+    bot's last answer to the message that asked, else that message, and
+    none while it is in hand. A change of the card changes that message,
+    so one answered anywhere closes wherever it is shown. A message
+    carries one card, the waiting one before those answered.
   - **An open view or chat is sent what changes** for a minute after it
     was last said open, gathered for half a second.
   - **This PC uses the bots of the owner's other PCs** as a phone does:

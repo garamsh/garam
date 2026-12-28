@@ -377,3 +377,24 @@ func TestFar_WhatWaitsForAPCThatLeftTheListIsKeptApart(t *testing.T) {
 		assert.Zero(t, n)
 	})
 }
+
+func TestFar_ACardAnsweredInTheChatClosesAmongWhatWaitsToo(t *testing.T) {
+	around2(t, func(t *testing.T, g *garam, a, b *pc) {
+		a.hub.asks("mira", "one")
+		host := farPC(t, b)
+		_, chat := farBot(t, host, "Mira")
+		require.Len(t, host.Entries, 1)
+		card := opened(t, b, host.ID, chat).Items[0].Card
+		require.NotNil(t, card)
+		assert.Equal(t, host.Entries[0].ID, card.ID)
+
+		require.NoError(t, b.AnswerFar(t.Context(), host.ID, card.ID, card.Digest, "1"))
+		later(3 * time.Second)
+
+		require.Len(t, a.hub.presses(), 1)
+		held, err := b.Held(t.Context(), host.ID, chat, "")
+		require.NoError(t, err)
+		assert.Equal(t, remote.EntryAnswered, held.Items[0].Card.State)
+		assert.Empty(t, farPC(t, b).Entries)
+	})
+}

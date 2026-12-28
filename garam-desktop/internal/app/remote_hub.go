@@ -27,6 +27,7 @@ var errIsolationUnknown = errorx.New(errorx.KindUnavailable, "the bots' daemon d
 type chatRecord interface {
 	ChatChanges(ctx context.Context, a, b string, after int64, limit int) (message.ChangePage, error)
 	ChatEntries(ctx context.Context, a, b string, ids []string) ([]message.PlacedEntry, error)
+	ChatAsked(ctx context.Context, a, b string, ids []string) ([]message.PlacedEntry, error)
 	ReadChatThrough(ctx context.Context, recipient, sender string, place int64) error
 	UnreadIn(ctx context.Context, recipient, sender string) ([]string, error)
 	LastPlace(ctx context.Context) (int64, error)
@@ -182,11 +183,19 @@ func (h *RemoteHub) Changes(ctx context.Context, bot string, after int64, limit 
 		return nil, 0, false, err
 	}
 	// A work that ended changes its message too: a device is given how it
-	// ended with the message, also where it was away.
+	// ended with the message, also where it was away. So does a card, for
+	// the message it is shown under.
+	under, err := h.cardsUnder(ctx, bot, page.Changes)
+	if err != nil {
+		return nil, 0, false, err
+	}
 	var ended []string
 	for _, one := range page.Changes {
 		if one.Kind == message.ChangeWork && one.Work != nil && one.Work.EndedAt != nil {
 			ended = append(ended, one.ID)
+		}
+		if at := under[one.ID]; one.Kind == message.ChangeCard && at != "" {
+			ended = append(ended, at)
 		}
 	}
 	placed := map[string]message.PlacedEntry{}
@@ -210,6 +219,9 @@ func (h *RemoteHub) Changes(ctx context.Context, bot string, after int64, limit 
 			}
 		case one.Kind == message.ChangeWork && over:
 			change.Place, change.At = entry.Place, entry.SentAt
+		case one.Kind == message.ChangeCard && placed[under[one.ID]].ID != "":
+			entry = placed[under[one.ID]]
+			change = remote.MessageChange{Number: one.Number, Message: entry.ID, Place: entry.Place, At: entry.SentAt}
 		default:
 			continue
 		}

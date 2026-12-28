@@ -78,6 +78,7 @@ type Waits struct {
 type waitingReads interface {
 	read(ctx context.Context) ([]remote.Waiting, error)
 	cardsOf(ctx context.Context, bot string) ([]remote.Waiting, error)
+	turns(ctx context.Context, bot string) (map[string]string, error)
 	answer(ctx context.Context, press remote.Press) error
 }
 
@@ -92,7 +93,11 @@ func (h *RemoteHub) Waiting(ctx context.Context) ([]remote.Waiting, error) {
 	if h.waits == nil {
 		return nil, nil
 	}
-	return h.waits.read(ctx)
+	all, err := h.waits.read(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return all, h.place(ctx, all)
 }
 
 // Cards implements remote.Hub.
@@ -100,7 +105,96 @@ func (h *RemoteHub) Cards(ctx context.Context, bot string) ([]remote.Waiting, er
 	if h.waits == nil {
 		return nil, nil
 	}
-	return h.waits.cardsOf(ctx, bot)
+	all, err := h.waits.cardsOf(ctx, bot)
+	if err != nil {
+		return nil, err
+	}
+	return all, h.place(ctx, all)
+}
+
+// place says of each of all that was asked in a chat which message of it
+// this PC shows it under.
+func (h *RemoteHub) place(ctx context.Context, all []remote.Waiting) error {
+	asked := map[string][]string{}
+	for _, one := range all {
+		if one.InChat && one.Turn != "" {
+			asked[one.Bot] = append(asked[one.Bot], one.Turn)
+		}
+	}
+	for bot, turns := range asked {
+		under, err := h.under(ctx, bot, turns)
+		if err != nil {
+			return err
+		}
+		for i := range all {
+			if all[i].InChat && all[i].Bot == bot {
+				all[i].Under = under[all[i].Turn]
+			}
+		}
+	}
+	return nil
+}
+
+// cardsUnder answers, of each card among changes, the message of the
+// chat with bot that it is shown under.
+func (h *RemoteHub) cardsUnder(ctx context.Context, bot string, changes []message.Change) (map[string]string, error) {
+	changed := func(one message.Change) bool { return one.Kind == message.ChangeCard }
+	if h.waits == nil || !slices.ContainsFunc(changes, changed) {
+		return nil, nil
+	}
+	asked, err := h.waits.turns(ctx, bot)
+	if err != nil {
+		return nil, err
+	}
+	var turns []string
+	for _, one := range changes {
+		if turn := asked[one.ID]; changed(one) && turn != "" {
+			turns = append(turns, turn)
+		}
+	}
+	under, err := h.under(ctx, bot, turns)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	for _, one := range changes {
+		if changed(one) {
+			out[one.ID] = under[asked[one.ID]]
+		}
+	}
+	return out, nil
+}
+
+// under answers where the page of the chat with bot shows what each of
+// turns asked: under the bot's last answer to it, or under it where
+// there is none, and nowhere while it is still in hand.
+func (h *RemoteHub) under(ctx context.Context, bot string, turns []string) (map[string]string, error) {
+	out := map[string]string{}
+	if len(turns) == 0 {
+		return out, nil
+	}
+	entries, err := h.record.ChatAsked(ctx, participant.OwnerID, bot, turns)
+	if err != nil {
+		return nil, err
+	}
+	inHand := map[string]bool{}
+	for _, one := range entries {
+		if !slices.Contains(turns, one.ID) {
+			continue
+		}
+		if one.Task == message.TaskPending || one.Task == message.TaskGiven {
+			inHand[one.ID] = true
+			continue
+		}
+		out[one.ID] = one.ID
+	}
+	// The oldest first, so the last answer stays.
+	for _, one := range entries {
+		if one.Sender == bot && slices.Contains(turns, one.RepliedTo) && !inHand[one.RepliedTo] {
+			out[one.RepliedTo] = one.ID
+		}
+	}
+	return out, nil
 }
 
 // Answer implements remote.Hub.
@@ -109,6 +203,19 @@ func (h *RemoteHub) Answer(ctx context.Context, press remote.Press) error {
 		return remote.ErrNoBot
 	}
 	return h.waits.answer(ctx, press)
+}
+
+// turns answers the turn that asked each card of the chat with bot.
+func (w waiting) turns(ctx context.Context, bot string) (map[string]string, error) {
+	cards, err := w.Cards.Cards(ctx, bot)
+	if err != nil {
+		return nil, err
+	}
+	turns := make(map[string]string, len(cards))
+	for _, c := range cards {
+		turns[c.ID] = c.Task
+	}
+	return turns, nil
 }
 
 type waiting struct {

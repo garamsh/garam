@@ -314,3 +314,59 @@ func TestRemoteHub_TellsAPersonalTaskUnderTheBotThatHadAHandInIt(t *testing.T) {
 	h.WithWaiting(waits)
 	assert.Empty(t, byKey(t, h), "a locked Cowork tells nothing and fails nothing")
 }
+
+func TestRemoteHub_PlacesACardAsThePageOfItsChatDoes(t *testing.T) {
+	h := newRemoteHub(t)
+	for i, one := range []struct{ id, sender, recipient, repliedTo, task string }{
+		{"ASK", "owner", "mira", "", "done"},
+		{"FIRST", "mira", "owner", "ASK", ""},
+		{"LAST", "mira", "owner", "ASK", ""},
+		{"BARE", "owner", "mira", "", "failed"},
+		{"BUSY", "owner", "mira", "", "given"},
+		{"EARLY", "mira", "owner", "BUSY", ""},
+	} {
+		var repliedTo any
+		if one.repliedTo != "" {
+			repliedTo = one.repliedTo
+		}
+		_, err := h.db.ExecContext(t.Context(),
+			"INSERT INTO messages (id, kind, sender, recipient, body, sent_at, state, replied_to) VALUES (?, 'chat', ?, ?, '', ?, 'sent', ?)",
+			one.id, one.sender, one.recipient, i+1, repliedTo)
+		require.NoError(t, err)
+		if one.task != "" {
+			_, err = h.db.ExecContext(t.Context(), "INSERT INTO tasks (message, bot, state) VALUES (?, 'mira', ?)", one.id, one.task)
+			require.NoError(t, err)
+		}
+	}
+	var cards waitingCards
+	for _, turn := range []string{"ASK", "BARE", "BUSY", "none"} {
+		c := asked("of "+turn, "mira", card.KindChoose, "", false)
+		c.Task = turn
+		cards = append(cards, c)
+	}
+	h.WithWaiting(app.Waits{Cards: cards, Inbox: waitingInbox{}, Messages: allHeld{}})
+
+	all, err := h.Cards(t.Context(), "mira")
+	require.NoError(t, err)
+
+	under := map[string]string{}
+	for _, one := range all {
+		under[one.Turn] = one.Under
+	}
+	assert.Equal(t, map[string]string{"ASK": "LAST", "BARE": "BARE", "BUSY": "", "none": ""}, under)
+	listed := byKey(t, h)
+	assert.Equal(t, "LAST", listed["card:of ASK"].Under)
+
+	_, through, _, err := h.Changes(t.Context(), "mira", 0, 100)
+	require.NoError(t, err)
+	_, err = h.db.ExecContext(t.Context(),
+		"INSERT INTO cards (id, bot, task, kind, message, choices, facts, effect, revision, state, asked_at) "+
+			"VALUES ('of ASK', 'mira', 'ASK', 'choose', '', '', '', x'', '1', 'open', 1)")
+	require.NoError(t, err)
+
+	changes, _, _, err := h.Changes(t.Context(), "mira", through, 100)
+	require.NoError(t, err)
+	require.Len(t, changes, 1, "a card changes the message it is under")
+	assert.Equal(t, "LAST", changes[0].Message)
+	assert.NotZero(t, changes[0].Place)
+}

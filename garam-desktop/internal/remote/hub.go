@@ -107,8 +107,11 @@ type Waiting struct {
 	// InChat says that it was asked in the owner's chat with Bot, and
 	// Turn is the message there whose turn asked it, empty for none. It is
 	// told of only where that message is.
-	InChat      bool
-	Turn        string
+	InChat bool
+	Turn   string
+	// Under is the message of that chat which this PC shows it under,
+	// empty while it shows it nowhere there.
+	Under       string
 	Title, Text string
 	Buttons     []format.Button
 	Facts       []format.Fact

@@ -59,6 +59,19 @@ func TestDPAPI_OneReferencesFileUnderAnothersNameDoesNotOpen(t *testing.T) {
 	require.NoError(t, os.WriteFile(fileOf(dir, "b"), moved, 0o600))
 
 	_, err = secretservice.Get("b")
-	require.Error(t, err)
-	assert.NotErrorIs(t, err, secretservice.ErrNotFound)
+	assert.ErrorIs(t, err, secretservice.ErrUnreadable)
+}
+
+func TestDPAPI_AFileAWriteLeftGoesWithTheNextOfItsReferenceAlone(t *testing.T) {
+	dir := secretsIn(t)
+	require.NoError(t, secretservice.Set("a", "of a"))
+	left := func(ref string) string { return filepath.Join(dir, "new-"+filepath.Base(fileOf(dir, ref))+"-1") }
+	for _, ref := range []string{"a", "b"} {
+		require.NoError(t, os.WriteFile(left(ref), []byte("x"), 0o600))
+	}
+
+	require.NoError(t, secretservice.Delete("a"))
+
+	assert.NoFileExists(t, left("a"))
+	assert.FileExists(t, left("b"))
 }

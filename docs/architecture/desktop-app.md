@@ -1230,6 +1230,12 @@ reference's hash and locked with DPAPI for the account, the Credential
 Manager holding no value past 2560 bytes. Neither macOS nor Windows has
 a keyring the app unlocks: where the Keychain is locked macOS asks the
 person itself, and a refusal is read as a locked keyring.
+After a refusal the app asks again only at a step of the person's own,
+as with a locked keyring on Linux. A Keychain item that others than the
+app may read is made anew before a value is written to it. Windows keeps
+the value from other accounts only: any program the same account runs
+can open the files. A value that is kept and cannot be opened is said to
+be so and is not written over until the person signs in again.
 
 **Where the app's files are follows the system too** (ADR-0477), and
 `internal/folders` alone says where. What this document writes as an XDG
@@ -1241,7 +1247,8 @@ path is Linux's:
 | the sign-in's credentials path | `$XDG_CONFIG_HOME/garam/desktop` | `~/Library/Application Support/garam/config` | `%LOCALAPPDATA%\garam\config` |
 | the session's lock | `$XDG_RUNTIME_DIR` | `~/Library/Caches/garam/run` | `%LOCALAPPDATA%\garam\run` |
 
-Only Linux reads an XDG variable. Windows keeps no mode that says who may
+On Windows the secrets lie in the database's folder too, so that
+nothing removes one and leaves the other. Only Linux reads an XDG variable. Windows keeps no mode that says who may
 open a folder, so where Linux and macOS ask that the folder of a socket
 be its owner's alone, Windows asks that the signed-in account own it.
 

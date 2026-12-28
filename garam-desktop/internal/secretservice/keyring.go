@@ -21,6 +21,9 @@ var (
 	ErrNoKeyring = errorx.New(errorx.KindUnavailable, "no Secret Service keyring answers")
 	// ErrNotFound is a reference the keyring holds no value under.
 	ErrNotFound = errorx.New(errorx.KindNotFound, "the keyring holds no value under the reference")
+	// ErrUnreadable is a value that is kept and cannot be opened, as one
+	// Windows locked before the account's password was reset.
+	ErrUnreadable = errorx.New(errorx.KindFailedPrecondition, "the value kept under the reference cannot be opened")
 )
 
 // Reader returns read for one that reads again and again. Where no

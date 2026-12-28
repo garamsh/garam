@@ -16,6 +16,7 @@ here by version.
 ## Contents
 - In scope
 - Out of scope
+- The base and its services
 - Units
 - Core abstractions
 - Decisions
@@ -77,6 +78,16 @@ here by version.
 - **The cluster's connector** is garam-bot's,
   `bot/operator/cmd/connector`; garam has none of its own.
 
+## The base and its services
+
+**Decided, not built**
+([ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)).
+garam is the base and every organization has it: people, bots,
+permissions, chat, tasks, questions, the Inbox, approvals, automations
+and connectors. A service is what an organization turns on over it, and
+Cowork is the first. Until this is built a task is a Cowork page and no
+organization turns Cowork off.
+
 ## Units
 
 The layout is [structure.md](./structure.md)'s; this names what each
@@ -125,6 +136,7 @@ names the ones it rests on.
 | One `garam` package carries the desktop app and the daemon | [ADR-0217](./adr/0217-one-garam-package-carries-the-desktop-app-the-connector-and-the-daemon.md) |
 | garam-bot is merged under `bot/` | [ADR-0218](./adr/0218-garam-absorbs-garam-bot-under-bot-and-the-daemon-boundary-becomes-a-module-boundary.md) |
 | The first release is a local hub in the desktop core | [ADR-0219](./adr/0219-the-first-release-is-a-local-hub-in-the-desktop-core-that-treats-bots-and-the-owner-as-participants.md) |
+| garam is the base, and Cowork the first service over it (not built) | [ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md) |
 | garam ships no default cluster and no `connector/` module | [ADR-0350](./adr/0350-garam-ships-no-default-bot-cluster-and-no-connector-module.md) |
 | A PC is not a place, and garam ships no host connector | [ADR-0331](./adr/0331-a-pc-is-not-a-place-garam-places-an-organizations-bots-on-and-garam-ships-no-host-connector.md) |
 

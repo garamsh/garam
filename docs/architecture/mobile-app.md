@@ -312,6 +312,9 @@ until Cowork is read there.
   build for Android, an unsigned one for iPhone and pictures from an
   iPhone simulator. It runs what the app seals with on an Android 11
   emulator and in the simulator. It keeps pictures and no build.
+- **Decided, not built: the phone has an Inbox and tasks**
+  ([ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)),
+  by the same operations and rows as the desktop. The web has neither.
 
 ## Rationale
 

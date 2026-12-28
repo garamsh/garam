@@ -100,6 +100,9 @@ decision, and the same partitioning serves one deployable or many.
     ([ADR-0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)),
     and where a comment's words stand in a page's body
     ([ADR-0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md));
+    A task's rules move to `lib/task/`, a module of its own that neither
+    imports `lib/cowork/` nor is imported by it (not built,
+    [ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md));
   - `lib/platform-sdk-go/`, the Go client generated from
     `api/openapi.yaml`, with `lib/platform-sdk-go/machine` generated
     from `api/machine.yaml` for a caller of the machine listener;
@@ -180,6 +183,10 @@ The rules the tree keeps:
 - **A decision of its own can still refuse one edge.** The permission
   above is general; where two boundaries are to stay independent of each
   other, an ADR says so and names them.
+  One is decided and not built: a task and a page. Whatever keeps or
+  shows tasks, questions or the Inbox imports nothing of Cowork's
+  documents, and holds a page by its GRN alone
+  ([ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)).
 - **Boundaries cooperate through `grn.GRN`, never through each other's
   concrete types.** Every boundary, and not only the ones that are
   domains

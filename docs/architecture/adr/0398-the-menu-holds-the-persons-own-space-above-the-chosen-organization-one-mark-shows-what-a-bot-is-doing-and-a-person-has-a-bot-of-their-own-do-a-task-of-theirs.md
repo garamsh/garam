@@ -15,7 +15,11 @@
 > [ADR-0423](./0423-the-menu-column-is-as-wide-as-a-person-drags-it-and-a-screen-with-a-menu-of-its-own-takes-its-place.md);
 > decisions 6 and 8 superseded in part by
 > [ADR-0457](./0457-an-approved-browser-talks-with-the-bots-of-the-owners-pc-and-a-bot-without-isolation-is-used-and-known-only-at-its-pc.md)
-> (garam is told of no bot without isolation, and none takes an errand)
+> (garam is told of no bot without isolation, and none takes an errand);
+> decisions 9, 11 and 13 superseded in part by
+> [ADR-0475](./0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)
+> (the task is garam's and no page, and the errand reaches the pages it
+> links)
 > Date: 2026-12-23
 
 The owner's decisions of 2026-12-23 (sauce), drafted before the code:

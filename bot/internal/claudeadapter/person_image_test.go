@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -91,7 +90,11 @@ func TestImage_APersonsHomeIsNotTheHarnesssConfiguration(t *testing.T) {
 	defer mu.Unlock()
 	said := toolResults(t, bodies)
 	require.NotEmpty(t, said, "control: a command ran")
-	t.Logf("a command of the harness says: %q", said)
+	assert.Contains(t, said[0], "HOME="+person+" ")
+	assert.Contains(t, said[0], "RC=read-bashrc ", "a command's shell reads ~/.bashrc, and has what it exports")
+	assert.True(t, strings.HasSuffix(strings.TrimSpace(said[0]), " PROFILE="), "and not ~/.profile")
+	// The PATH ~/.bashrc adds to is not the commands', which have the harness's own: the marker would be in
+	// the command's answer, which a later request carries.
 	for _, body := range bodies {
 		assert.NotContains(t, string(body), "canary-", "nothing of the person's folder for the harness reaches the model")
 	}
@@ -104,12 +107,13 @@ func TestImage_APersonsHomeIsNotTheHarnesssConfiguration(t *testing.T) {
 	for name, sum := range before {
 		assert.Equal(t, sum, after[name], "a file of the person's stays as it was: %s", name)
 	}
-	var made []string
+	// The one thing it writes there is the log of its tool servers.
+	var made int
 	for name := range after {
 		if _, ok := before[name]; !ok {
-			made = append(made, name)
+			made++
+			assert.True(t, strings.HasPrefix(name, ".cache/claude-cli-nodejs/"), "a file made in the person's HOME: %s", name)
 		}
 	}
-	slices.Sort(made)
-	t.Logf("files made in the person's HOME: %q", made)
+	assert.Positive(t, made, "control: the listing sees what the harness writes")
 }

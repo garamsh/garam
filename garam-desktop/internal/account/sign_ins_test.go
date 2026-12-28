@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
-	"github.com/garamsh/garam/lib/session"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -27,9 +26,7 @@ func signedInTo(t *testing.T, answers map[string]func(http.ResponseWriter)) *acc
 		garam.ServeHTTP(w, r)
 	}))
 	t.Cleanup(srv.Close)
-	path, err := account.SessionPath(t.TempDir())
-	require.NoError(t, err)
-	c := account.New(session.New(account.App, srv.URL, path, srv.Client()))
+	c := account.New(newSession(t, srv.URL, srv.Client()))
 	signIn(t, c, srv)
 	return c
 }

@@ -41,3 +41,21 @@ func TestCall_AnInboxReadInPartFails(t *testing.T) {
 
 	assert.True(t, s.Call(t.Context(), in("t1", bottool.ListInbox, `{}`)).Failed)
 }
+
+// The request a press started is read out and marked as read, and no
+// other of its sender's (ADR-0451 decision 13).
+func TestCall_ThePressedRequestIsReadAndTaken(t *testing.T) {
+	sent := &messages{pressed: map[string]bool{"m1": true}, inbox: []message.Mail{
+		{Message: message.Message{ID: "m1", Sender: "noor", Body: "the pressed words"}},
+		{Message: message.Message{ID: "m2", Sender: "noor", Body: "other words"}},
+	}}
+	s := bottool.NewService(sent, twoBots{}, newDocuments(), newBoard(), bottool.Coworks{}, &servers{}, nil, never,
+		bottool.WithUnisolated((&noSandbox{on: true}).of))
+
+	got := s.Call(t.Context(), in("t1", bottool.ReadMail, `{"id":"m1"}`))
+	succeeded(t, got)
+	assert.Contains(t, got.Text, "the pressed words")
+	s.Call(t.Context(), in("t1", bottool.ReadMail, `{"id":"m2"}`))
+
+	assert.Equal(t, []string{"m1"}, sent.read)
+}

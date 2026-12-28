@@ -285,7 +285,14 @@ func (r *Repository) tasks(ctx context.Context, where string, args ...any) (all 
 
 // Given implements message.Repository.
 func (r *Repository) Given(ctx context.Context, id string) error {
-	if _, err := r.db.ExecContext(ctx, "UPDATE tasks SET state = 'given' WHERE message = ? AND state = 'pending'", id); err != nil {
+	err := r.write(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, "UPDATE tasks SET state = 'given' WHERE message = ? AND state = 'pending'", id); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, "UPDATE wake_events SET given = 1 WHERE wake = ?", id)
+		return err
+	})
+	if err != nil {
 		return fmt.Errorf("record the given task: %w", err)
 	}
 	return nil
@@ -347,6 +354,9 @@ func (r *Repository) Finish(ctx context.Context, id string, state message.TaskSt
 			return err
 		}
 		if _, err = tx.ExecContext(ctx, insert+answered, values(*reply)...); err != nil {
+			return err
+		}
+		if err := noteLetter(ctx, tx, reply.ID); err != nil {
 			return err
 		}
 		// The turn may have been marked since the task was read.

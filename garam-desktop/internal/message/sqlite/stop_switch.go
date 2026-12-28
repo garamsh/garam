@@ -36,7 +36,7 @@ func (r *Repository) SetStopSwitch(ctx context.Context, on bool, at time.Time) e
 		}
 		// A wake the switch cuts off is announced again once it is off.
 		if _, err := tx.ExecContext(ctx,
-			"UPDATE wake_events SET wake = '' WHERE wake IN (SELECT message FROM tasks "+
+			"UPDATE wake_events SET wake = '' WHERE pressed = 0 AND wake IN (SELECT message FROM tasks "+
 				"WHERE state IN ('pending', 'given'))"); err != nil {
 			return err
 		}

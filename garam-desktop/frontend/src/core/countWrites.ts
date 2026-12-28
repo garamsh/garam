@@ -69,6 +69,7 @@ export function countWrites<T extends object>(
 // The core's reads, and what goes on for as long as the page is open or
 // is the change itself. A read is asked again by the next window.
 export const NOT_WRITES: Uncounted<Calls> = {
+  platform: true,
   signedIn: true,
   keyringLocked: true,
   me: true,

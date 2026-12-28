@@ -14,6 +14,7 @@ import { type BotRow, BotTable } from "./BotTable";
 import { Dot } from "./Dot";
 import { useFormat, useT } from "../i18n";
 import { useNames } from "../lib/names";
+import { useNoBotsLine } from "../lib/platform";
 import type { Bot, Core } from "../core/place";
 import { RegistrationState } from "../core/registeredBots";
 import { clock, stateOf, botStateWord } from "./state";
@@ -69,6 +70,7 @@ export function BotList({
   const names = useNames(core);
   const say = useSay();
   const far = useContext(FarsContext);
+  const noBots = useNoBotsLine();
   const works = useWorks(core);
   // The bot a row asked to delete, until its profile has heard it.
   const [removing, setRemoving] = useState<string>();
@@ -92,11 +94,13 @@ export function BotList({
         <div className="flex min-h-0 flex-1 flex-col gap-6 px-4 pb-7.5 md:px-10 md:pt-7.5">
           <ScreenHead title={t("menu.mybots")} count={0} />
           <BotsEmpty
-            line={t("botList.none")}
+            line={noBots ?? t("botList.none")}
             action={
-              <Button variant="outline" size="lg" onClick={newBot}>
-                {t("chat.newBot")}
-              </Button>
+              noBots ? undefined : (
+                <Button variant="outline" size="lg" onClick={newBot}>
+                  {t("chat.newBot")}
+                </Button>
+              )
             }
           />
         </div>
@@ -178,6 +182,11 @@ export function BotList({
   return (
     <>
       {notice}
+      {noBots && (
+        <p className="px-4 pt-3 text-sm text-muted-foreground md:px-10">
+          {noBots}
+        </p>
+      )}
       <BotTable
         far={far.bots}
         chat={chat}
@@ -188,7 +197,7 @@ export function BotList({
         held={{ org: "", screen: "botList" }}
         core={core}
         changed={changed}
-        newBot={newBot}
+        newBot={noBots ? undefined : newBot}
         remove={(bot) => {
           setRemoving(bot.name);
           open(bot.name);

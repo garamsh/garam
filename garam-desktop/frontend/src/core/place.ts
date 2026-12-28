@@ -11,6 +11,7 @@ import {
   ParticipantService,
   LinkService,
   PlaceService,
+  PlatformService,
   RegisteredBotService,
   ScreenService,
 } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
@@ -405,12 +406,17 @@ const calls = {
     await EngineAccountService.OpenLeftRecords(harness),
   // Opens a link in the system's browser, never in the app's window.
   openLink: (url: string) => void Browser.OpenURL(url),
+  // What this computer runs.
+  platform: async () => await PlatformService.Platform(),
 };
 
 export type Calls = typeof calls;
 export const core = countWrites(calls, NOT_WRITES);
 
-export type Core = Omit<typeof calls, "accountSwitching" | "clouds"> & {
+export type Core = Omit<
+  typeof calls,
+  "accountSwitching" | "clouds" | "platform"
+> & {
   // Absent where the app moves no bot between accounts.
   accountSwitching?: AccountSwitching;
   clouds?: Clouds;

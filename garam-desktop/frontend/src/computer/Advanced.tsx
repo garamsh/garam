@@ -10,6 +10,7 @@ import {
 
 import { DaemonSection } from "./DaemonSection";
 import { useFormat, useT } from "../i18n";
+import { useBotsHere } from "../lib/platform";
 import { message } from "../lib/message";
 import { LeftFolders } from "./LeftFolders";
 import type { Core } from "../core/place";
@@ -37,6 +38,7 @@ export function Advanced({
   >;
 }) {
   const t = useT();
+  const botsHere = useBotsHere();
   const { checks, setChecks, checked, checkNow, prepared, app, daemon } =
     useUpdates();
   const [starts, setStarts] = useState(0);
@@ -65,11 +67,13 @@ export function Advanced({
             title="update.wentBack"
             again="update.turnedOn"
           />
-          <WentBackRow
-            of={daemon}
-            title="update.daemonWentBack"
-            again="update.daemonAgain"
-          />
+          {botsHere && (
+            <WentBackRow
+              of={daemon}
+              title="update.daemonWentBack"
+              again="update.daemonAgain"
+            />
+          )}
           <SettingsRow id="updates" title={t("advanced.checks")}>
             <SettingsSwitch
               label={t("advanced.checks")}
@@ -131,8 +135,12 @@ export function Advanced({
           )}
         </SettingsGroup>
       </SettingsSection>
-      <DaemonSection core={core} started={() => setStarts((n) => n + 1)} />
-      <LeftFolders core={core} starts={starts} />
+      {botsHere && (
+        <>
+          <DaemonSection core={core} started={() => setStarts((n) => n + 1)} />
+          <LeftFolders core={core} starts={starts} />
+        </>
+      )}
     </div>
   );
 }

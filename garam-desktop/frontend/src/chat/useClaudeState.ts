@@ -6,6 +6,7 @@ import { ListingState, LoginState } from "../core/place";
 import { PlaceStateContext } from "../computer/PlaceState";
 import { useDaemonRead } from "../lib/useDaemonRead";
 import { type ChatCore } from "./Chat";
+import { useBotsHere } from "../lib/platform";
 
 // What stands between this PC's bots and Claude: its login and the
 // sandbox that gives a bot its workspace.
@@ -16,12 +17,15 @@ export function useClaudeState(core: ChatCore, open?: string) {
   // since a bot given a model key needs no login. A later read takes
   // the place of one still on its way.
   const place = useContext(PlaceStateContext);
+  // Where no bot runs there is no login or sandbox to read.
+  const botsHere = useBotsHere();
   const [noClaude, setNoClaude] = useState<
     "install" | { keys: Secret[]; old: boolean }
   >();
   const claudeReads = useRef(0);
   const claudeFollows = useRef(false);
   const readClaude = useCallback(async () => {
+    if (!botsHere) return true;
     const at = ++claudeReads.current;
     const read = async () => {
       const { state, login, waitingNamed } = await core.login();
@@ -43,7 +47,7 @@ export function useClaudeState(core: ChatCore, open?: string) {
     if (found) claudeFollows.current = true;
     setNoClaude(found);
     return !failed;
-  }, [core]);
+  }, [core, botsHere]);
   // Read again as a chat opens and as the service comes and goes.
   const readAsShown = useCallback(readClaude, [readClaude, place, open]);
   useDaemonRead(readAsShown);
@@ -60,6 +64,7 @@ export function useClaudeState(core: ChatCore, open?: string) {
   const [noSandbox, setNoSandbox] = useState(false);
   const readSandbox = useCallback(
     async (current: () => boolean) => {
+      if (!botsHere) return true;
       try {
         const answer = await core.daemonStatus();
         if (!current()) return;
@@ -75,7 +80,7 @@ export function useClaudeState(core: ChatCore, open?: string) {
         return false;
       }
     },
-    [core, place, open],
+    [core, place, open, botsHere],
   );
   useDaemonRead(readSandbox);
   return { noClaude, readClaude, accounts, noSandbox };

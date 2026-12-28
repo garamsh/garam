@@ -50,6 +50,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "shell.checking": "확인하는 중…",
   "shell.tryAgain": "다시 시도",
   "shell.checkingBots": "이 PC의 봇을 확인하는 중입니다",
+  "shell.noBots.notYetMac": "이 Mac에서는 아직 봇을 켤 수 없습니다.",
+  "shell.noBots.notYetPc": "이 PC에서는 아직 봇을 켤 수 없습니다.",
   "shell.reading": "읽는 중",
 
   "toast.undo": "되돌리기",
@@ -118,6 +120,7 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "signIn.title": "garam에 로그인",
   "signIn.why":
     "로그인하면 속한 조직이 보이고 봇을 조직에 등록할 수 있습니다. 봇은 이 PC에서 실행되며, PC가 켜져 있는 동안 CPU와 메모리를 사용합니다.",
+  "signIn.whyNoBots": "로그인하면 속한 조직이 보입니다.",
   "signIn.failed": "로그인하지 못했습니다: {reason}",
   "signIn.starting": "시작하는 중…",
   "signIn.signIn": "로그인",
@@ -207,7 +210,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "이 PC에는 Secret Service 키링이 없습니다. 비밀 값은 키링이 있어야 보관됩니다.",
   "error.secret.keyring_locked": "Secret Service 키링이 잠겨 있습니다.",
   "error.secret.keyring_refused": "Secret Service 키링이 거부했습니다.",
-  "error.secret.unreadable": "저장해 둔 값을 읽을 수 없습니다. 다시 로그인하세요.",
+  "error.secret.unreadable":
+    "저장해 둔 값을 읽을 수 없습니다. 다시 로그인하세요.",
   "error.secret.site":
     "사이트는 호스트 이름이나 주소, 또는 *.와 도메인이며 443이 아니면 :포트를 붙입니다. 최대 64개입니다.",
   "error.connector.no_keyring":

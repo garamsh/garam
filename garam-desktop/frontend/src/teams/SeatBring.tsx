@@ -5,6 +5,7 @@ import { Button } from "@garam/design/ui/button";
 import { useCallback, useState } from "react";
 
 import { useT } from "../i18n";
+import { useBotsHere } from "../lib/platform";
 import { message } from "../lib/message";
 import type { Core } from "../core/place";
 import type { SeatView } from "../core/registeredBots";
@@ -31,6 +32,7 @@ export function BringSeat({
   kept: boolean;
   moved: () => void;
 }) {
+  const botsHere = useBotsHere();
   const t = useT();
   const env = useSeatsEnv();
   const [asking, setAsking] = useState(false);
@@ -39,6 +41,7 @@ export function BringSeat({
     // A move whose answer was lost may have been made.
     moved();
   };
+  if (!botsHere) return null;
   return (
     <SeatsProvider env={env}>
       <Button

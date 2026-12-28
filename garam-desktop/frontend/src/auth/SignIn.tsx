@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 
 import type { SignInPage } from "../core/account";
 import { useT } from "../i18n";
+import { useBotsHere } from "../lib/platform";
 import { message } from "../lib/message";
 import type { Core } from "../core/place";
 import { CopyAddress } from "./CopyAddress";
@@ -25,6 +26,7 @@ export function SignIn({
   back?: () => void;
 }) {
   const t = useT();
+  const botsHere = useBotsHere();
   const [at, setAt] = useState<Step>({ step: "ask" });
   const wait = useRef<AbortController>(null);
   useEffect(() => () => wait.current?.abort(), []);
@@ -76,7 +78,9 @@ export function SignIn({
   return (
     <div className="flex flex-col items-start gap-3 pt-8">
       <h1 className="screen-title">{t("signIn.title")}</h1>
-      <p className="text-sm text-muted-foreground">{t("signIn.why")}</p>
+      <p className="text-sm text-muted-foreground">
+        {t(botsHere ? "signIn.why" : "signIn.whyNoBots")}
+      </p>
       {at.step === "ask" && at.failure && (
         <p role="alert" className="text-sm text-danger">
           {t("signIn.failed", { reason: at.failure })}

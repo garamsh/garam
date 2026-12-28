@@ -20,6 +20,7 @@ import { type HubCore, OWNER } from "../core/hub";
 import { Avatar } from "./InboxRow";
 import type { Core } from "../core/place";
 import { useT } from "../i18n";
+import { useBotsHere } from "../lib/platform";
 import { type SeatCore, seatWaits } from "./InboxSeat";
 import { DetailHead, InboxThread } from "./InboxThread";
 import { taskKey, TaskPane, TaskRows } from "./InboxTasks";
@@ -133,6 +134,7 @@ function InboxOf({
   openChat?: (participant: string, message: string) => void;
 }) {
   const t = useT();
+  const botsHere = useBotsHere();
   // Whose Inbox is shown: the owner's, or a bot's.
   const [box, setBox] = useHanded<string>("inbox.box", OWNER);
   const mine = box === OWNER;
@@ -567,16 +569,20 @@ function InboxOf({
           : []
       }
     >
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        aria-label={t("inbox.newMessage")}
-        title={t("inbox.newMessage")}
-        aria-pressed={composing}
-        onClick={() => setComposing(!composing)}
-      >
-        <PencilIcon aria-hidden />
-      </Button>
+      {/* Where no bot runs and there is nobody to write to, no
+          message is started. */}
+      {(botsHere || bots.length > 0) && (
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          aria-label={t("inbox.newMessage")}
+          title={t("inbox.newMessage")}
+          aria-pressed={composing}
+          onClick={() => setComposing(!composing)}
+        >
+          <PencilIcon aria-hidden />
+        </Button>
+      )}
     </InboxTabs>
   );
 

@@ -4,6 +4,7 @@ import { type Participant, Kind } from "../core/hub";
 import type { Bot, Core, Listing } from "../core/place";
 import { useT } from "../i18n";
 import { message } from "../lib/message";
+import { useBotsHere } from "../lib/platform";
 
 // How long after one answer the list is asked for again.
 const REFRESH_MS = 5_000;
@@ -18,19 +19,30 @@ export interface BotsState {
   busy: boolean;
 }
 
+// What stands for the list where this computer runs no bot.
+const NONE: BotsState = { read: { bots: [], at: 0 }, busy: false };
+
 // The daemon's bots, read over and over, and the hub's participants,
 // read on each change of view and of the bot open.
 export function useBotList(core: Core, view?: string, open?: string) {
   const t = useT();
+  // Where no bot runs the daemon is not asked, and the list is empty.
+  const here = useBotsHere();
   const { listBots, participants } = core;
   // The hub's participants as last read: null where they could not be,
   // absent until the core answers.
   const [hub, setHub] = useState<Participant[] | null>();
-  const [state, setState] = useState<BotsState>({ busy: true });
+  const [state, setState] = useState<BotsState>(() =>
+    here ? { busy: true } : NONE,
+  );
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
   useEffect(() => {
+    if (!here) {
+      setState(NONE);
+      return;
+    }
     let current = true;
     let next: ReturnType<typeof setTimeout>;
     const read = () => {
@@ -65,7 +77,7 @@ export function useBotList(core: Core, view?: string, open?: string) {
       current = false;
       clearTimeout(next);
     };
-  }, [listBots, attempt]);
+  }, [listBots, attempt, here]);
 
   // Read again on each change of screen and after a bot changes, for
   // the looks the screens draw.

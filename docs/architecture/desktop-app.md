@@ -667,7 +667,11 @@ in place of the dashboard:
   (ADR-0359). The core runs
   `systemctl --user enable --now garam-bot-daemon.service`, which asks
   for no password; the app holds no privilege of its own. Where it
-  fails, the page gives the command to copy.
+  fails, the page gives the command to copy. The core does the same
+  once by itself as the app opens, where systemd says the unit is
+  enabled and was never started in this login, as right after an
+  install; one the person stopped, disabled or masked, and one whose
+  start failed, waits for the button.
 - **An earlier system service's state,** where the core would start the
   daemon and finds `/var/lib/garam-bot-daemon` while the person's own
   state folder holds nothing: the core starts nothing and the page asks

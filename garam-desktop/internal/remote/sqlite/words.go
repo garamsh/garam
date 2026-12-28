@@ -170,8 +170,10 @@ func takeBack(ctx context.Context, tx *sql.Tx, folder string, id format.Hash, wo
 func (r *Repository) Word(ctx context.Context, folder string, from format.Hash, word format.RandomID) (state remote.WordState, err error) {
 	err = r.db.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM remote_used WHERE folder = ?1 AND device = ?2 AND word = ?3), "+
 		"coalesce((SELECT state FROM remote_said WHERE device = ?2 AND word = ?3), ''), "+
+		"coalesce((SELECT message FROM remote_said WHERE device = ?2 AND word = ?3), ''), "+
+		"coalesce((SELECT bot FROM remote_said WHERE device = ?2 AND word = ?3), ''), "+
 		"EXISTS (SELECT 1 FROM remote_taken_back WHERE folder = ?1 AND device = ?2 AND word = ?3)",
-		folder, from[:], word[:]).Scan(&state.Used, &state.Said, &state.TakenBack)
+		folder, from[:], word[:]).Scan(&state.Used, &state.Said, &state.Message, &state.Bot, &state.TakenBack)
 	return state, errorx.Wrap(err, "read how far a word is")
 }
 

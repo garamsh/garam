@@ -318,11 +318,10 @@ func TestRemoteHub_TellsTheWorksOfAChat(t *testing.T) {
 	assert.Equal(t, "ASK", works[0].Message)
 	assert.Equal(t, remote.WorkWaiting, works[0].State)
 	assert.True(t, works[0].InHand())
-	bot, err := h.WorkBot(t.Context(), "ASK")
+	of, err := h.WorksOf(t.Context(), []string{"ASK", "none"})
 	require.NoError(t, err)
-	assert.Equal(t, "mira", bot)
-	_, err = h.WorkBot(t.Context(), "none")
-	assert.ErrorIs(t, err, remote.ErrNoBot)
+	require.Len(t, of, 1)
+	assert.Equal(t, "mira", of[0].Bot)
 
 	_, err = h.db.Exec("UPDATE tasks SET state = 'done', ended_at = ? WHERE message = 'ASK'", time.Now().UnixMilli())
 	require.NoError(t, err)
@@ -337,7 +336,7 @@ func TestRemoteHub_TellsTheWorksOfAChat(t *testing.T) {
 		assert.NotZero(t, one.Place)
 		assert.False(t, one.At.IsZero())
 	}
-	works, err = h.ChatWorks(t.Context(), "mira")
+	works, err = h.WorksOf(t.Context(), []string{"ASK"})
 	require.NoError(t, err)
 	require.Len(t, works, 1)
 	assert.False(t, works[0].InHand())

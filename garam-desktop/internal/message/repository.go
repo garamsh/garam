@@ -210,6 +210,8 @@ type Repository interface {
 	Works(ctx context.Context, since time.Time) ([]Work, error)
 	// ChatWorks answers the works of bot, in the order of their messages.
 	ChatWorks(ctx context.Context, bot string) ([]Work, error)
+	// WorksOf answers the works of those of messages that have one.
+	WorksOf(ctx context.Context, messages []string) ([]Work, error)
 
 	// Unnotified answers the chats sent to a person by another, replies
 	// and hand-offs among them, nobody was told of, in order.

@@ -14,6 +14,8 @@ import (
 const (
 	// mostWorks is how many works a view gives (Section 10.4).
 	mostWorks = 50
+	// stopFor is the longest a work.stop may be taken.
+	stopFor = time.Minute
 	// lineBytes is how much of a step's title and command a device is
 	// given.
 	lineBytes = 4096
@@ -93,30 +95,37 @@ func (s *service) inHand(ctx context.Context, h *heard, v served, chats []Conver
 	return given, nil
 }
 
-// worksOfChat are the works of a chat by their message, and those of them
-// that are in hand and whose message the device was told of.
-func (s *service) worksOfChat(ctx context.Context, h *heard, v served, bot, chat string) (map[string]format.Work, []format.Work, error) {
-	all, err := v.chatWorks(ctx, bot)
+// worksOfChat are the works done for messages, by those, and the latest of
+// the chat that are in hand and whose message the device was told of.
+func (s *service) worksOfChat(ctx context.Context, h *heard, v served, bot, chat string, messages []string) (map[string]format.Work, []format.Work, error) {
+	of, err := v.worksOf(ctx, messages)
 	if err != nil {
 		return nil, nil, err
 	}
-	works := make(map[string]format.Work, len(all))
-	var messages []string
-	for _, one := range all {
-		works[one.Message] = v.work(one, chat)
-		if one.InHand() {
-			messages = append(messages, one.Message)
+	works := make(map[string]format.Work, len(of))
+	for _, one := range of {
+		if one.Bot == bot {
+			works[one.Message] = v.work(one, chat)
 		}
 	}
-	knows, err := s.repository.ToldOf(ctx, h.d.Folder, h.from.ID(), bot, messages)
+	all, err := v.works(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
+	all = slices.DeleteFunc(all, func(w Work) bool { return w.Bot != bot || !w.InHand() })
+	ids := make([]string, len(all))
+	for i, one := range all {
+		ids[i] = one.Message
+	}
+	knows, err := s.repository.ToldOf(ctx, h.d.Folder, h.from.ID(), bot, ids)
+	if err != nil {
+		return nil, nil, err
+	}
+	all = slices.DeleteFunc(all, func(w Work) bool { return !knows[w.Message] })
+	slices.SortStableFunc(all, func(a, b Work) int { return cmp.Compare(milliseconds(b.StartedAt), milliseconds(a.StartedAt)) })
 	var inHand []format.Work
-	for _, message := range messages {
-		if knows[message] {
-			inHand = append(inHand, works[message])
-		}
+	for _, one := range all[:min(len(all), mostWorks)] {
+		inHand = append(inHand, v.work(one, chat))
 	}
 	return works, inHand, nil
 }
@@ -127,10 +136,14 @@ func (s *service) workOf(ctx context.Context, h *heard, message string) (served,
 	if err != nil {
 		return served{}, "", err
 	}
-	bot, err := v.workBot(ctx, message)
+	of, err := v.worksOf(ctx, []string{message})
 	if err != nil {
 		return served{}, "", err
 	}
+	if len(of) == 0 {
+		return served{}, "", ErrNoBot
+	}
+	bot := of[0].Bot
 	if _, err := s.told(ctx, h, v, bot, message); err != nil {
 		return served{}, "", err
 	}
@@ -218,6 +231,10 @@ func stepOf(of WorkStep, size int) format.Step {
 
 // stop asks a bot to stop a work.
 func (s *service) stop(ctx context.Context, h *heard, id format.RandomID) error {
+	// A stop ends after a minute (Section 10.5).
+	if h.head.Until-h.head.At > stopFor.Milliseconds() {
+		return refusal{format.ReasonWord}
+	}
 	var data format.WorkStopData
 	if err := h.word.Read(&data); err != nil {
 		return err

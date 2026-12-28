@@ -243,6 +243,8 @@ type WordState struct {
 	Said SaidState
 	// TakenBack is one the device took back.
 	TakenBack bool
+	// Message and Bot are those of the owner's words in it.
+	Message, Bot string
 }
 
 // SaidState is how far the words from another device are.

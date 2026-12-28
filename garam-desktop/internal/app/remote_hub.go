@@ -92,6 +92,10 @@ func (h *RemoteHub) Shown(ctx context.Context) (remote.Shown, error) {
 			continue
 		}
 		shown.All = append(shown.All, one.ID)
+		if shown.Names == nil {
+			shown.Names = map[string]string{}
+		}
+		shown.Names[one.ID] = one.Name
 		gaps := place.IsolationOf(place.WorkspaceKind(one.WorkspaceKind), daemon).Gaps
 		if slices.Contains(gaps, place.GapUnknown) {
 			return remote.Shown{}, errIsolationUnknown
@@ -269,9 +273,9 @@ func (h *RemoteHub) Works(ctx context.Context) ([]remote.Work, error) {
 	return worksOf(all), err
 }
 
-// ChatWorks implements remote.Hub.
-func (h *RemoteHub) ChatWorks(ctx context.Context, bot string) ([]remote.Work, error) {
-	all, err := h.messages.ChatWorks(ctx, bot)
+// WorksOf implements remote.Hub.
+func (h *RemoteHub) WorksOf(ctx context.Context, messages []string) ([]remote.Work, error) {
+	all, err := h.messages.WorksOf(ctx, messages)
 	return worksOf(all), err
 }
 
@@ -291,15 +295,6 @@ func timeOf(at *time.Time) time.Time {
 		return time.Time{}
 	}
 	return *at
-}
-
-// WorkBot implements remote.Hub.
-func (h *RemoteHub) WorkBot(ctx context.Context, id string) (string, error) {
-	bot, err := h.messages.WorkBot(ctx, id)
-	if errors.Is(err, message.ErrUnknown) {
-		return "", remote.ErrNoBot
-	}
-	return bot, err
 }
 
 // Steps implements remote.Hub. A step says what this PC's own screen says

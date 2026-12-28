@@ -197,6 +197,10 @@ func (s *service) sendOne(ctx context.Context, h *heard, of watched, w *watch) (
 	if err := v.has(of.bot); err != nil {
 		return false, err
 	}
+	// A bot that was hidden and is shown again has another chat.
+	if v.names.Chat[of.bot] != w.chat {
+		return false, ErrNoBot
+	}
 	page, messages, err := s.pageOf(ctx, h, v, of.bot, format.ChatGetData{Chat: w.chat, After: &w.after})
 	if err != nil {
 		return false, err

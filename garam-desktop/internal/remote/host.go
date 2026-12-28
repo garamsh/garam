@@ -156,11 +156,44 @@ func (s *service) takeBackWord(ctx context.Context, h *heard, id format.RandomID
 	if err != nil {
 		return err
 	}
-	if state.Used && state.Said != SaidWaiting && state.Said != SaidUndelivered && !state.TakenBack {
+	reached, err := s.reached(ctx, h, data.Sent, state)
+	if away(err) {
+		return errLater
+	}
+	if err != nil {
+		return err
+	}
+	if reached {
 		return h.receipt(id, format.ReceiptData{Outcome: format.OutcomeRefused, Reason: format.ReasonTooLate})
 	}
 	h.took.TakeBack = &data.Sent
 	return h.receipt(id, format.ReceiptData{Outcome: format.OutcomeTakenBack})
+}
+
+// reached says whether a word of the device's has begun. A run that ended
+// between the hub taking it and this PC keeping that it did left it as one
+// that waits, so the hub is asked.
+func (s *service) reached(ctx context.Context, h *heard, word format.RandomID, state WordState) (bool, error) {
+	switch {
+	case state.TakenBack || state.Said == SaidUndelivered:
+		return false, nil
+	case state.Used && state.Said != SaidWaiting:
+		return true, nil
+	}
+	v, err := s.serve(ctx, h.d)
+	if err != nil {
+		return false, err
+	}
+	if state.Said != SaidWaiting {
+		// A press that is held goes to its card before its number is used.
+		return v.pressed(ctx, pressOf(h.from, word))
+	}
+	found, err := v.messages(ctx, state.Bot, []string{state.Message})
+	// Where its bot is shown no more, nothing says that it did not begin.
+	if errors.Is(err, ErrNoBot) {
+		return true, nil
+	}
+	return len(found) > 0, err
 }
 
 // write takes the owner's words to a bot. They are in the receipt's
@@ -649,11 +682,7 @@ func (s *service) pageOf(ctx context.Context, h *heard, v served, bot string, da
 	if err != nil {
 		return format.ChatPageData{}, 0, err
 	}
-	works, inHand, err := s.worksOfChat(ctx, h, v, bot, data.Chat)
-	if err != nil {
-		return format.ChatPageData{}, 0, err
-	}
-	page := format.ChatPageData{Chat: data.Chat, Change: told.Change, Works: inHand}
+	page := format.ChatPageData{Chat: data.Chat, Change: told.Change}
 	if len(items) > limit {
 		items, page.More = items[:limit], true
 	}
@@ -665,6 +694,11 @@ func (s *service) pageOf(ctx context.Context, h *heard, v served, bot string, da
 	if err != nil {
 		return format.ChatPageData{}, 0, err
 	}
+	works, inHand, err := s.worksOfChat(ctx, h, v, bot, data.Chat, ids)
+	if err != nil {
+		return format.ChatPageData{}, 0, err
+	}
+	page.Works = inHand
 	away, err := s.repository.SaidIn(ctx, ids)
 	if err != nil {
 		return format.ChatPageData{}, 0, err

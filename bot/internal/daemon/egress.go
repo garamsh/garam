@@ -16,6 +16,7 @@ import (
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/garamsh/garam/bot/api/publicaddr"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/pcaddress"
 )
 
 // ConditionEgressNarrowed is the Bot condition the daemon writes for a Bot that declares
@@ -176,9 +177,16 @@ func egressHosts(egress []declaration.EgressPermission) []string {
 
 // resolveEgress resolves each declared host and keeps only the addresses the place's rule allows,
 // answering one rule per kept address (TCP, every port), the hosts that yielded none, and the hosts
-// that did not resolve.
+// that did not resolve, which is every host while the addresses of a PC around this Linux are not told.
 func (s *service) resolveEgress(egress []declaration.EgressPermission) ([]workspace.EgressRule, []string, []string, error) {
 	host := hostAddresses()
+	pc, err := pcaddress.FromEnvironment().Networks()
+	if err != nil {
+		return nil, nil, egressHosts(egress), fmt.Errorf("resolve egress hosts: %w", err)
+	}
+	for _, network := range pc {
+		host = append(host, network.Addr().Unmap())
+	}
 	resolve := s.egressResolver()
 	var rules []workspace.EgressRule
 	var dropped, failed []string

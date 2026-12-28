@@ -23,6 +23,7 @@ import (
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/hostnet"
 	"github.com/garamsh/garam/bot/internal/loginrenewal"
+	"github.com/garamsh/garam/bot/internal/pcaddress"
 )
 
 // errRefused is a destination the workspace's rules do not allow.
@@ -169,15 +170,19 @@ type egressProxy struct {
 	mu sync.Mutex
 	// narrowed are rules a destination is held to beside rules, each of them (narrow).
 	narrowed []egressRules
-	// open are the connections that the rules over addresses let through.
+	// open are the connections to an address that the proxy let through.
 	open map[*ruledConn]struct{}
+	// pc is where the addresses of the PC around this Linux are told.
+	pc pcaddress.Told
 }
 
-// ruledConn is an open connection to an address that the rules let through.
+// ruledConn is an open connection to an address that the proxy let through.
 type ruledConn struct {
 	net.Conn
 	proxy *egressProxy
 	to    netip.AddrPort
+	// login is set for one to an engine's login host, which the rules over addresses do not hold.
+	login bool
 }
 
 // Close closes the connection, which narrower rules then close no more.
@@ -208,14 +213,45 @@ func (e *egressProxy) narrow(rules egressRules) {
 	}
 	var closed []*ruledConn
 	for conn := range e.open {
-		if !rules.allows(conn.to.Addr(), conn.to.Port()) {
+		if !conn.login && !rules.allows(conn.to.Addr(), conn.to.Port()) {
 			closed = append(closed, conn)
 		}
 	}
 	e.mu.Unlock()
-	for _, conn := range closed {
+	e.closeAll(closed)
+}
+
+func (e *egressProxy) closeAll(conns []*ruledConn) {
+	for _, conn := range conns {
 		e.log.Info("egress closed", "destination", conn.to)
 		_ = conn.Close()
+	}
+}
+
+// followPC closes every open connection to an address that became the PC's, until the proxy closes. Where the
+// addresses are told no more, the open connections stay and dial opens none.
+func (e *egressProxy) followPC(every time.Duration) {
+	ticker := time.NewTicker(every)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-e.closed:
+			return
+		case <-ticker.C:
+		}
+		networks, err := e.pc.Networks()
+		if err != nil {
+			continue
+		}
+		e.mu.Lock()
+		var closed []*ruledConn
+		for conn := range e.open {
+			if slices.ContainsFunc(networks, func(p netip.Prefix) bool { return p.Addr().Unmap() == conn.to.Addr() }) {
+				closed = append(closed, conn)
+			}
+		}
+		e.mu.Unlock()
+		e.closeAll(closed)
 	}
 }
 
@@ -233,16 +269,17 @@ func (r egressRules) told() runnerEgressRules {
 	return runnerEgressRules{Rules: r.rules, Public: r.public}
 }
 
-// ruled keeps conn among the open ones, or closes it where the rules were narrowed while it was opened.
-func (e *egressProxy) ruled(conn net.Conn, to netip.AddrPort) (net.Conn, error) {
-	c := &ruledConn{Conn: conn, proxy: e, to: to}
+// ruled keeps conn among the open ones, or closes it where the rules were narrowed while it was opened. The
+// rules do not hold one to a login host.
+func (e *egressProxy) ruled(conn net.Conn, to netip.AddrPort, login bool) (net.Conn, error) {
+	c := &ruledConn{Conn: conn, proxy: e, to: to, login: login}
 	e.mu.Lock()
 	if e.open == nil {
 		e.open = map[*ruledConn]struct{}{}
 	}
 	e.open[c] = struct{}{}
 	e.mu.Unlock()
-	if !e.allows(to.Addr(), to.Port()) {
+	if !login && !e.allows(to.Addr(), to.Port()) {
 		_ = c.Close()
 		return nil, fmt.Errorf("%w: %s", errRefused, to)
 	}
@@ -256,7 +293,10 @@ func startEgress(path string, rules egressRules, log *slog.Logger, network hostn
 	if err != nil {
 		return nil, err
 	}
-	e := &egressProxy{rules: rules, listener: listener, log: log, net: network, closed: make(chan struct{})}
+	e := &egressProxy{rules: rules, listener: listener, log: log, net: network, closed: make(chan struct{}), pc: pcaddress.FromEnvironment()}
+	if e.pc.Set() {
+		go e.followPC(time.Second)
+	}
 	e.forward = &httputil.ReverseProxy{
 		Rewrite: func(r *httputil.ProxyRequest) { r.Out.Host = r.In.Host },
 		Transport: &http.Transport{
@@ -425,22 +465,26 @@ func (e *egressProxy) dial(ctx context.Context, _, address string) (net.Conn, er
 		return nil, err
 	}
 	refused := true
-	var last error
+	var last, pcs error
 	for _, addr := range addrs {
 		asLogin := login && loginAllows(addr, uint16(port))
 		if !asLogin && !e.allows(addr, uint16(port)) {
+			continue
+		}
+		if err := e.pc.Refuses(addr); err != nil {
+			pcs = err
 			continue
 		}
 		refused = false
 		to := netip.AddrPortFrom(addr.Unmap(), uint16(port))
 		conn, err := e.net.Dial(ctx, to)
 		if err == nil {
-			if asLogin {
-				return conn, nil
-			}
-			return e.ruled(conn, to)
+			return e.ruled(conn, to, asLogin)
 		}
 		last = err
+	}
+	if refused && pcs != nil {
+		return nil, fmt.Errorf("%w: %s: %w", errRefused, address, pcs)
 	}
 	if refused {
 		return nil, fmt.Errorf("%w: %s", errRefused, address)

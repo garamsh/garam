@@ -332,7 +332,7 @@ abstract final class SettingsMeasures {
   static const name = TextSpec(size: 16.5, weight: 600);
   static const note = TextSpec(size: 14.5);
   static const version = TextSpec(size: 16);
-  static const double chevron = 24;
+  static const double chevron = 20;
 }
 
 /// The licences of what the app holds, by name and then in words.

@@ -12,6 +12,7 @@ final class Chat {
     required this.space,
     required this.pc,
     required this.pcOn,
+    this.pcLost = false,
     required this.entries,
     this.older = More.none,
   });
@@ -24,6 +25,9 @@ final class Chat {
   /// The name of the PC the bot runs on.
   final String pc;
   final bool pcOn;
+
+  /// Whether the phone has to be added to that PC again.
+  final bool pcLost;
 
   /// The oldest first.
   final List<ChatEntry> entries;

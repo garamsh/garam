@@ -76,6 +76,7 @@ class HomeScreen extends StatelessWidget {
     final rows = <Widget Function()>[
       if (home.missing.isNotEmpty)
         () => _Aside(words.missingSources(home.missing.join(', '))),
+      for (final name in home.lost) () => _Lost(name),
       for (final pc in on)
         for (final entry in pc.entries) () => _entry(pc, entry),
       for (final pc in off)
@@ -84,8 +85,11 @@ class HomeScreen extends StatelessWidget {
           for (final entry in pc.entries) () => _entry(pc, entry),
         ],
       if (home.waiting == 0) () => const _NothingWaits(),
-      if (working > 0 || off.isNotEmpty)
-        () => _Section(words.working, count: off.isEmpty ? working : null),
+      if (working > 0 || off.isNotEmpty || home.lost.isNotEmpty)
+        () => _Section(
+          words.working,
+          count: off.isEmpty && home.lost.isEmpty ? working : null,
+        ),
       for (final pc in on)
         for (final work in pc.works)
           () => WorkRow(
@@ -96,6 +100,7 @@ class HomeScreen extends StatelessWidget {
             onOpen: _opening(work.chatId),
           ),
       for (final pc in off) () => _Aside(words.workUnknown(pc.name)),
+      for (final name in home.lost) () => _Aside(words.workUnknown(name)),
     ];
     return ListView.builder(
       controller: scroll,
@@ -170,6 +175,59 @@ class _Offline extends StatelessWidget {
                   ),
                   Text(
                     words.asOf(DateFormat.Hm(words.localeName).format(pc.at)),
+                    style: HomeMeasures.offline.style(muted),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A PC that the phone has to be added to again, where one that is off is
+/// named.
+class _Lost extends StatelessWidget {
+  const _Lost(this.pc);
+
+  final String pc;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = Words.of(context);
+    final palette = paletteOf(context);
+    final muted = palette.mutedForeground;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: HomeMeasures.offlineHeight),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: HomeMeasures.side),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Line(
+              LineIcon.computer,
+              size: HomeMeasures.offlineIcon,
+              color: muted,
+            ),
+            const SizedBox(width: HomeMeasures.offlineGap),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: HomeMeasures.offlineGap,
+                    children: [
+                      Text(
+                        words.pcLost,
+                        style: HomeMeasures.offlinePc.style(palette.foreground),
+                      ),
+                      Text(pc, style: HomeMeasures.offline.style(muted)),
+                    ],
+                  ),
+                  Text(
+                    words.pcLostHow,
                     style: HomeMeasures.offline.style(muted),
                   ),
                 ],

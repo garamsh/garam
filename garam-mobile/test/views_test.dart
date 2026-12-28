@@ -121,6 +121,31 @@ void main() {
 
   Future<HostHome> home() async => await views.watchHome().first as HostHome;
 
+  test('a PC whose state is lost is held apart until heard again', () async {
+    views.pcs({_pc: 'Studio'});
+    views.heard(
+      view(
+        _pc,
+        more: {
+          'bots': [bot('b')],
+          'chats': [chat('c')],
+        },
+      ),
+    );
+
+    views.lost(_pc);
+
+    final lost = (await views.watchHome().first) as HostHome;
+    expect(lost.lost, ['Studio']);
+    expect(lost.pcs, isEmpty);
+    expect(lost.missing, isEmpty);
+    expect(lost.waiting, isNull);
+
+    views.heard(view(_pc, number: 2, live: 2));
+
+    expect(((await views.watchHome().first) as HostHome).lost, isEmpty);
+  });
+
   test('a phone with no PC has no host', () async {
     views.pcs({});
 

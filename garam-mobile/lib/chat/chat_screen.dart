@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../design/notice.dart';
 import '../host/host_port.dart';
+import '../l10n/app_localizations.dart';
 import 'chat_header.dart';
 import 'composer.dart';
 import 'conversation.dart';
@@ -58,7 +60,9 @@ class _ChatScreenState extends State<ChatScreen> {
                               widget.host.loadRest(widget.chatId, id),
                         ),
                 ),
-                if (chat != null)
+                if (chat != null && chat.pcLost)
+                  Notice(Words.of(context).pcLostHow)
+                else if (chat != null)
                   Composer(
                     botName: chat.botName,
                     onSend: (text) => widget.host.send(widget.chatId, text),

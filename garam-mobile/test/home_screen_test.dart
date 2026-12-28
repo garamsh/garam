@@ -176,6 +176,20 @@ void main() {
     expect(find.text('30초로'), findsOneWidget);
   });
 
+  testWidgets('a PC to be added again is named, with what to do', (
+    tester,
+  ) async {
+    usePhone(tester);
+    await pumpApp(tester, host: _with(const HostHome(lost: ['거실 PC'])));
+    await tester.pumpAndSettle();
+
+    expect(find.text('이 PC와 다시 연결해 주세요.'), findsOneWidget);
+    expect(find.textContaining('PC에서 이 휴대폰을 뺀 뒤'), findsOneWidget);
+    expect(find.text('거실 PC'), findsOneWidget);
+    // What waits there is not known.
+    expect(find.text('지금 기다리는 일이 없습니다'), findsNothing);
+  });
+
   testWidgets('the count is of everything that waits, and hidden while a '
       'source is missing', (tester) async {
     usePhone(tester);

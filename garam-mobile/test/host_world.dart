@@ -42,6 +42,7 @@ class MemoryPeerStore implements PeerStore {
   @override
   Future<void> write(Hash peer, PeerState state, {required int since}) async {
     if (since != cleared) throw const StateForgotten();
+    if (broken == peer) throw const StateLost();
     if (fails) {
       fails = false;
       throw StateError('not stored');

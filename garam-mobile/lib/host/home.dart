@@ -16,7 +16,11 @@ final class NoHomeHost extends Home {
 }
 
 final class HostHome extends Home {
-  const HostHome({this.pcs = const [], this.missing = const []});
+  const HostHome({
+    this.pcs = const [],
+    this.missing = const [],
+    this.lost = const [],
+  });
 
   final List<PcView> pcs;
 
@@ -24,8 +28,11 @@ final class HostHome extends Home {
   /// wait is not known.
   final List<String> missing;
 
-  /// Null where [missing] names a source.
-  int? get waiting => missing.isEmpty
+  /// PCs that the phone has to be added to again.
+  final List<String> lost;
+
+  /// Null where [missing] or [lost] names one.
+  int? get waiting => missing.isEmpty && lost.isEmpty
       ? pcs.fold<int>(0, (sum, pc) => sum + pc.entriesTotal)
       : null;
 }

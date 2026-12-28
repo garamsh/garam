@@ -10,6 +10,7 @@ class ScriptedHost extends UnlinkedHost {
   ScriptedHost(
     this.entries, {
     this.pcOn = true,
+    this.pcLost = false,
     this.home = const HostHome(),
     this.older = More.none,
   });
@@ -18,6 +19,7 @@ class ScriptedHost extends UnlinkedHost {
 
   List<ChatEntry> entries;
   bool pcOn;
+  bool pcLost;
   final asked = <String>[];
 
   /// Where set, words are not taken.
@@ -32,6 +34,7 @@ class ScriptedHost extends UnlinkedHost {
     space: const Organization('가람'),
     pc: '샘의 PC',
     pcOn: pcOn,
+    pcLost: pcLost,
     entries: entries,
     older: older,
   );

@@ -271,6 +271,9 @@ so on each screen.
   does: hidden characters marked, the name set apart from the words beside
   it and cut where long, in a sentence that says whether the send is
   allowed or refused.
+  A PC whose kept state cannot be read is named on the home and in its
+  chats as one the phone has to be added to again, which takes no words
+  until then.
 - **The lists are put together from each PC's `view` words**
   (`lib/host/link/views.dart`), held in memory and asked for whole as the
   phone connects. While a screen watches them each PC is told every 30

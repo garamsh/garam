@@ -26,6 +26,8 @@
   "sendMessage": "Send",
   "copy": "Copy",
   "me": "Me",
+  "pcLost": "Connect to this PC again.",
+  "pcLostHow": "The connection details on this phone cannot be read. Remove this phone on the PC, then add it again.",
   "pcOff": "{pc} is off",
   "@pcOff": {
     "placeholders": {

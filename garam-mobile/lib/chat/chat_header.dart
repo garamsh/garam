@@ -78,7 +78,7 @@ class _Names extends StatelessWidget {
               size: ChatHeaderMeasures.pcIcon,
               color: palette.mutedForeground,
             ),
-            words.pcOff(chat.pc),
+            chat.pcLost ? words.pcLost : words.pcOff(chat.pc),
           );
     final state = switch (chat.state) {
       _ when !chat.pcOn => null,

@@ -599,3 +599,7 @@ the owner has yet to see drawn.
   version. Decision 3 says the history says who changed a task and
   when. The record is kept (garam-server ADR 0470), and the history
   answered holds a change only for a task that was a page.
+- 2026-12-28 — The copy of a shared personal page has a link of its
+  own, `grn:root/iam/document/<id>`, with the ID the server gave the
+  copy. It is of no organization, so decision 14's links of a task never
+  hold it, and decision 12 alone says who reads it.

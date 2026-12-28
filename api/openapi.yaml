@@ -19316,6 +19316,7 @@ paths:
 
         A link is checked with the service that keeps it: 403 `service.off`
         where the organization has it off, and 503 where it does not answer.
+        A personal page's copy is 400 `task.links`.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/taskId'
@@ -32516,15 +32517,19 @@ components:
         of the thing, with a locator where it is a place in it:
 
         `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`,
-        `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's
-        message on it. `grn:root/iam/document/<copy>` is the copy of a
-        personal page its owner shared, which is of no organization, and
-        takes `#comment=<id>`.
-        `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or
-        `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with
-        `#message=<id>`, `#mail=<id>` or `#request=<id>` is a chat with a
-        bot, a mail of it or what it asks to be let do; a seat is named by
-        its own GRN likewise.
+        `#comment=<id>` or `#message=<id>` a block, a comment or a chat
+        room's message on it. `grn:root/iam/document/<copy>` is the copy of
+        a personal page its owner shared, and takes `#comment=<id>`:
+        `<copy>` is the ID the server gave that copy, not the page's on the
+        owner's PC and no share's, so a page shared again after its copy was
+        deleted has another link and the old one is `hidden`. Only the
+        copy's owner and those it is shared with read it. A copy is of no
+        organization, so this form is on a row without `org` alone, and no
+        task links it. `grn:<org>/iam/task/<id>` is a task, and with
+        `#comment=<id>` or `#question=<id>` a place in it.
+        `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>` or
+        `#request=<id>` is a chat with a bot, a mail of it or what it asks
+        to be let do; a seat is named by its own GRN likewise.
 
         Outside garam it is an `https` address.
 

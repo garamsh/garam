@@ -10243,7 +10243,7 @@ type LinkPreview struct {
 	Kind *string `json:"kind,omitempty"`
 
 	// Link What a task, a row or a preview leads to. Inside garam it is the GRN of the thing, with a locator where it is a place in it:
-	// `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, which is of no organization, and takes `#comment=<id>`. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>` or `#request=<id>` is a chat with a bot, a mail of it or what it asks to be let do; a seat is named by its own GRN likewise.
+	// `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, and takes `#comment=<id>`: `<copy>` is the ID the server gave that copy, not the page's on the owner's PC and no share's, so a page shared again after its copy was deleted has another link and the old one is `hidden`. Only the copy's owner and those it is shared with read it. A copy is of no organization, so this form is on a row without `org` alone, and no task links it. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>` or `#request=<id>` is a chat with a bot, a mail of it or what it asks to be let do; a seat is named by its own GRN likewise.
 	// Outside garam it is an `https` address.
 	// Two links are the same where they are equal as text. A search by `link` compares without the locator.
 	Link ResourceLink `json:"link"`
@@ -12487,7 +12487,7 @@ type ReportedObjectOwner string
 type RequestId = string
 
 // ResourceLink What a task, a row or a preview leads to. Inside garam it is the GRN of the thing, with a locator where it is a place in it:
-// `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, which is of no organization, and takes `#comment=<id>`. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>` or `#request=<id>` is a chat with a bot, a mail of it or what it asks to be let do; a seat is named by its own GRN likewise.
+// `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, and takes `#comment=<id>`: `<copy>` is the ID the server gave that copy, not the page's on the owner's PC and no share's, so a page shared again after its copy was deleted has another link and the old one is `hidden`. Only the copy's owner and those it is shared with read it. A copy is of no organization, so this form is on a row without `org` alone, and no task links it. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>` or `#request=<id>` is a chat with a bot, a mail of it or what it asks to be let do; a seat is named by its own GRN likewise.
 // Outside garam it is an `https` address.
 // Two links are the same where they are equal as text. A search by `link` compares without the locator.
 type ResourceLink = string
@@ -13127,7 +13127,7 @@ type TaskErrandState string
 // TaskLinkDraft defines model for TaskLinkDraft.
 type TaskLinkDraft struct {
 	// Link What a task, a row or a preview leads to. Inside garam it is the GRN of the thing, with a locator where it is a place in it:
-	// `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, which is of no organization, and takes `#comment=<id>`. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>` or `#request=<id>` is a chat with a bot, a mail of it or what it asks to be let do; a seat is named by its own GRN likewise.
+	// `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, and takes `#comment=<id>`: `<copy>` is the ID the server gave that copy, not the page's on the owner's PC and no share's, so a page shared again after its copy was deleted has another link and the old one is `hidden`. Only the copy's owner and those it is shared with read it. A copy is of no organization, so this form is on a row without `org` alone, and no task links it. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>` or `#request=<id>` is a chat with a bot, a mail of it or what it asks to be let do; a seat is named by its own GRN likewise.
 	// Outside garam it is an `https` address.
 	// Two links are the same where they are equal as text. A search by `link` compares without the locator.
 	Link ResourceLink `json:"link"`
@@ -13329,7 +13329,7 @@ type TaskStatus string
 // TaskUnshared A linked page the assignee cannot read, told to a giver who may read it. Sharing is Cowork's own operation, with the page alone as the share; without it the task is given all the same.
 type TaskUnshared struct {
 	// Link What a task, a row or a preview leads to. Inside garam it is the GRN of the thing, with a locator where it is a place in it:
-	// `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, which is of no organization, and takes `#comment=<id>`. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>` or `#request=<id>` is a chat with a bot, a mail of it or what it asks to be let do; a seat is named by its own GRN likewise.
+	// `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, and takes `#comment=<id>`: `<copy>` is the ID the server gave that copy, not the page's on the owner's PC and no share's, so a page shared again after its copy was deleted has another link and the old one is `hidden`. Only the copy's owner and those it is shared with read it. A copy is of no organization, so this form is on a row without `org` alone, and no task links it. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>` or `#request=<id>` is a chat with a bot, a mail of it or what it asks to be let do; a seat is named by its own GRN likewise.
 	// Outside garam it is an `https` address.
 	// Two links are the same where they are equal as text. A search by `link` compares without the locator.
 	Link ResourceLink `json:"link"`
@@ -22009,7 +22009,7 @@ type ClientInterface interface {
 	// LinkTaskWithBody Link something to a task. Requires `iam:task.write`.
 	//
 	// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
-	// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
+	// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer. A personal page's copy is 400 `task.links`.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -22019,7 +22019,7 @@ type ClientInterface interface {
 	// LinkTask Link something to a task. Requires `iam:task.write`.
 	//
 	// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
-	// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
+	// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer. A personal page's copy is 400 `task.links`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -35316,7 +35316,7 @@ func (c *Client) UnlinkTask(ctx context.Context, org Org, taskID TaskID, params 
 // LinkTaskWithBody Link something to a task. Requires `iam:task.write`.
 //
 // Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
-// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
+// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer. A personal page's copy is 400 `task.links`.
 //
 // Takes any type of body and a specified content type.
 //
@@ -35336,7 +35336,7 @@ func (c *Client) LinkTaskWithBody(ctx context.Context, org Org, taskID TaskID, c
 // LinkTask Link something to a task. Requires `iam:task.write`.
 //
 // Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
-// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
+// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer. A personal page's copy is 400 `task.links`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -70130,7 +70130,7 @@ type ClientWithResponsesInterface interface {
 	// LinkTaskWithBodyWithResponse Link something to a task. Requires `iam:task.write`.
 	//
 	// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
-	// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
+	// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer. A personal page's copy is 400 `task.links`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -70140,7 +70140,7 @@ type ClientWithResponsesInterface interface {
 	// LinkTaskWithResponse Link something to a task. Requires `iam:task.write`.
 	//
 	// Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
-	// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
+	// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer. A personal page's copy is 400 `task.links`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -119549,7 +119549,7 @@ func (c *ClientWithResponses) UnlinkTaskWithResponse(ctx context.Context, org Or
 // LinkTaskWithBodyWithResponse Link something to a task. Requires `iam:task.write`.
 //
 // Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
-// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
+// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer. A personal page's copy is 400 `task.links`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -119565,7 +119565,7 @@ func (c *ClientWithResponses) LinkTaskWithBodyWithResponse(ctx context.Context, 
 // LinkTaskWithResponse Link something to a task. Requires `iam:task.write`.
 //
 // Only who may give the task on may. A link is the GRN of what a service keeps in the same organization, with a locator where it is a place in it, and whoever adds one may read it: one they may not is 404. It gives nobody a right. At most 20, each at most 512 characters, else 400 `task.links`. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`. A link the task has answers the task as it is. The answer's `unshared` names what the assignee cannot read.
-// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
+// A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer. A personal page's copy is 400 `task.links`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

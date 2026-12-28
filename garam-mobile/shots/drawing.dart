@@ -1287,3 +1287,20 @@ final noticeRowTexts = <(String, double, int, int)>[
   ('name', 16.5, 600, _foreground),
   ('note', 14.5, 400, _muted),
 ];
+
+// The same rows on an iPhone (b-settings-ios, b-settings-notify-blocked-ios).
+const noticeRowIos = <Drawn>[
+  ('section', 0, 412, 500, 41),
+  ('row', 0, 453, 500, 68),
+  ('name', 16, 463.8, null, 24.8),
+  ('note', 16, 488.5, null, 21.8),
+  ('switch', 434, 472, 50, 30),
+  ('lock row', 0, 521, 500, 68),
+];
+
+const noticeBlockedIos = <Drawn>[
+  ('row', 0, 453, 500, 68),
+  ('name', 16, 463.8, null, 24.8),
+  ('note', 16, 488.5, null, 21.8),
+  ('open', 396.6, 465, 87.4, 44),
+];

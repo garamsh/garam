@@ -46,6 +46,7 @@ import type {
   PermissionsPort,
   RuleBody,
   RuleDetail,
+  RuleSays,
   RuleVersion,
 } from "./port";
 import { stamp } from "./stamp";
@@ -59,13 +60,16 @@ function Fact({ term, children }: { term: string; children: ReactNode }) {
   );
 }
 
-// Who, where and when, as far as the rule's choices say them.
+// Who, where and when, as far as the rule's choices say them, or what
+// the rule says where its current text is one they cannot say.
 function Summary({
   body,
+  says,
   names,
   current,
 }: {
   body?: RuleBody;
+  says?: RuleSays;
   names: EditorNames;
   current: string;
 }) {
@@ -75,6 +79,12 @@ function Summary({
     <span className="text-muted-foreground">{t("rules.view.codeRule")}</span>
   );
   const choices = body?.kind === "text" ? body.choices : undefined;
+  const role =
+    body?.kind === "role"
+      ? body
+      : !choices && says?.kind === "role"
+        ? says
+        : undefined;
   const list = (
     part: "who" | "where",
     open: "rules.anyone" | "rules.anywhere",
@@ -89,13 +99,13 @@ function Summary({
   return (
     <dl className="flex flex-col divide-y rounded-xl border bg-card md:flex-row md:divide-x md:divide-y-0">
       <Fact term={t("rules.who")}>
-        {body?.kind === "role" ? body.subject : list("who", "rules.anyone")}
+        {role ? role.subject : list("who", "rules.anyone")}
       </Fact>
       <Fact term={t("rules.where")}>
-        {body?.kind === "role" ? body.over : list("where", "rules.anywhere")}
+        {role ? role.over : list("where", "rules.anywhere")}
       </Fact>
       <Fact term={t("rules.when")}>
-        {body?.kind === "role"
+        {role
           ? t("rules.when.none")
           : !choices
             ? code
@@ -588,6 +598,7 @@ export function RuleView({
       <Unread names={detail.names} />
       <Summary
         body={body}
+        says={detail.rule.says}
         names={detail.names}
         current={t(
           current?.at ? "rules.view.currentDated" : "rules.view.currentValue",

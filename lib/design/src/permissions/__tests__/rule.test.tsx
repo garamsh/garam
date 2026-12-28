@@ -101,6 +101,27 @@ describe("one permission rule", () => {
     expect(row.parentElement?.textContent).toContain("rules.view.missing");
   });
 
+  test("says who and where of a rule its text cannot be read into", async () => {
+    open({
+      rule: {
+        ...detail().rule,
+        says: {
+          kind: "role",
+          role: "read",
+          subject: "Jo",
+          over: "the plan page",
+        },
+      },
+      versions: [
+        { version: 2, author: "Sam", body: { kind: "text", text: "new" } },
+      ],
+    });
+
+    expect(await screen.findByText("Jo")).toBeTruthy();
+    const facts = screen.getByText("the plan page").closest("dl");
+    expect(facts?.textContent).not.toContain("rules.view.codeRule");
+  });
+
   test("puts an earlier version in use once confirmed", async () => {
     const user = userEvent.setup();
     const { port } = open();

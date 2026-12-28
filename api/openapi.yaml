@@ -22051,7 +22051,7 @@ components:
             exactly what the platform writes for that setting, and to
             whoever is answered the rule's text. It is for reading: the
             rule is still written as code, and nothing sends it back.
-            `listIamPolicies` answers it.
+            `listIamPolicies` and `getIamPolicy` answer it.
           $ref: '#/components/schemas/IamPolicyDocumentRule'
         resource:
           type: string

@@ -62,6 +62,11 @@ so on each screen.
   ([ADR-0462](./adr/0462-a-person-adds-and-takes-off-ways-to-sign-in-by-proving-both-sides-and-an-address-in-common-only-tells-them-of-the-account-they-have.md)
   §12). A provider's first sign-in that garam answers the same way is
   not asked about yet.
+- **A forgotten password is set again with a mailed code**, offered only
+  where the deployment signs in with an address, and signs the person in.
+  Where the address has no account, the screen makes one and asks for what
+  any new account asks: a name, the age and the terms. An address signed in
+  to another way is told so, with that way's button.
 - **A request that is given up on is cut**, a refresh after ten seconds
   and a sign-in after thirty, so it cannot reach garam after the app has
   tried again. Where a request that can make an account had no answer,

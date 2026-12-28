@@ -203,7 +203,9 @@ class _DemoCode implements MailedCode {
       '$demoMarker use code $code $doing${separate ? ' separately' : ''}',
     );
     // Another account is made for who asked for one.
-    if (_session.codeRefusal case final why? when !separate) {
+    final made =
+        _session.codeRefusal == SignInRefusal.accountAbsent && name != null;
+    if (_session.codeRefusal case final why? when !separate && !made) {
       throw SignInRefused(why, accounts: _session.accounts);
     }
     _session._open();

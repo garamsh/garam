@@ -204,13 +204,13 @@ class _CodeScreenState extends State<CodeScreen> {
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           children: [
-            _link(
+            FormLink(
               _sending ? words.sendingCode : words.sendCodeAgain,
-              _sendAgain,
+              onPressed: _sendAgain,
             ),
-            _link(
+            FormLink(
               words.otherEmail,
-              _busy ? null : () => Navigator.of(context).pop(),
+              onPressed: _busy ? null : () => Navigator.of(context).pop(),
             ),
           ],
         ),
@@ -303,26 +303,4 @@ class _CodeScreenState extends State<CodeScreen> {
       ],
     );
   }
-
-  Widget _link(String label, VoidCallback? onPressed) => Semantics(
-    container: true,
-    button: true,
-    enabled: onPressed != null,
-    child: InkWell(
-      onTap: onPressed,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: FormMeasures.linkHeight),
-        child: Center(
-          widthFactor: 1,
-          heightFactor: 1,
-          child: Text(
-            label,
-            style: FormMeasures.link
-                .style(paletteOf(context).foreground)
-                .copyWith(decoration: TextDecoration.underline),
-          ),
-        ),
-      ),
-    ),
-  );
 }

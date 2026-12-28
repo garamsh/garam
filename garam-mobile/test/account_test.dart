@@ -335,6 +335,7 @@ void main() {
   for (final (status, reason, why) in [
     (401, 'code_rejected', SignInRefusal.codeRejected),
     (409, 'account_exists', SignInRefusal.accountExists),
+    (409, 'account_absent', SignInRefusal.accountAbsent),
     (409, 'account_elsewhere', SignInRefusal.elsewhere),
   ]) {
     test('a code answered $reason is said so', () async {

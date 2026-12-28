@@ -174,6 +174,88 @@ final settingsTexts = <(String, double, int, int)>[
   ('note', 14.5, 400, _muted),
 ];
 
+// Resetting a password: asking for the code (b-forgot), the code and
+// the new password (b-forgot-code), an account made with a provider
+// (b-reset-elsewhere) and the way here (b-login-password).
+const forgotIos = <Drawn>[
+  ('title', 24, 119, null, 35.1),
+  ('email label', 24, 178.1, null, 22.5),
+  ('email field', 24, 208.6, 452, 54),
+  ('button', 24, 290.6, 452, 54),
+  ('back link', 187.8, 352.6, 124.4, 44),
+];
+
+const forgotAndroid = <Drawn>[
+  ('title', 24, 112, null, 35.1),
+  ('email label', 24, 171.1, null, 22.5),
+  ('email field', 24, 201.6, 452, 54),
+  ('button', 24, 283.6, 452, 54),
+  ('back link', 187.8, 345.6, 124.4, 44),
+];
+
+const resetIos = <Drawn>[
+  ('title', 24, 119, null, 35.1),
+  ('email', 24, 168.1, null, 24.8),
+  ('sent', 24, 192.9, null, 24),
+  ('hint', 24, 220.9, null, 21),
+  ('code label', 24, 265.9, null, 22.5),
+  ('code field', 24, 296.4, 452, 54),
+  ('password label', 24, 374.4, null, 22.5),
+  ('password field', 24, 404.9, 452, 54),
+  ('button', 24, 515.8, 452, 54),
+  ('again', 24, 577.8, 70.8, 44),
+  ('other', 374.6, 577.8, 101.4, 44),
+];
+
+const resetAndroid = <Drawn>[
+  ('title', 24, 112, null, 35.1),
+  ('email', 24, 161.1, null, 24.8),
+  ('sent', 24, 185.9, null, 24),
+  ('hint', 24, 213.9, null, 21),
+  ('code label', 24, 258.9, null, 22.5),
+  ('code field', 24, 289.4, 452, 54),
+  ('password label', 24, 367.4, null, 22.5),
+  ('password field', 24, 397.9, 452, 54),
+  ('button', 24, 508.8, 452, 54),
+  ('again', 24, 570.8, 70.8, 44),
+  ('other', 374.6, 570.8, 101.4, 44),
+];
+
+const resetElsewhereIos = <Drawn>[
+  ('title', 24, 119, null, 35.1),
+  ('email', 24, 168.1, null, 24.8),
+  ('say', 24, 214.9, null, 24),
+  ('provider', 24, 262.9, 452, 48),
+];
+
+const resetElsewhereAndroid = <Drawn>[
+  ('title', 24, 112, null, 35.1),
+  ('email', 24, 161.1, null, 24.8),
+  ('say', 24, 207.9, null, 48),
+  ('back link', 24, 263.9, 124.4, 44),
+];
+
+const forgotLinkIos = <Drawn>[
+  ('button', 24, 399.1, 452, 54),
+  ('link', 24, 461.1, 132.1, 44),
+];
+
+const forgotLinkAndroid = <Drawn>[
+  ('button', 24, 392.1, 452, 54),
+  ('link', 24, 454.1, 132.1, 44),
+];
+
+final forgotTexts = <(String, double, int, int)>[
+  ('title', 27, 700, _foreground),
+  ('email label', 15, 600, _foreground),
+];
+
+final resetTexts = <(String, double, int, int)>[
+  ('email', 16.5, 600, _foreground),
+  ('sent', 16, 400, _foreground),
+  ('hint', 14, 400, _muted),
+];
+
 // Signing in with a password, a wrong one said (b-login-password-wrong).
 const passwordIos = <Drawn>[
   ('back', 4, 57, 44, 44),

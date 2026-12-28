@@ -448,6 +448,8 @@ class Account extends ChangeNotifier implements DeletionPort {
           SignInRefusal.erasing,
         HttpStatus.conflict when reason == 'account_exists' =>
           SignInRefusal.accountExists,
+        HttpStatus.conflict when reason == 'account_absent' =>
+          SignInRefusal.accountAbsent,
         HttpStatus.conflict when reason == 'account_elsewhere' =>
           SignInRefusal.elsewhere,
         HttpStatus.forbidden when reason == 'way_added_recently' =>

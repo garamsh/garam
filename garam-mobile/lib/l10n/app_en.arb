@@ -372,5 +372,11 @@
   "numWrongThen": "Start again on this phone and\nthe browser, with new numbers.",
   "numLateThen": "Start again on this phone\nand the browser.",
   "numBlockedTitle": "Five wrong numbers",
-  "numBlockedThen": "You can try again in an hour."
+  "numBlockedThen": "You can try again in an hour.",
+  "forgotPassword": "Forgot your password?",
+  "sendCode": "Send a code",
+  "backToSignIn": "Back to sign-in",
+  "newPasswordField": "New password",
+  "signUpWithProvider": "If you signed up with Google or Apple, sign in with that button.",
+  "accountAbsent": "No account has this address. Enter a name to make one."
 }

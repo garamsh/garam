@@ -24,6 +24,10 @@ enum SignInRefusal {
   /// password.
   addedRecently,
 
+  /// No account has the address. Nothing changed, and the code is still
+  /// good.
+  accountAbsent,
+
   /// The phone's clock is too far off for a proof of its key to be taken.
   clock,
 

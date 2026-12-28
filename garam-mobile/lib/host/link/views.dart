@@ -14,7 +14,9 @@ import 'package:garam_remote/garam_remote.dart' as remote;
 import '../host_port.dart';
 import '../bot_look.dart';
 import 'exchange.dart';
+import 'outbox.dart';
 import 'pages.dart';
+import 'peer_state.dart';
 
 /// How often a PC is told that its lists are on the screen. It counts for
 /// 60 seconds.
@@ -29,10 +31,23 @@ const _awaited = Duration(seconds: 10);
 const _over = {'done', 'failed', 'stopped'};
 
 class HostViews {
-  HostViews({required this.say, this.again = _again});
+  HostViews({
+    required this.say,
+    required this.write,
+    required this.waiting,
+    this.now = DateTime.now,
+    this.again = _again,
+  });
 
   /// Sends a word that is worth something now.
   final Future<RandomId> Function(Hash host, String name, Json data) say;
+
+  /// Keeps a word that has to arrive, and gives it to garam.
+  final Future<RandomId> Function(Hash host, String name, {Json? data}) write;
+
+  /// What of them the PC has not said it has.
+  final Future<List<Waiting>> Function(Hash host) waiting;
+  final DateTime Function() now;
   final Duration again;
 
   final _hosts = <Hash, _Host>{};
@@ -43,6 +58,7 @@ class HostViews {
   /// The chats that were opened, kept so that one opened again asks only
   /// what changed.
   final _read = <String, _Reading>{};
+  final _outbox = Outbox();
 
   /// The PCs of the list by their names. What was held of another is
   /// dropped.
@@ -57,6 +73,7 @@ class HostViews {
       if (dropped) reading.timer?.cancel();
       return dropped;
     });
+    _outbox.forgetAllBut(names.keys.toSet());
     for (final MapEntry(key: id, value: name) in names.entries) {
       final held = _hosts[id];
       if (held != null) {
@@ -91,6 +108,8 @@ class HostViews {
       _ask(id, _watching > 0 ? 'view.open' : 'view.get');
       _catchUp(id);
     }
+    // What waits shows as held while its PC is off.
+    unawaited(_readWaiting(id));
     _changed.add(null);
   }
 
@@ -117,6 +136,15 @@ class HostViews {
     }
     if (data != null && host.take(data)) _changed.add(null);
     if (heard.word.name == 'chat.page') _page(heard);
+    if (heard.word.name == 'receipt') {
+      _outbox.receipt(heard.from, heard.word.answers!, heard.word.data!);
+      // The card as it now stands, ahead of the next view.
+      if (heard.word.data!['entry'] case final Json entry) {
+        final held = host.entries;
+        if (held.containsKey(entry['id'])) held[entry['id']! as String] = entry;
+      }
+      _changed.add(null);
+    }
   }
 
   /// Asks for the whole where something was lost and the lists are shown.
@@ -147,6 +175,7 @@ class HostViews {
     give();
     final changes = _changed.stream.listen((_) => give());
     if (reading != null && reading.watching++ == 0) {
+      unawaited(_readWaiting(reading.host));
       _get(reading);
       _openChat(reading);
       reading.timer = Timer.periodic(again, (_) {
@@ -162,12 +191,9 @@ class HostViews {
   });
 
   _Reading? _reading(String chatId) {
-    final cut = chatId.indexOf('/');
-    if (cut < 0) return null;
-    final at = chatId.substring(0, cut);
-    final host = _hosts.keys.where((id) => id.text == at).firstOrNull;
-    if (host == null) return null;
-    return _read[chatId] ??= _Reading(host, chatId.substring(cut + 1));
+    final chat = _thing(chatId);
+    if (chat == null) return null;
+    return _read[chatId] ??= _Reading(chat.$1, chat.$2);
   }
 
   Chat? _chat(String chatId) {
@@ -186,7 +212,15 @@ class HostViews {
       space: _space(bot?['space']),
       pc: host.name,
       pcOn: host.on,
-      entries: reading.pages.entries,
+      entries: [
+        ...reading.pages.entries,
+        ..._outbox.of(
+          reading.host,
+          reading.chat,
+          pcOn: host.on,
+          items: reading.pages.sent,
+        ),
+      ],
     );
   }
 
@@ -230,6 +264,99 @@ class HostViews {
     }
   }());
 
+  /// The time of the word [word] to the PC [host] ran out.
+  void ended(Hash host, Waiting word) {
+    _outbox.ended(host, word);
+    _changed.add(null);
+  }
+
+  /// Keeps the answer to a card. It fails where the phone could not take
+  /// it, and does nothing while an answer to the card has no receipt.
+  Future<void> answer(String cardId, String digest, String pick) async {
+    final card = _thing(cardId);
+    if (card == null) throw StateError('no such card');
+    final (host, id) = card;
+    if (_outbox.answerTo(host, id) != null) return;
+    final word = await write(
+      host,
+      'card.answer',
+      data: {'card': id, 'digest': digest, 'action': 'accept', 'pick': pick},
+    );
+    _outbox.answered(host, word, card: id, pick: pick);
+    await _readWaiting(host);
+    _changed.add(null);
+  }
+
+  /// Asks the PC not to take the answer to [cardId].
+  Future<void> takeBackAnswer(String cardId) async {
+    final card = _thing(cardId);
+    if (card == null) return;
+    final (host, id) = card;
+    final sent = _outbox.answerTo(host, id);
+    if (sent == null) return;
+    final word = await write(host, 'chat.take_back', data: {'sent': sent});
+    _outbox.taking(word, sent);
+  }
+
+  /// The PC and its ID of what the app holds by [held].
+  (Hash, String)? _thing(String held) {
+    final cut = held.indexOf('/');
+    if (cut < 0) return null;
+    final at = held.substring(0, cut);
+    final host = _hosts.keys.where((id) => id.text == at).firstOrNull;
+    return host == null ? null : (host, held.substring(cut + 1));
+  }
+
+  /// Keeps the owner's words for the chat. It fails where the phone could
+  /// not take them.
+  Future<void> send(String chatId, String text) async {
+    final reading = _reading(chatId);
+    if (reading == null) throw StateError('no such chat');
+    final id = await write(
+      reading.host,
+      'chat.write',
+      data: {
+        'chat': reading.chat,
+        'text': text,
+        'writtenAt': now().millisecondsSinceEpoch,
+      },
+    );
+    _outbox.wrote(reading.host, id, chat: reading.chat, text: text);
+    await _readWaiting(reading.host);
+    _changed.add(null);
+  }
+
+  /// Asks the PC not to do the words [wordsId].
+  Future<void> takeBack(String chatId, String wordsId) async {
+    final reading = _reading(chatId);
+    if (reading == null) return;
+    final id = await write(
+      reading.host,
+      'chat.take_back',
+      data: {'sent': wordsId},
+    );
+    _outbox.taking(id, wordsId);
+  }
+
+  /// Writes words that were not delivered once more.
+  Future<void> sendAgain(String chatId, String wordsId) async {
+    final reading = _reading(chatId);
+    if (reading == null) return;
+    final text = _outbox.text(reading.host, reading.chat, wordsId);
+    if (text == null) return;
+    await send(chatId, text);
+    _outbox.forget(wordsId);
+    _changed.add(null);
+  }
+
+  Future<void> _readWaiting(Hash host) async {
+    try {
+      if (_outbox.waiting(host, await waiting(host))) _changed.add(null);
+    } on Object catch (error) {
+      debugPrint('what waits was not read: ${error.runtimeType}');
+    }
+  }
+
   /// Drops everything, as the phone is forgotten.
   void clear() {
     for (final host in _hosts.values) {
@@ -240,6 +367,7 @@ class HostViews {
       reading.timer?.cancel();
     }
     _read.clear();
+    _outbox.clear();
     _changed.add(null);
   }
 
@@ -298,7 +426,8 @@ class HostViews {
     return HostHome(
       pcs: [
         for (final MapEntry(key: id, value: host) in _hosts.entries)
-          if (host.at case final at?) host.view(id, at),
+          if (host.at case final at?)
+            host.view(id, at, _outbox.pending(id, pcOn: host.on)),
       ],
       missing: [
         for (final host in _hosts.values)
@@ -479,7 +608,7 @@ class _Host {
     }
   }
 
-  PcView view(Hash id, DateTime made) {
+  PcView view(Hash id, DateTime made, Map<String, PendingAnswer> pending) {
     final open = [
       for (final entry in entries.values)
         if (entry['state'] != 'withdrawn') _entry(id, entry),
@@ -492,6 +621,10 @@ class _Host {
       name,
       on: on,
       at: made,
+      pending: {
+        for (final MapEntry(key: card, value: answer) in pending.entries)
+          _held(id, card): answer,
+      },
       bots: {
         for (final bot in bots.values)
           bot['id']! as String: Bot(

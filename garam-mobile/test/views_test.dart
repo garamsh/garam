@@ -103,6 +103,8 @@ void main() {
     said = [];
     failing = false;
     views = HostViews(
+      write: (host, name, {data}) async => RandomId.random(),
+      waiting: (host) async => [],
       say: (host, name, data) async {
         if (failing) throw const FormatException('not sent');
         said.add((host, name, data));

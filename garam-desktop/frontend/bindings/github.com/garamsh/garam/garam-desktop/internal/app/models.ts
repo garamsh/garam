@@ -6,6 +6,9 @@
 import * as account$0 from "../account/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as automation$0 from "../automation/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as connectors$0 from "../connectors/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -108,6 +111,42 @@ export enum AdmitOutcome {
      */
     AdmitFailed = "failed",
 };
+
+/**
+ * AutomationRow is one line of the list: an automation, the messages
+ * that wake a bot, or a wait a bot made. They are kept apart and put
+ * together here as they are read (ADR-0474).
+ */
+export interface AutomationRow {
+    "kind": string;
+    "bot": string;
+    "state": string;
+
+    /**
+     * Automation is that of a row of the kinds time, request and github.
+     * When it runs next, what it does and why it failed are in it.
+     */
+    "automation"?: automation$0.Resource | null;
+
+    /**
+     * Wait is that of a row of the kind wait.
+     */
+    "wait"?: message$0.Wait | null;
+}
+
+/**
+ * AutomationTool is a tool of a bot that an automation may allow by
+ * name.
+ */
+export interface AutomationTool {
+    /**
+     * Name is what the allow list holds, and Connector the connector the
+     * tool is of, empty for one of garam's.
+     */
+    "name": string;
+    "connector"?: string;
+    "description": string;
+}
 
 /**
  * BotIsolation is the isolation of one bot, as the page shows it.

@@ -41,6 +41,8 @@ type sender struct {
 	refuses bool
 	// queued are the automations with a task that has not ended.
 	queued map[string]bool
+	// during runs while a message is being sent.
+	during func()
 }
 
 func (s *sender) Unended(_ context.Context, automation string) (bool, error) {
@@ -56,6 +58,9 @@ func (s *sender) Send(_ context.Context, d message.Draft) (message.Message, erro
 		return message.Message{}, message.ErrStopped
 	}
 	s.sent = append(s.sent, d)
+	if s.during != nil {
+		s.during()
+	}
 	return message.Message{}, s.err
 }
 
@@ -190,7 +195,7 @@ func (h *hub) fireAt(now time.Time) int {
 	h.t.Helper()
 	before := len(h.sender.sent)
 	h.clock.now = now
-	if err := h.Fire(context.Background()); err != nil {
+	if err := errors.Join(h.Fire(context.Background()), h.FireGitHub(context.Background())); err != nil {
 		h.t.Fatal(err)
 	}
 	return len(h.sender.sent) - before

@@ -130,6 +130,7 @@ export const en = {
   "transcript.notBegun": "Not started. Write it anew on this PC",
   "transcript.noSandbox":
     "Stopped, since it runs without isolation. Write it anew on this PC",
+  "transcript.byAutomation": "Started by an automation: {task}",
   "transcript.automationOnLogin":
     "Stopped: the bot runs on a login now, and an automation needs an API key",
   "transcript.woke": "Started on seeing {what} from {names}",

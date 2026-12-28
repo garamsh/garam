@@ -851,3 +851,12 @@ func TestFindSkills_IsForABotOfTheOwnersAlone(t *testing.T) {
 		})
 	}
 }
+
+// No bot turns on what wakes it, widens who does, or reaches the list:
+// every tool a bot is served is one of these.
+func TestBotTools_HaveNoWayToWhatOnlyTheOwnerSets(t *testing.T) {
+	lists, err := bottool.NewService(&messages{}, participants{}, newDocuments(), newBoard(), bottool.Coworks{}, &servers{}, nil, never).Lists(t.Context())
+	require.NoError(t, err)
+
+	assert.ElementsMatch(t, hubTools, names(lists.For("mira")))
+}

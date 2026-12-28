@@ -57,6 +57,21 @@ export enum Every {
 };
 
 /**
+ * GitHubEvent is what of GitHub's starts an automation: the pull request
+ * PullRequest of Repository closing or merging, or with Checks the CI of
+ * that pull request, or of the commit, branch or tag Ref, finishing. The
+ * automation is turned off once it has started, or once Days have passed
+ * since it was turned on without it.
+ */
+export interface GitHubEvent {
+    "repository": string;
+    "pullRequest"?: number;
+    "ref"?: string;
+    "checks"?: boolean;
+    "days": number;
+}
+
+/**
  * Hooked is a webhook as it is made. Secret is what its requests are
  * signed with, answered this once and empty for a webhook that was
  * there.
@@ -107,6 +122,12 @@ export interface Spec {
      * schedule (ADR-0428). An automation has one of the two.
      */
     "webhook"?: boolean;
+
+    /**
+     * GitHub has a pull request or a CI run start it, once, in place of a
+     * schedule (ADR-0474). An automation has one of the three.
+     */
+    "github"?: GitHubEvent | null;
     "on": boolean;
 
     /**
@@ -177,6 +198,12 @@ export interface Status {
      * where garam could not be read. The hub answers it and keeps none.
      */
     "address": string;
+
+    /**
+     * Until is when a GitHub automation that is on gives up; nil for
+     * every other. The hub answers it and keeps none.
+     */
+    "until"?: string | null;
 
     /**
      * Waiting is the word for why a webhook's requests are not taken,

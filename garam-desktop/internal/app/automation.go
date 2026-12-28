@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"sync"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/automation"
@@ -95,11 +96,20 @@ func NewScheduler(automations automation.Service, sleep place.Sleep) *Scheduler 
 }
 
 // Run fires at once, so what was missed while the app was closed fires,
-// and again until ctx ends.
+// and again until ctx ends. GitHub is read in its own loop.
 func (s *Scheduler) Run(ctx context.Context, failed func(error)) {
+	var github sync.WaitGroup
+	defer github.Wait()
+	github.Go(func() { s.every(ctx, s.automations.FireGitHub, failed) })
+	s.every(ctx, s.automations.Fire, failed)
+}
+
+// every makes a pass of fire, and another fireEvery after it ends, until
+// ctx ends.
+func (s *Scheduler) every(ctx context.Context, fire func(context.Context) error, failed func(error)) {
 	for ctx.Err() == nil {
 		passCtx, cancel := context.WithTimeout(ctx, fireWait)
-		err := s.automations.Fire(passCtx)
+		err := fire(passCtx)
 		cancel()
 		if err != nil && ctx.Err() == nil {
 			failed(err)

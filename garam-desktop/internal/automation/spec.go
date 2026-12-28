@@ -1,6 +1,10 @@
 package automation
 
-import "time"
+import (
+	"time"
+
+	"github.com/garamsh/garam/garam-desktop/internal/githubwait"
+)
 
 // Spec is what the owner says of an automation: the bot it chats to,
 // when it fires, whether it is on, which signals wake it and what the
@@ -12,7 +16,10 @@ type Spec struct {
 	// Webhook has a signed request from outside start it in place of a
 	// schedule (ADR-0428). An automation has one of the two.
 	Webhook bool `json:"webhook,omitempty"`
-	On      bool `json:"on"`
+	// GitHub has a pull request or a CI run start it, once, in place of a
+	// schedule (ADR-0474). An automation has one of the three.
+	GitHub *GitHubEvent `json:"github,omitempty"`
+	On     bool         `json:"on"`
 	// When is the condition a message would have to meet to wake it. It
 	// is read and kept, and no message is offered to it in the first
 	// release (ADR-0320 §Errata).
@@ -20,6 +27,19 @@ type Spec struct {
 	// Allow is what the task a firing gives may call, nothing where it
 	// is empty.
 	Allow Allow `json:"allow"`
+}
+
+// GitHubEvent is what of GitHub's starts an automation: the pull request
+// PullRequest of Repository closing or merging, or with Checks the CI of
+// that pull request, or of the commit, branch or tag Ref, finishing. The
+// automation is turned off once it has started, or once Days have passed
+// since it was turned on without it.
+type GitHubEvent struct {
+	Repository  string `json:"repository"`
+	PullRequest int    `json:"pullRequest,omitempty"`
+	Ref         string `json:"ref,omitempty"`
+	Checks      bool   `json:"checks,omitempty"`
+	Days        int    `json:"days"`
 }
 
 // Status is what the hub records of an automation, kept apart from its
@@ -51,6 +71,9 @@ type Status struct {
 	// Address is where a webhook's requests are sent; empty for none and
 	// where garam could not be read. The hub answers it and keeps none.
 	Address string `json:"address"`
+	// Until is when a GitHub automation that is on gives up; nil for
+	// every other. The hub answers it and keeps none.
+	Until *time.Time `json:"until,omitempty"`
 	// Waiting is the word for why a webhook's requests are not taken,
 	// empty for none.
 	Waiting string `json:"waiting"`
@@ -72,6 +95,9 @@ type Resource struct {
 	// HookedBy is the ID of the PC that made its webhook, empty for
 	// none.
 	HookedBy string `json:"-"`
+	// Read is what GitHub last answered about a GitHub automation's
+	// event.
+	Read githubwait.Reading `json:"-"`
 	// Created orders the automations as they were made.
 	Created time.Time `json:"-"`
 }

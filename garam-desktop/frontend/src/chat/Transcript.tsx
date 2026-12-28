@@ -188,7 +188,8 @@ export function Transcript({
     const woke = entry.woke;
     return {
       id: entry.id,
-      note: !!woke,
+      // Nor did the reader say an automation's instruction.
+      note: !!woke || !!entry.byAutomation,
       mine: !theirs,
       name: names(entry.sender),
       said: t("transcript.said", { name: names(entry.sender) }),
@@ -202,6 +203,14 @@ export function Transcript({
           : format.date(entry.sentAt, { month: "short", day: "numeric" }),
       body: woke ? (
         wokeWords(woke, t)
+      ) : entry.byAutomation ? (
+        <Disclosure
+          label={t("transcript.byAutomation", {
+            task: entry.body.trim().split("\n")[0] ?? "",
+          })}
+        >
+          {entry.body}
+        </Disclosure>
       ) : theirs && files ? (
         <div className="flex flex-col gap-2">
           <Markdown text={entry.body} />

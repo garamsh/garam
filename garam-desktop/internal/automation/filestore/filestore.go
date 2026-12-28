@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/automation"
+	"github.com/garamsh/garam/garam-desktop/internal/githubwait"
 	"github.com/garamsh/garam/lib/errorx"
 )
 
@@ -75,7 +76,11 @@ type status struct {
 	Waiting     string     `json:"waiting,omitempty"`
 	Requests    []string   `json:"requests,omitempty"`
 	HookedBy    string     `json:"hookedBy,omitempty"`
+	Read        *reading   `json:"read,omitempty"`
 }
+
+// reading is githubwait.Reading as the status file holds it.
+type reading = githubwait.Reading
 
 func (s *Store) file(id string) string       { return filepath.Join(s.dir, id+ext) }
 func (s *Store) statusFile(id string) string { return filepath.Join(s.dir, id+statusExt) }
@@ -226,6 +231,9 @@ func (s *Store) read(id string) (automation.Resource, []byte, error) {
 		}
 		r.Status.LastFiredAt, r.Status.Error, r.Since, r.Created = st.LastFiredAt, st.Error, st.Since, st.Created
 		r.Status.Waiting, r.Requests, r.HookedBy = st.Waiting, st.Requests, st.HookedBy
+		if st.Read != nil {
+			r.Read = *st.Read
+		}
 	}
 	return r, data, nil
 }
@@ -242,9 +250,13 @@ func (s *Store) write(r automation.Resource, kept []byte) error {
 			return err
 		}
 	}
+	var read *reading
+	if r.Read != (reading{}) {
+		read = &r.Read
+	}
 	raw, err := json.Marshal(status{
 		LastFiredAt: r.Status.LastFiredAt, Error: r.Status.Error, Since: r.Since.UTC(), Created: r.Created.UTC(),
-		Waiting: r.Status.Waiting, Requests: r.Requests, HookedBy: r.HookedBy,
+		Waiting: r.Status.Waiting, Requests: r.Requests, HookedBy: r.HookedBy, Read: read,
 	})
 	if err != nil {
 		return errorx.Wrap(err, "write the automation's status")

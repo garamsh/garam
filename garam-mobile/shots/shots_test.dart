@@ -14,7 +14,6 @@ import 'package:garam_mobile/devices/page_tile.dart';
 import 'package:garam_mobile/notices/notices_port.dart';
 import 'package:garam_mobile/notices/notify_ask_screen.dart';
 import 'package:garam_mobile/chat/conversation.dart';
-import 'package:garam_mobile/chat/work_line.dart';
 import 'package:garam_mobile/app/garam_app.dart';
 import 'package:garam_mobile/app/tab_shell.dart';
 import 'package:garam_mobile/auth/lock_port.dart';
@@ -1202,7 +1201,9 @@ Map<String, Finder> _chatParts() {
       .first;
   return {
     'header': header,
-    'work': find.byType(WorkLineView),
+    'work': find
+        .ancestor(of: find.text('작업 4개'), matching: find.byType(Row))
+        .first,
     'work time': find.text('1분 20초'),
     'back': _within(header, find.byType(InkResponse)),
     'face': _within(header, find.byType(BotAvatar)),

@@ -111,23 +111,31 @@ class _WorkLineViewState extends State<WorkLineView> {
         label: [said, ?time].join(', '),
         child: InkWell(
           onTap: widget.onOpen,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: WorkMeasures.height),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: WorkMeasures.gap,
-              children: [
-                if (icon != null)
-                  Line(icon, size: WorkMeasures.icon, color: muted),
-                Flexible(child: Text(said, style: style)),
-                if (time != null) Text(time, style: style),
-                if (widget.onOpen != null)
-                  Line(
-                    LineIcon.chevronForward,
-                    size: WorkMeasures.chevron,
-                    color: muted,
-                  ),
-              ],
+          // Taller to press than the line is to see: the room above it
+          // is the gap the words before it leave.
+          child: Padding(
+            padding: const EdgeInsets.only(
+              top: ConversationMeasures.gap,
+              bottom: WorkMeasures.reachBelow,
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: WorkMeasures.height),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: WorkMeasures.gap,
+                children: [
+                  if (icon != null)
+                    Line(icon, size: WorkMeasures.icon, color: muted),
+                  Flexible(child: Text(said, style: style)),
+                  if (time != null) Text(time, style: style),
+                  if (widget.onOpen != null)
+                    Line(
+                      LineIcon.chevronForward,
+                      size: WorkMeasures.chevron,
+                      color: muted,
+                    ),
+                ],
+              ),
             ),
           ),
         ),

@@ -6,6 +6,7 @@ import 'package:garam_mobile/chat/chat_row.dart';
 import 'package:garam_mobile/chat/chat_screen.dart';
 import 'package:garam_mobile/chat/owner_words.dart';
 import 'package:garam_mobile/chat/reply.dart';
+import 'package:garam_mobile/chat/work_line.dart';
 import 'package:garam_mobile/host/host_port.dart';
 
 import '../demo/fake_host.dart';
@@ -85,6 +86,40 @@ void main() {
     await tester.tap(find.text('결제 기록 읽기'));
     await tester.pumpAndSettle();
     expect(find.text('287'), findsOneWidget);
+  });
+
+  testWidgets('the line of a work is 44 to press and 26 to see', (
+    tester,
+  ) async {
+    usePhone(tester);
+    await _open(tester, FakeHost(), chatId: demoChats.first.id);
+    final line = tester.getRect(
+      find.ancestor(of: find.text('작업 4개'), matching: find.byType(Row)).first,
+    );
+    final target = tester.getRect(find.byType(WorkLineView));
+    final said = tester.getRect(
+      find
+          .ancestor(
+            of: find.text('어제 결제 실패가 왜 늘었어?'),
+            matching: find.byType(DecoratedBox),
+          )
+          .first,
+    );
+    final replies = [
+      for (final reply in find.byType(ReplyView).evaluate())
+        tester.getRect(find.byWidget(reply.widget)).top,
+    ];
+
+    expect(line.height, 26);
+    expect(target.height, greaterThanOrEqualTo(44));
+    expect(line.top - said.bottom, 16);
+    // The reply starts where the line ends, as if it took no more room.
+    expect(replies, contains(line.bottom));
+
+    // The top of the room is part of the button.
+    await tester.tapAt(Offset(line.center.dx, line.top - 15));
+    await tester.pumpAndSettle();
+    expect(find.text('작업 기록'), findsOneWidget);
   });
 
   testWidgets('the steps are not offered while the PC is off', (tester) async {

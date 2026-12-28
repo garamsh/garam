@@ -14,7 +14,11 @@ class OwnerWordsView extends StatelessWidget {
     super.key,
     required this.onTakeBack,
     required this.onSendAgain,
+    this.gapBelow = true,
   });
+
+  /// False where what follows takes the gap as its own.
+  final bool gapBelow;
 
   final OwnerWords words;
   final VoidCallback onTakeBack;
@@ -70,7 +74,8 @@ class OwnerWordsView extends StatelessWidget {
         if (status != null) _Status(status, action: action, onTap: run),
         // A status that is tapped holds this room itself, so that the
         // line and the room are 44 high.
-        if (run == null) const SizedBox(height: ConversationMeasures.gap),
+        if (run == null && gapBelow)
+          const SizedBox(height: ConversationMeasures.gap),
       ],
     );
   }

@@ -721,6 +721,9 @@ abstract final class TaskMeasures {
 /// The line of what a bot did for a message, and the sheet of its steps.
 abstract final class WorkMeasures {
   static const double height = 26;
+
+  /// With the gap above, what makes the line 44 to press.
+  static const double reachBelow = 2;
   static const double gap = 7;
   static const double icon = 16;
   static const double chevron = 15;

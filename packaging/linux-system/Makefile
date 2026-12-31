@@ -15,7 +15,7 @@ build:
 # The same inputs make the same files: a second build, compared with the one in OUT.
 reproducible:
 	sudo ./build.sh $(OUT)/again $(SNAPSHOT)
-	cd $(OUT) && sha256sum macos/* windows/* >sums && cd again && sha256sum -c ../sums
+	cd $(OUT) && sha256sum macos/* windows/* source/* >sums && cd again && sha256sum -c ../sums
 	sudo rm -rf $(OUT)/again
 
 check:

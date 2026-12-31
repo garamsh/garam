@@ -59,30 +59,39 @@ A system that replaces another meets the work and the logins the other left
 
 ## The signed list
 
-`list.json` says which system a PC is to have, and `list.json.sig` is the packages key's signature over
-it (ADR-0464). Both stand at `garam/linux-system/` on the release storage and are replaced in place; the
-files stand below `garam/linux-system/<snapshot>-<release>/` and are never overwritten.
+`list.json` says which system a PC is to have. It is one file, `{"signed": <base64>, "signature":
+<armored>}`: the list's bytes and the packages key's detached signature over them (ADR-0464,
+[ADR-0487](../../docs/architecture/adr/0487-the-signed-list-of-garams-linux-is-one-file-replaced-in-place-numbered-and-expiring-with-its-files-licences-and-sources-at-paths-of-its-own.md)).
+It stands at `garam/linux-system/` on the release storage and is replaced in place; the files stand below
+`garam/linux-system/<snapshot>-<release>/` and are never overwritten.
 
-| Member | What it says |
+| Member of the signed list | What it says |
 |---|---|
 | `form` | 1, the form of this list |
+| `number` | the time of signing in seconds since 1970; a list is taken only where its number is not below the highest taken |
+| `made`, `expires` | that time as a date, and 45 days after it; no system is taken from an expired list |
 | `snapshot` | the date of Ubuntu's snapshot the system is of; Settings says a system older than 30 days |
 | `oldest` | the date of the oldest system a PC may still start; one of an earlier date starts no bot |
 | `release` | the release whose units the system holds |
 | `architectures` | for `amd64` and `arm64`, each file with its path, size and SHA-256, and each package by name, version and SHA-256 |
 
+Among the files of each architecture are `source/licenses.tar.zst`, the copyright files of the packages,
+and `source/sources`, each package with its source's name and version and the snapshot to get it from.
+
 `oldest` is written in the file of that name here, and a change raises it where an older system is not to
-run. A list is published only where its `snapshot` and its `oldest` are not before the published one's.
+run. A list is published only where its `number` is above the published one's, and its `snapshot` and its
+`oldest` are not before.
 
 The weekly run of the `linux-system` workflow builds the newest release's system from the day's snapshot
-and says in its summary where a package differs from the published list's. Whoever signs a release then
-runs, within a week:
+and says in its summary where a package differs from the published list's, or that list expires within
+two weeks. It signs and publishes nothing. Whoever signs a release then runs, within a week:
 
 ```sh
 gh workflow run linux-system.yml --ref v<release> -f publish_snapshot=<snapshot>
 ```
 
-The same command publishes the first list of a release.
+The same command publishes the first list of a release. The signing key is `PACKAGES_SIGNING_KEY` of the
+`releases` environment, which only `v*` tags may use.
 
 ## Testing
 

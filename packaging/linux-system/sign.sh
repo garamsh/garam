@@ -4,7 +4,8 @@
 #
 #   sign.sh <snapshot> <release> <builds> <out>
 #
-# <out> takes list.json and list.json.sig. The key is read from the file PACKAGES_SIGNING_KEY_FILE
+# <out> takes list.json, the one file that is published: the signed list and its signature together
+# (ADR-0487). LINUX_NOW, in seconds since 1970, stands for the time of signing. The key is read from the file PACKAGES_SIGNING_KEY_FILE
 # names, imported into a keyring in a private folder and never printed, and the signature is checked
 # against packaging/packages-key.asc, or PACKAGES_PUBLIC_KEY_FILE, before anything is written.
 set -eu
@@ -22,7 +23,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT INT TERM
 
-node "$here/list.mjs" make "$1" "$(cat "${LINUX_OLDEST_FILE:-$here/oldest}")" "$2" "$3" >"$work/list.json" ||
+number=${LINUX_NOW:-$(date +%s)}
+node "$here/list.mjs" make "$1" "$(cat "${LINUX_OLDEST_FILE:-$here/oldest}")" "$2" "$number" "$3" >"$work/list" ||
 	die 'no list: nothing signed'
 mkdir "$work/sign"
 export GNUPGHOME="$work/sign"
@@ -36,8 +38,9 @@ set --
 for key in $keys; do
 	set -- "$@" --local-user "$key!"
 done
-gpg --batch --quiet --detach-sign "$@" --output "$work/list.json.sig" "$work/list.json" || die 'nothing signed'
+gpg --batch --quiet --detach-sign "$@" --armor --output "$work/signature" "$work/list" || die 'nothing signed'
 unset GNUPGHOME
-"$here/signed.sh" "$work" || die 'what was signed does not pass the check: nothing written'
+node "$here/list.mjs" seal "$work/list" "$work/signature" >"$work/list.json" || die 'nothing sealed'
+"$here/signed.sh" "$work/list.json" "$work/verified" || die 'what was signed does not pass the check: nothing written'
 mkdir -p "$out"
-install -m 644 "$work/list.json" "$work/list.json.sig" "$out/"
+install -m 644 "$work/list.json" "$out/"

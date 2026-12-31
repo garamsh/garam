@@ -7,6 +7,8 @@
 #   <out>/macos/initrd.img      opens the system through dm-verity
 #   <out>/macos/cmdline         the kernel's command line, with the root hash
 #   <out>/windows/system.tar.zst  the file system WSL imports, once unpacked from zstd
+#   <out>/source/licenses.tar.zst  the copyright files of those packages and the licences they name
+#   <out>/source/sources        each package with its source's name and version, and where to get it
 #   <out>/lock                  the packages it was made of
 #
 # The same inputs make the same files. It fails, after building, where the packages are not those of lock-<arch>, with
@@ -23,7 +25,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 mkdir -p "$1"
 out=$(cd "$1" && pwd)
-test ! -e "$out/macos" && test ! -e "$out/windows" || { echo "build.sh: $out already holds a build" >&2; exit 1; }
+test ! -e "$out/macos" && test ! -e "$out/windows" && test ! -e "$out/source" || { echo "build.sh: $out already holds a build" >&2; exit 1; }
 work=$(mktemp -d "$out/work.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 # mmdebstrap's apt reads these folders as its own user.
@@ -207,9 +209,34 @@ windows() {
 		zstd -q -19 -T1 >"$dir/system.tar.zst"
 }
 
+# The licences go out with the packages, and say where each one's source is had (ADR-0487).
+sources_of() {
+	dir=$out/source
+	mkdir "$dir"
+	licenses=$work/licenses
+	mkdir -p "$licenses/usr/share"
+	cp -a "$root/usr/share/common-licenses" "$licenses/usr/share/"
+	(cd "$root" && find usr/share/doc -name copyright -print0 | sort -z | xargs -0 cp -a --parents -t "$licenses")
+	# The kernel and its modules are unpacked, not installed, and are not in the root.
+	(cd "$kroot" && find usr/share/doc -name copyright -print0 | sort -z | xargs -0 cp -a --parents -t "$licenses")
+	tar -C "$licenses" --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$SOURCE_DATE_EPOCH" \
+		--mode='u+rwX,go+rX,go-w' --format=posix --pax-option=exthdr.name=%d/PaxHeaders/%f,delete=atime,delete=ctime \
+		-cf - . | zstd -q -19 -T1 >"$dir/licenses.tar.zst"
+	{
+		echo "# The sources of the Ubuntu packages this system is made of. Each line is: package version"
+		echo "# source source-version [what else was built in]. Get one with apt-get source <source>=<source-version>"
+		echo "# and these sources.list lines:"
+		for suite in noble noble-updates noble-security; do
+			echo "#   deb-src $mirror $suite main universe"
+		done
+		cat "$work/sources"
+	} >"$dir/sources"
+}
+
 macos
 windows
-(cd "$out" && sha256sum macos/* windows/*)
+sources_of
+(cd "$out" && sha256sum macos/* windows/* source/*)
 du -b "$out"/macos/* "$out"/windows/*
 # Last, so that a build whose packages moved still shows what else is wrong with it.
 test $# = 2 || diff -u "$here/lock-$arch" "$out/lock" || {

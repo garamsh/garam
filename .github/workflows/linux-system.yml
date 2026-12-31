@@ -138,6 +138,7 @@ jobs:
           path: |
             packaging/linux-system/out/macos
             packaging/linux-system/out/windows
+            packaging/linux-system/out/source
             packaging/linux-system/out/lock
           retention-days: 7
           compression-level: 0
@@ -194,19 +195,23 @@ jobs:
         run: |
           set -euo pipefail
           . tooling/release-read.sh
-          mkdir published
-          read_public published/list.json "$RELEASES_PUBLIC/garam/linux-system/list.json"
+          read_public published.json "$RELEASES_PUBLIC/garam/linux-system/list.json"
+          due=false
           case $status in
           404) differs=true ;;
           200)
-            read_public published/list.json.sig "$RELEASES_PUBLIC/garam/linux-system/list.json.sig"
-            packaging/linux-system/signed.sh published
-            differs=$(node packaging/linux-system/list.mjs changed published/list.json builds/linux-amd64/lock builds/linux-arm64/lock)
+            packaging/linux-system/signed.sh published.json published
+            differs=$(node packaging/linux-system/list.mjs changed published builds/linux-amd64/lock builds/linux-arm64/lock)
+            due=$(node packaging/linux-system/list.mjs due published "$(date +%s)")
             ;;
           *) echo "::error::reading the published list answered $status"; exit 1 ;;
           esac
+          command="gh workflow run linux-system.yml --ref ${REF#refs/tags/} -f publish_snapshot=$SNAPSHOT"
           if [ "$differs" = true ]; then
-            said="The packages of $SNAPSHOT are not those published. Sign and publish within a week: gh workflow run linux-system.yml --ref ${REF#refs/tags/} -f publish_snapshot=$SNAPSHOT"
+            said="The packages of $SNAPSHOT are not those published. Sign and publish within a week: $command"
+            echo "::warning::$said"
+          elif [ "$due" = true ]; then
+            said="The published list expires within two weeks, after which no PC takes a system from it. Publish again: $command"
             echo "::warning::$said"
           else
             said="The packages of $SNAPSHOT are those published: nothing to sign."

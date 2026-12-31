@@ -56,8 +56,9 @@ key theirs
 # builds <dir> <text>: two builds as build.sh leaves them, their contents saying <text>.
 builds() {
 	for arch in amd64 arm64; do
-		mkdir -p "$1/linux-$arch/macos" "$1/linux-$arch/windows"
-		for file in macos/cmdline macos/initrd.img macos/system.img macos/vmlinuz windows/system.tar.zst; do
+		mkdir -p "$1/linux-$arch/macos" "$1/linux-$arch/windows" "$1/linux-$arch/source"
+		for file in macos/cmdline macos/initrd.img macos/system.img macos/vmlinuz windows/system.tar.zst \
+			source/licenses.tar.zst source/sources; do
 			echo "$arch $file $2" >"$1/linux-$arch/$file"
 		done
 		printf 'bash %s %064d\n' "$2" 1 >"$1/linux-$arch/lock"
@@ -66,10 +67,12 @@ builds() {
 builds "$work/first" 1
 builds "$work/second" 2
 
-# sign <key> <snapshot> <oldest> <builds> <out>
+# sign <key> <snapshot> <oldest> <builds> <out>, each a second after the one before.
+now=1800000000
 sign() {
 	echo "$3" >"$work/oldest"
-	PACKAGES_SIGNING_KEY_FILE=$work/$1.secret.asc PACKAGES_PUBLIC_KEY_FILE=$work/ours.public.asc \
+	now=$((now + 1))
+	LINUX_NOW=$now PACKAGES_SIGNING_KEY_FILE=$work/$1.secret.asc PACKAGES_PUBLIC_KEY_FILE=$work/ours.public.asc \
 		LINUX_OLDEST_FILE=$work/oldest "$here/sign.sh" "$2" 1.2.3 "$4" "$5" >"$work/log" 2>&1
 }
 # publish <signed> <builds>
@@ -96,18 +99,30 @@ refused 'another key' sign theirs $a $a "$work/first" "$work/none"
 test ! -e "$work/none" || fail 'a refused signing wrote something'
 
 sign ours $b $a "$work/first" "$work/b" || fail 'the first list was not signed'
+# The signed bytes of a published file, altered and sealed again under the signature of the old ones.
+node "$here/list.mjs" open "$work/b/list.json" "$work/b.list" "$work/signature"
+sed 's/"release": "1.2.3"/"release": "9.9.9"/' "$work/b.list" >"$work/altered"
+! cmp -s "$work/b.list" "$work/altered" || fail 'the list was not altered'
 mkdir "$work/forged"
-sed 's/"release": "1.2.3"/"release": "9.9.9"/' "$work/b/list.json" >"$work/forged/list.json"
-cp "$work/b/list.json.sig" "$work/forged/"
+node "$here/list.mjs" seal "$work/altered" "$work/signature" >"$work/forged/list.json"
 refused 'a list changed after it was signed' publish "$work/forged" "$work/first"
 refused 'files that are not the listed ones' publish "$work/b" "$work/second"
 publish "$work/b" "$work/first" || fail 'the first list was not published'
-test "$(wc -l <"$work/sent")" = 12 || fail 'not ten files and the list with its signature'
+test "$(wc -l <"$work/sent")" = 15 || fail 'not fourteen files and the list'
 test "$(tail -n 1 "$work/sent")" = garam/linux-system/list.json || fail 'the list did not go last'
 cmp -s "$work/first/linux-arm64/macos/system.img" "$work/public/garam/linux-system/$b-1.2.3/arm64/macos/system.img" ||
 	fail 'a file is not at the path the list names'
 
 refused 'a list already published' publish "$work/b" "$work/first"
+# A newer list of the same system, whose files are where the published ones are.
+sign ours $b $a "$work/first" "$work/again" || fail 'a list was not signed'
+refused 'files that are published already' publish "$work/again" "$work/first"
+# A number is not taken again, nor one before it: the same system signed at an earlier time.
+later=$now
+now=$((now - 2))
+sign ours 20270110T000000Z $a "$work/second" "$work/before" || fail 'a list was not signed'
+refused 'a list no newer in number' publish "$work/before" "$work/second"
+now=$later
 sign ours $a $a "$work/second" "$work/a" || fail 'an older list was not signed'
 refused 'an older system than the published' publish "$work/a" "$work/second"
 sign ours $c $b "$work/second" "$work/c" || fail 'a newer list was not signed'
@@ -116,13 +131,18 @@ sign ours 20270122T000000Z $a "$work/first" "$work/d" || fail 'a list was not si
 refused 'a list that allows older than the published one' publish "$work/d" "$work/first"
 
 # The published list is read as signed too.
-echo ' ' >>"$work/public/garam/linux-system/list.json"
+sed 's/"signed":"./"signed":"A/' "$work/public/garam/linux-system/list.json" >"$work/altered"
+! cmp -s "$work/public/garam/linux-system/list.json" "$work/altered" || fail 'the published list was not altered'
+cp "$work/altered" "$work/public/garam/linux-system/list.json"
 sign ours 20270129T000000Z $c "$work/first" "$work/e" || fail 'a list was not signed'
 refused 'a published list that is not signed' publish "$work/e" "$work/first"
 
 printf 'bash 1 %064d\n' 1 >"$work/same"
-test "$(node "$here/list.mjs" changed "$work/b/list.json" "$work/same" "$work/same")" = false ||
+made=$(sed -n 's/^  "number": \([0-9]*\),$/\1/p' "$work/b.list")
+test "$(node "$here/list.mjs" due "$work/b.list" $((made + 30 * 86400)))" = false || fail 'a list of 30 days is due'
+test "$(node "$here/list.mjs" due "$work/b.list" $((made + 32 * 86400)))" = true || fail 'a list of 32 days is not due'
+test "$(node "$here/list.mjs" changed "$work/b.list" "$work/same" "$work/same")" = false ||
 	fail 'the same packages read as changed'
-test "$(node "$here/list.mjs" changed "$work/b/list.json" "$work/same" "$work/second/linux-arm64/lock")" = true ||
+test "$(node "$here/list.mjs" changed "$work/b.list" "$work/same" "$work/second/linux-arm64/lock")" = true ||
 	fail 'another package of one architecture read as unchanged'
 echo 'list.sh: ok'

@@ -1174,6 +1174,11 @@ for the PC, and draws no choice while one kind is all there is.
   turned off. The app starts without it and says that bots are not set
   up. The app without bots is built first
   ([ADR-0477](./adr/0477-on-macos-and-windows-garams-bots-work-in-a-linux-of-garams-own-on-the-pc-which-runs-the-linux-daemon-as-it-is.md)).
+  The app is to learn which system to have from one signed list at a
+  fixed address: it takes none numbered below the highest it took, and no
+  new system from a list past its date
+  ([ADR-0487](./adr/0487-the-signed-list-of-garams-linux-is-one-file-replaced-in-place-numbered-and-expiring-with-its-files-licences-and-sources-at-paths-of-its-own.md);
+  `packaging/linux-system/README.md` holds the list's form).
 - **Not built:** "This desktop" is an environment a bot can be made
   with, beside the OS sandbox, which stays the default. It is no
   workspace kind: the engine stays in the host sandbox, and the bot
@@ -1689,6 +1694,9 @@ account's places and bots are is the platform's.
 
 ## Decisions this rests on
 
+- [ADR-0487](./adr/0487-the-signed-list-of-garams-linux-is-one-file-replaced-in-place-numbered-and-expiring-with-its-files-licences-and-sources-at-paths-of-its-own.md)
+  — accepted, the app not built: the one signed list of garam's Linux,
+  numbered and expiring
 - [ADR-0477](./adr/0477-on-macos-and-windows-garams-bots-work-in-a-linux-of-garams-own-on-the-pc-which-runs-the-linux-daemon-as-it-is.md)
   — accepted, not built: the app and its bots on macOS and Windows
 - [ADR-0455](./adr/0455-the-desktop-app-keeps-unsaved-writing-on-a-cowork-page-in-its-core-sealed-with-the-coworks-other-files-and-closes-on-what-it-has-kept.md)

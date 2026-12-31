@@ -201,6 +201,8 @@ const BY_REASON: Record<string, () => string> = {
     "This garam doesn't serve previews of a bot's ports. Whoever runs garam sets it up.",
   "order.maker_deleted": () =>
     "The organization that made this was deleted, so nobody answers this order any more.",
+  "org.busy": () =>
+    "The organization was being changed, so nothing was done. Try again in a moment.",
   "org.changed": () =>
     "The organization's members, the organizations using its connectors or a cluster's connection changed meanwhile. Read what the deletion takes again.",
   "org.clusters_busy": () =>

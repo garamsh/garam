@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 var thisPC = registeredbot.PC{ID: "pc-1", Name: "desk"}
@@ -304,6 +305,20 @@ func TestSync_FinishesAnAcceptanceCutShortByTheSameRequestAlone(t *testing.T) {
 	require.NoError(t, service.Sync(t.Context()))
 	assert.Equal(t, []string{"q1", "q1"}, s.accepted)
 	assert.Len(t, h.made, 1)
+}
+
+func TestAccept_ForgetsTheChoiceOnlyWhereTheRefusalIsForGood(t *testing.T) {
+	for kind, kept := range map[errorx.Kind]bool{
+		errorx.KindAborted:            true,
+		errorx.KindFailedPrecondition: false,
+	} {
+		repository := keeping()
+		s := &server{seats: []registeredbot.Seat{asked()}, acceptErr: errorx.New(kind, "refused")}
+		require.Error(t, seats(repository, s, &pc{}).Accept(t.Context(), "acme", "q1", 1,
+			registeredbot.Choice{Engine: "claude-code"}))
+		_, held := repository.choices["acme/s1"]
+		assert.Equal(t, kept, held, kind.String())
+	}
 }
 
 func TestSync_MakesNoBotOnAPCTheSeatDoesNotNameOrThatKeptNoChoice(t *testing.T) {

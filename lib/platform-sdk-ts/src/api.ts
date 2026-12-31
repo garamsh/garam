@@ -2392,7 +2392,9 @@ export interface paths {
          * Read an organization's access log, newest first. Requires `iam:audit.read`.
          * @description One list of what was changed in the organization, what the policy service wrote of its rules, what was refused and which of its members' bots had a chat or a mailbox opened by their owner or a personal bot of theirs (garam-server ADR-0473). A read that was permitted is not in it, nor is a message sent (`listSendEvents`), a token issued to a bot (`listCredentialEvents`) or a rule tried without being stored (`listAuditRecords`).
          *
-         *     What garam's staff read is in it, kind `staff`, a line for each thing before it was shown to them; it stays after the grant ended and nobody deletes it.
+         *     A download of the organization's data is in it, though it is a read: kind `organization`, event `downloadOrgExport`, a line for each download. Preparing, canceling and deleting one, and allowing, changing and ending what garam's staff read, are lines of kind `organization` by their `operationId`.
+         *
+         *     What garam's staff read is in it, kind `staff`, a line for each thing before it was shown to them; it stays after the grant ended and nobody deletes it. These lines are answered whatever `automatic` is.
          *
          *     `iam:audit.read` on the organization is decided by the policy service at each page. The lines of kind `opened` also require `iam:bot.register`; without it they are left out and `openedWithheld` is true.
          *
@@ -2426,7 +2428,7 @@ export interface paths {
         put?: never;
         /**
          * Prepare a download of an organization's data. Requires an owner in a browser, signed in within ten minutes.
-         * @description Takes a browser's session alone, of an owner whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names: no command line's, desktop's, phone's or other device's session, and no token of a bot, an app or an operator. Anybody but an owner is refused 403, and an older sign-in 403 `sign_in_again` (ADR-0484 decisions 1 and 2).
+         * @description Takes a browser's session alone, of an owner whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names: no command line's, desktop's, phone's or other device's session, and no token of a bot, an app or an operator. What decides is the kind of the session and not how it is sent: another kind's token in the cookie is refused 403 too. Who may not do it at all is refused before `sign_in_again` is answered. Anybody but an owner is refused 403, and an older sign-in 403 `sign_in_again` (ADR-0484 decisions 1 and 2).
          *
          *     The file holds what the company made together; personal chats, messages and documents, and keys, passwords and tokens, are left out. Every owner and administrator is told in their Inbox, the one who asked among them.
          *
@@ -2488,7 +2490,7 @@ export interface paths {
         };
         /**
          * Download an organization's data. Requires the owner who prepared it, in a browser, signed in within ten minutes.
-         * @description Takes a browser's session alone, of the owner who asked for this download, whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names, and no bot's token is taken. Another owner is refused 403, and an older sign-in 403 `sign_in_again`; a download taken up again asks anew. One that is not `ready` is 409 `org_export_state`.
+         * @description Takes a browser's session alone, of the owner who asked for this download, whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names, and no bot's token is taken. What decides is the kind of the session and not how it is sent: another kind's token in the cookie is refused 403 too. Who may not do it at all is refused before `sign_in_again` is answered. Another owner is refused 403, and an older sign-in 403 `sign_in_again`. `Range` is not taken: every request is answered with the whole file, is a download of its own and asks anew. One that is not `ready` is 409 `org_export_state`.
          *
          *     The answer is a ZIP whose `manifest.json` carries the version of its form. It is an attachment that is not to be stored. It is cut short of its length where the download is deleted, or its reader stops being an owner, is suspended or signs out, while it is read. Every owner and administrator is told of each download before its first byte.
          */
@@ -2530,15 +2532,17 @@ export interface paths {
         };
         /**
          * List what garam's staff were allowed to read, newest first. Requires an owner.
-         * @description Takes any session of an owner, and no bot's token. Grants that ended are listed too. A garam that offers staff no access answers 404 to this and every other route of a grant, as one of before does: a screen then shows neither the page nor any sentence about garam's staff (ADR-0484 decision 6). The routes garam's staff read by are garam-server's and are not described here.
+         * @description Takes any session of an owner, and no bot's token. Grants that ended are listed too. A garam that offers staff no access answers 404 to this and every other route of a grant, as one of before does: a screen then shows neither the page nor any sentence about garam's staff (ADR-0484 decision 6). The routes garam's staff read by are garam-server's and are not described here. An organization that is being deleted answers 404 to each of them too, and not `org.deleting`.
          */
         get: operations["listStaffGrants"];
         put?: never;
         /**
          * Allow garam's staff to read what is chosen, for 1, 3 or 7 days. Requires an owner in a browser, signed in within ten minutes.
-         * @description Takes a browser's session alone, of an owner whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names, and no bot's token is taken. Anybody but an owner is refused 403, and an older sign-in 403 `sign_in_again` (ADR-0484 decision 7).
+         * @description Takes a browser's session alone, of an owner whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names, and no bot's token is taken. What decides is the kind of the session and not how it is sent: another kind's token in the cookie is refused 403 too. Who may not do it at all is refused before `sign_in_again` is answered. Anybody but an owner is refused 403, and an older sign-in 403 `sign_in_again` (ADR-0484 decision 7).
          *
          *     At least one team, project or task is named, or it is 400. One the organization has not is 404. Staff read and change nothing; chats, messages, personal documents, email, secrets and the download of the company's data cannot be allowed. Every owner and administrator is told.
+         *
+         *     Each call makes a grant of its own, and several may be active at once: ending one leaves the others. A caller that got no answer reads `listStaffGrants` before it asks again.
          */
         post: operations["allowStaffAccess"];
         delete?: never;
@@ -10313,7 +10317,7 @@ export interface components {
             grn: string;
             name?: string;
         };
-        /** @description Who acted. A `machine` is a cluster, an operator or an app. `unknown` is a change whose actor was not recorded. `staff` is one of garam's staff, by the name they went by then. `staff`, `garam`, `unknown` and, on an opening, a personal bot of the owner have no `grn`; which personal bot it was is not recorded. `name` follows the rule of `AccessLogName`. */
+        /** @description Who acted. A `machine` is a cluster, an operator or an app. `unknown` is a change whose actor was not recorded. `staff` is one of garam's staff, by the name they went by then. `staff`, `garam`, `unknown` and, on an opening, a personal bot of the owner have no `grn`; which personal bot it was is not recorded. `name` follows the rule of `AccessLogName`, but for `staff`: it is then always there, as the line holds it. */
         AccessLogActor: {
             /** @enum {string} */
             kind: "person" | "bot" | "machine" | "garam" | "unknown" | "staff";
@@ -10390,7 +10394,7 @@ export interface components {
             kind: components["schemas"]["AccessLogKind"];
             /** @description What was done. Of a change, the `operationId` of the operation that made it. Where no operation is known: `org_created`, `member_added`, `member_removed`, `member_role_changed`, `member_suspended` or `member_resumed`; of a connection, `connected`, `reconnected`, `disconnected`, `allow_list_changed` or `reconnect_needed`; of a skill, `skill_applied`, `skill_changed` or `skill_deleted`; of what a bot reaches, `bot_reach_changed`; of what garam did by itself, `invitation_expired`. Of a line that undid another, the event names what was done, and `undoes` says that it undid. Of a rule's write, `rule.created`, `rule.version-added`, `rule.activated`, `rule.deactivated`, `rule.renamed`, `rule.rolled-back` or `rule.removed`. Of a refusal, the action that was denied, such as `iam:audit.read`. Of an opening, `bot.chat-opened` or `bot.mailbox-opened`. Of what garam's staff read, `staff.read` for one thing and `staff.listed` for a list, with `item` what was read or listed. A reader shows an event it does not know by its `kind`. */
             event: string;
-            /** @description What the event was done to; of a line about the whole organization, the organization itself. Absent only where the caller may not read the thing or none is known; a reader then shows the `kind`. */
+            /** @description What the event was done to; of a line about the whole organization, the organization itself. Absent only where the caller may not read the thing or none is known; a reader then shows the `kind`. Of a line of kind `staff` it is always there, its `name` only where the caller may read the thing. */
             item?: components["schemas"]["AccessLogName"];
             /** @description Who was put into or taken out of the team or project `item` names. */
             member?: components["schemas"]["AccessLogName"];
@@ -14922,10 +14926,10 @@ export interface components {
          */
         TaskMayErrand: "yes" | "not_assignee" | "off" | "forbidden";
         /**
-         * @description `task` is a thing another did in a task of the reader's, `question` a card a bot asked in a chat, `mail` a mail to the person, `request` a thing to allow or refuse, such as a held send, a seat or a connector, and `event` a thing a service told. It is no closed list: a screen that does not know a value draws the link alone and no button.
+         * @description `task` is a thing another did in a task of the reader's, `question` a card a bot asked in a chat, `mail` a mail to the person, `request` a thing to allow or refuse, such as a held send, a seat or a connector, and `event` a thing a service told. `company` is something done with the organization's data or with the access of garam's staff, told to every owner and administrator (ADR-0484). It is no closed list: a screen that does not know a value draws the link alone and no button.
          * @enum {string}
          */
-        InboxRowKind: "task" | "question" | "mail" | "request" | "event";
+        InboxRowKind: "task" | "question" | "mail" | "request" | "event" | "company";
         /**
          * @description What a service tells; `gone` takes an earlier one back.
          * @enum {string}
@@ -14942,13 +14946,13 @@ export interface components {
              */
             standing: "in_org" | "out_of_org" | "unknown";
         };
-        /** @description The move, comment, question, card, mail, request or event a row is of. */
+        /** @description The move, comment, question, card, mail, request, event or company matter a row is of. */
         InboxSubject: {
             /**
              * @description It is no closed list: a screen that does not know a value draws the link alone and no button.
              * @enum {string}
              */
-            type: "move" | "comment" | "question" | "card" | "mail" | "request" | "event";
+            type: "move" | "comment" | "question" | "card" | "mail" | "request" | "event" | "company";
             id: string;
             /**
              * @description Which move, with `type` `move`.
@@ -14958,6 +14962,11 @@ export interface components {
             event?: components["schemas"]["InboxEventKind"];
             /** @description Whether the comment mentions the reader, with `type` `comment`. */
             mentioned?: boolean;
+            /**
+             * @description What was done, with `type` `company`; the row's `from` is who did it, absent where garam did. `export_failed` is told to who asked for the download alone. It is no closed list: a screen that does not know a value says that something was done with the organization's data or access.
+             * @enum {string}
+             */
+            company?: "export_asked" | "export_downloaded" | "export_failed" | "staff_allowed" | "staff_changed" | "staff_ended";
         };
         /** @description The question of a row, while it is open. Its words are material to read. */
         InboxAsk: {
@@ -15045,7 +15054,7 @@ export interface components {
         };
         /**
          * @description What a task, a row or a preview leads to. Inside garam it is the GRN of the thing, with a locator where it is a place in it:
-         *     `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, and takes `#comment=<id>`: `<copy>` is the ID the server gave that copy, not the page's on the owner's PC and no share's, so a page shared again after its copy was deleted has another link and the old one is `hidden`. Only the copy's owner and those it is shared with read it. A copy is of no organization, so this form is on a row without `org` alone, and no task links it. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>` or `#request=<id>` is a chat with a bot, a mail of it or what it asks to be let do; a seat is named by its own GRN likewise.
+         *     `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, and takes `#comment=<id>`: `<copy>` is the ID the server gave that copy, not the page's on the owner's PC and no share's, so a page shared again after its copy was deleted has another link and the old one is `hidden`. Only the copy's owner and those it is shared with read it. A copy is of no organization, so this form is on a row without `org` alone, and no task links it. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>` or `#request=<id>` is a chat with a bot, a mail of it or what it asks to be let do; a seat is named by its own GRN likewise. `grn:<org>/iam/org-export/<id>` is a download of the organization's data and `grn:<org>/iam/staff-grant/<id>` a grant to garam's staff. They are on a row of kind `company` alone, and no task links them. Its `preview` is `read` and its `title` the organization's name for every reader; an owner alone opens it.
          *     Outside garam it is an `https` address.
          *     Two links are the same where they are equal as text. A search by `link` compares without the locator.
          */
@@ -20251,7 +20260,7 @@ export interface operations {
                 to?: string;
                 /** @description At least 2 characters of a name. It finds the lines of the people, bots and things so named now, up to 50 of them, and the lines that hold such a name. Where there are more, `qHasMore` says so. */
                 q?: string;
-                /** @description Whether to answer the lines that nobody of the organization caused, such as a cluster's connector asking or garam's own upkeep. They are left out where absent. A line whose actor is not known is always answered. */
+                /** @description Whether to answer the lines that nobody of the organization caused, such as a cluster's connector asking or garam's own upkeep. They are left out where absent. A line whose actor is not known, and a line of kind `staff`, is always answered. */
                 automatic?: boolean;
                 /** @description At most this many lines; 0 or absent mean 50, and anything above 100 means 100. */
                 pageSize?: number;
@@ -20414,6 +20423,8 @@ export interface operations {
             /** @description The file. */
             200: {
                 headers: {
+                    /** @description The `size` of the download. An answer that ends short of it is not the whole file. */
+                    "Content-Length"?: number;
                     "Content-Disposition"?: string;
                     "Cache-Control"?: string;
                     [name: string]: unknown;

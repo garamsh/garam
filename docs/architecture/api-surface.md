@@ -85,8 +85,10 @@ change, list and end what garam's staff read, and garam-server serves
 none of them yet
 ([ADR-0484](./adr/0484-an-owner-downloads-what-the-company-made-together-after-signing-in-again-and-garams-staff-read-only-what-a-company-allowed-for-a-few-days.md)).
 Preparing, downloading, allowing and changing take a browser's session
-alone, and none of them takes a bot's token. The routes garam's staff
-read by are garam-server's and stand in no file here.
+alone, and none of them takes a bot's token. The Inbox row of kind
+`company` that tells owners and administrators is in the file too. The
+routes garam's staff read by are garam-server's and stand in no file
+here.
 
 The first two are separate processes
 ([ADR-0017](./adr/0017-machine-process.md)), and neither may call the

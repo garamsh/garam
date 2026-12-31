@@ -68,6 +68,12 @@ func operationSecurity(t *testing.T, ids []string) map[string][]string {
 	var id string
 	inSecurity := false
 	for _, line := range strings.Split(string(api.OpenAPI), "\n") {
+		if len(line) > 4 && strings.HasPrefix(line, "    ") && line[4] != ' ' {
+			id = ""
+		}
+		if id == "" && strings.HasPrefix(line, "      security:") {
+			t.Errorf("security stands before its operationId: %q", line)
+		}
 		if name, ok := strings.CutPrefix(line, "      operationId: "); ok {
 			id = name
 			if slices.Contains(ids, id) {
@@ -83,6 +89,11 @@ func operationSecurity(t *testing.T, ids []string) map[string][]string {
 				continue
 			}
 			inSecurity = false
+		}
+		if inline, ok := strings.CutPrefix(line, "      security: "); ok {
+			if _, named := found[id]; named {
+				found[id] = append(found[id], inline)
+			}
 		}
 		inSecurity = line == "      security:"
 	}

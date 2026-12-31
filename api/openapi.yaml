@@ -5455,9 +5455,17 @@ paths:
         stored (`listAuditRecords`).
 
 
+        A download of the organization's data is in it, though it is a
+        read: kind `organization`, event `downloadOrgExport`, a line for
+        each download. Preparing, canceling and deleting one, and
+        allowing, changing and ending what garam's staff read, are lines
+        of kind `organization` by their `operationId`.
+
+
         What garam's staff read is in it, kind `staff`, a line for each
         thing before it was shown to them; it stays after the grant ended
-        and nobody deletes it.
+        and nobody deletes it. These lines are answered whatever
+        `automatic` is.
 
 
         `iam:audit.read` on the organization is decided by the policy
@@ -5548,7 +5556,7 @@ paths:
             Whether to answer the lines that nobody of the organization
             caused, such as a cluster's connector asking or garam's own
             upkeep. They are left out where absent. A line whose actor is
-            not known is always answered.
+            not known, and a line of kind `staff`, is always answered.
           schema:
             type: boolean
             default: false
@@ -5630,7 +5638,10 @@ paths:
         in within the last ten minutes. A bearer is refused 403,
         whatever it names: no command line's, desktop's, phone's or
         other device's session, and no token of a bot, an app or an
-        operator. Anybody but an owner is refused 403, and an older
+        operator. What decides is the kind of the session and not how it
+        is sent: another kind's token in the cookie is refused 403 too.
+        Who may not do it at all is refused before `sign_in_again` is
+        answered. Anybody but an owner is refused 403, and an older
         sign-in 403 `sign_in_again` (ADR-0484 decisions 1 and 2).
 
 
@@ -5726,9 +5737,13 @@ paths:
         Takes a browser's session alone, of the owner who asked for this
         download, whose person signed in within the last ten minutes. A
         bearer is refused 403, whatever it names, and no bot's token is
-        taken. Another owner is refused 403, and an older sign-in 403
-        `sign_in_again`; a download taken up again asks anew. One that
-        is not `ready` is 409 `org_export_state`.
+        taken. What decides is the kind of the session and not how it is
+        sent: another kind's token in the cookie is refused 403 too. Who
+        may not do it at all is refused before `sign_in_again` is
+        answered. Another owner is refused 403, and an older sign-in 403
+        `sign_in_again`. `Range` is not taken: every request is answered
+        with the whole file, is a download of its own and asks anew. One
+        that is not `ready` is 409 `org_export_state`.
 
 
         The answer is a ZIP whose `manifest.json` carries the version of
@@ -5746,6 +5761,11 @@ paths:
         '200':
           description: The file.
           headers:
+            Content-Length:
+              description: The `size` of the download. An answer that ends short of it is not the whole file.
+              schema:
+                type: integer
+                format: int64
             Content-Disposition:
               schema:
                 type: string
@@ -5806,7 +5826,8 @@ paths:
         before does: a screen then shows neither the page nor any
         sentence about garam's staff (ADR-0484 decision 6). The routes
         garam's staff read by are garam-server's and are not described
-        here.
+        here. An organization that is being deleted answers 404 to each
+        of them too, and not `org.deleting`.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/pageSize'
@@ -5833,7 +5854,10 @@ paths:
       description: >-
         Takes a browser's session alone, of an owner whose person signed
         in within the last ten minutes. A bearer is refused 403,
-        whatever it names, and no bot's token is taken. Anybody but an
+        whatever it names, and no bot's token is taken. What decides is
+        the kind of the session and not how it is sent: another kind's
+        token in the cookie is refused 403 too. Who may not do it at all
+        is refused before `sign_in_again` is answered. Anybody but an
         owner is refused 403, and an older sign-in 403 `sign_in_again`
         (ADR-0484 decision 7).
 
@@ -5843,6 +5867,11 @@ paths:
         chats, messages, personal documents, email, secrets and the
         download of the company's data cannot be allowed. Every owner and
         administrator is told.
+
+
+        Each call makes a grant of its own, and several may be active at
+        once: ending one leaves the others. A caller that got no answer
+        reads `listStaffGrants` before it asks again.
       security:
         - sessionCookie: []
       parameters:
@@ -23718,8 +23747,9 @@ components:
         `unknown` is a change whose actor was not recorded. `staff` is
         one of garam's staff, by the name they went by then. `staff`,
         `garam`, `unknown` and, on an opening, a personal bot of the
-        owner have no `grn`; which personal bot it was is not recorded. `name` follows
-        the rule of `AccessLogName`.
+        owner have no `grn`; which personal bot it was is not recorded.
+        `name` follows the rule of `AccessLogName`, but for `staff`: it is
+        then always there, as the line holds it.
       required: [kind]
       properties:
         kind:
@@ -23882,7 +23912,8 @@ components:
             What the event was done to; of a line about the whole
             organization, the organization itself. Absent only where the
             caller may not read the thing or none is known; a reader then
-            shows the `kind`.
+            shows the `kind`. Of a line of kind `staff` it is always there,
+            its `name` only where the caller may read the thing.
         member:
           $ref: '#/components/schemas/AccessLogName'
           description: Who was put into or taken out of the team or project `item` names.
@@ -32951,15 +32982,17 @@ components:
         `forbidden` is answered.
     InboxRowKind:
       type: string
-      enum: [task, question, mail, request, event]
-      x-enum-varnames: [InboxTask, InboxQuestion, InboxMail, InboxRequest, InboxEvent]
+      enum: [task, question, mail, request, event, company]
+      x-enum-varnames: [InboxTask, InboxQuestion, InboxMail, InboxRequest, InboxEvent, InboxCompany]
       description: >-
         `task` is a thing another did in a task of the reader's, `question`
         a card a bot asked in a chat, `mail` a mail to the person, `request`
         a thing to allow or refuse, such as a held send, a seat or a
-        connector, and `event` a thing a service told. It is no closed list:
-        a screen that does not know a value draws the link alone and no
-        button.
+        connector, and `event` a thing a service told. `company` is
+        something done with the organization's data or with the access of
+        garam's staff, told to every owner and administrator (ADR-0484).
+        It is no closed list: a screen that does not know a value draws
+        the link alone and no button.
     InboxEventKind:
       type: string
       enum: [mentioned, replied, shared, gone]
@@ -32987,12 +33020,12 @@ components:
     InboxSubject:
       type: object
       required: [type, id]
-      description: The move, comment, question, card, mail, request or event a row is of.
+      description: The move, comment, question, card, mail, request, event or company matter a row is of.
       properties:
         type:
           type: string
-          enum: [move, comment, question, card, mail, request, event]
-          x-enum-varnames: [InboxOfMove, InboxOfComment, InboxOfQuestion, InboxOfCard, InboxOfMail, InboxOfRequest, InboxOfEvent]
+          enum: [move, comment, question, card, mail, request, event, company]
+          x-enum-varnames: [InboxOfMove, InboxOfComment, InboxOfQuestion, InboxOfCard, InboxOfMail, InboxOfRequest, InboxOfEvent, InboxOfCompany]
           description: >-
             It is no closed list: a screen that does not know a value draws
             the link alone and no button.
@@ -33008,6 +33041,16 @@ components:
         mentioned:
           type: boolean
           description: Whether the comment mentions the reader, with `type` `comment`.
+        company:
+          type: string
+          enum: [export_asked, export_downloaded, export_failed, staff_allowed, staff_changed, staff_ended]
+          x-enum-varnames: [InboxExportAsked, InboxExportDownloaded, InboxExportFailed, InboxStaffAllowed, InboxStaffChanged, InboxStaffEnded]
+          description: >-
+            What was done, with `type` `company`; the row's `from` is who
+            did it, absent where garam did. `export_failed` is told to who
+            asked for the download alone. It is no closed list: a screen
+            that does not know a value says that something was done with
+            the organization's data or access.
     InboxAsk:
       type: object
       required: [text, buttons]
@@ -33205,6 +33248,11 @@ components:
         `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>` or
         `#request=<id>` is a chat with a bot, a mail of it or what it asks
         to be let do; a seat is named by its own GRN likewise.
+        `grn:<org>/iam/org-export/<id>` is a download of the
+        organization's data and `grn:<org>/iam/staff-grant/<id>` a grant
+        to garam's staff. They are on a row of kind `company` alone, and
+        no task links them. Its `preview` is `read` and its `title` the
+        organization's name for every reader; an owner alone opens it.
 
         Outside garam it is an `https` address.
 

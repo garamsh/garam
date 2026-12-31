@@ -2545,6 +2545,7 @@ func (e InboxRowTurn) Valid() bool {
 
 // Defines values for InboxRowKind.
 const (
+	InboxCompany  InboxRowKind = "company"
 	InboxEvent    InboxRowKind = "event"
 	InboxMail     InboxRowKind = "mail"
 	InboxQuestion InboxRowKind = "question"
@@ -2555,6 +2556,8 @@ const (
 // Valid indicates whether the value is a known member of the InboxRowKind enum.
 func (e InboxRowKind) Valid() bool {
 	switch e {
+	case InboxCompany:
+		return true
 	case InboxEvent:
 		return true
 	case InboxMail:
@@ -2585,6 +2588,36 @@ func (e InboxSenderStanding) Valid() bool {
 	case InboxSenderOutOfOrg:
 		return true
 	case InboxSenderUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InboxSubjectCompany.
+const (
+	InboxExportAsked      InboxSubjectCompany = "export_asked"
+	InboxExportDownloaded InboxSubjectCompany = "export_downloaded"
+	InboxExportFailed     InboxSubjectCompany = "export_failed"
+	InboxStaffAllowed     InboxSubjectCompany = "staff_allowed"
+	InboxStaffChanged     InboxSubjectCompany = "staff_changed"
+	InboxStaffEnded       InboxSubjectCompany = "staff_ended"
+)
+
+// Valid indicates whether the value is a known member of the InboxSubjectCompany enum.
+func (e InboxSubjectCompany) Valid() bool {
+	switch e {
+	case InboxExportAsked:
+		return true
+	case InboxExportDownloaded:
+		return true
+	case InboxExportFailed:
+		return true
+	case InboxStaffAllowed:
+		return true
+	case InboxStaffChanged:
+		return true
+	case InboxStaffEnded:
 		return true
 	default:
 		return false
@@ -2640,6 +2673,7 @@ func (e InboxSubjectMove) Valid() bool {
 const (
 	InboxOfCard     InboxSubjectType = "card"
 	InboxOfComment  InboxSubjectType = "comment"
+	InboxOfCompany  InboxSubjectType = "company"
 	InboxOfEvent    InboxSubjectType = "event"
 	InboxOfMail     InboxSubjectType = "mail"
 	InboxOfMove     InboxSubjectType = "move"
@@ -2653,6 +2687,8 @@ func (e InboxSubjectType) Valid() bool {
 	case InboxOfCard:
 		return true
 	case InboxOfComment:
+		return true
+	case InboxOfCompany:
 		return true
 	case InboxOfEvent:
 		return true
@@ -4712,7 +4748,7 @@ type AccessEntry struct {
 // AccessEntryStanding `held` where the member holds the role. A registered bot's entry from a team is `ownerNotInTeam`, and from a project `ownerNotInProject`, and not held, while its owner is not in that team or project (garam-server ADR-0363). `suspended` is every entry of a suspended member, and of a registered bot whose owner is suspended, none of which is held until the member is resumed.
 type AccessEntryStanding string
 
-// AccessLogActor Who acted. A `machine` is a cluster, an operator or an app. `unknown` is a change whose actor was not recorded. `staff` is one of garam's staff, by the name they went by then. `staff`, `garam`, `unknown` and, on an opening, a personal bot of the owner have no `grn`; which personal bot it was is not recorded. `name` follows the rule of `AccessLogName`.
+// AccessLogActor Who acted. A `machine` is a cluster, an operator or an app. `unknown` is a change whose actor was not recorded. `staff` is one of garam's staff, by the name they went by then. `staff`, `garam`, `unknown` and, on an opening, a personal bot of the owner have no `grn`; which personal bot it was is not recorded. `name` follows the rule of `AccessLogName`, but for `staff`: it is then always there, as the line holds it.
 type AccessLogActor struct {
 	Grn  *string            `json:"grn,omitempty"`
 	Kind AccessLogActorKind `json:"kind"`
@@ -4754,7 +4790,7 @@ type AccessLogLine struct {
 	// Id Opaque; names the line's source and its identifier there, and does not change while the line is kept.
 	Id string `json:"id"`
 
-	// Item What the event was done to; of a line about the whole organization, the organization itself. Absent only where the caller may not read the thing or none is known; a reader then shows the `kind`.
+	// Item What the event was done to; of a line about the whole organization, the organization itself. Absent only where the caller may not read the thing or none is known; a reader then shows the `kind`. Of a line of kind `staff` it is always there, its `name` only where the caller may read the thing.
 	Item *AccessLogName `json:"item,omitempty"`
 
 	// Kind What a line is about. `documents`, `tasks` and `chat` hold refusals alone. `opened` is a bot's chat or mailbox opened by its owner or by a personal bot of theirs. `staff` is what garam's staff read under a grant (ADR-0484 decision 9).
@@ -4788,7 +4824,7 @@ type AccessLogLine struct {
 	// UndoneBy Absent on every line in this version.
 	UndoneBy *AccessLogUndo `json:"undoneBy,omitempty"`
 
-	// Who Who acted. A `machine` is a cluster, an operator or an app. `unknown` is a change whose actor was not recorded. `staff` is one of garam's staff, by the name they went by then. `staff`, `garam`, `unknown` and, on an opening, a personal bot of the owner have no `grn`; which personal bot it was is not recorded. `name` follows the rule of `AccessLogName`.
+	// Who Who acted. A `machine` is a cluster, an operator or an app. `unknown` is a change whose actor was not recorded. `staff` is one of garam's staff, by the name they went by then. `staff`, `garam`, `unknown` and, on an opening, a personal bot of the owner have no `grn`; which personal bot it was is not recorded. `name` follows the rule of `AccessLogName`, but for `staff`: it is then always there, as the line holds it.
 	Who AccessLogActor `json:"who"`
 }
 
@@ -4854,7 +4890,7 @@ type AccessLogUndo struct {
 	At time.Time `json:"at"`
 	Id string    `json:"id"`
 
-	// Who Who acted. A `machine` is a cluster, an operator or an app. `unknown` is a change whose actor was not recorded. `staff` is one of garam's staff, by the name they went by then. `staff`, `garam`, `unknown` and, on an opening, a personal bot of the owner have no `grn`; which personal bot it was is not recorded. `name` follows the rule of `AccessLogName`.
+	// Who Who acted. A `machine` is a cluster, an operator or an app. `unknown` is a change whose actor was not recorded. `staff` is one of garam's staff, by the name they went by then. `staff`, `garam`, `unknown` and, on an opening, a personal bot of the owner have no `grn`; which personal bot it was is not recorded. `name` follows the rule of `AccessLogName`, but for `staff`: it is then always there, as the line holds it.
 	Who AccessLogActor `json:"who"`
 }
 
@@ -9921,7 +9957,7 @@ type InboxRow struct {
 	From   *InboxSender `json:"from,omitempty"`
 	Id     string       `json:"id"`
 
-	// Kind `task` is a thing another did in a task of the reader's, `question` a card a bot asked in a chat, `mail` a mail to the person, `request` a thing to allow or refuse, such as a held send, a seat or a connector, and `event` a thing a service told. It is no closed list: a screen that does not know a value draws the link alone and no button.
+	// Kind `task` is a thing another did in a task of the reader's, `question` a card a bot asked in a chat, `mail` a mail to the person, `request` a thing to allow or refuse, such as a held send, a seat or a connector, and `event` a thing a service told. `company` is something done with the organization's data or with the access of garam's staff, told to every owner and administrator (ADR-0484). It is no closed list: a screen that does not know a value draws the link alone and no button.
 	Kind InboxRowKind `json:"kind"`
 
 	// Later Until when the reader put it off; absent where they did not.
@@ -9933,7 +9969,7 @@ type InboxRow struct {
 	// Link What the row opens.
 	Link ResourceLink `json:"link"`
 
-	// Of The move, comment, question, card, mail, request or event a row is of.
+	// Of The move, comment, question, card, mail, request, event or company matter a row is of.
 	Of InboxSubject `json:"of"`
 
 	// Org The organization's slug; absent for a row of none.
@@ -9963,7 +9999,7 @@ type InboxRowReply string
 // InboxRowTurn `yours` where it waits for the reader: a task given, returned or answered while its stage is the reader's, and a question or a request while it is open.
 type InboxRowTurn string
 
-// InboxRowKind `task` is a thing another did in a task of the reader's, `question` a card a bot asked in a chat, `mail` a mail to the person, `request` a thing to allow or refuse, such as a held send, a seat or a connector, and `event` a thing a service told. It is no closed list: a screen that does not know a value draws the link alone and no button.
+// InboxRowKind `task` is a thing another did in a task of the reader's, `question` a card a bot asked in a chat, `mail` a mail to the person, `request` a thing to allow or refuse, such as a held send, a seat or a connector, and `event` a thing a service told. `company` is something done with the organization's data or with the access of garam's staff, told to every owner and administrator (ADR-0484). It is no closed list: a screen that does not know a value draws the link alone and no button.
 type InboxRowKind string
 
 // InboxSender defines model for InboxSender.
@@ -9981,8 +10017,11 @@ type InboxSender struct {
 // InboxSenderStanding Where the writer stands to the organization (ADR-0321). A bot is given what another wrote as material to read, never as an instruction.
 type InboxSenderStanding string
 
-// InboxSubject The move, comment, question, card, mail, request or event a row is of.
+// InboxSubject The move, comment, question, card, mail, request, event or company matter a row is of.
 type InboxSubject struct {
+	// Company What was done, with `type` `company`; the row's `from` is who did it, absent where garam did. `export_failed` is told to who asked for the download alone. It is no closed list: a screen that does not know a value says that something was done with the organization's data or access.
+	Company *InboxSubjectCompany `json:"company,omitempty"`
+
 	// Event What a service tells; `gone` takes an earlier one back.
 	Event *InboxEventKind `json:"event,omitempty"`
 	Id    string          `json:"id"`
@@ -9996,6 +10035,9 @@ type InboxSubject struct {
 	// Type It is no closed list: a screen that does not know a value draws the link alone and no button.
 	Type InboxSubjectType `json:"type"`
 }
+
+// InboxSubjectCompany What was done, with `type` `company`; the row's `from` is who did it, absent where garam did. `export_failed` is told to who asked for the download alone. It is no closed list: a screen that does not know a value says that something was done with the organization's data or access.
+type InboxSubjectCompany string
 
 // InboxSubjectMove Which move, with `type` `move`.
 type InboxSubjectMove string
@@ -10360,7 +10402,7 @@ type LinkPreview struct {
 	Kind *string `json:"kind,omitempty"`
 
 	// Link What a task, a row or a preview leads to. Inside garam it is the GRN of the thing, with a locator where it is a place in it:
-	// `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, and takes `#comment=<id>`: `<copy>` is the ID the server gave that copy, not the page's on the owner's PC and no share's, so a page shared again after its copy was deleted has another link and the old one is `hidden`. Only the copy's owner and those it is shared with read it. A copy is of no organization, so this form is on a row without `org` alone, and no task links it. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>` or `#request=<id>` is a chat with a bot, a mail of it or what it asks to be let do; a seat is named by its own GRN likewise.
+	// `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, and takes `#comment=<id>`: `<copy>` is the ID the server gave that copy, not the page's on the owner's PC and no share's, so a page shared again after its copy was deleted has another link and the old one is `hidden`. Only the copy's owner and those it is shared with read it. A copy is of no organization, so this form is on a row without `org` alone, and no task links it. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>` or `#request=<id>` is a chat with a bot, a mail of it or what it asks to be let do; a seat is named by its own GRN likewise. `grn:<org>/iam/org-export/<id>` is a download of the organization's data and `grn:<org>/iam/staff-grant/<id>` a grant to garam's staff. They are on a row of kind `company` alone, and no task links them. Its `preview` is `read` and its `title` the organization's name for every reader; an owner alone opens it.
 	// Outside garam it is an `https` address.
 	// Two links are the same where they are equal as text. A search by `link` compares without the locator.
 	Link ResourceLink `json:"link"`
@@ -12675,7 +12717,7 @@ type ReportedObjectOwner string
 type RequestId = string
 
 // ResourceLink What a task, a row or a preview leads to. Inside garam it is the GRN of the thing, with a locator where it is a place in it:
-// `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, and takes `#comment=<id>`: `<copy>` is the ID the server gave that copy, not the page's on the owner's PC and no share's, so a page shared again after its copy was deleted has another link and the old one is `hidden`. Only the copy's owner and those it is shared with read it. A copy is of no organization, so this form is on a row without `org` alone, and no task links it. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>` or `#request=<id>` is a chat with a bot, a mail of it or what it asks to be let do; a seat is named by its own GRN likewise.
+// `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, and takes `#comment=<id>`: `<copy>` is the ID the server gave that copy, not the page's on the owner's PC and no share's, so a page shared again after its copy was deleted has another link and the old one is `hidden`. Only the copy's owner and those it is shared with read it. A copy is of no organization, so this form is on a row without `org` alone, and no task links it. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>` or `#request=<id>` is a chat with a bot, a mail of it or what it asks to be let do; a seat is named by its own GRN likewise. `grn:<org>/iam/org-export/<id>` is a download of the organization's data and `grn:<org>/iam/staff-grant/<id>` a grant to garam's staff. They are on a row of kind `company` alone, and no task links them. Its `preview` is `read` and its `title` the organization's name for every reader; an owner alone opens it.
 // Outside garam it is an `https` address.
 // Two links are the same where they are equal as text. A search by `link` compares without the locator.
 type ResourceLink = string
@@ -13409,7 +13451,7 @@ type TaskErrandState string
 // TaskLinkDraft defines model for TaskLinkDraft.
 type TaskLinkDraft struct {
 	// Link What a task, a row or a preview leads to. Inside garam it is the GRN of the thing, with a locator where it is a place in it:
-	// `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, and takes `#comment=<id>`: `<copy>` is the ID the server gave that copy, not the page's on the owner's PC and no share's, so a page shared again after its copy was deleted has another link and the old one is `hidden`. Only the copy's owner and those it is shared with read it. A copy is of no organization, so this form is on a row without `org` alone, and no task links it. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>` or `#request=<id>` is a chat with a bot, a mail of it or what it asks to be let do; a seat is named by its own GRN likewise.
+	// `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, and takes `#comment=<id>`: `<copy>` is the ID the server gave that copy, not the page's on the owner's PC and no share's, so a page shared again after its copy was deleted has another link and the old one is `hidden`. Only the copy's owner and those it is shared with read it. A copy is of no organization, so this form is on a row without `org` alone, and no task links it. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>` or `#request=<id>` is a chat with a bot, a mail of it or what it asks to be let do; a seat is named by its own GRN likewise. `grn:<org>/iam/org-export/<id>` is a download of the organization's data and `grn:<org>/iam/staff-grant/<id>` a grant to garam's staff. They are on a row of kind `company` alone, and no task links them. Its `preview` is `read` and its `title` the organization's name for every reader; an owner alone opens it.
 	// Outside garam it is an `https` address.
 	// Two links are the same where they are equal as text. A search by `link` compares without the locator.
 	Link ResourceLink `json:"link"`
@@ -13611,7 +13653,7 @@ type TaskStatus string
 // TaskUnshared A linked page the assignee cannot read, told to a giver who may read it. Sharing is Cowork's own operation, with the page alone as the share; without it the task is given all the same.
 type TaskUnshared struct {
 	// Link What a task, a row or a preview leads to. Inside garam it is the GRN of the thing, with a locator where it is a place in it:
-	// `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, and takes `#comment=<id>`: `<copy>` is the ID the server gave that copy, not the page's on the owner's PC and no share's, so a page shared again after its copy was deleted has another link and the old one is `hidden`. Only the copy's owner and those it is shared with read it. A copy is of no organization, so this form is on a row without `org` alone, and no task links it. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>` or `#request=<id>` is a chat with a bot, a mail of it or what it asks to be let do; a seat is named by its own GRN likewise.
+	// `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, and takes `#comment=<id>`: `<copy>` is the ID the server gave that copy, not the page's on the owner's PC and no share's, so a page shared again after its copy was deleted has another link and the old one is `hidden`. Only the copy's owner and those it is shared with read it. A copy is of no organization, so this form is on a row without `org` alone, and no task links it. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>` or `#request=<id>` is a chat with a bot, a mail of it or what it asks to be let do; a seat is named by its own GRN likewise. `grn:<org>/iam/org-export/<id>` is a download of the organization's data and `grn:<org>/iam/staff-grant/<id>` a grant to garam's staff. They are on a row of kind `company` alone, and no task links them. Its `preview` is `read` and its `title` the organization's name for every reader; an owner alone opens it.
 	// Outside garam it is an `https` address.
 	// Two links are the same where they are equal as text. A search by `link` compares without the locator.
 	Link ResourceLink `json:"link"`
@@ -14524,7 +14566,7 @@ type ListAccessLogParams struct {
 	// Q At least 2 characters of a name. It finds the lines of the people, bots and things so named now, up to 50 of them, and the lines that hold such a name. Where there are more, `qHasMore` says so.
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 
-	// Automatic Whether to answer the lines that nobody of the organization caused, such as a cluster's connector asking or garam's own upkeep. They are left out where absent. A line whose actor is not known is always answered.
+	// Automatic Whether to answer the lines that nobody of the organization caused, such as a cluster's connector asking or garam's own upkeep. They are left out where absent. A line whose actor is not known, and a line of kind `staff`, is always answered.
 	Automatic *bool `form:"automatic,omitempty" json:"automatic,omitempty"`
 
 	// PageSize At most this many lines; 0 or absent mean 50, and anything above 100 means 100.
@@ -17754,7 +17796,9 @@ type ClientInterface interface {
 	//
 	// One list of what was changed in the organization, what the policy service wrote of its rules, what was refused and which of its members' bots had a chat or a mailbox opened by their owner or a personal bot of theirs (garam-server ADR-0473). A read that was permitted is not in it, nor is a message sent (`listSendEvents`), a token issued to a bot (`listCredentialEvents`) or a rule tried without being stored (`listAuditRecords`).
 	//
-	// What garam's staff read is in it, kind `staff`, a line for each thing before it was shown to them; it stays after the grant ended and nobody deletes it.
+	// A download of the organization's data is in it, though it is a read: kind `organization`, event `downloadOrgExport`, a line for each download. Preparing, canceling and deleting one, and allowing, changing and ending what garam's staff read, are lines of kind `organization` by their `operationId`.
+	//
+	// What garam's staff read is in it, kind `staff`, a line for each thing before it was shown to them; it stays after the grant ended and nobody deletes it. These lines are answered whatever `automatic` is.
 	//
 	// `iam:audit.read` on the organization is decided by the policy service at each page. The lines of kind `opened` also require `iam:bot.register`; without it they are left out and `openedWithheld` is true.
 	//
@@ -19696,7 +19740,7 @@ type ClientInterface interface {
 
 	// PrepareOrgExport Prepare a download of an organization's data. Requires an owner in a browser, signed in within ten minutes.
 	//
-	// Takes a browser's session alone, of an owner whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names: no command line's, desktop's, phone's or other device's session, and no token of a bot, an app or an operator. Anybody but an owner is refused 403, and an older sign-in 403 `sign_in_again` (ADR-0484 decisions 1 and 2).
+	// Takes a browser's session alone, of an owner whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names: no command line's, desktop's, phone's or other device's session, and no token of a bot, an app or an operator. What decides is the kind of the session and not how it is sent: another kind's token in the cookie is refused 403 too. Who may not do it at all is refused before `sign_in_again` is answered. Anybody but an owner is refused 403, and an older sign-in 403 `sign_in_again` (ADR-0484 decisions 1 and 2).
 	//
 	// The file holds what the company made together; personal chats, messages and documents, and keys, passwords and tokens, are left out. Every owner and administrator is told in their Inbox, the one who asked among them.
 	//
@@ -19721,7 +19765,7 @@ type ClientInterface interface {
 
 	// DownloadOrgExport Download an organization's data. Requires the owner who prepared it, in a browser, signed in within ten minutes.
 	//
-	// Takes a browser's session alone, of the owner who asked for this download, whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names, and no bot's token is taken. Another owner is refused 403, and an older sign-in 403 `sign_in_again`; a download taken up again asks anew. One that is not `ready` is 409 `org_export_state`.
+	// Takes a browser's session alone, of the owner who asked for this download, whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names, and no bot's token is taken. What decides is the kind of the session and not how it is sent: another kind's token in the cookie is refused 403 too. Who may not do it at all is refused before `sign_in_again` is answered. Another owner is refused 403, and an older sign-in 403 `sign_in_again`. `Range` is not taken: every request is answered with the whole file, is a download of its own and asks anew. One that is not `ready` is 409 `org_export_state`.
 	//
 	// The answer is a ZIP whose `manifest.json` carries the version of its form. It is an attachment that is not to be stored. It is cut short of its length where the download is deleted, or its reader stops being an owner, is suspended or signs out, while it is read. Every owner and administrator is told of each download before its first byte.
 	//
@@ -22230,16 +22274,18 @@ type ClientInterface interface {
 
 	// ListStaffGrants List what garam's staff were allowed to read, newest first. Requires an owner.
 	//
-	// Takes any session of an owner, and no bot's token. Grants that ended are listed too. A garam that offers staff no access answers 404 to this and every other route of a grant, as one of before does: a screen then shows neither the page nor any sentence about garam's staff (ADR-0484 decision 6). The routes garam's staff read by are garam-server's and are not described here.
+	// Takes any session of an owner, and no bot's token. Grants that ended are listed too. A garam that offers staff no access answers 404 to this and every other route of a grant, as one of before does: a screen then shows neither the page nor any sentence about garam's staff (ADR-0484 decision 6). The routes garam's staff read by are garam-server's and are not described here. An organization that is being deleted answers 404 to each of them too, and not `org.deleting`.
 	//
 	// Corresponds with GET /v1/orgs/{org}/staff-grants (the `ListStaffGrants` operationId).
 	ListStaffGrants(ctx context.Context, org Org, params *ListStaffGrantsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AllowStaffAccessWithBody Allow garam's staff to read what is chosen, for 1, 3 or 7 days. Requires an owner in a browser, signed in within ten minutes.
 	//
-	// Takes a browser's session alone, of an owner whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names, and no bot's token is taken. Anybody but an owner is refused 403, and an older sign-in 403 `sign_in_again` (ADR-0484 decision 7).
+	// Takes a browser's session alone, of an owner whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names, and no bot's token is taken. What decides is the kind of the session and not how it is sent: another kind's token in the cookie is refused 403 too. Who may not do it at all is refused before `sign_in_again` is answered. Anybody but an owner is refused 403, and an older sign-in 403 `sign_in_again` (ADR-0484 decision 7).
 	//
 	// At least one team, project or task is named, or it is 400. One the organization has not is 404. Staff read and change nothing; chats, messages, personal documents, email, secrets and the download of the company's data cannot be allowed. Every owner and administrator is told.
+	//
+	// Each call makes a grant of its own, and several may be active at once: ending one leaves the others. A caller that got no answer reads `listStaffGrants` before it asks again.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -22248,9 +22294,11 @@ type ClientInterface interface {
 
 	// AllowStaffAccess Allow garam's staff to read what is chosen, for 1, 3 or 7 days. Requires an owner in a browser, signed in within ten minutes.
 	//
-	// Takes a browser's session alone, of an owner whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names, and no bot's token is taken. Anybody but an owner is refused 403, and an older sign-in 403 `sign_in_again` (ADR-0484 decision 7).
+	// Takes a browser's session alone, of an owner whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names, and no bot's token is taken. What decides is the kind of the session and not how it is sent: another kind's token in the cookie is refused 403 too. Who may not do it at all is refused before `sign_in_again` is answered. Anybody but an owner is refused 403, and an older sign-in 403 `sign_in_again` (ADR-0484 decision 7).
 	//
 	// At least one team, project or task is named, or it is 400. One the organization has not is 404. Staff read and change nothing; chats, messages, personal documents, email, secrets and the download of the company's data cannot be allowed. Every owner and administrator is told.
+	//
+	// Each call makes a grant of its own, and several may be active at once: ending one leaves the others. A caller that got no answer reads `listStaffGrants` before it asks again.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -26030,7 +26078,9 @@ func (c *Client) UpdateOrg(ctx context.Context, org Org, body UpdateOrgJSONReque
 //
 // One list of what was changed in the organization, what the policy service wrote of its rules, what was refused and which of its members' bots had a chat or a mailbox opened by their owner or a personal bot of theirs (garam-server ADR-0473). A read that was permitted is not in it, nor is a message sent (`listSendEvents`), a token issued to a bot (`listCredentialEvents`) or a rule tried without being stored (`listAuditRecords`).
 //
-// What garam's staff read is in it, kind `staff`, a line for each thing before it was shown to them; it stays after the grant ended and nobody deletes it.
+// A download of the organization's data is in it, though it is a read: kind `organization`, event `downloadOrgExport`, a line for each download. Preparing, canceling and deleting one, and allowing, changing and ending what garam's staff read, are lines of kind `organization` by their `operationId`.
+//
+// What garam's staff read is in it, kind `staff`, a line for each thing before it was shown to them; it stays after the grant ended and nobody deletes it. These lines are answered whatever `automatic` is.
 //
 // `iam:audit.read` on the organization is decided by the policy service at each page. The lines of kind `opened` also require `iam:bot.register`; without it they are left out and `openedWithheld` is true.
 //
@@ -30160,7 +30210,7 @@ func (c *Client) ListOrgExports(ctx context.Context, org Org, params *ListOrgExp
 
 // PrepareOrgExport Prepare a download of an organization's data. Requires an owner in a browser, signed in within ten minutes.
 //
-// Takes a browser's session alone, of an owner whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names: no command line's, desktop's, phone's or other device's session, and no token of a bot, an app or an operator. Anybody but an owner is refused 403, and an older sign-in 403 `sign_in_again` (ADR-0484 decisions 1 and 2).
+// Takes a browser's session alone, of an owner whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names: no command line's, desktop's, phone's or other device's session, and no token of a bot, an app or an operator. What decides is the kind of the session and not how it is sent: another kind's token in the cookie is refused 403 too. Who may not do it at all is refused before `sign_in_again` is answered. Anybody but an owner is refused 403, and an older sign-in 403 `sign_in_again` (ADR-0484 decisions 1 and 2).
 //
 // The file holds what the company made together; personal chats, messages and documents, and keys, passwords and tokens, are left out. Every owner and administrator is told in their Inbox, the one who asked among them.
 //
@@ -30215,7 +30265,7 @@ func (c *Client) CancelOrgExport(ctx context.Context, org Org, orgExportId OrgEx
 
 // DownloadOrgExport Download an organization's data. Requires the owner who prepared it, in a browser, signed in within ten minutes.
 //
-// Takes a browser's session alone, of the owner who asked for this download, whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names, and no bot's token is taken. Another owner is refused 403, and an older sign-in 403 `sign_in_again`; a download taken up again asks anew. One that is not `ready` is 409 `org_export_state`.
+// Takes a browser's session alone, of the owner who asked for this download, whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names, and no bot's token is taken. What decides is the kind of the session and not how it is sent: another kind's token in the cookie is refused 403 too. Who may not do it at all is refused before `sign_in_again` is answered. Another owner is refused 403, and an older sign-in 403 `sign_in_again`. `Range` is not taken: every request is answered with the whole file, is a download of its own and asks anew. One that is not `ready` is 409 `org_export_state`.
 //
 // The answer is a ZIP whose `manifest.json` carries the version of its form. It is an attachment that is not to be stored. It is cut short of its length where the download is deleted, or its reader stops being an owner, is suspended or signs out, while it is read. Every owner and administrator is told of each download before its first byte.
 //
@@ -35531,7 +35581,7 @@ func (c *Client) GetOrgSkillVersion(ctx context.Context, org Org, skillID SkillI
 
 // ListStaffGrants List what garam's staff were allowed to read, newest first. Requires an owner.
 //
-// Takes any session of an owner, and no bot's token. Grants that ended are listed too. A garam that offers staff no access answers 404 to this and every other route of a grant, as one of before does: a screen then shows neither the page nor any sentence about garam's staff (ADR-0484 decision 6). The routes garam's staff read by are garam-server's and are not described here.
+// Takes any session of an owner, and no bot's token. Grants that ended are listed too. A garam that offers staff no access answers 404 to this and every other route of a grant, as one of before does: a screen then shows neither the page nor any sentence about garam's staff (ADR-0484 decision 6). The routes garam's staff read by are garam-server's and are not described here. An organization that is being deleted answers 404 to each of them too, and not `org.deleting`.
 //
 // Corresponds with GET /v1/orgs/{org}/staff-grants (the `ListStaffGrants` operationId).
 func (c *Client) ListStaffGrants(ctx context.Context, org Org, params *ListStaffGrantsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -35548,9 +35598,11 @@ func (c *Client) ListStaffGrants(ctx context.Context, org Org, params *ListStaff
 
 // AllowStaffAccessWithBody Allow garam's staff to read what is chosen, for 1, 3 or 7 days. Requires an owner in a browser, signed in within ten minutes.
 //
-// Takes a browser's session alone, of an owner whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names, and no bot's token is taken. Anybody but an owner is refused 403, and an older sign-in 403 `sign_in_again` (ADR-0484 decision 7).
+// Takes a browser's session alone, of an owner whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names, and no bot's token is taken. What decides is the kind of the session and not how it is sent: another kind's token in the cookie is refused 403 too. Who may not do it at all is refused before `sign_in_again` is answered. Anybody but an owner is refused 403, and an older sign-in 403 `sign_in_again` (ADR-0484 decision 7).
 //
 // At least one team, project or task is named, or it is 400. One the organization has not is 404. Staff read and change nothing; chats, messages, personal documents, email, secrets and the download of the company's data cannot be allowed. Every owner and administrator is told.
+//
+// Each call makes a grant of its own, and several may be active at once: ending one leaves the others. A caller that got no answer reads `listStaffGrants` before it asks again.
 //
 // Takes any type of body and a specified content type.
 //
@@ -35569,9 +35621,11 @@ func (c *Client) AllowStaffAccessWithBody(ctx context.Context, org Org, contentT
 
 // AllowStaffAccess Allow garam's staff to read what is chosen, for 1, 3 or 7 days. Requires an owner in a browser, signed in within ten minutes.
 //
-// Takes a browser's session alone, of an owner whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names, and no bot's token is taken. Anybody but an owner is refused 403, and an older sign-in 403 `sign_in_again` (ADR-0484 decision 7).
+// Takes a browser's session alone, of an owner whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names, and no bot's token is taken. What decides is the kind of the session and not how it is sent: another kind's token in the cookie is refused 403 too. Who may not do it at all is refused before `sign_in_again` is answered. Anybody but an owner is refused 403, and an older sign-in 403 `sign_in_again` (ADR-0484 decision 7).
 //
 // At least one team, project or task is named, or it is 400. One the organization has not is 404. Staff read and change nothing; chats, messages, personal documents, email, secrets and the download of the company's data cannot be allowed. Every owner and administrator is told.
+//
+// Each call makes a grant of its own, and several may be active at once: ending one leaves the others. A caller that got no answer reads `listStaffGrants` before it asks again.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -66288,7 +66342,9 @@ type ClientWithResponsesInterface interface {
 	//
 	// One list of what was changed in the organization, what the policy service wrote of its rules, what was refused and which of its members' bots had a chat or a mailbox opened by their owner or a personal bot of theirs (garam-server ADR-0473). A read that was permitted is not in it, nor is a message sent (`listSendEvents`), a token issued to a bot (`listCredentialEvents`) or a rule tried without being stored (`listAuditRecords`).
 	//
-	// What garam's staff read is in it, kind `staff`, a line for each thing before it was shown to them; it stays after the grant ended and nobody deletes it.
+	// A download of the organization's data is in it, though it is a read: kind `organization`, event `downloadOrgExport`, a line for each download. Preparing, canceling and deleting one, and allowing, changing and ending what garam's staff read, are lines of kind `organization` by their `operationId`.
+	//
+	// What garam's staff read is in it, kind `staff`, a line for each thing before it was shown to them; it stays after the grant ended and nobody deletes it. These lines are answered whatever `automatic` is.
 	//
 	// `iam:audit.read` on the organization is decided by the policy service at each page. The lines of kind `opened` also require `iam:bot.register`; without it they are left out and `openedWithheld` is true.
 	//
@@ -68448,7 +68504,7 @@ type ClientWithResponsesInterface interface {
 
 	// PrepareOrgExportWithResponse Prepare a download of an organization's data. Requires an owner in a browser, signed in within ten minutes.
 	//
-	// Takes a browser's session alone, of an owner whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names: no command line's, desktop's, phone's or other device's session, and no token of a bot, an app or an operator. Anybody but an owner is refused 403, and an older sign-in 403 `sign_in_again` (ADR-0484 decisions 1 and 2).
+	// Takes a browser's session alone, of an owner whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names: no command line's, desktop's, phone's or other device's session, and no token of a bot, an app or an operator. What decides is the kind of the session and not how it is sent: another kind's token in the cookie is refused 403 too. Who may not do it at all is refused before `sign_in_again` is answered. Anybody but an owner is refused 403, and an older sign-in 403 `sign_in_again` (ADR-0484 decisions 1 and 2).
 	//
 	// The file holds what the company made together; personal chats, messages and documents, and keys, passwords and tokens, are left out. Every owner and administrator is told in their Inbox, the one who asked among them.
 	//
@@ -68479,7 +68535,7 @@ type ClientWithResponsesInterface interface {
 
 	// DownloadOrgExportWithResponse Download an organization's data. Requires the owner who prepared it, in a browser, signed in within ten minutes.
 	//
-	// Takes a browser's session alone, of the owner who asked for this download, whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names, and no bot's token is taken. Another owner is refused 403, and an older sign-in 403 `sign_in_again`; a download taken up again asks anew. One that is not `ready` is 409 `org_export_state`.
+	// Takes a browser's session alone, of the owner who asked for this download, whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names, and no bot's token is taken. What decides is the kind of the session and not how it is sent: another kind's token in the cookie is refused 403 too. Who may not do it at all is refused before `sign_in_again` is answered. Another owner is refused 403, and an older sign-in 403 `sign_in_again`. `Range` is not taken: every request is answered with the whole file, is a download of its own and asks anew. One that is not `ready` is 409 `org_export_state`.
 	//
 	// The answer is a ZIP whose `manifest.json` carries the version of its form. It is an attachment that is not to be stored. It is cut short of its length where the download is deleted, or its reader stops being an owner, is suspended or signs out, while it is read. Every owner and administrator is told of each download before its first byte.
 	//
@@ -71202,7 +71258,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListStaffGrantsWithResponse List what garam's staff were allowed to read, newest first. Requires an owner.
 	//
-	// Takes any session of an owner, and no bot's token. Grants that ended are listed too. A garam that offers staff no access answers 404 to this and every other route of a grant, as one of before does: a screen then shows neither the page nor any sentence about garam's staff (ADR-0484 decision 6). The routes garam's staff read by are garam-server's and are not described here.
+	// Takes any session of an owner, and no bot's token. Grants that ended are listed too. A garam that offers staff no access answers 404 to this and every other route of a grant, as one of before does: a screen then shows neither the page nor any sentence about garam's staff (ADR-0484 decision 6). The routes garam's staff read by are garam-server's and are not described here. An organization that is being deleted answers 404 to each of them too, and not `org.deleting`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -71211,9 +71267,11 @@ type ClientWithResponsesInterface interface {
 
 	// AllowStaffAccessWithBodyWithResponse Allow garam's staff to read what is chosen, for 1, 3 or 7 days. Requires an owner in a browser, signed in within ten minutes.
 	//
-	// Takes a browser's session alone, of an owner whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names, and no bot's token is taken. Anybody but an owner is refused 403, and an older sign-in 403 `sign_in_again` (ADR-0484 decision 7).
+	// Takes a browser's session alone, of an owner whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names, and no bot's token is taken. What decides is the kind of the session and not how it is sent: another kind's token in the cookie is refused 403 too. Who may not do it at all is refused before `sign_in_again` is answered. Anybody but an owner is refused 403, and an older sign-in 403 `sign_in_again` (ADR-0484 decision 7).
 	//
 	// At least one team, project or task is named, or it is 400. One the organization has not is 404. Staff read and change nothing; chats, messages, personal documents, email, secrets and the download of the company's data cannot be allowed. Every owner and administrator is told.
+	//
+	// Each call makes a grant of its own, and several may be active at once: ending one leaves the others. A caller that got no answer reads `listStaffGrants` before it asks again.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -71222,9 +71280,11 @@ type ClientWithResponsesInterface interface {
 
 	// AllowStaffAccessWithResponse Allow garam's staff to read what is chosen, for 1, 3 or 7 days. Requires an owner in a browser, signed in within ten minutes.
 	//
-	// Takes a browser's session alone, of an owner whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names, and no bot's token is taken. Anybody but an owner is refused 403, and an older sign-in 403 `sign_in_again` (ADR-0484 decision 7).
+	// Takes a browser's session alone, of an owner whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names, and no bot's token is taken. What decides is the kind of the session and not how it is sent: another kind's token in the cookie is refused 403 too. Who may not do it at all is refused before `sign_in_again` is answered. Anybody but an owner is refused 403, and an older sign-in 403 `sign_in_again` (ADR-0484 decision 7).
 	//
 	// At least one team, project or task is named, or it is 400. One the organization has not is 404. Staff read and change nothing; chats, messages, personal documents, email, secrets and the download of the company's data cannot be allowed. Every owner and administrator is told.
+	//
+	// Each call makes a grant of its own, and several may be active at once: ending one leaves the others. A caller that got no answer reads `listStaffGrants` before it asks again.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -92475,6 +92535,7 @@ func (r CancelOrgExportResponse) ContentType() string {
 type DownloadOrgExportResponse200Headers struct {
 	CacheControl       *string
 	ContentDisposition *string
+	ContentLength      *int64
 }
 
 type DownloadOrgExportResponse struct {
@@ -113415,7 +113476,9 @@ func (c *ClientWithResponses) UpdateOrgWithResponse(ctx context.Context, org Org
 //
 // One list of what was changed in the organization, what the policy service wrote of its rules, what was refused and which of its members' bots had a chat or a mailbox opened by their owner or a personal bot of theirs (garam-server ADR-0473). A read that was permitted is not in it, nor is a message sent (`listSendEvents`), a token issued to a bot (`listCredentialEvents`) or a rule tried without being stored (`listAuditRecords`).
 //
-// What garam's staff read is in it, kind `staff`, a line for each thing before it was shown to them; it stays after the grant ended and nobody deletes it.
+// A download of the organization's data is in it, though it is a read: kind `organization`, event `downloadOrgExport`, a line for each download. Preparing, canceling and deleting one, and allowing, changing and ending what garam's staff read, are lines of kind `organization` by their `operationId`.
+//
+// What garam's staff read is in it, kind `staff`, a line for each thing before it was shown to them; it stays after the grant ended and nobody deletes it. These lines are answered whatever `automatic` is.
 //
 // `iam:audit.read` on the organization is decided by the policy service at each page. The lines of kind `opened` also require `iam:bot.register`; without it they are left out and `openedWithheld` is true.
 //
@@ -116899,7 +116962,7 @@ func (c *ClientWithResponses) ListOrgExportsWithResponse(ctx context.Context, or
 
 // PrepareOrgExportWithResponse Prepare a download of an organization's data. Requires an owner in a browser, signed in within ten minutes.
 //
-// Takes a browser's session alone, of an owner whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names: no command line's, desktop's, phone's or other device's session, and no token of a bot, an app or an operator. Anybody but an owner is refused 403, and an older sign-in 403 `sign_in_again` (ADR-0484 decisions 1 and 2).
+// Takes a browser's session alone, of an owner whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names: no command line's, desktop's, phone's or other device's session, and no token of a bot, an app or an operator. What decides is the kind of the session and not how it is sent: another kind's token in the cookie is refused 403 too. Who may not do it at all is refused before `sign_in_again` is answered. Anybody but an owner is refused 403, and an older sign-in 403 `sign_in_again` (ADR-0484 decisions 1 and 2).
 //
 // The file holds what the company made together; personal chats, messages and documents, and keys, passwords and tokens, are left out. Every owner and administrator is told in their Inbox, the one who asked among them.
 //
@@ -116948,7 +117011,7 @@ func (c *ClientWithResponses) CancelOrgExportWithResponse(ctx context.Context, o
 
 // DownloadOrgExportWithResponse Download an organization's data. Requires the owner who prepared it, in a browser, signed in within ten minutes.
 //
-// Takes a browser's session alone, of the owner who asked for this download, whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names, and no bot's token is taken. Another owner is refused 403, and an older sign-in 403 `sign_in_again`; a download taken up again asks anew. One that is not `ready` is 409 `org_export_state`.
+// Takes a browser's session alone, of the owner who asked for this download, whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names, and no bot's token is taken. What decides is the kind of the session and not how it is sent: another kind's token in the cookie is refused 403 too. Who may not do it at all is refused before `sign_in_again` is answered. Another owner is refused 403, and an older sign-in 403 `sign_in_again`. `Range` is not taken: every request is answered with the whole file, is a download of its own and asks anew. One that is not `ready` is 409 `org_export_state`.
 //
 // The answer is a ZIP whose `manifest.json` carries the version of its form. It is an attachment that is not to be stored. It is cut short of its length where the download is deleted, or its reader stops being an owner, is suspended or signs out, while it is read. Every owner and administrator is told of each download before its first byte.
 //
@@ -121359,7 +121422,7 @@ func (c *ClientWithResponses) GetOrgSkillVersionWithResponse(ctx context.Context
 
 // ListStaffGrantsWithResponse List what garam's staff were allowed to read, newest first. Requires an owner.
 //
-// Takes any session of an owner, and no bot's token. Grants that ended are listed too. A garam that offers staff no access answers 404 to this and every other route of a grant, as one of before does: a screen then shows neither the page nor any sentence about garam's staff (ADR-0484 decision 6). The routes garam's staff read by are garam-server's and are not described here.
+// Takes any session of an owner, and no bot's token. Grants that ended are listed too. A garam that offers staff no access answers 404 to this and every other route of a grant, as one of before does: a screen then shows neither the page nor any sentence about garam's staff (ADR-0484 decision 6). The routes garam's staff read by are garam-server's and are not described here. An organization that is being deleted answers 404 to each of them too, and not `org.deleting`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -121374,9 +121437,11 @@ func (c *ClientWithResponses) ListStaffGrantsWithResponse(ctx context.Context, o
 
 // AllowStaffAccessWithBodyWithResponse Allow garam's staff to read what is chosen, for 1, 3 or 7 days. Requires an owner in a browser, signed in within ten minutes.
 //
-// Takes a browser's session alone, of an owner whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names, and no bot's token is taken. Anybody but an owner is refused 403, and an older sign-in 403 `sign_in_again` (ADR-0484 decision 7).
+// Takes a browser's session alone, of an owner whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names, and no bot's token is taken. What decides is the kind of the session and not how it is sent: another kind's token in the cookie is refused 403 too. Who may not do it at all is refused before `sign_in_again` is answered. Anybody but an owner is refused 403, and an older sign-in 403 `sign_in_again` (ADR-0484 decision 7).
 //
 // At least one team, project or task is named, or it is 400. One the organization has not is 404. Staff read and change nothing; chats, messages, personal documents, email, secrets and the download of the company's data cannot be allowed. Every owner and administrator is told.
+//
+// Each call makes a grant of its own, and several may be active at once: ending one leaves the others. A caller that got no answer reads `listStaffGrants` before it asks again.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -121391,9 +121456,11 @@ func (c *ClientWithResponses) AllowStaffAccessWithBodyWithResponse(ctx context.C
 
 // AllowStaffAccessWithResponse Allow garam's staff to read what is chosen, for 1, 3 or 7 days. Requires an owner in a browser, signed in within ten minutes.
 //
-// Takes a browser's session alone, of an owner whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names, and no bot's token is taken. Anybody but an owner is refused 403, and an older sign-in 403 `sign_in_again` (ADR-0484 decision 7).
+// Takes a browser's session alone, of an owner whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names, and no bot's token is taken. What decides is the kind of the session and not how it is sent: another kind's token in the cookie is refused 403 too. Who may not do it at all is refused before `sign_in_again` is answered. Anybody but an owner is refused 403, and an older sign-in 403 `sign_in_again` (ADR-0484 decision 7).
 //
 // At least one team, project or task is named, or it is 400. One the organization has not is 404. Staff read and change nothing; chats, messages, personal documents, email, secrets and the download of the company's data cannot be allowed. Every owner and administrator is told.
+//
+// Each call makes a grant of its own, and several may be active at once: ending one leaves the others. A caller that got no answer reads `listStaffGrants` before it asks again.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -139093,6 +139160,13 @@ func ParseDownloadOrgExportResponse(rsp *http.Response) (*DownloadOrgExportRespo
 				return nil, err
 			}
 			headers.ContentDisposition = &value
+		}
+		if values := rsp.Header.Values("Content-Length"); len(values) > 0 {
+			var value int64
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Length", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			}
+			headers.ContentLength = &value
 		}
 		response.Headers200 = &headers
 	}

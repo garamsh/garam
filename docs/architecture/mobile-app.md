@@ -218,6 +218,28 @@ until Cowork is read there.
   it. Its keys are the system's, and the approval is timed by the
   phone's clock that counts its sleep (`lib/devices/phone_joining.dart`).
   No screen reaches it yet.
+- **A person with none of their devices left starts a new list** from the
+  screen that asks for a PC's code (`lib/devices/new_list.dart`). Nothing
+  this phone has is replaced until garam holds the new list: its keys are
+  made beside the ones in use, and its first entry is kept, in a file
+  written to the disk, until it is known whether garam took it. The list
+  is begun only over the one the person was asked about, and the system
+  asks for them outside the list's turn. A refusal or a turn back
+  destroys the new keys alone. An entry whose new keys are gone is
+  dropped and never sent, and a drop forgets the entry before the keys.
+  An answer that is lost is settled by reading which list garam holds,
+  before the list is next followed. The entry is given up only where
+  garam is heard to hold another list, and is sent again only where the
+  person asks, which begins no other list. The screen says that one waits,
+  and lets it be given up while garam still has the old one. An
+  unfinished one of another account is said to go, and goes, before new
+  keys are made. Where an account has a list, the person signs in once
+  more first. A phone already in the list is led to adding a PC instead,
+  unless the system gave up its approval key, and then it may begin anew.
+- **The linking screen opens by itself only where garam answered** and
+  this phone is in no list, or signs nothing. A list on garam that is not
+  this phone's is said in a line on the home, which the person presses
+  (`specs/remote-devices` §5.8).
 - **A change of the ways to sign in is told over every tab**
   (`lib/sign_ins/change_notice.dart`, garam ADR-0462 decision 16), the
   newest first, from what `GET /v1/me` names. It is read as the app

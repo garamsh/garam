@@ -109,6 +109,8 @@ Future<void> _check() async {
   await joining.destroy('check');
   _expect(await joining.identity('check') == null, 'the keys are still there');
 
+  await _twoSlots();
+
   final before = await phoneMoment();
   await Future<void>.delayed(const Duration(seconds: 1));
   final passed = (await phoneMoment()).running - before.running;
@@ -117,6 +119,47 @@ Future<void> _check() async {
         passed < const Duration(seconds: 10),
     'the running clock gave $passed for a second',
   );
+}
+
+/// The keys of a new list are made beside those in use, and take their
+/// place only by their own identity key.
+Future<void> _twoSlots() async {
+  const inUse = PhoneKeys('check');
+  const next = PhoneKeys('check', next: true);
+  const joining = PhoneJoiningKeys();
+  final old = (await joining.make('check')).identity.publicKey;
+
+  await next.discard();
+  final made = (await joining.makeNext('check')).identity.publicKey;
+  _expect(toBase64(made) != toBase64(old), 'the new keys are the old');
+  final message = Uint8List.fromList(List.generate(64, (i) => i));
+  _expect(await provesItself(await next.identity(), message), 'a new key');
+  _expect(await joining.holds('check', made), 'the new keys are not held');
+  _expect(await joining.holds('check', old), 'the old keys are not held');
+
+  // Dropped, they leave those in use as they were.
+  await joining.discardNext();
+  await _gone(next.identity);
+  _expect(!await joining.holds('check', made), 'dropped keys are held');
+  _expect(await joining.approves('check'), 'the approval key went');
+
+  final taken = (await joining.makeNext('check')).identity.publicKey;
+  try {
+    await inUse.adopt(made);
+    throw StateError('keys were taken up by another identity key');
+  } on KeyRefused catch (refused) {
+    _expect(refused.why == KeyRefusal.gone, '$refused');
+  }
+  for (var time = 0; time < 2; time++) {
+    await joining.adoptNext('check', taken);
+    _expect(
+      toBase64((await joining.identity('check'))!) == toBase64(taken),
+      'the new keys did not take the place of the old',
+    );
+  }
+  await _agrees(await inUse.receiving(1));
+  await _gone(next.identity);
+  await inUse.destroy();
 }
 
 /// Firebase is begun, and an iPhone registers with APNs, by nothing but a

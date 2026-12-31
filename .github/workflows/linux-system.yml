@@ -128,15 +128,6 @@ jobs:
             packaging/linux-system/out/lock
           retention-days: 7
           compression-level: 0
-      # Temporary: the publication's fetch, seen once on this pull request.
-      - if: github.event_name == 'pull_request' && matrix.arch == 'amd64'
-        run: |
-          mkdir -p "$RUNNER_TEMP/seen"
-          cp -r packaging/linux-system/out "$RUNNER_TEMP/seen/linux-amd64"
-          cp -r packaging/linux-system/out "$RUNNER_TEMP/seen/linux-arm64"
-          time packaging/linux-system/sources.sh "$SNAPSHOT" "$RUNNER_TEMP/seen"
-          du -sh "$RUNNER_TEMP/seen/sources"
-          find "$RUNNER_TEMP/seen/sources" -type f | wc -l
 
       # GitHub's arm64 runners give no KVM, so the x86-64 system is the one booted.
       - if: matrix.arch == 'amd64'

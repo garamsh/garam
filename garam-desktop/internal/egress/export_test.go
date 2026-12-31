@@ -22,3 +22,6 @@ func LinuxAt(dir string) (back func()) {
 	linuxSockets = dir
 	return func() { linuxSockets = was }
 }
+
+// Limit has g wait for no call longer than limit.
+func Limit(g *Gateway, limit time.Duration) { g.limit = limit }

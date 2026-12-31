@@ -161,6 +161,13 @@ func New(dir string, confirmed Confirmed) *Gateway {
 // Ready implements secret.Gateway: the gateway answers on its control
 // socket. A socket nobody listens on is one a gateway that ended left.
 func (g *Gateway) Ready(ctx context.Context) (bool, error) {
+	if g.linux == "" {
+		// Where the path is too long for a socket, a call says no more than
+		// that it is invalid.
+		if _, err := os.Stat(egresssocket.Control(g.dir)); errors.Is(err, fs.ErrNotExist) {
+			return false, nil
+		}
+	}
 	ctx, cancel := context.WithTimeout(ctx, g.limit)
 	defer cancel()
 	_, err := g.client.Health(ctx)
@@ -248,7 +255,7 @@ func (g *Gateway) Leave(ctx context.Context, names []string, spent map[string]ti
 		// The token of an app connection is the app's to answer each time.
 		return slices.Contains(names, name) || strings.HasPrefix(name, appSecret) || pausedUntil(grant, spent[name])
 	}
-	if holdsOnly(g.dir, grantedFile, left) {
+	if !g.lost(grantedFile) && holdsOnly(g.dir, grantedFile, left) {
 		return endOthers(g.dir, grantedFile, left)
 	}
 	return g.empty(ctx)
@@ -281,7 +288,7 @@ func (g *Gateway) bare() []egressapi.Workspace {
 		files, _ := filepath.Glob(filepath.Join(egresssocket.Sockets(dir), "*"+caSuffix))
 		for _, file := range files {
 			id := strings.TrimSuffix(filepath.Base(file), caSuffix)
-			if seen[id] {
+			if seen[id] || !g.said(filepath.Base(file)) {
 				continue
 			}
 			seen[id] = true
@@ -382,7 +389,7 @@ func (g *Gateway) Again(ctx context.Context) error {
 	defer g.mu.Unlock()
 	if !g.set {
 		kept := g.stillConfirmed(ctx)
-		if holdsOnly(g.dir, addressesFile, kept) {
+		if !g.lost(addressesFile) && holdsOnly(g.dir, addressesFile, kept) {
 			return endOthers(g.dir, addressesFile, kept)
 		}
 		return g.empty(ctx)
@@ -402,6 +409,8 @@ func (g *Gateway) HoldNoModelKeys(ctx context.Context) error {
 	if err := os.MkdirAll(egresssocket.Sockets(g.dir), 0o700); err != nil {
 		return err
 	}
+	ctx, cancel := context.WithTimeout(ctx, g.limit)
+	defer cancel()
 	if err := g.removeFiles(ctx, func(name string) bool { return strings.HasSuffix(name, modelsSuffix) }); err != nil {
 		return err
 	}
@@ -441,7 +450,7 @@ func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, err
 		}
 	}
 	grants, addresses := grantsOf(table), addressesOf(table)
-	if err := errors.Join(willHold(g.dir, grantedFile, grants), willHold(g.dir, addressesFile, addresses)); err != nil {
+	if err := errors.Join(g.willHold(grantedFile, grants), g.willHold(addressesFile, addresses)); err != nil {
 		return nil, err
 	}
 	err = called(g.put(ctx, table))
@@ -869,7 +878,8 @@ func called(err error) error {
 	if errors.As(err, &answered) && answered.Status < 500 {
 		return errorx.Wrap(ErrRefused, unquoted(answered.Error()))
 	}
-	// The address of a call and of its socket name the owner's folder.
+	// The address of a call and of its socket name the owner's folder, as
+	// other failures may.
 	var call *url.Error
 	if errors.As(err, &call) {
 		err = call.Err
@@ -878,7 +888,7 @@ func called(err error) error {
 	if errors.As(err, &dial) {
 		err = dial.Err
 	}
-	return errorx.Wrap(ErrUnreachable, err.Error())
+	return errorx.Wrap(ErrUnreachable, unquoted(err.Error()))
 }
 
 // quoted is a value the gateway's check quotes, or the path of a socket.

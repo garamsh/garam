@@ -842,7 +842,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
   knows what the Linux may hold. A bot whose LLM socket is another's has
   a file in the copy that names it. A gateway the app does not reach
   there is never one that does not run: it may hold every key still, so
-  the sync or the taking back failed.
+  the sync or the taking back failed. A copy that lost its `granted` or
+  `addresses` does not say what the Linux holds, so an app that was to
+  leave a table standing empties it. A file whose name is not the app's
+  is taken out of the copy alone.
   The permission check, which can wait for garam, is asked before the
   lock is taken, 16 uses at a time and 30 seconds a step in all, and a
   sync under the lock takes what it last answered. One question of garam

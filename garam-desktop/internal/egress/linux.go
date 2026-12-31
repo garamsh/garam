@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/garamsh/sluice/egressapi"
@@ -48,20 +49,59 @@ func (g *Gateway) give(ctx context.Context, path string, err error) error {
 	if err != nil {
 		return err
 	}
-	return called(g.linux.Put(ctx, filepath.Base(path), content))
+	ctx, cancel := context.WithTimeout(ctx, g.limit)
+	defer cancel()
+	return g.bridged(g.linux.Put(ctx, filepath.Base(path), content))
 }
 
 // take removes the file at path, from garam's Linux first.
 func (g *Gateway) take(ctx context.Context, path string) error {
-	if g.linux != "" {
+	if g.linux != "" && g.said(filepath.Base(path)) {
+		ctx, cancel := context.WithTimeout(ctx, g.limit)
+		defer cancel()
 		if err := g.linux.Remove(ctx, filepath.Base(path)); err != nil {
-			return called(err)
+			return g.bridged(err)
 		}
 	}
 	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
 	return nil
+}
+
+// bridged is called of a failure to give or take a list, without the
+// folder of the bridge, whose path may have a space in it.
+func (g *Gateway) bridged(err error) error {
+	if err == nil {
+		return nil
+	}
+	return called(errors.New(strings.ReplaceAll(err.Error(), string(g.linux), "…")))
+}
+
+// said says whether a file of this name is one that the app gives. Another
+// in the copy, such as one of macOS's or of a program that syncs folders,
+// garam's Linux never had.
+func (g *Gateway) said(name string) bool { return g.linux == "" || bridge.IsGatewayList(name) }
+
+// lost says that file is not in the copy, which then does not say what
+// garam's Linux may hold. The folder of a gateway of this PC is its own,
+// and one without the file was given no table.
+func (g *Gateway) lost(file string) bool {
+	if g.linux == "" {
+		return false
+	}
+	_, err := os.Lstat(filepath.Join(g.dir, file))
+	return errors.Is(err, fs.ErrNotExist)
+}
+
+// willHold is willHold of the gateway's folder. A file that is lost stays
+// so until a table is taken, since lines alone would say that nothing else
+// is held.
+func (g *Gateway) willHold(file string, lines []string) error {
+	if g.lost(file) {
+		return nil
+	}
+	return willHold(g.dir, file, lines)
 }
 
 // Linux follows the gateway of garam's Linux for the app, in place of a

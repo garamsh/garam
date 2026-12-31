@@ -283,7 +283,10 @@ test("shows the task in hand and the finished ones with outcomes", async () => {
   const done = within(screen.getByRole("region", { name: "Done" }))
     .getAllByRole("listitem")
     .map((item) => item.textContent);
-  expect(done).toEqual(["Approved PR #40913:40", "Ran the testsFailed11:12"]);
+  expect(done).toEqual([
+    "Approved PR #4091:40 PM",
+    "Ran the testsFailed11:12 AM",
+  ]);
   fireEvent.click(screen.getByRole("link", { name: "PR #409" }));
   expect(core.openLink).toHaveBeenCalledWith("https://example.test/409");
 });
@@ -324,9 +327,9 @@ test("links the words a title already says, and appends only others", async () =
   ]);
   expect(done.getAllByRole("listitem").map((item) => item.textContent)).toEqual(
     [
-      "Merged pr #409 and closed #4114:02",
-      "Closed PR #409PR #4014:02",
-      "Wrote notes14:02",
+      "Merged pr #409 and closed #412:02 PM",
+      "Closed PR #409PR #402:02 PM",
+      "Wrote notes2:02 PM",
     ],
   );
 });
@@ -618,7 +621,7 @@ test("says the state, the sections and the outcomes in Korean", async () => {
     within(screen.getByRole("region", { name: "완료" }))
       .getAllByRole("listitem")
       .map((item) => item.textContent),
-  ).toEqual(["Approved PR #40913:40", "Ran the tests실패11:12"]);
+  ).toEqual(["Approved PR #409오후 1:40", "Ran the tests실패오전 11:12"]);
   expect(screen.getByRole("region", { name: "작업" })).toBeDefined();
   expect(
     screen.getByRole("complementary", { name: "reviewer 프로필" }),

@@ -29,6 +29,8 @@ import 'package:garam_mobile/devices/device_list.dart';
 import 'package:garam_mobile/devices/devices_port.dart';
 import 'package:garam_mobile/devices/link_confirm_screen.dart';
 import 'package:garam_mobile/devices/link_port.dart';
+import 'package:garam_mobile/devices/phone_keys.dart';
+import 'package:garam_mobile/devices/link_page.dart';
 import 'package:garam_mobile/devices/pc_drawing.dart';
 import 'package:garam_mobile/auth/password_screen.dart';
 import 'package:garam_mobile/auth/code_screen.dart';
@@ -260,6 +262,105 @@ Future<void> _showWays(
   if (remove) await press(find.text('연결 해제').first);
   await _loadMarks(tester);
 }
+
+/// The steps of connecting a way, stopped at [state]. An iPhone connects
+/// Apple and an Android phone Google, as drawn.
+Future<void> _showConnect(
+  WidgetTester tester,
+  Phone phone,
+  String state, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  final apple = phone.platform == TargetPlatform.iOS;
+  final elsewhere = state == 'elsewhere';
+  final asked = state == 'ask';
+  final session =
+      FakeSession(
+          ways: apple ? {...SignInWith.values} : {SignInWith.google},
+          email: true,
+        )
+        ..methods = [
+          if (elsewhere || (asked && !apple))
+            const SignInMethod('email', current: true)
+          else
+            const SignInMethod('google', current: true),
+        ];
+  if (elsewhere) session.addRefusals.add(MethodRefusal.elsewhere);
+  await _show(
+    tester,
+    phone,
+    tab: AppTab.home,
+    session: session,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+  );
+  Future<void> press(Finder found) async {
+    await tester.ensureVisible(found);
+    await tester.tap(found);
+    await tester.pumpAndSettle();
+  }
+
+  await press(find.byTooltip('설정'));
+  await press(find.text('로그인 방법'));
+  if (asked || elsewhere) {
+    final way = elsewhere || !apple ? 'Google' : 'Apple';
+    await press(find.bySemanticsLabel('$way 연결'));
+    if (elsewhere) await press(find.text('연결'));
+  } else {
+    await press(find.bySemanticsLabel('이메일 연결'));
+    await tester.enterText(find.byType(TextField), 'sam@example.com');
+    if (state != 'email') {
+      await press(find.text('코드 보내기'));
+      await tester.enterText(find.byType(TextField).first, '48291306');
+      await tester.enterText(find.byType(TextField).last, 'a' * 16);
+      await tester.pump();
+    }
+    if (state == 'added') await press(find.text('이메일 연결'));
+  }
+  await _loadMarks(tester);
+}
+
+Map<String, Finder> _connectAskParts() => {
+  'title': find.textContaining('연결할까요'),
+  'line': find.textContaining('다음부터'),
+  'connect': _wideButton('연결'),
+  'decline': _wideButton('연결하지 않기'),
+};
+
+Map<String, Finder> _connectEmailParts() => {
+  'title': find.text('이메일 연결'),
+  'label': find.text('이메일'),
+  'send': _wideButton('코드 보내기'),
+};
+
+Map<String, Finder> _connectCodeParts() => {
+  'title': find.text('이메일 확인'),
+  'address': find.text('sam@example.com'),
+  'sent': find.textContaining('코드를 보냈습니다'),
+  'code label': find.text('코드'),
+  'password label': find.text('새 비밀번호'),
+  'connect': _wideButton('이메일 연결'),
+};
+
+Map<String, Finder> _connectElsewhereParts() => {
+  'title': find.textContaining('연결할 수 없'),
+  'line': find.textContaining('합칠'),
+  'ok': _wideButton('확인'),
+};
+
+Map<String, Finder> _connectAddedParts() => {
+  'name': find.text('Google'),
+  'second name': find.text('이메일'),
+  'note': find
+      .ancestor(
+        of: find.textContaining('연결했습니다'),
+        matching: find.byType(Padding),
+      )
+      .first,
+};
 
 /// The provider's mark is a picture, decoded outside the test's clock.
 Future<void> _loadMarks(WidgetTester tester) async {
@@ -1231,11 +1332,10 @@ Future<void> _showLink(
   ThemeMode theme = ThemeMode.light,
   double textScale = 1,
   bool onPhone = false,
+  DevicesPort? devices,
+  FakeLink? link,
 }) async {
-  final link = FakeLink(
-    pcName: onPhone ? '샘의 Galaxy' : '샘의 PC',
-    onPhone: onPhone,
-  );
+  link ??= FakeLink(pcName: onPhone ? '샘의 Galaxy' : '샘의 PC', onPhone: onPhone);
   await _show(
     tester,
     phone,
@@ -1244,6 +1344,7 @@ Future<void> _showLink(
     textScale: textScale,
     host: const UnlinkedHost(),
     link: link,
+    devices: devices,
   );
   await tester.pumpAndSettle();
   if (step > 0) await _press(tester, find.text('QR 찍기'));
@@ -1260,10 +1361,87 @@ Future<void> _showLink(
   await tester.pump();
 }
 
+/// A new list of devices: the question before it, or with [done] what
+/// follows it.
+Future<void> _showStartOver(
+  WidgetTester tester,
+  Phone phone, {
+  bool done = false,
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  await _showLink(
+    tester,
+    phone,
+    0,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    devices: FakeDevices(now: demoNow),
+    // With no list yet, nothing is signed in for before it is begun.
+    link: FakeLink()..hasList = !done,
+  );
+  await _press(tester, find.text('쓰던 기기가 하나도 없어요'));
+  if (done) await _press(tester, find.text('새로 시작'));
+}
+
+/// The question once the list was asked for: still under way with
+/// [error] null, else as that answer leaves it.
+Future<void> _showStartOverCame(
+  WidgetTester tester,
+  Phone phone, {
+  Exception? error,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  final link = FakeLink()
+    ..hasList = false
+    ..startFails = error
+    ..waits = error == null ? Completer<void>() : null;
+  await _showLink(
+    tester,
+    phone,
+    0,
+    theme: theme,
+    textScale: textScale,
+    link: link,
+  );
+  await _press(tester, find.text('쓰던 기기가 하나도 없어요'));
+  await tester.ensureVisible(find.text('새로 시작'));
+  await tester.tap(find.text('새로 시작'));
+  for (var frame = 0; frame < 5; frame++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+Map<String, Finder> _startOverParts() => {
+  'title': find.textContaining('새로 시작할까요'),
+  'easier': find.textContaining('편이 쉽습니다'),
+  'pcs': find.textContaining('다시 연결해야'),
+  'chats': find.textContaining('그대로 있습니다'),
+  'waiting': find.textContaining('지워집니다'),
+  'cancel': _wideButton('취소'),
+  'start': _wideButton('새로 시작'),
+};
+
+Map<String, Finder> _startDoneParts() => {
+  'screen': _within(find.byType(PcDrawing), find.byType(Container)),
+  'code': _within(find.byType(PcDrawing), find.byType(CustomPaint)),
+  'title': find.text('새 목록을 만들었습니다'),
+  'line': find.textContaining('새 목록에 연결'),
+  'scan': _wideButton('QR 찍기'),
+  'later': find.ancestor(
+    of: find.text('나중에'),
+    matching: find.byType(LinkWords),
+  ),
+};
+
 Finder _wideButton(String said) =>
     find.ancestor(of: find.text(said), matching: find.byType(Ink)).first;
 
 Map<String, Finder> _linkStartParts() => {
+  'none': find.byType(LinkWords),
   'back': find.byType(BackArrow),
   'screen': _within(find.byType(PcDrawing), find.byType(Container)),
   'says': find.text('휴대폰으로 찍어 주세요'),
@@ -1800,6 +1978,26 @@ void main() {
           await _save(tester, '${phone.name}-tasks-${theme.name}$size');
         }
         for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
+          await _show(
+            tester,
+            phone,
+            tab: AppTab.home,
+            session: FakeSession()
+              ..changes = [
+                SignInChange(
+                  id: 'one',
+                  kind: 'apple',
+                  added: true,
+                  at: DateTime(2026, 12, 20),
+                ),
+              ],
+            theme: theme,
+            textScale: scale,
+          );
+          expect(tester.takeException(), isNull);
+          await _save(tester, '${phone.name}-way-changed-${theme.name}$size');
+        }
+        for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
           await _showSend(tester, phone, theme: theme, textScale: scale);
           expect(tester.takeException(), isNull);
           await _save(tester, '${phone.name}-send-${theme.name}$size');
@@ -1941,6 +2139,63 @@ void main() {
               '${phone.name}-link-${steps[step]}-${theme.name}$size',
             );
           }
+          for (final done in [false, true]) {
+            await _showStartOver(
+              tester,
+              phone,
+              done: done,
+              theme: theme,
+              textScale: scale,
+            );
+            expect(tester.takeException(), isNull);
+            final state = done ? 'done' : 'ask';
+            await _save(
+              tester,
+              '${phone.name}-start-over-$state-${theme.name}$size',
+            );
+          }
+          for (final (state, error) in <(String, Exception?)>[
+            ('busy', null),
+            ('unknown', ListUnknown()),
+            ('failed', const FormatException('not begun')),
+            ('moved', ListMoved()),
+            ('no-lock', const KeyRefused(KeyRefusal.noLock)),
+          ]) {
+            await _showStartOverCame(
+              tester,
+              phone,
+              error: error,
+              theme: theme,
+              textScale: scale,
+            );
+            // Only what failed unforeseen is reported.
+            expect(
+              tester.takeException(),
+              state == 'failed' ? isFormatException : isNull,
+            );
+            await _save(
+              tester,
+              '${phone.name}-start-over-$state-${theme.name}$size',
+            );
+          }
+          // A new list not heard of, by a phone that lost its approval
+          // key, which the screen under the question says.
+          await _showLink(
+            tester,
+            phone,
+            0,
+            theme: theme,
+            textScale: scale,
+            link: FakeLink()
+              ..unknown = true
+              ..mayGiveUp = true
+              ..lostApproval = true,
+          );
+          expect(tester.takeException(), isNull);
+          await _save(
+            tester,
+            '${phone.name}-link-start-waiting-${theme.name}$size',
+          );
           await _showLink(
             tester,
             phone,
@@ -2103,6 +2358,23 @@ void main() {
             );
             expect(tester.takeException(), isNull, reason: '$state $size');
             await _save(tester, '${phone.name}-$state-${theme.name}$size');
+          }
+          for (final state in [
+            'ask',
+            'email',
+            'email-code',
+            'added',
+            'elsewhere',
+          ]) {
+            await _showConnect(
+              tester,
+              phone,
+              state,
+              theme: theme,
+              textScale: scale,
+            );
+            expect(tester.takeException(), isNull, reason: '$state $size');
+            await _save(tester, '${phone.name}-ways-$state-${theme.name}$size');
           }
         }
       }
@@ -2544,6 +2816,30 @@ void main() {
       (phone) => _showLink(tester, phone, 0, size: framed),
       _linkStartParts,
     );
+    for (final (screen, drawings, texts, done, parts) in [
+      (
+        'start over',
+        [(_iphone, drawing.startOverIos), (_android, drawing.startOverAndroid)],
+        drawing.startOverTexts,
+        false,
+        _startOverParts,
+      ),
+      (
+        'start over done',
+        [(_iphone, drawing.startDoneIos), (_android, drawing.startDoneAndroid)],
+        drawing.startDoneTexts,
+        true,
+        _startDoneParts,
+      ),
+    ]) {
+      await measure(
+        screen,
+        drawings,
+        texts,
+        (phone) => _showStartOver(tester, phone, done: done, size: framed),
+        parts,
+      );
+    }
     await measure(
       'link scan',
       [(_iphone, drawing.linkScanIos), (_android, drawing.linkScanAndroid)],
@@ -2741,6 +3037,61 @@ void main() {
       (phone) => _showWays(tester, phone, remove: true, size: framed),
       _waysRemoveParts,
     );
+    for (final (state, drawings, texts, parts) in [
+      (
+        'ask',
+        [
+          (_iphone, drawing.connectAskIos),
+          (_android, drawing.connectAskAndroid),
+        ],
+        drawing.connectAskTexts,
+        _connectAskParts,
+      ),
+      (
+        'email',
+        [
+          (_iphone, drawing.connectEmailIos),
+          (_android, drawing.connectEmailAndroid),
+        ],
+        drawing.connectEmailTexts,
+        _connectEmailParts,
+      ),
+      (
+        'email-code',
+        [
+          (_iphone, drawing.connectCodeIos),
+          (_android, drawing.connectCodeAndroid),
+        ],
+        drawing.connectCodeTexts,
+        _connectCodeParts,
+      ),
+      (
+        'elsewhere',
+        [
+          (_iphone, drawing.connectElsewhereIos),
+          (_android, drawing.connectElsewhereAndroid),
+        ],
+        drawing.waysRemoveTexts,
+        _connectElsewhereParts,
+      ),
+      (
+        'added',
+        [
+          (_iphone, drawing.connectAddedIos),
+          (_android, drawing.connectAddedAndroid),
+        ],
+        drawing.waysTexts,
+        _connectAddedParts,
+      ),
+    ]) {
+      await measure(
+        'ways $state',
+        drawings,
+        texts,
+        (phone) => _showConnect(tester, phone, state, size: framed),
+        parts,
+      );
+    }
     debugDefaultTargetPlatformOverride = null;
     tester.view.reset();
     File('${_out.path}/measure.md').writeAsStringSync('${table.join('\n')}\n');

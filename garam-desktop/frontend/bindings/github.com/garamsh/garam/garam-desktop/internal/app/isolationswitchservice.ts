@@ -37,7 +37,8 @@ export function Off(bots: string[] | null, stop: boolean): $CancellablePromise<$
 /**
  * On isolates bots again, which asks for no password, and signs out and
  * removes each one's own login (decision 23). Naming none only ends the
- * old developer mode (decision 27).
+ * old developer mode (decision 27). It waits for no other bot's switch,
+ * and a bot whose name cannot be read is switched all the same.
  */
 export function On(bots: string[] | null): $CancellablePromise<$models.IsolationSwitch> {
     return $Call.ByID(3135611428, bots);

@@ -3,14 +3,13 @@
 library;
 
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:garam_remote/garam_remote.dart';
 
 import 'kept_list.dart';
 import 'link_port.dart';
-import 'phone_keys.dart';
+import 'new_list.dart';
 import 'relay.dart';
 
 /// The public halves of the keys a phone made to join with, and the key
@@ -26,9 +25,34 @@ abstract interface class JoiningKeys {
   /// Destroys what keys there were and makes new ones for [account].
   Future<NewKeys> make(String account);
 
+  /// The key that signs list entries, which asks for the person and
+  /// shows [reason].
+  Future<SigningKey> signer(String account, String reason);
+
   /// The public identity key kept for [account], or null where none is.
   Future<Uint8List?> identity(String account);
   Future<void> destroy(String account);
+
+  /// Makes keys for a new list beside those in use, which stay.
+  Future<NewKeys> makeNext(String account);
+
+  /// The key among those that signs the new list.
+  Future<SigningKey> nextSigner(String account, String reason);
+
+  /// Puts them in the place of those in use, where [identity] is theirs.
+  /// Doing so twice changes nothing more.
+  Future<void> adoptNext(String account, Uint8List identity);
+
+  /// Destroys them and no others.
+  Future<void> discardNext();
+
+  /// Whether the keys whose identity key is [identity] are here, whole:
+  /// those for a new list, or those in use.
+  Future<bool> holds(String account, Uint8List identity);
+
+  /// Whether the approval key in use is here. The system gives it up
+  /// with the screen lock.
+  Future<bool> approves(String account);
 }
 
 /// How much longer than the approval this phone waits for the entry that
@@ -49,16 +73,6 @@ class JoinRefused implements Exception {
 /// The longest a join waits before it asks again, however long it has had
 /// no answer.
 const longestPause = Duration(seconds: 30);
-
-/// Whether [error] may be gone by the next try.
-bool mayPass(Exception error) =>
-    error is IOException ||
-    error is TimeoutException ||
-    // The screen may go off while the PC is waited for.
-    error is KeyRefused && error.why == KeyRefusal.locked ||
-    error is RelayRefused &&
-        (error.status >= HttpStatus.internalServerError ||
-            error.status == HttpStatus.tooManyRequests);
 
 class Joining {
   Joining({
@@ -127,15 +141,164 @@ class Joining {
     throw const JoinRefused('no approval');
   }
 
-  /// Refuses where this phone is in the list [list] already, by what it
-  /// keeps itself and by no word of garam's: new keys would leave it
-  /// listed under keys it no longer has.
-  Future<void> _refuseListed(String account, Hash list) async {
+  /// What the question before a new list has to say.
+  Future<StartAsk> startAsk() async {
+    final state = await relay.state();
+    if (state == null) throw const JoinRefused('off');
+    final account = state.account;
+    final kept = await store.read();
+    final pending = await store.pending();
+    final listed =
+        state.listId != null && await _listed(account, state.listId!);
+    final unknown = pending != null && pending.account == account;
+    return (
+      hasList: state.listId != null,
+      erasesOther:
+          (kept != null && kept.account != account) ||
+          (pending != null && pending.account != account),
+      listed: listed,
+      unknown: unknown,
+      list: state.listHash?.text,
+      lostApproval: listed && !await keys.approves(account),
+      mayGiveUp: unknown && state.listHash?.text == pending.replaces?.text,
+    );
+  }
+
+  /// Begins a new list whose first device is this phone, in the place of
+  /// the account's list, which the person was asked about as [seen].
+  /// [reason] is shown where the system asks for them.
+  Future<void> startAnew(String reason, String? seen) async {
+    final ready = await inListTurn(() async {
+      final state = await relay.state();
+      if (state == null) throw const JoinRefused('off');
+      final account = state.account;
+      if (await store.pending() case final waiting?) {
+        if (waiting.account != account) {
+          // The person was told it goes, and pressed on.
+          await _newList.drop();
+        } else {
+          final came = await _newList.settle();
+          if (came != Begun.none) {
+            _done(came);
+            return null;
+          }
+        }
+      }
+      if (state.listHash?.text != seen) throw ListMoved();
+      // New keys would replace a list this phone is in.
+      if (state.listId case final id?) await _refuseListed(account, id);
+      final at = await now();
+      try {
+        final made = await keys.makeNext(account);
+        return (account: account, made: made, at: at, over: state.listHash);
+      } on Object {
+        await keys.discardNext();
+        rethrow;
+      }
+    });
+    if (ready == null) return;
+    final (:account, :made, :at, :over) = ready;
+    var kept = false;
+    try {
+      // Outside the list's turn: the system waits for the person.
+      final list = await DeviceList.begin(
+        account,
+        at.wall,
+        await _device(account, made, at),
+        await keys.nextSigner(account, reason),
+      );
+      await inListTurn(() async {
+        final state = await relay.state();
+        // Another person may have signed in, or a sign-out have come.
+        if (state?.account != account ||
+            !await keys.holds(account, made.identity.publicKey)) {
+          throw const JoinRefused('account');
+        }
+        if (state!.listHash?.text != seen) throw ListMoved();
+        final entry = (
+          account: account,
+          entry: list.entries.single,
+          replaces: over,
+        );
+        await store.keepPending(entry);
+        kept = true;
+        _done(await _newList.give(entry));
+      });
+    } on Object {
+      // What was kept to be asked about keeps its keys.
+      if (!kept) await inListTurn(keys.discardNext);
+      rethrow;
+    }
+  }
+
+  /// Finds out what became of the new list, giving garam the same entry
+  /// again where it still has what it had. It signs and makes nothing.
+  Future<void> checkAnew(String? seen) => inListTurn(() async {
+    final state = await relay.state();
+    if (state == null) throw const JoinRefused('off');
+    final account = state.account;
+    if ((await store.pending())?.account == account) {
+      _done(await _newList.settle(again: true));
+      return;
+    }
+    // Taken up meanwhile, behind the screen.
+    if (state.listId case final id?
+        when await _listed(account, id) && await keys.approves(account)) {
+      return;
+    }
+    if (state.listHash?.text != seen) throw ListMoved();
+    throw ListNotMade();
+  });
+
+  /// Drops the new list where garam still has the one it was to replace.
+  Future<void> giveUp() => inListTurn(() async {
+    final state = await relay.state();
+    final pending = await store.pending();
+    if (state != null &&
+        pending != null &&
+        pending.account == state.account &&
+        state.listHash?.text == pending.replaces?.text) {
+      await _newList.drop();
+    }
+  });
+
+  NewList get _newList => NewList(
+    relay: relay,
+    store: store,
+    holdsKeys: keys.holds,
+    adoptKeys: keys.adoptNext,
+    discardKeys: keys.discardNext,
+    forgetPeers: forgetPeers,
+  );
+
+  static void _done(Begun begun) {
+    switch (begun) {
+      case Begun.taken:
+        return;
+      case Begun.moved:
+        throw ListMoved();
+      case Begun.unknown:
+        throw ListUnknown();
+      case Begun.none:
+        throw ListNotMade();
+    }
+  }
+
+  /// Whether this phone is in the list [list], by what it keeps itself
+  /// and by no word of garam's.
+  Future<bool> _listed(String account, Hash list) async {
     final kept = await store.read();
     // Another account's list is another list.
-    if (kept == null || kept.account != account) return;
+    if (kept == null || kept.account != account) return false;
     final held = DeviceList.read(account, kept.entries, kept.leavings);
-    if (held.id == list && held.device(kept.own) != null) {
+    return held.id == list && held.device(kept.own) != null;
+  }
+
+  /// Refuses where this phone is in [list] already: new keys would leave
+  /// it listed under keys it no longer has. One whose approval key is
+  /// gone signs nothing, and may begin again.
+  Future<void> _refuseListed(String account, Hash list) async {
+    if (await _listed(account, list) && await keys.approves(account)) {
       throw const JoinRefused('listed');
     }
   }
@@ -145,9 +308,11 @@ class Joining {
   /// are made.
   Future<NewKeys> _anew(String account, Hash list) => inListTurn(() async {
     await _refuseListed(account, list);
-    await keys.destroy(account);
-    await forgetPeers();
+    // The list first: keys left over are destroyed by the next ones made,
+    // and a list left without keys would be read as one that serves.
     await store.clear();
+    await forgetPeers();
+    await keys.destroy(account);
     return keys.make(account);
   });
 
@@ -307,7 +472,7 @@ class _Ask implements LinkAsk {
       try {
         return await ask();
       } on Exception catch (error) {
-        if (!mayPass(error)) rethrow;
+        if (!relayMayPass(error)) rethrow;
         debugPrint('not answered: ${error.runtimeType}');
       }
       await _pause(pause);
@@ -339,7 +504,7 @@ class _Ask implements LinkAsk {
         pause = _joining.pause;
         await _pause(pause);
       } on Exception catch (error) {
-        if (!mayPass(error)) rethrow;
+        if (!relayMayPass(error)) rethrow;
         debugPrint('not answered: ${error.runtimeType}');
         await _pause(pause);
         pause = _longer(pause);

@@ -247,8 +247,6 @@ export const ko: Record<Word, string> = {
   "earlier.noPkexec": "이 PC에 pkexec가 없어 아무것도 바꾸지 않았습니다.",
   "earlier.needsSignIn":
     "{name}에는 자기 로그인이 먼저 필요합니다. 봇 화면에서 설정하거나 여기서는 빼 주세요.",
-  "earlier.noOwnSignIn":
-    "{name}의 엔진에는 자기 로그인이 없어 격리를 유지합니다.",
   "earlier.notAllowed": "{name}은(는) 격리 없이 실행할 수 없습니다.",
   "earlier.busy": "{name}이(가) 일하고 있거나 기다리는 일이 있습니다.",
   "earlier.failed": "바꾸지 못했습니다. {reason}",

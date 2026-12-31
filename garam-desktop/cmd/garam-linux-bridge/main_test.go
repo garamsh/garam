@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"net/netip"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -69,8 +70,24 @@ func TestBridge_OverAProgramsStandardInputAndOutput(t *testing.T) {
 	assert.Equal(t, "the daemon", read(t, c, err))
 	c, err = b.Dial(t.Context(), bridge.Egress)
 	assert.Equal(t, "the gateway", read(t, c, err))
-	require.NoError(t, b.Put(t.Context(), bridge.PCAddresses, []byte("{}")))
-	require.FileExists(t, at(bridge.PCAddresses))
+	telling, stop := context.WithCancel(t.Context())
+	told := make(chan struct{})
+	go func() {
+		defer close(told)
+		b.Tell(telling, bridge.Told{
+			Addresses: func(context.Context) ([]netip.Prefix, error) {
+				return []netip.Prefix{netip.MustParsePrefix("192.0.2.7/24")}, nil
+			},
+			Memory: func(context.Context) (bridge.Memory, error) {
+				return bridge.Memory{Total: 8 << 30, Available: 1 << 30}, nil
+			},
+		})
+	}()
+	for _, name := range []string{bridge.PCAddresses, bridge.PCMemory} {
+		require.Eventually(t, func() bool { _, err := os.Stat(at(name)); return err == nil }, 20*time.Second, 10*time.Millisecond, name)
+	}
+	stop()
+	<-told
 	l.answers(t, "the app")
 	info, err := os.Stat(at("broker"))
 	require.NoError(t, err)
@@ -176,7 +193,7 @@ func TestListen_LeavesNoTimeWithoutASocket(t *testing.T) {
 	dir := newFolder(t)
 	path := filepath.Join(dir, "broker")
 	place := func() {
-		l, err := listen(t.Context(), path)
+		l, err := bridge.Listen(t.Context(), path)
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = l.Close() })
 		go func() {
@@ -248,10 +265,26 @@ func TestBridge_StartsOnlyWithASocketHandedOverAndAFolderOfItsOwn(t *testing.T) 
 	assert.Contains(t, string(out), "hands over no socket")
 
 	require.NoError(t, os.Chmod(l.dir, 0o755)) //nolint:gosec // what is refused
-	_, err = listen(t.Context(), l.at("broker"))
-	require.ErrorContains(t, err, "not this account's alone")
+	_, err = bridge.Listen(t.Context(), l.at("broker"))
+	require.ErrorContains(t, err, "open to other accounts")
+	for what, folder := range map[string]string{"what the PC tells": l.dir, "the gateway's lists": l.at("lists")} {
+		require.NoError(t, os.Chmod(folder, 0o770)) //nolint:gosec // what is refused
+		out, err = l.command().CombinedOutput()
+		require.Error(t, err)
+		assert.Contains(t, string(out), "the folder of "+what)
+		assert.Contains(t, string(out), "open to other accounts")
+		require.NoError(t, os.Chmod(folder, 0o755)) //nolint:gosec // no other writes it
+	}
+	out, err = l.command("--lists", l.at("none")).CombinedOutput()
+	require.Error(t, err)
+	assert.Contains(t, string(out), "no such file")
+	command := l.command()
+	command.Stdin = strings.NewReader("")
+	out, err = command.CombinedOutput()
+	require.Error(t, err)
+	assert.Contains(t, string(out), "greet the other side", "the control: both folders are taken")
 	require.NoError(t, os.Chmod(l.dir, 0o700)) //nolint:gosec // the control
-	broker, err := listen(t.Context(), l.at("broker"))
+	broker, err := bridge.Listen(t.Context(), l.at("broker"))
 	require.NoError(t, err)
 	require.NoError(t, broker.Close())
 }

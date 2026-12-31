@@ -15,7 +15,6 @@ import (
 	"net"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"strconv"
 	"sync"
 	"syscall"
@@ -43,7 +42,7 @@ func main() {
 	flag.StringVar(&c.egress, "egress", "", "the socket of the gateway's keeper")
 	flag.StringVar(&c.broker, "token-broker", "", "the socket to serve the PC's token broker on")
 	flag.StringVar(&c.lists, "lists", "", "the folder of the gateway's lists")
-	flag.StringVar(&c.told, "told", "", "the folder of the PC's addresses")
+	flag.StringVar(&c.told, "told", "", "the folder of what the PC tells of itself")
 	flag.Parse()
 	// The standard output may be the stream.
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
@@ -64,6 +63,11 @@ func run(ctx context.Context, c config, log *slog.Logger) error {
 	for name, value := range map[string]string{"daemon": c.daemon, "egress": c.egress, "token-broker": c.broker, "lists": c.lists, "told": c.told} {
 		if value == "" {
 			return fmt.Errorf("--%s is not set", name)
+		}
+	}
+	for what, folder := range map[string]string{"what the PC tells": c.told, "the gateway's lists": c.lists} {
+		if err := bridge.Ours(folder, 0o022); err != nil {
+			return fmt.Errorf("the folder of %s: %w", what, err)
 		}
 	}
 	if !c.vsock {
@@ -147,7 +151,7 @@ func serve(ctx context.Context, stream io.ReadWriteCloser, c config, log *slog.L
 		return err
 	}
 	defer func() { _ = b.Close() }()
-	broker, err := listen(ctx, c.broker)
+	broker, err := bridge.Listen(ctx, c.broker)
 	if err != nil {
 		return err
 	}
@@ -175,34 +179,6 @@ func serve(ctx context.Context, stream io.ReadWriteCloser, c config, log *slog.L
 			}
 		})
 	}
-}
-
-// listen serves a Unix socket at path, in a folder that this account
-// alone opens, in the place of one of an earlier bridge. It is renamed over
-// that one, so that no program finds the path without a socket meanwhile.
-func listen(ctx context.Context, path string) (net.Listener, error) {
-	if info, err := os.Stat(filepath.Dir(path)); err != nil || info.Mode().Perm()&0o077 != 0 {
-		return nil, fmt.Errorf("the folder %s of the token broker's socket is not this account's alone", filepath.Dir(path))
-	}
-	beside := path + "." + strconv.Itoa(os.Getpid())
-	if err := os.Remove(beside); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return nil, fmt.Errorf("remove the socket of a bridge that was cut off: %w", err)
-	}
-	l, err := (&net.ListenConfig{}).Listen(ctx, "unix", beside)
-	if err != nil {
-		return nil, fmt.Errorf("serve the token broker's socket: %w", err)
-	}
-	// By the time this ends, the path may be the socket of a later bridge.
-	if u, ok := l.(*net.UnixListener); ok {
-		u.SetUnlinkOnClose(false)
-	}
-	if err := os.Chmod(beside, 0o600); err != nil {
-		return nil, errors.Join(fmt.Errorf("narrow the token broker's socket: %w", err), l.Close(), os.Remove(beside))
-	}
-	if err := os.Rename(beside, path); err != nil {
-		return nil, errors.Join(fmt.Errorf("put the token broker's socket in its place: %w", err), l.Close(), os.Remove(beside))
-	}
-	return l, nil
 }
 
 // stdio is the stream over the standard input and output.

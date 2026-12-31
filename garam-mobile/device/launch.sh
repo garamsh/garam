@@ -15,13 +15,14 @@ test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1 ||
 adb install "$apk" >/dev/null
 adb logcat -c
 adb shell am start -W -n sh.garam.mobile/.MainActivity >/dev/null
-# The first screen asks garam which ways are on: its buttons, or that
-# garam is not reached. Either is the app drawing.
+# The app lock is on from the start and this emulator has no screen lock,
+# so the app asks for one. A phone that has one shows the first screen:
+# its buttons, or that garam is not reached. Each is the app drawing.
 tries=60
 while [ "$tries" -gt 0 ]; do
 	adb shell uiautomator dump /sdcard/screen.xml >/dev/null 2>&1 || true
 	if adb shell cat /sdcard/screen.xml 2>/dev/null |
-		grep -qE 'Sign in with a password|right now'; then
+		grep -qE 'Set a screen lock|Sign in with a password|right now'; then
 		echo 'launch: the first screen is up'
 		exit 0
 	fi

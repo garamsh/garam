@@ -8,7 +8,6 @@ import 'package:flutter/widgets.dart';
 import 'package:garam_remote/garam_remote.dart';
 
 import 'devices_port.dart';
-import 'joining.dart';
 import 'kept_list.dart';
 import 'phone_keys.dart';
 import 'relay.dart';
@@ -220,7 +219,7 @@ abstract class _Approval {
       try {
         return await ask();
       } on Exception catch (error) {
-        if (!mayPass(error)) rethrow;
+        if (!relayMayPass(error)) rethrow;
         debugPrint('not answered: ${error.runtimeType}');
       }
       await _rest();
@@ -259,7 +258,7 @@ abstract class _Approval {
     try {
       open = await _adding.relay.approval();
     } on Exception catch (error) {
-      if (!mayPass(error)) rethrow;
+      if (!relayMayPass(error)) rethrow;
       return;
     }
     _mine(open);

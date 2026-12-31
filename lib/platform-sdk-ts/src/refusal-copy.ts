@@ -201,6 +201,8 @@ const BY_REASON: Record<string, () => string> = {
     "This garam doesn't serve previews of a bot's ports. Whoever runs garam sets it up.",
   "order.maker_deleted": () =>
     "The organization that made this was deleted, so nobody answers this order any more.",
+  "org.busy": () =>
+    "The organization was being changed, so nothing was done. Try again in a moment.",
   "org.changed": () =>
     "The organization's members, the organizations using its connectors or a cluster's connection changed meanwhile. Read what the deletion takes again.",
   "org.clusters_busy": () =>
@@ -219,6 +221,22 @@ const BY_REASON: Record<string, () => string> = {
     "No device is being approved right now. Start on a device you already use.",
   "remote.unlisted": () => "That device is no longer one of your devices.",
   sign_in_again: () => "Sign in again to do this.",
+  "automation.changed": () =>
+    "The automation changed meanwhile. Read what's there now.",
+  "automation.maker": () => "Only who made an automation can change it.",
+  "automation.schedule": () =>
+    "Choose a time that comes round at most every five minutes.",
+  "automation.too_many": () =>
+    "You have 20 automations with this bot. Delete one first.",
+  "bot.run_over": () => "This work ended already.",
+  "bot.run_state": () =>
+    "Only work that was cut off or set aside can be started again.",
+  "bot.subscription": () =>
+    "This bot runs on a person's subscription. Only that person can let it start work by itself.",
+  "bot.work_by_hand": () =>
+    "Who may give this bot work is written in a policy of its own. Change it there.",
+  "bot.work_changed": () =>
+    "Who may give this bot work changed meanwhile. Read what's there now.",
   sign_in_other_way: () =>
     "This cannot be removed now. Sign in another way first to remove it.",
   "skill.changed": () =>
@@ -291,6 +309,9 @@ export const MAPPED_REASONS: readonly string[] = Object.keys(BY_REASON);
  * Documented reasons this file reads by status and kind on purpose; a
  * code goes here, with why, rather than being missed. `chat.no_turn`
  * and `chat.asked` refuse a bot's card, and no screen is told.
+ * `bot.no_asker`, `bot.no_run`, `bot.outside_words`, `bot.started`,
+ * `bot.too_deep`, `wait.time` and `wait.too_many` refuse a bot, or the
+ * place that runs it, and no screen is told.
  * `other_site` refuses a cookie's write made from another origin, which
  * a screen of garam's own does not make.
  *
@@ -313,6 +334,11 @@ export const MAPPED_REASONS: readonly string[] = Object.keys(BY_REASON);
  * garam's own app's sign-in, which no web screen calls.
  */
 export const UNMAPPED_REASONS: readonly string[] = [
+  "bot.no_asker",
+  "bot.no_run",
+  "bot.outside_words",
+  "bot.started",
+  "bot.too_deep",
   "chat.asked",
   "chat.no_turn",
   "id_token_rejected",
@@ -333,6 +359,8 @@ export const UNMAPPED_REASONS: readonly string[] = [
   "task.note",
   "task.origin",
   "use_dpop_nonce",
+  "wait.time",
+  "wait.too_many",
 ];
 
 /** The sentence for a refusal garam answered with. */

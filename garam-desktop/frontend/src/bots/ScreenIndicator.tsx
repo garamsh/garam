@@ -2,6 +2,7 @@ import { Button } from "@garam/design/ui/button";
 import { useCallback, useLayoutEffect, useState } from "react";
 
 import { useT } from "../i18n";
+import { useBotsHere } from "../lib/platform";
 import { message } from "../lib/message";
 import type { Core } from "../core/place";
 import { usePolled } from "../lib/usePolled";
@@ -14,7 +15,12 @@ type IndicatorCore = Pick<Core, "screenActivity" | "stopScreens">;
 // which ends the bot's call at once (garam ADR 0366, bot ADR 0106).
 export function ScreenIndicator({ core }: { core: IndicatorCore }) {
   const t = useT();
-  const read = useCallback(() => core.screenActivity(), [core]);
+  // Where no bot runs, none operates a screen.
+  const botsHere = useBotsHere();
+  const read = useCallback(
+    async () => (botsHere ? await core.screenActivity() : []),
+    [core, botsHere],
+  );
   const { data, refresh } = usePolled(read);
   const [failure, setFailure] = useState<string>();
   const operating = data?.some((a) => a.running && !a.held) ?? false;

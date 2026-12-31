@@ -7,7 +7,6 @@ import (
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
-
 // TestEgressRules_Allows holds what the proxy lets a workspace reach (NET-1).
 func TestEgressRules_Allows(t *testing.T) {
 	rule := v1alpha1.EgressRule{

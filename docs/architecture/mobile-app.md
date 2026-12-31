@@ -110,13 +110,22 @@ until Cowork is read there.
   and reads again after another sign-in. A session a read finds ended is
   forgotten, to sign in from the start. The mark garam knows the phone
   by stays, as at signing out.
-- **The settings list the ways the account signs in and take one off**
+- **The settings list the ways the account signs in, and connect one
+  or take one off**
   (`lib/sign_ins/`,
   [ADR-0462](./adr/0462-a-person-adds-and-takes-off-ways-to-sign-in-by-proving-both-sides-and-an-address-in-common-only-tells-them-of-the-account-they-have.md)).
   The only way has no button. Where garam asks for a newer sign-in or
   one by another way, the person signs in again and the way is asked
   for once more, not twice. The list is read again after each asking,
-  so what it shows is what garam holds. Adding a way is done on the web.
+  so what it shows is what garam holds. A provider's account is
+  connected after the person is asked, and an address by the code
+  mailed to it, with a new password where the account has no username.
+  No username is added on the phone. A kind is said to be connected
+  only where the list read back holds it. An address connected already
+  is not said to be added; where an earlier try's answer was lost, the
+  person is told the password may be the first one typed. A request a
+  401 refuses with a reason is not sent again, and what `/v1/me`
+  answers after another has signed in is dropped.
 - **Home is not drawn for an account that may be being deleted.** After
   a sign-in, or once such an account was shown, the app waits for the
   read and offers to try again where it fails. A deployment that refuses
@@ -209,6 +218,33 @@ until Cowork is read there.
   it. Its keys are the system's, and the approval is timed by the
   phone's clock that counts its sleep (`lib/devices/phone_joining.dart`).
   No screen reaches it yet.
+- **A person with none of their devices left starts a new list** from the
+  screen that asks for a PC's code (`lib/devices/new_list.dart`). Nothing
+  this phone has is replaced until garam holds the new list: its keys are
+  made beside the ones in use, and its first entry is kept, in a file
+  written to the disk, until it is known whether garam took it. The list
+  is begun only over the one the person was asked about, and the system
+  asks for them outside the list's turn. A refusal or a turn back
+  destroys the new keys alone. An entry whose new keys are gone is
+  dropped and never sent, and a drop forgets the entry before the keys.
+  An answer that is lost is settled by reading which list garam holds,
+  before the list is next followed. The entry is given up only where
+  garam is heard to hold another list, and is sent again only where the
+  person asks, which begins no other list. The screen says that one waits,
+  and lets it be given up while garam still has the old one. An
+  unfinished one of another account is said to go, and goes, before new
+  keys are made. Where an account has a list, the person signs in once
+  more first. A phone already in the list is led to adding a PC instead,
+  unless the system gave up its approval key, and then it may begin anew.
+- **The linking screen opens by itself only where garam answered** and
+  this phone is in no list, or signs nothing. A list on garam that is not
+  this phone's is said in a line on the home, which the person presses
+  (`specs/remote-devices` §5.8).
+- **A change of the ways to sign in is told over every tab**
+  (`lib/sign_ins/change_notice.dart`, garam ADR-0462 decision 16), the
+  newest first, from what `GET /v1/me` names. It is read as the app
+  opens, on return to it and after the list of ways. A close keeps the
+  change's identifier on the phone.
 - **Remote use is in a build only by its switch**
   (`lib/devices/remote_build.dart`, `--dart-define=GARAM_REMOTE=true`),
   which no release has: the built release is searched for what only

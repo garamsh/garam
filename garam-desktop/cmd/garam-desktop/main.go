@@ -19,12 +19,12 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
 	"github.com/godbus/dbus/v5"
 	"github.com/wailsapp/wails/v3/pkg/application"
-	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"github.com/garamsh/garam/garam-desktop/frontend"
 	"github.com/garamsh/garam/garam-desktop/internal/account"
@@ -48,6 +48,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/secretservice"
 	"github.com/garamsh/garam/garam-desktop/internal/skill/catalog"
 	skillgithub "github.com/garamsh/garam/garam-desktop/internal/skill/github"
+	stoppedsqlite "github.com/garamsh/garam/garam-desktop/internal/stopped/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
 	"github.com/garamsh/garam/garam-desktop/internal/update"
 	"github.com/garamsh/garam/garam-desktop/internal/webkitgtk"
@@ -119,8 +120,17 @@ func main() {
 	if err != nil {
 		executable = ""
 	}
+	platform := app.PlatformOf(runtime.GOOS)
+	// Where this PC runs no bot, no daemon is looked for, no program is
+	// run for one and no egress gateway runs (ADR-0477).
+	place.SetNoDaemon(!platform.BotsHere)
 	local := place.New(nil)
-	gateway := gatewayRunner(run.Tool() != "")
+	var runner app.Runner = app.NoRunner{}
+	var gateway *egress.Runner
+	if platform.BotsHere {
+		runner = app.ExecRunner{}
+		gateway = gatewayRunner(run.Tool() != "")
+	}
 	var wails *application.App
 	speech := app.NewSpeech(signedIn.Language, systemLocale())
 	db, hub, cowork, automations, err := openHub(context.Background(), local, signedIn, gateway.Dir(), app.HubParts{
@@ -273,8 +283,11 @@ func main() {
 			wails.Quit()
 		},
 	}, closing, handed)
-	daemon := app.NewDaemonUpdate(run, app.ExecRunner{}, local, place.ClockSleep, func() { wails.Event.Emit(app.DaemonChanged) })
-	daemonService := app.NewDaemonService(app.ExecRunner{}, app.UserDaemonFolders())
+	daemon := app.NewDaemonUpdate(run, runner, local, place.ClockSleep, func() { wails.Event.Emit(app.DaemonChanged) })
+	stops := stoppedsqlite.New(db)
+	switcher := app.NewIsolationSwitchService(runner, local, hub.Registered,
+		hub.Participants, hub.Messages, hub.Automations.Purge, stops)
+	daemonService := app.NewDaemonService(runner, app.UserDaemonFolders())
 	options := application.Options{
 		Name: "garam",
 		// Wails logs a bound call's arguments at debug, and the Claude
@@ -286,14 +299,13 @@ func main() {
 		// Signals are taken below, where no person is asked.
 		DisableDefaultSignalHandler: true,
 		// A quit that closes no window first is held the same way.
-		ShouldQuit: func() bool { return !closing.Hold() },
+		ShouldQuit: func() bool { return mayQuit(closing.Hold, func() { window.Show() }) },
 		Services: []application.Service{
 			app.Bound(app.NewPlaceService(local, personalBots, func(folder string) error {
 				return wails.Env.OpenFileManager(folder, false)
-			}, hub.Registered, app.WithChats(chats), app.WithPauses(hub.Errands), app.WithSpent(hub.Secrets.Spent), app.WithSecrets(hub.Secrets))),
+			}, hub.Registered, app.WithChats(chats), app.WithPauses(hub.Errands), app.WithSpent(hub.Secrets.Spent), app.WithSecrets(hub.Secrets), app.WithStops(stops))),
 			app.Bound(app.NewBotStatusService(local, hub.Participants, hub.Board, hub.Material)),
-			app.Bound(app.NewIsolationSwitchService(app.ExecRunner{}, local, hub.Registered,
-				hub.Participants, hub.Messages, hub.Automations.Purge)),
+			app.Bound(switcher),
 			app.Bound(app.NewMaterialService(hub.Material)),
 			app.Bound(app.NewLoginService(local)),
 			app.Bound(app.NewEngineAccountService(local, func(folder string) error {
@@ -378,6 +390,7 @@ func main() {
 			app.Bound(closing),
 			app.Bound(change),
 			app.Bound(app.NewLinkService(links)),
+			app.Bound(app.NewPlatformService(platform)),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(dist),
@@ -385,6 +398,21 @@ func main() {
 	}
 	if devices.runs != nil {
 		options.Services = append(options.Services, parts.of(devices.runs), *devices.screen)
+	}
+	// What ends once the window has.
+	end := sync.OnceFunc(func() {
+		// Work with no end of its own may be refreshing the session still.
+		signedIn.Close()
+		if err := files.Close(); err != nil {
+			log.Print(err)
+		}
+		if err := db.Close(); err != nil {
+			log.Print(err)
+		}
+	})
+	if runtime.GOOS == "darwin" {
+		// A quit ends the process inside Run.
+		options.PostShutdown = end
 	}
 	// An upload nothing has been sent to for a day goes.
 	go func() {
@@ -398,7 +426,11 @@ func main() {
 		}
 	}()
 	// A daemon the install enabled and nothing has started yet is started.
-	go app.StartUnrunDaemon(working, daemonService)
+	if platform.BotsHere {
+		go app.StartUnrunDaemon(working, daemonService)
+		// What a switch of isolation left stopped in an earlier run is started.
+		go app.ResumeStopped(working, switcher)
+	}
 	options.KeyBindings = pageKeys(runtime.GOOS)
 	handKey := fileserve.Shut(&options, files.Origin())
 	wails = application.New(options)
@@ -415,11 +447,7 @@ func main() {
 	}, func() { wails.Event.Emit(app.LinkOpened) })
 	// The address this launch was made with, if any.
 	links.Launched(os.Args)
-	window.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
-		if closing.Hold() {
-			e.Cancel()
-		}
-	})
+	keepWindow(runtime.GOOS, wails, window, links, closing)
 	go func() {
 		select {
 		case <-parts.ready:
@@ -449,14 +477,7 @@ func main() {
 		})
 	}
 	err = wails.Run()
-	// Work with no end of its own may be refreshing the session still.
-	signedIn.Close()
-	if closeErr := files.Close(); closeErr != nil {
-		log.Print(closeErr)
-	}
-	if closeErr := db.Close(); closeErr != nil {
-		log.Print(closeErr)
-	}
+	end()
 	if err != nil {
 		log.Fatal(err)
 	}

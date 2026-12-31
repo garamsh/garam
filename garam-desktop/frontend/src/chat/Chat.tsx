@@ -17,6 +17,7 @@ import { EngineInstall } from "../auth/EngineInstall";
 import type { CoworkCore } from "../core/coworkCore";
 import { LooksContext } from "../components/HubAvatar";
 import { useT } from "../i18n";
+import { useBotsHere, useNoBotsLine } from "../lib/platform";
 import { parseBotLook } from "@garam/design/lib/bot-look";
 import { FarConversation } from "../far/FarConversation";
 import { FarLost } from "../far/FarLost";
@@ -146,6 +147,7 @@ export function Chat({
 }) {
   const unisolated = useUnisolated(core);
   const t = useT();
+  const noBots = useNoBotsLine();
   // Absent until the core answers.
   const [all, setAll] = useState<Participant[]>();
   const [failure, setFailure] = useState<string>();
@@ -185,7 +187,13 @@ export function Chat({
   const [asks, setAsks] = useState(0);
 
   const words = useAIWords(core);
-  const listing = usePolled(core.listBots);
+  // Where no bot runs the daemon is not asked.
+  const botsHere = useBotsHere();
+  const listBots = useCallback(
+    async () => (botsHere ? await core.listBots() : undefined),
+    [core, botsHere],
+  );
+  const listing = usePolled(listBots);
 
   const read = useCallback(() => {
     setFailure(undefined);
@@ -604,11 +612,11 @@ export function Chat({
                 values={{ ga: ga(off.Name) }}
               />
             ) : (
-              t("chat.noneTitle")
+              (noBots ?? t("chat.noneTitle"))
             )
           }
           about={off && t("far.offLine")}
-          action={{ label: t("chat.newBot"), run: newBot }}
+          action={noBots ? undefined : { label: t("chat.newBot"), run: newBot }}
           aside={
             openDevices ? { label: t("far.use"), run: openDevices } : undefined
           }

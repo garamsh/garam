@@ -20,6 +20,7 @@ import 'devices_port.dart';
 import 'joining.dart';
 import 'kept_list.dart';
 import 'link_port.dart';
+import 'new_list.dart';
 import 'phone_devices.dart';
 import 'phone_joining.dart';
 import 'phone_keys.dart';
@@ -32,6 +33,7 @@ class PhoneLink implements LinkPort {
     required ApiCall call,
     required String name,
     required this.onLinked,
+    required this.reason,
   }) : _joining = Joining(
          relay: Relay(call),
          store: SecureListStore(),
@@ -45,6 +47,27 @@ class PhoneLink implements LinkPort {
 
   /// Told once this phone is in a PC's list.
   final VoidCallback onLinked;
+
+  /// Why the system asks for the person as a new list is signed.
+  final String Function() reason;
+
+  @override
+  Future<StartAsk> startAsk() => _joining.startAsk();
+
+  @override
+  Future<void> startAnew(String? list) async {
+    await _joining.startAnew(reason(), list);
+    onLinked();
+  }
+
+  @override
+  Future<void> checkAnew(String? list) async {
+    await _joining.checkAnew(list);
+    onLinked();
+  }
+
+  @override
+  Future<void> giveUp() => _joining.giveUp();
 
   @override
   Widget scanner(ValueChanged<String> onCode) => PhoneScanner(
@@ -103,6 +126,14 @@ Words _words() => lookupWords(
 
 ListFollower _follower(Relay relay, ListStore store) => ListFollower(
   relay: relay,
+  settle: NewList(
+    relay: relay,
+    store: store,
+    holdsKeys: const PhoneJoiningKeys().holds,
+    adoptKeys: const PhoneJoiningKeys().adoptNext,
+    discardKeys: const PhoneJoiningKeys().discardNext,
+    forgetPeers: forgetPeers,
+  ).settle,
   store: store,
   identity: (account) => PhoneKeys(account).identity(),
   destroyKeys: (account) => PhoneKeys(account).destroy(),
@@ -192,6 +223,10 @@ PhonePush phonePush(Account account) {
     language: () => _words().localeName.startsWith('ko') ? 'ko' : 'en',
   );
 }
+
+/// What the system shows as it asks for the person before a new list
+/// of devices is signed.
+String startOverReason() => _words().signStartOverReason;
 
 /// The device list of the person signed in, over [call].
 DevicesPort phoneDevices(ApiCall call) {

@@ -9,6 +9,7 @@ import {
 import { useCallback, useEffect, useState } from "react";
 
 import { useT } from "../i18n";
+import { useBotsHere } from "../lib/platform";
 import { type Core, ListingState, SwitchOutcome } from "../core/place";
 import { message } from "../lib/message";
 import { nameOf } from "../lib/names";
@@ -36,7 +37,10 @@ const READ_GAP = 3000;
 function useEarlierMode(core: EarlierCore): [boolean, () => void] {
   const [earlier, setEarlier] = useState(false);
   const [asked, setAsked] = useState(0);
+  // A computer that runs no bot is not asked.
+  const botsHere = useBotsHere();
   useEffect(() => {
+    if (!botsHere) return;
     let live = true;
     let timer: ReturnType<typeof setTimeout>;
     const read = async (left: number) => {
@@ -60,7 +64,7 @@ function useEarlierMode(core: EarlierCore): [boolean, () => void] {
       live = false;
       clearTimeout(timer);
     };
-  }, [core, asked]);
+  }, [core, asked, botsHere]);
   const again = useCallback(() => setAsked((n) => n + 1), []);
   return [earlier, again];
 }
@@ -158,8 +162,6 @@ function EarlierModeDialog({
         return t("earlier.noPkexec");
       case SwitchOutcome.SwitchNeedsSignIn:
         return t("earlier.needsSignIn", name);
-      case SwitchOutcome.SwitchNoOwnSignIn:
-        return t("earlier.noOwnSignIn", name);
       case SwitchOutcome.SwitchNotAllowed:
         return t("earlier.notAllowed", name);
       case SwitchOutcome.SwitchBusy:

@@ -15,6 +15,7 @@ import { App } from "./App";
 import { CloseGuard } from "./computer/CloseGuard";
 import { EarlierModeAnnounce } from "./computer/EarlierMode";
 import { LanguageProvider } from "./i18n";
+import { LINUX, PlatformContext } from "./lib/platform";
 import { core } from "./core/place";
 import { refuseDrop } from "./refuse-drop";
 import { undoWriting } from "./undo-writing";
@@ -38,15 +39,24 @@ const { page, missed } = await core.takeHanded().catch((error: unknown) => {
 });
 if (page) restore(unpack(page));
 
+// Asked once, ahead of the first screen: what this computer runs stands
+// for the run.
+const platform = await core.platform().catch((error: unknown) => {
+  console.error("what this computer runs is not known", error);
+  return LINUX;
+});
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <LanguageProvider core={core}>
-      <VersionChange core={core} missed={missed}>
-        <App core={core} />
-      </VersionChange>
-      <CloseGuard core={core} />
-      <EarlierModeAnnounce core={core} />
-      <TitleHints />
-    </LanguageProvider>
+    <PlatformContext.Provider value={platform}>
+      <LanguageProvider core={core}>
+        <VersionChange core={core} missed={missed}>
+          <App core={core} />
+        </VersionChange>
+        <CloseGuard core={core} />
+        <EarlierModeAnnounce core={core} />
+        <TitleHints />
+      </LanguageProvider>
+    </PlatformContext.Provider>
   </StrictMode>,
 );

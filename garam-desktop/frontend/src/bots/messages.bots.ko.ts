@@ -437,8 +437,6 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
     "이 PC의 {names}은(는) 격리되지 않아 {name}의 파일을 볼 수 있습니다.",
   "unisolate.registered": "조직에 등록된 봇은 격리를 끌 수 없습니다.",
   "unisolate.confined": "이 봇은 격리를 끌 수 없습니다.",
-  "unisolate.noOwnSignIn":
-    "이 AI는 봇마다 따로 로그인할 수 없어 격리를 끌 수 없습니다.",
   "unisolate.title": "{name}의 격리 끄기",
   "unisolate.act": "격리 끄기",
   "unisolate.changes": "바뀌는 것",

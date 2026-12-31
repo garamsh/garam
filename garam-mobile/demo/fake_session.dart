@@ -77,8 +77,33 @@ class FakeSession with ChangeNotifier implements WaysPort {
     SignInMethod('email'),
   ];
 
+  /// The changes of the ways that are told of.
+  var changes = <SignInChange>[];
+
+  @override
+  Future<List<SignInChange>> signInChanges() async => [...changes];
+
+  @override
+  Future<void> closeSignInChange(SignInChange change) async =>
+      changes.removeWhere((one) => one.id == change.id);
+
   /// What taking a way off is refused with, one for each time asked.
   final removalRefusals = <MethodRefusal>[];
+
+  /// What adding a way is refused with, the first first.
+  final addRefusals = <MethodRefusal>[];
+
+  /// Set, the next way added is taken and its answer lost.
+  bool addLost = false;
+
+  /// How many codes to add an address were mailed, and which was spent.
+  var waysMailed = 0;
+  int? waySpent;
+
+  /// What a provider calls the person who proves a way, and whether
+  /// they give up there.
+  String? provenName = '샘';
+  bool gaveUp = false;
 
   /// Whether the ways cannot be read.
   bool methodsUnread = false;
@@ -151,6 +176,36 @@ class FakeSession with ChangeNotifier implements WaysPort {
       throw const MethodRefused(MethodRefusal.unreachable);
     }
     return SignInMethods(nickname: account.nickname, ways: methods);
+  }
+
+  var profileOpened = 0;
+
+  @override
+  Future<void> openProfile() async => profileOpened++;
+
+  @override
+  Future<ProvenWay?> proveProvider(SignInWith way) async {
+    asked.add('$demoMarker prove ${way.name}');
+    if (gaveUp) return null;
+    return _DemoProven(this, way, provenName);
+  }
+
+  @override
+  Future<MailedWay> mailWayCode(String email) async {
+    asked.add('$demoMarker mail a code to add $email');
+    return _DemoMailedWay(this, ++waysMailed);
+  }
+
+  void _add(String kind, String how) {
+    asked.add('$demoMarker add $how');
+    if (addRefusals.isNotEmpty) {
+      throw MethodRefused(addRefusals.removeAt(0));
+    }
+    methods = [...methods, SignInMethod(kind)];
+    if (addLost) {
+      addLost = false;
+      throw const MethodRefused(MethodRefusal.unreachable);
+    }
   }
 
   @override
@@ -248,5 +303,36 @@ class _DemoCode implements MailedCode {
       throw SignInRefused(why, accounts: _session.accounts);
     }
     _session._open();
+  }
+}
+
+class _DemoProven implements ProvenWay {
+  _DemoProven(this._session, this.way, this.name);
+
+  final FakeSession _session;
+
+  @override
+  final SignInWith way;
+
+  @override
+  final String? name;
+
+  @override
+  Future<void> add() async => _session._add(way.name, way.name);
+}
+
+class _DemoMailedWay implements MailedWay {
+  _DemoMailedWay(this._session, this._number);
+
+  final FakeSession _session;
+  final int _number;
+
+  @override
+  Future<void> add(String code, {String? password}) async {
+    _session.waySpent = _number;
+    _session._add(
+      'email',
+      'email $code${password == null ? '' : ' with a password'}',
+    );
   }
 }

@@ -60,6 +60,9 @@ type Options struct {
 	// EgressResolver resolves a declared egress host to its addresses; the host's own resolver where
 	// nil. The conformance fixture names a stand-in, so no test reaches DNS.
 	EgressResolver func(host string) ([]netip.Addr, error)
+	// HostAddresses gives the addresses of the machine the daemon runs on, each with its network's prefix
+	// length; those of its interfaces where nil.
+	HostAddresses func() ([]netip.Prefix, error)
 	// WorkspaceProviders are the workspace providers the daemon links, by the name a WorkspaceClass
 	// names, each with the image of each harness's workspaces as it runs them. A Bot has a workspace
 	// where its class's provider is among them and names an image, empty for the host's own tools,

@@ -172,9 +172,6 @@ export function BotIsolationSetting({
 
 // Why the switch cannot be turned off, where it cannot.
 function lockedWords(preview: Preview) {
-  if (preview.outcome === SwitchOutcome.SwitchNoOwnSignIn) {
-    return "unisolate.noOwnSignIn" as const;
-  }
   if (preview.outcome === SwitchOutcome.SwitchNotAllowed) {
     return preview.detail === "registered"
       ? ("unisolate.registered" as const)

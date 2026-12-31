@@ -40,10 +40,10 @@ export const en = {
   "shell.back": "Back",
   "shell.resizeMenu": "Menu width",
   "shell.settings": "Settings",
-  "shell.console": "garam console",
+  "shell.console": "Garam Console",
   "shell.menu": "Menu",
   "shell.switchOrg": "{name}, switch organization",
-  "shell.search": "Find",
+  "shell.search": "Search",
   "commands.title": "Commands",
   "commands.viewAs": "View: {view}",
   "commands.findInCowork": "Find, go, create…",
@@ -249,8 +249,6 @@ export const en = {
   "earlier.noPkexec": "This PC has no pkexec, so nothing was changed.",
   "earlier.needsSignIn":
     "{name} needs its own sign-in first. Set it up on the bot’s screen, or leave it out here.",
-  "earlier.noOwnSignIn":
-    "{name}’s engine has no sign-in of its own, so it stays isolated.",
   "earlier.notAllowed": "{name} can’t run without isolation.",
   "earlier.busy": "{name} is working or has work waiting.",
   "earlier.failed": "It wasn’t changed. {reason}",

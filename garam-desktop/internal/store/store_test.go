@@ -1114,3 +1114,38 @@ DELETE FROM participants WHERE id = 'gone'`)
 		assert.Equal(t, 1, left, table)
 	}
 }
+
+func TestOpen_ATurnGivenBeforeItsIsolationWasKeptStartedBefore(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "hub.db")
+	db, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(1)")
+	require.NoError(t, err)
+	files, err := filepath.Glob("migrations/*.sql")
+	require.NoError(t, err)
+	before := slices.Index(files, filepath.Join("migrations", "0112_turn_isolation.sql"))
+	require.Positive(t, before)
+	for _, file := range files[:before] {
+		statements, err := os.ReadFile(file)
+		require.NoError(t, err)
+		_, err = db.Exec(string(statements))
+		require.NoError(t, err, file)
+	}
+	_, err = db.Exec(fmt.Sprintf("PRAGMA user_version = %d", before))
+	require.NoError(t, err)
+	_, err = db.Exec(`
+		INSERT OR IGNORE INTO participants (id, kind, name, role) VALUES ('owner', 'bot', 'owner', 'x'), ('mira', 'bot', 'mira', 'x');
+		INSERT INTO messages (id, sender, recipient, body, sent_at, chain) VALUES
+			('given', 'owner', 'mira', 'a', 1, 'given'), ('queued', 'owner', 'mira', 'b', 2, 'queued');
+		INSERT INTO tasks (message, bot, state) VALUES ('given', 'mira', 'given'), ('queued', 'mira', 'pending')`)
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
+
+	db, err = store.Open(t.Context(), path)
+
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	for id, want := range map[string]string{"given": "before", "queued": ""} {
+		var kept string
+		require.NoError(t, db.QueryRow("SELECT COALESCE(isolation, '') FROM tasks WHERE message = ?", id).Scan(&kept))
+		assert.Equal(t, want, kept, id)
+	}
+}

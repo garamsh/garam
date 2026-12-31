@@ -61,6 +61,22 @@ done
 test "$(findmnt -n -o SOURCE /home/garam)" != "$(findmnt -n -o SOURCE /home/garam/.local/state/garam-bot/logins)" ||
 	fail 'the work and the logins are one disk'
 
+# The logins are encrypted on their disk, and nothing takes a key any more.
+logins=/home/garam/.local/state/garam-bot/logins
+test "$(findmnt -n -o SOURCE $logins)" = /dev/mapper/garam-logins || fail 'the logins are not on the opened disk'
+test "$(blkid -p -o value -s TYPE /dev/disk/by-id/virtio-garam-logins)" = crypto_LUKS || fail 'the disk of the logins is not encrypted'
+ss --vsock --listening --numeric | grep ':478 ' && fail 'port 478 is open'
+# The second start on the same disk is for this alone.
+case " $(cat /proc/cmdline) " in
+*' garam.test=again '*)
+	test "$(cat $logins/first)" = kept || fail 'the logins of the first start are gone'
+	say 'the logins of the first start are there'
+	say PASS
+	exit 0
+	;;
+esac
+echo kept >$logins/first
+
 # The bridge's port is the system manager's, and the account that runs the bots cannot open it.
 systemctl is-active --quiet garam-linux-bridge.socket || fail 'the bridge has no socket'
 ss --vsock --listening --processes --numeric | grep -E ':477 .*\(\("systemd",pid=1,' >/dev/null ||

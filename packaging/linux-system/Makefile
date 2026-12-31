@@ -31,4 +31,5 @@ test: test-disk
 
 test-boot:
 	GARAM_TEST_BOOT_ONLY=1 ./test/make-disk.sh $(OUT)/boot-disk.img
-	GARAM_VM_ACCEL=tcg ./test/boot.sh pass $(OUT)/macos $(OUT)/boot-disk.img
+	GARAM_KEY=$$(od -A n -t x1 -v -N 64 /dev/urandom | tr -d ' \n') \
+		GARAM_VM_ACCEL=tcg ./test/boot.sh pass $(OUT)/macos $(OUT)/boot-disk.img

@@ -29,7 +29,7 @@ func asked(t *testing.T, off bool, vars map[string]string, args ...string) (*wri
 	old := filepath.Join(t.TempDir(), "developer-mode")
 	require.NoError(t, os.WriteFile(old, nil, 0o600))
 	w := &written{}
-	err := setIsolation(off, args, env(vars), old, func(uid int) entries { w.uid = uid; return w })
+	err := setIsolation(off, args, 0, env(vars), old, func(uid int) entries { w.uid = uid; return w })
 	_, gone := os.Stat(old)
 
 	return w, gone == nil, err
@@ -71,6 +71,9 @@ func TestSetIsolation_RefusesAndTouchesNothing(t *testing.T) {
 		{"a name that turns the line around", person, []string{"Ada\u202e=one"}},
 		{"a long name", person, []string{strings.Repeat("a", mostNameRune+1) + "=one"}},
 		{"too many", person, slices.Repeat([]string{"Ada=one"}, mostBots+1)},
+		{"a name that is no text", person, []string{"Ada\xff=one"}},
+		{"the largest number, which is nobody", map[string]string{"PKEXEC_UID": "4294967295"}, []string{"Ada=one"}},
+		{"nothing named", person, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -81,4 +84,42 @@ func TestSetIsolation_RefusesAndTouchesNothing(t *testing.T) {
 			assert.True(t, left)
 		})
 	}
+}
+
+func TestSetIsolation_RefusesACallerThatIsNotRoot(t *testing.T) {
+	old := filepath.Join(t.TempDir(), "developer-mode")
+	require.NoError(t, os.WriteFile(old, nil, 0o600))
+	for _, off := range []bool{true, false} {
+		w := &written{}
+
+		err := setIsolation(off, []string{"Ada=one"}, 1000, env(map[string]string{"PKEXEC_UID": "1000"}), old,
+			func(int) entries { return w })
+
+		require.Error(t, err)
+		assert.Equal(t, &written{}, w)
+		assert.FileExists(t, old)
+	}
+}
+
+func TestSetIsolation_OnTurnsNoNameAway(t *testing.T) {
+	long := strings.Repeat("a", mostNameRune+1)
+
+	w, _, err := asked(t, false, map[string]string{"PKEXEC_UID": "1000"},
+		"--", "-h=one", "--help=two", long+"=three", "a\nb=four", "five")
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"one", "two", "three", "four", "five"}, w.on)
+}
+
+func TestSetIsolation_OnTurnsOnThoughTheOldModesFileStays(t *testing.T) {
+	// A folder that is not empty is not removed.
+	old := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(old, "in"), nil, 0o600))
+	w := &written{}
+
+	err := setIsolation(false, []string{"Ada=one"}, 0, env(map[string]string{"PKEXEC_UID": "1000"}), old,
+		func(int) entries { return w })
+
+	require.Error(t, err)
+	assert.Equal(t, []string{"one"}, w.on)
 }

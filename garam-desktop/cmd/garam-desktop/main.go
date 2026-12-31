@@ -62,6 +62,10 @@ func main() {
 		fmt.Println(update.VersionLine(versions.App, cmp.Or(app.Version, "none")))
 		return
 	}
+	// The app never runs as root, whatever started it.
+	if os.Geteuid() == 0 {
+		log.Fatal("garam-desktop does not run as root")
+	}
 	if len(os.Args) > 1 && os.Args[1] == egress.KeeperCommand {
 		if err := keepEgress(os.Args[2:]); err != nil {
 			log.Fatal(err)

@@ -70,7 +70,7 @@ together. It is the only Linux package (ADR-0465). It replaces
   the last of each person's.
 - `/var/lib/garam/isolation/` says which bots run without isolation
   (ADR-0451), written by `garam-bot isolation-off`. A removal of the
-  package deletes it; an upgrade keeps it.
+  package deletes it, and so does a first install; an upgrade keeps it.
 
 ## What a release says of itself
 

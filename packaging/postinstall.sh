@@ -82,6 +82,10 @@ fi
 # needs no running systemd. An upgrade leaves it as an administrator
 # set it.
 if [ -n "$first" ]; then
+	# No setting of an earlier install holds (ADR-0451 decision 25): a
+	# package put back over this one may have been removed by scripts
+	# that did not know of them.
+	rm -rf /var/lib/garam/isolation
 	systemctl --global enable garam-bot-daemon.service
 fi
 

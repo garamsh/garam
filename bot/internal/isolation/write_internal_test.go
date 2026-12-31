@@ -78,8 +78,36 @@ func TestTurnOn_RemovesTheNamedEntriesAlone(t *testing.T) {
 
 	require.NoError(t, e.TurnOn([]string{ada}))
 	require.NoError(t, e.TurnOn([]string{ada}), "one with none is as asked")
-	require.Error(t, e.TurnOn([]string{"../1000"}))
+	// Another account's entry is not reached by a path in the place of an identity.
+	other := e
+	other.user = 1001
+	require.NoError(t, other.TurnOff([]string{noor}))
+	require.Error(t, e.TurnOn([]string{"../1001/" + noor}))
+	assert.True(t, other.Off(noor))
 
 	assert.False(t, e.Off(ada))
 	assert.True(t, e.Off(noor))
+}
+
+func TestTurnOff_OpensItsOwnFolderTheDaemonCannotRead(t *testing.T) {
+	e := unmade(t)
+	require.NoError(t, e.TurnOff([]string{ada}))
+	require.NoError(t, os.Chmod(filepath.Join(e.dir, "1000"), 0o700))
+
+	require.NoError(t, e.TurnOff([]string{noor}))
+
+	info, err := os.Stat(filepath.Join(e.dir, "1000"))
+	require.NoError(t, err)
+	assert.Equal(t, os.FileMode(0o755), info.Mode().Perm())
+}
+
+func TestTurnOff_RefusesAFolderAboveItsOwnTheDaemonCannotRead(t *testing.T) {
+	e := unmade(t)
+	require.NoError(t, os.Chmod(e.top, 0o700))
+
+	require.Error(t, e.TurnOff([]string{ada}))
+
+	info, err := os.Stat(e.top)
+	require.NoError(t, err)
+	assert.Equal(t, os.FileMode(0o700), info.Mode().Perm())
 }

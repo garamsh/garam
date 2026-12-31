@@ -43,12 +43,13 @@
     <annotate key="org.freedesktop.policykit.exec.argv1">system-state</annotate>
   </action>
   <!-- No answer is remembered, and no session but the active one at the PC is asked (garam ADR-0451 decision 3).
-       The message ends with the command, whose words name the bots as the app gave them. -->
+       The message is fixed: whoever runs pkexec chooses the words of the command. The app names the bots on the
+       screen before the window. -->
   <action id="sh.garam.bot.isolation-off">
     <description>Let garam bots run without isolation</description>
     <description xml:lang="ko">garam 봇을 격리 없이 실행하도록 허용</description>
-    <message>Authentication is required to let these bots use your files and network without isolation: $(command_line)</message>
-    <message xml:lang="ko">다음 봇이 격리 없이 내 파일과 네트워크를 쓰도록 하려면 인증이 필요합니다: $(command_line)</message>
+    <message>Authentication is required to let bots use your files and network without isolation</message>
+    <message xml:lang="ko">봇이 격리 없이 내 파일과 네트워크를 쓰도록 하려면 인증이 필요합니다</message>
     <defaults>
       <allow_any>no</allow_any>
       <allow_inactive>no</allow_inactive>

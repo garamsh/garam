@@ -167,11 +167,11 @@ These follow garam-bot's ADR 0095. The provider is garam-bot's `pkg/sandboxworks
 
 Decided, not built ([garam-bot's ADR 0153](../../../docs/architecture/adr/0153-a-bot-whose-harness-is-adam-runs-on-adams-body-behind-interface-2-and-changes-engine-between-two-runs.md)). Off unless the administrator gives the connector the images of the body.
 
-- **For a Bot whose harness is `adam`, the connector makes the body's Pod** in a namespace of its own, beside the Bot's Sandbox, which is the body's computer. It writes the body's spec, one `EgressPolicy` for each container that reaches something, and an identity whose rights are that one Sandbox's node API calls.
+- **For a Bot whose harness is `adam`, the connector makes the body's Pod** in a namespace of its own, beside the Bot's Sandbox, which is the body's computer. It writes the body's spec, one `EgressPolicy` for each container that reaches something, and an identity of the bodies' namespace whose rights are that one Sandbox's node API calls.
 - **The token broker answers a body's containers** each for what the connector's record gives it: the computer's token, or a tool's token by the way of the run in hand. No token of theirs is written into the Pod.
 - **The model's key is a Secret the administrator puts into the bodies' namespace**, which holds no other. The connector is given its name, mounts it in the brain's container alone, and has no right to read it.
-- **An engine changes between two runs.** The connector says when, in the Bot's condition `EngineReady`, as it refuses the way of the next turn, and the manager keeps the Bot file as it was until then. The body is deleted once a Bot has left it, and the Sandbox stays.
-- **Its rights** are a Role in the bodies' namespace, for Pods, claims and policies, and in the Sandboxes' namespace the making of those identities and their tokens. It gains no right on a Secret and none cluster-wide.
+- **An engine changes between two runs.** The connector says when, in the condition `bot.garam.sh/EngineReady` for one generation and one engine, as it refuses the way of the next turn. The manager keeps the Bot file as it was until then. The body is deleted once the process on the new engine has called, and the Sandbox stays.
+- **Its rights** are a Role in the bodies' namespace, for Pods, claims, policies, those identities and their tokens, and in the Sandboxes' namespace the making of each identity's Role. An admission policy of the chart holds what it makes to one form, and lets it run a program in the adapter's container alone. It gains no right on a Secret and none cluster-wide.
 
 ### Bots' workspaces
 

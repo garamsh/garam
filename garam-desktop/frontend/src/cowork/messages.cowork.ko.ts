@@ -25,6 +25,11 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "cowork.home": "최근",
   "cowork.files": "파일",
   "cowork.sharedWithMe": "공유받은 페이지",
+  "cowork.editBody": "본문",
+  "cowork.sharedMoved":
+    "쓰기 시작한 뒤에 페이지가 바뀌었습니다. 쓴 글을 복사해 두고 닫은 뒤 편집을 다시 여세요.",
+  "cowork.sharedNoEdit":
+    "더는 이 페이지를 편집할 수 없습니다. 쓴 글은 복사해 두세요.",
   "cowork.sharedUnread": "공유받은 페이지를 불러오지 못했습니다: {reason}",
   "cowork.noFiles": "아직 파일이 없습니다",
   "cowork.mySchedule": "내 일정",

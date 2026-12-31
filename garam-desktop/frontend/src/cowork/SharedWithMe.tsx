@@ -1,19 +1,12 @@
-import { Blocks } from "@garam/design/cowork/blocks/blocks";
-import { fromMarkdown } from "@garam/design/cowork/editor/markdown";
-import { edited } from "@garam/design/cowork/home/edited";
 import type { Page } from "@garam/design/cowork/port/model";
 import { MenuEntry } from "@garam/design/menu/entry";
 import { MenuProvider } from "@garam/design/menu/env";
-import { Button } from "@garam/design/ui/button";
 import { FileTextIcon } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 
-import { RowsLoading } from "../components/Loading";
 import type { CoworkCore } from "../core/coworkCore";
-import type { SharedWithMeCalls } from "../core/sharedWithMe";
-import { useLanguage, useT } from "../i18n";
+import { useT } from "../i18n";
 import { useRead } from "../lib/useRead";
-import { ExportDialog } from "./CoworkShare";
 
 export interface SharedRow {
   share: string;
@@ -102,99 +95,5 @@ export function SharedGroup({
         </ul>
       </section>
     </MenuProvider>
-  );
-}
-
-// The copy of a personal page another person shared, read and exported.
-export function SharedPageScreen({
-  calls,
-  share,
-  go,
-  gone,
-}: {
-  calls: SharedWithMeCalls;
-  share: string;
-  go: (id: string) => void;
-  gone: () => void;
-}) {
-  const t = useT();
-  const { spoken } = useLanguage();
-  const read = useCallback(() => calls.page(share), [calls, share]);
-  const page = useRead(read);
-  const [exporting, setExporting] = useState(false);
-  const exporter = useMemo(() => ({ exportPage: calls.exportPage }), [calls]);
-  const lines = useMemo<Page | undefined>(
-    () =>
-      page.data && {
-        id: share,
-        version: 0,
-        parent: null,
-        title: page.data.name,
-        blocks: fromMarkdown(page.data.body ?? "", page.data.ownerName),
-        values: {},
-        valueBy: {},
-        sheet: [],
-        view: "list",
-        collection: false,
-        order: 0,
-        by: page.data.ownerName,
-        at: Date.parse(page.data.changedAt),
-      },
-    [page.data, share],
-  );
-  if (!page.data || !lines) {
-    if (!page.failure) return <RowsLoading />;
-    return (
-      <div className="flex flex-col items-start gap-3 p-6">
-        <p role="alert" className="text-xs text-danger">
-          {t("cowork.readFailed", { reason: page.failure })}
-        </p>
-        <Button onClick={page.refresh}>{t("shell.tryAgain")}</Button>
-        <Button variant="ghost" onClick={gone}>
-          {t("cowork.home")}
-        </Button>
-      </div>
-    );
-  }
-  const name = page.data.name || t("cowork.untitled");
-  return (
-    <article className="mx-auto w-full max-w-3xl px-9 py-8">
-      <div className="flex items-start justify-between gap-3">
-        <h1 className="page-title break-words">{name}</h1>
-        <Button variant="outline" onClick={() => setExporting(true)}>
-          {t("cowork.export")}
-        </Button>
-      </div>
-      <p className="mt-1 mb-6 text-xs text-muted-foreground">
-        {page.data.ownerName}{" "}
-        {edited(page.data.changedAt, new Date(), spoken, t("cowork.justNow"))}
-      </p>
-      <Blocks
-        page={lines}
-        readOnly
-        titleOf={() => undefined}
-        actions={{
-          go,
-          setBlocks: () => {},
-          setView: () => {},
-          createPage: () => "",
-          pickPage: () => {},
-          focusTitle: () => {},
-        }}
-        botActions={{
-          bots: [],
-          ask: () => {},
-          takeBack: () => {},
-          taskStart: () => undefined,
-        }}
-      />
-      {exporting && (
-        <ExportDialog
-          cowork={exporter}
-          node={{ id: share, name }}
-          close={() => setExporting(false)}
-        />
-      )}
-    </article>
   );
 }

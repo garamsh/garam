@@ -11,6 +11,7 @@ import (
 type SharedWithAccount interface {
 	SharedWithMe(ctx context.Context) ([]document.SharedPage, error)
 	SharedPage(ctx context.Context, share string) (document.SharedPage, error)
+	ChangeSharedPage(ctx context.Context, share, body string, version int) (document.SharedPage, error)
 	ExportSharedPage(ctx context.Context, share string, format document.ExportFormat) (document.ExportFile, error)
 }
 
@@ -43,4 +44,9 @@ func (s *SharedWithService) Page(ctx context.Context, share string) (document.Sh
 // Export answers one shared page as a file.
 func (s *SharedWithService) Export(ctx context.Context, share string, format document.ExportFormat) (document.ExportFile, error) {
 	return s.shared.ExportSharedPage(ctx, share, format)
+}
+
+// Change writes the body of a shared page over version.
+func (s *SharedWithService) Change(ctx context.Context, share, body string, version int) (document.SharedPage, error) {
+	return s.shared.ChangeSharedPage(ctx, share, body, version)
 }

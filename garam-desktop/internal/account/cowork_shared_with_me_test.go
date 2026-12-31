@@ -55,3 +55,22 @@ func TestSharedPage_SaysAShareThatIsGoneIsNotFound(t *testing.T) {
 
 	assert.True(t, errorx.IsKind(err, errorx.KindNotFound))
 }
+
+func TestChangeSharedPage_SaysWhyAnEditIsRefused(t *testing.T) {
+	for status, kind := range map[int]errorx.Kind{
+		http.StatusForbidden: errorx.KindPermissionDenied,
+		http.StatusConflict:  errorx.KindFailedPrecondition,
+	} {
+		c := signedInTo(t, map[string]func(http.ResponseWriter){
+			"PATCH /v1/me/cowork/shared/s-1": func(w http.ResponseWriter) {
+				w.Header().Set("Content-Type", "application/problem+json")
+				w.WriteHeader(status)
+				_, _ = w.Write([]byte(`{"detail":"no"}`))
+			},
+		})
+
+		_, err := c.ChangeSharedPage(t.Context(), "s-1", "new", 3)
+
+		assert.True(t, errorx.IsKind(err, kind), "%d: %v", status, err)
+	}
+}

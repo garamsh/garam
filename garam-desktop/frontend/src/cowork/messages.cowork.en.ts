@@ -22,6 +22,11 @@ export const coworkEn = {
   "cowork.home": "Recent",
   "cowork.files": "Files",
   "cowork.sharedWithMe": "Shared with you",
+  "cowork.editBody": "Page text",
+  "cowork.sharedMoved":
+    "The page changed since you began. Copy what you wrote, then close and open Edit again.",
+  "cowork.sharedNoEdit":
+    "You can no longer edit this page. Copy what you wrote to keep it.",
   "cowork.sharedUnread": "Pages shared with you could not be read: {reason}",
   "cowork.noFiles": "No files yet",
   "cowork.mySchedule": "My schedule",

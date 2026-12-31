@@ -9,9 +9,14 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import type { SharedPage } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
-import { SharedKind } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
+import {
+  SharedKind,
+  ShareRole,
+} from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
 import { NodeType } from "../core/coworkCore";
+import type { CommentCalls } from "../core/comments";
 import type { SharedWithMeCalls } from "../core/sharedWithMe";
+import { taskCalls } from "../core/tasks";
 import { coworkNode, fakeCowork } from "../testing/stubCowork";
 import { Cowork } from "./Cowork";
 
@@ -44,6 +49,8 @@ const nodeShare = (node: string, name: string, org = "acme"): SharedPage => ({
   name,
   ownerName: "Ann",
   changedAt,
+  version: 1,
+  role: ShareRole.RoleView,
 });
 const copy: SharedPage = {
   share: "s-copy",
@@ -51,11 +58,14 @@ const copy: SharedPage = {
   name: "Trip notes",
   ownerName: "Ben",
   changedAt,
+  version: 1,
+  role: ShareRole.RoleEdit,
 };
 
 const calls = (pages: SharedPage[]): SharedWithMeCalls => ({
   list: async () => pages,
   page: vi.fn(async () => ({ ...copy, body: "Pack the tent." })),
+  change: vi.fn(async () => copy),
   exportPage: vi.fn(async () => ({
     name: "Trip notes.md",
     mediaType: "text/markdown",
@@ -63,7 +73,11 @@ const calls = (pages: SharedPage[]): SharedWithMeCalls => ({
   })),
 });
 
-const show = (space: string, shared: SharedWithMeCalls) => {
+const show = (
+  space: string,
+  shared: SharedWithMeCalls,
+  comments?: CommentCalls,
+) => {
   const cowork = fakeCowork([
     coworkNode("Handbook"),
     coworkNode("Plan"),
@@ -72,7 +86,12 @@ const show = (space: string, shared: SharedWithMeCalls) => {
     // Its folder is not one the person reads.
     coworkNode("Sealed/Budget", NodeType.NodePage, { body: "Forty." }),
   ]);
-  const core = { coworkSpace: () => cowork, sharedWithMe: shared };
+  const core = {
+    coworkSpace: () => cowork,
+    sharedWithMe: shared,
+    comments,
+    tasks: taskCalls,
+  };
   render(
     <Cowork
       openLink={vi.fn()}
@@ -164,5 +183,114 @@ test("a list that cannot be read is said under its name", async () => {
 
   expect(within(await group()).getByRole("alert").textContent).toContain(
     "could not be read",
+  );
+});
+
+const openCopy = async (shared: SharedWithMeCalls, comments?: CommentCalls) => {
+  show("", shared, comments);
+  fireEvent.click(
+    within(await group()).getByRole("button", { name: "Trip notes" }),
+  );
+  await screen.findByRole("heading", { name: "Trip notes" });
+};
+
+// A copy whose page read says what `now` holds.
+const changing = (now: { version: number; role: ShareRole }) => ({
+  ...calls([copy]),
+  page: async () => ({ ...copy, ...now, body: "Pack the tent." }),
+});
+
+const write = async (text: string) => {
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  fireEvent.change(await screen.findByRole("textbox", { name: "Page text" }), {
+    target: { value: text },
+  });
+};
+const field = () =>
+  screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Page text" });
+const save = () =>
+  screen.getByRole<HTMLButtonElement>("button", {
+    name: "Save",
+  });
+const refusal = (status: number, text: string) =>
+  Object.assign(new Error(text), { cause: { status } });
+
+test("a copy shared to comment on offers no edit", async () => {
+  await openCopy(changing({ version: 1, role: ShareRole.RoleComment }));
+
+  expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Export" })).toBeTruthy();
+});
+
+test("an edit is written over the version it was made from", async () => {
+  const shared = calls([copy]);
+  await openCopy(shared);
+  await write("Pack two tents.");
+
+  fireEvent.click(save());
+
+  await waitFor(() =>
+    expect(screen.queryByRole("textbox", { name: "Page text" })).toBeNull(),
+  );
+  expect(shared.change).toHaveBeenCalledWith("s-copy", "Pack two tents.", 1);
+});
+
+test("what was typed stays where the copy changed meanwhile", async () => {
+  const now = { version: 1, role: ShareRole.RoleEdit };
+  await openCopy({
+    ...changing(now),
+    page: async () => ({ ...copy, ...now, body: "Pack the tent." }),
+    change: async () => {
+      now.version = 2;
+      throw refusal(409, "it changed");
+    },
+  });
+  await write("Pack two tents.");
+
+  fireEvent.click(save());
+
+  expect(await screen.findByText(/changed since you began/)).toBeTruthy();
+  expect(field().value).toBe("Pack two tents.");
+  expect(save().disabled).toBe(true);
+});
+
+test("what was typed stays where the right to edit was lost meanwhile", async () => {
+  const now = { version: 1, role: ShareRole.RoleEdit };
+  await openCopy({
+    ...changing(now),
+    page: async () => ({ ...copy, ...now, body: "Pack the tent." }),
+    change: async () => {
+      now.role = ShareRole.RoleComment;
+      throw refusal(403, "you may not");
+    },
+  });
+  await write("Pack two tents.");
+
+  fireEvent.click(save());
+
+  expect(await screen.findByText(/can no longer edit/)).toBeTruthy();
+  expect(field().value).toBe("Pack two tents.");
+  expect(save().disabled).toBe(true);
+});
+
+test("a copy's comments are asked of its share", async () => {
+  const list = vi.fn(async () => ({
+    threads: [],
+    comments: [],
+    version: 1,
+    revision: 1,
+  }));
+  const comments = {
+    list,
+    add: vi.fn(),
+    change: vi.fn(),
+    remove: vi.fn(),
+    setAside: vi.fn(),
+  } as unknown as CommentCalls;
+
+  await openCopy(calls([copy]), comments);
+
+  await waitFor(() =>
+    expect(list).toHaveBeenCalledWith({ share: "s-copy" }, expect.anything()),
   );
 });

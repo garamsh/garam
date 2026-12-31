@@ -320,7 +320,12 @@ void main() {
       phone.standing = standing;
 
       phone.say('list', {'id': 'i', 'hash': 'h', 'sequence': 3});
-      await _until(() => phone.home is NoHomeHost);
+      // Another list is said as such, at once.
+      await _until(
+        () => standing == Standing.otherList
+            ? phone.home is OtherListHome
+            : phone.home is NoHomeHost,
+      );
       await Future<void>.delayed(const Duration(milliseconds: 20));
 
       expect(phone.closed, 1);

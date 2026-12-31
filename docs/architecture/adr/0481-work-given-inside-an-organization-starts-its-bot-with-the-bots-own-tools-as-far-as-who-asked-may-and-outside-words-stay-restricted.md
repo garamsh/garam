@@ -12,8 +12,10 @@
 > [ADR-0320](./0320-an-automation-is-a-resource-with-a-spec-and-a-status-kept-as-a-markdown-file-whose-head-is-the-spec-and-its-signals-come-in-a-cloudevents-envelope.md)
 > (decisions 2 and 3, for a cluster's bot); decision 9 amended by
 > [ADR-0483](./0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)
-> (such work is given what a connector answers); garam-server's part is
-> its ADR-0475
+> (such work is given what a connector answers), and decisions 1 and 2 by
+> [ADR-0485](./0485-garams-own-slack-app-lets-a-linked-member-call-a-bot-from-a-channel-as-given-work-everybody-elses-words-stay-outside-words-and-what-was-read-goes-within-three-days.md)
+> (a linked member's call from Slack is given work); garam-server's part
+> is its ADR-0475
 > Date: 2026-12-31
 
 The owner (sauce) decided on 2026-12-29 that a bot goes on with its work

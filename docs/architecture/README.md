@@ -3280,8 +3280,8 @@ ADRs:
   a turn that read it, sends is marked; limits, waits and one stop
   switch; a subscription bot is woken too, but by no webhook;
   supersedes 0321 and 0377 in part, amends 0320 and 0446; amended by
-  0451, 0474, 0481, 0482 and 0483; superseded in part by 0475; accepted, not
-  built
+  0451, 0474, 0481, 0482, 0483 and 0485; superseded in part by 0475;
+  accepted, not built
 - [0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-turns-it-on-at-that-pc-with-the-systems-password-and-this-replaces-developer-mode.md)
   — a personal bot has a setting, isolated or not; the owner alone turns
   isolation off, in the app at that PC and with the system's password,
@@ -3450,7 +3450,7 @@ ADRs:
   change stands beside people's in the access records and is undone
   there;
   supersedes 0478, and 0123, 0429 and 0476 in part, and not 0393;
-  amended by 0481 and 0482; accepted, not built
+  amended by 0481, 0482 and 0484; accepted, not built
 - [0481](./adr/0481-work-given-inside-an-organization-starts-its-bot-with-the-bots-own-tools-as-far-as-who-asked-may-and-outside-words-stay-restricted.md)
   — a task, an answer, a finish, a mention or a message inside an
   organization starts its bot, each in a conversation of its own, with
@@ -3459,7 +3459,7 @@ ADRs:
   it on, on a cluster it is on for whoever may chat with the bot; a
   cluster's bot has automations and waits for a time; stops, limits and
   the mark at garam-server; amends 0320, 0450, 0475 and 0480; amended
-  by 0483; accepted, not built
+  by 0483 and 0485; accepted, not built
 - [0482](./adr/0482-a-bot-may-have-an-address-on-its-organizations-own-email-domain-what-comes-to-it-is-outside-words-and-what-it-sends-goes-at-once-or-by-a-persons-press.md)
   — an organization connects a domain of its own by a value drawn for
   it, looked at every hour, and garam lends none; a bot may have an
@@ -3484,3 +3484,20 @@ ADRs:
   is outside words, and a task written after it waits for a person;
   Notion, Asana, HubSpot and Slack; amends 0223, 0342, 0346, 0432, 0450
   and 0481; accepted, not built
+- [0484](./adr/0484-an-owner-downloads-what-the-company-made-together-after-signing-in-again-and-garams-staff-read-only-what-a-company-allowed-for-a-few-days.md)
+  — an owner, in a browser and after signing in again, downloads what the
+  company made together: team documents, tasks, email, members, rules and
+  records, and no chat, personal document or key; every owner and
+  administrator is told; garam's staff open no content unless an owner
+  allowed it, for chosen teams and single tasks and 7 days at most, each
+  thing read is a line the company sees, and the screen says that names,
+  settings and rules are seen; amends 0480; accepted, not built
+- [0485](./adr/0485-garams-own-slack-app-lets-a-linked-member-call-a-bot-from-a-channel-as-given-work-everybody-elses-words-stay-outside-words-and-what-was-read-goes-within-three-days.md)
+  — one Slack app of garam's own, installed once by a company, receives
+  calls and posts, and searches nothing; a member links
+  their Slack account by signing in to Slack from garam, and their call
+  is given work of theirs; everybody else's words, and all in a channel
+  shared with another company, stay outside words; posts follow always
+  allow or always ask and mention nobody; a private channel's name is for
+  who is in it; what was read goes within 3 days with its conversation;
+  amends 0450 and 0481; accepted, not built

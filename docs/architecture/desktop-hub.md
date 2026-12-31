@@ -1255,9 +1255,15 @@ refuse such a bot when they are built (decision 16).
   a task in hand with them, only on the owner's word. No turn of it is
   given until the switch is over. It holds the seats' bots stopped before the password, runs the package's program
   under it, waits for the daemon to say the bot runs so, and then ends
-  the bot's webhooks. A step that fails leaves each bot as it was.
-  Turning it on asks for nothing, then signs out and removes the bot's
-  own login.
+  the bot's webhooks. A step that fails leaves each bot as it was: an
+  entry that may have been written is removed again. Whether a bot may
+  run so is the daemon's answer. Turning it on asks for nothing, then
+  signs out and removes the bot's own login.
+- The bots a switch stops are kept in `hub.db` until they are started
+  again, by the switch or by the app's next start. A seat's bot is
+  started once no bot of the PC runs without isolation, and not where it
+  has since left the seat or been cut off. Its owner's own start or stop
+  of a bot drops it from them.
 
 ## Chat, mail and permission
 

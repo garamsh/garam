@@ -10,11 +10,7 @@ import {
 } from "@garam/design/ui/dropdown-menu";
 import { Input } from "@garam/design/ui/input";
 import { Textarea } from "@garam/design/ui/textarea";
-import {
-  EllipsisIcon,
-  Trash2Icon,
-  TriangleAlertIcon,
-} from "lucide-react";
+import { EllipsisIcon, Trash2Icon, TriangleAlertIcon } from "lucide-react";
 import { type ReactNode, useCallback } from "react";
 
 import { HubAvatar } from "../components/HubAvatar";

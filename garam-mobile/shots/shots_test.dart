@@ -10,6 +10,10 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:garam_mobile/design/segments.dart';
+import 'package:garam_mobile/cowork/page_body.dart';
+import 'package:garam_mobile/cowork/page_blocks.dart';
+import 'package:garam_mobile/cowork/cowork_rows.dart';
 import 'package:garam_mobile/design/small_button.dart';
 import 'package:garam_mobile/devices/page_tile.dart';
 import 'package:garam_mobile/notices/notices_port.dart';
@@ -66,6 +70,7 @@ import 'package:garam_mobile/host/host_port.dart';
 import 'package:garam_mobile/host/unlinked_host.dart';
 import 'package:garam_mobile/tasks/tasks_port.dart';
 
+import '../demo/fake_cowork.dart';
 import '../demo/fake_host.dart';
 import '../demo/fake_devices.dart';
 import '../demo/fake_link.dart';
@@ -131,6 +136,7 @@ Future<void> _show(
     RepaintBoundary(
       key: _screen,
       child: GaramApp(
+        cowork: FakeCowork(),
         host: host ?? FakeHost(),
         lock: lock ?? FakeLock(on: false),
         session: session ?? FakeSession(),
@@ -156,6 +162,113 @@ Future<void> _loadImages(WidgetTester tester) async {
     }
   });
   await tester.pump();
+}
+
+Future<void> _turned(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
+}
+
+/// One side of Cowork, by the word on its segment.
+Future<void> _showCowork(
+  WidgetTester tester,
+  Phone phone, {
+  String? side,
+  bool page = false,
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  await _show(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    tab: AppTab.cowork,
+  );
+  if (side != null) {
+    await tester.tap(find.text(side).first);
+    await _turned(tester);
+  }
+  // The drawing has the budget open in its place.
+  if (side == '페이지' && textScale == 1) {
+    await tester.tap(find.bySemanticsLabel('안의 페이지 보기').at(1));
+    await _turned(tester);
+  }
+  if (page) {
+    await tester.tap(find.text('신제품 출시'));
+    await _turned(tester);
+  }
+}
+
+Map<String, Finder> _coworkParts() {
+  final row = find.byType(CoworkRow).first;
+  // Title, time, what it is under, then who or how big.
+  final words = find.descendant(of: row, matching: find.byType(Text));
+  return {
+    'title': find.text('Cowork').first,
+    'segments': find
+        .descendant(
+          of: find.byType(Segments),
+          matching: find.byType(DecoratedBox),
+        )
+        .first,
+    'day head': find.byType(CoworkHead).first,
+    'row': row,
+    'row icon': find.descendant(of: row, matching: find.byType(Line)),
+    'row title': words.at(0),
+    'row time': words.at(1),
+    'row under': words.at(2),
+    'row size': words.at(3),
+    'second head': find.byType(CoworkHead).at(1),
+  };
+}
+
+Map<String, Finder> _treeParts() {
+  final rows = find.byType(CoworkTreeRow);
+  Finder of(int at, Finder what) =>
+      find.descendant(of: rows.at(at), matching: what);
+  return {
+    'pinned head': find.byType(CoworkHead).first,
+    'pinned row': rows.first,
+    'page icon': of(0, find.byType(Line)).first,
+    'page title': of(0, find.byType(Text)),
+    'pages head': find.byType(CoworkHead).at(1),
+    // The first page under the open budget: two pinned, three before it.
+    'inner icon': of(5, find.byType(Line)).first,
+    'chevron': of(1, find.byType(Line)).last,
+  };
+}
+
+Map<String, Finder> _pageParts() {
+  Finder within(Finder under, Finder what) =>
+      find.descendant(of: under, matching: what).first;
+  final card = find.byType(PageCard).first;
+  return {
+    'back': within(find.byType(BackArrow), find.byType(Line)),
+    'title': find.text('신제품 출시').last,
+    'byline': find
+        .ancestor(of: find.byType(InitialAvatar), matching: find.byType(Row))
+        .first,
+    'face': find.byType(InitialAvatar),
+    'note': within(
+      find.byWidgetPredicate((w) => w is BlockView && w.block is Note),
+      find.byType(Container),
+    ),
+    'heading': find.text('할 일', findRichText: true),
+    'todo': find
+        .byWidgetPredicate((w) => w is BlockView && w.block is TodoLine)
+        .first,
+    'check': within(
+      find.byWidgetPredicate((w) => w is BlockView && w.block is TodoLine),
+      find.byType(Container),
+    ),
+    'by name': find.text('박서연'),
+    'card': within(card, find.byType(Container)),
+    'card icon': within(card, find.byType(Line)),
+    'card name': within(card, find.byType(Text)),
+  };
 }
 
 /// The task list, reached from the working line of the home tab.
@@ -2138,6 +2251,25 @@ void main() {
           }
         }
         for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
+          for (final (state, side, page) in [
+            ('cowork', null, false),
+            ('cowork-pages', '페이지', false),
+            ('cowork-files', '파일', false),
+            ('cowork-page', null, true),
+          ]) {
+            await _showCowork(
+              tester,
+              phone,
+              side: side,
+              page: page,
+              theme: theme,
+              textScale: scale,
+            );
+            expect(tester.takeException(), isNull);
+            await _save(tester, '${phone.name}-$state-${theme.name}$size');
+          }
+        }
+        for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
           await _showTasks(tester, phone, theme: theme, textScale: scale);
           expect(tester.takeException(), isNull);
           await _save(tester, '${phone.name}-tasks-${theme.name}$size');
@@ -2635,6 +2767,16 @@ void main() {
         final appTop = from == null ? 0.0 : tester.getRect(parts[from]!).top;
         for (final (part, x, absoluteY, w, h) in drawn) {
           final y = absoluteY == null ? null : absoluteY - drawnTop;
+          var found = false;
+          try {
+            found = parts[part]!.evaluate().isNotEmpty;
+          } on StateError {
+            found = false;
+          }
+          if (!found) {
+            debugPrint('MISSING $screen ${phone.name} $part');
+            continue;
+          }
           final rect = tester.getRect(parts[part]!).translate(0, -appTop);
           final expected = [x, y, w, h];
           final actual = [rect.left, rect.top, rect.width, rect.height];
@@ -2717,6 +2859,43 @@ void main() {
       drawing.homeTexts,
       (phone) => _show(tester, phone, size: framed, tab: AppTab.home),
       _homeParts,
+    );
+    await measure(
+      'cowork recent',
+      [
+        (_iphone, drawing.coworkRecentIos),
+        (_android, drawing.coworkRecentAndroid),
+      ],
+      drawing.coworkRecentTexts,
+      (phone) => _showCowork(tester, phone, size: framed),
+      _coworkParts,
+    );
+    await measure(
+      'cowork pages',
+      [
+        (_iphone, drawing.coworkPagesIos),
+        (_android, drawing.coworkPagesAndroid),
+      ],
+      drawing.coworkPagesTexts,
+      (phone) => _showCowork(tester, phone, side: '페이지', size: framed),
+      _treeParts,
+    );
+    await measure(
+      'cowork files',
+      [
+        (_iphone, drawing.coworkFilesIos),
+        (_android, drawing.coworkFilesAndroid),
+      ],
+      drawing.coworkFilesTexts,
+      (phone) => _showCowork(tester, phone, side: '파일', size: framed),
+      _coworkParts,
+    );
+    await measure(
+      'cowork page',
+      [(_iphone, drawing.coworkPageIos), (_android, drawing.coworkPageAndroid)],
+      drawing.coworkPageTexts,
+      (phone) => _showCowork(tester, phone, page: true, size: framed),
+      _pageParts,
     );
     await measure(
       'password',

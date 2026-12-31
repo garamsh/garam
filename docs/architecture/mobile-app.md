@@ -7,10 +7,9 @@ is for and what a viewer may do are in
 **Built in part, and released to nobody.** The app opens, shows its
 bottom menu of Home, Chat and Cowork, draws what waits for the owner,
 the list of chats and one chat, takes answers and words written there,
-and has the app lock. It makes an account, signs a person in with
-Google, Apple or a password, and out again. It links to no PC, and says
-so on each screen. A build with remote use has no Cowork in its menu
-until Cowork is read there.
+and has the app lock. It reads the organization's Cowork. It makes an
+account, signs a person in with Google, Apple or a password, and out
+again. It links to no PC, and says so on Home and Chat.
 
 ## Current decisions
 
@@ -135,6 +134,18 @@ until Cowork is read there.
   over or deleting an organization opens the web.
 - **A reply is drawn from its Markdown and fetches nothing.** A picture
   it names shows its description.
+- **Cowork is read from garam as the person signed in** (`lib/cowork/`),
+  through one port, `CoworkPort`, and no PC takes part. Every build has
+  it, and it only reads. The organization is the first by name of the
+  person's; the phone has no way to choose another. It is asked for when
+  its tab is shown.
+- **Nothing of Cowork is kept on the phone.** What was read is held by
+  the screens alone and dropped as the app locks, as the session ends and
+  as the account changes. No title or words go into a log or an error.
+- **A page's words are outside words.** They are read line by line as
+  the desktop's editor reads them, no HTML is drawn and no address is
+  fetched. A link is opened only when pressed, after its whole address is
+  shown, and only an `http` or `https` address or a page of garam.
 - **A chat says how far the owner's words got** (ADR-0447 §5) until the
   PC has them.
 - **A work is one line under the words that asked for it**: its state,

@@ -3,11 +3,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/app/garam_app.dart';
 import 'package:garam_mobile/app/tab_shell.dart';
 import 'package:garam_mobile/auth/lock_port.dart';
+import 'package:garam_mobile/cowork/cowork_port.dart';
 import 'package:garam_mobile/sign_ins/ways_port.dart';
 import 'package:garam_mobile/design/theme.dart';
 import 'package:garam_mobile/host/host_port.dart';
 import 'package:garam_mobile/l10n/app_localizations.dart';
 
+import '../demo/fake_cowork.dart';
 import '../demo/fake_host.dart';
 import '../demo/fake_lock.dart';
 import '../demo/fake_session.dart';
@@ -35,7 +37,7 @@ Future<void> pumpApp(
   DateTime Function()? now,
   AppTab startTab = AppTab.home,
   Locale locale = const Locale('ko'),
-  bool cowork = true,
+  CoworkPort? cowork,
 }) async {
   await tester.pumpWidget(
     GaramApp(
@@ -43,7 +45,7 @@ Future<void> pumpApp(
       lock: lock ?? FakeLock(on: false),
       session: session ?? FakeSession(),
       startTab: startTab,
-      cowork: cowork,
+      cowork: cowork ?? FakeCowork(),
       locale: locale,
       now: now ?? () => demoNow,
     ),
@@ -54,6 +56,7 @@ Future<void> pumpApp(
 /// The app on [host] with the clock [now].
 Widget appOnHost(HostPort host, {required DateTime Function() now}) => GaramApp(
   host: host,
+  cowork: FakeCowork(),
   lock: FakeLock(on: false),
   session: FakeSession(),
   startTab: AppTab.home,

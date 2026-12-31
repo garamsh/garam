@@ -351,8 +351,6 @@ const BY_REASON: Record<string, () => string> = {
   "task.no_assignee": () => "Choose who the task is assigned to.",
   "task.no_person": () => "At least one person has to be in a task.",
   "task.org": () => "That person or bot isn't in the organization.",
-  "task.owner_question": () =>
-    "A task given for someone else can't carry a question.",
   "task.party": () => "That step is for someone else in this task.",
   "task.question": () =>
     "Ask in up to 200 characters, with no more than 6 buttons that each read differently.",

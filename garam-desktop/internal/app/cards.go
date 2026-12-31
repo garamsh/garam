@@ -4,12 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/garamsh/garam/bot/api/tasktool"
-	"github.com/garamsh/garam/garam-desktop/internal/personaltask"
 	"slices"
 	"strings"
 
 	"github.com/garamsh/garam/bot/api/hubtool"
+	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	cardask "github.com/garamsh/garam/garam-desktop/internal/ask"
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
@@ -18,6 +17,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/personaltask"
 	"github.com/garamsh/garam/lib/card"
 	"github.com/garamsh/garam/lib/errorx"
 )

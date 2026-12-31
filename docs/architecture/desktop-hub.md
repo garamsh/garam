@@ -286,7 +286,7 @@ The app around them is [desktop-app.md](./desktop-app.md).
   - **The three private keys are in the keyring alone,** under
     `remote-device/<folder>/`. `hub.db` names the folder before a key is
     made, so no key is left that nothing names, and holds only what
-    garam holds too: the list, the key documents and the leavings. A
+    garam holds too: the list and the key documents. A
     key is read back before anyone is told of it. With no keyring, or a
     locked one the person does not open, remote use is not turned on.
   - **The approval key is read only after the person confirmed** what
@@ -831,6 +831,24 @@ The app around them is [desktop-app.md](./desktop-app.md).
   bot's list also names a key it has no use of, with why. A gateway that
   does not run is marked too where no bot was given a key; one that runs
   and does not answer is a sync that failed.
+  On macOS and Windows the gateway is to run in garam's own Linux,
+  whose service manager starts it (ADR-0477), and nothing in the app
+  makes one of these yet: `NewInLinux` is the `Gateway` there and
+  `Linux` stands for the `Runner`. It reaches the control socket by the
+  bridge's folder on the PC, its table names the Linux's sockets, and
+  each file of `sock/` and the mark is given over the bridge
+  (`internal/bridge`). The PC keeps a copy, in which a file is before it
+  is given and until after it is taken back, so the app that follows
+  knows what the Linux may hold. A bot whose LLM socket is another's has
+  a file in the copy that names it. A gateway the app does not reach
+  there may hold every key still, so the sync or the taking back failed,
+  unless that Linux is known to be off, where all it held was in memory.
+  The process that holds the Linux has `linux.lock` in the bridge's
+  folder locked for as long as it may run, and a folder without that
+  file says nothing. A copy that lost its `granted` or
+  `addresses` does not say what the Linux holds, so an app that was to
+  leave a table standing empties it. A file whose name is not the app's
+  is taken out of the copy alone.
   The permission check, which can wait for garam, is asked before the
   lock is taken, 16 uses at a time and 30 seconds a step in all, and a
   sync under the lock takes what it last answered. One question of garam
@@ -1195,10 +1213,11 @@ for. No webhook is made for such a bot, and one there
 is deleted. In developer mode, where the daemon runs every bot so and
 names none, a webhook is refused and kept, and its requests wait until
 the mode is off. A wait of its own wakes it, as a meeting of the owner's
-does. A wait is kept with how its bot's isolation stood when it was
-made, the bot's identity and when it was last switched, and that value is
-empty for a bot never switched. A wait is dropped once it reads
-otherwise, and one line in the bot's chat says which waits ended and
+does. A wait is kept with how its bot's isolation stood when the turn
+that asked for it was first given, the bot's identity and when it was
+last switched, and that value is empty for a bot never switched; where
+the daemon did not tell it then, it is read when the wait is asked for. A
+wait is dropped once it reads otherwise, and one line in the bot's chat says which waits ended and
 why; the line gives no task. While it cannot be read the wait wakes
 nobody, and so it is at a daemon that says a bot runs without isolation
 and not since when. A wait kept before waits held the value counts as
@@ -1247,6 +1266,22 @@ refuse such a bot when they are built (decision 16).
   it runs so ([ADR-0457](./adr/0457-an-approved-browser-talks-with-the-bots-of-the-owners-pc-and-a-bot-without-isolation-is-used-and-known-only-at-its-pc.md)).
 - A PC in developer mode comes up with every bot isolated, and the app
   asks once which should not be.
+- One service switches a bot's isolation, so every way of switching
+  takes the same steps. Turning it off asks for no password where the
+  bot may not run so or has neither a login of its own nor a key, or
+  while a turn of it is given or waits: those are stopped, and a bot with
+  a task in hand with them, only on the owner's word. No turn of it is
+  given until the switch is over. It holds the seats' bots stopped before the password, runs the package's program
+  under it, waits for the daemon to say the bot runs so, and then ends
+  the bot's webhooks. A step that fails leaves each bot as it was: an
+  entry that may have been written is removed again. Whether a bot may
+  run so is the daemon's answer. Turning it on asks for nothing, then
+  signs out and removes the bot's own login.
+- The bots a switch stops are kept in `hub.db` until they are started
+  again, by the switch or by the app's next start. A seat's bot is
+  started once no bot of the PC runs without isolation, and not where it
+  has since left the seat or been cut off. Its owner's own start or stop
+  of a bot drops it from them.
 
 ## Chat, mail and permission
 
@@ -1416,8 +1451,9 @@ refuse such a bot when they are built (decision 16).
   - It is kept in the hub's database and stays as set across a restart.
     No tool of a bot reaches it.
   - What it held does not start all at once when it is turned off. An
-    automation fires once for its missed due times. Requests from
-    outside wait at garam, and of those that came to one automation
+    automation skips the due times that passed while it was on and fires
+    from the next one, as one turned off and on again does. Requests
+    from outside wait at garam, and of those that came to one automation
     before the switch was turned off the latest starts it and the
     others are taken and not sent. A meeting that started meanwhile
     wakes nobody. A task it stopped is not run again.
@@ -2252,7 +2288,10 @@ hub decides is how a bot reaches them:
   finished by the next sync); a carrier
   (every 30 seconds, in the app's delivery loop) lists, takes and
   delivers the organization's mail to the bot's inbox as the
-  correspondent participant `org:<org>` and carries its reply back.
+  correspondent participant `org:<org>` and carries its reply back. A
+  reply garam refuses with 403, 404 or 409 is not sent again and holds
+  up no other: garam's words reach the bot's inbox the same way, and the
+  owner is told of it as of any mail there.
   `internal/app/`'s `RegisteredBotService` binds request, invitations,
   answering, listing, refreshing and ending; `internal/account/`'s
   `RegisteredBots` speaks to garam, with the owner's session for the

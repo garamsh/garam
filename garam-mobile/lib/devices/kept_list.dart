@@ -13,14 +13,12 @@ import 'phone_keys.dart';
 import 'relay.dart';
 
 /// What an approval leaves on the phone: whose list it joined, which of
-/// its devices this phone is, the entries it took, the leavings of the
-/// browsers that left (specs/remote-devices §5.6) and whether garam's list
+/// its devices this phone is, the entries it took and whether garam's list
 /// was found to have parted from this one.
 typedef KeptList = ({
   String account,
   Hash own,
   List<Signed> entries,
-  List<Signed> leavings,
   bool forked,
 });
 
@@ -130,7 +128,6 @@ class SecureListStore implements ListStore {
       account: json['account']! as String,
       own: Hash.read(json['own']),
       entries: (json['entries']! as List<Object?>).map(Signed.of).toList(),
-      leavings: (json['leavings']! as List<Object?>).map(Signed.of).toList(),
       forked: json['forked']! as bool,
     );
   }
@@ -142,7 +139,6 @@ class SecureListStore implements ListStore {
       'account': list.account,
       'own': list.own.text,
       'entries': [for (final entry in list.entries) entry.json],
-      'leavings': [for (final leaving in list.leavings) leaving.json],
       'forked': list.forked,
     }),
   );
@@ -263,7 +259,7 @@ class ListFollower {
   Future<Followed?> held() => inListTurn(() async {
     final kept = await store.read();
     if (kept == null) return null;
-    final list = DeviceList.read(kept.account, kept.entries, kept.leavings);
+    final list = DeviceList.read(kept.account, kept.entries);
     if (list.device(kept.own) == null) return null;
     return (
       list: list,
@@ -284,7 +280,7 @@ class ListFollower {
     }
     final kept = await store.read();
     if (kept == null) return null;
-    final list = DeviceList.read(kept.account, kept.entries, kept.leavings);
+    final list = DeviceList.read(kept.account, kept.entries);
     // A removal that was kept and not yet acted on.
     if (list.device(kept.own) == null) return _removed(kept.account);
     Followed held(Standing standing) =>
@@ -304,26 +300,16 @@ class ListFollower {
     var whole = false;
     try {
       standing = await _take(list, state);
-      for (final leaving in await relay.leavings()) {
-        try {
-          list.leave(leaving);
-        } on Refusal catch (refusal) {
-          debugPrint('leaving refused: ${refusal.reason}');
-        }
-      }
       whole = true;
     } finally {
       // What held is kept also where something after it did not: a
       // removal counts from its entry on.
       final forked = standing == Standing.forked;
-      if (forked ||
-          list.sequence > sequence ||
-          list.leavings.length != kept.leavings.length) {
+      if (forked || list.sequence > sequence) {
         await store.write((
           account: kept.account,
           own: kept.own,
           entries: list.entries,
-          leavings: list.leavings,
           forked: forked,
         ));
       }
@@ -388,7 +374,7 @@ class ListFollower {
         continue;
       }
       try {
-        DeviceList.read(list.account, list.entries, list.leavings).take(entry);
+        DeviceList.read(list.account, list.entries).take(entry);
       } on Refusal catch (refusal) {
         return refusal == Refusal.fork ? Standing.forked : Standing.behind;
       }
@@ -421,6 +407,6 @@ Future<bool?> landed(
   // What following kept before it failed.
   final kept = await store.read();
   if (kept == null) return null;
-  final list = DeviceList.read(kept.account, kept.entries, kept.leavings);
+  final list = DeviceList.read(kept.account, kept.entries);
   return holds(list) ? true : null;
 }

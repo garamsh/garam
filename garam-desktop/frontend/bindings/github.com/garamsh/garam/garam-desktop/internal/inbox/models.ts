@@ -35,19 +35,38 @@ export interface List {
     "orgsUnread": boolean;
 
     /**
-     * HereUnread says a part of what waits on this PC could not be read.
-     */
-    "hereUnread": boolean;
-
-    /**
      * Moving says the personal tasks are not in the list yet.
      */
     "moving": boolean;
 
     /**
-     * More says there are rows the list leaves out.
+     * Unopened is how many personal tasks do not open or were not made
+     * of their pages, so their rows are not here.
      */
-    "more": boolean;
+    "unopened": number;
+
+    /**
+     * Locked says the keychain keeps the personal tasks shut, and
+     * PCUnread that this PC's rows could not be read for another reason.
+     */
+    "locked": boolean;
+    "pcUnread": boolean;
+
+    /**
+     * More are the links that have rows older than those here.
+     */
+    "more"?: string[] | null;
+
+    /**
+     * OutsideOrgs is how reading the rows of no organization went, empty
+     * or `read` where it did.
+     */
+    "outsideOrgs"?: string;
+
+    /**
+     * Truncated says there are rows past the pages that were read.
+     */
+    "truncated": boolean;
 }
 
 /**

@@ -26,6 +26,17 @@ const own = "pc:"
 // Own says whether this PC made the row id.
 func Own(id string) bool { return strings.HasPrefix(id, own) }
 
+// OfTask says whether the row id is one of a personal task's.
+func OfTask(id string) bool { _, ok := taskOf(id); return ok }
+
+// taskOf is the ID of the task whose row id is.
+func taskOf(id string) (string, bool) {
+	rest, ok := strings.CutPrefix(id, own)
+	kind, rest, _ := strings.Cut(rest, ":")
+	kept, _, _ := strings.Cut(rest, ":")
+	return kept, ok && (kind == "task" || kind == "comment")
+}
+
 // What a row waits for.
 const (
 	TurnYours = "yours"
@@ -120,12 +131,22 @@ type List struct {
 	// OrgsUnread says garam's part could not be read, so the list holds
 	// this PC's rows alone.
 	OrgsUnread bool `json:"orgsUnread"`
-	// HereUnread says a part of what waits on this PC could not be read.
-	HereUnread bool `json:"hereUnread"`
 	// Moving says the personal tasks are not in the list yet.
 	Moving bool `json:"moving"`
-	// More says there are rows the list leaves out.
-	More bool `json:"more"`
+	// Unopened is how many personal tasks do not open or were not made
+	// of their pages, so their rows are not here.
+	Unopened int `json:"unopened"`
+	// Locked says the keychain keeps the personal tasks shut, and
+	// PCUnread that this PC's rows could not be read for another reason.
+	Locked   bool `json:"locked"`
+	PCUnread bool `json:"pcUnread"`
+	// More are the links that have rows older than those here.
+	More []string `json:"more,omitempty"`
+	// OutsideOrgs is how reading the rows of no organization went, empty
+	// or `read` where it did.
+	OutsideOrgs string `json:"outsideOrgs,omitempty"`
+	// Truncated says there are rows past the pages that were read.
+	Truncated bool `json:"truncated"`
 }
 
 // Marks is what the reader sets on rows; a field left out stays. Later

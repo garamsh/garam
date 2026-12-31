@@ -124,6 +124,9 @@ type Entry struct {
 	// computer's person turned its isolation off. It stays true, since 0.59.0, until what ran so has
 	// ended. Since 0.57.0.
 	Unisolated bool `json:"unisolated,omitempty"`
+	// Unisolatable is a Bot's alone (OBJ-12): whether its workspaces would run with no sandbox where the
+	// computer's person turned its isolation off. Since 0.60.0.
+	Unisolatable bool `json:"unisolatable,omitempty"`
 	// IsolationChangedAt is a Bot's alone (OBJ-12): when Unisolated last changed, absent where it never
 	// was true. Since 0.59.0.
 	IsolationChangedAt *time.Time `json:"isolationChangedAt,omitempty"`

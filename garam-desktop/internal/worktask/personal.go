@@ -1,6 +1,7 @@
 package worktask
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strings"
@@ -26,11 +27,12 @@ type Personal struct {
 
 // List answers the open tasks that name the owner, in the order of
 // their stages with the latest move first within one, or the done ones,
-// the latest done first.
-func (p Personal) List(ctx context.Context, done bool) ([]Task, error) {
-	all, _, err := p.Store.List(ctx)
+// the latest done first. unopened are the IDs of the tasks whose record
+// does not open.
+func (p Personal) List(ctx context.Context, done bool) (tasks []Task, unopened []string, err error) {
+	all, unopened, err := p.Store.List(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	all = slices.DeleteFunc(all, func(t personaltask.Task) bool {
 		return !slices.Contains(t.Rules().Parties(), me) || (t.Status == task.StatusDone) != done
@@ -40,7 +42,7 @@ func (p Personal) List(ctx context.Context, done bool) ([]Task, error) {
 		out = append(out, p.task(ctx, t))
 	}
 	Sort(out, done)
-	return out, nil
+	return out, unopened, nil
 }
 
 // Sort puts tasks in the order they are listed: open ones by stage and
@@ -109,7 +111,27 @@ func (p Personal) Create(ctx context.Context, d Draft) (Task, error) {
 	if err != nil {
 		return Task{}, err
 	}
+	if !sentAs(t, d) {
+		return Task{}, personaltask.ErrIDUsed
+	}
 	return p.task(ctx, t), nil
+}
+
+// sentAs says whether t is what d asks for. A store answers the task it
+// has under the ID, so a draft changed since it was first sent would be
+// dropped without a word.
+func sentAs(t personaltask.Task, d Draft) bool {
+	due := ""
+	if t.Due != nil {
+		due = t.Due.Start
+	}
+	// A task that keeps as many moves as it may has dropped its first.
+	given := len(t.Moves) >= document.MaxTaskMoves || len(t.Moves) > 0 && t.Moves[0].To == cmp.Or(d.Assignee, me)
+	asked := d.Ask == nil || slices.ContainsFunc(t.Questions, func(q personaltask.Question) bool {
+		return q.By == me && q.Question.Text == d.Ask.Text
+	})
+	return t.Title == d.Title && t.Text == d.Text && due == d.Due &&
+		slices.Equal(t.Links, d.Links) && given && asked
 }
 
 // Move makes one move of the owner's on the task id.
@@ -147,8 +169,16 @@ func (p Personal) Withdraw(ctx context.Context, id, question string) (Task, erro
 // Comment writes the owner's comment on the task id. The same comment
 // ID sent again writes it once.
 func (p Personal) Comment(ctx context.Context, id, comment, body string) error {
-	_, err := p.Store.Comment(ctx, id, me, comment, body)
-	return err
+	t, err := p.Store.Comment(ctx, id, me, comment, body)
+	if err != nil {
+		return err
+	}
+	if slices.ContainsFunc(t.Comments, func(c personaltask.Comment) bool {
+		return c.ID == comment && c.EditedAt == nil && c.Body != body
+	}) {
+		return personaltask.ErrIDUsed
+	}
+	return nil
 }
 
 // check refuses one who is neither the owner nor a bot of this PC,

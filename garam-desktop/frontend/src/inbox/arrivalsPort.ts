@@ -167,7 +167,7 @@ export function arrivalsPort(
           name: word("inbox.row.orgs"),
           why: "failed",
         });
-      if (list.hereUnread)
+      if (list.pcUnread || list.locked || list.unopened)
         unread.push({
           id: "here",
           name: word("inbox.row.here"),

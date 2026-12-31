@@ -165,6 +165,11 @@ export function TaskPage({
                   changed={changed}
                 />
               ))}
+              {task.moreQuestions && (
+                <p className="pt-4 text-sm text-muted-foreground">
+                  {t("taskPages.moreQuestions")}
+                </p>
+              )}
               <Documents
                 of={`${task.id} ${task.links.join(" ")}`}
                 load={() => port.documents(task)}

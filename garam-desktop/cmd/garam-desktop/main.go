@@ -51,6 +51,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/secretservice"
 	"github.com/garamsh/garam/garam-desktop/internal/skill/catalog"
 	skillgithub "github.com/garamsh/garam/garam-desktop/internal/skill/github"
+	stoppedsqlite "github.com/garamsh/garam/garam-desktop/internal/stopped/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
 	"github.com/garamsh/garam/garam-desktop/internal/update"
 	"github.com/garamsh/garam/garam-desktop/internal/webkitgtk"
@@ -248,6 +249,10 @@ func main() {
 		hub.Organizations)
 	app.FinishSignOut(working, accountService)
 	moving := app.NewTaskMoving(working, parts.ready, cowork, place.ClockSleep)
+	myInbox := app.NewMyInboxService(inbox.Tasks{Store: cowork.TaskRecords(), People: hub.Participants},
+		inboxsqlite.New(db), signedIn, moving, time.Now,
+		app.WithWaiting(app.OwnerWaiting{Asked: chats, Sites: hub.Addresses, People: hub.Participants}))
+	moving.Then(myInbox.Settle)
 	pages := app.WithKeyringAsk(app.WithUnlocked(app.NewCoworkPageService(cowork, signedIn, coworkNodes,
 		disk.OpenMenus(disk.MenusPath(cowork.Location())), hub.Messages),
 		func(ctx context.Context) error {
@@ -289,6 +294,9 @@ func main() {
 		},
 	}, closing, handed)
 	daemon := app.NewDaemonUpdate(run, runner, local, place.ClockSleep, func() { wails.Event.Emit(app.DaemonChanged) })
+	stops := stoppedsqlite.New(db)
+	switcher := app.NewIsolationSwitchService(runner, local, hub.Registered,
+		hub.Participants, hub.Messages, hub.Automations.Purge, stops)
 	daemonService := app.NewDaemonService(runner, app.UserDaemonFolders(), hub.Registered)
 	options := application.Options{
 		Name: "garam",
@@ -305,7 +313,7 @@ func main() {
 		Services: []application.Service{
 			app.Bound(app.NewPlaceService(local, personalBots, func(folder string) error {
 				return wails.Env.OpenFileManager(folder, false)
-			}, hub.Registered, app.WithChats(chats), app.WithPauses(hub.Errands), app.WithSpent(hub.Secrets.Spent), app.WithSecrets(hub.Secrets))),
+			}, hub.Registered, app.WithChats(chats), app.WithPauses(hub.Errands), app.WithSpent(hub.Secrets.Spent), app.WithSecrets(hub.Secrets), app.WithStops(stops))),
 			app.Bound(app.NewBotStatusService(local, hub.Participants, hub.Board, hub.Material)),
 			app.Bound(app.NewMaterialService(hub.Material)),
 			app.Bound(app.NewLoginService(local)),
@@ -341,7 +349,7 @@ func main() {
 			app.Bound(app.NewUpdateService(app.Version, updates, nil,
 				app.FromRepository(executable, os.DirFS("/"), updates.Releases),
 				app.InApp(run, update.New(updates.Releases, versions.KeysPath), filepath.Dir(executable)), app.WithDaemon(daemon),
-				app.CutsWork(gateway.CutsWork))),
+				app.CutsWork(gateway.CutsWork), app.OnSystem(runtime.GOOS))),
 			parts.of(&daemonFollows{daemon}),
 			parts.of(&delivery{messages: hub.Messages, tools: hub.Tools, registered: hub.Registered, access: hub.Access,
 				egress: app.NewEgressNarrower(hub.Registered, hub.Decisions, local), apps: hub.Apps, presence: reporter, errands: hub.Errands,
@@ -361,10 +369,8 @@ func main() {
 				app.WithMoved(moving.Moved))),
 			app.Bound(app.NewWorkTaskService(worktask.Personal{
 				Store: cowork.TaskRecords(), People: hub.Participants, Pages: bottool.PersonalCowork{Nodes: cowork},
-			}, signedIn, moving.Moved, app.WithWorkErrands(hub.Errands))),
-			app.Bound(app.NewMyInboxService(inbox.Tasks{Store: cowork.TaskRecords(), People: hub.Participants},
-				inboxsqlite.New(db), signedIn, moving.Moved, time.Now,
-				app.WithWaiting(app.OwnerWaiting{Asked: chats, Sites: hub.Addresses, People: hub.Participants}))),
+			}, signedIn, moving, app.WithWorkErrands(hub.Errands))),
+			app.Bound(myInbox),
 			app.Bound(app.NewCoworkUnsentService(unsent)),
 			app.Bound(shares),
 			app.Bound(comments),
@@ -436,6 +442,8 @@ func main() {
 	// A daemon the install enabled and nothing has started yet is started.
 	if platform.BotsHere {
 		go app.StartUnrunDaemon(working, daemonService)
+		// What a switch of isolation left stopped in an earlier run is started.
+		go app.ResumeStopped(working, switcher)
 	}
 	options.KeyBindings = pageKeys(runtime.GOOS)
 	handKey := fileserve.Shut(&options, files.Origin())

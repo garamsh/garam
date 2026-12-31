@@ -43,9 +43,18 @@ func ownRecords(t *testing.T) worktask.Personal {
 
 func moved(is bool) func() bool { return func() bool { return is } }
 
+// movedTo is a move that left the pages unmoved.
+type movedTo struct {
+	is      bool
+	unmoved []string
+}
+
+func (m movedTo) Moved() bool                        { return m.is }
+func (m movedTo) Left() (unmoved, unopened []string) { return m.unmoved, nil }
+
 func TestWorkTaskService_WritesNoPersonalTaskWhileThePagesAreWritten(t *testing.T) {
 	own := ownRecords(t)
-	s := app.NewWorkTaskService(own, orgWork{}, moved(false))
+	s := app.NewWorkTaskService(own, orgWork{}, movedTo{is: false})
 
 	_, err := s.Create(t.Context(), "", worktask.Draft{ID: "t1", Title: "pick"})
 	require.ErrorIs(t, err, worktask.ErrNotMoved)
@@ -105,7 +114,7 @@ func TestCoworkTaskService_WritesNoPersonalTaskOnceTheyHaveLeftThePages(t *testi
 func TestWorkTaskService_ListsBothSpacesAndActsOnAPersonalTask(t *testing.T) {
 	own := ownRecords(t)
 	orgs := orgWork{list: worktask.List{Tasks: []worktask.Task{{Space: "acme", ID: "w", Stage: "waiting"}}}}
-	s := app.NewWorkTaskService(own, orgs, moved(true))
+	s := app.NewWorkTaskService(own, orgs, movedTo{is: true})
 
 	made, err := s.Create(t.Context(), "", worktask.Draft{
 		ID: "t1", Title: "pick", Assignee: participant.OwnerID,
@@ -130,7 +139,7 @@ func TestWorkTaskService_ListsBothSpacesAndActsOnAPersonalTask(t *testing.T) {
 }
 
 func TestWorkTaskService_AnswersThePersonalPartWhereTheOrganizationsAreNotRead(t *testing.T) {
-	s := app.NewWorkTaskService(ownRecords(t), orgWork{err: errorx.New(errorx.KindUnavailable, "down")}, moved(true))
+	s := app.NewWorkTaskService(ownRecords(t), orgWork{err: errorx.New(errorx.KindUnavailable, "down")}, movedTo{is: true})
 	_, err := s.Create(t.Context(), "", worktask.Draft{ID: "t1", Title: "pick"})
 	require.NoError(t, err)
 
@@ -163,7 +172,7 @@ func TestWorkTaskService_WakesTheErrandsForAGivenTaskAlone(t *testing.T) {
 	for name, refused := range map[string]error{"given": nil, "refused": errors.New("no")} {
 		errands := &touched{}
 		s := app.NewWorkTaskService(
-			ownRecords(t), givingWork{refused: refused}, moved(true), app.WithWorkErrands(errands))
+			ownRecords(t), givingWork{refused: refused}, movedTo{is: true}, app.WithWorkErrands(errands))
 
 		_, _ = s.Give(t.Context(), "acme", "task", "errand", "bot", "over")
 

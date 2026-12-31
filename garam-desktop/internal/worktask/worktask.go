@@ -142,9 +142,11 @@ type Detail struct {
 	Moves     []Move        `json:"moves"`
 	Questions []Question    `json:"questions"`
 	Comments  []Comment     `json:"comments"`
-	// MoreMoves and MoreComments say that not all of them are here.
-	MoreMoves    bool `json:"moreMoves"`
-	MoreComments bool `json:"moreComments"`
+	// MoreMoves, MoreQuestions and MoreComments say that not all of them
+	// are here.
+	MoreMoves     bool `json:"moreMoves"`
+	MoreQuestions bool `json:"moreQuestions"`
+	MoreComments  bool `json:"moreComments"`
 }
 
 // OrgRead is how reading one organization went: `read`, or `slow` or
@@ -166,6 +168,14 @@ type List struct {
 	Moving bool `json:"moving"`
 	// More says there are tasks the list leaves out.
 	More bool `json:"more"`
+	// Unopened is how many personal tasks do not open or were not made
+	// of their pages, so the list lacks them.
+	Unopened int `json:"unopened"`
+	// Locked says the keychain keeps the personal tasks shut.
+	Locked bool `json:"locked"`
+	// PCUnread says the personal tasks could not be read for another
+	// reason.
+	PCUnread bool `json:"pcUnread"`
 }
 
 // Ask is a question to send with a task or a move.

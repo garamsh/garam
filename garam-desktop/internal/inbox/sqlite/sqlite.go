@@ -6,6 +6,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/inbox"
@@ -45,19 +47,65 @@ func (r *Repository) Marks(ctx context.Context) (out map[string]inbox.Mark, err 
 	return out, rows.Err()
 }
 
-// Keep implements inbox.Repository.
-func (r *Repository) Keep(ctx context.Context, id string, m inbox.Mark) error {
-	var later int64
-	if !m.Later.IsZero() {
-		later = m.Later.UnixNano()
+// Set implements inbox.Repository. One statement writes a row, so two
+// marks made at once, as a row opened and then put away, both stay.
+func (r *Repository) Set(ctx context.Context, ids []string, c inbox.Change) error {
+	var later *int64
+	if c.Later != nil {
+		n := nanos(*c.Later)
+		later = &n
 	}
-	_, err := r.db.ExecContext(ctx, `INSERT INTO inbox_marks (id, read, done, later) VALUES (?, ?, ?, ?)
-		ON CONFLICT (id) DO UPDATE SET read = excluded.read, done = excluded.done, later = excluded.later`,
-		id, m.Read, m.Done, later)
+	return r.each(ctx, ids, `INSERT INTO inbox_marks (id, read, done, later)
+		VALUES (?1, COALESCE(?2, 0), COALESCE(?3, 0), COALESCE(?4, 0))
+		ON CONFLICT (id) DO UPDATE SET read = COALESCE(?2, read), done = COALESCE(?3, done),
+		later = COALESCE(?4, later)`,
+		func(id string) []any { return []any{id, c.Read, c.Done, later} })
+}
+
+// Start implements inbox.Repository.
+func (r *Repository) Start(ctx context.Context, marks map[string]inbox.Mark) error {
+	return r.each(ctx, slices.Collect(maps.Keys(marks)),
+		"INSERT OR IGNORE INTO inbox_marks (id, read, done, later) VALUES (?, ?, ?, ?)",
+		func(id string) []any {
+			m := marks[id]
+			return []any{id, m.Read, m.Done, nanos(m.Later)}
+		})
+}
+
+// Drop implements inbox.Repository.
+func (r *Repository) Drop(ctx context.Context, ids []string) error {
+	return r.each(ctx, ids, "DELETE FROM inbox_marks WHERE id = ?",
+		func(id string) []any { return []any{id} })
+}
+
+// each runs query for every row of ids in one transaction.
+func (r *Repository) each(ctx context.Context, ids []string, query string, args func(id string) []any) (err error) {
+	if len(ids) == 0 {
+		return nil
+	}
+	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
-		return errorx.Wrap(err, "keep a mark of the Inbox")
+		return errorx.Wrap(err, "keep the marks of the Inbox")
 	}
-	return nil
+	defer func() {
+		if rerr := tx.Rollback(); !errors.Is(rerr, sql.ErrTxDone) {
+			err = errors.Join(err, rerr)
+		}
+	}()
+	for _, id := range ids {
+		if _, err := tx.ExecContext(ctx, query, args(id)...); err != nil {
+			return errorx.Wrap(err, "keep a mark of the Inbox")
+		}
+	}
+	return errorx.Wrap(tx.Commit(), "keep the marks of the Inbox")
+}
+
+// nanos is t as the database keeps it, 0 where it is zero.
+func nanos(t time.Time) int64 {
+	if t.IsZero() {
+		return 0
+	}
+	return t.UnixNano()
 }
 
 // Waited implements inbox.Repository.

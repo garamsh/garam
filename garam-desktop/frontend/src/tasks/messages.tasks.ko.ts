@@ -44,6 +44,7 @@ export const tasksKo: Record<keyof typeof tasksEn, string> = {
   "taskPages.give.none": "맡길 수 있는 봇이 없습니다",
   "taskPages.crumbs": "위치",
   "taskPages.unreadable": "내용을 읽지 못했습니다",
+  "taskPages.moreQuestions": "이후의 질문은 여기에 보이지 않습니다",
   "taskPages.answer.other": "다르게 답하기",
   "taskPages.answer.takenBack": "질문을 거두었습니다",
   "taskPages.documents": "문서",

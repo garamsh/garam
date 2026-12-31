@@ -16,6 +16,9 @@ var (
 	// ErrUnknown refuses the ID of a task there is none of.
 	ErrUnknown = errorx.NewWithCode(errorx.KindNotFound, "task.unknown",
 		"there is no such task", nil)
+	// ErrIDUsed refuses other words under an ID already used.
+	ErrIDUsed = errorx.NewWithCode(errorx.KindAlreadyExists, "task.id",
+		"the ID was already used for other words", nil)
 	// ErrID refuses an ID that could not name a record.
 	ErrID = errorx.NewWithCode(errorx.KindInvalidArgument, "task.id",
 		"a task's ID is 1 to 64 letters, digits, - and _", nil)

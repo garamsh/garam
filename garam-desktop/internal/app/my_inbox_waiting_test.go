@@ -51,11 +51,18 @@ func (s siteNames) List(context.Context) ([]siteaddress.Name, error) { return s,
 
 func inboxOfWaiting(t *testing.T, asked *ownerAsked, sites siteNames, now func() time.Time) *app.MyInboxService {
 	t.Helper()
+	return inboxMovedOrNot(t, movedTo{is: true}, asked, sites, now)
+}
+
+func inboxMovedOrNot(
+	t *testing.T, move app.PersonalMove, asked *ownerAsked, sites siteNames, now func() time.Time,
+) *app.MyInboxService {
+	t.Helper()
 	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
 	return app.NewMyInboxService(inbox.Tasks{Store: ownRecords(t).Store, People: ownerAndBots{}},
-		inboxsqlite.New(db), &orgInbox{}, moved(true), now,
+		inboxsqlite.New(db), &orgInbox{}, move, now,
 		app.WithWaiting(app.OwnerWaiting{Asked: asked, Sites: sites, People: ownerAndBots{}}))
 }
 
@@ -142,6 +149,33 @@ func TestMyInboxService_WhatCannotBeReadIsSaidAndNotTakenAsAnswered(t *testing.T
 	asked.tasks, asked.tasksErr = nil, errors.New("no")
 
 	open := inboxList(t, s, false)
-	assert.True(t, open.HereUnread)
+	assert.True(t, open.PCUnread)
 	assert.Empty(t, inboxList(t, s, true).Rows)
+}
+
+func TestMyInboxService_AMoveKeepsTheMarksOfWhatWaitsHere(t *testing.T) {
+	asked := &ownerAsked{tasks: []bottool.HeldTask{{ID: "h1", Bot: "rex", HeldAt: time.Now()}}}
+	s := inboxOfWaiting(t, asked, nil, time.Now)
+	require.NoError(t, s.Mark(t.Context(), inbox.Marks{IDs: []string{"pc:held_task:h1"}, Read: yes()}))
+
+	require.NoError(t, s.Settle(t.Context(), nil))
+
+	rows := inboxList(t, s, false).Rows
+	require.Len(t, rows, 1)
+	assert.True(t, rows[0].Read)
+}
+
+func TestMyInboxService_WhatWaitsHereIsListedAndMarkedBeforeTheTasksMove(t *testing.T) {
+	asked := &ownerAsked{tasks: []bottool.HeldTask{{ID: "h1", Bot: "rex", HeldAt: time.Now()}}}
+	s := inboxMovedOrNot(t, movedTo{}, asked, nil, time.Now)
+
+	require.NoError(t, s.Mark(t.Context(), inbox.Marks{IDs: []string{"pc:held_task:h1"}, Read: yes()}))
+
+	list := inboxList(t, s, false)
+	assert.True(t, list.Moving)
+	require.Len(t, list.Rows, 1)
+	assert.True(t, list.Rows[0].Read)
+	err := s.Mark(t.Context(), inbox.Marks{IDs: []string{"pc:task:t1:m1"}, Read: yes()})
+	code, _, _ := errorx.CodeOf(err)
+	assert.Equal(t, "cowork.tasks_moving", code)
 }

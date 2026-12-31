@@ -90,6 +90,7 @@ export function taskPort(
         yours: question.yours,
         outcome: outcome(question),
       })),
+      moreQuestions: from.moreQuestions,
       comments: (from.comments ?? []).map((comment) => ({
         id: comment.id,
         by: sender(comment.by),

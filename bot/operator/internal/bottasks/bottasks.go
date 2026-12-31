@@ -14,6 +14,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -75,7 +76,7 @@ type Config struct {
 
 // Service is the toolproxy.Sink of the tools. The limit it holds a bot to and who wrote the mail it was
 // shown are kept in memory, so a restart of the connector starts each bot's hour again, and a bot then answers
-// only mail it has not taken.
+// only mail it has not taken, and is given again what it read last.
 type Service struct {
 	cfg Config
 	key *signingKey
@@ -98,6 +99,8 @@ type writers struct {
 	bot toolproxy.Bot
 	of  map[string]string
 	ids []string
+	// read is the mail the bot was given the text of and that is not taken yet.
+	read []string
 }
 
 // called keeps that bot, whom garam names grn, is the one calling: a Bot made again under the name of one before
@@ -156,6 +159,33 @@ func (s *Service) writer(bot, id string) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.shown[bot].of[id]
+}
+
+// gave keeps that bot is given the text of the mail id, which is to be taken once it has it.
+func (s *Service) gave(bot, id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	kept := s.shown[bot]
+	if !slices.Contains(kept.read, id) {
+		kept.read = append(kept.read, id)
+		s.shown[bot] = kept
+	}
+}
+
+// toTake is the mail bot was given the text of and that is not taken yet.
+func (s *Service) toTake(bot string) []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.shown[bot].read)
+}
+
+// took keeps that the mail id of bot is taken.
+func (s *Service) took(bot, id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	kept := s.shown[bot]
+	kept.read = slices.DeleteFunc(kept.read, func(one string) bool { return one == id })
+	s.shown[bot] = kept
 }
 
 // NewService returns the Service under cfg, with a key made now.

@@ -290,7 +290,7 @@ class Joining {
     final kept = await store.read();
     // Another account's list is another list.
     if (kept == null || kept.account != account) return false;
-    final held = DeviceList.read(account, kept.entries, kept.leavings);
+    final held = DeviceList.read(account, kept.entries);
     return held.id == list && held.device(kept.own) != null;
   }
 
@@ -537,7 +537,6 @@ class _Ask implements LinkAsk {
       account: _account,
       own: sponsor.own.id,
       entries: list.entries,
-      leavings: const [],
       forked: false,
     ));
     return true;

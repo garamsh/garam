@@ -3513,3 +3513,9 @@ ADRs:
   — a release holds remote use, on Linux alone; garam's answer says who
   uses it, and no answer is a no; supersedes 0447 in part; accepted,
   built
+- [0494](./adr/0494-the-texts-of-the-roles-skills-are-published-under-mit-and-the-rest-of-what-garam-wrote-carries-no-license.md)
+  — the 16 texts of the roles' skills are published in `skills/roles/`
+  under the MIT license, which applies to that folder alone; the rest of
+  what garam wrote, code and documents, carries no license, and what
+  others made keeps its own; permission given by a published version is
+  not taken back, so a changed text is a new version; accepted

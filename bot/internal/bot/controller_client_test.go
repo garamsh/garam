@@ -115,9 +115,10 @@ type identity struct {
 	source     *bot.TokenSource
 	thumbprint string
 
-	mu      sync.Mutex
-	value   string
-	refused []string
+	mu       sync.Mutex
+	value    string
+	refused  []string
+	obtained chan struct{}
 }
 
 func newIdentity(t *testing.T) *identity {
@@ -128,7 +129,7 @@ func newIdentity(t *testing.T) *identity {
 	require.NoError(t, err)
 	thumbprint, err := (&jose.JSONWebKey{Key: key.Public()}).Thumbprint(crypto.SHA256)
 	require.NoError(t, err)
-	return &identity{source: source, thumbprint: base64.RawURLEncoding.EncodeToString(thumbprint), value: botToken}
+	return &identity{source: source, thumbprint: base64.RawURLEncoding.EncodeToString(thumbprint), value: botToken, obtained: make(chan struct{})}
 }
 
 func (i *identity) token() string {
@@ -138,6 +139,23 @@ func (i *identity) token() string {
 }
 
 func (i *identity) Token() string { return i.token() }
+
+func (i *identity) Obtained() <-chan struct{} {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	return i.obtained
+}
+
+// hold has the identity hold token from now on, none where it is empty.
+func (i *identity) hold(token string) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	i.value = token
+	if token != "" {
+		close(i.obtained)
+		i.obtained = make(chan struct{})
+	}
+}
 
 func (i *identity) Refused(token string) {
 	i.mu.Lock()

@@ -44,6 +44,6 @@
 - A run costs the bot's process one call to open its way, one write and one call to end it. While the connector cannot be reached no run begins that has such a tool, as none began without its session's tokens.
 - An end that cannot be delivered is tried again until it is, and before the next run. Until then the way's tokens stand, ten minutes at most past the last answer.
 - A connector that starts again leaves a run in hand without its tools until its way's tokens are written anew, as it did the session's. The services it reaches through the gateway are refused meanwhile, where garam takes no token of no run: about 400 seconds at most, two thirds of a token's life.
-- `garam-bot daemon` marks no tool as reached by a way, and its runs' tools at a PC are as before.
+- `garam-bot daemon` marks the tools its owner's client serves `way` (ADR 0146).
 - A service a bot uses all through a run costs garam an exchange each ten seconds. A run that begins within ten seconds of the end of the one before may have a request refused that takes the token kept from it; the gateway asks for another after that. sluice v0.1.0-dev.15 has a call by which the gateway is told to drop a bot's tokens, and the connector does not make it yet.
 - The ten seconds are a time the connector's clock gives and the gateway's clock reads. A gateway ten seconds ahead refuses every token of a run as expired, and one behind keeps it longer by as much. Their clocks have to agree within a few seconds.

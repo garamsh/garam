@@ -142,7 +142,10 @@ decision, and the same partitioning serves one deployable or many.
   `packaging/linux-system/README.md`).
 - **`skills/`**, garam's list of public skills as it is published
   (`skills/catalog/README.md`,
-  [ADR-0431](./adr/0431-a-skill-reaches-a-bot-through-hub-a-persons-own-are-kept-on-their-pc-and-a-public-one-is-text-pinned-to-the-version-a-person-added.md)).
+  [ADR-0431](./adr/0431-a-skill-reaches-a-bot-through-hub-a-persons-own-are-kept-on-their-pc-and-a-public-one-is-text-pinned-to-the-version-a-person-added.md)),
+  and in `skills/roles/` the texts garam writes for the roles a bot is
+  made with, under the license in that folder alone
+  ([ADR-0494](./adr/0494-the-texts-of-the-roles-skills-are-published-under-mit-and-the-rest-of-what-garam-wrote-carries-no-license.md)).
 - **`tooling/`**, the repository's Go tools and scripts, and
   **`docs/`**.
 - **`go.work`** and **`pnpm-workspace.yaml`** at the root, naming every

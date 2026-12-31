@@ -11840,8 +11840,12 @@ export interface components {
             name?: string;
             /** @description The organization or project a thing is in, or where a team's role applies. */
             place?: components["schemas"]["AccessLogName"];
-            /** @description Of a bot's connector, `allow` or `ask`. */
+            /** @description Of a bot's connector or email, `allow` or `ask`. */
             value?: string;
+            /** @description Who answers for a bot's email. */
+            responsible?: components["schemas"]["AccessLogName"];
+            /** @description Who reads a bot's email, besides who is responsible. */
+            readers?: components["schemas"]["AccessLogName"][];
         };
         /** @description The sign-in a person acted by. */
         AccessLogSignIn: {

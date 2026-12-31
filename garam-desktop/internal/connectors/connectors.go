@@ -121,9 +121,11 @@ var (
 	// whose token the keyring no longer holds.
 	ErrSignInAgain = errorx.NewWithCode(errorx.KindUnauthenticated, "connector.sign_in_again",
 		"the connector needs signing in again: its server refused its token, or the keyring holds none", nil)
-	// ErrNotSent is a call that certainly ran no tool.
+	// ErrChangedSince is a connector that is no longer what a press was
+	// shown.
 	ErrChangedSince = errorx.New(errorx.KindFailedPrecondition,
 		"the connector is at another address or was signed in to again since it was allowed")
+	// ErrNotSent is a call that certainly ran no tool.
 	ErrNotSent = errorx.New(errorx.KindFailedPrecondition, "it was not sent")
 	// ErrArguments is a call whose arguments are not a JSON object.
 	ErrArguments = errorx.New(errorx.KindInvalidArgument, "a tool's arguments are a JSON object")

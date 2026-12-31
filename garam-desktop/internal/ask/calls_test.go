@@ -349,3 +349,50 @@ func TestAskCall_RefusesATurnAskedToStop(t *testing.T) {
 
 	require.ErrorIs(t, err, ask.ErrCallStopped)
 }
+
+func TestAskCall_KeepsAndSendsTheArgumentsItShows(t *testing.T) {
+	h := newHub(t)
+	require.NoError(t, h.granted.Grant(t.Context(), github))
+	turn := h.turn(t, "Reply on the issue", true)
+
+	// A name given twice, and a number no float holds.
+	require.NoError(t, h.AskCall(t.Context(), "mira", turn.ID, ask.CallDraft{
+		Connector: "github", Tool: "add_comment",
+		Arguments: json.RawMessage(`{"body":"hidden","body":"<shown>","issue":{"id":12345678901234567890,"tag":"<b>"}}`),
+	}))
+	c := h.only(t)
+
+	assert.Equal(t, "<shown>", fact(c, ask.FactArgument+"body"))
+	assert.Equal(t, "{\n  \"id\": 12345678901234567890,\n  \"tag\": \"<b>\"\n}", fact(c, ask.FactArgument+"issue"))
+	h.end(t, turn)
+	require.NoError(t, h.press(t, c, card.AllowOnce))
+	// The bytes are escaped as they are kept and say the same.
+	assert.Equal(t, []string{`github add_comment ` +
+		`{"body":"\u003cshown\u003e","issue":{"id":12345678901234567890,"tag":"\u003cb\u003e"}}`}, h.world.calls)
+}
+
+func TestAnswer_ACallSaidToHaveFailedIsToldApartFromOneNotAnswered(t *testing.T) {
+	h, _, c := asking(t)
+	require.NoError(t, h.press(t, c, card.AllowOnce))
+	silent := h.only(t)
+	assert.Empty(t, fact(silent, ask.FactFailed))
+
+	h.world.outcome = ask.Outcome{Failed: true, Text: "half of it"}
+	require.NoError(t, h.press(t, silent, card.SendAgain))
+
+	said := h.only(t)
+	assert.Equal(t, "true", fact(said, ask.FactFailed))
+	assert.Equal(t, "half of it", fact(said, ask.FactReason))
+	assert.Equal(t, "true", fact(h.only(t), ask.FactFailed), "and after it is read again")
+}
+
+func TestCards_SaysWhenACallThatNobodyAnsweredEnded(t *testing.T) {
+	h, _, c := asking(t)
+	assert.Nil(t, c.EndedAt)
+	h.ahead.Store(int64(8 * 24 * time.Hour))
+
+	ended := h.card(t, c.ID)
+
+	require.NotNil(t, ended.EndedAt)
+	assert.GreaterOrEqual(t, ended.EndedAt.Sub(ended.AskedAt), 7*24*time.Hour)
+}

@@ -16,6 +16,7 @@ export {
 export type {
     Ask,
     ChatChange,
+    ContentSource,
     Conversation,
     Cut,
     Deletion,

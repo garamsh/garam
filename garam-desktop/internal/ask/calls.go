@@ -1,11 +1,14 @@
 package ask
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -14,6 +17,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
 	"github.com/garamsh/garam/lib/card"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // The limits of a call that waits (ADR-0483 decisions 6, 11 and 17).
@@ -39,6 +43,12 @@ const (
 	// FactReason is what a call that was not sent, or is not known, was
 	// answered with.
 	FactReason = "reason"
+	// FactFailed is set on a call that is not known because the service
+	// said that it failed, so FactReason is the service's words.
+	FactFailed = "failed"
+	// FactArgument before a name is one argument of the call: a text as
+	// it is, and anything else as JSON.
+	FactArgument = "argument:"
 )
 
 // toolName is the form of a tool's name a card shows: one that could
@@ -76,6 +86,7 @@ type call struct {
 	// before the last one is of another revision.
 	Tries  int    `json:"tries,omitempty"`
 	Reason string `json:"reason,omitempty"`
+	Failed bool   `json:"failed,omitempty"`
 	Answer string `json:"answer,omitempty"`
 }
 
@@ -94,6 +105,13 @@ func (s *Service) AskCall(ctx context.Context, bot, task string, d CallDraft) er
 	if !toolName.MatchString(d.Tool) {
 		return ErrCallTool
 	}
+	// What is kept is what is shown and what is sent: a name given twice
+	// is left once, so that the service reads no other than was shown.
+	arguments, err := oneOfEach(d.Arguments)
+	if err != nil {
+		return err
+	}
+	d.Arguments = arguments
 	at, ok, err := s.world.Server(ctx, d.Connector)
 	if err != nil || !ok {
 		if err != nil {
@@ -186,6 +204,11 @@ func callFacts(s *Service, ctx context.Context, w World, r Row, e effect) ([]car
 			return nil, errGone
 		}
 	}
+	return c.facts(name), nil
+}
+
+// facts is what garam says of the call, at the connector called name.
+func (c *call) facts(name string) []card.Fact {
 	facts := []card.Fact{
 		{Name: card.FactName, Value: name},
 		{Name: FactServer, Value: c.Server},
@@ -196,7 +219,51 @@ func callFacts(s *Service, ctx context.Context, w World, r Row, e effect) ([]car
 	if c.Reason != "" {
 		facts = append(facts, card.Fact{Name: FactReason, Value: c.Reason})
 	}
-	return facts, nil
+	if c.Failed {
+		facts = append(facts, card.Fact{Name: FactFailed, Value: "true"})
+	}
+	var object map[string]json.RawMessage
+	if json.Unmarshal(c.Arguments, &object) != nil {
+		return facts
+	}
+	for _, key := range slices.Sorted(maps.Keys(object)) {
+		var text string
+		if json.Unmarshal(object[key], &text) != nil || string(object[key]) == "null" {
+			// Keeping the call escaped what reads as markup.
+			plain, err := oneOfEach(object[key])
+			if err != nil {
+				continue
+			}
+			var indented bytes.Buffer
+			if json.Indent(&indented, plain, "", "  ") != nil {
+				continue
+			}
+			text = indented.String()
+		}
+		facts = append(facts, card.Fact{Name: FactArgument + key, Value: text})
+	}
+	return facts
+}
+
+// oneOfEach is arguments written again with each name once, its numbers
+// as they were written.
+func oneOfEach(arguments json.RawMessage) (json.RawMessage, error) {
+	if len(arguments) == 0 {
+		return arguments, nil
+	}
+	decoder := json.NewDecoder(bytes.NewReader(arguments))
+	decoder.UseNumber()
+	var value any
+	if err := decoder.Decode(&value); err != nil {
+		return nil, errorx.Wrap(err, "read the arguments")
+	}
+	var out bytes.Buffer
+	encoder := json.NewEncoder(&out)
+	encoder.SetEscapeHTML(false)
+	if err := encoder.Encode(value); err != nil {
+		return nil, errorx.Wrap(err, "write the arguments")
+	}
+	return bytes.TrimSuffix(out.Bytes(), []byte("\n")), nil
 }
 
 func (c *call) at() Place { return Place{Server: c.Server, Connected: c.Connected} }
@@ -270,7 +337,7 @@ func (s *Service) answerCall(
 		if _, err := s.messages.Following(turn, said, r.ID, ""); err != nil {
 			return err
 		}
-		e.Call.State, e.Call.Reason = callHanding, ""
+		e.Call.State, e.Call.Reason, e.Call.Failed = callHanding, "", false
 		e.Call.Tries++
 		s.handing[id] = true
 		if out, err = s.changeCall(ctx, r, e); err != nil {
@@ -313,7 +380,7 @@ func (s *Service) answerCall(
 		case ended.NotSent:
 			e.Call.State = callNotSent
 		default:
-			e.Call.State = callNotKnown
+			e.Call.State, e.Call.Failed = callNotKnown, ended.Failed
 		}
 		e.Call.Reason = cut(ended.Text, maxAnswer)
 		out, err = s.changeCall(ctx, r, e)
@@ -350,16 +417,7 @@ func (s *Service) changeCall(ctx context.Context, r Row, e effect) (Card, error)
 			name = f.Value
 		}
 	}
-	r.Facts = []card.Fact{
-		{Name: card.FactName, Value: name},
-		{Name: FactServer, Value: e.Call.Server},
-		{Name: FactTool, Value: e.Call.Tool},
-		{Name: FactArguments, Value: string(e.Call.Arguments)},
-		{Name: FactState, Value: e.Call.State},
-	}
-	if e.Call.Reason != "" {
-		r.Facts = append(r.Facts, card.Fact{Name: FactReason, Value: e.Call.Reason})
-	}
+	r.Facts = e.Call.facts(name)
 	r.Choices = callChoices(e)
 	r.Revision = card.Revision(r.Card.Card, r.Effect)
 	return r.Card, s.repository.Change(ctx, r)

@@ -603,7 +603,11 @@ func (s *MessageService) HeldTasks(ctx context.Context) ([]bottool.HeldTask, err
 	if err != nil {
 		return nil, err
 	}
-	return uncarded(ctx, s, cardask.RefHeldTask, held, func(t bottool.HeldTask) string { return t.ID })
+	out, err := uncarded(ctx, s, cardask.RefHeldTask, held, func(t bottool.HeldTask) string { return t.ID })
+	for i, t := range out {
+		out[i].LinkTitles = s.held.LinkTitles(ctx, t)
+	}
+	return out, err
 }
 
 // ApproveTask does the held task as its bot wrote it, once, and where

@@ -300,6 +300,8 @@ export const shellEn = {
     "The task’s page is gone or in the trash, so it wasn’t sent.",
   "error.held_task.unsure":
     "It isn’t known whether this was sent. Look in Cowork, then delete it, and have the bot write it again if it wasn’t.",
+  "error.held_task.over_limit":
+    "The text or the links are more than a task takes now, so it wasn’t sent. It is still here.",
   "error.held_task.refused": "Cowork doesn’t take this, so it wasn’t sent.",
   "error.cowork.answered": "This question already has an answer.",
   "error.cowork.question_withdrawn": "This question was taken back.",

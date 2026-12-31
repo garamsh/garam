@@ -1853,7 +1853,10 @@ hub decides is how a bot reaches them:
   the key opens other files. The package also makes a task, moves it, keeps
   its questions and answers, each participant's "later" and notices, by
   `lib/task`'s rules; whom a call names, its caller checks. A move or an
-  answer sent again under its key or to its question is kept once. The
+  answer sent again under its key or to its question is kept once. Who
+  is accountable for a task is changed by whoever asked for it or is
+  accountable, and not by its assignee
+  ([ADR 0486](./adr/0486-who-is-accountable-for-a-task-is-changed-by-whoever-asked-for-it-or-is-accountable-and-not-by-its-assignee.md)). The
   bots' tools write the records, and the screens still read the pages'
   tasks.
 - **Built: the service over both spaces' tasks, which no screen calls

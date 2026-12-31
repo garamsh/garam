@@ -88,6 +88,11 @@ type (
 	}
 )
 
+// linkShape is a link garam makes: a page's GRN, with a place in it, or
+// a personal task's link by its kind and IDs.
+var linkShape = regexp.MustCompile(`^(grn:[a-z0-9-]{1,100}/iam/document/[A-Za-z0-9_-]{1,100}(#(block|comment|message)=[A-Za-z0-9_-]{1,100})?|` +
+	`(page|room|comment|mail|org-mail|message)(/[A-Za-z0-9_-]{1,100}){1,2})$`)
+
 // material is one thing somebody wrote, quoted. What says which: a title, a text, a comment, a
 // link's title, the note of a move, a question, an answer or a person's name.
 type material struct {
@@ -163,7 +168,14 @@ func titled(t Task) taskFact {
 		ID: t.ID, Stage: t.Stage, Status: t.Status, Over: t.Last.ID, Moves: append([]string{}, t.Moves...),
 		Assignee: fact(t.Assignee), RequestedBy: fact(t.RequestedBy), Accountable: optionalFact(t.Accountable),
 		Next: optionalFact(t.Next), Due: t.Due, OpenQuestions: t.OpenQuestions, Comments: t.Comments,
-		Unshared: t.Unshared, Material: []material{},
+		Material: []material{},
+	}
+	for _, link := range t.Unshared {
+		if linkShape.MatchString(link) {
+			f.Unshared = append(f.Unshared, link)
+		} else {
+			f.Material = append(f.Material, material{What: "link", Standing: anyWriter(t), Text: Quote(link)})
+		}
 	}
 	if t.Title != "" {
 		// Any writer of the task may have changed it. They stand where whoever the task names does.
@@ -250,8 +262,10 @@ func renderList(l List) (string, error) {
 	return Encode(struct {
 		Tasks []taskFact `json:"tasks"`
 		More  bool       `json:"more,omitempty"`
-		Note  string     `json:"note"`
-	}{tasks, l.More, Note})
+		// Unopened says some tasks are there and could not be opened.
+		Unopened int    `json:"unopened,omitempty"`
+		Note     string `json:"note"`
+	}{tasks, l.More, l.Unopened, Note})
 }
 
 // Render is the task as a write that left it so is answered.
@@ -327,9 +341,15 @@ func renderDetail(d Detail) (string, error) {
 	}
 	links := []linkFact{}
 	for _, l := range d.Links {
-		links = append(links, linkFact{ID: l.ID, State: l.State, Kind: l.Kind})
+		id := l.ID
+		// One that is no address of garam's was written by somebody.
+		if !linkShape.MatchString(id) {
+			t.Material = append(t.Material, material{What: "link", Standing: anyWriter(d.Task), Text: Quote(id)})
+			id = ""
+		}
+		links = append(links, linkFact{ID: id, State: l.State, Kind: l.Kind})
 		if l.Title != "" {
-			t.Material = append(t.Material, material{What: "link", Of: l.ID, Standing: anyWriter(d.Task), Text: Quote(l.Title)})
+			t.Material = append(t.Material, material{What: "link", Of: id, Standing: anyWriter(d.Task), Text: Quote(l.Title)})
 		}
 	}
 	for _, n := range names(people...) {

@@ -305,18 +305,14 @@ func (t tasks) Read(ctx context.Context, id string) (tasktool.Detail, error) {
 	if err := t.getTask(ctx, id, "/moves", url.Values{pageSize: {strconv.Itoa(movesRead)}}, &moves); err != nil {
 		return tasktool.Detail{}, err
 	}
-	var questions struct {
-		Questions []question `json:"questions"`
-	}
-	if err := t.getTask(ctx, id, "/questions", url.Values{pageSize: {strconv.Itoa(recordsRead)}}, &questions); err != nil {
+	questions, err := t.questions(ctx, id)
+	if err != nil {
 		return tasktool.Detail{}, err
 	}
 	out := tasktool.Detail{
 		Task: orgTask(read), Text: read.Text, Unreadable: read.Unreadable, More: moves.NextPageToken != nil,
 	}
-	for _, q := range questions.Questions {
-		out.Questions = append(out.Questions, orgQuestion(q))
-	}
+	out.Questions = questions
 	for _, m := range moves.Moves {
 		out.Moves = append(out.Moves, orgMove(m))
 	}
@@ -327,6 +323,29 @@ func (t tasks) Read(ctx context.Context, id string) (tasktool.Detail, error) {
 	}
 	out.Links = t.previews(ctx, read.Links)
 	return out, nil
+}
+
+// questions reads every question of the task, the first asked first: the
+// open one is often the latest.
+func (t tasks) questions(ctx context.Context, id string) ([]tasktool.Question, error) {
+	var out []tasktool.Question
+	query := url.Values{pageSize: {strconv.Itoa(recordsRead)}}
+	for {
+		var listed struct {
+			Questions     []question `json:"questions"`
+			NextPageToken *string    `json:"nextPageToken"`
+		}
+		if err := t.getTask(ctx, id, "/questions", query, &listed); err != nil {
+			return nil, err
+		}
+		for _, q := range listed.Questions {
+			out = append(out, orgQuestion(q))
+		}
+		if listed.NextPageToken == nil {
+			return out, nil
+		}
+		query.Set("pageToken", *listed.NextPageToken)
+	}
 }
 
 // comments reads the task's comments, the first first, and says whether it left later ones unread.
@@ -394,6 +413,15 @@ func (t tasks) reaching(base string, to ...string) ([]string, error) {
 	return []string{base, scopeSend}, nil
 }
 
+// pageLinks are the pages ids as a task links them.
+func (t tasks) pageLinks(ids []string) []string {
+	out := slices.Clone(ids)
+	for i, id := range out {
+		out[i] = "grn:" + t.org + "/iam/document/" + id
+	}
+	return out
+}
+
 // Give implements tasktool.Tasks.
 func (t tasks) Give(ctx context.Context, d tasktool.Draft) (tasktool.Task, error) {
 	if d.Due != "" {
@@ -409,7 +437,7 @@ func (t tasks) Give(ctx context.Context, d tasktool.Draft) (tasktool.Task, error
 	err = t.send(ctx, call{
 		method: http.MethodPost, unsure: errUnsure, path: "/v1/orgs/" + t.org + "/tasks", scope: scope, by: garamItself,
 		body: taskDraft{
-			ID: uuid.NewString(), Title: d.Title, Text: d.Text, Assignee: d.Assignee, Due: d.Due, Links: d.Links,
+			ID: uuid.NewString(), Title: d.Title, Text: d.Text, Assignee: d.Assignee, Due: d.Due, Links: t.pageLinks(d.Links),
 			Ask: orgAsk(d.Ask),
 		},
 	}, &given)

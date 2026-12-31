@@ -165,8 +165,9 @@ func TestBotTasks_MovesAnApprovedTaskThatIsAsItWas(t *testing.T) {
 }
 
 // TestBotTasks_SaysWhereAnApprovedTaskMayHaveBeenDone holds that a
-// refusal says nothing was written, and that a lost answer or a failure
-// of the platform says it is not known.
+// lost answer or a failure of the platform says of a move that it is not
+// known, and of a new task or a comment, which may be sent again under
+// their ID, that they are still to be sent.
 func TestBotTasks_SaysWhereAnApprovedTaskMayHaveBeenDone(t *testing.T) {
 	refuse := func(status int) http.HandlerFunc {
 		return func(w http.ResponseWriter, _ *http.Request) {
@@ -202,20 +203,51 @@ func TestBotTasks_SaysWhereAnApprovedTaskMayHaveBeenDone(t *testing.T) {
 			tasks := account.RegisteredBots{Client: client}.Tasks(keeper{})
 			for what, do := range map[string]func() error{
 				"give": func() error {
-					return tasks.GiveApproved(t.Context(), "keeper", "key", tasktool.Draft{Title: "Ship"})
+					return tasks.GiveApproved(t.Context(), "keeper", heldKey, tasktool.Draft{Title: "Ship"})
 				},
 				"move": func() error {
 					return tasks.MoveApproved(t.Context(), "keeper", "key", "t", shipSeen,
 						tasktool.MoveDraft{Move: tasktool.MoveTake, Over: "m2"})
 				},
-				"comment": func() error { return tasks.CommentApproved(t.Context(), "keeper", "key", "t", "ok") },
+				"comment": func() error { return tasks.CommentApproved(t.Context(), "keeper", heldKey, "t", "ok") },
 			} {
 				err := do()
 				require.Error(t, err, what)
-				assert.Equal(t, c.unsure, errors.Is(err, bottool.ErrUnsure), "%s: %v", what, err)
+				assert.Equal(t, c.unsure && what == "move", errors.Is(err, bottool.ErrUnsure), "%s: %v", what, err)
 			}
 		})
 	}
+}
+
+// heldKey is a held entry's ID, which what it makes takes as its own.
+const heldKey = "0b8f2a52-3f5e-4f0a-9d0e-2f7a1b6c4d11"
+
+// TestBotTasks_SendsAnApprovedWriteUnderTheIDItWasHeldUnder holds that
+// approving again after a lost answer asks for the same task and the
+// same comment, and that a comment made is not read after it.
+func TestBotTasks_SendsAnApprovedWriteUnderTheIDItWasHeldUnder(t *testing.T) {
+	bodies := map[string]string{}
+	garam := taskGaram(bodies)
+	reads := 0
+	client, _ := botClient(t, func(w http.ResponseWriter, r *http.Request, path string) {
+		if r.Method == http.MethodGet && strings.Contains(path, "/tasks/t") {
+			reads++
+		}
+		garam(w, r, path)
+	})
+	tasks := account.RegisteredBots{Client: client}.Tasks(keeper{})
+	sent := func(path string) string {
+		var body struct{ ID string }
+		require.NoError(t, json.Unmarshal([]byte(bodies[path]), &body))
+		return body.ID
+	}
+	for range 2 {
+		_ = tasks.GiveApproved(t.Context(), "keeper", heldKey, tasktool.Draft{Title: "Ship"})
+		assert.Equal(t, heldKey, sent("/v1/orgs/acme/tasks"))
+		_ = tasks.CommentApproved(t.Context(), "keeper", heldKey, "t", "ok")
+		assert.Equal(t, heldKey, sent("/v1/orgs/acme/tasks/t/comments"))
+	}
+	assert.Zero(t, reads, "the task was read after its comment")
 }
 
 // TestBotTasks_FindsATaskBeforeAMove holds what a move to someone new
@@ -227,4 +259,25 @@ func TestBotTasks_FindsATaskBeforeAMove(t *testing.T) {
 	assert.Equal(t, bottool.Found{
 		Seen: shipSeen, Over: "m2", Parties: []string{kimGRN, keeperGRN, keeperGRN},
 	}, found)
+}
+
+// TestBotTasks_ReadsEveryPageOfATasksQuestions holds that the newest
+// question, which garam answers last, is not left out.
+func TestBotTasks_ReadsEveryPageOfATasksQuestions(t *testing.T) {
+	client, _ := botClient(t, func(w http.ResponseWriter, r *http.Request, _ string) {
+		one := map[string]any{"id": "old", "by": taskJSON()["assignee"], "at": "2026-12-22T09:00:00Z", "text": "?"}
+		page := map[string]any{"questions": []any{one}, "nextPageToken": "more"}
+		if r.URL.Query().Get("pageToken") == "more" {
+			one["id"] = "new"
+			page = map[string]any{"questions": []any{one}}
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(page)
+	})
+
+	all, err := account.RegisteredBots{Client: client}.Tasks(keeper{}).Questions(t.Context(), "keeper", "t")
+
+	require.NoError(t, err)
+	require.Len(t, all, 2)
+	assert.Equal(t, "new", all[1].ID)
 }

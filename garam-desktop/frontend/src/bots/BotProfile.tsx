@@ -184,6 +184,7 @@ export function BotProfile({
   asked: removeAsked,
   page,
   skillsLine,
+  showConnectors,
   children,
 }: {
   core: Core;
@@ -205,6 +206,9 @@ export function BotProfile({
   page?: BotPageOf;
   // The panel's line of the bot's skills.
   skillsLine?: ReactNode;
+  // Set where the bot's connector settings were asked for, and called once
+  // they are open.
+  showConnectors?: () => void;
   children?: ReactNode;
 }) {
   const t = useT();
@@ -260,6 +264,9 @@ export function BotProfile({
   const called = useNames(core)(name);
   const unisolated = useUnisolated(core);
   const [tab, setTab] = useHeld<BotTab>(botPageTab(name), "doing");
+  useEffect(() => {
+    if (showConnectors) setTab("settings");
+  }, [showConnectors, setTab]);
   if (!bot) {
     return (
       <Panel name={called} close={close}>
@@ -389,6 +396,7 @@ export function BotProfile({
       restart={() => setAsking("restart")}
       remove={() => setAsking("delete")}
       pause={page && pauseButton}
+      showConnectors={showConnectors}
     />
   );
   const dialogs = (

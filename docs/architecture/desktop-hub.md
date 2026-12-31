@@ -1050,8 +1050,19 @@ The app around them is [desktop-app.md](./desktop-app.md).
   - Arguments, answers and what a message told of them are deleted 30
     days after the call ended.
   - What a connector answers marks the turn as outside words.
-  - No screen sets the value or draws the card, and no other device is
-    told of one.
+  - A bot's page lists the connectors it has, each with its value, with
+    the sign-in it needs or, for a bot that runs without isolation, with
+    that it uses it without asking; the owner's others are added from
+    there. The arguments are kept with each name once and sent as kept,
+    and the card draws each with a mark for every character that is
+    invisible or turns text. The card is one part of
+    `lib/design/src/chat/card/`, which the chat and the Inbox draw; it has
+    the buttons of its state alone, none of which changes the value. A
+    card an organization keeps is not drawn yet, and no other device is
+    told of one. Under an organization bot's answer, its card and the
+    card's Inbox row stands "Content from" with each service the
+    platform names for it, as its logo where the app has one and its
+    name elsewhere.
 - **A bot asks its owner with one tool, `ask_in_chat`**
   ([ADR-0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)).
   `internal/ask/` keeps each question as a card in the hub's database.

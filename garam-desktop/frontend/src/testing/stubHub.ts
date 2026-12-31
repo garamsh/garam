@@ -124,6 +124,7 @@ export const stubHub: HubCore = {
   }),
   giveConnector: async () => {},
   takeBackConnector: async () => {},
+  setConnectorAsks: async () => {},
   startConnectorSignIn: async () => {
     throw new Error("no hub");
   },

@@ -218,6 +218,11 @@ until Cowork is read there.
   it. Its keys are the system's, and the approval is timed by the
   phone's clock that counts its sleep (`lib/devices/phone_joining.dart`).
   No screen reaches it yet.
+- **A change of the ways to sign in is told over every tab**
+  (`lib/sign_ins/change_notice.dart`, garam ADR-0462 decision 16), the
+  newest first, from what `GET /v1/me` names. It is read as the app
+  opens, on return to it and after the list of ways. A close keeps the
+  change's identifier on the phone.
 - **Remote use is in a build only by its switch**
   (`lib/devices/remote_build.dart`, `--dart-define=GARAM_REMOTE=true`),
   which no release has: the built release is searched for what only

@@ -33,6 +33,13 @@ func run(name string, args []string) error {
 	l := launch.NewLauncher(places, launch.Linux{}, time.Now)
 	switch name {
 	case versions.App, versions.Daemon:
+		exe, err := os.Executable()
+		if err != nil {
+			return fmt.Errorf("find the program that runs: %w", err)
+		}
+		if err := may(name, exe, os.Geteuid()); err != nil {
+			return err
+		}
 		program, err := pick(l, name, args, places, own && os.Getuid() != 0)
 		if err != nil {
 			return err
@@ -43,6 +50,21 @@ func run(name string, args []string) error {
 		return become(program, args)
 	}
 	return verb(l, args[1:], os.Stdout)
+}
+
+// may says whether the program at exe may start what it was called as,
+// for the user euid. The name a program is called by is the caller's to
+// choose, so the file that runs has to bear it too, and the app never
+// runs as root: a rule of polkit that lets one verb of garam-bot run as
+// root starts nothing else.
+func may(name, exe string, euid int) error {
+	if filepath.Base(exe) != name {
+		return fmt.Errorf("%s was called as %s, which it is not", exe, name)
+	}
+	if name == versions.App && euid == 0 {
+		return errors.New("the app does not run as root")
+	}
+	return nil
 }
 
 // places are the installed ones of the person the environment names, and

@@ -9,7 +9,12 @@
 > (decisions 1, 3, 4 and 6, for what manages an organization) and
 > [ADR-0429](./0429-an-organizations-skill-is-a-cowork-page-whose-text-reaches-its-bots-only-as-an-administrator-applied-it-and-a-seats-bot-only-as-its-owner-accepted-it.md)
 > (decisions 3 and 5, that no bot applies or switches a skill);
-> garam-server's part is its ADR-0473
+> decision 5 amended by
+> [ADR-0482](./0482-a-bot-may-have-an-address-on-its-organizations-own-email-domain-what-comes-to-it-is-outside-words-and-what-it-sends-goes-at-once-or-by-a-persons-press.md)
+> (what of a bot's email is a person's alone);
+> garam-server's part is its ADR-0473; decision 17 reaches further, for
+> what starts by itself, by
+> [ADR-0481](./0481-work-given-inside-an-organization-starts-its-bot-with-the-bots-own-tools-as-far-as-who-asked-may-and-outside-words-stay-restricted.md)
 > Date: 2026-12-28
 
 The owner (sauce) decided on 2026-12-28: "I mean to allow a bot that has

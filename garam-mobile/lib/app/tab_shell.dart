@@ -22,7 +22,9 @@ import '../settings/settings_screen.dart';
 import '../tasks/task_list_screen.dart';
 import '../tasks/tasks_port.dart';
 import 'bottom_menu.dart';
+import '../sign_ins/change_notice.dart';
 import '../sign_ins/ways_port.dart';
+import '../sign_ins/ways_screen.dart';
 
 enum AppTab { home, chat, cowork }
 
@@ -72,6 +74,9 @@ class _TabShellState extends State<TabShell> {
   StreamSubscription<Home>? _unlinked;
   AppLifecycleListener? _resumes;
 
+  /// The changes of the ways still to be told of, the newest first.
+  var _changes = const <SignInChange>[];
+
   /// Asked once in a run, so that a person who left it open is not asked
   /// again until the next.
   var _asked = false;
@@ -84,10 +89,14 @@ class _TabShellState extends State<TabShell> {
   void initState() {
     super.initState();
     final notices = widget.notices;
-    if (notices != null) {
-      notices.addListener(_ask);
-      _resumes = AppLifecycleListener(onResume: notices.refresh);
-    }
+    notices?.addListener(_ask);
+    _resumes = AppLifecycleListener(
+      onResume: () {
+        notices?.refresh();
+        unawaited(_readChanges());
+      },
+    );
+    unawaited(_readChanges());
     final link = widget.link;
     if (link == null) return;
     _unlinked = _homes.listen((home) {
@@ -95,6 +104,39 @@ class _TabShellState extends State<TabShell> {
       _unlinked = null;
       if (home is NoHomeHost) _push(LinkStartScreen(link: link));
     });
+  }
+
+  /// What cannot be read is told at the next look.
+  Future<void> _readChanges() async {
+    try {
+      final changes = await widget.session.signInChanges();
+      if (mounted) setState(() => _changes = changes);
+    } on Exception catch (error) {
+      debugPrint('changes unread: ${error.runtimeType}');
+    }
+  }
+
+  /// Closing the newest shows the one before.
+  Future<void> _closeChange(SignInChange change) async {
+    setState(
+      () => _changes = [
+        for (final one in _changes)
+          if (one.id != change.id) one,
+      ],
+    );
+    try {
+      await widget.session.closeSignInChange(change);
+    } on Exception catch (error) {
+      debugPrint('change not closed: ${error.runtimeType}');
+    }
+  }
+
+  /// The ways may be changed there, which is told too.
+  Future<void> _openMethods() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => WaysScreen(port: widget.session)),
+    );
+    await _readChanges();
   }
 
   /// Screens over this one, such as linking, are left first.
@@ -199,30 +241,40 @@ class _TabShellState extends State<TabShell> {
             child: Scaffold(
               body: SafeArea(
                 bottom: false,
-                child: IndexedStack(
-                  index: _tab.index,
-                  children: [
-                    HomeScreen(
-                      home: home,
-                      host: widget.host,
-                      now: widget.now,
-                      scroll: _scrolls[AppTab.home]!,
-                      onOpenChat: _open,
-                      onOpenSend: _openSend,
-                      onOpenSettings: _openSettings,
-                      onOpenTasks: switch (widget.tasks) {
-                        final tasks? => () => _openTasks(tasks),
-                        null => null,
-                      },
+                child: _Below(
+                  notice: switch (_changes.firstOrNull) {
+                    final change? => ChangeNotice(
+                      change,
+                      onOpen: _openMethods,
+                      onClose: () => _closeChange(change),
                     ),
-                    ChatListScreen(
-                      chats: chats,
-                      now: widget.now,
-                      scroll: _scrolls[AppTab.chat]!,
-                      onOpen: _open,
-                    ),
-                    if (widget.cowork) CoworkScreen(chats: chats),
-                  ],
+                    null => null,
+                  },
+                  child: IndexedStack(
+                    index: _tab.index,
+                    children: [
+                      HomeScreen(
+                        home: home,
+                        host: widget.host,
+                        now: widget.now,
+                        scroll: _scrolls[AppTab.home]!,
+                        onOpenChat: _open,
+                        onOpenSend: _openSend,
+                        onOpenSettings: _openSettings,
+                        onOpenTasks: switch (widget.tasks) {
+                          final tasks? => () => _openTasks(tasks),
+                          null => null,
+                        },
+                      ),
+                      ChatListScreen(
+                        chats: chats,
+                        now: widget.now,
+                        scroll: _scrolls[AppTab.chat]!,
+                        onOpen: _open,
+                      ),
+                      if (widget.cowork) CoworkScreen(chats: chats),
+                    ],
+                  ),
                 ),
               ),
               bottomNavigationBar: BottomMenu(
@@ -250,4 +302,22 @@ class _TabShellState extends State<TabShell> {
         ? min(inset, MenuMeasures.iosBottom)
         : inset;
   }
+}
+
+/// [child] with [notice] over it. The screens keep their place in the
+/// tree whether or not there is one.
+class _Below extends StatelessWidget {
+  const _Below({required this.notice, required this.child});
+
+  final Widget? notice;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      ?notice,
+      Expanded(key: const ValueKey('screens'), child: child),
+    ],
+  );
 }

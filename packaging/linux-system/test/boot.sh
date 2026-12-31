@@ -36,7 +36,8 @@ new_disk() {
 	printf 'garam-data: making' | dd of="$1" bs=4096 seek=$(($2 * 256 - 1)) conv=notrunc status=none
 }
 
-cmdline=${GARAM_CMDLINE:-$(cat "$system/cmdline")}
+# The signed command line is quiet. With this a system that starts says so, which one that passes shows.
+cmdline="${GARAM_CMDLINE:-$(cat "$system/cmdline")} systemd.show_status=true"
 case $mode in
 pass)
 	image=$system/system.img
@@ -89,27 +90,35 @@ timeout "$limit" $qemu -enable-kvm -cpu host -smp "$(nproc)" -m "${GARAM_VM_MEMO
 	"$@" || code=$?
 cat "$log"
 
+# lacks <pattern> <what>: the console has none of it. A `!` before grep would end nothing here.
+lacks() {
+	if grep -qiE "$1" "$log"; then
+		echo "boot.sh: $2" >&2
+		exit 1
+	fi
+}
 test "$code" != 124 || { echo "boot.sh: the machine did not turn off within ${limit}s" >&2; exit 1; }
 if [ "$mode" != refused ]; then
 	wait "$key" || { cat "$work/key" >&2; exit 1; }
 	cat "$work/key"
 	grep -q 'the port is closed' "$work/key"
-	! grep -qi "$GARAM_KEY" "$log"
+	lacks "$GARAM_KEY" 'the key is on the console'
 fi
 case $mode in
 pass)
 	grep -q 'the Linux says opened' "$work/key"
 	grep -q '^GARAM-TEST PASS' "$log"
+	grep -q 'Welcome to' "$log"
 	;;
 locked)
 	grep -q "the Linux says ${GARAM_ANSWER:-unreadable}\$" "$work/key"
 	grep -q 'garam: the logins were not opened' "$log"
-	! grep -qE 'systemd\[1\]|Welcome to' "$log"
+	lacks 'Welcome to' 'the system started'
 	test "$(sha256sum <"$disk")" = "$before" || { echo 'boot.sh: the disk of the logins was written' >&2; exit 1; }
 	;;
 refused)
 	# Refused by what checks it, and nothing of the system started.
 	grep -qE 'garam: the system is not the one signed|device-mapper: verity: .*corrupt|dm-verity device corrupted' "$log"
-	! grep -qE 'systemd\[1\]|Welcome to' "$log"
+	lacks 'Welcome to' 'the system started'
 	;;
 esac

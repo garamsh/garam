@@ -1868,6 +1868,16 @@ hub decides is how a bot reaches them:
   no personal task, and from then on `app.CoworkTaskService` refuses every
   write of one with 410 `app.update_needed`; an organization's are
   refused so by garam.
+- **Built: the Inbox's core, which no screen calls yet.**
+  `app.MyInboxService` answers garam's rows of the signed-in person and
+  this PC's in one list, newest first, and sets the three marks: garam's
+  through garam, and those of a row whose ID starts `pc:` in the hub
+  database's `inbox_marks`. A row with an open question is not put away
+  (`inbox.your_turn`). Of its own it makes the rows of the personal
+  tasks (`inbox.Tasks`): one for each move and comment of another's, read
+  off the records. **Not built:** the rows of the PC's cards, held sends
+  and requests, and of what a personal page tells; the screens still
+  compose those themselves.
 - **The tools for messages, contacts, the Cowork, comments and a bot's
   memory are `bot/api/hubtool`'s**, which a cluster's connector serves
   too

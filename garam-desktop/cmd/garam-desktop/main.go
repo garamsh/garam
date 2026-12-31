@@ -35,6 +35,8 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/connectors/keyring"
 	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
 	"github.com/garamsh/garam/garam-desktop/internal/documentask"
+	"github.com/garamsh/garam/garam-desktop/internal/inbox"
+	inboxsqlite "github.com/garamsh/garam/garam-desktop/internal/inbox/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/egress"
 	"github.com/garamsh/garam/garam-desktop/internal/engine"
 	"github.com/garamsh/garam/garam-desktop/internal/engine/lookpath"
@@ -347,6 +349,8 @@ func main() {
 			app.Bound(app.NewWorkTaskService(worktask.Personal{
 				Store: cowork.TaskRecords(), People: hub.Participants, Pages: bottool.PersonalCowork{Nodes: cowork},
 			}, signedIn, moving.Moved)),
+			app.Bound(app.NewMyInboxService(inbox.Tasks{Store: cowork.TaskRecords(), People: hub.Participants},
+				inboxsqlite.New(db), signedIn, moving.Moved, time.Now)),
 			app.Bound(app.NewCoworkUnsentService(unsent)),
 			app.Bound(shares),
 			app.Bound(comments),

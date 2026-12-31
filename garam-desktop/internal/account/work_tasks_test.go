@@ -14,6 +14,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
+	"github.com/garamsh/garam/garam-desktop/internal/inbox"
 	"github.com/garamsh/garam/garam-desktop/internal/worktask"
 	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/session/issuertest"
@@ -57,6 +58,19 @@ func (a *workAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	first := r.URL.Query().Get("pageToken") == ""
 	switch {
+	case path == "/v1/me/inbox" && r.Method == http.MethodGet:
+		row := func(id string) map[string]any {
+			return map[string]any{"id": id, "org": "acme", "at": placedAt, "kind": "task", "link": "grn:acme/iam/task/" + id,
+				"of": map[string]any{"type": "move", "id": "m", "move": "assign"}, "turn": "yours", "reply": "comment",
+				"from": map[string]any{"id": "u-9", "name": "u-9", "bot": false, "standing": "in_org"}}
+		}
+		out := map[string]any{"rows": []any{row("r2")}, "yours": 2, "unread": 1}
+		if first {
+			out["rows"], out["nextPageToken"] = []any{row("r1")}, "r1"
+		}
+		answer(http.StatusOK, out)
+	case path == "/v1/me/inbox" || path == "/v1/me/inbox/marks":
+		w.WriteHeader(http.StatusNoContent)
 	case path == "/v1/me/tasks":
 		out := map[string]any{"tasks": []any{workTask("b")}}
 		if first {
@@ -173,4 +187,22 @@ func TestOrgWorkWrites_SendWhatTheyAreGiven(t *testing.T) {
 	code, _, ok := errorx.CodeOf(moved)
 	require.True(t, ok)
 	assert.Equal(t, "task.moved", code)
+}
+
+func TestOrgInbox_ReadsEveryPageAndMarksRows(t *testing.T) {
+	api := &workAPI{}
+	c := api.client(t)
+
+	got, err := c.OrgInboxRows(t.Context(), false)
+	require.NoError(t, err)
+	api.asked = nil
+	read := true
+	require.NoError(t, c.OrgMarkInbox(t.Context(), inbox.Marks{IDs: []string{"r1"}, Read: &read}))
+
+	require.Len(t, got.Rows, 2)
+	assert.Equal(t, "assign", got.Rows[0].Of.Move)
+	assert.Equal(t, "in_org", got.Rows[0].From.Standing)
+	assert.Equal(t, 2, got.Yours)
+	require.Len(t, api.asked, 1)
+	assert.Contains(t, api.asked[0], `{"ids":["r1"],"read":true}`)
 }

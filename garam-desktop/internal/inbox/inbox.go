@@ -1,0 +1,121 @@
+// Package inbox is the signed-in person's Inbox: garam's rows joined
+// with those this PC makes itself, in garam's shape (ADR-0475 decisions
+// 9 to 11 and 19). Of its own it makes the rows of the personal tasks.
+package inbox
+
+import (
+	"strings"
+	"time"
+
+	"github.com/garamsh/garam/garam-desktop/internal/worktask"
+	"github.com/garamsh/garam/lib/errorx"
+)
+
+var (
+	// ErrYourTurn refuses to put away a row whose question is open.
+	ErrYourTurn = errorx.NewWithCode(errorx.KindFailedPrecondition, "inbox.your_turn",
+		"the row has an open question: answer it first", nil)
+	// ErrUnknown refuses the ID of a row this PC has none of.
+	ErrUnknown = errorx.NewWithCode(errorx.KindNotFound, "inbox.unknown", "there is no such row", nil)
+)
+
+// own starts the ID of a row this PC made, whose marks it keeps itself.
+// No row of garam's has one.
+const own = "pc:"
+
+// Own says whether this PC made the row id.
+func Own(id string) bool { return strings.HasPrefix(id, own) }
+
+// What a row waits for.
+const (
+	TurnYours = "yours"
+	TurnNone  = "none"
+)
+
+// Sender is who did what a row tells.
+type Sender struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Bot  bool   `json:"bot"`
+	// Standing is `in_org`, `out_of_org` or `unknown`.
+	Standing string `json:"standing"`
+}
+
+// Subject is the move, comment, question or other thing a row is of.
+type Subject struct {
+	Type      string `json:"type"`
+	ID        string `json:"id"`
+	Move      string `json:"move,omitempty"`
+	Event     string `json:"event,omitempty"`
+	Mentioned bool   `json:"mentioned,omitempty"`
+}
+
+// Ask is the question of a row, while it is open.
+type Ask struct {
+	Question string            `json:"question,omitempty"`
+	Text     string            `json:"text"`
+	Buttons  []worktask.Button `json:"buttons"`
+}
+
+// Outcome is how what a row asked ended.
+type Outcome struct {
+	At        time.Time `json:"at"`
+	By        *Sender   `json:"by,omitempty"`
+	Label     string    `json:"label,omitempty"`
+	Words     string    `json:"words,omitempty"`
+	TakenBack bool      `json:"takenBack"`
+}
+
+// Row is one thing that happened.
+type Row struct {
+	ID string `json:"id"`
+	// Org is the organization's slug, empty for a row of none.
+	Org     string    `json:"org,omitempty"`
+	OrgName string    `json:"orgName,omitempty"`
+	At      time.Time `json:"at"`
+	// Kind is `task`, `question`, `mail`, `request` or `event`.
+	Kind    string   `json:"kind"`
+	Link    string   `json:"link"`
+	Of      Subject  `json:"of"`
+	From    *Sender  `json:"from,omitempty"`
+	Title   string   `json:"title,omitempty"`
+	Line    string   `json:"line,omitempty"`
+	Turn    string   `json:"turn"`
+	Ask     *Ask     `json:"ask,omitempty"`
+	Outcome *Outcome `json:"outcome,omitempty"`
+	// Reply is what one line sent from the row becomes: `answer`,
+	// `comment`, `mail`, `page` or `none`.
+	Reply   string     `json:"reply"`
+	Preview string     `json:"preview"`
+	Read    bool       `json:"read"`
+	Done    bool       `json:"done"`
+	Later   *time.Time `json:"later,omitempty"`
+	Edited  bool       `json:"edited"`
+	Deleted bool       `json:"deleted"`
+}
+
+// List is the rows, the newest first.
+type List struct {
+	Rows []Row `json:"rows"`
+	// Yours is how many links wait for the person, and Unread how many
+	// rows they have not opened.
+	Yours  int                `json:"yours"`
+	Unread int                `json:"unread"`
+	Orgs   []worktask.OrgRead `json:"orgs"`
+	// OrgsUnread says garam's part could not be read, so the list holds
+	// this PC's rows alone.
+	OrgsUnread bool `json:"orgsUnread"`
+	// Moving says the personal tasks are not in the list yet.
+	Moving bool `json:"moving"`
+	// More says there are rows the list leaves out.
+	More bool `json:"more"`
+}
+
+// Marks is what the reader sets on rows; a field left out stays. Later
+// is a time in RFC 3339, empty to take it back.
+type Marks struct {
+	IDs   []string `json:"ids"`
+	Read  *bool    `json:"read,omitempty"`
+	Done  *bool    `json:"done,omitempty"`
+	Later *string  `json:"later,omitempty"`
+}

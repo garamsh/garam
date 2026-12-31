@@ -106,6 +106,12 @@ export interface Bot {
 }
 
 /**
+ * BotChange is a line of the daemon's record of changes of one bot
+ * (CHG-2). The record is for reference and proves nothing (CHG-3).
+ */
+export type BotChange = v1alpha1$0.BotChange;
+
+/**
  * DaemonStatus is what the PC's daemon says of itself: its own release,
  * the kind of place it keeps and how its workspace providers stand.
  */

@@ -166,7 +166,9 @@ tags:
   - name: connection
     description: >-
       The apps an organization connects by OAuth, whose tokens garam
-      keeps sealed, and which of its bots may use each (ADR-0342).
+      keeps sealed, and which of its bots may use each (ADR-0342). Of
+      garam's own Slack app, a member's own account there and the
+      channels a bot is called in (ADR-0485).
   - name: skill
     description: >-
       An organization's skills (ADR-0429): a Cowork page a member
@@ -9618,6 +9620,11 @@ paths:
         used as it stands. A new connection allows no bot. Where the
         deployment holds no key for app connections, 503 (ADR-0342).
         Authorized as `iam:org.update` on the organization.
+
+
+        An organization has one connection of garam's own Slack app: a
+        second, by another name, is 409 `slack_connected` until the first
+        is disconnected (ADR-0485 decision 1).
       parameters:
         - $ref: '#/components/parameters/org'
       requestBody:
@@ -10154,6 +10161,15 @@ paths:
         not be reached. A `state` no live flow of this person holds
         answers 400 and redirects nowhere. No token, code or verifier
         is logged or answered.
+
+
+        Where garam does not take what Slack installed, `result` is
+        `failed` and `reason` says why (ADR-0485 decision 1):
+        `slack_workspace_taken`, another organization of garam has that
+        workspace, and which one is not said; `slack_enterprise`, the app
+        was installed over a whole Enterprise organization;
+        `slack_other_workspace`, a connection was made again with another
+        workspace than the one it has.
       parameters:
         - name: state
           in: query
@@ -10184,6 +10200,315 @@ paths:
         '400':
           $ref: '#/components/responses/Error'
         '401':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/slack/link:
+    get:
+      operationId: getMySlackLink
+      tags: [connection]
+      summary: Read the caller's own Slack account in the organization's workspace. Requires the `member` role.
+      description: >-
+        Takes a person's session and no bot's token. It is the caller's
+        own and nobody else's: no operation says which account another
+        member linked, or that they did (ADR-0485 decision 3).
+
+
+        An app that opened the console's page reads this until `linked`
+        is there or `lastTry` is a later one that `failed`.
+      parameters:
+        - $ref: '#/components/parameters/org'
+      responses:
+        '200':
+          description: The caller's link, and how their last try went.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlackLink'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: startSlackLink
+      tags: [connection]
+      summary: Start linking the caller's own Slack account, and answer where to sign in to Slack. Requires the `member` role in a browser.
+      description: >-
+        Takes a browser's session alone. A bearer is refused 403,
+        whatever it names: no command line's, desktop's, phone's or other
+        device's session, and no token of a bot. What decides is the kind
+        of the session and not how it is sent: another kind's token in
+        the cookie is refused 403 too. So no address that links anybody
+        else who opens it can be handed on (ADR-0485 decision 3,
+        garam-server ADR-0478 decision 5).
+
+
+        The address is Slack's sign-in, which is asked who the person is
+        and for nothing else. The flow is held for ten minutes, for this
+        session alone, and ends at `completeSlackLink`. Where the
+        organization connected no workspace it is 409
+        `slack_not_connected`, and where the caller linked an account
+        already, which they end first, 409 `slack_linked`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/org'
+      responses:
+        '200':
+          description: Where the member signs in to Slack.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlackLinkStart'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: endSlackLink
+      tags: [connection]
+      summary: End the caller's own link. Requires the `member` role.
+      description: >-
+        Takes a person's session and no bot's token. From then on what
+        the account writes in Slack calls nothing as the caller. What
+        they called for already goes on to its end (ADR-0485 decision
+        3). A link that is not there is answered the same.
+      parameters:
+        - $ref: '#/components/parameters/org'
+      responses:
+        '204':
+          description: The caller has no link.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/slack/link/callback:
+    get:
+      operationId: completeSlackLink
+      tags: [connection]
+      summary: Complete linking a member's Slack account, as Slack redirects back to it.
+      description: >-
+        The address garam registers with Slack for this alone. It takes
+        the session of the browser that started the flow and no other,
+        spends the flow `state` names, once, and reads who signed in from
+        the ID token Slack gives for `code`. The workspace has to be the
+        one the organization connected. garam keeps the workspace, the
+        account's ID there and the member, and no token (garam-server
+        ADR-0478 decision 5).
+
+
+        It redirects to the console's own page and to nowhere a request
+        names, with `result` set to `linked` or to why not:
+        `slack_other_workspace`, `slack_denied`, `slack_account_taken`,
+        `slack_link_expired` or `slack_no_answer`. A `state` that no
+        flow of this session holds, one used before among them, links
+        nobody, changes no flow and is `slack_link_expired`, and so is
+        that of a person who is no active member any more. No token,
+        code or account is logged or in the address.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: state
+          in: query
+          required: true
+          schema:
+            type: string
+            maxLength: 128
+        - name: code
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 4096
+        - name: error
+          in: query
+          required: false
+          description: Slack's error code, such as `access_denied`.
+          schema:
+            type: string
+            maxLength: 256
+      responses:
+        '302':
+          description: Redirect to the console's page of linking Slack.
+          headers:
+            Location:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/slack/channels:
+    get:
+      operationId: listSlackChannels
+      tags: [connection]
+      summary: List the Slack channels bots can be called in, and which bots. Requires `iam:bot.configure` on a bot, or `iam:org.update`.
+      description: >-
+        Takes a person's session and no bot's token. It is every channel
+        garam's app was invited to in the workspace the organization
+        connected, and each one a bot was given that it has left since:
+        those with a name by name, and then those with none, at most 100
+        to a page (ADR-0485 decisions 7 and 13). With `bot` it is the
+        channels that bot was given, for who holds `iam:bot.configure`
+        on it.
+
+
+        The name of a private channel is told only to a reader whose
+        linked Slack account is in it, an owner and an administrator
+        among everybody else. Where no workspace is connected it is 409
+        `slack_not_connected`.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - name: bot
+          in: query
+          description: The GRN of a bot, to list the channels it was given alone.
+          schema:
+            type: string
+            maxLength: 512
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/pageToken'
+      responses:
+        '200':
+          description: A page of the channels.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlackChannelList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/slack/channels/{channel}/bots/{bot}:
+    put:
+      operationId: giveBotSlackChannel
+      tags: [connection]
+      summary: Let a bot be called in a Slack channel, and post there. Requires `iam:bot.configure` on the bot.
+      description: >-
+        Takes a person's session and no bot's token (ADR-0485 decision
+        7). garam asks Slack at that time what the channel is. One that
+        is shared with another company is 409 `slack_channel_shared`. A
+        private channel the caller's linked account is not in, one the
+        app is not in and one Slack does not answer for are one and the
+        same 404 `slack_channel_not_found`. A bot that was not given the
+        connection of Slack (`setBotConnection`) is 409
+        `slack_not_given`. A bot that has the channel already is answered
+        the same, and the change is recorded. Whether the caller is in
+        the channel is asked first, so the 404 comes before either 409.
+
+
+        The bot that answered a call that names none goes on answering
+        it: where the channel had one bot, giving it a second leaves the
+        first as the pick, as if by `setSlackChannelUnnamed`.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/slackChannel'
+        - $ref: '#/components/parameters/bot'
+      responses:
+        '200':
+          description: The channel as it now stands.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlackChannel'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: takeBotSlackChannel
+      tags: [connection]
+      summary: Take a Slack channel from a bot. Requires `iam:bot.configure` on the bot.
+      description: >-
+        Takes a person's session and no bot's token, and asks for no
+        Slack account: who is not in a private channel can take a bot
+        out of it. The bot is not called there from then on and posts
+        there no more. A channel the bot does not have is answered the
+        same (ADR-0485 decision 7). Taking out the bot that was picked to
+        answer a call that names none ends the pick.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/slackChannel'
+        - $ref: '#/components/parameters/bot'
+      responses:
+        '204':
+          description: The bot does not have the channel.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/slack/channels/{channel}/unnamed:
+    put:
+      operationId: setSlackChannelUnnamed
+      tags: [connection]
+      summary: Pick which bot answers a call that names none. Requires `iam:bot.configure` on that bot and on the one that did.
+      description: >-
+        Takes a person's session and no bot's token. `bot` is one of
+        those given the channel, any other being 409 `slack_not_given`;
+        without it none answers and the caller is told which can be
+        called. Where the channel has one bot it is that one, whatever
+        was picked. A pick stays as another bot is given the channel and
+        ends as the picked one is taken out; the one bot of a channel is
+        the pick once there is a second. A bot the caller may not
+        configure is not put out of its place, which is 403. The refusals
+        of the channel are those of `giveBotSlackChannel` (ADR-0485
+        decisions 6 and 7).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/slackChannel'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SlackChannelUnnamed'
+      responses:
+        '200':
+          description: The channel as it now stands.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlackChannel'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
           $ref: '#/components/responses/Error'
   /v1/orgs/{org}/trust-policy:
     get:
@@ -20904,6 +21229,15 @@ paths:
         of rows of `call` keeps what the run before it had.
 
 
+        A row of the kind `slack` is one call from Slack and begins a
+        run of its own, of the kind `slack`, whose one asker is the
+        member who called: two of them in one run are 400, those of one
+        thread too. Every check of given work is made of it (ADR-0485
+        decision 4). A place that has not said that it deletes the
+        conversation of a call as garam deletes its words begins none,
+        403 `bot.run_restricted`.
+
+
         Rows of email are of one thread and begin a run of the kind
         `email` (ADR-0482 decisions 20 and 21), for the person
         responsible for the bot's email, anybody else being 403
@@ -21051,6 +21385,12 @@ paths:
         with no `askers`, no `on` and no `outside`, and so is any run to
         somebody who may only chat with the bot. `on` is there only where the
         caller may read what it names. No run has a word of anybody's.
+
+
+        A run of the kind `slack` is answered to who called whole. To who
+        holds `iam:bot.configure` it is answered whatever its state, with
+        no `askers`, no `on`, no `outside` and no `slack`: that it was a
+        call from Slack, and when (ADR-0485 decision 13).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/bot'
@@ -21153,6 +21493,8 @@ paths:
         askers and the same mark. Only a run that is `cut_off` or
         `set_aside` is started again, any other being 409 `bot.run_state`,
         and only once: a second request answers 204 and starts nothing.
+        A run of a call from Slack whose words were deleted (ADR-0485
+        decision 12) is not started again either: 409 `bot.run_state`.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/bot'
@@ -22998,6 +23340,15 @@ paths:
         it also has `iam:document.read`, and are `hidden` without it.
 
 
+        A call from Slack is one row of the kind `slack` in the bot's
+        list, whose `of` is `slack_call` with the call's ID. Its words
+        are in `slack`, for a token that names the run of that call and
+        for who called. The bot's owner who did not call reads that there
+        was one, and when (ADR-0485 decision 13). It is left out for a
+        place that has not said that it deletes the conversation of a
+        call as garam deletes its words (ADR-0485 decision 12).
+
+
         A row of an email or of a send is in a bot's list only where
         everybody who asked in its run may read that email, in a chat's
         run too. For a credential that names no run it is left out. As a
@@ -23757,6 +24108,16 @@ components:
         The call's `id`.
       schema:
         type: string
+    slackChannel:
+      name: channel
+      in: path
+      required: true
+      description: >-
+        A `SlackChannel`'s `id`, which is garam's own and not Slack's.
+      x-go-name: SlackChannelID
+      schema:
+        type: string
+        maxLength: 64
     connection:
       name: connection
       in: path
@@ -31357,6 +31718,13 @@ components:
           description: >-
             Whether garam calls the service itself and gives a gateway
             no token; absent means it does not.
+        slackApp:
+          type: boolean
+          description: >-
+            Whether it is garam's own Slack app, which receives and
+            sends messages and searches none (ADR-0485 decision 2). A
+            screen then shows the channels (`listSlackChannels`). Absent
+            means it is not.
         attribution:
           $ref: '#/components/schemas/Attribution'
           description: >-
@@ -31473,14 +31841,22 @@ components:
         account:
           type: string
           description: >-
-            The account at the service that the connection acts as;
-            absent where the service names none, and for who holds neither
+            The account at the service that the connection acts as, of
+            garam's own Slack app the workspace's name; absent where the
+            service names none, and for who holds neither
             `iam:org.update` nor `iam:bot.configure`.
         tools:
           type: boolean
           description: >-
             Whether garam calls the service itself and gives a gateway
             no token; absent means it does not.
+        slackApp:
+          type: boolean
+          description: >-
+            Whether it is garam's own Slack app, which receives and
+            sends messages and searches none (ADR-0485 decision 2). A
+            screen then shows the channels (`listSlackChannels`). Absent
+            means it is not.
         attribution:
           $ref: '#/components/schemas/Attribution'
           description: >-
@@ -31530,7 +31906,10 @@ components:
         scopes:
           type: array
           maxItems: 50
-          description: The scopes to ask for; absent or empty, the provider's.
+          description: >-
+            The scopes to ask for; absent or empty, the provider's. Of
+            garam's own Slack app it is absent or empty, else 400: what
+            that app asks for is fixed (ADR-0485 decision 1).
           items:
             type: string
             minLength: 1
@@ -32557,7 +32936,10 @@ components:
             Runs of a bot (ADR-0481): `bot.run_over`, on the 403 that
             refuses a token of a run that ended, and the 409 that refuses
             renewing one; `bot.run_restricted`, on the 403 that refuses an
-            operation a run of a restricted kind may not call;
+            operation a run of its kind may not call, a write of memory in
+            a run of the kind `slack` among them, and on the 403 that
+            refuses a run of a call from Slack to a place that has not
+            said that it deletes the conversation;
             `bot.no_run`, on the 403 that refuses a token that
             names no run from a place that names them; `bot.outside_words`,
             on the 403 that says a thing came from outside and is read in a
@@ -32588,6 +32970,20 @@ components:
             409 where a call's card is answered as a chat's;
             `bot.answerer`, on the 400 where the named one cannot answer
             for the bot.
+            Slack (ADR-0485): `slack_not_connected`, on the 409 where the
+            organization connected no workspace; `slack_connected`, on
+            the 409 that refuses a second; `slack_linked`, on the 409
+            that refuses starting a link where the caller has one;
+            `slack_channel_not_found`, on the 404 for a channel that is
+            not there for the caller; `slack_channel_shared`, on the 409
+            for one shared with another company; `slack_not_given`, on
+            the 409 for a bot without the connection or the channel. As
+            the `result` or `reason` a sign-in at Slack ends in, and on
+            no refusal: `slack_other_workspace`, `slack_denied`,
+            `slack_account_taken`, `slack_link_expired` and
+            `slack_no_answer`, and of connecting `slack_workspace_taken`
+            and `slack_enterprise`. None of them names another
+            organization or member.
             Automations on new email: `automation.trigger`, on a 400;
             `automation.email_off` and `automation.email_on`, on their
             409s.
@@ -33670,6 +34066,12 @@ components:
             The value as it is sent: a string's own characters, else its
             JSON, digit for digit. A screen shows `text`, in full, and
             draws a control character or one that reorders text visibly.
+        slackChannel:
+          $ref: '#/components/schemas/SlackChannelLabel'
+          description: >-
+            Of an argument that names a channel of garam's own Slack app,
+            the channel, which a screen shows in place of `text`, garam's
+            own ID of it (ADR-0485 decision 13). Absent of any other.
     ConnectionCallAsked:
       type: object
       description: >-
@@ -33950,6 +34352,233 @@ components:
           description: >-
             The GRN of an active member. Nobody is taken off without another in
             their place.
+    SlackLink:
+      type: object
+      description: >-
+        The caller's own Slack account in the organization's workspace
+        (ADR-0485 decision 3). It carries no ID of Slack's.
+      required: [connected]
+      properties:
+        connected:
+          type: boolean
+          description: >-
+            Whether the organization connected a workspace. An app draws
+            no row of Slack where it did not.
+        linked:
+          $ref: '#/components/schemas/SlackLinked'
+          description: Absent where the caller has linked no account.
+        lastTry:
+          $ref: '#/components/schemas/SlackLinkTry'
+          description: >-
+            The caller's last start of a link, for an hour after it
+            began; absent after that.
+    SlackLinked:
+      type: object
+      required: [name, at]
+      properties:
+        name:
+          type: string
+          description: >-
+            The account's name in Slack, as Slack answers it now; empty
+            where it does not answer. It is somebody's own words.
+        at:
+          type: string
+          format: date-time
+          description: When it was linked.
+    SlackLinkTry:
+      type: object
+      required: [id, startedAt, state]
+      properties:
+        id:
+          type: string
+          description: >-
+            Which start it is, so that an app tells a new one from the
+            last. It opens nothing.
+        startedAt:
+          type: string
+          format: date-time
+        state:
+          type: string
+          enum: [waiting, linked, failed]
+          x-enum-varnames: [SlackLinkWaiting, SlackLinkLinked, SlackLinkFailed]
+          description: >-
+            `waiting` for at most ten minutes. It is no closed list: a
+            screen that does not know a value shows whether an account
+            is linked alone.
+        reason:
+          type: string
+          description: >-
+            Of `failed`, why: `slack_other_workspace`, the person signed
+            in to a workspace the organization did not connect;
+            `slack_denied`, Slack or the person did not allow it;
+            `slack_account_taken`, another member has linked that
+            account, and who is not said; `slack_link_expired`, it was
+            not finished within ten minutes; `slack_no_answer`, Slack
+            did not answer, or what it answered did not hold. It is no
+            closed list: a screen that does not know a value says that
+            the account was not linked.
+    SlackLinkStart:
+      type: object
+      required: [authorizationUrl]
+      properties:
+        authorizationUrl:
+          type: string
+          description: Slack's sign-in, which the browser that asked opens.
+    SlackChannelLabel:
+      type: object
+      description: >-
+        A Slack channel as this reader may see it. It is the one form a
+        channel has in any answer, so a private one's name reaches
+        nobody who is not in it (ADR-0485 decision 13).
+      required: [private]
+      properties:
+        private:
+          type: boolean
+          description: >-
+            Whether it is private. It is true as well where garam could
+            not find out.
+        name:
+          type: string
+          description: >-
+            The channel's name, without its `#`. Absent for a reader who
+            is not in a private channel by their linked account, who has
+            linked none, or where Slack did not answer: a screen then
+            says "Private channel".
+    SlackChannel:
+      type: object
+      description: >-
+        A channel of the organization's Slack workspace, and the bots
+        that can be called in it (ADR-0485 decision 7).
+      required: [id, channel, bots, mayGive]
+      properties:
+        id:
+          type: string
+          description: >-
+            garam's own ID of the channel, not Slack's. It is the same for
+            as long as the workspace stays connected.
+        channel:
+          $ref: '#/components/schemas/SlackChannelLabel'
+        bots:
+          type: array
+          description: >-
+            The bots that can be called there, by name, those the caller
+            may not configure among them. A bot whose `iam:bot.read` the
+            caller is denied is left out.
+          items:
+            $ref: '#/components/schemas/SlackChannelBot'
+        unnamed:
+          type: string
+          description: >-
+            The GRN of the bot that answers a call that names none: the
+            one that was picked, or the channel's one bot. Absent where
+            none does, and where it is a bot left out of `bots`.
+        mayGive:
+          type: boolean
+          description: >-
+            Whether the caller can give it to a bot they may configure,
+            and pick `unnamed`.
+        whyNot:
+          type: string
+          description: >-
+            Where `mayGive` is false, why, the first that holds:
+            `not_in_it`, it is private and the caller's linked account is
+            not in it, or they linked none; `shared`, the channel is
+            shared with another company, so no bot is called there;
+            `left`, the app is not in it any more; `no_answer`, Slack did
+            not answer. It is no closed
+            list: a screen that does not know a value says that the
+            channel cannot be changed now.
+    SlackChannelBot:
+      type: object
+      required: [bot, mayChange]
+      properties:
+        bot:
+          $ref: '#/components/schemas/TaskPerson'
+        mayChange:
+          type: boolean
+          description: >-
+            Whether the caller holds `iam:bot.configure` on it, so that
+            they can take it out.
+        unusable:
+          type: string
+          description: >-
+            Why it is not called there now: `off`, the bot is off;
+            `not_given`, it does not have the connection any more;
+            `owner_not_in_it`, a bot of a member's PC whose owner is not
+            in the private channel, told to who is in it alone. Absent
+            where it can be called. It is no closed list: a screen that
+            does not know a value says that it cannot be called now.
+    SlackChannelList:
+      type: object
+      required: [channels]
+      properties:
+        channels:
+          type: array
+          items:
+            $ref: '#/components/schemas/SlackChannel'
+        nextPageToken:
+          type: string
+    SlackChannelUnnamed:
+      type: object
+      additionalProperties: false
+      properties:
+        bot:
+          type: string
+          maxLength: 512
+          description: The bot's GRN; absent means none.
+    SlackCall:
+      type: object
+      description: >-
+        A call of a bot from Slack (ADR-0485 decisions 4, 12 and 13). It
+        is there for who called, and for the bot in the run of that call.
+        Everybody else, who answers for the bot, an owner and an
+        administrator among them, is told that it was a call from Slack
+        and when, and nothing of this.
+      required: [channel]
+      properties:
+        channel:
+          $ref: '#/components/schemas/SlackChannelLabel'
+        messages:
+          type: array
+          description: >-
+            What was asked and what was said beside it in that thread,
+            the earliest first. Absent once garam deleted the words: 24
+            hours after the work ended, 3 days after they were written
+            at the latest, and at once where one was deleted or edited in
+            Slack.
+          items:
+            $ref: '#/components/schemas/SlackMessage'
+        notGiven:
+          type: integer
+          description: >-
+            How many messages of the thread the bot is not given, since
+            somebody who linked no account wrote them.
+    SlackMessage:
+      type: object
+      required: [at, text, asks]
+      properties:
+        from:
+          $ref: '#/components/schemas/TaskPerson'
+          description: >-
+            The member who wrote it; absent where who wrote it is no
+            member. A screen then says that they linked no account.
+        at:
+          type: string
+          format: date-time
+        text:
+          type: string
+          description: What the member typed, and nothing Slack attached to it.
+        asks:
+          type: boolean
+          description: >-
+            Whether it is the caller's message, which is what is asked.
+            Any other is material to read: it asks for nothing, and its
+            writer is not among who asked.
+        leftOut:
+          type: boolean
+          description: >-
+            Whether something was with it that garam left out: a file, a
+            message passed on or a preview. Absent means nothing was.
     GivenBot:
       type: object
       description: >-
@@ -37322,11 +37951,13 @@ components:
         reads as true.
     BotRunKind:
       type: string
-      enum: [owner, chat, given, automation, wait, email]
-      x-enum-varnames: [BotRunOwner, BotRunChat, BotRunGiven, BotRunAutomation, BotRunWait, BotRunEmail]
+      enum: [owner, chat, given, automation, wait, email, slack]
+      x-enum-varnames: [BotRunOwner, BotRunChat, BotRunGiven, BotRunAutomation, BotRunWait, BotRunEmail, BotRunSlack]
       description: >-
         What started it: a turn of a registered bot's owner, a person's chat
-        turn, given work, an automation, a wait or a thread of email. It is no closed list: a
+        turn, given work, an automation, a wait, a thread of email or a
+        call from Slack. `slack` is given work of the member who called
+        (ADR-0485 decision 4). It is no closed list: a
         screen that does not know a value shows the run by a general name.
     BotRunState:
       type: string
@@ -37364,6 +37995,11 @@ components:
             `automation` or `wait`.
           items:
             $ref: '#/components/schemas/TaskPerson'
+        slack:
+          $ref: '#/components/schemas/SlackCall'
+          description: >-
+            Of a run of the kind `slack`, the call, without its
+            `messages`; absent for who did not call.
         outside:
           $ref: '#/components/schemas/OutsideWords'
         startedAt:
@@ -37390,6 +38026,9 @@ components:
           type: boolean
         mayRestart:
           type: boolean
+          description: >-
+            Whether `restartBotRun` starts it again for the caller; false
+            of a call from Slack whose words were deleted.
     BotRunList:
       type: object
       required: [runs]
@@ -37982,8 +38621,8 @@ components:
           description: The task's `version` as the caller read it.
     InboxRowKind:
       type: string
-      enum: [task, question, mail, request, event, company]
-      x-enum-varnames: [InboxTask, InboxQuestion, InboxMail, InboxRequest, InboxEvent, InboxCompany]
+      enum: [task, question, mail, request, event, company, slack]
+      x-enum-varnames: [InboxTask, InboxQuestion, InboxMail, InboxRequest, InboxEvent, InboxCompany, InboxSlack]
       description: >-
         `task` is a thing another did in a task of the reader's, `question`
         a card a bot asked in a chat, `mail` a mail to the person, `request`
@@ -37994,6 +38633,8 @@ components:
         or something of its email domains and sending that they are told
         (ADR-0482). `mail` is an email that came to a bot too, and
         `request` a send of one that waits or whose outcome is unknown.
+        `slack` is a call of a bot from Slack, on the bot's list alone
+        (ADR-0485).
         It is no closed list: a screen that does not know a value draws
         the link alone and no button.
     InboxEventKind:
@@ -38033,8 +38674,8 @@ components:
       properties:
         type:
           type: string
-          enum: [move, comment, question, card, mail, request, event, company, email, email_send, email_notice, call, connection_notice]
-          x-enum-varnames: [InboxOfMove, InboxOfComment, InboxOfQuestion, InboxOfCard, InboxOfMail, InboxOfRequest, InboxOfEvent, InboxOfCompany, InboxOfEmail, InboxOfEmailSend, InboxOfEmailNotice, InboxOfCall, InboxOfConnectionNotice]
+          enum: [move, comment, question, card, mail, request, event, company, email, email_send, email_notice, call, connection_notice, slack_call]
+          x-enum-varnames: [InboxOfMove, InboxOfComment, InboxOfQuestion, InboxOfCard, InboxOfMail, InboxOfRequest, InboxOfEvent, InboxOfCompany, InboxOfEmail, InboxOfEmailSend, InboxOfEmailNotice, InboxOfCall, InboxOfConnectionNotice, InboxOfSlackCall]
           description: >-
             It is no closed list: a screen that does not know a value draws
             the link alone and no button.
@@ -38072,15 +38713,17 @@ components:
             value draws the link alone. Such a row has the kind `event`.
         connectionNotice:
           type: string
-          enum: [account_changed, connector_left, nobody_answers]
-          x-enum-varnames: [InboxConnectionAccountChanged, InboxConnectionConnectorLeft, InboxConnectionNobodyAnswers]
+          enum: [account_changed, connector_left, nobody_answers, slack_linked]
+          x-enum-varnames: [InboxConnectionAccountChanged, InboxConnectionConnectorLeft, InboxConnectionNobodyAnswers, InboxConnectionSlackLinked]
           description: >-
             With `type` `connection_notice`, what is told of a
             connection: it was made again with another account or more
             scopes, to who may configure each bot that has it; who
             connected it left, to the administrators; nobody answers for
             a bot whose call would be asked, once, to who may configure
-            it (ADR-0483 decision 7). It is no closed list: a screen
+            it (ADR-0483 decision 7); `slack_linked`, a Slack account was
+            linked to the reader, whose name in Slack is `line`
+            (garam-server ADR-0478 decision 5). It is no closed list: a screen
             that does not know a value draws the link alone. Such a row
             has the kind `event`.
     InboxAsk:
@@ -38184,7 +38827,7 @@ components:
           enum: [answer, comment, mail, page, none]
           x-enum-varnames: [InboxReplyAnswer, InboxReplyComment, InboxReplyMail, InboxReplyPage, InboxReplyNone]
           description: >-
-            `none` on a row of an email or of a call.
+            `none` on a row of an email, of a call or of the kind `slack`.
             What one line sent from the row becomes: an answer to its
             question, a comment on its task, one mail back to who sent its
             mail, a reply on the page by Cowork's own operation, or nothing.
@@ -38220,6 +38863,12 @@ components:
           type: string
           format: date-time
           description: Until when the reader put it off; absent where they did not.
+        slack:
+          $ref: '#/components/schemas/SlackCall'
+          description: >-
+            Of a row of the kind `slack`, the call; absent for who did
+            not call, who is answered no `from` either, an empty `title`
+            and `line`, and a `preview` that is `hidden`.
         contentFrom:
           type: array
           description: >-
@@ -38325,6 +38974,11 @@ components:
 
         `grn:<org>/iam/connection/<name>` is a connection of the
         organization.
+
+        `grn:<org>/iam/bot/<bot>/slack-thread/<id>` is a thread of Slack
+        a bot was called in, with `#call=<id>` one call there. Both IDs
+        are garam's own. Its `preview` is `hidden` for anybody who did
+        not call there, and the title is then empty.
 
         Outside garam it is an `https` address.
 
@@ -40013,7 +40667,7 @@ components:
         names none is 403 `bot.no_run` from a place that named one
         before. A token with `errand`, and one of a personal bot, names
         none and is read as before. In a run of the kind `given`,
-        `automation` or `wait` every operation is asked of the owner,
+        `automation`, `wait` or `slack` every operation is asked of the owner,
         the bot and each who asked, and what one of them may not read is
         left out of a list and 404 by its own name. Such a run is given
         nothing that bears the mark of outside words: a list says how
@@ -40021,7 +40675,10 @@ components:
         for by its name is 403 `bot.outside_words`.
         `callBotConnectionTool` and `readConnectionCall` are the one
         exception: such a run is given the answer, is marked and keeps
-        its tools (ADR-0483 decision 12). The right to read is asked
+        its tools (ADR-0483 decision 12). A run of the kind `slack`
+        writes no memory: an operation that keeps, changes or forgets a
+        piece of a bot's memory is 403 `bot.run_restricted` there
+        (ADR-0485 decision 12). The right to read is asked
         first: what the owner, the bot or one who asked may not read is
         404, marked or not. Where who asked is not known it is 403
         `bot.no_asker`.

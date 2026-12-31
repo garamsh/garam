@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "풀 리퀘스트 살피기"
+  en: "Review a pull request"
+summary:
+  ko: "틀린 곳과 빠진 시험을 찾습니다"
+  en: "Finds mistakes and missing tests"
+categories: [development]
+author: garam
+repository: https://github.com/garamsh/garam
+path: skills/roles/engineering-review
+commit: 052e1a8968e2bfb1515ced6af45b1d9c569ff281
+license: MIT
+left: 0

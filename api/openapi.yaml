@@ -5493,6 +5493,14 @@ paths:
         decision 25).
 
 
+        Each call of an organization's connection that garam makes or
+        refuses, a read among them, is a line of kind `connectors`, with
+        the bot, who asked it, the connection, the tool, whether it only
+        read, who allowed it and how it ended, and no argument or answer.
+        A changed value and a changed answerer are lines too (ADR-0483
+        decision 18). These lines are answered whatever `automatic` is.
+
+
         What garam's staff read is in it, kind `staff`, a line for each
         thing before it was shown to them; it stays after the grant ended
         and nobody deletes it. These lines are answered whatever
@@ -8012,7 +8020,8 @@ paths:
       description: >-
         The open cards of the caller's chats in each organization they
         are an active member of, the latest first, 50 to a page
-        (ADR-0432). An organization where the caller holds no
+        (ADR-0432). A card of the kind `call` that waits for somebody
+        else is not among them. An organization where the caller holds no
         `iam:chat.read` has its cards left out and is `read` in `orgs`,
         as `listMyChats` says. A garam of before answers 404.
       parameters:
@@ -9021,7 +9030,9 @@ paths:
         409 where it must be connected again, 429 past the bot's issue
         rate, and 503 where the provider cannot be reached or the
         deployment holds no key for app connections. The refresh token
-        never leaves garam.
+        never leaves garam. A connection that garam calls itself hands no
+        token and is 409 `connection.no_token`, and one the bot was not
+        given is 403 `connection.not_given` (ADR-0483 decision 12).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/registeredBotSlug'
@@ -9555,6 +9566,406 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/bots/{bot}/connection-tools:
+    get:
+      operationId: listBotConnectionTools
+      tags: [connection]
+      summary: List the tools of the connections a bot was given. Requires `iam:bot.tool-call`.
+      security:
+        - botToken: []
+      description: >-
+        Takes a bot's token that names a run and no person's session; a
+        token that names none is 403 `bot.no_run`, and another bot's
+        path 404. These are the tools of the organization's connections
+        that garam calls itself, of those the bot was given and can use
+        now (ADR-0483 decision 12). A tool's name, description and
+        schema come from a provider the deployment named and do not mark
+        the run. A list too long for a model is cut as ADR-0223 decision
+        5 cuts one.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/bot'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/pageToken'
+      responses:
+        '200':
+          description: A page of the tools.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotConnectionToolList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/bots/{bot}/connection-calls:
+    post:
+      operationId: callBotConnectionTool
+      tags: [connection]
+      summary: Call a tool of a connection, or ask to. Requires `iam:bot.tool-call`.
+      security:
+        - botToken: []
+      description: >-
+        Takes a bot's token that names a run and no person's session; a
+        token that names none is 403 `bot.no_run`. garam decides each
+        call, makes it itself and keeps the token (ADR-0483 decisions 6
+        to 12). A tool that garam can tell only reads, and any tool
+        where the value is `allow`, is called at once. Another is asked
+        of who answers for the bot: the answer is the call with `state`
+        `waiting`, the bot ends its turn, and one turn begins once the
+        last ask of that turn is answered.
+
+
+        The same `requestId` sent again for one connection answers the
+        call there is; with another tool or other arguments it is 409
+        `connection.request_reused`. A connection the bot was not given
+        is 403 `connection.not_given`, one a rule blocks 403
+        `connection.blocked`, one to be connected again 409
+        `connection.reconnect_needed`, and a tool that is not there 404.
+        Arguments over 64 KiB are 400 `connection.arguments_too_large`.
+        An ask with nobody to answer is 409 `connection.nobody_answers`,
+        and past 20 open 409 `connection.too_many_asks`. Past the calls
+        a bot may make of a connection in a minute it is 429
+        `connection.call_limit` with `Retry-After`.
+
+
+        What the service answers is outside words, its refusals among
+        them: the run is marked before the answer goes out.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/bot'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectionCallRequest'
+      responses:
+        '200':
+          description: The call as it stands.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectionCall'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/bots/{bot}/connection-calls/{call}:
+    get:
+      operationId: readConnectionCall
+      tags: [connection]
+      summary: Read a call the bot made. Requires `iam:bot.tool-call`.
+      security:
+        - botToken: []
+      description: >-
+        Takes a bot's token that names a run and no person's session; a
+        token that names none is 403 `bot.no_run`. A call that is not
+        the bot's, or that this run may not read, is 404. It is how the
+        turn that follows an answer is given what the service answered,
+        and it marks the run (ADR-0483 decision 12).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/bot'
+        - name: call
+          in: path
+          required: true
+          description: >-
+            The call's `id`.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The call as it stands.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectionCall'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/bots/{bot}/connections:
+    get:
+      operationId: listBotConnections
+      tags: [connection]
+      summary: List the connections a bot can have, and which it has. Requires `iam:bot.configure`.
+      description: >-
+        Takes a person's session and no bot's token. It is every
+        connection whose list of bots has this one, given or not, by
+        name (ADR-0483 decisions 1, 5 and 14).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/bot'
+      responses:
+        '200':
+          description: The connections, by name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotConnectionList'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/bots/{bot}/connections/{connection}:
+    put:
+      operationId: setBotConnection
+      tags: [connection]
+      summary: Give a bot a connection, or set whether it asks first. Requires `iam:bot.configure`.
+      description: >-
+        Takes a person's session: no bot's token sets a value, its own
+        or another's, and no card or press changes one (ADR-0483
+        decision 3). The request is the whole of the setting: a `value`
+        left out is `ask` where the connection has one to choose. A
+        `value` for a connection that garam does not call itself, or for
+        a bot that runs without isolation, is 409 `connection.no_value`.
+        A connection whose list has not the bot is 409
+        `connection.not_allowed`, and a second way to a service the bot
+        already has is 409 `connection.same_service`. The change is
+        recorded.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/bot'
+        - name: connection
+          in: path
+          required: true
+          description: >-
+            The connection's name.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotConnectionSettings'
+      responses:
+        '200':
+          description: The connection as the bot now has it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotConnection'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: removeBotConnection
+      tags: [connection]
+      summary: Take a connection from a bot. Requires `iam:bot.configure`.
+      description: >-
+        Takes a person's session and no bot's token. The bot's calls of
+        it that wait are canceled (ADR-0483 decision 11). A connection
+        the bot does not have is answered the same.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/bot'
+        - name: connection
+          in: path
+          required: true
+          description: >-
+            The connection's name.
+          schema:
+            type: string
+      responses:
+        '204':
+          description: The bot no longer has it.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/bots/{bot}/answerer:
+    get:
+      operationId: getBotAnswerer
+      tags: [connection]
+      summary: Read who a bot's asks go to. Requires `iam:bot.configure`.
+      description: >-
+        Takes a person's session and no bot's token. It is the one
+        person who answers for the bot's connectors and for its email
+        (ADR-0483 decision 7).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/bot'
+      responses:
+        '200':
+          description: Who the bot's asks go to.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotAnswerer'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    put:
+      operationId: setBotAnswerer
+      tags: [connection]
+      summary: Name who a bot's asks go to. Requires `iam:bot.configure`.
+      description: >-
+        Takes a person's session and no bot's token. It is the same
+        single value as who is responsible for the bot's email, so who
+        is named reads its earlier email too; `hasEmail` says whether
+        there is any, and a screen says so first. Who answers for a
+        registered bot is its owner and cannot be named: that, and a
+        person who is no active member, is 400 `bot.answerer`. What is
+        open moves to who is named, and the change is recorded (ADR-0483
+        decision 7).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/bot'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotAnswererSettings'
+      responses:
+        '200':
+          description: Who the bot's asks now go to.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotAnswerer'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/connection-calls/{call}:
+    get:
+      operationId: getConnectionCall
+      tags: [connection]
+      summary: Read an ask of a call. Requires the `member` role.
+      description: >-
+        Takes a person's session and no bot's token. Who answers for the
+        bot reads what is asked, whole. Who asked in the run, and who
+        reads the chat it was asked in, read that it waits and for whom,
+        and no argument. It is 404 for anybody else (ADR-0483 decisions
+        6 to 8).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - name: call
+          in: path
+          required: true
+          description: >-
+            The call's `id`.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The call as the caller may see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectionCall'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/connection-calls/{call}/answer:
+    post:
+      operationId: answerConnectionCall
+      tags: [connection]
+      summary: Allow or deny a call that waits, send it again or end it. Requires that the caller answers for the bot.
+      description: >-
+        Takes a person's session and no bot's token (ADR-0483 decisions
+        10 and 11). The request names what was shown, by its `digest`
+        and the `revision` of the call, and the press. It carries no
+        argument: garam makes the call with those it kept.
+
+
+        A press of another revision, or one the call does not offer,
+        changes nothing and is answered with the call as it is, so a
+        request sent twice and a card left open elsewhere send nothing
+        again. Another digest is 409 `connection.call_changed`. Before
+        garam hands the call over it asks every check again; what is
+        refused is `canceled`, with `reason`. An ask of another, and one
+        that is not there, are 404.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - name: call
+          in: path
+          required: true
+          description: >-
+            The call's `id`.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectionCallAnswer'
+      responses:
+        '200':
+          description: The call as it now stands.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectionCall'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/connections/{connection}:
     delete:
       operationId: deleteConnection
@@ -9592,7 +10003,9 @@ paths:
         organization where `allBots` is true, and otherwise the bots
         `bots` names by GRN, each a bot the organization holds. A bot
         the list does not name is refused an access token for the
-        connection (ADR-0342). Answers the connection. Authorized as
+        connection (ADR-0342). A bot taken off the list loses the
+        connection at once, and its calls of it that wait are canceled
+        (ADR-0483 decision 14). Answers the connection. Authorized as
         `iam:org.update` on the organization.
       parameters:
         - $ref: '#/components/parameters/org'
@@ -12223,6 +12636,8 @@ paths:
 
         A card that asks about a task, which has `task`, is that task's
         question, answered by the task's own operation (ADR-0432).
+        A card of the kind `call` is answered by `answerConnectionCall`,
+        and here it is 409 `chat.call_card`.
         A request names no target: what a choice does is read from what
         garam keeps of the card. A choice of a contact says which one and
         permits nothing.
@@ -30231,9 +30646,21 @@ components:
             type: string
         hosts:
           type: array
-          description: The hosts a gateway sends the connection's access token to.
+          description: The hosts a gateway sends the connection's access token to; none where `tools` is true.
           items:
             type: string
+        tools:
+          type: boolean
+          description: >-
+            Whether garam calls the service itself and gives a gateway
+            no token; absent means it does not.
+        attribution:
+          $ref: '#/components/schemas/Attribution'
+          description: >-
+            What the service asks to be shown wherever its content is;
+            absent where it asks nothing. A screen that does not draw
+            the line of `ContentSource` offers no connection or provider
+            that has this.
     RegisteredBotConnectionTokenRequest:
       type: object
       required: [connection]
@@ -30334,6 +30761,31 @@ components:
             connects it again.
         allowList:
           $ref: '#/components/schemas/ConnectionAllowList'
+        account:
+          type: string
+          description: >-
+            The account at the service that the connection acts as;
+            absent where the service names none.
+        tools:
+          type: boolean
+          description: >-
+            Whether garam calls the service itself and gives a gateway
+            no token; absent means it does not.
+        attribution:
+          $ref: '#/components/schemas/Attribution'
+          description: >-
+            What the service asks to be shown wherever its content is;
+            absent where it asks nothing. A screen that does not draw
+            the line of `ContentSource` offers no connection or provider
+            that has this.
+        givenBots:
+          type: array
+          description: >-
+            Which bots were given the connection, of those the list
+            allows. Absent from a garam of before, where `allowList`
+            alone says who may use it.
+          items:
+            $ref: '#/components/schemas/GivenBot'
     ConnectionAllowList:
       type: object
       description: >-
@@ -31383,6 +31835,21 @@ components:
             three carry the card in `card`.
             Runs of a bot (ADR-0481): `bot.run_over`, on the 403 that
             refuses a token of a run that ended, and the 409 that refuses
+            `connection.no_value`, on the 409 where there is no value to
+            choose; `connection.not_allowed`, on the 409 where a
+            connection's list has not the bot;
+            `connection.same_service`, on the 409 where the bot has the
+            service another way; `connection.not_given` and
+            `connection.blocked`, on the 403 that refuses a call of a
+            connection; `connection.reconnect_needed`,
+            `connection.no_token`, `connection.request_reused`,
+            `connection.nobody_answers`, `connection.too_many_asks` and
+            `connection.call_changed`, on their 409s;
+            `connection.arguments_too_large`, on a 400;
+            `connection.call_limit`, on a 429; `chat.call_card`, on the
+            409 where a call's card is answered as a chat's;
+            `bot.answerer`, on the 400 where the named one cannot answer
+            for the bot;
             renewing one; `bot.no_run`, on the 403 that refuses a token that
             names no run from a place that names them; `bot.outside_words`,
             on the 403 that says a thing came from outside and is read in a
@@ -32266,6 +32733,13 @@ components:
         sentAt:
           type: string
           format: date-time
+        contentFrom:
+          type: array
+          description: >-
+            The connections whose content was read for it and whose
+            provider asks for attribution; absent where none was.
+          items:
+            $ref: '#/components/schemas/ContentSource'
         card:
           type: string
           description: >-
@@ -32338,6 +32812,384 @@ components:
           items:
             type: string
             maxLength: 500
+    Attribution:
+      type: object
+      description: >-
+        What a service asks to be shown wherever its content is.
+      required: [name, url, mark]
+      properties:
+        name:
+          type: string
+          description: >-
+            The service's name to show.
+        url:
+          type: string
+          description: >-
+            Where the mark links to, an `https` address.
+        mark:
+          type: string
+          description: >-
+            The key of the service's mark. A screen that has no mark for
+            it shows the name alone.
+    ContentSource:
+      type: object
+      description: >-
+        A connection whose content was read and whose provider asks for
+        attribution. A screen draws one line under what holds it,
+        "Content from" followed by each service's name, linked
+        (ADR-0483). garam fills it from its own record of the calls, and
+        no request names it.
+      required: [connection, attribution]
+      properties:
+        connection:
+          type: string
+          description: >-
+            The connection's name.
+        attribution:
+          $ref: '#/components/schemas/Attribution'
+    BotConnectionTool:
+      type: object
+      description: >-
+        A tool of a connection the bot was given.
+      required: [name, connection, tool]
+      properties:
+        name:
+          type: string
+          description: >-
+            `<connection>__<tool>`, the name a model calls it by.
+        connection:
+          type: string
+        tool:
+          type: string
+          description: >-
+            The service's name of it.
+        description:
+          type: string
+          description: >-
+            The service's words.
+        inputSchema:
+          type: object
+          additionalProperties: true
+          description: >-
+            The JSON Schema of its arguments, as the service gave it.
+        reads:
+          type: boolean
+          description: >-
+            Whether garam can tell that it only reads; absent means it
+            cannot, and the tool is taken as one that sends or changes.
+    BotConnectionToolList:
+      type: object
+      required: [tools]
+      properties:
+        tools:
+          type: array
+          items:
+            $ref: '#/components/schemas/BotConnectionTool'
+        nextPageToken:
+          type: string
+    ConnectionCallRequest:
+      type: object
+      additionalProperties: false
+      required: [requestId, connection, tool, arguments]
+      properties:
+        requestId:
+          type: string
+          format: uuid
+          description: >-
+            Drawn by the bot, one for each call it means to make.
+        connection:
+          type: string
+        tool:
+          type: string
+          description: >-
+            The service's name of the tool.
+        arguments:
+          type: object
+          additionalProperties: true
+          description: >-
+            The tool's arguments, 64 KiB at most.
+        why:
+          type: string
+          maxLength: 500
+          description: >-
+            The bot's one line of why, shown with an ask as the bot's
+            own words.
+    ConnectionCallArgument:
+      type: object
+      description: >-
+        One argument of a call that is asked.
+      required: [name, value]
+      properties:
+        name:
+          type: string
+          description: >-
+            The service's name of it.
+        label:
+          type: string
+          description: >-
+            garam's name of it; absent where it has none, and `name` is
+            shown.
+        value:
+          description: >-
+            As the bot gave it: any JSON value, shown in full.
+    ConnectionCallAsked:
+      type: object
+      description: >-
+        What is asked, told to who answers for the bot, and to the bot
+        that asked.
+      required: [arguments, digest]
+      properties:
+        account:
+          type: string
+          description: >-
+            The account at the service that the connection acts as;
+            absent where the service names none.
+        arguments:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConnectionCallArgument'
+        why:
+          type: string
+          description: >-
+            The bot's line of why; its words, not garam's.
+        digest:
+          type: string
+          description: >-
+            The digest of the service, the account, the connection, the
+            tool and the arguments, which an answer names.
+    ConnectionCall:
+      type: object
+      description: >-
+        A call of a tool of a connection (ADR-0483 decisions 6 to 12).
+        One that waits for a press is kept; a call that goes at once is
+        answered once, to the bot.
+      required: [id, bot, connection, tool, state, revision]
+      properties:
+        id:
+          type: string
+        org:
+          type: string
+          description: >-
+            The organization's identifier.
+        bot:
+          type: string
+          description: >-
+            The bot's GRN.
+        connection:
+          type: string
+          description: >-
+            The connection's name.
+        provider:
+          type: string
+        tool:
+          type: string
+          description: >-
+            The service's name of the tool.
+        name:
+          type: string
+          description: >-
+            `<connection>__<tool>`.
+        reads:
+          type: boolean
+          description: >-
+            Whether the call only reads; absent means it does not.
+        state:
+          type: string
+          description: >-
+            `waiting` is asked and not answered; `handing` is handed to
+            the service; `done`; `failed` certainly did not happen;
+            `unclear` nobody can tell; `denied`; `canceled` as its work
+            stopped first; `lapsed` was not answered in 7 days; `ended`
+            was closed by a press with what was not known. It is no
+            closed list: a screen that does not know a value says that a
+            newer version is needed and draws no button.
+        revision:
+          type: integer
+          description: >-
+            Goes up with each change of `state`; an answer names it.
+        askedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          format: date-time
+        waitsFor:
+          $ref: '#/components/schemas/TaskPerson'
+          description: >-
+            Who answers for the bot; absent where nobody does or the
+            call was not asked.
+        answeredBy:
+          $ref: '#/components/schemas/TaskPerson'
+          description: >-
+            Who pressed last; absent where nobody did.
+        presses:
+          type: array
+          description: >-
+            The presses the call offers to the caller now: `allow`,
+            `deny`, `send_again` or `end`. Absent or empty means the
+            caller has no button. A screen draws none for a value it
+            does not know.
+          items:
+            type: string
+        asked:
+          $ref: '#/components/schemas/ConnectionCallAsked'
+          description: >-
+            Absent for who reads only that it waits, and once the
+            arguments were deleted, 30 days after it ended.
+        reason:
+          type: string
+          description: >-
+            Of `canceled` and `failed`, why, as a code; absent where
+            none is known. It is no closed list: a screen that does not
+            know a value says that it was not sent.
+        words:
+          type: string
+          description: >-
+            The service's own words of a call that `failed` or is
+            `unclear`, shown as the service's, as plain text with no
+            link. Told to who `asked` is told to.
+        answer:
+          type: string
+          description: >-
+            What the service answered, told to the bot alone. Outside
+            words.
+        cut:
+          type: boolean
+          description: >-
+            Whether `answer` was cut at 256 KiB; absent means it was
+            not.
+    ConnectionCallAnswer:
+      type: object
+      additionalProperties: false
+      required: [digest, revision, press]
+      properties:
+        digest:
+          type: string
+          maxLength: 128
+          description: >-
+            The `asked.digest` the caller was shown.
+        revision:
+          type: integer
+          description: >-
+            The `revision` of the call the caller was shown.
+        press:
+          type: string
+          enum: [allow, deny, send_again, end]
+          x-enum-varnames: [ConnectionPressAllow, ConnectionPressDeny, ConnectionPressSendAgain, ConnectionPressEnd]
+    BotConnection:
+      type: object
+      description: >-
+        A connection a bot can have.
+      required: [connection, provider, given]
+      properties:
+        connection:
+          type: string
+          description: >-
+            The connection's name.
+        provider:
+          type: string
+        account:
+          type: string
+          description: >-
+            The account at the service; absent where the service names
+            none.
+        given:
+          type: boolean
+          description: >-
+            Whether the bot has it.
+        value:
+          type: string
+          description: >-
+            `allow` goes at once; `ask` sends or changes by a press.
+            Absent where the bot has not the connection or there is no
+            value to choose. It is no closed list: a screen that does
+            not know a value shows it as `ask`.
+        noValue:
+          type: string
+          description: >-
+            Why there is no value to choose: `shell`, a connection the
+            bot uses from its shell, which cannot be asked;
+            `not_isolated`, a bot that runs without isolation. Absent
+            where there is one. It is no closed list: a screen that does
+            not know a value says that garam cannot ask before the bot
+            uses it.
+        unusable:
+          type: string
+          description: >-
+            Why its calls are refused now: `reconnect_needed` or
+            `blocked` by a rule of the organization's. Absent where they
+            are not. It is no closed list: a screen that does not know a
+            value says that it cannot be used.
+        attribution:
+          $ref: '#/components/schemas/Attribution'
+          description: >-
+            What the provider asks to be shown. A screen that does not
+            draw the line of `ContentSource` offers no connection that
+            has this.
+    BotConnectionList:
+      type: object
+      required: [connections]
+      properties:
+        connections:
+          type: array
+          description: >-
+            By name; at most 100.
+          items:
+            $ref: '#/components/schemas/BotConnection'
+    BotConnectionSettings:
+      type: object
+      additionalProperties: false
+      properties:
+        value:
+          type: string
+          enum: [allow, ask]
+          x-enum-varnames: [BotConnectionAllow, BotConnectionAsk]
+          description: >-
+            Left out, it is `ask` where the connection has a value to
+            choose.
+    BotAnswerer:
+      type: object
+      required: [settable]
+      properties:
+        answerer:
+          $ref: '#/components/schemas/TaskPerson'
+          description: >-
+            Who the bot's asks go to; absent where nobody, and a call
+            that would be asked is refused.
+        settable:
+          type: boolean
+          description: >-
+            Whether somebody else can be named, which a cluster's bot
+            alone allows.
+        hasEmail:
+          type: boolean
+          description: >-
+            Whether the bot has email, which who is named reads; absent
+            means a screen says that they may.
+    BotAnswererSettings:
+      type: object
+      additionalProperties: false
+      properties:
+        answerer:
+          type: string
+          description: >-
+            A person's GRN. Left out, nobody is named.
+    GivenBot:
+      type: object
+      description: >-
+        A bot that was given a connection.
+      required: [bot]
+      properties:
+        bot:
+          type: string
+          description: >-
+            The bot's GRN.
+        value:
+          type: string
+          description: >-
+            `allow` or `ask`; absent where there is no value to choose.
+            It is no closed list: a screen that does not know a value
+            shows it as `ask`.
     ChatCard:
       type: object
       description: >-
@@ -32361,8 +33213,8 @@ components:
         kind:
           type: string
           description: >-
-            `choose`, `contact`, `skill`, `connector`, `send` or
-            `automation`. It is no
+            `choose`, `contact`, `skill`, `connector`, `send`,
+            `automation` or `call`. It is no
             closed list: a screen that does not know a `kind` or a `state`
             shows `message`, says a newer version is needed and draws no
             button.
@@ -32401,6 +33253,21 @@ components:
             Of the kind `automation`, the one it shows, which the person
             asked reads whole by `getBotAutomation`. One changed since the
             card was made changes `revision`.
+        call:
+          $ref: '#/components/schemas/ConnectionCall'
+          description: >-
+            Of the kind `call`, the call it draws, as
+            `getConnectionCall` answers it to the reader. It is answered
+            by `answerConnectionCall` and not by `answerChatCard`;
+            `choices` and `facts` are empty, and so is `message` for who
+            is not told why.
+        contentFrom:
+          type: array
+          description: >-
+            The connections whose content was read for it and whose
+            provider asks for attribution; absent where none was.
+          items:
+            $ref: '#/components/schemas/ContentSource'
         answer:
           $ref: '#/components/schemas/ChatCardAnswer'
         askedAt:
@@ -35709,6 +36576,13 @@ components:
         said:
           type: string
           description: What the bot said at the end of given work, as `getBotRun` answers it to who asked.
+        contentFrom:
+          type: array
+          description: >-
+            The connections whose content was read for it and whose
+            provider asks for attribution; absent where none was.
+          items:
+            $ref: '#/components/schemas/ContentSource'
         mayStop:
           type: boolean
         mayRestart:
@@ -36238,8 +37112,8 @@ components:
       properties:
         type:
           type: string
-          enum: [move, comment, question, card, mail, request, event, company, email, email_send, email_notice]
-          x-enum-varnames: [InboxOfMove, InboxOfComment, InboxOfQuestion, InboxOfCard, InboxOfMail, InboxOfRequest, InboxOfEvent, InboxOfCompany, InboxOfEmail, InboxOfEmailSend, InboxOfEmailNotice]
+          enum: [move, comment, question, card, mail, request, event, company, email, email_send, email_notice, call]
+          x-enum-varnames: [InboxOfMove, InboxOfComment, InboxOfQuestion, InboxOfCard, InboxOfMail, InboxOfRequest, InboxOfEvent, InboxOfCompany, InboxOfEmail, InboxOfEmailSend, InboxOfEmailNotice, InboxOfCall]
           description: >-
             It is no closed list: a screen that does not know a value draws
             the link alone and no button.
@@ -36290,6 +37164,11 @@ components:
           description: >-
             The card, on a row of a chat card: its choices are the answers,
             `revision` and `facts` with them, and `buttons` is empty.
+        call:
+          $ref: '#/components/schemas/ConnectionCall'
+          description: >-
+            The call, on a row of one that is asked;
+            `answerConnectionCall` presses it, and `buttons` is empty.
         text:
           type: string
           maxLength: 200
@@ -36483,9 +37362,9 @@ components:
         organization, so this form is on a row without `org` alone, and no
         task links it. `grn:<org>/iam/task/<id>` is a task, and with
         `#comment=<id>` or `#question=<id>` a place in it.
-        `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>` or
-        `#request=<id>` is a chat with a bot, a mail of it or what it asks
-        to be let do; a seat is named by its own GRN likewise.
+        `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>`,
+        `#request=<id>` or `#call=<id>` is a chat with a bot, a mail of
+        it, what it asks to be let do or a call that it asks to make; a seat is named by its own GRN likewise.
         `grn:<org>/iam/org-export/<id>` is a download of the
         organization's data and `grn:<org>/iam/staff-grant/<id>` a grant
         to garam's staff. They are on a row of kind `company` alone, and

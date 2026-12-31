@@ -110,6 +110,14 @@ that answers a send, and a send takes a bot's credential alone. The
 automation on new email and the documents picked for it are not in the
 file.
 
+Decided, not built: the contract has the operations of a bot's
+connectors, those of an organization's connections as a bot's tools, of
+the value of each, of who a bot's asks go to, and of a call that waits
+and its press, and garam-server serves none of them yet
+([ADR-0483](./adr/0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)).
+A call takes a bot's token alone, and no bot's token takes an operation
+that sets a value or presses an ask.
+
 The first two are separate processes
 ([ADR-0017](./adr/0017-machine-process.md)), and neither may call the
 other. A watch spans them both — opened on the browser-facing listener,

@@ -112,6 +112,8 @@ func TestABotReachesNoOperationThatDecidesItsWork(t *testing.T) {
 var withoutOutsideWords = map[string]string{
 	"listOrgServices": "garam's own names of its services",
 	"listBotSkills":   "what an administrator of the organization gave its bots to follow",
+	"listBotConnectionTools": "what a service the deployment named says of its tools " +
+		"(garam-server ADR-0477 decision 6)",
 }
 
 // A run that starts by itself is told how many entries a list left out
@@ -317,5 +319,55 @@ func TestEmailSaysWhoSentItAndWhyASendWaits(t *testing.T) {
 	}
 	if !strings.Contains(all["schemas/EmailSendRequest"], "          description: The ID of one of the bot's addresses.\n") {
 		t.Error("a send does not name its address by ID")
+	}
+}
+
+// A connector's value, who its asks go to and every press are a person's:
+// no bot's token sets or presses one, its own bot's or another's. A call
+// is a bot's, with a token that can name its run: a registered bot's own
+// credential names none (ADR-0483 decisions 3, 9, 10 and 12).
+func TestNoBotsTokenSetsAConnectorsValueOrPressesAnAsk(t *testing.T) {
+	all := operations(t, api.OpenAPI)
+	for _, id := range []string{
+		"listBotConnections", "setBotConnection", "removeBotConnection", "getBotAnswerer",
+		"setBotAnswerer", "getConnectionCall", "answerConnectionCall", "putConnectionAllowList",
+	} {
+		if got := statedSecurity(t, all, id); got != "" {
+			t.Errorf("%s states its own security %q, want a person's sessions alone", id, got)
+		}
+	}
+	const bot = "      security:\n        - botToken: []\n"
+	for _, id := range []string{"listBotConnectionTools", "callBotConnectionTool", "readConnectionCall"} {
+		if got := statedSecurity(t, all, id); got != bot {
+			t.Errorf("%s takes %q, want a bot's token alone", id, got)
+		}
+	}
+}
+
+// Where a connection's content came from is garam's to say: an answer, a
+// card and a run carry it, and no request does. A press names what was
+// shown and carries no argument, so it cannot change the call (ADR-0483
+// decisions 8 and 11).
+func TestNoRequestSaysWhatACallSendsOrWhereContentCameFrom(t *testing.T) {
+	all := components(t)
+	for _, name := range []string{"schemas/ChatMessage", "schemas/ChatCard", "schemas/BotRun"} {
+		if !strings.Contains(all[name], "        contentFrom:\n") {
+			t.Errorf("%s does not say where its content came from", name)
+		}
+	}
+	for _, name := range []string{
+		"schemas/ChatDraft", "schemas/ChatCardDraft", "schemas/ConnectionCallRequest",
+		"schemas/ConnectionCallAnswer",
+	} {
+		if all[name] == "" || strings.Contains(all[name], "contentFrom") {
+			t.Errorf("%s is missing or names where content came from", name)
+		}
+	}
+	press := all["schemas/ConnectionCallAnswer"]
+	if !strings.Contains(press, "      additionalProperties: false\n") || strings.Contains(press, "arguments") {
+		t.Error("a press may carry something other than what was shown")
+	}
+	if !strings.Contains(press, "      required: [digest, revision, press]\n") {
+		t.Error("a press need not name what was shown and at which revision")
 	}
 }

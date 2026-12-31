@@ -166,8 +166,19 @@ const BY_REASON: Record<string, () => string> = {
   change_refused: () =>
     "Your change is saved but the policy service refused it, so it will not take effect on its own. Don't repeat the request; ask whoever runs garam to look at it.",
   "chat.answered": () => "This was already answered.",
+  "chat.call_card": () => "Answer this with the buttons on the card itself.",
   "chat.card_changed": () => "What this asks has changed. Look at it again.",
   "chat.card_withdrawn": () => "The bot asked again and took this one back.",
+  "connection.blocked": () => "Blocked by a rule.",
+  "connection.call_changed": () =>
+    "What this asks has changed. Look at it again.",
+  "connection.no_value": () =>
+    "garam cannot ask before this bot uses this connection.",
+  "connection.not_allowed": () =>
+    "This connection is not open to this bot. An administrator can change that.",
+  "connection.reconnect_needed": () => "Connect this app again first.",
+  "connection.same_service": () =>
+    "This bot already has this service another way. Remove that one first.",
   cluster_subscription: () =>
     "A bot that runs on a cluster reaches its model with an API key. Set it to sign in with an API key.",
   cluster_update_needed: () =>
@@ -272,6 +283,8 @@ const BY_REASON: Record<string, () => string> = {
     "Choose a time that comes round at most every five minutes.",
   "automation.too_many": () =>
     "You have 20 automations with this bot. Delete one first.",
+  "bot.answerer": () =>
+    "Choose an active member. A registered bot's owner answers for it.",
   "bot.run_over": () => "This work ended already.",
   "bot.run_state": () =>
     "Only work that was cut off or set aside can be started again.",
@@ -357,7 +370,11 @@ export const MAPPED_REASONS: readonly string[] = Object.keys(BY_REASON);
  * and `chat.asked` refuse a bot's card, and no screen is told.
  * `bot.no_asker`, `bot.no_run`, `bot.outside_words`, `bot.started`,
  * `bot.too_deep`, `wait.time` and `wait.too_many` refuse a bot, or the
- * place that runs it, and no screen is told.
+ * place that runs it, and no screen is told. So do
+ * `connection.arguments_too_large`, `connection.call_limit`,
+ * `connection.no_token`, `connection.nobody_answers`,
+ * `connection.not_given`, `connection.request_reused` and
+ * `connection.too_many_asks`, which refuse a bot or its gateway.
  * `other_site` refuses a cookie's write made from another origin, which
  * a screen of garam's own does not make.
  *
@@ -387,6 +404,13 @@ export const UNMAPPED_REASONS: readonly string[] = [
   "bot.too_deep",
   "chat.asked",
   "chat.no_turn",
+  "connection.arguments_too_large",
+  "connection.call_limit",
+  "connection.no_token",
+  "connection.nobody_answers",
+  "connection.not_given",
+  "connection.request_reused",
+  "connection.too_many_asks",
   "id_token_rejected",
   "invalid_dpop_proof",
   "other_site",

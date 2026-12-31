@@ -9,7 +9,7 @@ include ../tooling/make/go.mk
 # The app is packaged by the root's `make package`, in the `garam`
 # package (ADR-0465); `package-build` here makes its programs.
 
-.PHONY: check-release ci system-deps format lint vet-cross vet-remote test check-os build gen check-gen package-deps package-build
+.PHONY: ci system-deps format lint vet-cross test check-os build gen check-gen package-deps package-build
 
 ci: system-deps format lint test build check-gen
 
@@ -56,16 +56,9 @@ system-deps:
 format:
 	$(go-format)
 
-lint: vet-cross vet-remote
+lint: vet-cross
 	$(go-vet)
 	$(go-tidy-check)
-
-# Remote use is built only with this tag, which no release is built
-# with. The files under it are vetted here and tested by test, since
-# nothing else in the gate compiles them.
-REMOTE_TAG := garam_remote
-vet-remote:
-	go vet -tags $(REMOTE_TAG) ./cmd/garam-desktop
 
 # The app ships for Windows and macOS too, so the core is vetted for
 # each (#2659). Neither real build needs purego, but a darwin build
@@ -84,7 +77,6 @@ test:
 	$(go-test)
 	@go test -count=1 ./internal/participant/
 	@go test -count=1 ./internal/remote/pkexec/
-	go test -tags $(REMOTE_TAG) ./cmd/garam-desktop
 
 # What macOS and Windows do of their own is tested, built and started on
 # one of them, which CI's desktop-macos and desktop-windows jobs do by the
@@ -113,7 +105,7 @@ BINDINGS := frontend/bindings
 ENGINE := $(shell sed -n 's|.*outfile: "\.\./\(.*\)".*|\1|p' engine/build.mjs)
 
 gen:
-	CGO_ENABLED=0 $(call WAILS3,-tags purego) generate bindings -ts -i -noevents -f '-tags purego,$(REMOTE_TAG)' -d $(BINDINGS) ./cmd/garam-desktop
+	CGO_ENABLED=0 $(call WAILS3,-tags purego) generate bindings -ts -i -noevents -f '-tags purego' -d $(BINDINGS) ./cmd/garam-desktop
 	@$(MAKE) --no-print-directory -C engine build
 
 # check-gen fails, naming what differs, when the committed bindings or
@@ -154,22 +146,3 @@ package-build: package-deps
 	@$(MAKE) --no-print-directory -C frontend build
 	go build -tags production -trimpath -buildvcs=false -ldflags='-w -s -X github.com/garamsh/garam/garam-desktop/internal/app.Version=$(VERSION)' -o $(OUT)/garam-desktop ./cmd/garam-desktop
 	CGO_ENABLED=0 GOOS=linux go build -trimpath -buildvcs=false -ldflags="-s -w -X main.version=$$(go list -m -f '{{.Version}}' github.com/garamsh/sluice)" -o $(OUT)/sluice github.com/garamsh/sluice/cmd/sluice
-	@$(MAKE) --no-print-directory check-release
-
-# A release has nothing of remote use. A build with the tag is read
-# first, so that a search finding nothing is known to be able to find.
-# REMOTE_MARKS are the switch's marker, and the packages and the bound
-# service only that build links.
-REMOTE_MARKS := garam-remote-switched-on internal/remote/pkexec. internal/remote/keyring. RemoteScreenService
-check-release:
-	go build -tags 'production $(REMOTE_TAG)' -trimpath -buildvcs=false -ldflags='-w -s' -o $(OUT)/with-remote ./cmd/garam-desktop
-	@test -f $(OUT)/garam-desktop \
-		|| { echo "check-release: there is no release build at $(OUT)/garam-desktop to read" >&2; exit 1; }
-	@for mark in $(REMOTE_MARKS); do \
-		grep -aqF "$$mark" $(OUT)/with-remote \
-			|| { echo "check-release: the build with $(REMOTE_TAG) holds no $$mark, so this check proves nothing" >&2; exit 1; }; \
-		! grep -aqF "$$mark" $(OUT)/garam-desktop \
-			|| { echo "check-release: the release holds $$mark" >&2; exit 1; }; \
-	done
-	@rm $(OUT)/with-remote
-	@echo 'check-release: the release has nothing of remote use'

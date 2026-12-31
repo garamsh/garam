@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "영수증 기록하기"
+  en: "Record a receipt"
+summary:
+  ko: "사진이나 파일에서 금액을 읽어 적습니다"
+  en: "Reads the amount from a photo or file"
+categories: [docs]
+author: garam
+repository: https://github.com/garamsh/garam
+path: skills/roles/books-receipt
+commit: 052e1a8968e2bfb1515ced6af45b1d9c569ff281
+license: MIT
+left: 0

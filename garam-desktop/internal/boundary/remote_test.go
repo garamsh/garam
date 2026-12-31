@@ -35,7 +35,7 @@ func TestRemote_ReachesNoLogin(t *testing.T) {
 func TestRemoteKeyring_IsReachedFromWhereTheAppIsMadeAlone(t *testing.T) {
 	const keyring = internal + "/remote/keyring"
 	root := filepath.Join("..", "..")
-	allowed := []string{"internal/remote/keyring", "internal/app/hub.go", "cmd/garam-desktop/remote_on.go"}
+	allowed := []string{"internal/remote/keyring", "internal/app/hub.go", "cmd/garam-desktop/remote.go"}
 	seen := 0
 	require.NoError(t, filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {

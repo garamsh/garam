@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  renderHook,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
@@ -226,7 +227,10 @@ test("asks the other PCs as it opens and on the timer, never on a change", async
       return () => {};
     },
   } as unknown as RemoteFarCalls;
-  const remote = { built: async () => true } as never;
+  const remote = {
+    offered: async () => true,
+    status: async () => ({ on: true }),
+  } as never;
   const Page = () => {
     useFars({ remote, remoteFar });
     return null;
@@ -345,4 +349,47 @@ test("draws a message of a time no date reaches", async () => {
 test("sets apart a name that turns the direction of a text", () => {
   expect(isolated("Haru")).toBe("Haru");
   expect(isolated("\u202eHaru\u2069")).toBe("\u2068Haru\u2069");
+});
+
+test("asks nothing of the other PCs where remote use is not offered", async () => {
+  const show = vi.fn(async () => {});
+  const fars = vi.fn(async () => []);
+  const remoteFar = {
+    show,
+    fars,
+    lost: vi.fn(async () => []),
+    onChange: () => () => {},
+  } as unknown as RemoteFarCalls;
+  const offered = vi.fn(async () => false);
+  const remote = { offered, status: async () => ({ on: false }) } as never;
+  let held: ReturnType<typeof useFars> | undefined;
+  const Page = () => {
+    held = useFars({ remote, remoteFar });
+    return null;
+  };
+  render(<Page />);
+  await act(async () => {});
+
+  expect(offered).toHaveBeenCalled();
+  expect(show).not.toHaveBeenCalled();
+  expect(fars).not.toHaveBeenCalled();
+  expect(held?.pcs).toEqual([]);
+  expect(held?.calls).toBeUndefined();
+});
+
+test("a PC with remote use off has no other PC to wait for, whatever garam has yet to say", async () => {
+  const unanswered = () => new Promise<boolean>(() => {});
+  const pcsWith = async (on: boolean) => {
+    const remote = {
+      offered: unanswered,
+      status: async () => ({ on }),
+    } as never;
+    const remoteFar = {} as RemoteFarCalls;
+    const hook = renderHook(() => useFars({ remote, remoteFar }));
+    await act(async () => {});
+    return hook.result.current.pcs;
+  };
+
+  expect(await pcsWith(false)).toEqual([]);
+  expect(await pcsWith(true)).toBeUndefined();
 });

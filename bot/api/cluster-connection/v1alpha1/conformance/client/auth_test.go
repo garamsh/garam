@@ -40,9 +40,9 @@ func reExchangesOnceOn401(t *testing.T) {
 		}
 	}
 	refusedAt := time.Now()
-	var refused string
+	refused := make(chan string, 1)
 	h.setIntercept(once(declarationsPath, func(w http.ResponseWriter, r *http.Request, _ http.Handler) {
-		refused = r.Header.Get("Authorization")
+		refused <- r.Header.Get("Authorization")
 		answer(w, http.StatusUnauthorized, "unauthorized")
 	}))
 	h.wake()
@@ -60,7 +60,8 @@ func reExchangesOnceOn401(t *testing.T) {
 		}
 	}
 	assert.Equal(t, 1, between, "AUTH-3: one exchange, then the request once more")
-	assert.NotEqual(t, refused, "Bearer "+later[second].bearer, "the repeat carries the new token")
+	assert.NotEqual(t, await(t, refused, "the request was refused"), "Bearer "+later[second].bearer,
+		"the repeat carries the new token")
 }
 
 func declarationsAfter(h *harness, at time.Time) []seen {

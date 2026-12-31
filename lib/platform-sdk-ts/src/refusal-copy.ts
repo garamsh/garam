@@ -197,6 +197,16 @@ const BY_REASON: Record<string, () => string> = {
   "name.unseen": () => "The name has a character it can't hold.",
   no_model_route: () =>
     "Register a model route and its key on the cluster first. The bot reaches its model through them, so it isn't made without one.",
+  org_export_busy: () =>
+    "There is no room to prepare another file right now. Try again later.",
+  org_export_limit: () =>
+    "3 files were already started in the last 24 hours. Try again later.",
+  org_export_preparing: () =>
+    "A file is already being prepared. Wait for it, or cancel it first.",
+  org_export_state: () =>
+    "This file has changed meanwhile. Look at the list again.",
+  org_export_unconfigured: () =>
+    "This garam can't make a file of the company's data: it keeps no files. Whoever runs garam sets it up.",
   preview_unconfigured: () =>
     "This garam doesn't serve previews of a bot's ports. Whoever runs garam sets it up.",
   "order.maker_deleted": () =>
@@ -231,6 +241,8 @@ const BY_REASON: Record<string, () => string> = {
   "skill.text": () =>
     "The bots can't be given this text. Make sure it isn't empty or too long and has no hidden characters.",
   "skill.too_many": () => "50 skills are on. Switch one off first.",
+  staff_grant_over: () =>
+    "This access has ended. Allow it again if it is still needed.",
   suspend_self: () =>
     "You can't suspend yourself. Ask another owner or admin to do it.",
   "cowork.tasks_moving": () =>

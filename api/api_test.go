@@ -3,6 +3,8 @@ package api_test
 import (
 	"bytes"
 	"encoding/json"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/garamsh/garam/api"
@@ -54,5 +56,83 @@ func TestNoOperationTakesAnOrganizationsModelKey(t *testing.T) {
 	}
 	if !bytes.Contains(api.OpenAPI, []byte("operationId: listModelRoutes\n")) {
 		t.Error("control: openapi.yaml lists no model routes")
+	}
+}
+
+// operationSecurity reads the `security` each named operation states,
+// and nil for one that takes the document's sessions. The specification
+// is read as text: this module takes no YAML parser for its tests.
+func operationSecurity(t *testing.T, ids []string) map[string][]string {
+	t.Helper()
+	found := map[string][]string{}
+	var id string
+	inSecurity := false
+	for _, line := range strings.Split(string(api.OpenAPI), "\n") {
+		if name, ok := strings.CutPrefix(line, "      operationId: "); ok {
+			id = name
+			if slices.Contains(ids, id) {
+				found[id] = nil
+			}
+		}
+		if inSecurity {
+			scheme, ok := strings.CutPrefix(line, "        - ")
+			if ok {
+				if _, named := found[id]; named {
+					found[id] = append(found[id], scheme)
+				}
+				continue
+			}
+			inSecurity = false
+		}
+		inSecurity = line == "      security:"
+	}
+	for _, id := range ids {
+		if _, ok := found[id]; !ok {
+			t.Errorf("openapi.yaml has no operation %s", id)
+		}
+	}
+	return found
+}
+
+// Preparing and downloading a company's data, and allowing what garam's
+// staff read, take a browser's session alone; the rest of each takes any
+// session, and none takes a bot's token (ADR-0484).
+func TestCompanyDataAndStaffAccessTakeNoBotsToken(t *testing.T) {
+	browser := []string{"prepareOrgExport", "downloadOrgExport", "allowStaffAccess", "changeStaffAccess"}
+	anySession := []string{
+		"listOrgExports", "cancelOrgExport", "deleteOrgExport", "listOrgExportPassed",
+		"listStaffGrants", "endStaffAccess",
+	}
+	security := operationSecurity(t, append(slices.Clone(browser), anySession...))
+	for _, id := range browser {
+		if got := security[id]; !slices.Equal(got, []string{"sessionCookie: []"}) {
+			t.Errorf("%s takes %q, want a browser's session alone", id, got)
+		}
+	}
+	for _, id := range anySession {
+		if got := security[id]; got != nil {
+			t.Errorf("%s states its own security %q, want the sessions every operation takes", id, got)
+		}
+	}
+	// Control: the reader sees a bot's token where an operation takes one.
+	if got := operationSecurity(t, []string{"listBotSkills"})["listBotSkills"]; len(got) == 0 {
+		t.Error("control: no security read for listBotSkills")
+	}
+	if !bytes.Contains(api.OpenAPI, []byte("security:\n  - sessionCookie: []\n  - sessionBearer: []\n")) {
+		t.Error("control: the document's sessions are not the two expected")
+	}
+}
+
+// A grant to garam's staff cannot be written without an end: the
+// request names one of three lengths and the answer carries the date.
+func TestAStaffGrantHasAnEnd(t *testing.T) {
+	for _, want := range []string{
+		"      required: [reason, days]\n",
+		"          enum: [1, 3, 7]\n",
+		"      required: [id, state, allowedBy, reason, startedAt, endsAt, groups, projects, tasks]\n",
+	} {
+		if !bytes.Contains(api.OpenAPI, []byte(want)) {
+			t.Errorf("openapi.yaml lacks %q", want)
+		}
 	}
 }

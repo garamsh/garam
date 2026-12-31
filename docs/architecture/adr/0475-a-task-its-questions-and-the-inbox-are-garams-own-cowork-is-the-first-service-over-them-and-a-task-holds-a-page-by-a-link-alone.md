@@ -7,7 +7,8 @@
 > chat) and ADR-0450 (decisions 10, 12 and 14); amended by ADR-0481
 > (decision 13, for a bot of an organization); decision 9 amended by
 > [ADR-0482](./0482-a-bot-may-have-an-address-on-its-organizations-own-email-domain-what-comes-to-it-is-outside-words-and-what-it-sends-goes-at-once-or-by-a-persons-press.md)
-> (a bot's email is a row of its responsible person's Inbox too)
+> (a bot's email is a row of its responsible person's Inbox too);
+> superseded in part by ADR-0486 (decision 4, who changes `accountable`)
 > Date: 2026-12-28
 
 The owner (sauce) decided on 2026-12-28 that garam is the base, that

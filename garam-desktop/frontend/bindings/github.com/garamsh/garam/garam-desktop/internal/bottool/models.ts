@@ -101,6 +101,13 @@ export interface HeldTask {
     "parent": string;
 
     /**
+     * Links are what a new task links, by their pages' IDs, and
+     * LinkTitles what the owner is shown of each, which is never kept.
+     */
+    "links"?: string[] | null;
+    "linkTitles"?: string[] | null;
+
+    /**
      * Question is what To is asked, null where nothing is.
      */
     "question": document$0.TaskQuestionDraft | null;

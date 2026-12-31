@@ -18826,7 +18826,9 @@ paths:
         refused too, at whatever version the task is.
 
         `ask` sends a question with it, which the assignee answers. The
-        caller cannot ask themselves, which is 400 `task.to`. A link or an
+        caller cannot ask themselves, which is 400 `task.to`. A task a bot
+        gives `forOwner` to somebody else carries no question, which is
+        400 `task.owner_question`. A link or an
         `origin` the caller may not read is 404. An `assignee` or
         `accountable` outside the organization is 400 `task.org`. The
         answer's `unshared` names the linked pages the assignee cannot read;
@@ -18976,7 +18978,9 @@ paths:
       description: >-
         Only the assignee, whoever asked for the task and whoever is
         accountable may, anyone else in it being 403 `task.party`: they are
-        who may give it on. `version` is the task's as the caller read it,
+        who may give it on. `accountable` is narrower: only whoever asked
+        for the task or is accountable changes it or takes it off, and
+        an assignee who does is 403 `task.party` (ADR-0486). `version` is the task's as the caller read it,
         and where the title, the text, the due date or the links were
         written since, it is 409 `task.changed`: a move, an answer or a
         comment since refuses nothing. A field left out stays; an empty
@@ -29083,7 +29087,9 @@ components:
             `task.to`, `task.note`, `task.no_assignee`, `task.question`,
             `task.answer`, `task.title`, `task.text`, `task.text_long`,
             `task.due`, `task.links`, `task.readers`, `task.comment`,
-            `task.mention`, `task.origin` and `task.org` on 400s;
+            `task.mention`, `task.origin`, `task.org` and
+            `task.owner_question`, on the question a bot asked for by its
+            owner puts to somebody else's task, on 400s;
             `task.party` and
             `task.comment_author` on 403s; `task.changed`, `task.moved`,
             `task.id`, `task.answered` and `task.question_withdrawn` on 409s; and

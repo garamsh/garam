@@ -19,6 +19,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/lib/cowork"
 	"github.com/garamsh/garam/lib/errorx"
+	"github.com/garamsh/garam/lib/task"
 )
 
 // HeldTask is what a bot gives or asks another in a task, waiting for
@@ -47,6 +48,10 @@ type HeldTask struct {
 	Body   string `json:"body"`
 	Due    string `json:"due"`
 	Parent string `json:"parent"`
+	// Links are what a new task links, by their pages' IDs, and
+	// LinkTitles what the owner is shown of each, which is never kept.
+	Links      []string `json:"links,omitempty"`
+	LinkTitles []string `json:"linkTitles,omitempty"`
 	// Question is what To is asked, null where nothing is.
 	Question *document.TaskQuestionDraft `json:"question"`
 	// Scope is whom approving it for good covers.
@@ -91,8 +96,6 @@ type keptTask struct {
 	// Reached is the participant the bot's mail to To goes to, whom
 	// approving it for good allows.
 	Reached string `json:"reached"`
-	// Links are what a new task links.
-	Links []string `json:"links,omitempty"`
 	// Comment is set where a comment waits and no task, with the page's
 	// or the task's ID and title as the task's.
 	Comment *keptComment `json:"comment,omitempty"`
@@ -121,6 +124,10 @@ var (
 		"the task or its page has changed since the bot wrote this, so it was not sent", nil)
 	ErrHeldNobody = errorx.NewWithCode(errorx.KindFailedPrecondition, "held_task.nobody",
 		"the bot or whom it is for is no longer there, so it was not sent", nil)
+	// ErrHeldOverLimit is a task an earlier version held that is past what
+	// a task takes now. It stays held, so its words are not lost.
+	ErrHeldOverLimit = errorx.NewWithCode(errorx.KindFailedPrecondition, "held_task.over_limit",
+		"the text or the links are more than a task takes now, so it was not sent", nil)
 	ErrHeldNoPage = errorx.NewWithCode(errorx.KindFailedPrecondition, "held_task.no_page",
 		"the task's page is gone or in the trash, so it was not sent", nil)
 	// ErrHeldUnsure is a held task whose sending ended without an answer.
@@ -557,6 +564,9 @@ func (h *HeldTasks) do(ctx context.Context, k keptTask) error {
 	ask := askOf(k.Question)
 	page := k.Page
 	if page == "" {
+		if task.CheckText(k.Body) != nil || task.CheckLinks(k.links()) != nil {
+			return ErrHeldOverLimit
+		}
 		page, err = k.ID, all.GiveApproved(ctx, k.Bot, k.ID, tasktool.Draft{
 			Title: k.Title, Text: k.Body, Assignee: k.To, Due: k.Due, Links: k.links(), Ask: ask,
 		})
@@ -594,7 +604,21 @@ func (h *HeldTasks) taskComment(ctx context.Context, k keptTask, all Tasks) erro
 	if k.Organization || h.happened == nil {
 		return nil
 	}
-	for _, to := range k.Comment.Mentions {
+	wakes := k.Comment.Mentions
+	if h.coworks.PersonalTasks != nil {
+		detail, ok, err := h.coworks.PersonalTasks.Any(ctx, k.Page)
+		switch {
+		case err != nil:
+			slog.WarnContext(ctx, "an approved comment was made, and whoever has its task will not be woken by it",
+				"comment", k.ID, "error", err)
+		case ok:
+			wakes = commentWakes(k.Comment.Body, detail.Task.Assignee.ID)
+		}
+	}
+	for _, to := range wakes {
+		if to == k.Bot {
+			continue
+		}
 		if err := h.happened(context.WithoutCancel(ctx), k.Bot, to, k.Page, k.Origin); err != nil {
 			slog.WarnContext(ctx, "an approved comment was made, and its bot will not be woken by it",
 				"comment", k.ID, "bot", to, "error", err)
@@ -632,6 +656,8 @@ var (
 // reason.
 func (r reasons) ends(err error) (error, bool) {
 	switch {
+	case errors.Is(err, ErrHeldOverLimit):
+		return err, false
 	case errors.Is(err, tasktool.ErrMoved), errors.Is(err, document.ErrPlaceGone), errors.Is(err, cowork.ErrPlaceRepeated),
 		errors.Is(err, document.ErrUnknownComment), errors.Is(err, document.ErrThreadResolved):
 		return r.moved, true

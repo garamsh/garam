@@ -116,6 +116,7 @@ export const inboxEn = {
   "heldTask.unknown":
     "It isn’t known whether this was made. Look in Cowork, then delete it.",
   "heldTask.due": "Due {due}",
+  "heldTask.link": "Linked page: {title}",
   "heldTask.question": "Question: {text}",
   "heldTask.approve": "Approve",
   "heldTask.alwaysRecipient": "Always allow to {to}",

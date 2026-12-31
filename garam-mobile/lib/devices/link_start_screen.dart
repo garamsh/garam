@@ -4,6 +4,7 @@ import '../design/measures.dart';
 import '../design/theme.dart';
 import '../design/wide_button.dart';
 import '../l10n/app_localizations.dart';
+import '../sign_ins/sessions_screen.dart';
 import '../sign_ins/again_screen.dart';
 import '../sign_ins/ways_port.dart';
 import 'add_pc_page.dart';
@@ -140,7 +141,12 @@ class _LinkStartScreenState extends State<LinkStartScreen> {
       MaterialPageRoute(
         builder: (_) => StartDoneScreen(
           canAdd: devices != null,
-          openProfile: widget.ways.openProfile,
+          openSessions: () => navigator.push(
+            MaterialPageRoute<void>(
+              builder: (_) =>
+                  SessionsScreen(port: widget.ways, now: widget.now),
+            ),
+          ),
         ),
       ),
     );

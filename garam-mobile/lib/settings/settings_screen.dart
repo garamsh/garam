@@ -18,6 +18,7 @@ import '../devices/devices_port.dart';
 import '../l10n/app_localizations.dart';
 import '../notices/notices_port.dart';
 import '../sign_ins/method_words.dart';
+import '../sign_ins/sessions_screen.dart';
 import '../sign_ins/ways_port.dart';
 import '../sign_ins/ways_screen.dart';
 import 'licences_screen.dart';
@@ -196,6 +197,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   _Section(words.account),
                   _MethodsRow(_methods, onTap: _openMethods),
+                  _SessionsRow(
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => SessionsScreen(
+                          port: widget.session,
+                          now: widget.now,
+                        ),
+                      ),
+                    ),
+                  ),
                   _ActionRow(
                     words.signOut,
                     color: palette.foreground,
@@ -525,6 +536,52 @@ class _Switch extends StatelessWidget {
         decoration: BoxDecoration(
           color: on ? palette.primaryForeground : palette.background,
           shape: BoxShape.circle,
+        ),
+      ),
+    );
+  }
+}
+
+class _SessionsRow extends StatelessWidget {
+  const _SessionsRow({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = paletteOf(context);
+    final muted = palette.mutedForeground;
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(
+              minHeight: SettingsMeasures.actionRow,
+            ),
+            padding: const EdgeInsets.symmetric(
+              horizontal: SettingsMeasures.side,
+              vertical: SettingsMeasures.rowPad,
+            ),
+            child: Row(
+              spacing: SettingsMeasures.gap,
+              children: [
+                Line(LineIcon.person, size: DeviceMeasures.icon, color: muted),
+                Expanded(
+                  child: Text(
+                    Words.of(context).sessions,
+                    style: SettingsMeasures.name.style(palette.foreground),
+                  ),
+                ),
+                Line(
+                  LineIcon.chevronForward,
+                  size: DeviceMeasures.chevron,
+                  color: muted,
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

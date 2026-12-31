@@ -27,6 +27,7 @@ enum LineIcon {
   bell,
   mail,
   key,
+  person,
 }
 
 class Line extends StatelessWidget {
@@ -184,6 +185,12 @@ class _LinePainter extends CustomPainter {
           ..lineTo(16, 21)
           ..moveTo(12, 17)
           ..lineTo(12, 21);
+      case LineIcon.person:
+        path
+          ..addOval(Rect.fromCircle(center: const Offset(12, 8), radius: 3.7))
+          ..moveTo(4.5, 20)
+          ..cubicTo(5.1, 16, 8.1, 14, 12, 14)
+          ..cubicTo(15.9, 14, 18.9, 16, 19.5, 20);
       case LineIcon.phone:
         path
           ..addRRect(RRect.fromLTRBR(6, 2, 18, 22, const Radius.circular(3)))

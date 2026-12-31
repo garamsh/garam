@@ -1,5 +1,6 @@
 import '../auth/session_port.dart';
 import '../deletion/deletion_port.dart';
+import 'sessions_port.dart';
 
 /// One way the account signs in.
 class SignInMethod {
@@ -96,7 +97,7 @@ abstract interface class MailedWay {
 
 /// The ways to sign in of the person signed in. Signing in again, which a
 /// change may take, is [DeletionPort]'s.
-abstract interface class WaysPort implements DeletionPort {
+abstract interface class WaysPort implements DeletionPort, SessionsPort {
   /// Throws [MethodRefused].
   Future<SignInMethods> signInMethods();
 

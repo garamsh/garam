@@ -60,9 +60,11 @@ export interface Detail {
     "comments": Comment[] | null;
 
     /**
-     * MoreMoves and MoreComments say that not all of them are here.
+     * MoreMoves, MoreQuestions and MoreComments say that not all of them
+     * are here.
      */
     "moreMoves": boolean;
+    "moreQuestions": boolean;
     "moreComments": boolean;
 }
 
@@ -112,6 +114,17 @@ export interface List {
      * More says there are tasks the list leaves out.
      */
     "more": boolean;
+
+    /**
+     * Unopened is how many personal tasks do not open or were not made
+     * of their pages, so the list lacks them.
+     */
+    "unopened": number;
+
+    /**
+     * Locked says the keychain keeps the personal tasks shut.
+     */
+    "locked": boolean;
 }
 
 /**
@@ -217,4 +230,19 @@ export interface Task {
     "last": Move;
     "createdAt": string;
     "doneAt"?: string | null;
+
+    /**
+     * Unshared are the linked pages the assignee cannot read. Only the
+     * answer to the request that gave the task carries it.
+     */
+    "unshared"?: Unshared[] | null;
+}
+
+/**
+ * Unshared is a linked page the assignee cannot read, and whether the
+ * person may share it with them.
+ */
+export interface Unshared {
+    "link": string;
+    "mayShare": boolean;
 }

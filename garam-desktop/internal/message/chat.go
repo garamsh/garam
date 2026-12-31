@@ -1,6 +1,7 @@
 package message
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"maps"
@@ -38,6 +39,9 @@ type Deletion struct {
 	// KeptBy is the engine that keeps a record of the conversation which
 	// the PC's daemon cannot remove, empty where nothing is left.
 	KeptBy string `json:"keptBy"`
+	// Missing names the program this PC lacks to remove that record, empty
+	// where that is not why it stays.
+	Missing string `json:"missing"`
 	// BotRemoved says a bot of the conversation is gone from the PC's
 	// daemon, so what its engine recorded may still be there.
 	BotRemoved bool `json:"botRemoved"`
@@ -126,8 +130,9 @@ func (s *service) forget(ctx context.Context, ids []string, given map[string][]s
 		if err != nil {
 			return errorx.Wrap(err, "forget the conversation at the daemon")
 		}
-		if kept != "" {
-			deleted.KeptBy = kept
+		if kept.By != "" {
+			deleted.KeptBy = kept.By
+			deleted.Missing = cmp.Or(kept.Missing, deleted.Missing)
 		}
 	}
 	return nil

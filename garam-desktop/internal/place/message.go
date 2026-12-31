@@ -1,6 +1,7 @@
 package place
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -198,34 +199,37 @@ func (c *Client) TakeMessage(ctx context.Context, bot, id string) error {
 const forgetSince = "0.32.0"
 
 // ForgetMessages removes what the daemon and the Bot's workspaces keep
-// of the messages ids and their tasks, and answers the engine that keeps
-// a record the daemon cannot remove, empty where nothing is left. One
-// request takes at most v1alpha1.MaxForgotten of them.
-func (c *Client) ForgetMessages(ctx context.Context, bot string, ids []string) (string, error) {
+// of the messages ids and their tasks, and answers what keeps a record
+// still, the zero value where nothing is left. One request takes at most
+// v1alpha1.MaxForgotten of them.
+func (c *Client) ForgetMessages(ctx context.Context, bot string, ids []string) (v1alpha1.MessageForgotten, error) {
+	var kept v1alpha1.MessageForgotten
 	if err := c.requires(ctx, forgetSince); err != nil {
-		return "", err
+		return kept, err
 	}
 	path := objectPath(v1alpha1.KindBot, bot) + "/forget-messages"
-	kept := ""
 	for batch := range slices.Chunk(ids, v1alpha1.MaxForgotten) {
 		body, err := json.Marshal(v1alpha1.ForgetMessages{IDs: batch})
 		if err != nil {
-			return "", fmt.Errorf("write what to forget: %w", err)
+			return kept, fmt.Errorf("write what to forget: %w", err)
 		}
 		a, err := sendBody(ctx, http.MethodPost, path, nil, nil, body)
 		if err != nil {
-			return "", err
+			return kept, err
 		}
 		switch a.status {
 		case http.StatusNoContent:
 		case http.StatusOK:
 			var forgotten v1alpha1.MessageForgotten
 			if err := json.Unmarshal(a.body, &forgotten); err != nil {
-				return "", fmt.Errorf("read what was forgotten: %w", err)
+				return kept, fmt.Errorf("read what was forgotten: %w", err)
 			}
-			kept = forgotten.KeptBy
+			kept = v1alpha1.MessageForgotten{
+				KeptBy:  forgotten.KeptBy,
+				Missing: cmp.Or(forgotten.Missing, kept.Missing),
+			}
 		default:
-			return "", a.failure(http.MethodPost, path)
+			return kept, a.failure(http.MethodPost, path)
 		}
 	}
 	return kept, nil

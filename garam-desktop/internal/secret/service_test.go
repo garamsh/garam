@@ -72,7 +72,9 @@ func (daemon) Steps(context.Context, string, string, int64) (message.StepChanges
 
 func (daemon) Stop(context.Context, string, string) error { return message.ErrGone }
 
-func (daemon) Forget(context.Context, string, []string) (string, error) { return "", message.ErrGone }
+func (daemon) Forget(context.Context, string, []string) (message.Kept, error) {
+	return message.Kept{}, message.ErrGone
+}
 
 // keyring is the Secret Service as a map. Absent answers as a computer
 // without one; refuse fails a Set with an error that echoes the value.

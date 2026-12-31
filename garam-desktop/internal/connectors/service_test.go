@@ -107,7 +107,9 @@ func (daemon) Steps(context.Context, string, string, int64) (message.StepChanges
 
 func (daemon) Stop(context.Context, string, string) error { return message.ErrGone }
 
-func (daemon) Forget(context.Context, string, []string) (string, error) { return "", message.ErrGone }
+func (daemon) Forget(context.Context, string, []string) (message.Kept, error) {
+	return message.Kept{}, message.ErrGone
+}
 
 // client is a connector's server that notes what it is asked, and
 // refuses the tokens in refused.

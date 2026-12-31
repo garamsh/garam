@@ -113,7 +113,7 @@ function coreOf(listing: Listing, over: Partial<Core> = {}): Core {
       trashUnavailable: false,
       left: DeleteStep.$zero,
       mounted: false,
-      kept: { keptBy: "", botRemoved: false },
+      kept: { keptBy: "", missing: "", botRemoved: false },
     }),
     openBotFolders: async () => {},
     leftFolders: async () => [],

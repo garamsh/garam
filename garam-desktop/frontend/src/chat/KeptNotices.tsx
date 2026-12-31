@@ -7,6 +7,8 @@ import { useT } from "../i18n";
 export interface Kept {
   // The engine that keeps a record the daemon cannot remove.
   keptBy?: string;
+  // The program this PC lacks to remove that record.
+  missing?: string;
   // A bot of the chat is gone, so what its engine recorded may be there.
   botRemoved?: boolean;
 }
@@ -14,9 +16,12 @@ export interface Kept {
 // The line that says what stayed, none where nothing did.
 export function useKeptNote() {
   const t = useT();
-  return ({ keptBy, botRemoved }: Kept) =>
+  return ({ keptBy, missing, botRemoved }: Kept) =>
     [
-      keptBy && t("chat.deleteKept", { engine: keptBy }),
+      keptBy &&
+        (missing
+          ? t("chat.deleteKeptMissing", { engine: keptBy, program: missing })
+          : t("chat.deleteKept", { engine: keptBy })),
       botRemoved && t("chat.deleteKeptRemoved"),
     ]
       .filter(Boolean)

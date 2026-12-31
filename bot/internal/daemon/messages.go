@@ -261,6 +261,13 @@ func (s *service) TakeSuggestion(instance, name, id string, said hosting.Suggest
 // ask again.
 func (s *service) HoldTasks(name string) (release func()) { return s.hold(s.holding, name) }
 
+// Busy reports whether the Bot name has a task in hand.
+func (s *service) Busy(name string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.activity[name].busy()
+}
+
 // HoldNewTasks is HoldTasks for the messages of no task yet: the host of one that began may ask again.
 func (s *service) HoldNewTasks(name string) (release func()) { return s.hold(s.moving, name) }
 

@@ -83,6 +83,7 @@ type hub struct {
 	// unforgetting fails every forget, and keptBy is the engine that keeps a record.
 	unforgetting error
 	keptBy       string
+	missing      string
 	// forgetting runs while the daemon is asked to forget.
 	forgetting func()
 	// old makes the daemon one that takes no files.
@@ -751,15 +752,15 @@ func TestDeliver_TellsATaskWhoSentItTheOwnerOrABot(t *testing.T) {
 
 // Forget forgets through the daemon, and fails or names a keeping engine
 // where a test says so.
-func (h *hub) Forget(ctx context.Context, bot string, ids []string) (string, error) {
+func (h *hub) Forget(ctx context.Context, bot string, ids []string) (message.Kept, error) {
 	if h.forgetting != nil {
 		h.forgetting()
 	}
 	if h.unforgetting != nil {
-		return "", h.unforgetting
+		return message.Kept{}, h.unforgetting
 	}
 	kept, err := daemon.New(place.New(nil)).Forget(ctx, bot, ids)
-	return cmp.Or(kept, h.keptBy), err
+	return cmp.Or(kept, message.Kept{By: h.keptBy, Missing: h.missing}), err
 }
 
 // quotedBy is what the task of a chat that replies to the message

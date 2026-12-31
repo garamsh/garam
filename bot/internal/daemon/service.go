@@ -75,6 +75,8 @@ type Service interface {
 	ReportSteps(instance, name, task string, body hosting.StepsReport) (bool, error)
 	// HoldTasks lets no message of the Bot name begin a task until release is called.
 	HoldTasks(name string) (release func())
+	// Busy reports whether the Bot name has a task in hand.
+	Busy(name string) bool
 	// HoldNewTasks is HoldTasks but for the messages whose task began already, whose host may ask again.
 	HoldNewTasks(name string) (release func())
 	// TasksBegun are the messages of the Bot name whose task began and has no end yet. It reads every record

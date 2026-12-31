@@ -13,7 +13,19 @@ Interface 12 removes the records of one Bot's messages (MSG-13), all those of a 
 
 A stop of a task is no proof that the adapter's run of it has returned: a Bot's stop cancels the activity, and the adapter keeps a run until its harness returns. So where a task began and neither ran to its end nor has a later task run to its end after it, the daemon stops the Bot's workspaces and sees them stopped before it removes anything, and fails where it cannot, or where the Bot works on another task. A message whose task ended is refused at the last call before a task starts (interface 9's ENV-4), so that a host still holding it starts none. While the removal runs, no message of the Bot begins a task, so that none starts between the daemon seeing the Bot idle and the records going.
 
-Codex keeps the words in databases of its own too (0.172.0: `state_5.sqlite` and `thread_history_1.sqlite`, tried against a stand-in of its provider), which the daemon does not open: a Bot's sandbox writes that folder. Where the Bot's engine keeps a record in a store of its own, the daemon removes the rest and answers the engine's name, so that a client does not say the words are gone.
+Codex keeps the words in databases of its own too (0.172.0: `state_5.sqlite` and `thread_history_1.sqlite`, tried against a stand-in of its provider), which the daemon does not open: a Bot's sandbox writes that folder. Where the Bot's engine keeps a record in a store of its own that the daemon cannot remove, the daemon removes the rest and answers the engine's name, so that a client does not say the words are gone.
+
+opencode keeps every session in one database and in files beside it, which only opencode can tell apart, so the place runs opencode itself: in a sandbox of its own on the workspace's folders, with no network, no login and none of the Bot's configuration. The daemon never opens the database. The adapter records which session each task ran in, beside the Bot's work, under a code made with the task's identifier, and the place removes the sessions so recorded and no session an engine or a Bot lists.
+
+The removal of a session takes:
+
+- the session, with the sessions it started, by `opencode session delete`;
+- the database's free space and write-ahead log, where the words of a removed row stay: `VACUUM` and a truncating checkpoint, through `opencode db` before 2.0 and through `sqlite3` since, which has no such command;
+- the output files that the session, and those it started, name and no remaining session does;
+- the snapshots of the folders the tasks ran in, which are opencode's own record for undoing and not the Bot's files. A conversation's folder is one for all its turns, and every conversation removed takes its snapshots whole;
+- every file of opencode's logs, which are one for all sessions and hold commands.
+
+It runs while the Bot holds no task. What is to be removed is written down beside the workspace, out of every sandbox's reach, before the tasks' records go, and the file names before the session, since afterwards nothing names them. A removal that fails or is cut short is done again when the daemon starts and every few minutes, and the answer goes on naming opencode until it has succeeded. Where `sqlite3` is missing for opencode 2, nothing of opencode's is removed, nothing is queued, and the answer says which program is missing.
 
 ## Consequences
 
@@ -22,7 +34,11 @@ Codex keeps the words in databases of its own too (0.172.0: `state_5.sqlite` and
 - A task that is in hand ends with it, without the Bot being stopped: a person's pending stop stays theirs, and a client that dies leaves no Bot stopped.
 - Forgetting a message whose run may remain stops the Bot's workspaces, ending what else runs in them.
 - What the Bot wrote in its memory or elsewhere in its workspace stays.
-- Codex's databases and opencode's and antigravity's records stay.
+- Codex's databases and antigravity's records stay.
+- opencode's records stay for a task that ran before its session was recorded, or that failed before it had one.
+- The session record is in the Bot's home, so a Bot can remove it or write it anew for its own sessions. It reaches no other Bot's: the removal opens that Bot's workspace alone.
+- A task whose words a chat's deletion removes takes all of opencode's logs of that Bot with it.
+- A release of opencode may keep words somewhere new; a test runs each pinned release and reads every file of the workspace after a removal.
 
 ## Signs the decision was wrong
 

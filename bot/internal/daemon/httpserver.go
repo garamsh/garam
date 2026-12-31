@@ -539,7 +539,7 @@ func (h *handler) forgetMessages(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
-	kept := ""
+	var kept Kept
 	if len(forgotten.Runs) > 0 {
 		if h.records == nil {
 			h.fail(w, r, fmt.Errorf("%w: this place removes no task's records", ErrNotKept))
@@ -557,8 +557,8 @@ func (h *handler) forgetMessages(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if kept != "" {
-		answer(w, http.StatusOK, v1alpha1.MessageForgotten{KeptBy: kept})
+	if kept.By != "" {
+		answer(w, http.StatusOK, v1alpha1.MessageForgotten{KeptBy: kept.By, Missing: kept.Missing})
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

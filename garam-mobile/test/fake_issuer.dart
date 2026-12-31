@@ -240,6 +240,11 @@ class FakeIssuer {
       final (status, reason) = removal;
       response.statusCode = status;
       if (reason != null) response.write(jsonEncode({'reason': reason}));
+    } else if (got.path == '/api/v1/me/sessions') {
+      response.statusCode = sessions.$1;
+      response.write(jsonEncode(sessions.$2));
+    } else if (got.path.startsWith('/api/v1/me/sessions/')) {
+      response.statusCode = sessionEnd;
     } else if (got.path == '/api/v1/me/deletion') {
       if (deletionDropped) {
         final socket = await response.detachSocket(writeHeaders: false);
@@ -309,6 +314,10 @@ class FakeIssuer {
       },
     ),
   };
+
+  /// What listing the signed-in devices, and signing one out, answer.
+  (int, Object) sessions = (HttpStatus.ok, const <Object>[]);
+  int sessionEnd = HttpStatus.noContent;
 
   /// What listing the account's ways, and taking one off, answer.
   (int, Object) ways = (

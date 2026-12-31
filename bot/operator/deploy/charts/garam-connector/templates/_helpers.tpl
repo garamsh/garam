@@ -223,13 +223,13 @@ pod
 {{- end -}}
 
 {{/*
-mailboxOn answers "true" where a Bot of garam's controller binding long-polls its garam mailbox:
+machineOn answers "true" where a Bot of garam's controller binding long-polls garam for its chat turns:
 connector.garamMachine.url and .origin are set together, with garam and the connector on. One without the other, or either with
 garam or the connector off, is refused. So is an origin of another spelling than garam's issuer, which
-would refuse every message, and a proxy.url carrying a credential, which every such Bot's Pod would
+would refuse every proof, and a proxy.url carrying a credential, which every such Bot's Pod would
 hold.
 */}}
-{{- define "garam-connector.mailboxOn" -}}
+{{- define "garam-connector.machineOn" -}}
 {{- $m := .Values.connector.garamMachine -}}
 {{- if and $m.url $m.origin -}}
 {{- if not .Values.connector.enabled -}}
@@ -250,7 +250,7 @@ true
 {{/*
 controllers answers, as a JSON array, the place's controller bindings the manager reads in
 --controller-bindings-file (operator ADR 0113): the controllers value, and garam's binding, named garam,
-where garam's mailbox is on, its trust garam's root and its proxy proxy.url. A binding needs the
+where machineOn answers true, its trust garam's root and its proxy proxy.url. A binding needs the
 connector, which serves each Bot of one its controller's token, and a name of its own, a DNS label other
 than cluster; one named garam is refused where garam's binding is rendered.
 */}}
@@ -277,7 +277,7 @@ than cluster; one named garam is refused where garam's binding is rendered.
 {{- with .noProxy }}{{ $_ := set $binding "noProxy" . }}{{ end -}}
 {{- $bindings = append $bindings $binding -}}
 {{- end -}}
-{{- if include "garam-connector.mailboxOn" . -}}
+{{- if include "garam-connector.machineOn" . -}}
 {{- if hasKey $names "garam" -}}
 {{- fail "controllers: the binding garam is named twice, or is garam's" -}}
 {{- end -}}

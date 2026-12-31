@@ -136,7 +136,10 @@ decision, and the same partitioning serves one deployable or many.
 - **`packaging/`**, the one install, the `garam` package carrying the
   desktop app and garam-bot's daemon together
   ([ADR-0217](./adr/0217-one-garam-package-carries-the-desktop-app-the-connector-and-the-daemon.md),
-  `packaging/README.md`).
+  `packaging/README.md`). `packaging/linux-system/` makes the Linux that
+  bots work in on macOS and Windows, which its own workflow builds
+  ([ADR-0477](./adr/0477-on-macos-and-windows-garams-bots-work-in-a-linux-of-garams-own-on-the-pc-which-runs-the-linux-daemon-as-it-is.md),
+  `packaging/linux-system/README.md`).
 - **`skills/`**, garam's list of public skills as it is published
   (`skills/catalog/README.md`,
   [ADR-0431](./adr/0431-a-skill-reaches-a-bot-through-hub-a-persons-own-are-kept-on-their-pc-and-a-public-one-is-text-pinned-to-the-version-a-person-added.md)).

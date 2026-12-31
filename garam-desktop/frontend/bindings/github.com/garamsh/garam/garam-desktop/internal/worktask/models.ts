@@ -60,9 +60,11 @@ export interface Detail {
     "comments": Comment[] | null;
 
     /**
-     * MoreMoves and MoreComments say that not all of them are here.
+     * MoreMoves, MoreQuestions and MoreComments say that not all of them
+     * are here.
      */
     "moreMoves": boolean;
+    "moreQuestions": boolean;
     "moreComments": boolean;
 }
 
@@ -120,6 +122,23 @@ export interface List {
      * More says there are tasks the list leaves out.
      */
     "more": boolean;
+
+    /**
+     * Unopened is how many personal tasks do not open or were not made
+     * of their pages, so the list lacks them.
+     */
+    "unopened": number;
+
+    /**
+     * Locked says the keychain keeps the personal tasks shut.
+     */
+    "locked": boolean;
+
+    /**
+     * PCUnread says the personal tasks could not be read for another
+     * reason.
+     */
+    "pcUnread": boolean;
 }
 
 /**

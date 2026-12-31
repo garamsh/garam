@@ -88,9 +88,7 @@ final class Actor {
         ),
     ];
     Device device(Signed keys) => Device(
-      approvalKey: kind == Kind.browser
-          ? null
-          : ApprovalKey.p256(approval.publicKey),
+      approvalKey: ApprovalKey.p256(approval.publicKey),
       identityKey: identity.publicKey,
       keyDocument: keys,
       kind: kind,
@@ -123,15 +121,13 @@ final class Actor {
   Hash get id => device.id;
 }
 
-typedef Cast = ({Actor pc, Actor laptop, Actor phone, Actor browser});
+typedef Cast = ({Actor pc, Actor laptop, Actor phone, Actor tablet});
 
 Future<Cast> newCast() async => (
   pc: await Actor.of(Kind.pc, Role.both, 'Studio PC', [1, 2]),
   laptop: await Actor.of(Kind.pc, Role.host, '노트북', [1, 2]),
   phone: await Actor.of(Kind.phone, Role.viewer, 'Phone 📱', [1]),
-  // A browser takes suite 2, which nothing here seals by. It takes suite
-  // 1 here, so that what it is told can be tried.
-  browser: await Actor.of(Kind.browser, Role.viewer, 'Browser', [1]),
+  tablet: await Actor.of(Kind.phone, Role.viewer, 'Tablet', [1]),
 );
 
 /// A list of devices, the first of which signed for all.
@@ -160,14 +156,6 @@ Future<Signed> signAdd(DeviceList list, Actor adds, Actor by) =>
       'signer': by.id.text,
       'v': version,
     }, by.approval);
-
-Future<Signed> signLeaving(Actor browser, Hash entry) =>
-    Signed.sign(Purpose.leaving, {
-      'account': account,
-      'device': browser.id.text,
-      'entry': entry.text,
-      'v': version,
-    }, browser.identity);
 
 /// A head from one device to another that nothing is wrong with.
 Head headOf(

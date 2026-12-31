@@ -107,8 +107,20 @@ type List struct {
 	OrgsUnread bool `json:"orgsUnread"`
 	// Moving says the personal tasks are not in the list yet.
 	Moving bool `json:"moving"`
-	// More says there are rows the list leaves out.
-	More bool `json:"more"`
+	// Unopened is how many personal tasks do not open or were not made
+	// of their pages, so their rows are not here.
+	Unopened int `json:"unopened"`
+	// Locked says the keychain keeps the personal tasks shut, and
+	// PCUnread that this PC's rows could not be read for another reason.
+	Locked   bool `json:"locked"`
+	PCUnread bool `json:"pcUnread"`
+	// More are the links that have rows older than those here.
+	More []string `json:"more,omitempty"`
+	// OutsideOrgs is how reading the rows of no organization went, empty
+	// or `read` where it did.
+	OutsideOrgs string `json:"outsideOrgs,omitempty"`
+	// Truncated says there are rows past the pages that were read.
+	Truncated bool `json:"truncated"`
 }
 
 // Marks is what the reader sets on rows; a field left out stays. Later

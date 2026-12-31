@@ -38,7 +38,7 @@ const DOORS = {
   teams:
     "SeatBring|Teams|messages.seats.en|messages.seats.ko|seatsPort|useSeatAccounts",
   far: "FarConversation|FarFace|FarLost|Named|messages.far.en|messages.far.ko|useFars",
-  bots: "AskDialog|Automations|BotList|BotProfile|BotsContent|FirstBot|NewBotCard|OrgBots|ScreenIndicator|WorkspaceDefault|botAI|botKeys|botModels|messages.bots.en|messages.bots.ko|placedState|state|unable|useBotList|workspaceKind",
+  bots: "AskDialog|Automations|BotList|BotProfile|BotsContent|FirstBot|NewBotCard|OrgBots|ScreenIndicator|madeParts|WorkspaceDefault|botAI|botKeys|botModels|messages.bots.en|messages.bots.ko|placedState|state|unable|useBotList|workspaceKind",
   orgs: "Computers|Groups|JoinOrg|Members|OrgAccess|OrgGeneral|OrgHome|OrgInvitations|OrgPeople|Permissions|messages.org.en|messages.org.ko|orgAlone|orgPresence|useOrganizations",
   chat: "Chat|KeptNotices|MessageToasts|Transcript|cardsPort|drafts|messages.chat.en|messages.chat.ko|works",
   inbox:

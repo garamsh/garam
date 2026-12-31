@@ -2,6 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { BotList } from "./BotList";
+import { giveParts } from "./madeParts";
 import { LanguageProvider } from "../i18n";
 import type { Bot } from "../core/place";
 import { RegistrationState } from "../core/registeredBots";
@@ -83,4 +84,27 @@ test("marks the bot whose registration ended as disconnected from the organizati
   expect(
     screen.getByText(/Its memory, files and your chats stay on this PC/),
   ).toBeTruthy();
+});
+
+test("says on the opened bot's own page what it was not given", async () => {
+  await giveParts("made", [
+    { name: "HubSpot", give: () => Promise.reject(new Error("no")) },
+  ]);
+  render(
+    <BotList
+      core={stubCore()}
+      bots={[bot("made", {})]}
+      selected="made"
+      open={() => {}}
+      newBot={() => {}}
+      changed={() => {}}
+      paused={() => {}}
+      chat={() => {}}
+    />,
+  );
+
+  expect(
+    await screen.findByText("The bot is created, but it did not get HubSpot."),
+  ).toBeTruthy();
+  await giveParts("made", []);
 });

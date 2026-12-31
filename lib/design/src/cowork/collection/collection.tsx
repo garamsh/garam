@@ -36,6 +36,7 @@ import { CalendarView } from "./calendar-view";
 import { listed } from "./listed";
 import { ListView } from "./list-view";
 import { TableView } from "./table-view";
+import { ariaKeys, keys } from "../../lib/keys";
 
 const SORTS = ["order", "title", "changed", "type", "size"] as const;
 const BUTTON =
@@ -267,8 +268,8 @@ export function Collection({
                 type="button"
                 role="tab"
                 aria-selected={view === v}
-                aria-keyshortcuts={`Control+Alt+${i + 1}`}
-                title={`${t(`view.${v}`)} (${VIEW_KEYS[i]})`}
+                aria-keyshortcuts={ariaKeys(`Control+Alt+${i + 1}`)}
+                title={`${t(`view.${v}`)} (${keys(VIEW_KEYS[i]!)})`}
                 onClick={() => actions.showView(v)}
                 className={cn(
                   "flex min-h-7 shrink-0 items-center justify-center gap-2 rounded px-2 whitespace-nowrap touch:h-11 touch:min-w-11 touch:px-3",

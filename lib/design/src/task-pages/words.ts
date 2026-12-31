@@ -42,6 +42,7 @@ export type Word =
   | "taskPages.give.none"
   | "taskPages.crumbs"
   | "taskPages.unreadable"
+  | "taskPages.moreQuestions"
   | "taskPages.answer.other"
   | "taskPages.answer.takenBack"
   | "taskPages.documents"

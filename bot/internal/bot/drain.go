@@ -11,7 +11,7 @@ import (
 // is the one of the task in hand, where another driver took it before (Resume). The zero value is clear, and
 // a Drain is safe for use by several goroutines.
 //
-// A message is done with before its task's end is reported, and for an Inbox that removes it. A Mailbox
+// A message is done with before its task's end is reported, and for an Inbox that removes it. A ChatSource
 // cannot commit it then: garam acknowledges only by the cursor of a poll, which goes on to take a
 // message. So the last message done while the flag is set is acknowledged once polling resumes, and
 // where the process ends first, as a stop after the current task ends it, garam hands it out again and
@@ -130,7 +130,9 @@ func (d *Drain) next(ctx context.Context, source MessageSource, unheld func(mess
 		now := d.state()
 		if !now.set {
 			if kept := d.asks.take(); kept != nil {
-				return *kept, nil
+				if chat, ok := source.(*ChatSource); !ok || chat.fresh(ctx, *kept) {
+					return *kept, nil
+				}
 			}
 		}
 		if now.set && now.resume == "" {
@@ -172,20 +174,11 @@ func (d *Drain) next(ctx context.Context, source MessageSource, unheld func(mess
 	}
 }
 
-// resuming is a source of more than one that is asked for one message alone.
-type resuming interface {
-	Resume(ctx context.Context, id string) (Message, error)
-}
-
 // ask makes one call of source as now says, for its next message or for the one to resume.
 func (d *Drain) ask(ctx context.Context, source MessageSource, now drainState) (Message, error) {
 	if !now.set {
 		return source.Next(ctx)
 	}
-	if of, ok := source.(resuming); ok {
-		return of.Resume(ctx, now.resume)
-	}
-
 	return d.asks.next(ctx, source.Next, now.resume)
 }
 

@@ -16,12 +16,14 @@ import (
 
 // mover fails its moves with fails, in turn, and then makes them.
 type mover struct {
-	moves int
-	fails []error
+	moves  int
+	fails  []error
+	failed bool
 }
 
 func (m *mover) MoveTasks(context.Context) (personaltask.Copied, error) {
 	m.moves++
+	m.failed = len(m.fails) > 0
 	if len(m.fails) == 0 {
 		return personaltask.Copied{}, nil
 	}
@@ -29,6 +31,9 @@ func (m *mover) MoveTasks(context.Context) (personaltask.Copied, error) {
 	m.fails = m.fails[1:]
 	return personaltask.Copied{Failed: []string{"p1"}}, err
 }
+
+// A mover that failed has moved nothing.
+func (m *mover) TasksMoved() bool { return m.moves > 0 && len(m.fails) == 0 && !m.failed }
 
 func (m *mover) UnopenedTasks(context.Context) ([]string, error) { return []string{"t1"}, nil }
 
@@ -93,4 +98,20 @@ func TestTaskMoving_LeavesALockedCoworkToItsOpening(t *testing.T) {
 		t.Fatal("it waits to try a locked Cowork again")
 	case <-time.After(50 * time.Millisecond):
 	}
+}
+
+func TestTaskMoving_SettlesWhatWasMovedBeforeItSaysSo(t *testing.T) {
+	m, ready := &mover{}, make(chan struct{})
+	close(ready)
+	moving := app.NewTaskMoving(t.Context(), ready, m, nil)
+	said := []bool{}
+	moving.Then(func(context.Context, []string) error {
+		said = append(said, moving.Moved())
+		return nil
+	})
+
+	require.NoError(t, moving.Move(t.Context()))
+
+	assert.Equal(t, []bool{false}, said)
+	assert.True(t, moving.Moved())
 }

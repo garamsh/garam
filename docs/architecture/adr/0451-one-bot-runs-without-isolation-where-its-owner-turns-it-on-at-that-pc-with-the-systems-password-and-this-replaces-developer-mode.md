@@ -504,3 +504,8 @@ from the code each touches.
   password, which read alone was wrong of one case when written: from a
   session that is not the active one at the PC it asks for an
   administrator's.
+- 2026-12-31 — decision 27 says an earlier version of garam knows no
+  entry of this ADR and runs every bot isolated, which was wrong when
+  written of a version that reads the entries and has no way to remove
+  them: a bot stays without isolation under it. Every bot's isolation is
+  turned on before going back to such a version.

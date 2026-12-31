@@ -178,6 +178,14 @@ describe("TasksScreen", () => {
     expect(screen.queryByRole("button", { name: "Two" })).toBeNull();
   });
 
+  it("says where later questions are not shown", async () => {
+    show([task()], {}, detail({ moreQuestions: true }));
+    await openTask();
+    expect(
+      await screen.findByText("taskPages.moreQuestions"),
+    ).toBeInTheDocument();
+  });
+
   it("sends a comment on Enter and keeps one that did not go", async () => {
     let down = true;
     const port = show([task()], {

@@ -44,6 +44,7 @@ export const tasksEn = {
   "taskPages.give.none": "No bot can take it",
   "taskPages.crumbs": "Breadcrumbs",
   "taskPages.unreadable": "The text could not be read",
+  "taskPages.moreQuestions": "Later questions are not shown here",
   "taskPages.answer.other": "Answer otherwise",
   "taskPages.answer.takenBack": "The question was taken back",
   "taskPages.documents": "Documents",

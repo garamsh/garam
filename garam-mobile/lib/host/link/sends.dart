@@ -32,7 +32,6 @@ const _nothingWent = {
   'unknown',
   'unknown_word',
   'value',
-  'web_off',
   'word',
 };
 

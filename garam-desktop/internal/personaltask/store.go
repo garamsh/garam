@@ -61,6 +61,9 @@ func (s *Store) Get(_ context.Context, id string) (Task, error) {
 // those whose record does not open, damaged or written by a later
 // release.
 func (s *Store) List(ctx context.Context) (tasks []Task, unopened []string, err error) {
+	if err := s.records.Locked(); err != nil {
+		return nil, nil, err
+	}
 	names, err := s.records.Blobs(taskPrefix)
 	if err != nil {
 		return nil, nil, err
@@ -82,6 +85,10 @@ func (s *Store) List(ctx context.Context) (tasks []Task, unopened []string, err 
 	}
 	return tasks, unopened, nil
 }
+
+// Locked answers why the tasks cannot be opened now, nil where they
+// can.
+func (s *Store) Locked() error { return s.records.Locked() }
 
 // Create keeps t as a new task. Where one has its ID already, that one
 // is answered as it stands.

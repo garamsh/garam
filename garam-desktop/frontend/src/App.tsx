@@ -48,6 +48,7 @@ import { KeyringNotice } from "./computer/KeyringNotice";
 import { Cowork } from "./cowork/Cowork";
 import { type CoworkOpening } from "./cowork/coworkKept";
 import { VIEW_KEYS, VIEWS } from "@garam/design/cowork/editor/keys";
+import { keys } from "@garam/design/lib/keys";
 import type { ViewType } from "@garam/design/cowork/port/model";
 import { Chat } from "./chat/Chat";
 import type { OfferViews } from "./cowork/CoworkPageScreen";
@@ -71,6 +72,7 @@ import { useDue } from "./cowork/CoworkItem";
 import { FirstBot } from "./bots/FirstBot";
 import { FarsContext, useFars } from "./far/useFars";
 import { NewBotCard } from "./bots/NewBotCard";
+import { failedParts } from "./bots/madeParts";
 import { type Core, ListingState, type OpenedChat } from "./core/place";
 import { PlaceStateContext } from "./computer/PlaceState";
 import { DaemonAnsweredContext } from "./lib/useDaemonRead";
@@ -442,7 +444,10 @@ function Screens({ core }: { core: Core }) {
   const created = (bot: Participant) => {
     setHub((all) => [...(all ?? []), bot]);
     retry();
-    chatWith(bot.id);
+    // A bot that was not given all it was to is shown on its own screen,
+    // which says so (A-6).
+    if (failedParts(bot.id).length === 0) return chatWith(bot.id);
+    go("bots", () => setOpen(bot.id));
   };
   const showSection = (to: SettingsSection) => {
     // The screen already shown keeps what is being written on it.
@@ -645,7 +650,7 @@ function Screens({ core }: { core: Core }) {
       label: t("commands.viewAs", { view: t(`cowork.ui.view.${view}`) }),
       group: "view",
       icon: <ZapIcon />,
-      keys: VIEW_KEYS[i],
+      keys: keys(VIEW_KEYS[i]!),
       run: () => showView?.(view),
     })),
     ...(inCowork ? (coworkCommands ?? []) : []).map((one): Command => ({
@@ -792,6 +797,7 @@ function Screens({ core }: { core: Core }) {
                       shown === "chat") &&
                     !signingIn
                   }
+                  full={shown === "new" && !signingIn}
                   // A screen of another organization than the menu's
                   // keeps its list beside itself.
                   nests={

@@ -50,6 +50,8 @@ export interface TaskDetail extends TaskSummary {
   unreadable?: boolean;
   links: readonly string[];
   questions: readonly Question[];
+  // Whether there are questions that are not here, the latest asked.
+  moreQuestions?: boolean;
   comments: readonly Comment[];
   // Whether the reader may link a page.
   writes: boolean;

@@ -322,8 +322,14 @@ func (g *Gateway) workspace(id string) egressapi.Workspace {
 }
 
 // notRunning says whether err is of a gateway that does not run. One in
-// garam's Linux may, whatever the way to it answers.
-func (g *Gateway) notRunning(err error) bool { return g.linux == "" && notRunning(err) }
+// garam's Linux may, whatever the way to it answers, unless that Linux is
+// known to be off: what the gateway held is in memory and went with it.
+func (g *Gateway) notRunning(err error) bool {
+	if g.linux != "" {
+		return err != nil && g.linux.Off()
+	}
+	return notRunning(err)
+}
 
 // notRunning says whether err is of a gateway that does not run.
 func notRunning(err error) bool {

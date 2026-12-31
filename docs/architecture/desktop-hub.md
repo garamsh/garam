@@ -841,8 +841,11 @@ The app around them is [desktop-app.md](./desktop-app.md).
   is given and until after it is taken back, so the app that follows
   knows what the Linux may hold. A bot whose LLM socket is another's has
   a file in the copy that names it. A gateway the app does not reach
-  there is never one that does not run: it may hold every key still, so
-  the sync or the taking back failed. A copy that lost its `granted` or
+  there may hold every key still, so the sync or the taking back failed,
+  unless that Linux is known to be off, where all it held was in memory.
+  The process that holds the Linux has `linux.lock` in the bridge's
+  folder locked for as long as it may run, and a folder without that
+  file says nothing. A copy that lost its `granted` or
   `addresses` does not say what the Linux holds, so an app that was to
   leave a table standing empties it. A file whose name is not the app's
   is taken out of the copy alone.

@@ -66,9 +66,34 @@ func (q *Quoted) before(sender string) string {
 // Answerer is a source a message's task answers into: the driver gives it the text the task said before
 // the message is done with.
 type Answerer interface {
-	// Answer gives m's answer: the text of its task's message events, joined, and how it ended. A source
-	// that holds no answer for m answers nil.
-	Answer(ctx context.Context, m Message, outcome agent.Outcome, said string) error
+	// Answer gives m's answer: how its task ended and what it said. A source that holds no answer for m
+	// answers nil.
+	Answer(ctx context.Context, m Message, end Ended) error
+}
+
+// Ended is how a message's task ended.
+type Ended struct {
+	Outcome agent.Outcome
+	// Cause is what a failed task failed for, empty where the engine did not say.
+	Cause agent.Cause
+	// Said is the text of the task's message events, joined, and Words that of its model's alone, without
+	// the engine's own notices.
+	Said, Words string
+}
+
+// failures are the causes a person is told of, each with what the bot says where the task said nothing
+// before it: the engine's own text of it is of the account that pays, and for no one in the chat.
+var failures = map[agent.Cause]string{
+	agent.CauseBalanceEmpty:      "I could not do this: the API credit I run on is used up.",
+	agent.CauseCredentialRefused: "I could not do this: the credential I run on was refused.",
+	agent.CauseUsageLimit:        "I could not do this: my model's provider takes no more requests for now.",
+}
+
+// chatFailure is a reply's `failure`.
+type chatFailure struct {
+	Reason agent.Cause `json:"reason"`
+	// Alone is whether the reply's body is only the sentence of failures.
+	Alone bool `json:"alone"`
 }
 
 // ChatSource is the MessageSource of the chat turns garam hands a bot of a controller binding
@@ -295,28 +320,39 @@ func (c *ChatSource) poll(ctx context.Context) (Message, bool, error) {
 // Answer posts the turn's answer into its conversation: what its task said, or, where it said nothing,
 // a line saying how it ended, so the person is not left with no answer. A failed post is retried
 // twice, then given up and reported, and the turn is acknowledged all the same.
-func (c *ChatSource) Answer(ctx context.Context, m Message, outcome agent.Outcome, said string) error {
+func (c *ChatSource) Answer(ctx context.Context, m Message, end Ended) error {
 	c.mu.Lock()
 	held, ok := c.held[m.ID]
 	c.mu.Unlock()
 	if !ok {
 		return nil
 	}
-	text := strings.TrimSpace(said)
+	text := strings.TrimSpace(end.Said)
+	var failure *chatFailure
+	if sentence, known := failures[end.Cause]; known && end.Outcome == agent.OutcomeFailed && !m.stopped {
+		text = strings.TrimSpace(end.Words)
+		failure = &chatFailure{Reason: end.Cause, Alone: text == ""}
+		if failure.Alone {
+			text = sentence
+		}
+	}
 	if text == "" && m.stopped {
 		// The turn is left to the place that stopped it.
 		return nil
 	}
 	if text == "" {
-		text = "The task ended " + string(taskOutcome(outcome)) + " without an answer."
+		text = "The task ended " + string(taskOutcome(end.Outcome)) + " without an answer."
 	}
-	if turn, ok := m.Content.(Chat); ok && m.renewed && turn.Continued {
+	if turn, ok := m.Content.(Chat); ok && m.renewed && turn.Continued && (failure == nil || !failure.Alone) {
 		text = NoticeRenewed + "\n\n" + text
 	}
 	if len(text) > MaxChatAnswer {
 		text = cutUTF8(text, MaxChatAnswer)
 	}
-	reply := map[string]string{"body": text}
+	reply := map[string]any{"body": text}
+	if failure != nil {
+		reply["failure"] = failure
+	}
 	if held.suggestion != "" {
 		reply["suggestion"] = held.suggestion
 	}

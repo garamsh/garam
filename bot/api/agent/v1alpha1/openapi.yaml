@@ -334,8 +334,12 @@ components:
       description: How a task ended.
     Cause:
       type: string
-      enum: [credentialRefused]
-      description: What made a task fail, where the adapter can tell (EVT-4). `credentialRefused` is the provider refusing the request's credential. The enumeration is open. Since 0.20.0.
+      enum: [credentialRefused, balanceEmpty, usageLimit]
+      description: >-
+        What made a task fail, where the adapter can tell (EVT-4). `credentialRefused` is the
+        provider refusing the request's credential, `balanceEmpty` the account's credit being
+        spent, and `usageLimit` the provider taking no more of its requests for now. The
+        enumeration is open. Since 0.20.0, the last two since 0.22.0.
     Event:
       type: object
       required: [seq, task, type]
@@ -345,6 +349,7 @@ components:
         type: { $ref: "#/components/schemas/EventType" }
         text: { type: string, description: "A message's or a suggestion's text." }
         continued: { type: boolean, description: "True where the text goes on from the message event before it of the same task and parent (STEP-3). Since 0.17.0." }
+        notice: { type: boolean, description: "True for a message whose text is the harness's own and not the model's, such as what stopped the turn (EVT-5). Since 0.22.0." }
         call: { $ref: "#/components/schemas/ToolCall" }
         result: { $ref: "#/components/schemas/ToolResult" }
         update: { $ref: "#/components/schemas/ToolUpdate" }

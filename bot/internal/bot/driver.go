@@ -159,6 +159,8 @@ type Driver struct {
 	refused int
 	// causes holds what the session named as the cause of each task's failure, where it named one.
 	causes map[string]agent.Cause
+	// words are what each task's model said, of what said holds: without the engine's own notices.
+	words map[string][]string
 	// run is the adapter's identifier of the current message's task: the message's, and for a run that
 	// follows a failed one another of its own. acted holds the runs whose events showed a tool call, and
 	// reported whether the failed run's end was told to the Tasks already.
@@ -264,6 +266,7 @@ func NewDriver(cfg DriverConfig) (*Driver, error) {
 		client: newAdapterClient(&redialer{dial: cfg.Place.Dial, sleep: cfg.Sleep}, cfg.Place.AdapterTokens),
 		ended:  map[string]agent.Outcome{},
 		causes: map[string]agent.Cause{},
+		words:  map[string][]string{},
 		said:   map[string][]string{},
 		acted:  map[string]bool{},
 		anew:   map[string]bool{},
@@ -545,6 +548,7 @@ func (d *Driver) carry() {
 	maps.DeleteFunc(d.ended, func(run string, _ agent.Outcome) bool { return gone(run) })
 	maps.DeleteFunc(d.said, func(run string, _ []string) bool { return gone(run) })
 	maps.DeleteFunc(d.causes, func(run string, _ agent.Cause) bool { return gone(run) })
+	maps.DeleteFunc(d.words, func(run string, _ []string) bool { return gone(run) })
 	for _, of := range []map[string]bool{d.acted, d.anew, d.told} {
 		maps.DeleteFunc(of, func(run string, _ bool) bool { return gone(run) })
 	}
@@ -821,11 +825,9 @@ func (d *Driver) note(events []agent.Event) {
 		d.cfg.Logger.Info("event", "task", event.Task, "type", event.Type)
 		// A subagent's words are its own, not the task's answer (interface 2's SUB-1).
 		if event.Type == agent.EventMessage && d.keepsSaid() && event.Parent == "" {
-			// A long message comes as several events, and is one (interface 2's STEP-3).
-			if said := d.said[event.Task]; event.Continued && len(said) > 0 {
-				said[len(said)-1] += event.Text
-			} else {
-				d.said[event.Task] = append(said, event.Text)
+			d.said[event.Task] = joined(d.said[event.Task], event)
+			if !event.Notice {
+				d.words[event.Task] = joined(d.words[event.Task], event)
 			}
 		}
 		if event.Task == d.run {
@@ -858,6 +860,16 @@ func (d *Driver) note(events []agent.Event) {
 			}
 		}
 	}
+}
+
+// joined is said with the message event tells: a long one comes as several events, and is one
+// (interface 2's STEP-3).
+func joined(said []string, event agent.Event) []string {
+	if event.Continued && len(said) > 0 {
+		said[len(said)-1] += event.Text
+		return said
+	}
+	return append(said, event.Text)
 }
 
 // noteActed keeps that the current message called a tool, at its first call, and on disk for a later
@@ -1442,7 +1454,10 @@ func (d *Driver) finish(ctx context.Context, outcome agent.Outcome) error {
 	d.mu.Unlock()
 	if answerer, ok := d.cfg.Messages.(Answerer); ok {
 		m.renewed, m.stopped = d.anew[d.run], d.cfg.Stops.has(m.ID)
-		if err := answerer.Answer(ctx, m, outcome, strings.Join(d.said[d.run], "\n\n")); err != nil {
+		if err := answerer.Answer(ctx, m, Ended{
+			Outcome: outcome, Cause: d.causes[d.run],
+			Said: strings.Join(d.said[d.run], "\n\n"), Words: strings.Join(d.words[d.run], "\n\n"),
+		}); err != nil {
 			d.cfg.Logger.Error("message not answered", "task", m.ID, "error", err)
 		}
 	}
@@ -1456,6 +1471,7 @@ func (d *Driver) finish(ctx context.Context, outcome agent.Outcome) error {
 		d.cfg.Tasks.TaskEnded(taskOutcome(outcome), nil)
 	}
 	delete(d.said, d.run)
+	delete(d.words, d.run)
 	delete(d.causes, d.run)
 	delete(d.acted, d.run)
 	delete(d.anew, d.run)

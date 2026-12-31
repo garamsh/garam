@@ -2,6 +2,7 @@ package runleft_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -79,4 +80,92 @@ func runs(pid int) bool {
 	stat, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
 
 	return err == nil && !strings.HasPrefix(string(stat[bytes.LastIndexByte(stat, ')')+1:]), " Z")
+}
+
+// adopterVariable has the test's binary run TestAdopt's part: a program that adopts, as an adapter
+// does, since a test's own process starts processes that are no run's.
+const adopterVariable = "GARAM_TEST_RUNLEFT_ADOPTER"
+
+// adopterSays is what the adopter prints of its one End.
+type adopterSays struct {
+	Clean  bool // what End answered
+	Bare   bool // a detached process with no environment runs on
+	Nested bool // so does what such a process started
+	Forged bool // so does one that wrote itself an entry
+	Other  bool // a detached process with another run's entry runs on
+	Engine bool // the process kept runs on
+	Tool   bool // so does what it started
+	Zombie bool // an ended child is not waited for
+}
+
+func TestMain(m *testing.M) {
+	if os.Getenv(adopterVariable) == "" {
+		os.Exit(m.Run())
+	}
+	if err := adopter(os.Getenv(adopterVariable)); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+// adopter leaves the processes adopterSays names, ends the run and says what is left of them.
+func adopter(dir string) error {
+	if err := runleft.Adopt(); err != nil {
+		return err
+	}
+	mark, other := runleft.Mark(), runleft.Mark()
+	// Each line starts its processes and ends, so that they are detached from what started them.
+	lines := map[string]string{
+		mark: `env -i setsid sh -c 'sleep 60 & echo $! >nested.part; mv nested.part nested; echo $$ >bare.part; mv bare.part bare; wait' >/dev/null 2>&1 &
+GARAM_BOT_RUN=mine setsid sh -c 'echo $$ >forged.part; mv forged.part forged; exec sleep 60' >/dev/null 2>&1 &`,
+		other: `setsid sh -c 'echo $$ >other.part; mv other.part other; exec sleep 60' >/dev/null 2>&1 &`,
+	}
+	for entry, line := range lines {
+		cmd := exec.Command("sh", "-c", line)
+		cmd.Dir, cmd.Env = dir, []string{entry, "PATH=" + os.Getenv("PATH")}
+		if err := cmd.Run(); err != nil {
+			return err
+		}
+	}
+	engine := exec.Command("sh", "-c", `sleep 60 & echo $! >tool.part; mv tool.part tool; wait`)
+	engine.Dir, engine.Env = dir, []string{mark, "PATH=" + os.Getenv("PATH")}
+	if err := engine.Start(); err != nil {
+		return err
+	}
+	pids := map[string]int{"engine": engine.Process.Pid}
+	for _, name := range []string{"bare", "nested", "forged", "other", "tool"} {
+		for pids[name] == 0 {
+			raw, _ := os.ReadFile(filepath.Join(dir, name))
+			pids[name], _ = strconv.Atoi(strings.TrimSpace(string(raw)))
+			time.Sleep(time.Millisecond)
+		}
+	}
+
+	clean := runleft.End(mark, engine.Process.Pid)
+	runleft.Reap(engine.Process.Pid)
+
+	said := adopterSays{Clean: clean, Bare: runs(pids["bare"]), Nested: runs(pids["nested"]), Forged: runs(pids["forged"]), Other: runs(pids["other"]),
+		Engine: runs(pids["engine"]), Tool: runs(pids["tool"])}
+	_, err := os.Stat("/proc/" + strconv.Itoa(pids["bare"]))
+	said.Zombie = err == nil
+	for _, pid := range pids {
+		_ = syscall.Kill(pid, syscall.SIGKILL)
+	}
+
+	return json.NewEncoder(os.Stdout).Encode(said)
+}
+
+// A program that adopts finds what cleared its environment or wrote its own entry, and touches neither the engine it keeps
+// nor another run's processes.
+func TestAdopt_EndsWhatHidesItsEntryAndNothingOfAnotherRun(t *testing.T) {
+	cmd := exec.Command(os.Args[0])
+	cmd.Env = append(os.Environ(), adopterVariable+"="+t.TempDir())
+	cmd.Stderr = os.Stderr
+	out, err := cmd.Output()
+	require.NoError(t, err)
+
+	var said adopterSays
+	require.NoError(t, json.Unmarshal(out, &said))
+
+	assert.Equal(t, adopterSays{Clean: true, Other: true, Engine: true, Tool: true}, said)
 }

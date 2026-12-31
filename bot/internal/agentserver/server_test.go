@@ -6,10 +6,13 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -166,5 +169,83 @@ func TestServer_ForgetsTheOldestInputsAndOutputsPastWhatASessionKeeps(t *testing
 		assert.Equal(t, &v1alpha1.Cut{Bytes: len(output)}, events[2].Result.OutputCut)
 		assert.Equal(t, output, events[300].Result.Output, "the newest output is not the one forgotten")
 		assert.JSONEq(t, string(input), string(events[301].Call.Input), "the newest input is not the one forgotten")
+	})
+}
+
+// leaving is a harness whose runs leave something behind until the test says that it has ended.
+type leaving struct {
+	stepped
+
+	left atomic.Bool
+}
+
+func (h *leaving) Start(v1alpha1.SessionSpec) (agentserver.Session, error) { return h, nil }
+
+func (h *leaving) EndLeft() bool { return !h.left.Load() }
+
+// A process left of a task holds back every run after it, of whichever session, though the task's end
+// is told.
+func TestServer_BeginsNothingWhileAProcessOfAnEndedTaskIsLeft(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := &leaving{stepped: stepped{next: make(chan struct{})}}
+		server := agentserver.New(h, agentserver.Config{Token: func() ([]byte, error) { return []byte("token"), nil }})
+		ask := func(ctx context.Context, method, path string, body any) *httptest.ResponseRecorder {
+			raw, err := json.Marshal(body)
+			require.NoError(t, err)
+			r := httptest.NewRequestWithContext(ctx, method, v1alpha1.PathPrefix+path, strings.NewReader(string(raw)))
+			r.Header.Set("Authorization", "Bearer token")
+			w := httptest.NewRecorder()
+			server.ServeHTTP(w, r)
+
+			return w
+		}
+		do := func(method, path string, body any) *httptest.ResponseRecorder {
+			return ask(t.Context(), method, path, body)
+		}
+		state := func() v1alpha1.SessionState {
+			var s v1alpha1.Session
+			require.NoError(t, json.Unmarshal(do(http.MethodGet, "sessions/s", nil).Body.Bytes(), &s))
+
+			return s.State
+		}
+		task := func(id string) v1alpha1.TaskRequest {
+			return v1alpha1.TaskRequest{ID: id, Input: []v1alpha1.Input{{Text: "hello"}}}
+		}
+		did := func() []string {
+			h.mu.Lock()
+			defer h.mu.Unlock()
+
+			return slices.Clone(h.did)
+		}
+		spec := v1alpha1.SessionSpec{Bot: v1alpha1.Bot{Name: "mira"}, Model: v1alpha1.Model{UserLogin: true}}
+		require.Equal(t, http.StatusCreated, do(http.MethodPut, "sessions/s", spec).Code)
+		assert.Equal(t, v1alpha1.SessionIdle, state())
+		h.left.Store(true)
+
+		require.Equal(t, http.StatusAccepted, do(http.MethodPost, "sessions/s/tasks", task("one")).Code)
+		synctest.Wait()
+		assert.Equal(t, v1alpha1.SessionWorking, state())
+		h.next <- struct{}{}
+		synctest.Wait()
+
+		assert.Contains(t, do(http.MethodGet, "sessions/s/events?wait=0", nil).Body.String(), `"taskDone"`)
+		assert.Equal(t, v1alpha1.SessionEnding, state())
+		require.Equal(t, http.StatusAccepted, do(http.MethodPost, "sessions/s/tasks", task("two")).Code)
+		time.Sleep(time.Minute)
+		assert.Equal(t, []string{"one begins", "one ends"}, did())
+
+		// The session's delete gives up waiting where its caller does, and no other session begins.
+		short, cancel := context.WithTimeout(t.Context(), time.Second)
+		defer cancel()
+		ask(short, http.MethodDelete, "sessions/s", nil)
+		assert.Equal(t, http.StatusConflict, do(http.MethodPut, "sessions/t", spec).Code)
+
+		h.left.Store(false)
+		time.Sleep(time.Minute)
+		assert.Equal(t, http.StatusCreated, do(http.MethodPut, "sessions/t", spec).Code)
+		require.Equal(t, http.StatusAccepted, do(http.MethodPost, "sessions/t/tasks", task("three")).Code)
+		h.next <- struct{}{}
+		synctest.Wait()
+		assert.Equal(t, []string{"one begins", "one ends", "three begins", "three ends"}, did())
 	})
 }

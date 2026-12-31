@@ -6,7 +6,7 @@ import (
 )
 
 // SpecRelease is the release of v1alpha1's specification this package states.
-const SpecRelease = "0.20.0"
+const SpecRelease = "0.21.0"
 
 // Version is the version of the protocol these types speak.
 const Version = "agent/v1alpha1"
@@ -157,6 +157,8 @@ const (
 	SessionIdle SessionState = "idle"
 	// SessionWorking: a task is running.
 	SessionWorking SessionState = "working"
+	// SessionEnding: the last task has ended, and something it started has not (LEFT-1).
+	SessionEnding  SessionState = "ending"
 	SessionUnknown SessionState = "unknown"
 )
 

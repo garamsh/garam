@@ -157,6 +157,8 @@ type session struct {
 
 	mu    sync.Mutex
 	agent *agent
+	// ran is the agent of the last run, which Close does not forget.
+	ran *agent
 	// emit is the running task's, nil between tasks, when an update is not reported.
 	emit func(v1alpha1.Event)
 	// text is the run of message chunks not yet reported as one message event.
@@ -563,6 +565,8 @@ func (s *session) run(ctx context.Context, task v1alpha1.TaskRequest, emit func(
 		s.mu.Unlock()
 	}
 
+	s.ran = a
+
 	if s.spec.Home != nil {
 		// Each task is a new conversation in its own worktree, from the SOUL, the instructions and
 		// the memory (HOME-2). The definition's config files are the claude harness's own, so the
@@ -829,15 +833,31 @@ func (a *agent) stopBy(until time.Time) {
 	<-a.exited
 }
 
-// endLeft ends what the agent's tasks left running: once the agent has ended, every process of it,
-// and while it runs, those it no longer holds, so that its tool servers and what it still waits for
-// go on.
-func (a *agent) endLeft() {
+// EndLeft implements agentserver.Ender. Under a home each task has an agent of its own, which ends
+// with it, and otherwise the agent stays for the next.
+func (s *session) EndLeft() bool {
+	a := s.ran
+	if a == nil {
+		return true
+	}
+	if s.spec.Home != nil {
+		a.stop()
+	}
+
+	return a.endLeft()
+}
+
+// endLeft ends what the agent's tasks left running and reports whether nothing of it is left: once
+// the agent has ended, every process of it, and while it runs, those it no longer holds, so that its
+// tool servers and what it still waits for go on.
+func (a *agent) endLeft() bool {
 	keep := a.cmd.Process.Pid
 	if a.hasExited() {
 		keep = 0
 	}
-	runleft.End(a.mark, keep)
+	defer runleft.Reap(keep)
+
+	return runleft.End(a.mark, keep)
 }
 
 // reason is err with what the agent last wrote to its error output, where it exited.

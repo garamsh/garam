@@ -81,6 +81,17 @@ type ResultSaver interface {
 	ResultDirs() []string
 }
 
+// Ender is a Session whose runs may leave processes behind.
+type Ender interface {
+	// EndLeft ends what the last run left and reports whether nothing of it is left. The Server calls
+	// it once Run has returned, and again until it reports so. No other run, no forget and no new
+	// session begins before that (LEFT-1).
+	EndLeft() bool
+}
+
+// endAgain is how long the Server waits before it asks an Ender again.
+const endAgain = time.Second
+
 // Config is what a Server is made of besides its harness.
 type Config struct {
 	// Token returns the content of the file holding the adapter's bearer token. It is called for
@@ -99,6 +110,9 @@ type Server struct {
 	session *session
 	// changed is closed and replaced whenever an event is added, waking every events read.
 	changed chan struct{}
+	// gone is closed when nothing is left of the most recent run or forget, of whichever session, so
+	// the next waits for it.
+	gone chan struct{}
 }
 
 type session struct {
@@ -111,7 +125,7 @@ type session struct {
 	stop    context.CancelFunc
 	// settled is whether the running task has its answer (Settle).
 	settled bool
-	// last is closed when the most recent run has ended, so the next waits for it.
+	// last is closed when the most recent run has returned, so the session's end waits for it.
 	last   chan struct{}
 	events []v1alpha1.Event
 	// held is how many bytes of calls' inputs and outputs events hold, and forgotten how many of the
@@ -129,7 +143,10 @@ func New(harness Harness, cfg Config) *Server {
 		cfg.Log = slog.New(slog.DiscardHandler)
 	}
 
-	return &Server{harness: harness, cfg: cfg, changed: make(chan struct{})}
+	gone := make(chan struct{})
+	close(gone)
+
+	return &Server{harness: harness, cfg: cfg, changed: make(chan struct{}), gone: gone}
 }
 
 // ServeHTTP serves one request.
@@ -190,6 +207,8 @@ func (a *Server) serveSession(w http.ResponseWriter, r *http.Request, id string)
 		a.mu.Lock()
 		defer a.mu.Unlock()
 		switch {
+		case a.session == nil && a.ending():
+			refuse(w, http.StatusConflict, v1alpha1.CodeBusy, "a process an ended task started still runs")
 		case a.session == nil:
 			started, err := a.harness.Start(spec)
 			if err != nil {
@@ -200,29 +219,31 @@ func (a *Server) serveSession(w http.ResponseWriter, r *http.Request, id string)
 				return
 			}
 			a.session = &session{id: id, spec: spec, harness: started, tasks: map[string]v1alpha1.TaskRequest{}}
-			answer(w, http.StatusCreated, a.session.answer())
+			answer(w, http.StatusCreated, a.describe(a.session))
 		case a.session.id != id:
 			refuse(w, http.StatusConflict, v1alpha1.CodeBusy, "session "+a.session.id+" lives")
 		case !reflect.DeepEqual(a.session.spec, spec):
 			refuse(w, http.StatusConflict, v1alpha1.CodeConflict, "session "+id+" holds another spec")
 		default:
-			answer(w, http.StatusOK, a.session.answer())
+			answer(w, http.StatusOK, a.describe(a.session))
 		}
 	case http.MethodGet:
 		a.mu.Lock()
 		defer a.mu.Unlock()
 		if s := a.find(w, id); s != nil {
-			answer(w, http.StatusOK, s.answer())
+			answer(w, http.StatusOK, a.describe(s))
 		}
 	case http.MethodDelete:
-		a.deleteSession(id)
+		a.deleteSession(r.Context(), id)
 		w.WriteHeader(http.StatusNoContent)
 	default:
 		refuse(w, http.StatusNotFound, v1alpha1.CodeNotFound, "no operation at "+r.Method+" "+r.URL.Path)
 	}
 }
 
-func (a *Server) deleteSession(id string) {
+// deleteSession ends the session id and returns once nothing its task started is left, or ctx has
+// ended.
+func (a *Server) deleteSession(ctx context.Context, id string) {
 	a.mu.Lock()
 	s := a.session
 	if s == nil || s.id != id {
@@ -233,13 +254,17 @@ func (a *Server) deleteSession(id string) {
 	if s.stop != nil {
 		s.stop()
 	}
-	last := s.last
+	last, gone := s.last, a.gone
 	a.wake()
 	a.mu.Unlock()
 	if last != nil {
 		<-last
 	}
 	s.harness.Close()
+	select {
+	case <-gone:
+	case <-ctx.Done():
+	}
 }
 
 func (a *Server) postTask(w http.ResponseWriter, r *http.Request, id string) {
@@ -288,9 +313,9 @@ func (a *Server) postTask(w http.ResponseWriter, r *http.Request, id string) {
 	s.running, s.settled = task.ID, false
 	ctx, stop := context.WithCancel(context.Background())
 	s.stop = stop
-	previous := s.last
-	s.last = make(chan struct{})
-	go a.run(ctx, s, task, previous, s.last)
+	previous := a.gone
+	a.gone, s.last = make(chan struct{}), make(chan struct{})
+	go a.run(ctx, s, task, previous, s.last, a.gone)
 	w.WriteHeader(http.StatusAccepted)
 }
 
@@ -312,13 +337,12 @@ func (a *Server) forget(w http.ResponseWriter, r *http.Request, id, conversation
 		a.mu.Unlock()
 		return
 	}
-	previous, done := s.last, make(chan struct{})
-	s.last = done
+	previous, done, gone := a.gone, make(chan struct{}), make(chan struct{})
+	s.last, a.gone = done, gone
 	a.mu.Unlock()
+	defer close(gone)
 	defer close(done)
-	if previous != nil {
-		<-previous
-	}
+	<-previous
 	if s.spec.Home == nil {
 		// No task of the session named a conversation, and it has no home that could hold one.
 		w.WriteHeader(http.StatusNoContent)
@@ -355,17 +379,43 @@ func (a *Server) stopTask(w http.ResponseWriter, id, task string) {
 	w.WriteHeader(http.StatusAccepted)
 }
 
-// run gives the harness the task and reports what it does. previous is the run before, which has
-// to have ended: two runs on one conversation would corrupt it. done is closed at the end.
-func (a *Server) run(ctx context.Context, s *session, task v1alpha1.TaskRequest, previous, done chan struct{}) {
-	defer close(done)
-	if previous != nil {
-		<-previous
+// run gives the harness the task and reports what it does. previous is the run before, of which
+// nothing is to be left: two runs on one conversation would corrupt it, and a process of the one
+// would act as the other's. returned is closed once the harness has returned, and gone once nothing
+// it started is left.
+func (a *Server) run(ctx context.Context, s *session, task v1alpha1.TaskRequest, previous, returned, gone chan struct{}) {
+	defer close(gone)
+	select {
+	case <-previous:
+	case <-ctx.Done():
 	}
 	// A stop or a delete before the harness started leaves nothing to run.
 	if ctx.Err() != nil {
+		close(returned)
+		<-previous
 		return
 	}
+	a.runTask(ctx, s, task)
+	close(returned)
+	a.endLeft(s, task.ID)
+}
+
+// endLeft returns once nothing the run of task started is left.
+func (a *Server) endLeft(s *session, task string) {
+	ender, ok := s.harness.(Ender)
+	if !ok {
+		return
+	}
+	for told := false; !ender.EndLeft(); time.Sleep(endAgain) {
+		if !told {
+			a.cfg.Log.Warn("a process the task started does not end, and no other task starts before it has", "task", task)
+			told = true
+		}
+	}
+}
+
+// runTask is run's part between the run before and the end of what this one left.
+func (a *Server) runTask(ctx context.Context, s *session, task v1alpha1.TaskRequest) {
 	emit := func(e v1alpha1.Event) {
 		a.mu.Lock()
 		defer a.mu.Unlock()
@@ -541,10 +591,24 @@ func (a *Server) wake() {
 	a.changed = make(chan struct{})
 }
 
-func (s *session) answer() v1alpha1.Session {
+// ending is whether something is left of the most recent run or forget. The caller holds a.mu.
+func (a *Server) ending() bool {
+	select {
+	case <-a.gone:
+		return false
+	default:
+		return true
+	}
+}
+
+// describe is s as an answer names it. The caller holds a.mu.
+func (a *Server) describe(s *session) v1alpha1.Session {
 	state := v1alpha1.SessionIdle
-	if s.running != "" {
+	switch {
+	case s.running != "":
 		state = v1alpha1.SessionWorking
+	case a.ending():
+		state = v1alpha1.SessionEnding
 	}
 
 	var results []string

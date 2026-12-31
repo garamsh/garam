@@ -22,6 +22,7 @@ import (
 	"github.com/garamsh/garam/bot/internal/agentserver"
 	"github.com/garamsh/garam/bot/internal/harnessproxy"
 	"github.com/garamsh/garam/bot/internal/loginrenewal"
+	"github.com/garamsh/garam/bot/internal/runleft"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
 )
 
@@ -86,6 +87,8 @@ type session struct {
 	// at a time, so only the running one reads or writes it.
 	resumable bool
 	suggest   *suggestions
+	// mark is the last run's, by which what it left is ended.
+	mark string
 }
 
 // New returns the adapter: agent/v1alpha1 served for one workspace, running Claude Code.
@@ -328,6 +331,7 @@ func (s *session) claudeRun(ctx context.Context, task v1alpha1.TaskRequest, clau
 		return failed("the harness cannot start: " + err.Error())
 	}
 	run := group(cmd, out)
+	s.mark = run.mark
 	if err := cmd.Start(); err != nil {
 		return failed("the harness cannot start: " + err.Error())
 	}
@@ -376,6 +380,16 @@ func (s *session) claudeRun(ctx context.Context, task v1alpha1.TaskRequest, clau
 	end.Reason = reason
 
 	return end
+}
+
+// EndLeft implements agentserver.Ender: Claude Code runs one process for a task, so nothing stays.
+func (s *session) EndLeft() bool {
+	if s.mark == "" {
+		return true
+	}
+	defer runleft.Reap(0)
+
+	return runleft.End(s.mark, 0)
 }
 
 // configDir is the harness's configuration folder through the gateway, which CLAUDE_CONFIG_DIR

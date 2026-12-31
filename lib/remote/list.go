@@ -47,9 +47,6 @@ type List struct {
 	order   []Hash
 	// known holds every device that was ever added.
 	known map[Hash]bool
-	// left holds the leavings that were taken. A leaving is no entry, so
-	// it changes none of the rules of the list.
-	left map[Hash]Signed
 }
 
 // Begin makes a list whose first entry adds device and is signed by its
@@ -67,14 +64,11 @@ func Begin(account string, at int64, device Device, approval crypto.Signer) (*Li
 }
 
 func newList(account string) *List {
-	return &List{account: account, listed: map[Hash]Device{}, known: map[Hash]bool{}, left: map[Hash]Signed{}}
+	return &List{account: account, listed: map[Hash]Device{}, known: map[Hash]bool{}}
 }
 
-// ReadList takes entries, the first one first, of the list of account,
-// and then leavings. The entries do not tell who left, so whoever
-// stores a list stores Leavings beside Entries and gives both here. A
-// leaving of a browser that an entry removed since is passed over.
-func ReadList(account string, entries, leavings []Signed) (*List, error) {
+// ReadList takes entries, the first one first, of the list of account.
+func ReadList(account string, entries []Signed) (*List, error) {
 	l := newList(account)
 	for _, entry := range entries {
 		if err := l.Take(entry); err != nil {
@@ -84,22 +78,7 @@ func ReadList(account string, entries, leavings []Signed) (*List, error) {
 	if len(l.entries) == 0 {
 		return nil, ErrFirst
 	}
-	for _, leaving := range leavings {
-		if err := l.Leave(leaving); err != nil && !l.removed(leaving) {
-			return nil, err
-		}
-	}
 	return l, nil
-}
-
-// removed says whether leaving names a device that was removed.
-func (l *List) removed(leaving Signed) bool {
-	var v Leaving
-	if decode(leaving.Document, &v) != nil {
-		return false
-	}
-	_, listed := l.listed[v.Device]
-	return l.known[v.Device] && !listed
 }
 
 // SignAdd makes the entry that adds the device an approval checked,
@@ -169,7 +148,6 @@ func (l *List) Append(entry Signed) error {
 			return err
 		}
 		delete(l.listed, id)
-		delete(l.left, id)
 		l.order = slices.DeleteFunc(l.order, func(one Hash) bool { return one == id })
 	}
 	l.entries = append(l.entries, entry.clone())
@@ -195,8 +173,6 @@ func (l *List) check(entry Signed) (Entry, error) {
 	switch {
 	case !ok:
 		return Entry{}, ErrSigner
-	case signer.Kind == KindBrowser:
-		return Entry{}, ErrSignerKind
 	case !verify(PurposeListEntry, entry.Document, entry.Signature, signer.ApprovalKey.Key):
 		return Entry{}, ErrSignature
 	}
@@ -243,8 +219,6 @@ func (l *List) checkFirst(entry Signed, e Entry) error {
 	switch {
 	case e.Signer != device.ID():
 		return ErrFirst
-	case device.Kind == KindBrowser:
-		return ErrSignerKind
 	case !verify(PurposeListEntry, entry.Document, entry.Signature, device.ApprovalKey.Key):
 		return ErrSignature
 	}
@@ -314,94 +288,13 @@ func (l *List) Entries() []Signed {
 	return entries
 }
 
-// Device is the listed device of that ID, to show it, and whether there
-// is one. A browser that left is listed until an entry removes it: ask
-// Reachable before anything is sealed to a device or opened from it.
+// Device is the listed device of that ID, and whether there is one:
+// ask before anything is sealed to a device or opened from it.
 func (l *List) Device(id Hash) (Device, bool) {
 	device, ok := l.listed[id]
 	return device.clone(), ok
 }
 
-// Reachable is the device of that ID, and whether something may be
-// sealed to it and opened from it: it is listed and did not leave. A
-// browser that a host voided is for that host to leave out.
-func (l *List) Reachable(id Hash) (Device, bool) {
-	if l.Left(id) {
-		return Device{}, false
-	}
-	return l.Device(id)
-}
-
 // Devices are the IDs of the listed devices, in the order they were
 // added.
 func (l *List) Devices() []Hash { return slices.Clone(l.order) }
-
-// Leaving is what a browser signs as it is approved, for the time it is
-// signed out.
-type Leaving struct {
-	Account string `json:"account"`
-	Device  Hash   `json:"device"`
-	// Entry is the hash of the entry that added the browser.
-	Entry Hash  `json:"entry"`
-	V     int64 `json:"v"`
-}
-
-// Sign signs the leaving with the browser's identity key.
-func (v Leaving) Sign(identity crypto.Signer) (Signed, error) {
-	v.V = Version
-	return signDocument(PurposeLeaving, v, identity)
-}
-
-// Leave takes a browser's leaving. The browser is then sent nothing and
-// opened nothing of, and stays in the list until an entry removes it.
-func (l *List) Leave(leaving Signed) error {
-	var v Leaving
-	if err := decode(leaving.Document, &v); err != nil {
-		return err
-	}
-	device, ok := l.listed[v.Device]
-	switch {
-	case v.Account != l.account:
-		return ErrAccount
-	case !ok:
-		return ErrDeviceUnknown
-	case device.Kind != KindBrowser:
-		return ErrDevice
-	case !verify(PurposeLeaving, leaving.Document, leaving.Signature, device.IdentityKey):
-		return ErrSignature
-	case !l.added(v.Entry, v.Device):
-		return ErrDevice
-	}
-	l.left[v.Device] = leaving.clone()
-	return nil
-}
-
-// Left says whether the device of that ID is a browser that left.
-func (l *List) Left(id Hash) bool {
-	_, left := l.left[id]
-	return left
-}
-
-// Leavings are the leavings of the listed browsers that left, as they
-// were signed.
-func (l *List) Leavings() []Signed {
-	var leavings []Signed
-	for _, id := range l.order {
-		if leaving, ok := l.left[id]; ok {
-			leavings = append(leavings, leaving.clone())
-		}
-	}
-	return leavings
-}
-
-// added says whether the entry of that hash is the one that added id.
-func (l *List) added(hash, id Hash) bool {
-	at := slices.Index(l.hashes, hash)
-	if at < 0 {
-		return false
-	}
-	var e Entry
-	var device Device
-	return decode(l.entries[at].Document, &e) == nil && e.Op == OpAdd &&
-		decodeInner(e.Device, &device) == nil && device.ID() == id
-}

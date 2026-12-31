@@ -1,0 +1,9 @@
+[Unit]
+Description=The work and the logins of garam's bots
+Before=user@1000.service
+After=local-fs.target systemd-udevd.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/garam/data.sh

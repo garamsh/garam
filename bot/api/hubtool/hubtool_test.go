@@ -121,10 +121,11 @@ type mailbox struct {
 	received []hubtool.Mail
 	more     bool
 	err      error
+	moreOwn  bool
 }
 
-func (mailbox) Inbox(context.Context) ([]hubtool.Mail, error) {
-	return []hubtool.Mail{{ID: "own", From: "grn:acme/iam/user/kim", Body: "Now?"}}, nil
+func (m mailbox) Inbox(context.Context) ([]hubtool.Mail, bool, error) {
+	return []hubtool.Mail{{ID: "own", From: "grn:acme/iam/user/kim", Body: "Now?"}}, m.moreOwn, nil
 }
 
 func (m mailbox) TeamMail(context.Context) ([]hubtool.Mail, bool, error) {
@@ -135,6 +136,7 @@ func TestCall_ListsTheBotsOwnMailWhereThatOfItsTeamsIsManyOrCannotBeRead(t *test
 	list := func(m mailbox) (out struct {
 		Mail, TeamMail []struct{ ID string }
 		MoreTeamMail   bool
+		MoreMail       bool
 		TeamMailUnread string
 	}) {
 		a, err := hubtool.Call(t.Context(), hubtool.Place{Messages: m}, hubtool.ListInbox, json.RawMessage(`{}`))
@@ -146,6 +148,8 @@ func TestCall_ListsTheBotsOwnMailWhereThatOfItsTeamsIsManyOrCannotBeRead(t *test
 	away := list(mailbox{err: errors.New("garam is away")})
 	assert.Contains(t, away.TeamMailUnread, "garam is away")
 	assert.Empty(t, away.TeamMail)
+	assert.False(t, away.MoreMail)
+	assert.True(t, list(mailbox{moreOwn: true}).MoreMail)
 
 	var many []hubtool.Mail
 	for i := range 51 {

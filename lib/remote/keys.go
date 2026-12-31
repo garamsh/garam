@@ -11,8 +11,7 @@ import (
 const (
 	// SuiteChaCha is HPKE with X25519 and ChaCha20-Poly1305.
 	SuiteChaCha int64 = 1
-	// SuiteAES is HPKE with P-256 and AES-256-GCM. A browser keeps such
-	// a key where no script can export it (ADR-0468).
+	// SuiteAES is HPKE with P-256 and AES-256-GCM.
 	SuiteAES int64 = 2
 )
 

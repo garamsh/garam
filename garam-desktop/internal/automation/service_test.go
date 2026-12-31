@@ -795,22 +795,31 @@ func TestAFileWithAConditionFiresOnItsSchedule(t *testing.T) {
 	}
 }
 
-func TestFire_FiresOnceForWhatTheStopSwitchHeld(t *testing.T) {
+func TestFire_SkipsWhatPassedWhileTheStopSwitchWasOn(t *testing.T) {
 	h := newHub(t)
-	a := h.create(automation.Schedule{Every: automation.EveryMinutes, Interval: 30})
+	a := h.create(automation.Schedule{Every: automation.EveryDay, At: "11:00"})
 	h.sender.held.On = true
-	for _, now := range []time.Time{at(11, 10, 30), at(11, 11, 0), at(11, 11, 30)} {
-		assert.Zero(t, h.fireAt(now))
-	}
+	assert.Zero(t, h.fireAt(at(11, 11, 0)))
 	h.open()
 
 	h.sender.held = message.StopSwitch{ReleasedAt: at(11, 11, 40)}
 
-	assert.Equal(t, 1, h.fireAt(at(11, 11, 40)), "three due times are one firing")
-	assert.Zero(t, h.fireAt(at(11, 11, 41)))
-	fired, err := h.Get(t.Context(), a.ID)
+	assert.Zero(t, h.fireAt(at(11, 11, 40)))
+	shown, err := h.Get(t.Context(), a.ID)
 	require.NoError(t, err)
-	assert.Empty(t, fired.Status.Error)
+	assert.Equal(t, at(12, 11, 0), *shown.Status.NextAt)
+	assert.Equal(t, 1, h.fireAt(at(12, 11, 0)))
+}
+
+// What the app missed while closed still fires once, where the switch
+// was last turned off before the time passed.
+func TestFire_FiresOnceForWhatWasMissedAfterTheStopSwitchWasTurnedOff(t *testing.T) {
+	h := newHub(t)
+	h.create(automation.Schedule{Every: automation.EveryMinutes, Interval: 30})
+	h.sender.held = message.StopSwitch{ReleasedAt: at(11, 10, 5)}
+
+	assert.Equal(t, 1, h.fireAt(at(11, 11, 40)))
+	assert.Zero(t, h.fireAt(at(11, 11, 41)))
 }
 
 func TestFire_KeepsDueWhatTheStopSwitchRefusedAsItWasSent(t *testing.T) {

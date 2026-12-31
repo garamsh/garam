@@ -158,7 +158,7 @@ func (s *service) sendChanges(ctx context.Context) (watching bool, err error) {
 		if w.seen == seen {
 			continue
 		}
-		from, listed := d.reachable(of.device)
+		from, listed := d.list.Device(of.device)
 		if !listed || of.folder != d.Folder {
 			delete(s.watches, of)
 			continue

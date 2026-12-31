@@ -299,6 +299,8 @@ export const botsEn = {
   "work.inProgress": "In progress",
   "work.upNext": "Up next",
   "work.done": "Done",
+  "work.message": "Message",
+  "work.messageFrom": "Message from {sender}",
   "work.steps": "{count} steps",
   "work.today": "Today",
   "work.tomorrow": "Tomorrow",

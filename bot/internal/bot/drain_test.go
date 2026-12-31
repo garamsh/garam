@@ -34,11 +34,11 @@ type fakeMailbox struct {
 func newFakeMailbox() *fakeMailbox { return &fakeMailbox{posted: make(chan bot.Message, 8)} }
 
 func (f *fakeMailbox) post(id, from, body string) {
-	f.posted <- bot.Message{ID: id, Content: bot.Received{Sender: from, Standing: bot.StandingInOrg, Body: body}}
+	f.posted <- bot.Message{ID: id, Content: bot.Chat{Sender: from, Body: body}}
 }
 
 // order gives the owner's instruction text, as an inbox does: the fake harness reads agentfake's texts
-// in a task's instruction, and a received message is only quoted after a fixed one.
+// in a task's instruction.
 func (f *fakeMailbox) order(id, text string) {
 	f.posted <- bot.Message{ID: id, Content: bot.Instruction(text)}
 }
@@ -246,7 +246,7 @@ func TestDriver_EndsAWaitForAMessageWhenDrainedAndAsksAgainOnceResumed(t *testin
 	require.Eventually(t, func() bool { return len(told.all()) == 2 }, 5*time.Second, time.Millisecond)
 }
 
-// The inbox alone: a Mailbox cannot acknowledge without taking a message (see bot.Drain).
+// The inbox alone: a ChatSource cannot acknowledge without taking a message (see bot.Drain).
 func TestDriver_RemovesAnInboxMessageBeforeReportingItsEndSoAStopWhileDrainedRedeliversNothing(t *testing.T) {
 	p := startAdapter(t)
 	dir, drain := t.TempDir(), &bot.Drain{}

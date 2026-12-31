@@ -364,9 +364,9 @@ class Exchange {
   /// This phone and the device [to], as the list has them.
   (Device, Device) _ends(Hash to) {
     final devices = list();
-    final from = devices.reachable(own);
+    final from = devices.device(own);
     if (from == null) throw Refusal.sender;
-    final device = devices.reachable(to);
+    final device = devices.device(to);
     if (device == null) throw Refusal.recipient;
     return (from, device);
   }
@@ -466,7 +466,7 @@ class Exchange {
     );
     // The sender may have been removed while this waited.
     void stillListed(Hash from) {
-      if (list().reachable(from) == null) throw Refusal.sender;
+      if (list().device(from) == null) throw Refusal.sender;
     }
 
     if (envelope.ciphertext == null) {
@@ -589,7 +589,7 @@ class Exchange {
   /// gave one.
   Future<void> _resend(_Peer peer, Hash from, Json data) async {
     if (data['keyDocument'] case final given?) {
-      final device = list().reachable(from)!;
+      final device = list().device(from)!;
       final held = peer.state.keyDocument ?? device.keyDocument;
       final next = Signed.of(given);
       final KeyDocument newest;

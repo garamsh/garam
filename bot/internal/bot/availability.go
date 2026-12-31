@@ -32,7 +32,7 @@ const (
 	AvailabilityMessageSourceUnavailable AvailabilityReason = "MessageSourceUnavailable"
 	// AvailabilityNoWorkspace: the Bot has no attachment, or the process was given no place for one.
 	AvailabilityNoWorkspace AvailabilityReason = "NoWorkspace"
-	// AvailabilityNoMessageSource: the process has neither a mailbox nor an inbox.
+	// AvailabilityNoMessageSource: the process has neither a chat nor an inbox.
 	AvailabilityNoMessageSource AvailabilityReason = "NoMessageSource"
 	// AvailabilityStopped: the process has stopped running its Bot.
 	AvailabilityStopped AvailabilityReason = "Stopped"

@@ -10,6 +10,7 @@ import {
 
 import { en, type Word } from "./messages.en";
 import { ko } from "./messages.ko";
+import { OS_WORDS } from "./lib/osWords";
 
 // What the person chose: a language of the app's words, or the one the
 // computer uses.
@@ -18,7 +19,57 @@ export type Language = "system" | "en" | "ko";
 // A language the app's words are written in.
 export type Spoken = Exclude<Language, "system">;
 
-const WORDS: Record<Spoken, Record<Word, string>> = { en, ko };
+const BASE: Record<Spoken, Record<Word, string>> = { en, ko };
+let WORDS = BASE;
+
+// The particle after "이 PC" as it reads after "이 Mac", which ends in a
+// consonant where "PC" ends in a vowel.
+const PARTICLES: Record<string, string> = {
+  가: "이",
+  는: "은",
+  를: "을",
+  와: "과",
+  로: "으로",
+  라: "이라",
+  나: "이나",
+  였: "이었",
+  여서: "이어서",
+  야: "이야",
+  랑: "이랑",
+};
+
+const PARTICLE = new RegExp(
+  `이 PC(${Object.keys(PARTICLES)
+    .sort((a, b) => b.length - a.length)
+    .join("|")})?`,
+  "g",
+);
+
+// macWords calls the computer a Mac where a sentence calls it a PC.
+// "another PC" is some other computer and stays.
+export function macWords(text: string): string {
+  return text
+    .replace(/\b([Tt]his|[Yy]our) PC\b/g, "$1 Mac")
+    .replace(
+      PARTICLE,
+      (_whole, particle?: string) =>
+        `이 Mac${particle ? PARTICLES[particle] : ""}`,
+    );
+}
+
+// nameComputer words the table for the computer the app runs on, once
+// ahead of the first screen.
+export function nameComputer(os: string) {
+  const own = os === "darwin" || os === "windows" ? OS_WORDS[os] : undefined;
+  const table = (language: Spoken) => {
+    const words = { ...BASE[language], ...own?.[language] };
+    if (os === "darwin")
+      for (const key of Object.keys(words) as Word[])
+        words[key] = macWords(words[key]);
+    return words;
+  };
+  WORDS = own ? { en: table("en"), ko: table("ko") } : BASE;
+}
 
 // This PC's copy of the account's choice.
 const STORAGE_KEY = "garam-desktop:language";

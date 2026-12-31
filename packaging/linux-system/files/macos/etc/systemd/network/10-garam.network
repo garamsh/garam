@@ -1,0 +1,7 @@
+# The virtual machine's one card, behind the PC's address translation.
+[Match]
+Name=en* eth*
+
+[Network]
+DHCP=ipv4
+IPv6AcceptRA=yes

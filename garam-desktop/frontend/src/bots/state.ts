@@ -63,6 +63,14 @@ export function botStateWord(kind: Kind, t: Say): string {
   return kind === "unreported" ? "" : t(`state.${kind}`);
 }
 
+// taskName is how a task's summary reads. The daemon names a task a
+// message started by who sent it, in English whatever the app's words.
+export function taskName(summary: string, t: Say): string {
+  if (summary === "Message") return t("work.message");
+  const sender = /^Message from (.+)$/.exec(summary)?.[1];
+  return sender ? t("work.messageFrom", { sender }) : summary;
+}
+
 // stateOf picks a Bot's one state. A pause the person set outranks what
 // the daemon reports, and a fault outranks the task it interrupted.
 export function stateOf(
@@ -85,7 +93,10 @@ export function stateOf(
     return {
       kind: "unresponsive",
       sentence: current
-        ? t("state.noWordDuring", { time: at, task: current.summary })
+        ? t("state.noWordDuring", {
+            time: at,
+            task: taskName(current.summary, t),
+          })
         : t("state.noWord", { time: at }),
       since: available!.since,
     };
@@ -102,7 +113,7 @@ export function stateOf(
     return {
       kind: "pausing",
       sentence: current
-        ? t("state.afterTask", { task: current.summary })
+        ? t("state.afterTask", { task: taskName(current.summary, t) })
         : t("state.afterItsTask"),
       since: current?.startedAt,
     };
@@ -117,7 +128,7 @@ export function stateOf(
   if (current) {
     return {
       kind: "working",
-      sentence: current.summary,
+      sentence: taskName(current.summary, t),
       since: current.startedAt,
     };
   }

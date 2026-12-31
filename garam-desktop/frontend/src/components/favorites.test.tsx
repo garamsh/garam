@@ -77,6 +77,7 @@ test("puts the starred bots in a group of their own above the others", () => {
         choose={() => {}}
         core={{
           start: async () => ({ notReconnected: false }),
+          daemonStatus: () => new Promise<never>(() => {}),
           stop: async () => ({ afterCurrentUnsupported: false }),
         }}
         changed={() => {}}

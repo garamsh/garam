@@ -40,6 +40,7 @@ import {
   type Upload,
 } from "../core/hub";
 import { HubAvatar } from "../components/HubAvatar";
+import { NotIsolated } from "../bots/NotIsolated";
 import { useT } from "../i18n";
 import { MessagesLoading } from "../components/Loading";
 import { plainText } from "../components/Markdown";
@@ -110,11 +111,14 @@ export function Conversation({
   changeKey,
   cluster = false,
   gone = false,
+  unisolated = false,
   limitEnds,
   tasks,
 }: {
   core: HubCore;
   other: Participant;
+  // The other is a bot of this PC that runs without isolation.
+  unisolated?: boolean;
   shown?: { message: string };
   // The other has a task in hand now; absent where that is not known.
   working?: boolean;
@@ -519,21 +523,24 @@ export function Conversation({
               <HubAvatar id={other.id} size={CHAT_FACE} />
             </StatusFace>
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <h1 className="truncate text-sm leading-5 font-semibold">
-                {profile ? (
-                  <button
-                    type="button"
-                    onClick={profile}
-                    aria-expanded={profiled}
-                    title={t("conversation.profile")}
-                    className="-ml-1.5 flex max-w-full items-center gap-1 rounded-md px-1.5 hover:bg-muted"
-                  >
-                    <span className="truncate">{other.name}</span>
-                  </button>
-                ) : (
-                  <span>{other.name}</span>
-                )}
-              </h1>
+              <div className="flex min-w-0 items-center gap-2">
+                <h1 className="truncate text-sm leading-5 font-semibold">
+                  {profile ? (
+                    <button
+                      type="button"
+                      onClick={profile}
+                      aria-expanded={profiled}
+                      title={t("conversation.profile")}
+                      className="-ml-1.5 flex max-w-full items-center gap-1 rounded-md px-1.5 hover:bg-muted"
+                    >
+                      <span className="truncate">{other.name}</span>
+                    </button>
+                  ) : (
+                    <span>{other.name}</span>
+                  )}
+                </h1>
+                {unisolated && <NotIsolated />}
+              </div>
               <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
                 {row.gone && other.name !== t("chat.gone") ? (
                   t("chat.gone")

@@ -13,6 +13,7 @@ import { IsolationOff } from "./IsolationOff";
 import { useT } from "../i18n";
 import { type Core, SwitchOutcome } from "../core/place";
 import { message } from "../lib/message";
+import { nameOf } from "../lib/names";
 
 type Preview = Awaited<ReturnType<Core["previewIsolationOff"]>>;
 
@@ -31,6 +32,7 @@ export function BotIsolationSetting({
 }) {
   const t = useT();
   const [off, setOff] = useState<boolean>();
+  const [others, setOthers] = useState<string[]>([]);
   const [preview, setPreview] = useState<Preview>();
   const [open, setOpen] = useState<"off" | "on">();
   const [working, setWorking] = useState(false);
@@ -43,6 +45,11 @@ export function BotIsolationSetting({
       const unisolated = listing.status.unisolated?.includes(bot) ?? false;
       setOff(unisolated);
       if (unisolated) return;
+      const open = (listing.status.unisolated ?? []).filter(
+        (one) => one !== bot,
+      );
+      const names = nameOf(open.length ? await core.participants() : []);
+      if (live()) setOthers(open.map(names));
       const next = await core.previewIsolationOff(bot);
       if (live()) setPreview(next);
     },
@@ -106,6 +113,14 @@ export function BotIsolationSetting({
                 ? t("unisolate.offDetail")
                 : t("unisolate.onDetail")}
           </p>
+          {!off && others.length > 0 && (
+            <p className="text-xs">
+              {t("unisolate.others", {
+                names: others.join(", "),
+                name: called,
+              })}
+            </p>
+          )}
         </>
       )}
       {failure && (

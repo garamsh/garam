@@ -433,6 +433,8 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "unisolate.offDetail":
     "이 봇은 이 PC의 모든 파일과 로그인에 접근합니다. 다른 봇의 것도 포함됩니다.",
   "unisolate.mark": "격리 안 됨",
+  "unisolate.others":
+    "이 PC의 {names}은(는) 격리되지 않아 {name}의 파일을 볼 수 있습니다.",
   "unisolate.registered": "조직에 등록된 봇은 격리를 끌 수 없습니다.",
   "unisolate.confined": "이 봇은 격리를 끌 수 없습니다.",
   "unisolate.noOwnSignIn":

@@ -431,6 +431,8 @@ export const botsEn = {
   "unisolate.offDetail":
     "This bot reaches every file and sign-in on this PC, your other bots' included.",
   "unisolate.mark": "Not isolated",
+  "unisolate.others":
+    "{names} on this PC runs without isolation and can see {name}'s files.",
   "unisolate.registered":
     "A bot registered with an organization can't run without isolation.",
   "unisolate.confined": "This bot can't run without isolation.",

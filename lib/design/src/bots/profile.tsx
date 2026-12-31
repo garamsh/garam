@@ -128,6 +128,7 @@ export type BotTab = "doing" | "automations" | "skills" | "settings";
 export function BotPage({
   avatar,
   name,
+  mark,
   about,
   back,
   actions,
@@ -142,6 +143,8 @@ export function BotPage({
   // The bot drawn at 52 pixels.
   avatar: ReactNode;
   name: string;
+  // What the app marks the name with, beside the head's.
+  mark?: ReactNode;
   about?: string;
   // The screen above this one.
   back?: { label: string; go: () => void };
@@ -209,7 +212,10 @@ export function BotPage({
         <header className="mb-4 flex flex-wrap items-center gap-3 max-md:my-4">
           {avatar}
           <div className="min-w-0 flex-1 basis-40">
-            <h1 className="screen-title break-words md:leading-8">{name}</h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="screen-title break-words md:leading-8">{name}</h1>
+              {mark}
+            </div>
             {about && (
               <p className="text-sm break-words text-muted-foreground">
                 {about}

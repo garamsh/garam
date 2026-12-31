@@ -29,6 +29,7 @@ import {
   isFar,
   LOST,
 } from "../far/useFars";
+import { useUnisolated } from "../bots/NotIsolated";
 import { ChatList } from "./ChatList";
 import { ChatPanel, type PanelView } from "./ChatPanel";
 import { declaredAI, useAIWords } from "../bots/botAI";
@@ -143,6 +144,7 @@ export function Chat({
   // Opens Settings at the devices of remote use.
   openDevices?: () => void;
 }) {
+  const unisolated = useUnisolated(core);
   const t = useT();
   // Absent until the core answers.
   const [all, setAll] = useState<Participant[]>();
@@ -435,6 +437,7 @@ export function Chat({
           key={open.id}
           core={core}
           other={asShown(open)}
+          unisolated={unisolated.has(open.id)}
           gone={goneBots.has(open.id)}
           shown={shown}
           // Unknown where the place did not answer.
@@ -617,6 +620,7 @@ export function Chat({
   return (
     <>
       <ChatList
+        unisolated={unisolated}
         chats={chats}
         archived={archived}
         everyone={[...(bots ?? []), ...chats, ...archived]

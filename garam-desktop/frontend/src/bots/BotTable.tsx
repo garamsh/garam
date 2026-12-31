@@ -18,6 +18,7 @@ import { PlaceTag } from "./BotProfile";
 import { StatusMark } from "@garam/design/components/status-mark";
 import { BotWords } from "./BotWords";
 import { StarMark, useFavorites } from "../components/favorites";
+import { NotIsolated, useUnisolated } from "./NotIsolated";
 import { HubAvatar } from "../components/HubAvatar";
 import { useT } from "../i18n";
 import { message } from "../lib/message";
@@ -124,7 +125,7 @@ export function BotTable({
   choose: (id: string) => void;
   // What the list's scroll is held by.
   held: HeldAbout;
-  core: Pick<Core, "start" | "stop">;
+  core: Pick<Core, "start" | "stop" | "daemonStatus">;
   // A bot was started or paused: the list is read again.
   changed: () => void;
   // What the screen says above the list.
@@ -158,6 +159,7 @@ export function BotTable({
       where: of.pc.Name,
     })),
   ];
+  const unisolated = useUnisolated(core);
   const [favorites, others] = useFavorites("bot", all);
   // The starred first; with none, one group without a heading.
   const groups = favorites.length
@@ -259,7 +261,12 @@ export function BotTable({
                 ) : (
                   <HubAvatar id={row.avatar} size={28} />
                 ),
-                mark: group.starred && <StarMark />,
+                mark: (
+                  <>
+                    {group.starred && <StarMark />}
+                    {row.bot && unisolated.has(row.bot.name) && <NotIsolated />}
+                  </>
+                ),
                 note: row.note,
                 dot: row.dot,
                 word: row.word,

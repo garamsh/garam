@@ -256,6 +256,10 @@ func (s *service) give(ctx context.Context, task Task) error {
 	if task.StopAsked {
 		return nil
 	}
+	// Nor is one of a bot whose isolation is being switched.
+	if _, held := s.switching.Load(task.Bot); held {
+		return nil
+	}
 	if task.Message.Woke != nil {
 		may, err := s.stillWakes(ctx, task)
 		if err != nil || !may {
@@ -294,6 +298,16 @@ func (s *service) give(ctx context.Context, task Task) error {
 			return s.notRun(ctx, id, ReasonNotBegun)
 		}
 	}
+	// Kept before the daemon holds the task, which may ask at once.
+	now, err := s.isolationOf(ctx, task.Bot)
+	switch {
+	case err == nil:
+		if err := s.repository.KeepTurnUnder(ctx, id, now); err != nil {
+			return err
+		}
+	case !errors.Is(err, ErrIsolationUnstated):
+		return err
+	}
 	err = s.bots.Give(ctx, task.Bot, id, given)
 	switch {
 	// A given identifier is one an earlier run gave and did not
@@ -306,6 +320,41 @@ func (s *service) give(ctx context.Context, task Task) error {
 		return s.fail(ctx, id, err)
 	}
 	return err
+}
+
+// Turns implements Service.
+func (s *service) Turns(ctx context.Context, bot string) ([]string, error) {
+	waiting, err := s.repository.Waiting(ctx, bot)
+	if err != nil {
+		return nil, err
+	}
+	var turns []string
+	running, ok, err := s.repository.Running(ctx, bot)
+	if err != nil {
+		return nil, err
+	}
+	// The one in hand, where it is given, is not among those that wait.
+	if ok && running.State == TaskGiven {
+		turns = append(turns, running.Message.ID)
+	}
+	for _, task := range waiting {
+		turns = append(turns, task.Message.ID)
+	}
+	return turns, nil
+}
+
+// HoldTurns implements Service.
+func (s *service) HoldTurns(bots []string) (release func()) {
+	for _, bot := range bots {
+		s.switching.Store(bot, true)
+		// A task being given now is given before this returns.
+		s.hold(bot)()
+	}
+	return func() {
+		for _, bot := range bots {
+			s.switching.Delete(bot)
+		}
+	}
 }
 
 // content is the input the task of m gives its bot. A request from

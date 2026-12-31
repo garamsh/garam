@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../devices/list_differs.dart';
 import '../design/notice.dart';
 import '../design/screen_header.dart';
 import '../host/host_port.dart';
@@ -14,6 +15,8 @@ class ChatListScreen extends StatelessWidget {
     required this.now,
     required this.scroll,
     required this.onOpen,
+    this.differs = false,
+    this.onRelink,
   });
 
   /// Null until the port has answered.
@@ -22,6 +25,10 @@ class ChatListScreen extends StatelessWidget {
   final ScrollController scroll;
   final void Function(String chatId) onOpen;
 
+  /// The account's list is not this phone's.
+  final bool differs;
+  final VoidCallback? onRelink;
+
   @override
   Widget build(BuildContext context) {
     final words = Words.of(context);
@@ -29,9 +36,12 @@ class ChatListScreen extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ScreenHeader(words.titleChats),
+        if (differs) ListDiffers(onRelink: onRelink),
         Expanded(
           child: switch (chats) {
             null => const SizedBox.shrink(),
+            // Why there is no chat is said above.
+            NoHost() when differs => const SizedBox.shrink(),
             NoHost() => Notice(words.noHost),
             HostChats(chats: []) => Notice(words.noChats),
             HostChats(:final chats) => ListView.builder(

@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -86,20 +88,30 @@ func TestEgressProxy_KeepsNoConnectionWhoseAddressBecameThePCsWhileItWasDialled(
 	for name, c := range map[string]struct {
 		meanwhile string
 		left      time.Duration
+		joined    string
 		kept      bool
 	}{
-		"nothing changes":          {others, 20 * time.Second, true},
-		"the PC joins its network": {own, 20 * time.Second, false},
-		"what was told runs out":   {others, -time.Second, false},
+		"nothing changes":                {others, 20 * time.Second, "93.184.217.34/24", true},
+		"the PC joins its network":       {own, 20 * time.Second, "", false},
+		"what was told runs out":         {others, -time.Second, "", false},
+		"this machine joins its network": {others, 20 * time.Second, "93.184.216.35/24", false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			file := filepath.Join(t.TempDir(), "pc-addresses")
 			t.Setenv(pcaddress.Variable, file)
 			pctoldtest.Tell(t, file, others, 20*time.Second)
 			var far net.Conn
+			var dialled atomic.Bool
 			e, err := startEgress(filepath.Join(gatewayDir(t), "s"), newEgressRules(nil, true), slog.New(slog.DiscardHandler), hostnet.Net{
 				LookupIP: func(context.Context, string) ([]netip.Addr, error) { return []netip.Addr{publicAddr}, nil },
+				Here: func() ([]netip.Prefix, error) {
+					if c.joined == "" || !dialled.Load() {
+						return nil, nil
+					}
+					return []netip.Prefix{netip.MustParsePrefix(c.joined)}, nil
+				},
 				DialAddr: func(context.Context, netip.AddrPort) (net.Conn, error) {
+					dialled.Store(true)
 					pctoldtest.Tell(t, file, c.meanwhile, c.left)
 					var near net.Conn
 					near, far = net.Pipe()
@@ -122,27 +134,60 @@ func TestEgressProxy_KeepsNoConnectionWhoseAddressBecameThePCsWhileItWasDialled(
 	}
 }
 
-// The log says once that the PC's addresses became unknown or known, and once of each network that is ignored.
+// The log says once that the addresses of the PC or of this machine became unknown or known, and once of each
+// network that is ignored.
 func TestEgressProxy_LogsWhenThePCsAddressesAreUnknownAndWhichNetworkIsIgnored(t *testing.T) {
-	file := filepath.Join(t.TempDir(), "pc-addresses")
-	t.Setenv(pcaddress.Variable, file)
-	log := &lockedBuffer{}
-	e := &egressProxy{log: slog.New(slog.NewTextHandler(log, nil)), closed: make(chan struct{}), pc: pcaddress.FromEnvironment()}
-	done := make(chan struct{})
-	go func() { defer close(done); e.followPC(10 * time.Millisecond) }()
-	says := func(line string) {
-		t.Helper()
-		require.Eventually(t, func() bool { return strings.Contains(log.String(), line) }, 5*time.Second, 5*time.Millisecond, line)
+	const networks = `"networks":["93.184.216.34/1","93.184.216.35/24"]`
+	for name, c := range map[string]struct {
+		told  bool
+		any   bool
+		of    string
+		lines int
+	}{
+		"told by the PC":          {true, false, "the PC", 3},
+		"of the machine":          {false, false, "this machine", 3},
+		"of it in developer mode": {false, true, "", 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			file := filepath.Join(t.TempDir(), "pc-addresses")
+			var known atomic.Bool
+			here := func() ([]netip.Prefix, error) {
+				switch {
+				case c.told:
+					return nil, nil
+				case !known.Load():
+					return nil, errors.New("the kernel does not say")
+				}
+				return []netip.Prefix{netip.MustParsePrefix("93.184.216.34/1"), netip.MustParsePrefix("93.184.216.35/24")}, nil
+			}
+			t.Setenv(pcaddress.Variable, file)
+			if !c.told {
+				require.NoError(t, os.Unsetenv(pcaddress.Variable))
+			}
+			log := &lockedBuffer{}
+			e := &egressProxy{
+				rules: egressRules{any: c.any}, net: hostnet.Net{Here: here}, pc: pcaddress.FromEnvironment(),
+				log: slog.New(slog.NewTextHandler(log, nil)), closed: make(chan struct{}),
+			}
+			done := make(chan struct{})
+			go func() { defer close(done); e.followPC(10 * time.Millisecond) }()
+			says := func(line string) {
+				t.Helper()
+				require.Eventually(t, func() bool { return c.lines == 0 || strings.Contains(log.String(), line) }, 5*time.Second, 5*time.Millisecond, line)
+			}
+			says("the addresses of " + c.of + " are not known")
+			time.Sleep(50 * time.Millisecond) // more looks, which say nothing
+			pctoldtest.Tell(t, file, networks, 20*time.Second)
+			known.Store(true)
+			says("the addresses of " + c.of + " are known")
+			says("a network of " + c.of + " is ignored")
+			time.Sleep(100 * time.Millisecond)
+			close(e.closed)
+			<-done
+			assert.Equal(t, c.lines, strings.Count(log.String(), "\n"), log.String())
+			assert.Equal(t, c.lines != 0, strings.Contains(log.String(), "network=93.184.216.34/1"))
+		})
 	}
-	says("the PC's addresses are not known")
-	time.Sleep(50 * time.Millisecond) // more looks, which say nothing
-	pctoldtest.Tell(t, file, `"networks":["93.184.216.34/1","93.184.216.35/24"]`, 20*time.Second)
-	says("the PC's addresses are known")
-	says("network=93.184.216.34/1")
-	time.Sleep(100 * time.Millisecond)
-	close(e.closed)
-	<-done
-	assert.Equal(t, 3, strings.Count(log.String(), "\n"), log.String())
 }
 
 // The place tells a runner that the PC's addresses are followed, whose own unit may lack the variable: its
@@ -241,12 +286,171 @@ func TestBrowser_FollowsThePCsAddressesAsThePlaceDoes(t *testing.T) {
 	require.ErrorIs(t, err, errRefused)
 }
 
-// An address of the host's own is its own also as another network carries it.
-func TestHostAddress_ReadsTheAddressAnotherCarries(t *testing.T) {
-	for addr, own := range map[string]bool{
-		"127.0.0.1": true, "::1": true, "::1%eth0": true, "64:ff9b::7f00:1": true, "2002:7f00:1::1": true,
-		"93.184.216.34": false, "64:ff9b::5db8:d822": false,
-	} {
-		assert.Equal(t, own, hostAddress(netip.MustParseAddr(addr)), addr)
+// TestEgressProxy_ReachesNoNetworkOfItsOwnPC holds a workspace on a PC that runs its bots itself from that PC's
+// addresses and their networks, as they are at each connection, also over an open one.
+func TestEgressProxy_ReachesNoNetworkOfItsOwnPC(t *testing.T) {
+	t.Setenv(pcaddress.Variable, "")
+	require.NoError(t, os.Unsetenv(pcaddress.Variable))
+	named := func(addr netip.Addr) egressRules {
+		return newEgressRules([]v1alpha1.EgressRule{{Prefix: netip.PrefixFrom(addr, addr.BitLen()), Protocol: v1alpha1.ProtocolTCP}}, false)
 	}
+	login := newEgressRules(nil, false)
+	login.login = []string{"site.test"}
+	private := netip.MustParseAddr("10.1.2.3")
+	for name, c := range map[string]struct {
+		rules egressRules
+		to    netip.Addr
+		held  bool
+	}{
+		"the public network":           {newEgressRules(nil, true), publicAddr, true},
+		"a rule that names it":         {named(publicAddr), publicAddr, true},
+		"an engine's login":            {login, publicAddr, true},
+		"the browser's list":           {newBrowserRules([]string{"site.test"}), publicAddr, true},
+		"a rule for a private address": {named(private), private, false},
+		"developer mode":               {egressRules{any: true}, publicAddr, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var mu sync.Mutex
+			var here []netip.Prefix
+			var unread error
+			has := func(err error, networks ...string) {
+				mu.Lock()
+				defer mu.Unlock()
+				here, unread = nil, err
+				for _, n := range networks {
+					here = append(here, netip.MustParsePrefix(n))
+				}
+			}
+			var far net.Conn
+			e, err := startEgress(filepath.Join(gatewayDir(t), "s"), c.rules, slog.New(slog.DiscardHandler), hostnet.Net{
+				LookupIP: func(context.Context, string) ([]netip.Addr, error) { return []netip.Addr{c.to}, nil },
+				DialAddr: func(context.Context, netip.AddrPort) (net.Conn, error) {
+					var near net.Conn
+					near, far = net.Pipe()
+					return near, nil
+				},
+				Here: func() ([]netip.Prefix, error) {
+					mu.Lock()
+					defer mu.Unlock()
+					return here, unread
+				},
+			})
+			require.NoError(t, err)
+			t.Cleanup(e.close)
+			reached := func() bool {
+				t.Helper()
+				conn, err := e.dial(t.Context(), "tcp", "site.test:443")
+				if err != nil {
+					require.ErrorIs(t, err, errRefused)
+					return false
+				}
+				t.Cleanup(func() { _ = conn.Close() })
+				return true
+			}
+
+			own, neighbour := netip.PrefixFrom(c.to, 24).String(), netip.PrefixFrom(c.to.Next(), 24).String()
+			for _, networks := range []string{own, neighbour} {
+				has(nil, networks)
+				assert.Equal(t, !c.held, reached(), networks)
+			}
+			has(errors.New("the kernel does not say"))
+			assert.Equal(t, !c.held, reached(), "they cannot be read")
+			for _, wide := range []string{"0.0.0.0/0", "8.0.0.1/1", "200.0.0.1/1", "::/0", "2606::1/3"} {
+				has(nil, wide)
+				assert.True(t, reached(), "a VPN's %s takes in no other address", wide)
+			}
+
+			has(nil, "192.0.2.7/24")
+			require.True(t, reached())
+			require.NoError(t, far.SetReadDeadline(time.Now().Add(1300*time.Millisecond)))
+			_, err = far.Read(make([]byte, 1))
+			require.ErrorIs(t, err, os.ErrDeadlineExceeded, "the PC is on another network")
+			has(nil, neighbour)
+			require.NoError(t, far.SetReadDeadline(time.Now().Add(1300*time.Millisecond)))
+			_, err = far.Read(make([]byte, 1))
+			if c.held {
+				require.ErrorIs(t, err, io.EOF, "the PC joined its network")
+			} else {
+				require.ErrorIs(t, err, os.ErrDeadlineExceeded)
+			}
+		})
+	}
+}
+
+// Who has a Bot refused, or cut off, by the network their PC is on reads why, in the Bot's answer and in the log.
+func TestEgressProxy_SaysThatAnAddressIsOfThePCsNetwork(t *testing.T) {
+	t.Setenv(pcaddress.Variable, "")
+	require.NoError(t, os.Unsetenv(pcaddress.Variable))
+	var joined atomic.Bool
+	joined.Store(true)
+	log := &lockedBuffer{}
+	socket := filepath.Join(gatewayDir(t), "s")
+	e, err := startEgress(socket, newEgressRules(nil, true), slog.New(slog.NewTextHandler(log, nil)), hostnet.Net{
+		LookupIP: func(context.Context, string) ([]netip.Addr, error) { return []netip.Addr{publicAddr}, nil },
+		DialAddr: func(context.Context, netip.AddrPort) (net.Conn, error) {
+			near, _ := net.Pipe()
+			return near, nil
+		},
+		Here: func() ([]netip.Prefix, error) {
+			if !joined.Load() {
+				return nil, nil
+			}
+			return []netip.Prefix{netip.PrefixFrom(publicAddr.Next(), 24)}, nil
+		},
+	})
+	require.NoError(t, err)
+	t.Cleanup(e.close)
+	bot, err := net.Dial("unix", socket)
+	require.NoError(t, err)
+	defer bot.Close()
+	_, err = io.WriteString(bot, "CONNECT site.test:443 HTTP/1.1\r\nHost: site.test:443\r\nConnection: close\r\n\r\n")
+	require.NoError(t, err)
+	answer, err := io.ReadAll(bot)
+	require.NoError(t, err)
+	const why = "93.184.216.34 is blocked as an address of this PC or of a network it is on"
+	assert.Contains(t, string(answer), "403 Forbidden")
+	assert.Contains(t, string(answer), why)
+	assert.Contains(t, log.String(), why)
+
+	joined.Store(false)
+	conn, err := e.dial(t.Context(), "tcp", "site.test:443")
+	require.NoError(t, err)
+	defer conn.Close()
+	joined.Store(true)
+	require.Eventually(t, func() bool {
+		return strings.Contains(log.String(), "it became an address of this PC or of a network it is on")
+	}, 5*time.Second, 20*time.Millisecond, log)
+}
+
+// A device beside the PC is refused at a public IPv6 address too, whatever form the name server or the Bot
+// gives it in, and where the PC's own address names no network but a route does.
+func TestEgressProxy_ReachesNoDeviceBesideItsOwnPCInAnyForm(t *testing.T) {
+	t.Setenv(pcaddress.Variable, "")
+	require.NoError(t, os.Unsetenv(pcaddress.Variable))
+	here := []netip.Prefix{netip.MustParsePrefix("93.184.216.7/24"), netip.MustParsePrefix("2606:2800:220:1::5/128"), netip.MustParsePrefix("2606:2800:220:1::/64")}
+	for to, held := range map[string]bool{
+		"2606:2800:220:1::5": true, "2606:2800:220:1::6": true, "64:ff9b::5db8:d822": true, "::ffff:93.184.216.34": true,
+		"2606:2800:220:2::6": false, "64:ff9b::5db8:d922": false, "93.184.217.34": false,
+	} {
+		e, err := startEgress(filepath.Join(gatewayDir(t), "s"), newEgressRules(nil, true), slog.New(slog.DiscardHandler), hostnet.Net{
+			LookupIP: func(context.Context, string) ([]netip.Addr, error) { return []netip.Addr{netip.MustParseAddr(to)}, nil },
+			DialAddr: func(context.Context, netip.AddrPort) (net.Conn, error) {
+				near, _ := net.Pipe()
+				return near, nil
+			},
+			Here: func() ([]netip.Prefix, error) { return here, nil },
+		})
+		require.NoError(t, err)
+		t.Cleanup(e.close)
+		conn, err := e.dial(t.Context(), "tcp", "site.test:443")
+		if held {
+			require.ErrorIs(t, err, errRefused, to)
+			require.ErrorContains(t, err, "blocked as an address of this PC", to)
+			continue
+		}
+		require.NoError(t, err, to)
+		require.NoError(t, conn.Close())
+	}
+	e := &egressProxy{rules: newEgressRules(nil, true), net: hostnet.Net{Here: func() ([]netip.Prefix, error) { return here, nil }}}
+	require.Error(t, e.refusesPC(netip.MustParseAddr("2606:2800:220:1::6%eth0")))
 }

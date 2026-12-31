@@ -843,6 +843,12 @@ The app around them is [desktop-app.md](./desktop-app.md).
   a file in the copy that names it. A gateway the app does not reach
   there may hold every key still, so the sync or the taking back failed,
   unless that Linux is known to be off, where all it held was in memory.
+  Each table names the revision of the gateway that it was made to
+  replace (sluice ADR 0033), since a Linux that stood still may take one
+  that was given up after one that came later. A gateway of another
+  `sluice` release than the app's, as between the two updates, goes on
+  with what it has: it is given no grant and no address that it was not
+  given before, and what it has is taken back all the same.
   The process that holds the Linux has `linux.lock` in the bridge's
   folder locked for as long as it may run, and its machine has the disk
   that file names locked until it is gone. Off is both free, and a folder

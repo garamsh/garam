@@ -1,0 +1,76 @@
+import type { OrganizationKey } from "@garam/design/settings/sections";
+import { useEffect, useState } from "react";
+
+import type { Core } from "../core/place";
+
+// The console's section for each of an organization's screens that the
+// app leaves to it (ADR-0476).
+const SECTIONS = {
+  general: "settings",
+  members: "members",
+  permissions: "permissions",
+  access: "audit",
+  skills: "skills",
+  "org-connectors": "connectors",
+} as const satisfies Partial<Record<OrganizationKey, string>>;
+
+export type ConsoleScreen = keyof typeof SECTIONS;
+
+export const isConsoleScreen = (key: string): key is ConsoleScreen =>
+  key in SECTIONS;
+
+// The console's screens a person has something to do on: an
+// administrator the organization's, and Skills whoever the organization
+// says may apply them (ADR-0429), whatever their role.
+export function consoleScreens(
+  admin: boolean,
+  mayApplySkills = false,
+): ConsoleScreen[] {
+  return (Object.keys(SECTIONS) as ConsoleScreen[]).filter((key) =>
+    key === "skills" ? mayApplySkills : admin,
+  );
+}
+
+// Making and working on the organization's products (ADR-0476).
+const MAKING = ["iam:product.manage", "iam:product.work"].map((action) => ({
+  action,
+  resourceType: "",
+  resource: "",
+}));
+
+// Whether org's server does not deny the person making its products,
+// which gives them something to do in the console whatever their role.
+// Read again on coming back to the window; a read that failed says no.
+export function useMakesProducts(
+  core: Pick<Core, "checkPermissions">,
+  org: string | undefined,
+): boolean {
+  const [read, setRead] = useState<{ org: string; makes: boolean }>();
+  const [asked, setAsked] = useState(0);
+  useEffect(() => {
+    const again = () => setAsked((n) => n + 1);
+    window.addEventListener("focus", again);
+    return () => window.removeEventListener("focus", again);
+  }, []);
+  useEffect(() => {
+    if (!org) return;
+    let current = true;
+    core.checkPermissions(org, MAKING).then(
+      (answers) =>
+        current &&
+        setRead({ org, makes: answers.some((one) => one.decision !== "deny") }),
+      () => current && setRead({ org, makes: false }),
+    );
+    return () => {
+      current = false;
+    };
+  }, [core, org, asked]);
+  return read !== undefined && read.org === org && read.makes;
+}
+
+// Where the console draws the screen, or the organization's first
+// without one, below the web's address.
+export const consolePath = (org: string, screen?: ConsoleScreen | "products") =>
+  `/console/orgs/${encodeURIComponent(org)}${
+    screen ? `/${screen === "products" ? screen : SECTIONS[screen]}` : ""
+  }`;

@@ -5,6 +5,7 @@ import 'package:garam_mobile/design/icons.dart';
 import 'package:garam_mobile/notices/notices_port.dart';
 import 'package:garam_mobile/notices/notify_ask_screen.dart';
 
+import '../demo/fake_cowork.dart';
 import '../demo/fake_host.dart';
 import '../demo/fake_lock.dart';
 import '../demo/fake_notices.dart';
@@ -15,6 +16,7 @@ Future<void> open(WidgetTester tester, FakeNotices notices) async {
   usePhone(tester);
   await tester.pumpWidget(
     GaramApp(
+      cowork: FakeCowork(),
       host: FakeHost(),
       lock: FakeLock(on: true),
       session: FakeSession(),

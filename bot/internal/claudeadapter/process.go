@@ -56,7 +56,8 @@ func (p *processes) stop() error {
 // kill kills every process of the run: its group, and those that carry its mark.
 func (p *processes) kill() {
 	_ = syscall.Kill(-p.cmd.Process.Pid, syscall.SIGKILL)
-	runleft.End(p.mark, 0)
+	// What it cannot end now is EndLeft's.
+	_ = runleft.End(p.mark, 0)
 }
 
 // bySignal is whether err, of a Wait, says a signal ended the process: itself, or what it ran, which a

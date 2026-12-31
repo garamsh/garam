@@ -48,7 +48,7 @@ function Window({ account = "a", paused = false, leave = now }: Props) {
     "",
   );
   const [panel, setPanel] = useState("closed");
-  useReturnable("settings.skill", panel, setPanel);
+  useReturnable("automations.open", panel, setPanel);
   const [dialog, setDialog] = useState(false);
   const moved = usePlaces({
     account,

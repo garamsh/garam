@@ -112,6 +112,10 @@ func TestABotReachesNoOperationThatDecidesItsWork(t *testing.T) {
 var withoutOutsideWords = map[string]string{
 	"listOrgServices": "garam's own names of its services",
 	"listBotSkills":   "what an administrator of the organization gave its bots to follow",
+	"listBotConnectionTools": "what a service the deployment named says of its tools " +
+		"(garam-server ADR-0477 decision 6)",
+	"listBotEmailRunPages": "pages the responsible person picked, listed to a run of email alone " +
+		"(ADR-0482 decision 22)",
 }
 
 // A run that starts by itself is told how many entries a list left out
@@ -320,6 +324,47 @@ func TestEmailSaysWhoSentItAndWhyASendWaits(t *testing.T) {
 	}
 }
 
+// Every operation of connections says here whose it is, so that one
+// added or given to a bot later fails until somebody decides it. A value,
+// who the asks go to and every press are a person's; a call is a bot's,
+// with a token that can name its run, which a registered bot's own
+// credential cannot (ADR-0483 decisions 3, 9, 10 and 12).
+func TestEveryConnectionOperationSaysWhoseItIs(t *testing.T) {
+	const (
+		person = ""
+		bot    = "      security:\n        - botToken: []\n"
+		pc     = "      security:\n        - registeredBotCredential: []\n"
+	)
+	want := map[string]string{
+		"listConnectionProviders": person, "listConnections": person, "startConnection": person,
+		"completeConnection": person, "deleteConnection": person, "putConnectionAllowList": person,
+		"listBotConnections": person, "setBotConnection": person, "removeBotConnection": person,
+		"getBotAnswerer": person, "setBotAnswerer": person, "getConnectionCall": person,
+		"answerConnectionCall":   person,
+		"listBotConnectionTools": bot, "callBotConnectionTool": bot, "readConnectionCall": bot,
+		"issueRegisteredBotConnectionToken": pc,
+	}
+	all := operations(t, api.OpenAPI)
+	for id, op := range all {
+		if !strings.Contains(op.text, "      tags: [connection]\n") {
+			continue
+		}
+		whose, ok := want[id]
+		if !ok {
+			t.Errorf("%s is an operation of connections that this table does not place", id)
+			continue
+		}
+		if got := statedSecurity(t, all, id); got != whose {
+			t.Errorf("%s takes %q, want %q", id, got, whose)
+		}
+	}
+	for id := range want {
+		if _, ok := all[id]; !ok {
+			t.Errorf("%s is no operation", id)
+		}
+	}
+}
+
 // Every operation of email says here whose it is, so that one added or
 // given to a bot later fails until somebody decides it. A registered
 // bot's credential names no run, so it reads no email (ADR-0482
@@ -330,7 +375,8 @@ func TestEveryEmailOperationSaysWhoseItIs(t *testing.T) {
 		reads  = "      security:\n        - sessionCookie: []\n        - sessionBearer: []\n        - botToken: []\n"
 		status = "      security:\n        - sessionCookie: []\n        - sessionBearer: []\n" +
 			"        - registeredBotCredential: []\n        - botToken: []\n"
-		bot = "      security:\n        - registeredBotCredential: []\n        - botToken: []\n"
+		bot   = "      security:\n        - registeredBotCredential: []\n        - botToken: []\n"
+		token = "      security:\n        - botToken: []\n"
 	)
 	want := map[string]string{
 		"listEmailDomains": person, "connectEmailDomain": person, "getEmailDomain": person,
@@ -342,6 +388,8 @@ func TestEveryEmailOperationSaysWhoseItIs(t *testing.T) {
 		"answerBotEmailSend":  person,
 		"listBotEmailThreads": reads, "getBotEmailThread": reads, "getBotEmailAttachment": reads,
 		"listBotEmailSends": reads, "getBotEmailSend": reads, "getBotEmailSendAttachment": reads,
+		"getBotAutomationPages": person, "setBotAutomationPages": person,
+		"listBotEmailRunPages": token, "getBotEmailRunPage": token,
 		"getBotEmail":  status,
 		"sendBotEmail": bot,
 	}
@@ -377,6 +425,70 @@ func TestEveryEmailOperationSaysWhoseItIs(t *testing.T) {
 	}
 }
 
+// Where a connection's content came from is garam's to say: an answer, a
+// card and a run carry it, and no request does. A press names what was
+// shown and carries no argument, so it cannot change the call (ADR-0483
+// decisions 8 and 11).
+func TestNoRequestSaysWhatACallSendsOrWhereContentCameFrom(t *testing.T) {
+	all := components(t)
+	for _, name := range []string{"schemas/ChatMessage", "schemas/ChatCard", "schemas/BotRun"} {
+		if !strings.Contains(all[name], "        contentFrom:\n") {
+			t.Errorf("%s does not say where its content came from", name)
+		}
+	}
+	for _, name := range []string{
+		"schemas/ChatDraft", "schemas/ChatCardDraft", "schemas/ConnectionCallRequest",
+		"schemas/ConnectionCallAnswer",
+	} {
+		if all[name] == "" || strings.Contains(all[name], "contentFrom") {
+			t.Errorf("%s is missing or names where content came from", name)
+		}
+	}
+	for id, op := range operations(t, api.OpenAPI) {
+		request, _, _ := strings.Cut(op.text, "\n      responses:\n")
+		_, request, _ = strings.Cut(request, "\n      summary:")
+		for _, ref := range regexp.MustCompile(`#/components/(schemas/\w+)`).FindAllStringSubmatch(request, -1) {
+			if strings.Contains(all[ref[1]], "        contentFrom:\n") {
+				t.Errorf("%s takes %s, which names where content came from", id, ref[1])
+			}
+		}
+	}
+}
+
+// What a person sends about a connector has these members and no other,
+// and none is left to a default: a press carries no argument, and a value
+// and who the asks go to are chosen (ADR-0483 decisions 1, 7 and 10).
+func TestAConnectorsRequestsHaveTheirMembersAlone(t *testing.T) {
+	all := components(t)
+	members := regexp.MustCompile(`(?m)^        (\w+):`)
+	for name, want := range map[string]string{
+		"schemas/ConnectionCallAnswer":  "digest revision press",
+		"schemas/ConnectionCallRequest": "requestId connection tool arguments why",
+		"schemas/BotConnectionSettings": "value",
+		"schemas/BotAnswererSettings":   "answerer",
+	} {
+		var got []string
+		for _, m := range members.FindAllStringSubmatch(all[name], -1) {
+			got = append(got, m[1])
+		}
+		if strings.Join(got, " ") != want {
+			t.Errorf("%s has %q, want %q", name, got, want)
+		}
+		if !strings.Contains(all[name], "      additionalProperties: false\n") {
+			t.Errorf("%s takes other members", name)
+		}
+	}
+	for name, required := range map[string]string{
+		"schemas/ConnectionCallAnswer":  "[digest, revision, press]",
+		"schemas/BotConnectionSettings": "[value]",
+		"schemas/BotAnswererSettings":   "[answerer]",
+	} {
+		if !strings.Contains(all[name], "      required: "+required+"\n") {
+			t.Errorf("%s does not require %s", name, required)
+		}
+	}
+}
+
 // A send has these members and no other, so no request says who it is
 // from in words, why it goes or what its mark is, and it waits for these
 // reasons (ADR-0482 decisions 8 and 15).
@@ -393,5 +505,63 @@ func TestASendHasItsMembersAndReasonsAlone(t *testing.T) {
 	reasons := "      enum: [always_ask, not_sender, sender_unknown, reply_to_differs, attachment, read_others]\n"
 	if !strings.Contains(all["schemas/EmailWaitReason"], reasons) {
 		t.Errorf("the reasons a send waits are not %q", reasons)
+	}
+}
+
+// A service taken for a person's work alone is refused elsewhere, so a
+// screen is told which it is, and only a run's beginning says that a
+// person spoke (ADR-0483 §Errata).
+func TestOnlyARunsBeginningSaysThatAPersonSpoke(t *testing.T) {
+	all := components(t)
+	for _, name := range []string{"schemas/ConnectionProvider", "schemas/BotConnection"} {
+		if !strings.Contains(all[name], "        personOnly:\n") {
+			t.Errorf("%s does not say that a service is for a person's work alone", name)
+		}
+	}
+	for name, text := range all {
+		if strings.Contains(text, "        byPerson:\n") != (name == "schemas/BotRunBeginning") {
+			t.Errorf("%s and byPerson: only a run's beginning says it", name)
+		}
+	}
+	if strings.Contains(all["schemas/BotRunBeginning"], "required: [id, byPerson]") {
+		t.Error("byPerson is required, so that a desktop of before begins no run")
+	}
+}
+
+// The automation on new email and its pages are a person's, and what a run
+// of it may call is a closed list (ADR-0482 decisions 20 to 22).
+func TestARunOfEmailCallsItsListAloneAndNoBotPicksItsPages(t *testing.T) {
+	all := components(t)
+	for _, name := range []string{"schemas/BotAutomation", "schemas/BotAutomationDraft", "schemas/BotAutomationChange"} {
+		if strings.Contains(all[name], "        pages:\n") {
+			t.Errorf("%s has pages, which a bot's token would reach", name)
+		}
+	}
+	// The two operations a bot's token does take refuse this kind in words.
+	spec := strings.Join(strings.Fields(string(api.OpenAPI)), " ")
+	for _, refusal := range []string{
+		"a bot's token, at any turn, and a person who is not responsible for the bot's email are 403 `automation.maker`",
+		"One on new email is changed by its maker's session alone, while they are responsible for the bot's email: a bot's token is 403 `automation.maker`.",
+	} {
+		if !strings.Contains(spec, refusal) {
+			t.Errorf("the contract no longer says %q", refusal)
+		}
+	}
+	scheme := strings.Join(strings.Fields(all["securitySchemes/botToken"]), " ")
+	_, list, _ := strings.Cut(scheme, "A run of the kind `email` may call these operations and no other")
+	list, _, ok := strings.Cut(list, "(ADR-0482")
+	if !ok {
+		t.Fatal("botToken does not list what a run of email may call")
+	}
+	var got []string
+	ids := operations(t, api.OpenAPI)
+	for _, m := range regexp.MustCompile("`(\\w+)`").FindAllStringSubmatch(list, -1) {
+		if _, is := ids[m[1]]; is {
+			got = append(got, m[1])
+		}
+	}
+	want := "getBotEmailThread getBotEmailAttachment sendBotEmail createTask listBotEmailRunPages getBotEmailRunPage"
+	if strings.Join(got, " ") != want {
+		t.Errorf("a run of email may call %q, want %q", got, want)
 	}
 }

@@ -92,6 +92,8 @@ func main() {
 			return
 		}
 	}
+	requireWebView()
+	nameToastActivator("garam")
 	parts := newBackground(follow.begins())
 	// The work beside the parts ends with them.
 	working, endWork := context.WithCancel(context.Background())
@@ -305,6 +307,7 @@ func main() {
 				return wails.Env.OpenFileManager(folder, false)
 			}, hub.Registered, app.WithChats(chats), app.WithPauses(hub.Errands), app.WithSpent(hub.Secrets.Spent), app.WithSecrets(hub.Secrets), app.WithStops(stops))),
 			app.Bound(app.NewBotStatusService(local, hub.Participants, hub.Board, hub.Material)),
+			app.Bound(switcher),
 			app.Bound(app.NewMaterialService(hub.Material)),
 			app.Bound(app.NewLoginService(local)),
 			app.Bound(app.NewEngineAccountService(local, func(folder string) error {
@@ -429,6 +432,7 @@ func main() {
 		go app.StartUnrunDaemon(working, daemonService)
 		// What a switch of isolation left stopped in an earlier run is started.
 		go app.ResumeStopped(working, switcher)
+		go app.WatchKept(working, switcher)
 	}
 	options.KeyBindings = pageKeys(runtime.GOOS)
 	handKey := fileserve.Shut(&options, files.Origin())

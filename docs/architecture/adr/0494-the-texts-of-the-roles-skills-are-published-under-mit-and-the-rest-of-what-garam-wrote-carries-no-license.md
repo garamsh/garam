@@ -1,4 +1,4 @@
-# ADR 0494: the texts of the roles' skills are published under MIT, and the rest of the repository carries no license
+# ADR 0494: the texts of the roles' skills are published under MIT, and the rest of what garam wrote carries no license
 
 > Status: accepted
 > Date: 2027-01-01
@@ -13,9 +13,9 @@ repository holds none.
 
 The 16 texts of the roles' skills are published in `skills/roles/` under
 the MIT license, which applies to the texts in that folder alone; the
-rest of the repository carries no license. Permission given by a
-published version cannot be taken back, so a text is changed by
-publishing a new version.
+rest of what garam wrote, code and documents, carries no license, and
+what others made keeps its own. Permission given by a published version
+cannot be taken back, so a text is changed by publishing a new version.
 
 ## Consequences
 

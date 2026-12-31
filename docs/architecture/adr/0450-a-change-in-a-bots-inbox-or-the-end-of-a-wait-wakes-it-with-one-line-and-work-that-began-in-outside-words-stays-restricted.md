@@ -16,7 +16,11 @@
 > (the mark is on the task, and a restricted one opens no page);
 > decisions 6, 7, 9, 10, 15, 17, 21 and 27 amended for a bot of an
 > organization by
-> [ADR-0481](./0481-work-given-inside-an-organization-starts-its-bot-with-the-bots-own-tools-as-far-as-who-asked-may-and-outside-words-stay-restricted.md)
+> [ADR-0481](./0481-work-given-inside-an-organization-starts-its-bot-with-the-bots-own-tools-as-far-as-who-asked-may-and-outside-words-stay-restricted.md),
+> and decision 10 by
+> [ADR-0485](./0485-garams-own-slack-app-lets-a-linked-member-call-a-bot-from-a-channel-as-given-work-everybody-elses-words-stay-outside-words-and-what-was-read-goes-within-three-days.md)
+> (such a task that a call from Slack started answers in its thread, by a
+> press)
 > Date: 2026-12-27
 
 ## Contents

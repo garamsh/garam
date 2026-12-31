@@ -3278,7 +3278,8 @@ ADRs:
   a turn that read it, sends is marked; limits, waits and one stop
   switch; a subscription bot is woken too, but by no webhook;
   supersedes 0321 and 0377 in part, amends 0320 and 0446; amended by
-  0451, 0474 and 0481; superseded in part by 0475; accepted, not built
+  0451, 0474, 0481 and 0485; superseded in part by 0475; accepted, not
+  built
 - [0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-turns-it-on-at-that-pc-with-the-systems-password-and-this-replaces-developer-mode.md)
   — a personal bot has a setting, isolated or not; the owner alone turns
   isolation off, in the app at that PC and with the system's password,
@@ -3454,5 +3455,13 @@ ADRs:
   all do; words from outside it stay restricted; on a PC the owner turns
   it on, on a cluster it is on for whoever may chat with the bot; a
   cluster's bot has automations and waits for a time; stops, limits and
-  the mark at garam-server; amends 0320, 0450, 0475 and 0480; accepted,
-  not built
+  the mark at garam-server; amends 0320, 0450, 0475 and 0480; amended
+  by 0485; accepted, not built
+- [0485](./adr/0485-garams-own-slack-app-lets-a-linked-member-call-a-bot-from-a-channel-as-given-work-everybody-elses-words-stay-outside-words-and-what-was-read-goes-within-three-days.md)
+  — one Slack app of garam's own, installed once by a company, receives
+  calls and new messages and posts, and searches nothing; a member links
+  their Slack account by signing in to Slack from garam, and their call
+  is given work of theirs; everybody else's words, and all in a channel
+  shared with another company, stay outside words; posts follow always
+  allow or always ask and mention nobody; what was read goes within 3
+  days with its conversation; amends 0450 and 0481; accepted, not built

@@ -225,6 +225,95 @@ Future<void> _save(WidgetTester tester, String name) async {
   });
 }
 
+/// The signed-in devices, from the settings, stopped at [state].
+Future<void> _showSessions(
+  WidgetTester tester,
+  Phone phone, {
+  String state = '',
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  final session = FakeSession()
+    ..devicesUnread = state == 'failed'
+    ..devicesKept = {if (state == 'kept') 'linux'};
+  await _show(
+    tester,
+    phone,
+    tab: AppTab.home,
+    session: session,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+  );
+  Future<void> press(Finder found) async {
+    await tester.ensureVisible(found);
+    await tester.tap(found);
+    await tester.pumpAndSettle();
+  }
+
+  await press(find.byTooltip('설정'));
+  await press(find.text('로그인한 기기'));
+  if (const {'ask', 'done', 'kept'}.contains(state)) {
+    await press(find.text('로그아웃').first);
+  }
+  if (state == 'done' || state == 'kept') {
+    await press(find.text('로그아웃').last);
+  }
+  if (state == 'all') {
+    await tester.scrollUntilVisible(
+      find.text('다른 기기 모두 로그아웃'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await press(find.text('다른 기기 모두 로그아웃'));
+  }
+}
+
+Finder _sessionRow(String name) =>
+    find.ancestor(of: find.text(name), matching: find.byType(Container)).first;
+
+Map<String, Finder> _sessionsParts() => {
+  'back': find.byType(BackArrow).last,
+  'this row': _sessionRow('이 휴대폰'),
+  'icon': _within(_sessionRow('이 휴대폰'), find.byType(Line)),
+  'name': find.text('이 휴대폰'),
+  'note': find.textContaining(RegExp(r'^(아이폰|안드로이드) 앱$')),
+  'section': find
+      .ancestor(of: find.text('다른 기기'), matching: find.byType(Padding))
+      .first,
+  'row': _sessionRow('리눅스 앱'),
+  'button': find
+      .ancestor(of: find.text('로그아웃').first, matching: find.byType(InkWell))
+      .first,
+  'all': _sessionRow('다른 기기 모두 로그아웃'),
+};
+
+Map<String, Finder> _sessionsAskParts() => {
+  'title': find.textContaining('로그아웃할까요'),
+  'line': find.textContaining('다시 로그인해야'),
+  'cancel': _wideButton('취소'),
+  'sign out': find
+      .ancestor(of: find.text('로그아웃').last, matching: find.byType(Ink))
+      .first,
+};
+
+Map<String, Finder> _sessionsDoneParts() => {
+  'said': find
+      .ancestor(
+        of: find.text('리눅스 앱에서 로그아웃했습니다.'),
+        matching: find.byType(Padding),
+      )
+      .first,
+  'third row': _sessionRow('맥 앱'),
+};
+
+Map<String, Finder> _sessionsFailedParts() => {
+  'title': find.textContaining('읽지 못했습니다'),
+  'line': find.text('인터넷 연결을 확인해 주세요.'),
+  'retry': _wideButton('다시 시도'),
+};
+
 /// The ways an account signs in, from the settings; with [remove] the
 /// question before one goes, and with [one] a single way.
 Future<void> _showWays(
@@ -1094,6 +1183,11 @@ Future<void> _showDeletion(
 
   await tester.tap(find.byTooltip('설정'));
   await tester.pumpAndSettle();
+  await tester.scrollUntilVisible(
+    find.text('계정 삭제'),
+    200,
+    scrollable: find.byType(Scrollable).last,
+  );
   await press(find.text('계정 삭제'));
   if (signedIn) {
     await press(find.text('비밀번호로 로그인'));
@@ -2295,6 +2389,31 @@ void main() {
   }
 
   for (final phone in [_iphone, _android]) {
+    testWidgets('signed-in devices: ${phone.name}', (tester) async {
+      debugDefaultTargetPlatformOverride = phone.platform;
+      for (final theme in [ThemeMode.light, ThemeMode.dark]) {
+        for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
+          for (final state in ['', 'ask', 'done', 'kept', 'all', 'failed']) {
+            await _showSessions(
+              tester,
+              phone,
+              state: state,
+              theme: theme,
+              textScale: scale,
+            );
+            expect(tester.takeException(), isNull, reason: '$state $size');
+            final named = state.isEmpty ? 'sessions' : 'sessions-$state';
+            await _save(tester, '${phone.name}-$named-${theme.name}$size');
+          }
+        }
+      }
+      debugDefaultTargetPlatformOverride = null;
+      tester.view.reset();
+      tester.platformDispatcher.clearAllTestValues();
+    });
+  }
+
+  for (final phone in [_iphone, _android]) {
     testWidgets('ways screens: ${phone.name}', (tester) async {
       debugDefaultTargetPlatformOverride = phone.platform;
       for (final theme in [ThemeMode.light, ThemeMode.dark]) {
@@ -2956,6 +3075,49 @@ void main() {
         drawings,
         texts,
         (phone) => _showDevices(tester, phone, state, size: framed),
+        parts,
+      );
+    }
+    for (final (state, drawings, texts, parts) in [
+      (
+        '',
+        [(_iphone, drawing.sessionsIos), (_android, drawing.sessionsAndroid)],
+        drawing.sessionsTexts,
+        _sessionsParts,
+      ),
+      (
+        'ask',
+        [
+          (_iphone, drawing.sessionsAskIos),
+          (_android, drawing.sessionsAskAndroid),
+        ],
+        drawing.waysRemoveTexts,
+        _sessionsAskParts,
+      ),
+      (
+        'done',
+        [
+          (_iphone, drawing.sessionsDoneIos),
+          (_android, drawing.sessionsDoneAndroid),
+        ],
+        const <(String, double, int, int)>[],
+        _sessionsDoneParts,
+      ),
+      (
+        'failed',
+        [
+          (_iphone, drawing.sessionsFailedIos),
+          (_android, drawing.sessionsFailedAndroid),
+        ],
+        drawing.waysRemoveTexts,
+        _sessionsFailedParts,
+      ),
+    ]) {
+      await measure(
+        'sessions $state',
+        drawings,
+        texts,
+        (phone) => _showSessions(tester, phone, state: state, size: framed),
         parts,
       );
     }

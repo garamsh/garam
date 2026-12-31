@@ -238,6 +238,12 @@ until Cowork is read there.
   this phone is in no list, or signs nothing. A list on garam that is not
   this phone's is said in a line on the home, which the person presses
   (`specs/remote-devices` §5.8).
+- **The devices signed in are listed in the settings**
+  (`lib/sign_ins/sessions_screen.dart`), this phone first and with no way
+  to sign it out there, since that is the settings' own. Each other one
+  is signed out after the person is asked, one at a time or all of them,
+  and one that is not signed out stays with a line that says so. The end
+  of starting over leads there too, for a lost device.
 - **A change of the ways to sign in is told over every tab**
   (`lib/sign_ins/change_notice.dart`, garam ADR-0462 decision 16), the
   newest first, from what `GET /v1/me` names. It is read as the app

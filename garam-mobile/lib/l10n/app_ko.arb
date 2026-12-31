@@ -219,18 +219,48 @@
   "signRemoveReason": "기기 빼기: {name}",
   "signStartOverReason": "기기 목록 새로 시작",
   "sendReasonAllow": "{recipient}에게 보내도록 허용하려면 본인 확인이 필요합니다",
-  "@sendReasonAllow": {"placeholders": {"recipient": {"type": "String"}}},
+  "@sendReasonAllow": {
+    "placeholders": {
+      "recipient": {
+        "type": "String"
+      }
+    }
+  },
   "sendReasonReject": "{recipient}에게 보내지 않도록 거절하려면 본인 확인이 필요합니다",
-  "@sendReasonReject": {"placeholders": {"recipient": {"type": "String"}}},
+  "@sendReasonReject": {
+    "placeholders": {
+      "recipient": {
+        "type": "String"
+      }
+    }
+  },
   "linkScan": "QR 찍기",
   "linkAim": "쓰던 PC나 휴대폰의 QR을 맞춰 주세요",
   "linkAsk": "{pc}{joiner} 연결할까요?",
-  "@linkAsk": {"placeholders": {"pc": {"type": "String"}, "joiner": {"type": "String"}}},
+  "@linkAsk": {
+    "placeholders": {
+      "pc": {
+        "type": "String"
+      },
+      "joiner": {
+        "type": "String"
+      }
+    }
+  },
   "linkAllowOnPc": "PC에서도 허용을 눌러 주세요.",
   "linkConnect": "연결",
   "linkErasesOther": "이 휴대폰에 남아 있는 다른 계정의 연결은 지워집니다.",
   "linked": "{pc}{joiner} 연결했습니다",
-  "@linked": {"placeholders": {"pc": {"type": "String"}, "joiner": {"type": "String"}}},
+  "@linked": {
+    "placeholders": {
+      "pc": {
+        "type": "String"
+      },
+      "joiner": {
+        "type": "String"
+      }
+    }
+  },
   "linkBegin": "시작하기",
   "linkFailed": "연결하지 못했습니다. 쓰던 기기에서 QR을 다시 띄워 주세요.",
   "close": "닫기",
@@ -239,22 +269,64 @@
   "botPc": "봇이 있는 PC",
   "botPcConnected": "봇이 있는 PC, 연결됨",
   "linkedWhen": "{when} 연결",
-  "@linkedWhen": {"placeholders": {"when": {"type": "String"}}},
+  "@linkedWhen": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
   "removeDevice": "빼기",
   "removeNamed": "{name} 빼기",
-  "@removeNamed": {"placeholders": {"name": {"type": "String"}}},
+  "@removeNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "addDevice": "기기 더하기",
   "removeAsk": "{name}{joiner} 뺄까요?",
-  "@removeAsk": {"placeholders": {"name": {"type": "String"}, "joiner": {"type": "String"}}},
+  "@removeAsk": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "joiner": {
+        "type": "String"
+      }
+    }
+  },
   "removeMeans": "더는 대화를 받거나 봇에게 말할 수 없습니다. 이미 받은 대화는 그 기기에 남아 있을 수 있습니다.",
   "removed": "뺐습니다",
   "removeFailed": "빼지 못했습니다. 다시 시도해 주세요.",
   "unconfirmed": "{pc}{joiner} 아직 확인하지 않았습니다",
-  "@unconfirmed": {"placeholders": {"pc": {"type": "String"}, "joiner": {"type": "String"}}},
+  "@unconfirmed": {
+    "placeholders": {
+      "pc": {
+        "type": "String"
+      },
+      "joiner": {
+        "type": "String"
+      }
+    }
+  },
   "unconfirmedThen": "바로 차단하려면 {pc}에서 \"다른 기기에서 쓰기\"를 끄세요.",
-  "@unconfirmedThen": {"placeholders": {"pc": {"type": "String"}}},
+  "@unconfirmedThen": {
+    "placeholders": {
+      "pc": {
+        "type": "String"
+      }
+    }
+  },
   "unconfirmedMany": "PC {count}대가 아직 확인하지 않았습니다",
-  "@unconfirmedMany": {"placeholders": {"count": {"type": "int"}}},
+  "@unconfirmedMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "unconfirmedThenMany": "바로 차단하려면 그 PC들에서 \"다른 기기에서 쓰기\"를 끄세요.",
   "listBehind": "최신 목록이 아닙니다.",
   "listForked": "이 휴대폰의 목록이 garam의 목록과 갈라져 기기를 넣거나 뺄 수 없습니다.",
@@ -264,13 +336,31 @@
   "addViewerPc": "대화만 하는 PC",
   "addAim": "새 PC의 QR을 맞춰 주세요",
   "addAsk": "{pc}{joiner}\n허용할까요?",
-  "@addAsk": {"placeholders": {"pc": {"type": "String"}, "joiner": {"type": "String"}}},
+  "@addAsk": {
+    "placeholders": {
+      "pc": {
+        "type": "String"
+      },
+      "joiner": {
+        "type": "String"
+      }
+    }
+  },
   "addGives": "내 PC에 있는 봇들과의 대화를 모두 읽고,\n봇에게 말할 수 있습니다.",
   "addGivesHost": "이 휴대폰에서 이 PC의 봇과 대화할 수 있습니다.",
   "addUnasked": "직접 시작한 것이 아니면 취소하세요.",
   "allowPc": "허용",
   "added": "{pc}{joiner}\n허용했습니다",
-  "@added": {"placeholders": {"pc": {"type": "String"}, "joiner": {"type": "String"}}},
+  "@added": {
+    "placeholders": {
+      "pc": {
+        "type": "String"
+      },
+      "joiner": {
+        "type": "String"
+      }
+    }
+  },
   "addedThen": "새 PC에서도 연결을 눌러 주세요.",
   "confirmed": "확인",
   "addFailed": "허용하지 못했습니다. 새 PC에서 QR을 다시 띄워 주세요.",
@@ -300,9 +390,24 @@
   "showHow": "새 휴대폰의 garam 앱에 로그인한 뒤\n\"QR 찍기\"로 찍고 \"연결\"을 누르세요.",
   "showCode": "새 휴대폰이 찍을 QR 코드",
   "leftMinutes": "{minutes}분 {seconds}초 남음",
-  "@leftMinutes": {"placeholders": {"minutes": {"type": "int"}, "seconds": {"type": "int"}}},
+  "@leftMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "leftSeconds": "{seconds}초 남음",
-  "@leftSeconds": {"placeholders": {"seconds": {"type": "int"}}},
+  "@leftSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "lateTitle": "2분이 지나\n연결을 멈췄습니다",
   "lateThen": "다시 시작하면 새 QR이 나옵니다.",
   "startAgain": "다시 시작",
@@ -311,7 +416,16 @@
   "addEnded": "이미 끝난 요청이라 허용하지 않았습니다.",
   "addFailedPhone": "허용하지 못했습니다. QR을 다시 띄워 주세요.",
   "linkAskPhone": "{name}{joiner}\n연결할까요?",
-  "@linkAskPhone": {"placeholders": {"name": {"type": "String"}, "joiner": {"type": "String"}}},
+  "@linkAskPhone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "joiner": {
+        "type": "String"
+      }
+    }
+  },
   "linkAllowOnPhone": "쓰던 휴대폰에서도 허용을 눌러 주세요.",
   "addByNumbers": "숫자로 연결",
   "numTitle": "새 PC에 나온 숫자를\n적어 주세요",
@@ -354,7 +468,7 @@
   "startOverDone": "새 목록을 만들었습니다",
   "startOverThen": "PC의 설정, 기기에서 \"새 목록에 연결\"을 누르고\n나온 QR을 찍어 주세요.",
   "otherList": "계정의 기기 목록이 이 휴대폰의 것과 다릅니다.",
-  "startOverLost": "잃어버린 기기는 garam.sh의 설정 > 프로필에서 로그아웃해 주세요.",
+  "startOverLost": "잃어버린 기기에서 로그아웃",
   "startOverNewPc": "처음 연결하는 PC는 원격 사용을 켜 주세요.",
   "startOverAllow": "그 기기에서 허용받기",
   "startOverMoved": "그사이 다른 기기에서 새 목록을 시작했습니다. 그 기기에서 이 휴대폰을 허용해 주세요.",
@@ -383,5 +497,25 @@
   "offersUnread": "연결할 수 있는 방법을 읽지 못했습니다.",
   "approvalLost": "이 휴대폰의 승인 키가 없어졌습니다. 화면 잠금을 끄면 없어집니다.",
   "startOverWaits": "확인하지 못한 새 목록이 있습니다",
-  "giveUp": "그만두기"
+  "giveUp": "그만두기",
+  "sessions": "로그인한 기기",
+  "iphoneApp": "아이폰 앱",
+  "androidApp": "안드로이드 앱",
+  "otherDevices": "다른 기기",
+  "browser": "브라우저",
+  "anApp": "앱",
+  "usedToday": "오늘 사용",
+  "usedYesterday": "어제 사용",
+  "usedOn": "{date} 사용",
+  "signedInOn": "{date} 로그인",
+  "signOutNamed": "{name} 로그아웃",
+  "signOutDeviceAsk": "{name}에서\n로그아웃할까요?",
+  "signOutDeviceMeans": "그 기기에서 garam을 쓰려면 다시 로그인해야 합니다.",
+  "signOutOthers": "다른 기기 모두 로그아웃",
+  "signOutOthersAsk": "다른 기기에서\n모두 로그아웃할까요?",
+  "signOutOthersMeans": "이 휴대폰을 제외한 모든 기기에서 다시 로그인해야 합니다.",
+  "signedOutOf": "{name}에서 로그아웃했습니다.",
+  "signOutDeviceFailed": "로그아웃하지 못했습니다. 다시 시도해 주세요.",
+  "sessionsUnread": "로그인한 기기를\n읽지 못했습니다",
+  "sessionsUnreadWhy": "인터넷 연결을 확인해 주세요."
 }

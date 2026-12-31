@@ -703,6 +703,17 @@ abstract final class WaysMeasures {
 }
 
 /// The task list.
+abstract final class SessionsMeasures {
+  /// Above the press that reads the list again.
+  static const double retryTop = 22;
+  static const double unreadSide = 24;
+
+  /// Under the words of a list not read, which sit a little high.
+  static const double unreadBottom = 30;
+  static const double retryHeight = 48;
+  static const double retrySide = 24;
+}
+
 abstract final class TaskMeasures {
   static const double side = 16;
   static const double row = 68;

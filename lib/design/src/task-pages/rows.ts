@@ -16,6 +16,8 @@ export interface Narrow {
   stage: string;
   assignee: string;
   requester: string;
+  // "org" or "personal": whose the task is.
+  kind: string;
 }
 
 export const NO_NARROW: Narrow = {
@@ -23,6 +25,7 @@ export const NO_NARROW: Narrow = {
   stage: "",
   assignee: "",
   requester: "",
+  kind: "",
 };
 
 export function narrowed(tasks: readonly TaskSummary[], by: Narrow) {
@@ -32,6 +35,7 @@ export function narrowed(tasks: readonly TaskSummary[], by: Narrow) {
       [task.title, task.assignee.name, task.requestedBy.name].some((said) =>
         said.toLowerCase().includes(needle),
       ) &&
+      (!by.kind || (by.kind === "personal") === !!task.personal) &&
       (!by.stage || task.stage === by.stage) &&
       (!by.assignee || task.assignee.id === by.assignee) &&
       (!by.requester || task.requestedBy.id === by.requester),

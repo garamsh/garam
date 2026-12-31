@@ -8,6 +8,8 @@ export const tasksEn = {
   "taskPages.filter.stage": "Status",
   "taskPages.filter.assignee": "Assignee",
   "taskPages.filter.requester": "Asked by",
+  "taskPages.kind": "Space",
+  "taskPages.personal": "Personal",
   "taskPages.filter.any": "Any",
   "taskPages.range": "{from}–{to} of {total}",
   "taskPages.previous": "Previous",

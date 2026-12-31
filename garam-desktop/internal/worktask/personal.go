@@ -181,6 +181,18 @@ func (p Personal) Comment(ctx context.Context, id, comment, body string) error {
 	return nil
 }
 
+// Delete removes the task id for good.
+func (p Personal) Delete(ctx context.Context, id string) error {
+	t, err := p.Store.Get(ctx, id)
+	if err != nil {
+		return err
+	}
+	if !t.Rules().Deletes(me) {
+		return task.ErrParty
+	}
+	return p.Store.Delete(ctx, id)
+}
+
 // check refuses one who is neither the owner nor a bot of this PC,
 // named by their ID.
 func (p Personal) check(ctx context.Context, id string) error {

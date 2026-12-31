@@ -5,6 +5,13 @@ import { Button } from "../ui/button";
 import { DateField } from "../ui/date-field";
 import { Input } from "../ui/input";
 import { Popover, PopoverAnchor, PopoverContent } from "../ui/popover";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui/select";
 import { Textarea } from "../ui/textarea";
 import {
   AddButton,
@@ -90,6 +97,34 @@ export function NewTask({
             onKeyDown={(event) => enter(event, false)}
           />
         </Label>
+        {port.beside !== undefined && (
+          <Label name={t("taskPages.kind")}>
+            <Select
+              value={written.personal ? "personal" : "org"}
+              onValueChange={(kind) =>
+                // Whom it went to and what it linked are the other's.
+                write({
+                  personal: kind === "personal",
+                  assignee: "",
+                  links: [],
+                })
+              }
+            >
+              <SelectTrigger
+                aria-label={t("taskPages.kind")}
+                className="w-full rounded-row pl-3 data-[size=default]:h-10"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="org">{port.beside}</SelectItem>
+                <SelectItem value="personal">
+                  {t("taskPages.personal")}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </Label>
+        )}
         <Label name={t("taskPages.draft.assignee")}>
           <AssigneeSelect draft={draft} />
         </Label>
@@ -133,7 +168,7 @@ export function NewTask({
         )}
         <ButtonLines draft={draft} />
         <div className="mt-3 flex flex-wrap gap-2">
-          {pickDocument && (
+          {pickDocument && !written.personal && (
             <Chip
               icon={<PaperclipIcon aria-hidden />}
               onClick={() => {

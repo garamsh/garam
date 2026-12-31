@@ -350,4 +350,35 @@ describe("TasksScreen", () => {
     expect(share).not.toHaveBeenCalled();
     expect(document.querySelector("[data-asked]")).toBeNull();
   });
+
+  it("narrows to the reader's own tasks, and makes one of theirs", async () => {
+    const port = show(
+      [task(), task({ id: "p", title: "Own", personal: true })],
+      { beside: "Acme" },
+    );
+    await userEvent.click(await button("taskPages.kind"));
+    await userEvent.click(
+      screen.getByRole("menuitemradio", { name: "taskPages.personal" }),
+    );
+    expect(screen.queryByRole("button", { name: "Title" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Own" })).toBeInTheDocument();
+
+    await userEvent.click(await button("taskPages.new"));
+    await userEvent.click(
+      screen.getByRole("combobox", { name: "taskPages.kind" }),
+    );
+    await userEvent.click(
+      screen.getByRole("option", { name: "taskPages.personal" }),
+    );
+    expect(port.people).toHaveBeenLastCalledWith(true);
+    expect(screen.queryByRole("button", { name: "taskPages.link" })).toBeNull();
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "taskPages.draft.title" }),
+      "Mine",
+    );
+    await userEvent.click(await button("taskPages.create"));
+    expect(port.create).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Mine", personal: true }),
+    );
+  });
 });

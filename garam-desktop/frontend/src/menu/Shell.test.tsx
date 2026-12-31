@@ -92,7 +92,9 @@ test.each([
 ])("draws the menu of a person in %s organization", async (_, joined) => {
   await show(stubCore({ ...organizationsOf(joined, joined[0]?.id ?? "") }));
 
-  expect(rows()).toEqual(joined.length ? [...upper, ...lower] : upper);
+  expect(rows()).toEqual(
+    joined.length ? [...upper, ...lower] : [...upper, "Tasks"],
+  );
   expect(within(spaceMenu()).getByText("My space")).toBeDefined();
   expect(within(spaceMenu()).queryByText("Organization") === null).toBe(
     !joined.length,

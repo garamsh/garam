@@ -96,6 +96,8 @@ test("says an organization whose tasks could not be read", async () => {
       })) as unknown as WorkTaskCalls["list"],
     }),
     async () => [],
+    async () => [],
+    "Personal",
   );
 
   expect((await port.list()).unread).toEqual([
@@ -109,7 +111,14 @@ test("moves a task over its last move, and links over its version", async () => 
       task("a", "acme"),
     ) as unknown as WorkTaskCalls["link"],
   });
-  const port = taskPort("acme", "Acme", made, async () => []);
+  const port = taskPort(
+    "acme",
+    "Acme",
+    made,
+    async () => [],
+    async () => [],
+    "Personal",
+  );
   const [one] = (await port.list()).tasks;
 
   await port.move(one!, "finish");
@@ -129,7 +138,14 @@ test("moves a task over its last move, and links over its version", async () => 
 });
 
 test("names the pages to ask about to whoever was given the task", async () => {
-  const port = taskPort("acme", "Acme", calls(), async () => []);
+  const port = taskPort(
+    "acme",
+    "Acme",
+    calls(),
+    async () => [],
+    async () => [],
+    "Personal",
+  );
   const [one] = (await port.list()).tasks;
 
   expect(await port.give(one as never, "grn:user:bot")).toEqual([
@@ -167,7 +183,14 @@ test("finishes a task from its row, over its last move", async () => {
 
 test("shares one page alone when the person says so", async () => {
   const made = calls();
-  const port = taskPort("acme", "Acme", made, async () => []);
+  const port = taskPort(
+    "acme",
+    "Acme",
+    made,
+    async () => [],
+    async () => [],
+    "Personal",
+  );
 
   await port.give!({ id: "a" } as TaskDetail, "bot-1");
   await port.share!("a", "grn:acme/iam/document/d");
@@ -178,4 +201,129 @@ test("shares one page alone when the person says so", async () => {
     "grn:acme/iam/document/d",
     jin.id,
   );
+});
+
+const owner = { id: "owner", name: "Me", bot: false };
+const ownTask = (id: string, over: Partial<worktask.Task> = {}) =>
+  task(id, "", {
+    title: `Secret ${id}`,
+    assignee: owner,
+    requestedBy: owner,
+    ...over,
+  });
+const listing = (tasks: worktask.Task[]) =>
+  vi.fn(async (done: boolean) => ({
+    tasks: done ? [] : tasks,
+    orgs: [],
+    orgsUnread: false,
+    moving: false,
+    more: false,
+  })) as unknown as WorkTaskCalls["list"];
+
+test("keeps everything of the person's own tasks off the organization", async () => {
+  const made = calls({
+    list: listing([task("a", "acme"), ownTask("p")]),
+    task: vi.fn(async () => ({
+      task: ownTask("p"),
+    })) as unknown as WorkTaskCalls["task"],
+    create: vi.fn(async () =>
+      ownTask("n"),
+    ) as unknown as WorkTaskCalls["create"],
+    answer: vi.fn(async () =>
+      ownTask("p"),
+    ) as unknown as WorkTaskCalls["answer"],
+    comment: vi.fn(async () => {}) as unknown as WorkTaskCalls["comment"],
+    remove: vi.fn(async () => {}) as unknown as WorkTaskCalls["remove"],
+  });
+  const people = vi.fn(async () => []);
+  const port = taskPort(
+    "acme",
+    "Acme",
+    made,
+    people,
+    async () => [],
+    "Personal",
+  );
+
+  // A page opened before the list is read still asks this PC.
+  const detail = await port.get("p");
+  await port.move(detail, "finish");
+  await port.answer(detail, "q", { words: "Secret words" });
+  await port.comment(detail, "Secret comment");
+  await port.remove(detail);
+  await port.create({
+    id: "n",
+    title: "Secret new",
+    links: [],
+    buttons: [],
+    personal: true,
+  });
+
+  for (const call of [
+    made.task,
+    made.move,
+    made.answer,
+    made.comment,
+    made.remove,
+    made.create,
+  ]) {
+    expect(call).toHaveBeenCalledTimes(1);
+    const [space] = (call as unknown as { mock: { calls: string[][] } }).mock
+      .calls[0]!;
+    expect(space).toBe("");
+  }
+});
+
+test("mixes the person's own tasks in, each once over the pages", async () => {
+  const many = Array.from({ length: 60 }, (_, at) => {
+    const id = String(at).padStart(2, "0");
+    return at % 2 ? ownTask(id) : task(id, "acme");
+  });
+  const list = listing(many);
+  const made = calls({ list });
+  render(
+    <TasksPage
+      core={core}
+      org="acme"
+      name="Acme"
+      openPage={() => {}}
+      calls={made}
+    />,
+  );
+
+  const lines = () =>
+    [...document.querySelectorAll<HTMLElement>("[data-row]")].map(
+      (line) => line.textContent,
+    );
+  await waitFor(() => expect(lines()).toHaveLength(50));
+  const first = lines();
+  expect(screen.getAllByText("Personal").length).toBe(25);
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  const all = [...first, ...lines()];
+  expect(all).toHaveLength(60);
+  expect(new Set(all).size).toBe(60);
+
+  // Finding is done here: no request carries what is typed.
+  const asked = vi.mocked(list).mock.calls.length;
+  fireEvent.change(screen.getByRole("searchbox"), {
+    target: { value: "Secret 01" },
+  });
+  await waitFor(() => expect(lines()).toEqual(["Secret 01"]));
+  expect(vi.mocked(list).mock.calls.length).toBe(asked);
+});
+
+test("shows a person in no organization their own tasks, unmarked", async () => {
+  render(
+    <TasksPage
+      core={core}
+      org=""
+      name=""
+      openPage={() => {}}
+      calls={calls({ list: listing([ownTask("p")]) })}
+    />,
+  );
+
+  expect(await screen.findByText("Secret p")).toBeTruthy();
+  expect(screen.queryByText("Personal")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Space" })).toBeNull();
 });

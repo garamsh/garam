@@ -9,6 +9,8 @@ export const tasksKo: Record<keyof typeof tasksEn, string> = {
   "taskPages.filter.stage": "상태",
   "taskPages.filter.assignee": "담당",
   "taskPages.filter.requester": "맡긴 사람",
+  "taskPages.kind": "구분",
+  "taskPages.personal": "개인",
   "taskPages.filter.any": "전체",
   "taskPages.range": "{from}–{to} / {total}",
   "taskPages.previous": "이전",

@@ -29,6 +29,7 @@ export interface Written {
   due?: string;
   links: { link: string; title: string }[];
   buttons: string[];
+  personal: boolean;
 }
 
 const blank = (links: Written["links"]): Written => ({
@@ -38,6 +39,7 @@ const blank = (links: Written["links"]): Written => ({
   assignee: "",
   links,
   buttons: [],
+  personal: false,
 });
 
 // A task being written: what is in the window, who it may go to, and the
@@ -66,14 +68,15 @@ export function useDraft({
   useEffect(() => {
     if (!open) return;
     let gone = false;
-    port.people().then(
+    setPeople([]);
+    port.people(written.personal).then(
       (all) => !gone && setPeople(all),
       (error: unknown) => !gone && setFailed(why(error)),
     );
     return () => {
       gone = true;
     };
-  }, [open, port, why]);
+  }, [open, port, why, written.personal]);
 
   const assignee =
     people.find((one) => one.id === written.assignee) ?? people[0];
@@ -100,6 +103,7 @@ export function useDraft({
         label,
         kind: place === 0 ? "primary" : "default",
       })),
+      personal: written.personal || undefined,
     };
     try {
       const unshared = await port.create(draft);

@@ -325,8 +325,10 @@ function Screens({ core }: { core: Core }) {
   );
   const openInConsole = (of: string, screen?: ConsoleScreen | "products") =>
     void core.web().then((web) => core.openLink(web + consolePath(of, screen)));
-  // With no organization there is nothing of one to be on.
-  const shown = ofOrganization(view) && !screenOrg ? "bots" : view;
+  // With no organization there is nothing of one to be on, but the
+  // tasks, which are then the person's own.
+  const shown =
+    ofOrganization(view) && view !== "tasks" && !screenOrg ? "bots" : view;
   useEffect(() => {
     if (shown !== "inbox") setReviewing(false);
   }, [shown]);
@@ -1210,12 +1212,12 @@ function Screens({ core }: { core: Core }) {
                           enter(screenOf("chat"));
                       }}
                     />
-                  ) : shown === "tasks" && screenOrg ? (
+                  ) : shown === "tasks" ? (
                     <TasksPage
-                      key={screenOrg.id}
+                      key={screenOrg?.id ?? ""}
                       core={core}
-                      org={screenOrg.id}
-                      name={screenOrg.name}
+                      org={screenOrg?.id ?? ""}
+                      name={screenOrg?.name ?? ""}
                       openPage={openCowork}
                     />
                   ) : shown === "teams" && screenOrg ? (

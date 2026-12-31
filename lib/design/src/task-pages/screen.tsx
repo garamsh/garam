@@ -168,6 +168,7 @@ export function TasksScreen({
         {tasks && !none && (
           <TaskTable
             tasks={tasks}
+            beside={port.beside}
             busy={busy}
             open={choose}
             move={move}

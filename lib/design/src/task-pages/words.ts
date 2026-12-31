@@ -11,6 +11,8 @@ export type Word =
   | "taskPages.filter.stage"
   | "taskPages.filter.assignee"
   | "taskPages.filter.requester"
+  | "taskPages.kind"
+  | "taskPages.personal"
   | "taskPages.filter.any"
   | "taskPages.range"
   | "taskPages.previous"

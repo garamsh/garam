@@ -22,7 +22,12 @@ const daysFrom = (at: Date) =>
     (new Date(at).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / DAY,
   );
 
-// An organization's tasks (ADR-0475), the screens the phone draws too.
+// A page of the person's own, as a task of theirs links one.
+const OWN_PAGE = /^page\/([^/]+)$/;
+
+// An organization's tasks (ADR-0475) with the person's own beside them,
+// the screens the phone draws too. `org` is empty for a person in no
+// organization, who has their own alone.
 export function TasksPage({
   core,
   org,
@@ -40,9 +45,19 @@ export function TasksPage({
   const { spoken } = useLanguage();
   const format = useFormat();
   const cowork = useMemo(() => core.coworkSpace(org), [core, org]);
+  const own = useMemo(() => core.coworkSpace(""), [core]);
+  const ownName = t("taskPages.personal");
   const port = useMemo(
-    () => taskPort(org, name, calls, () => cowork.people()),
-    [org, name, calls, cowork],
+    () =>
+      taskPort(
+        org,
+        name,
+        calls,
+        () => cowork.people(),
+        () => own.people(),
+        ownName,
+      ),
+    [org, name, calls, cowork, own, ownName],
   );
   const [open, choose] = useHeld({ org, screen: "tasks" }, "");
   // What waits on the page being picked.
@@ -77,21 +92,25 @@ export function TasksPage({
       openLink: (link: string) => {
         const page = PAGE.exec(link);
         if (page) openPage(page[1]!, page[2]!);
+        const mine = OWN_PAGE.exec(link);
+        if (mine) openPage("", mine[1]!);
       },
-      pickDocument: () =>
-        new Promise<{ link: string; title: string } | undefined>((picked) =>
-          setPicking({
-            done: (page) => {
-              setPicking(undefined);
-              picked(
-                page && {
-                  link: `grn:${org}/iam/document/${page.id}`,
-                  title: page.name,
+      pickDocument: org
+        ? () =>
+            new Promise<{ link: string; title: string } | undefined>((picked) =>
+              setPicking({
+                done: (page) => {
+                  setPicking(undefined);
+                  picked(
+                    page && {
+                      link: `grn:${org}/iam/document/${page.id}`,
+                      title: page.name,
+                    },
+                  );
                 },
-              );
-            },
-          }),
-        ),
+              }),
+            )
+        : undefined,
     };
   }, [t, spoken, format, org, openPage]);
   return (

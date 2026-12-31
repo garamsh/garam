@@ -21,4 +21,4 @@
 ## Consequences
 
 - A PC's runs cost one call to open a way and one to end it, as a cluster's do.
-- A harness that ends processes of no run it can account for, as on macOS, opens no way, and its tools are reached as before (ADR 0149 decision 10).
+- A harness that ends processes of no run it can account for, as on macOS, opens no way, and its tools are reached as before (ADR 0149 decisions 7 and 13).

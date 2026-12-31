@@ -1046,3 +1046,34 @@ func runs(pid int) bool {
 
 	return err == nil && !strings.HasPrefix(string(stat[bytes.LastIndexByte(stat, ')')+1:]), " Z")
 }
+
+// A call of a socket's tool waits no longer than the run it came in, and one after it does not wait at all.
+func TestAdapter_ACallOfASocketsToolAfterItsRunDoesNotWait(t *testing.T) {
+	r := newRig(t, fakeProfile())
+	// A socket's path is short, so it is under a short folder of its own.
+	dir, err := os.MkdirTemp("", "tool")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	listener, err := net.Listen("unix", filepath.Join(dir, "hub.sock"))
+	require.NoError(t, err)
+	server := &http.Server{ReadHeaderTimeout: 10 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+	})}
+	go func() { _ = server.Serve(listener) }()
+	t.Cleanup(func() { _ = server.Close() })
+	require.NoError(t, os.WriteFile(r.path("hub-token"), []byte("hub-token\n"), 0o600))
+	r.spec.Tools = []v1alpha1.Tool{{Name: "hub", Socket: listener.Addr().String(), TokenFile: r.path("hub-token")}}
+	r.start("s", r.spec)
+	var servers []struct {
+		URL string `json:"url"`
+	}
+	require.NoError(t, json.Unmarshal(r.seen("s", "env").MCPServers, &servers))
+	require.Len(t, servers, 1)
+	url := servers[0].URL
+
+	client := &http.Client{Timeout: 10 * time.Second}
+	res, err := client.Post(url, "application/json", strings.NewReader("{}"))
+	require.NoError(t, err)
+	_ = res.Body.Close()
+	assert.Equal(t, http.StatusBadGateway, res.StatusCode)
+}

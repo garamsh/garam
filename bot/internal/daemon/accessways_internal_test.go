@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
 // wayTokens calls ada's way call at suffix, proven by key.
@@ -64,6 +66,55 @@ func TestAccessServer_TakesAWaysTokenUntilTheWayEnds(t *testing.T) {
 	require.Equal(t, http.StatusNoContent, status)
 	assert.Equal(t, http.StatusUnauthorized, taken(second))
 	assert.Equal(t, http.StatusUnauthorized, taken(reopened))
+}
+
+// Ending a Bot's ways leaves those of another Bot of the same host, though they are named alike (WAY-2).
+func TestAccessServer_EndsTheWaysOfTheCallersBotAlone(t *testing.T) {
+	s, place, provider, svc := socketAccess(t, v1alpha1.PlacePC, hubBot)
+	_, _, err := svc.PutObject(v1alpha1.KindBot, "bob", []byte(`{"apiVersion":"bot.garam.sh/v1alpha1","kind":"Bot","metadata":{"name":"bob"},`+
+		`"spec":{"persona":{"role":"Helper"},"agent":{"harness":"claude-code"},`+
+		`"workspaces":[{"name":"main","template":{"class":"standard","lifetime":"Bot"}}]`+hubBot+`}}`), Precondition{})
+	require.NoError(t, err)
+	bob, ok, err := svc.AccessBot("bob")
+	require.NoError(t, err)
+	require.True(t, ok)
+	place.uids = map[string]string{"ada": place.uid, "bob": bob.UID}
+	key := newKey(t)
+	// open acquires bot's workspace and opens a way of it, and answers whether its token is taken at the
+	// socket of that workspace.
+	open := func(bot string) func() int {
+		_, err := svc.PutToolList(bot, "hub", v1alpha1.ToolList{Tools: []v1alpha1.Tool{{Name: "echo", InputSchema: json.RawMessage(`{"type":"object"}`)}}})
+		require.NoError(t, err)
+		before, err := provider.List(t.Context())
+		require.NoError(t, err)
+		require.Equal(t, http.StatusOK, sendFor(t, s, place, key, bot, http.MethodPut, access.WorkspacesPath+"main").Code)
+		made, err := provider.List(t.Context())
+		require.NoError(t, err)
+		require.Len(t, made, len(before)+1)
+		var socket string
+		for _, ws := range made {
+			if !slices.ContainsFunc(before, func(b workspace.Workspace) bool { return b.Name == ws.Name }) {
+				socket = filepath.Join(ws.Spec.SocketDirs[0].Host, "hub")
+			}
+		}
+		response := sendFor(t, s, place, key, bot, http.MethodPut, access.WorkspacesPath+"main"+access.WaysSuffix+"/run")
+		require.Equal(t, http.StatusOK, response.Code)
+		var tokens access.SessionTokens
+		require.NoError(t, json.Unmarshal(response.Body.Bytes(), &tokens))
+		return func() int {
+			status, _ := rpc(t, socket, tokens.Tools["hub"].Token, "tools/list", map[string]any{})
+			return status
+		}
+	}
+	ada, other := open("ada"), open("bob")
+	require.Equal(t, http.StatusOK, ada(), "control: an open way's token is taken")
+	require.Equal(t, http.StatusOK, other(), "control: the other Bot's too")
+
+	response := sendFor(t, s, place, key, "ada", http.MethodDelete, access.WorkspacesPath+"main"+access.WaysSuffix)
+	require.Equal(t, http.StatusNoContent, response.Code)
+
+	assert.Equal(t, http.StatusUnauthorized, ada())
+	assert.Equal(t, http.StatusOK, other())
 }
 
 // A name that is no way's is refused, and a Bot holds no more than its ways allow.

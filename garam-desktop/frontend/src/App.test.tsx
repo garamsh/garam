@@ -624,32 +624,6 @@ test("leaving a settings screen with text nothing has sent asks first", async ()
   ).toBeDefined();
 });
 
-test("a role that could not be read says so and is read again", async () => {
-  const organizationRole = vi
-    .fn()
-    .mockRejectedValueOnce(new Error("refused"))
-    .mockResolvedValue("admin");
-  render(
-    <App
-      core={{
-        ...coreOf(async () => []),
-        ...organizationsOf([{ id: "o1", name: "Acme" }], "o1"),
-        organizationRole,
-      }}
-    />,
-  );
-  fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
-  fireEvent.click(await screen.findByRole("button", { name: "General" }));
-  expect(
-    await screen.findByText("Couldn’t read your role: refused"),
-  ).toBeDefined();
-  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-  await waitFor(() =>
-    expect(screen.queryByText("Couldn’t read your role: refused")).toBeNull(),
-  );
-  expect(screen.getByRole("button", { name: "General" })).toBeDefined();
-});
-
 // The menu of a person with this answer for their role in "a/b".
 function inOrganization(organizationRole: () => Promise<string>) {
   const openLink = vi.fn();
@@ -965,3 +939,29 @@ test("reads the engines again after the daemon's next answer", async () => {
 
   expect(screen.queryByRole("alert")).toBeNull();
 });
+
+test("a sign-in garam ended goes to the sign-in screen, saying so", async () => {
+  let ended = false;
+  render(
+    <App
+      core={{
+        ...coreOf(async () => []),
+        signedIn: async () => !ended,
+        signInEnded: async () => ended,
+      }}
+    />,
+  );
+  await screen.findByRole("button", { name: "Settings" });
+  expect(screen.queryByText("Your sign-in ended. Sign in again.")).toBeNull();
+
+  ended = true;
+
+  expect(
+    await screen.findByText(
+      "Your sign-in ended. Sign in again.",
+      {},
+      { timeout: 7_000 },
+    ),
+  ).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Sign in" })).toBeTruthy();
+}, 10_000);

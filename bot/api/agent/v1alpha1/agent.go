@@ -160,7 +160,8 @@ const (
 	SessionIdle SessionState = "idle"
 	// SessionWorking: a task is running.
 	SessionWorking SessionState = "working"
-	// SessionEnding: the last task has ended, and something it started has not (LEFT-1).
+	// SessionEnding: the last task has ended, and something it started has not, whether or not another
+	// task waits for it (LEFT-1).
 	SessionEnding  SessionState = "ending"
 	SessionUnknown SessionState = "unknown"
 )
@@ -170,7 +171,8 @@ type Session struct {
 	ID    string       `json:"id"`
 	Spec  SessionSpec  `json:"spec"`
 	State SessionState `json:"state"`
-	// Task is the running task's identifier, empty while idle.
+	// Task is the running task's identifier, or while `ending` the one that waits, empty where there is
+	// none.
 	Task string `json:"task,omitempty"`
 	// ResultDirs are the directories of the workspace where the harness saves what calls answered,
 	// absolute and clean, absent where the adapter knows none (STEP-2). Since 0.17.0.

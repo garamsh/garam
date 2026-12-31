@@ -155,39 +155,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/orgs/Computers.tsx",
-    "to": "src/settings/InSettings.tsx",
-    "unresolvedTo": "../settings/InSettings",
-    "dependencyTypes": ["local", "import"],
-    "rule": {
-      "severity": "error",
-      "name": "order-orgs"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/orgs/Members.tsx",
-    "to": "src/settings/InSettings.tsx",
-    "unresolvedTo": "../settings/InSettings",
-    "dependencyTypes": ["local", "import"],
-    "rule": {
-      "severity": "error",
-      "name": "order-orgs"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/orgs/OrgAccess.tsx",
-    "to": "src/settings/InSettings.tsx",
-    "unresolvedTo": "../settings/InSettings",
-    "dependencyTypes": ["local", "import"],
-    "rule": {
-      "severity": "error",
-      "name": "order-orgs"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/orgs/OrgHere.tsx",
     "to": "src/settings/InSettings.tsx",
     "unresolvedTo": "../settings/InSettings",
@@ -202,17 +169,6 @@
     "from": "src/orgs/OrgHome.tsx",
     "to": "src/inbox/applications.ts",
     "unresolvedTo": "../inbox/applications",
-    "dependencyTypes": ["local", "import"],
-    "rule": {
-      "severity": "error",
-      "name": "order-orgs"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/orgs/OrgInvitations.tsx",
-    "to": "src/settings/InSettings.tsx",
-    "unresolvedTo": "../settings/InSettings",
     "dependencyTypes": ["local", "import"],
     "rule": {
       "severity": "error",

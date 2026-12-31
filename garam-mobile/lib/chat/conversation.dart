@@ -8,6 +8,7 @@ import 'more_row.dart';
 import 'owner_words.dart';
 import 'raised.dart';
 import 'reply.dart';
+import 'send_line.dart';
 import 'work_line.dart';
 
 /// What was said, the latest at the bottom. What was there when the chat
@@ -23,6 +24,7 @@ class Conversation extends StatefulWidget {
     required this.onOlder,
     required this.onRest,
     required this.onSteps,
+    required this.onAllow,
   });
 
   final Chat chat;
@@ -32,6 +34,10 @@ class Conversation extends StatefulWidget {
   final VoidCallback onOlder;
   final void Function(String entryId) onRest;
   final void Function(String workId) onSteps;
+
+  /// Leads to where a waiting send is allowed, null where this phone
+  /// cannot allow it.
+  final VoidCallback? onAllow;
 
   @override
   State<Conversation> createState() => _ConversationState();
@@ -83,6 +89,11 @@ class _ConversationState extends State<Conversation> {
     if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
   });
 
+  /// Whether [entry] is a line under words, pressed a little below what
+  /// it shows.
+  static bool _isLine(ChatEntry? entry) =>
+      entry is WorkLine || entry is SendLine;
+
   @override
   void dispose() {
     _scroll.dispose();
@@ -116,7 +127,7 @@ class _ConversationState extends State<Conversation> {
           entry.rest,
           OwnerWordsView(
             entry,
-            gapBelow: next is! WorkLine,
+            gapBelow: !_isLine(next),
             onTakeBack: () => widget.onTakeBack(entry.id),
             onSendAgain: () => widget.onSendAgain(entry.id),
           ),
@@ -145,6 +156,7 @@ class _ConversationState extends State<Conversation> {
               ? () => widget.onSteps(entry.work)
               : null,
         ),
+        SendLine() => SendLineView(pc: widget.chat.pc, onOpen: widget.onAllow),
         BotReply() => whole(
           entry,
           entry.rest,
@@ -158,8 +170,7 @@ class _ConversationState extends State<Conversation> {
       final previous = index == 0 ? null : entries[index - 1];
       return KeyedSubtree(
         key: ValueKey(entry.id),
-        // The line of a work is pressed a little below what it shows.
-        child: previous is WorkLine && entry is BotReply
+        child: _isLine(previous) && entry is BotReply
             ? Raised(by: WorkMeasures.reachBelow, child: said)
             : said,
       );

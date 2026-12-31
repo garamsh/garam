@@ -149,15 +149,28 @@ func (c *Client) SetBotsMemory(ctx context.Context, limit uint64) error {
 	return nil
 }
 
+// KeptWithoutEffect are the names of the Bots whose choice to turn
+// isolation off is kept though it takes no effect now (OBJ-12), in order:
+// a change of the Bot would bring it back. A daemon that does not say the
+// choice is kept answers none.
+func (c *Client) KeptWithoutEffect(ctx context.Context) ([]string, error) {
+	return c.botsThat(ctx, func(e v1alpha1.Entry) bool { return e.IsolationOff && !e.Unisolatable })
+}
+
 // unisolated are the names of the Bots whose isolation is off.
 func (c *Client) unisolated(ctx context.Context) ([]string, error) {
+	return c.botsThat(ctx, func(e v1alpha1.Entry) bool { return e.Unisolated })
+}
+
+// botsThat are the names of the Bots whose entry is so, in order.
+func (c *Client) botsThat(ctx context.Context, so func(v1alpha1.Entry) bool) ([]string, error) {
 	objects, err := c.list(ctx, v1alpha1.KindBot)
 	if err != nil {
 		return nil, err
 	}
 	var bots []string
 	for key, e := range objects {
-		if e.Unisolated {
+		if so(e) {
 			bots = append(bots, strings.TrimPrefix(key, v1alpha1.KindBot+"/"))
 		}
 	}

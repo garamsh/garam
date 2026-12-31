@@ -383,4 +383,20 @@ func TestRemoteHub_PlacesACardAsThePageOfItsChatDoes(t *testing.T) {
 	require.Len(t, changes, 1, "a card changes the message it is under")
 	assert.Equal(t, "LAST", changes[0].Message)
 	assert.NotZero(t, changes[0].Place)
+
+	// A card asked in a turn is under no message until the turn ends, and
+	// the bot's answer may have been read by then.
+	_, through, _, err = h.Changes(t.Context(), "mira", 0, 100)
+	require.NoError(t, err)
+	_, err = h.db.ExecContext(t.Context(), "UPDATE tasks SET state = 'done', ended_at = 10 WHERE message = 'BUSY'")
+	require.NoError(t, err)
+
+	changes, _, _, err = h.Changes(t.Context(), "mira", through, 100)
+	require.NoError(t, err)
+	var said []string
+	for _, one := range changes {
+		said = append(said, one.Message)
+		assert.NotZero(t, one.Place, one.Message)
+	}
+	assert.Contains(t, said, "EARLY", "the message the card is now under")
 }

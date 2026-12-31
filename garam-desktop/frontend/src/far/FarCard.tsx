@@ -68,3 +68,13 @@ export function FarCard({
     </section>
   );
 }
+
+// A send that waits under a message: it is allowed on that PC alone, so
+// the line says where and nothing of what would be sent.
+export function SendWaits({ name }: { name: string }) {
+  return (
+    <p className="mt-3 w-full min-w-0 rounded-xl border p-3 text-sm break-keep text-muted-foreground">
+      <Named word="far.allowThere" name={name} />
+    </p>
+  );
+}

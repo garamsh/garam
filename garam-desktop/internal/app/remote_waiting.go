@@ -135,34 +135,57 @@ func (h *RemoteHub) place(ctx context.Context, all []remote.Waiting) error {
 	return nil
 }
 
-// cardsUnder answers, of each card among changes, the message of the
-// chat with bot that it is shown under.
-func (h *RemoteHub) cardsUnder(ctx context.Context, bot string, changes []message.Change) (map[string]string, error) {
+// cardsUnder answers the message of the chat with bot that each card is
+// shown under: under, of each card among changes, and answered, of each turn
+// among changes that ended and asked one.
+func (h *RemoteHub) cardsUnder(ctx context.Context, bot string, changes []message.Change) (under, answered map[string]string, err error) {
 	changed := func(one message.Change) bool { return one.Kind == message.ChangeCard }
-	if h.waits == nil || !slices.ContainsFunc(changes, changed) {
-		return nil, nil
+	if h.waits == nil || !slices.ContainsFunc(changes, func(one message.Change) bool { return changed(one) || endedWork(one) }) {
+		return nil, nil, nil
 	}
 	asked, err := h.waits.turns(ctx, bot)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	ended := map[string]bool{}
+	for _, one := range changes {
+		if endedWork(one) {
+			ended[one.ID] = true
+		}
+	}
+	answered = map[string]string{}
 	var turns []string
+	for _, turn := range asked {
+		if ended[turn] {
+			turns = append(turns, turn)
+		}
+	}
 	for _, one := range changes {
 		if turn := asked[one.ID]; changed(one) && turn != "" {
 			turns = append(turns, turn)
 		}
 	}
-	under, err := h.under(ctx, bot, turns)
+	shown, err := h.under(ctx, bot, turns)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	out := map[string]string{}
+	under = map[string]string{}
 	for _, one := range changes {
 		if changed(one) {
-			out[one.ID] = under[asked[one.ID]]
+			under[one.ID] = shown[asked[one.ID]]
 		}
 	}
-	return out, nil
+	for turn := range ended {
+		if at := shown[turn]; at != turn {
+			answered[turn] = at
+		}
+	}
+	return under, answered, nil
+}
+
+// endedWork says whether one is a turn that is over.
+func endedWork(one message.Change) bool {
+	return one.Kind == message.ChangeWork && one.Work != nil && one.Work.EndedAt != nil
 }
 
 // under answers where the page of the chat with bot shows what each of

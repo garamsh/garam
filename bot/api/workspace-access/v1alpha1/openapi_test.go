@@ -35,6 +35,9 @@ func TestOpenAPI_MatchesTheGoTypes(t *testing.T) {
 		"PUT "+one+v1alpha1.FilesSuffix,
 		"GET "+one+v1alpha1.DialSuffix,
 		"POST "+one+v1alpha1.TokensSuffix,
+		"DELETE "+one+v1alpha1.WaysSuffix,
+		"PUT "+one+v1alpha1.WaysSuffix+"/{way}",
+		"DELETE "+one+v1alpha1.WaysSuffix+"/{way}",
 	)
 	c.Done()
 }

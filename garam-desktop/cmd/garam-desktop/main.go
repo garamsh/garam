@@ -94,6 +94,8 @@ func main() {
 			return
 		}
 	}
+	requireWebView()
+	nameToastActivator("garam")
 	parts := newBackground(follow.begins())
 	// The work beside the parts ends with them.
 	working, endWork := context.WithCancel(context.Background())

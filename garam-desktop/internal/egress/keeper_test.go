@@ -708,12 +708,18 @@ func TestKeeper_HoldsAQuestionForATokenUntilAnAppAnswers(t *testing.T) {
 	broker, err := net.Listen("unix", one.TokenBroker())
 	require.NoError(t, err)
 	defer func() { _ = broker.Close() }()
-	got, err := broker.Accept()
-	require.NoError(t, err)
-	question := make([]byte, len("which token?"))
-	_, err = io.ReadFull(got, question)
-	require.NoError(t, err)
-	assert.Equal(t, "which token?", string(question))
+	require.NoError(t, broker.(*net.UnixListener).SetDeadline(time.Now().Add(soon)))
+	var got net.Conn
+	for question := make([]byte, len("which token?")); string(question) != "which token?"; {
+		if got != nil {
+			_ = got.Close() // the gateway's own, which it keeps open
+		}
+		got, err = broker.Accept()
+		require.NoError(t, err)
+		require.NoError(t, got.SetReadDeadline(time.Now().Add(soon)))
+		_, err = io.ReadFull(got, question)
+		require.NoError(t, err)
+	}
 	_, err = io.WriteString(got, "this one")
 	require.NoError(t, err)
 	require.NoError(t, got.Close())

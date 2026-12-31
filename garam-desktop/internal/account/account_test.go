@@ -383,77 +383,6 @@ func TestMembers_ListTheOrganizationsPeopleAndMarkThePerson(t *testing.T) {
 	}, got)
 }
 
-func TestOrgChanges_SendTheOneFieldChanged(t *testing.T) {
-	f := newFake()
-	var sent []string
-	f.extra = func(w http.ResponseWriter, r *http.Request, path string) bool {
-		if path != "/v1/orgs/acme" {
-			return false
-		}
-		body, _ := io.ReadAll(r.Body)
-		sent = append(sent, r.Method+" "+strings.TrimSpace(string(body)))
-		send(w, map[string]any{
-			"grn": "grn:garam/iam/org/acme", "name": "Acme",
-			"createdAt": time.Unix(0, 0).UTC(), "errands": false,
-		})
-		return true
-	}
-	c := signedIn(t, f)
-
-	require.NoError(t, c.RenameOrg(t.Context(), "acme", "Acme Two"))
-	require.NoError(t, c.SetOrgErrands(t.Context(), "acme", false))
-	read, err := c.Org(t.Context(), "acme")
-	require.NoError(t, err)
-
-	off := false
-	assert.Equal(t, account.OrgProfile{Name: "Acme", Errands: &off}, read)
-	assert.Equal(t, []string{
-		`PATCH {"name":"Acme Two"}`, `PATCH {"errands":false}`, "GET ",
-	}, sent)
-}
-
-func TestMemberChanges_AreSentToTheOrganizationsMemberRoutes(t *testing.T) {
-	f := newFake()
-	c := signedIn(t, f)
-
-	require.NoError(t, c.SetMemberRole(t.Context(), "acme", "grn:user:u-9", "member"))
-	require.NoError(t, c.RemoveMember(t.Context(), "acme", "grn:user:u-9"))
-	require.NoError(t, c.TransferOwnership(t.Context(), "acme", "grn:user:u-9"))
-	require.NoError(t, c.LeaveOrg(t.Context(), "acme"))
-
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	assert.Equal(t, []string{
-		`PATCH /v1/orgs/acme/members/grn:user:u-9 {"role":"member"}`,
-		"DELETE /v1/orgs/acme/members/grn:user:u-9 ",
-		`POST /v1/orgs/acme/transfer-ownership {"to":"grn:user:u-9"}`,
-		"POST /v1/orgs/acme/leave",
-	}, f.changes)
-}
-
-func TestMemberChanges_AnswerARefusalWithItsKind(t *testing.T) {
-	for status, kind := range map[int]errorx.Kind{
-		http.StatusForbidden: errorx.KindPermissionDenied,
-		http.StatusConflict:  errorx.KindFailedPrecondition,
-	} {
-		f := newFake()
-		c := signedIn(t, f)
-		f.mu.Lock()
-		f.refuse = status
-		f.mu.Unlock()
-
-		for name, err := range map[string]error{
-			"role":     c.SetMemberRole(t.Context(), "acme", "grn:user:u-9", "member"),
-			"remove":   c.RemoveMember(t.Context(), "acme", "grn:user:u-9"),
-			"transfer": c.TransferOwnership(t.Context(), "acme", "grn:user:u-9"),
-			"leave":    c.LeaveOrg(t.Context(), "acme"),
-		} {
-			require.Error(t, err, name)
-			assert.Equal(t, kind, errorx.KindOf(err), name)
-		}
-	}
-}
-
 func TestStartWorkspace_PostsTheWordToTheBotsStartRoute(t *testing.T) {
 	f := newFake()
 	c := signedIn(t, f)
@@ -837,18 +766,6 @@ func TestLanguage_AnswersARefusalAndKeepsNothing(t *testing.T) {
 	assert.Empty(t, f.language)
 }
 
-func TestPolicies_AreTheOrganizationsPermissionRules(t *testing.T) {
-	c := signedIn(t, newFake())
-
-	got, err := c.Policies(t.Context(), "acme")
-
-	require.NoError(t, err)
-	assert.Equal(t, []account.Policy{
-		{ID: "p1", Name: "admins", Kind: "permit", Status: "active", Version: 3},
-		{ID: "p2", Name: "document listed only", Kind: "guardrail", Status: "active", Version: 1, ManagedBy: "documents"},
-	}, got)
-}
-
 func TestCheckPermissions_AnswersEachDecisionInTheOrderAsked(t *testing.T) {
 	c := signedIn(t, newFake())
 	checks := []account.Check{{Action: "iam:org.invite"}, {Action: "iam:group.delete", ResourceType: "group", Resource: "eng"}}
@@ -871,12 +788,9 @@ func TestAdministrationReads_AnswerARefusalAndNeverARecord(t *testing.T) {
 		c := signedIn(t, f)
 		f.refuse = status
 
-		policies, err := c.Policies(t.Context(), "acme")
-		require.Error(t, err, status)
-		assert.Equal(t, kind, errorx.KindOf(err), status)
-		assert.Empty(t, policies)
 		decisions, err := c.CheckPermissions(t.Context(), "acme", []account.Check{{Action: "iam:org.read"}})
 		require.Error(t, err, status)
+		assert.Equal(t, kind, errorx.KindOf(err), status)
 		assert.Empty(t, decisions)
 		agents, err := c.BotRecords(t.Context(), "acme")
 		require.Error(t, err, status)

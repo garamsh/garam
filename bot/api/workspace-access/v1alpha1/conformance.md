@@ -69,6 +69,7 @@ The connector's fixture on kind (garam-bot#1252) reaches what kube-apiserver and
 
 - **Not caught by design.** `TRUST-1/a tool's trust, where answered, …` skips where the server answers no tool trust, as TRUST-1 allows ("MAY be absent"), so a server that drops the member skips the case and does not fail it. A server whose fixture answers `cannotModel` for `--federated-tool` or `--unavailable-tool` skips the cases that place such a tool.
 - **Pending.** `WS-1/a bot whose tools the place holds no view of yet waits, …` always skips: no subcommand withholds the place's view of a bot's tools, so the suite does not check the wait of WS-1, WS-2 and TOK-1, and the connector's tests hold it.
+- **Pending.** WAY-1 and WAY-2 have no case: no subcommand has a place serve a tool marked `way`, and the reference serves none. `operator/internal/workspaceaccess`'s `TestWays_...`, `operator/cmd/connector`'s `TestTaskTools_TakeAWaysTokenUntilTheWayEnds` and `pkg/toolproxy`'s `ways_test.go` hold them for the connector.
 
 Each case is a subtest of `TestServer`.
 
@@ -91,6 +92,8 @@ Each case is a subtest of `TestServer`.
 | DIAL-4 | `DIAL-4/a dial closes when its instance ends`, `DIAL-4/a dial closes when its bot is gone`, `DIAL-4/a dial closes when its workspace stops`, `DIAL-4/a dial closes when its bot is unassigned from its host` |
 | TRUST-1 | `TRUST-1/a tool's trust, where answered, is PEM roots, as CheckTrust takes them`, which skips where the server answers none. A root answered beside another for an hour before the tool proxy serves it needs a proxy that rotates; the connector's tests hold it for the cluster. The model's trust is removed in release 0.11.0, with its case |
 | TOK-1 | `TOK-1/session tokens name the model and every tool`, `TOK-1/where the harness reaches its model by the place owner's login, session tokens name no model, and a socket tool's token`, `TOK-1/a federated tool's token is answered for its subject, and waits without one`, `TOK-1/a subject for another tool, empty, too long, of another audience, too long-lived, expired or another bot's is refused`, `TOK-1/a subject for one of two federated tools waits`, `TOK-1/a server with no issuer answers waiting_for_gateway`. Each subject is the fixture's `credential` of the tool's audience, for an instance of the calling bot, of another bot, or with `--lifetime` or `--expired`. That no subject is kept past the answer, the check of a subject's Pod at a cluster, and the wait for a view of a bot's tools, which the fixture always holds, are the connector's tests'. The wait's case is pending (WS-1) |
+| WAY-1, WAY-2 | The connector's tests, as the pending cases above say |
+| WAY-3 | the client's, `internal/bot`'s `way_test.go` |
 | LIMIT-1 | `LIMIT-1/a bot past its limit is answered 429 alone, for each call that reaches a provider or an issuer`, `LIMIT-1/a call refused before a provider or an issuer is asked takes nothing` |
 | LIMIT-2 | `LIMIT-2/an instance past its request limit is answered 429, refused requests counted`, `LIMIT-2/a host's request limit is each of its bots' own` |
 | LIMIT-3 | DIAL-3's cases |

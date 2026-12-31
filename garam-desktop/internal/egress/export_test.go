@@ -23,5 +23,12 @@ func LinuxAt(dir string) (back func()) {
 	return func() { linuxSockets = was }
 }
 
+// ReleaseIs has the app be one that links release.
+func ReleaseIs(is string) (back func()) {
+	was := release
+	release = func() string { return is }
+	return func() { release = was }
+}
+
 // Limit has g wait for no call longer than limit.
 func Limit(g *Gateway, limit time.Duration) { g.limit = limit }

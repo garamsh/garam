@@ -4,6 +4,7 @@ package pctoldtest
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -31,9 +32,12 @@ func Content(t *testing.T, members string, left, off time.Duration) string {
 	return fmt.Sprintf(`{"until":%f,"wall":%f,%s}`, until, wall, members)
 }
 
-// Write replaces file whole.
+// Write replaces file whole, in a folder that no other account may write.
 func Write(t *testing.T, file, content string) {
 	t.Helper()
+	if err := os.Chmod(filepath.Dir(file), 0o700); err != nil { //nolint:gosec // a folder has to be opened
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(file+".new", []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}

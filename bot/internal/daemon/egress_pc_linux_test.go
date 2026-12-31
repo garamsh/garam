@@ -15,7 +15,7 @@ import (
 )
 
 // In garam's Linux on a PC, a declared host is resolved only while the PC's addresses are told, and never to
-// one of them.
+// one of them or of their networks.
 func TestService_AllowsNoAddressOfThePCAroundItsLinux(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "pc-addresses")
 	t.Setenv(pcaddress.Variable, file)
@@ -39,6 +39,9 @@ func TestService_AllowsNoAddressOfThePCAroundItsLinux(t *testing.T) {
 	tell(addresses[0].String())
 	f.clock.Add(10 * time.Minute)
 	assert.Equal(t, "NoAllowedHosts", reason(), "it is the PC's own")
+
+	tell(addresses[0].Next().String())
+	assert.Equal(t, "NoAllowedHosts", reason(), "it is in the PC's network")
 
 	tell("198.51.100.7")
 	assert.Equal(t, "HostsEnforced", reason(), "the PC has another, so the host is resolved again")

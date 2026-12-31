@@ -16,6 +16,7 @@ import (
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/claudeadapter"
 	"github.com/garamsh/garam/bot/internal/claudeadapter/claudetest"
+	"github.com/garamsh/garam/bot/internal/enginetest"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
 )
 
@@ -28,6 +29,7 @@ func TestEngine_PutsThePlacesProgramBeforeEveryShell(t *testing.T) {
 	if command == "" {
 		t.Skip("GARAM_BOT_CLAUDE names the Claude Code to run; `make test-login-engine` installs it")
 	}
+	enginetest.Home(t)
 	root, files, ran := t.TempDir(), t.TempDir(), t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(files, "model"), []byte("model-key"), 0o600))
 	// The place's program is this script, which keeps each line it is given

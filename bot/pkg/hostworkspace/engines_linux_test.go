@@ -33,6 +33,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/enginetest"
 	"github.com/garamsh/garam/bot/internal/hostnet"
 )
 
@@ -308,6 +309,7 @@ func realEngineOf(t *testing.T, harness string) realEngine {
 	if program == "" {
 		t.Skipf("%s names no program of the engine", variable)
 	}
+	enginetest.Home(t)
 	if harness == ClaudeHarness {
 		return realEngine{
 			program: program, file: "login/.credentials.json", ask: program + " -p hi", signIn: []string{"auth", "login"},

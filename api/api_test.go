@@ -213,3 +213,56 @@ func TestNoRequestLowersTheMarkOfOutsideWords(t *testing.T) {
 		t.Error("control: a task does not say whether outside words are in it")
 	}
 }
+
+// Preparing and downloading a company's data, and allowing what garam's
+// staff read, take a browser's session alone; the rest of each takes any
+// session, and none takes a bot's token (ADR-0484).
+func TestCompanyDataAndStaffAccessTakeNoBotsToken(t *testing.T) {
+	browser := []string{"prepareOrgExport", "downloadOrgExport", "allowStaffAccess", "changeStaffAccess"}
+	anySession := []string{
+		"listOrgExports", "cancelOrgExport", "deleteOrgExport", "listOrgExportPassed",
+		"listStaffGrants", "endStaffAccess",
+	}
+	all := operations(t, api.OpenAPI)
+	// The `security` an operation states, with every entry of it, and
+	// nothing where it takes the document's sessions.
+	stated := regexp.MustCompile(`(?m)^      security:.*\n(?:        .*\n)*`)
+	security := func(id string) string {
+		op, ok := all[id]
+		if !ok {
+			t.Errorf("openapi.yaml has no operation %s", id)
+		}
+		return strings.Join(stated.FindAllString(op.text, -1), "")
+	}
+	for _, id := range browser {
+		if got := security(id); got != "      security:\n        - sessionCookie: []\n" {
+			t.Errorf("%s takes %q, want a browser's session alone", id, got)
+		}
+	}
+	for _, id := range anySession {
+		if got := security(id); got != "" {
+			t.Errorf("%s states its own security %q, want the sessions every operation takes", id, got)
+		}
+	}
+	// Control: the reader sees a bot's token where an operation takes one.
+	if got := security("listBotSkills"); got == "" {
+		t.Error("control: no security read for listBotSkills")
+	}
+	if !bytes.Contains(api.OpenAPI, []byte("security:\n  - sessionCookie: []\n  - sessionBearer: []\n")) {
+		t.Error("control: the document's sessions are not the two expected")
+	}
+}
+
+// A grant to garam's staff cannot be written without an end: the
+// request names one of three lengths and the answer carries the date.
+func TestAStaffGrantHasAnEnd(t *testing.T) {
+	for _, want := range []string{
+		"      required: [reason, days]\n",
+		"          enum: [1, 3, 7]\n",
+		"      required: [id, state, endsAt]\n",
+	} {
+		if !bytes.Contains(api.OpenAPI, []byte(want)) {
+			t.Errorf("openapi.yaml lacks %q", want)
+		}
+	}
+}

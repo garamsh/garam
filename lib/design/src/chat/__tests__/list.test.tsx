@@ -36,6 +36,8 @@ const words: ChatListWords = {
   save: "Save",
   deleteTitle: (name) => `Delete ${name}?`,
   deleteTitleMany: (count) => `Delete ${count}?`,
+  deletedTitle: "Deleted it",
+  deletedTitleMany: (count) => `Deleted ${count}`,
   deleting: "Deleting",
   ok: "OK",
   orgFilter: "Organization",
@@ -109,6 +111,21 @@ test("asks again about the chats that did not go, then says it closed", async ()
 
   expect(screen.queryByRole("alertdialog")).toBeNull();
   expect(onDeleteClosed).toHaveBeenCalledOnce();
+});
+
+test("heads what stayed of a deleted chat with that it was deleted", async () => {
+  render(
+    draw([chat("Ada")], {
+      port: port({ remove: async () => ({ left: [], note: "A log stays." }) }),
+    }),
+  );
+  await press("Manage Ada");
+  await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+
+  await press("Delete");
+
+  expect(screen.getByRole("alertdialog")).toHaveAccessibleName("Deleted it");
+  expect(screen.getByText("A log stays.")).toBeInTheDocument();
 });
 
 test("lists every organization again for a chat opened outside the chosen one", async () => {

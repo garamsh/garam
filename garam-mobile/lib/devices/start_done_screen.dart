@@ -13,14 +13,14 @@ class StartDoneScreen extends StatelessWidget {
   const StartDoneScreen({
     super.key,
     required this.canAdd,
-    required this.openProfile,
+    required this.openSessions,
   });
 
   /// Whether a PC can be added from here.
   final bool canAdd;
 
   /// Opens where a lost device is signed out.
-  final VoidCallback openProfile;
+  final VoidCallback openSessions;
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +33,7 @@ class StartDoneScreen extends StatelessWidget {
       below: [
         LinkWords(
           words.startOverLost,
-          onPressed: openProfile,
+          onPressed: openSessions,
           style: LinkMeasures.line
               .style(paletteOf(context).mutedForeground)
               .copyWith(decoration: TextDecoration.underline),

@@ -9,7 +9,7 @@ import '../design/theme.dart';
 import '../l10n/app_localizations.dart';
 import 'devices_port.dart';
 
-/// The number to write on the browser, and how long it still holds. It
+/// The number to write on the new PC, and how long it still holds. It
 /// answers true where the person goes on, which allows nothing, the
 /// exception that ended the approval, or null where they turned back.
 class NumberShowScreen extends StatefulWidget {

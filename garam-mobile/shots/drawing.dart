@@ -1063,90 +1063,28 @@ final keptTexts = <(String, double, int, int)>[('line', 13.5, 400, _muted)];
 
 // What is added (b-add-kind).
 const addKindIos = <Drawn>[
-  ('grab', 231, 584, 38, 5),
-  ('title', null, 611, null, 31.1),
-  ('phone row', 0, 656, 500, 68),
-  ('pc row', 0, 724, 500, 68),
-  ('pc icon', 16, 746, 24, 24),
-  ('pc name', 54, 734.8, null, 24.8),
-  ('pc when', 54, 759.5, null, 21.8),
-  ('browser row', 0, 792, 500, 68),
-  ('browser icon', 16, 814, 24, 24),
-  ('browser chevron', 464, 816, 20, 20),
+  ('grab', 231, 652, 38, 5),
+  ('title', null, 679, null, 31.1),
+  ('phone row', 0, 724, 500, 68),
+  ('pc row', 0, 792, 500, 68),
+  ('pc icon', 16, 814, 24, 24),
+  ('pc name', 54, 802.8, null, 24.8),
+  ('pc when', 54, 827.5, null, 21.8),
 ];
 
 const addKindAndroid = <Drawn>[
-  ('grab', 231, 594, 38, 5),
-  ('title', null, 621, null, 31.1),
-  ('phone row', 0, 666, 500, 68),
-  ('pc row', 0, 734, 500, 68),
-  ('pc icon', 16, 756, 24, 24),
-  ('pc name', 54, 744.8, null, 24.8),
-  ('browser row', 0, 802, 500, 68),
-  ('browser icon', 16, 824, 24, 24),
+  ('grab', 231, 662, 38, 5),
+  ('title', null, 689, null, 31.1),
+  ('phone row', 0, 734, 500, 68),
+  ('pc row', 0, 802, 500, 68),
+  ('pc icon', 16, 824, 24, 24),
+  ('pc name', 54, 812.8, null, 24.8),
 ];
 
 final addKindTexts = <(String, double, int, int)>[
   ('title', 23, 650, _foreground),
   ('pc name', 16.5, 600, _foreground),
   ('pc when', 14.5, 400, _muted),
-];
-
-// Allowing a browser (b-add-web-confirm, b-add-web-done).
-const addWebConfirmIos = <Drawn>[
-  ('back', 4, 57, 44, 44),
-  ('tile', 206, 293, 88, 88),
-  ('icon', 230, 317, 40, 40),
-  ('title', null, 407, null, 62.1),
-  ('name', null, 475, null, 23.3),
-  ('role', null, 504.3, null, 23.3),
-  ('gives', null, 533.5, null, 23.3),
-  ('unasked', null, 562.8, null, 23.3),
-  ('cancel', 24, 798, 220, 54),
-  ('allow', 256, 798, 220, 54),
-];
-
-const addWebConfirmAndroid = <Drawn>[
-  ('back', 4, 50, 44, 44),
-  ('tile', 206, 294.5, 88, 88),
-  ('icon', 230, 318.5, 40, 40),
-  ('title', null, 408.5, null, 62.1),
-  ('name', null, 476.5, null, 23.3),
-  ('role', null, 505.8, null, 23.3),
-  ('gives', null, 535, null, 23.3),
-  ('unasked', null, 564.3, null, 23.3),
-  ('cancel', 24, 808, 220, 54),
-  ('allow', 256, 808, 220, 54),
-];
-
-const addWebDoneIos = <Drawn>[
-  ('tile', 206, 308.7, 88, 88),
-  ('icon', 228, 330.7, 44, 44),
-  ('title', null, 422.7, null, 31.1),
-  ('then', null, 459.8, null, 46.5),
-  ('ok', 24, 798, 452, 54),
-];
-
-const addWebDoneAndroid = <Drawn>[
-  ('tile', 206, 310.2, 88, 88),
-  ('icon', 228, 332.2, 44, 44),
-  ('title', null, 424.2, null, 31.1),
-  ('then', null, 461.3, null, 46.5),
-  ('ok', 24, 808, 452, 54),
-];
-
-final addWebConfirmTexts = <(String, double, int, int)>[
-  ('title', 23, 650, _foreground),
-  ('name', 15.5, 600, _foreground),
-  ('role', 15.5, 400, _muted),
-  ('gives', 15.5, 400, _muted),
-  ('allow', 16, 600, _primaryInk),
-];
-
-final addWebDoneTexts = <(String, double, int, int)>[
-  ('title', 23, 650, _foreground),
-  ('then', 15.5, 400, _muted),
-  ('ok', 16, 600, _primaryInk),
 ];
 
 // Allowing a new phone by the code this one shows (b-add-phone-qr,
@@ -1221,12 +1159,12 @@ const linkPhoneAndroid = <Drawn>[
   ('connect', 256, 808, 220, 54),
 ];
 
-// Allowing a browser by numbers (b-add-web-scan, -num, -num-ok, -wrong,
+// Allowing by numbers, with a PC's words (b-add-web-scan, -num, -num-ok, -wrong,
 // -late and -blocked).
 
-const addWebLinkIos = <Drawn>[('link', 199.5, 798, 101, 44)];
+const addNumLinkIos = <Drawn>[('link', 199.5, 798, 101, 44)];
 
-const addWebNumIos = <Drawn>[
+const addNumIos = <Drawn>[
   ('back', 4, 57, 44, 44),
   ('title', 24, 119, 452, 70.2),
   ('line', 24, 195.2, null, 24),
@@ -1236,7 +1174,7 @@ const addWebNumIos = <Drawn>[
   ('last cell', 374, 253.2, 50, 60),
 ];
 
-const addWebShowIos = <Drawn>[
+const addNumShowIos = <Drawn>[
   ('back', 4, 57, 44, 44),
   ('title', 24, 119, 452, 70.2),
   ('line', 24, 195.2, null, 48),
@@ -1247,22 +1185,22 @@ const addWebShowIos = <Drawn>[
   ('next', 256, 804, 224, 54),
 ];
 
-const addWebWrongIos = <Drawn>[
+const addNumWrongIos = <Drawn>[
   ('title', null, 382.2, null, 62.1),
   ('then', null, 450.3, null, 46.5),
   ('close', 24, 798, 220, 54),
   ('again', 256, 798, 220, 54),
 ];
 
-const addWebBlockedIos = <Drawn>[
+const addNumBlockedIos = <Drawn>[
   ('title', null, 409.4, null, 31),
   ('then', null, 446.4, null, 23.3),
   ('close', 24, 798, 452, 54),
 ];
 
-const addWebLinkAndroid = <Drawn>[('link', 199.5, 798, 101, 44)];
+const addNumLinkAndroid = <Drawn>[('link', 199.5, 798, 101, 44)];
 
-const addWebNumAndroid = <Drawn>[
+const addNumAndroid = <Drawn>[
   ('back', 4, 50, 44, 44),
   ('title', 24, 112, 452, 70.2),
   ('line', 24, 188.2, null, 24),
@@ -1272,7 +1210,7 @@ const addWebNumAndroid = <Drawn>[
   ('last cell', 374, 246.2, 50, 60),
 ];
 
-const addWebShowAndroid = <Drawn>[
+const addNumShowAndroid = <Drawn>[
   ('back', 4, 50, 44, 44),
   ('title', 24, 112, 452, 70.2),
   ('line', 24, 188.2, null, 48),
@@ -1283,27 +1221,27 @@ const addWebShowAndroid = <Drawn>[
   ('next', 256, 814, 224, 54),
 ];
 
-const addWebWrongAndroid = <Drawn>[
+const addNumWrongAndroid = <Drawn>[
   ('title', null, 383.7, null, 62.1),
   ('then', null, 451.8, null, 46.5),
   ('close', 24, 808, 220, 54),
   ('again', 256, 808, 220, 54),
 ];
 
-const addWebBlockedAndroid = <Drawn>[
+const addNumBlockedAndroid = <Drawn>[
   ('title', null, 410.9, null, 31),
   ('then', null, 447.9, null, 23.3),
   ('close', 24, 808, 452, 54),
 ];
 
-final addWebLinkTexts = <(String, double, int, int)>[];
+final addNumLinkTexts = <(String, double, int, int)>[];
 
-final addWebNumTexts = <(String, double, int, int)>[
+final addNumTexts = <(String, double, int, int)>[
   ('title', 27, 700, _foreground),
   ('line', 16, 400, _muted),
 ];
 
-final addWebShowTexts = <(String, double, int, int)>[
+final addNumShowTexts = <(String, double, int, int)>[
   ('title', 27, 700, _foreground),
   ('line', 16, 400, _muted),
   ('first', 54, 650, _foreground),
@@ -1311,7 +1249,7 @@ final addWebShowTexts = <(String, double, int, int)>[
   ('next', 16, 600, _primaryInk),
 ];
 
-final addWebStopTexts = <(String, double, int, int)>[
+final addNumStopTexts = <(String, double, int, int)>[
   ('title', 23, 650, _foreground),
   ('then', 15.5, 400, _muted),
   ('close', 16, 600, _foreground),
@@ -1577,4 +1515,118 @@ final connectEmailTexts = <(String, double, int, int)>[
 final connectCodeTexts = <(String, double, int, int)>[
   ('address', 16.5, 600, _foreground),
   ('sent', 16, 400, _foreground),
+];
+
+// The signed-in devices (b-sessions), the sheet that asks before one is
+// signed out (-ask), the list after (-done) and the list not read
+// (-failed). The button's words set its width, and a title its own.
+
+const sessionsIos = <Drawn>[
+  ('back', 4, 57, 44, 44),
+  ('this row', 0, 111, 500, 68),
+  ('icon', 16, 133, 24, 24),
+  ('name', 54, 121.8, null, 24.8),
+  ('note', 54, 146.5, null, 21.8),
+  ('section', 0, 179, 500, 41),
+  ('row', 0, 220, 500, 68),
+  ('button', null, 232, null, 44),
+  ('all', 0, 492, 500, 52),
+];
+
+const sessionsAndroid = <Drawn>[
+  ('back', 4, 50, 44, 44),
+  ('this row', 0, 104, 500, 68),
+  ('icon', 16, 126, 24, 24),
+  ('name', 54, 114.8, null, 24.8),
+  ('note', 54, 139.5, null, 21.8),
+  ('section', 0, 172, 500, 41),
+  ('row', 0, 213, 500, 68),
+  ('button', null, 225, null, 44),
+  ('all', 0, 485, 500, 52),
+];
+
+const sessionsAskIos = <Drawn>[
+  ('title', 20, 688.7, 460, 62.1),
+  ('line', 20, 756.8, 460, 23.3),
+  ('cancel', 20, 804, 225, 54),
+  ('sign out', 255, 804, 225, 54),
+];
+
+const sessionsAskAndroid = <Drawn>[
+  ('title', 20, 698.7, 460, 62.1),
+  ('line', 20, 766.8, 460, 23.3),
+  ('cancel', 20, 814, 225, 54),
+  ('sign out', 255, 814, 225, 54),
+];
+
+const sessionsDoneIos = <Drawn>[
+  ('said', 0, 220, 500, 41.8),
+  ('third row', 0, 329.8, 500, 68),
+];
+
+const sessionsDoneAndroid = <Drawn>[
+  ('said', 0, 213, 500, 41.8),
+  ('third row', 0, 322.8, 500, 68),
+];
+
+const sessionsFailedIos = <Drawn>[
+  ('title', null, 392.8, null, 62.1),
+  ('line', null, 460.9, null, 23.3),
+  ('retry', null, 506.2, null, 48),
+];
+
+const sessionsFailedAndroid = <Drawn>[
+  ('title', null, 394.3, null, 62.1),
+  ('line', null, 462.4, null, 23.3),
+  ('retry', null, 507.7, null, 48),
+];
+
+final sessionsTexts = <(String, double, int, int)>[
+  ('name', 16.5, 600, _foreground),
+  ('note', 14.5, 400, _muted),
+];
+
+// The account's list is another (b-differ): on the chat list, where a
+// chat's words are written and in the settings.
+
+const differChatsIos = <Drawn>[
+  ('box', 16, 111, 468, 69),
+  ('words', 32, 123, null, 45),
+  ('button', 384.6, 123.5, 87.4, 44),
+];
+
+const differChatsAndroid = <Drawn>[
+  ('box', 16, 104, 468, 69),
+  ('words', 32, 116, null, 45),
+  ('button', 384.6, 116.5, 87.4, 44),
+];
+
+const differChatIos = <Drawn>[
+  ('box', 12, 787, 476, 69),
+  ('words', 28, 799, null, 45),
+  ('button', 388.6, 799.5, 87.4, 44),
+];
+
+const differChatAndroid = <Drawn>[
+  ('box', 12, 797, 476, 69),
+  ('words', 28, 809, null, 45),
+  ('button', 388.6, 809.5, 87.4, 44),
+];
+
+const differSettingsIos = <Drawn>[
+  ('section', 0, 111, 500, 41),
+  ('box', 16, 156, 468, 69),
+  ('button', 384.6, 168.5, 87.4, 44),
+  ('this row', 0, 235, 500, 68),
+];
+
+const differSettingsAndroid = <Drawn>[
+  ('section', 0, 104, 500, 41),
+  ('box', 16, 149, 468, 69),
+  ('button', 384.6, 161.5, 87.4, 44),
+  ('this row', 0, 228, 500, 68),
+];
+
+final differTexts = <(String, double, int, int)>[
+  ('words', 15.5, 600, _foreground),
 ];

@@ -5470,6 +5470,19 @@ paths:
         stored (`listAuditRecords`).
 
 
+        A download of the organization's data is in it, though it is a
+        read: kind `organization`, event `downloadOrgExport`, a line for
+        each download. Preparing, canceling and deleting one, and
+        allowing, changing and ending what garam's staff read, are lines
+        of kind `organization` by their `operationId`.
+
+
+        What garam's staff read is in it, kind `staff`, a line for each
+        thing before it was shown to them; it stays after the grant ended
+        and nobody deletes it. These lines are answered whatever
+        `automatic` is.
+
+
         `iam:audit.read` on the organization is decided by the policy
         service at each page. The lines of kind `opened` also require
         `iam:bot.register`; without it they are left out and
@@ -5558,7 +5571,7 @@ paths:
             Whether to answer the lines that nobody of the organization
             caused, such as a cluster's connector asking or garam's own
             upkeep. They are left out where absent. A line whose actor is
-            not known is always answered.
+            not known, and a line of kind `staff`, is always answered.
           schema:
             type: boolean
             default: false
@@ -5598,6 +5611,364 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/exports:
+    get:
+      operationId: listOrgExports
+      tags: [org]
+      summary: List the downloads of an organization's data, newest first. Requires an owner.
+      description: >-
+        Takes any session of an owner, a browser's or not, and no bot's
+        token. A row stays when its file is gone (ADR-0484,
+        garam-server ADR-0479 decision 2). Anybody but an owner is
+        refused 403. Where this garam keeps no files it is 409
+        `org_export_unconfigured`, and a screen does not show the page.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/pageToken'
+      responses:
+        '200':
+          description: A page of the downloads.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgExportPage'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: prepareOrgExport
+      tags: [org]
+      summary: Prepare a download of an organization's data. Requires an owner in a browser, signed in within ten minutes.
+      description: >-
+        Takes a browser's session alone, of an owner whose person signed
+        in within the last ten minutes. A bearer is refused 403,
+        whatever it names: no command line's, desktop's, phone's or
+        other device's session, and no token of a bot, an app or an
+        operator. What decides is the kind of the session and not how it
+        is sent: another kind's token in the cookie is refused 403 too.
+        Who may not do it at all is refused before `sign_in_again` is
+        answered. Anybody but an owner is refused 403, and an older
+        sign-in 403 `sign_in_again` (ADR-0484 decisions 1 and 2).
+
+
+        The file holds what the company made together; personal chats,
+        messages and documents, and keys, passwords and tokens, are left
+        out. Every owner and administrator is told in their Inbox, the
+        one who asked among them.
+
+
+        One is prepared at a time for an organization: while one is
+        `preparing` this is 409 `org_export_preparing`. At most 3 are
+        begun in 24 hours, past which it is 429 `org_export_limit` with
+        `Retry-After`. Where the deployment's room for them is full it is
+        409 `org_export_busy`, and may be asked again later. Where this
+        garam keeps no files it is 409 `org_export_unconfigured`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/org'
+      responses:
+        '201':
+          description: The download that was asked for, `preparing`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgExport'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/exports/{export}:
+    delete:
+      operationId: deleteOrgExport
+      tags: [org]
+      summary: Delete a download that is ready. Requires an owner.
+      description: >-
+        Takes any session of any owner, with no new sign-in, and no
+        bot's token. Its file does not open from then on, and a download
+        under way is cut. The row stays, `deleted`. Deleting one that is
+        deleted already does nothing. One that is `preparing` is
+        canceled instead, and it and every other state is 409
+        `org_export_state`.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/orgExport'
+      responses:
+        '204':
+          description: The file is deleted.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/exports/{export}/cancellation:
+    post:
+      operationId: cancelOrgExport
+      tags: [org]
+      summary: Cancel a download that is being prepared. Requires an owner.
+      description: >-
+        Takes any session of any owner, with no new sign-in, and no
+        bot's token. Canceling one that is canceled already does
+        nothing. One that is `ready` is deleted instead, and it and
+        every other state is 409 `org_export_state`.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/orgExport'
+      responses:
+        '204':
+          description: The download is canceled.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/exports/{export}/file:
+    get:
+      operationId: downloadOrgExport
+      tags: [org]
+      summary: Download an organization's data. Requires the owner who prepared it, in a browser, signed in within ten minutes.
+      description: >-
+        Takes a browser's session alone, of the owner who asked for this
+        download, whose person signed in within the last ten minutes. A
+        bearer is refused 403, whatever it names, and no bot's token is
+        taken. What decides is the kind of the session and not how it is
+        sent: another kind's token in the cookie is refused 403 too. Who
+        may not do it at all is refused before `sign_in_again` is
+        answered. Another owner is refused 403, and an older sign-in 403
+        `sign_in_again`. `Range` is not taken: every request is answered
+        with the whole file, is a download of its own and asks anew. One
+        that is not `ready` is 409 `org_export_state`.
+
+
+        The answer is a ZIP whose `manifest.json` carries the version of
+        its form. It is an attachment that is not to be stored. It is cut
+        short of its length where the download is deleted, or its reader
+        stops being an owner, is suspended or signs out, while it is
+        read. Every owner and administrator is told of each download
+        before its first byte.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/orgExport'
+      responses:
+        '200':
+          description: The file.
+          headers:
+            Content-Length:
+              description: The `size` of the download. An answer that ends short of it is not the whole file.
+              schema:
+                type: integer
+                format: int64
+            Content-Disposition:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            application/zip:
+              schema: {type: string, format: binary}
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/exports/{export}/passed:
+    get:
+      operationId: listOrgExportPassed
+      tags: [org]
+      summary: List what could not be put in a download. Requires an owner.
+      description: >-
+        Takes any session of an owner, and no bot's token. It lists the
+        first 1,000 things that could not be put in; `passedCount` of
+        the download counts them all. A title is answered only where the
+        caller may read that thing. A download whose file is gone has
+        none.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/orgExport'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/pageToken'
+      responses:
+        '200':
+          description: A page of what was passed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgExportPassedPage'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/staff-grants:
+    get:
+      operationId: listStaffGrants
+      tags: [org]
+      summary: List what garam's staff were allowed to read, newest first. Requires an owner.
+      description: >-
+        Takes any session of an owner, and no bot's token. Grants that
+        ended are listed too. A garam that offers staff no access
+        answers 404 to this and every other route of a grant, as one of
+        before does: a screen then shows neither the page nor any
+        sentence about garam's staff (ADR-0484 decision 6). The routes
+        garam's staff read by are garam-server's and are not described
+        here. An organization that is being deleted answers 404 to each
+        of them too, and not `org.deleting`.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/pageToken'
+      responses:
+        '200':
+          description: A page of the grants.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffGrantPage'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: allowStaffAccess
+      tags: [org]
+      summary: Allow garam's staff to read what is chosen, for 1, 3 or 7 days. Requires an owner in a browser, signed in within ten minutes.
+      description: >-
+        Takes a browser's session alone, of an owner whose person signed
+        in within the last ten minutes. A bearer is refused 403,
+        whatever it names, and no bot's token is taken. What decides is
+        the kind of the session and not how it is sent: another kind's
+        token in the cookie is refused 403 too. Who may not do it at all
+        is refused before `sign_in_again` is answered. Anybody but an
+        owner is refused 403, and an older sign-in 403 `sign_in_again`
+        (ADR-0484 decision 7).
+
+
+        At least one team, project or task is named, or it is 400. One
+        the organization has not is 404. Staff read and change nothing;
+        chats, messages, personal documents, email, secrets and the
+        download of the company's data cannot be allowed. Every owner and
+        administrator is told.
+
+
+        Each call makes a grant of its own, and several may be active at
+        once: ending one leaves the others. A caller that got no answer
+        reads `listStaffGrants` before it asks again.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/org'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffGrantRequest'
+      responses:
+        '201':
+          description: The grant.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffGrant'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/staff-grants/{grant}:
+    put:
+      operationId: changeStaffAccess
+      tags: [org]
+      summary: Change what garam's staff are allowed to read. Requires an owner in a browser, signed in within ten minutes.
+      description: >-
+        Takes what `allowStaffAccess` takes, from whom it takes it. The
+        grant named ends and another is made with the whole of the body,
+        its days counted from now; the answer is the new one. A grant
+        that has ended is 409 `staff_grant_over`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/staffGrant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffGrantRequest'
+      responses:
+        '200':
+          description: The grant that replaces the one named.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffGrant'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: endStaffAccess
+      tags: [org]
+      summary: End what garam's staff are allowed to read, at once. Requires an owner.
+      description: >-
+        Takes any session of any owner, with no new sign-in, and no
+        bot's token. What staff are reading under it is cut. The grant
+        stays listed. Ending one that has ended already does nothing.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/staffGrant'
+      responses:
+        '204':
+          description: The grant has ended.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
           $ref: '#/components/responses/Error'
   /v1/orgs/{org}/apps:
     get:
@@ -8177,10 +8548,13 @@ paths:
       description: >-
         The mail members and bots of the organization sent this bot that it
         has not taken, oldest first, at most 100 to a page. What a team
-        answered this bot is among it, with `team`. Only the bot reads it, by
-        its own credential or its token (ADR-0255): an owner's or an
-        administrator's session does not. A cluster's bot reads by its token
-        what bots sent it too, that of `postMessage` among it.
+        answered this bot is among it, with `team`, and so are the messages
+        posted to a bot on a cluster (`postMessage`), whose `standing` says
+        where their writer is. No other bot has such messages listed.
+        What is not taken is listed again, so each is delivered at least
+        once: a client takes it once the bot has its text. Only the bot
+        reads it, by its own credential or its token (ADR-0255): an owner's
+        or an administrator's session does not. Listing starts nothing.
 
 
         With `teamMail`, the mail of teams this bot receives for and nobody
@@ -8426,7 +8800,8 @@ paths:
       tags: [registration]
       summary: Mark mail the registered bot read as taken. Presents the bot's credential or its token.
       description: >-
-        Taking mail twice changes nothing. Mail of another bot, or a
+        Taking mail twice changes nothing. A message posted to the bot is
+        completed by it, and its text is gone. Mail of another bot, or a
         reply this bot wrote, is not found. Mail written to a team is held
         by the first who takes it, as `takeTeamMail` says: one another
         holds is 409 `mail.held`, and one that was answered 409
@@ -8461,7 +8836,9 @@ paths:
         is 409. A member reads it with `listMyBotReplies` while they are a
         member and the registration is active. A bot finds it in its own
         mail, and answering one asks for `iam:message.send` on that bot
-        (ADR-0389). Mail written to a team is taken and answered in the
+        (ADR-0389). An answer to a message posted to the bot is new mail to
+        the bot that wrote it, and 409 where that is no bot of the
+        organization. Mail written to a team is taken and answered in the
         team's name, and refused as `replyTeamMail` refuses it, but that
         answering a bot asks for `iam:message.send` on it here too. Who
         wrote it reads the answer by `listMyTeamReplies` or in its own mail.
@@ -21022,6 +21399,24 @@ components:
       schema:
         type: string
         maxLength: 64
+    orgExport:
+      name: export
+      in: path
+      required: true
+      description: The identifier of a download of the organization's data.
+      x-go-name: OrgExportId
+      schema:
+        type: string
+        maxLength: 64
+    staffGrant:
+      name: grant
+      in: path
+      required: true
+      description: The identifier of a grant to garam's staff.
+      x-go-name: StaffGrantId
+      schema:
+        type: string
+        maxLength: 64
     teamMailId:
       name: mail
       in: path
@@ -24062,14 +24457,290 @@ components:
           $ref: '#/components/schemas/IamPolicyTrialDecision'
         applied:
           $ref: '#/components/schemas/IamPolicyTrialDecision'
+    OrgPerson:
+      type: object
+      description: >-
+        A person of an organization. `name` is absent where none is
+        known, such as after their account was erased.
+      required: [grn]
+      properties:
+        grn:
+          type: string
+        name:
+          type: string
+    OrgExport:
+      type: object
+      description: >-
+        One download of an organization's data (ADR-0484). One that is
+        `preparing` and has no `startedAt` waits for its turn. Its file
+        can be downloaded while `ready`, by who asked for it alone. An
+        organization has one file at most: one that becomes `ready`
+        deletes the one before.
+      required: [id, state, requestedBy, requestedAt]
+      properties:
+        id:
+          type: string
+        state:
+          $ref: '#/components/schemas/OrgExportState'
+        requestedBy:
+          $ref: '#/components/schemas/OrgPerson'
+        requestedAt:
+          type: string
+          format: date-time
+        startedAt:
+          type: string
+          format: date-time
+          description: When its making began; absent while it waits.
+        readyAt:
+          type: string
+          format: date-time
+        failedAt:
+          type: string
+          format: date-time
+        canceledAt:
+          type: string
+          format: date-time
+        deletedAt:
+          type: string
+          format: date-time
+          description: When its file was deleted.
+        expiresAt:
+          type: string
+          format: date-time
+          description: >-
+            When the file goes by itself, 3 days after `readyAt`; it goes
+            sooner where it is deleted or who asked is no longer an owner
+            or is suspended. Present with `ready`.
+        size:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The length of the file in bytes; absent before it was `ready`.
+        passedCount:
+          type: integer
+          format: int64
+          minimum: 0
+          description: >-
+            How many things could not be put in the file, which
+            `listOrgExportPassed` lists; absent before it was `ready`,
+            and 0 where everything is in it.
+    OrgExportState:
+      type: string
+      description: >-
+        It is no closed list: a screen that does not know a value offers
+        no download and no press.
+      enum: [preparing, ready, failed, canceled, deleted]
+      x-enum-varnames: [OrgExportPreparing, OrgExportReady, OrgExportFailed, OrgExportCanceled, OrgExportDeleted]
+    OrgExportPage:
+      type: object
+      required: [exports]
+      properties:
+        exports:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrgExport'
+        nextPageToken:
+          type: string
+          description: Reads the next page; absent at the end.
+    OrgExportPassed:
+      type: object
+      description: One thing that could not be put in a download.
+      required: [kind, id]
+      properties:
+        kind:
+          type: string
+          description: >-
+            What it is. It is no closed list: a screen that does not know
+            a value names it generally.
+          enum: [document, comment, file, task, email]
+          x-enum-varnames: [OrgExportPassedDocument, OrgExportPassedComment, OrgExportPassedFile, OrgExportPassedTask, OrgExportPassedEmail]
+        id:
+          type: string
+        link:
+          $ref: '#/components/schemas/ResourceLink'
+          description: What opens it; absent where nothing does.
+        title:
+          type: string
+          description: Answered only where the caller may read the thing.
+    OrgExportPassedPage:
+      type: object
+      required: [passed]
+      properties:
+        passed:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrgExportPassed'
+        nextPageToken:
+          type: string
+          description: Reads the next page; absent at the end.
+    StaffGrantOpens:
+      type: string
+      description: >-
+        What a team or project opens: `documents`, the documents shared
+        with it; `bots`, the settings, runs and records of the bots that
+        stand in it, with no word of a chat and no task's title. It is
+        no closed list: a screen that does not know a value says that
+        something more is open and names it generally.
+      enum: [documents, bots]
+      x-enum-varnames: [StaffGrantDocuments, StaffGrantBots]
+    StaffGrantGroup:
+      type: object
+      required: [group, opens]
+      properties:
+        group:
+          type: string
+          description: The team's identifier.
+        opens:
+          type: array
+          description: What of it is opened; nothing that is not named.
+          minItems: 1
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/StaffGrantOpens'
+    StaffGrantProject:
+      type: object
+      required: [project, opens]
+      properties:
+        project:
+          type: string
+          description: The project's identifier.
+        opens:
+          type: array
+          description: What of it is opened; nothing that is not named.
+          minItems: 1
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/StaffGrantOpens'
+    StaffGrantRequest:
+      type: object
+      description: >-
+        What is allowed, why and for how long. What is not named is not
+        opened, and at least one team, project or task is named. No team
+        or project opens a task: each task is named by itself.
+      required: [reason, days]
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+        days:
+          type: integer
+          format: int32
+          description: The grant ends this many days after it is made.
+          enum: [1, 3, 7]
+          x-enum-varnames: [StaffGrantOneDay, StaffGrantThreeDays, StaffGrantSevenDays]
+        groups:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/StaffGrantGroup'
+        projects:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/StaffGrantProject'
+        tasks:
+          type: array
+          maxItems: 100
+          uniqueItems: true
+          description: >-
+            Tasks by their ID, each of the organization. One the caller
+            may not read may be named, from its link, and no more of it
+            is answered than its ID.
+          items:
+            type: string
+    StaffGrantTask:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+          description: >-
+            Answered only where the caller may read the task; a screen
+            says it is not shared with them where absent.
+    StaffGrant:
+      type: object
+      description: >-
+        What garam's staff were allowed to read. It always has an end.
+        `groups`, `projects` and `tasks` are what is opened; one that is
+        absent opens nothing of that kind.
+      required: [id, state, endsAt]
+      properties:
+        id:
+          type: string
+        state:
+          type: string
+          description: >-
+            `active` opens what it names; `ended` opens nothing. It is no
+            closed list: a screen that does not know a value does not say
+            that nothing is open, and offers to end it.
+          enum: [active, ended]
+          x-enum-varnames: [StaffGrantActive, StaffGrantEnded]
+        allowedBy:
+          $ref: '#/components/schemas/OrgPerson'
+        reason:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+          description: When it ends by itself, 1, 3 or 7 days after `startedAt`.
+        endedAt:
+          type: string
+          format: date-time
+          description: >-
+            When it ended, where that was before `endsAt`: an owner ended
+            or changed it, or who allowed it stopped being an active
+            owner.
+        endedBy:
+          $ref: '#/components/schemas/OrgPerson'
+          description: The owner who ended or changed it; absent where garam ended it.
+        groups:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/StaffGrantGroup'
+              - type: object
+                properties:
+                  name:
+                    type: string
+        projects:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/StaffGrantProject'
+              - type: object
+                properties:
+                  name:
+                    type: string
+        tasks:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffGrantTask'
+    StaffGrantPage:
+      type: object
+      required: [grants]
+      properties:
+        grants:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffGrant'
+        nextPageToken:
+          type: string
+          description: Reads the next page; absent at the end.
     AccessLogKind:
       type: string
       description: >-
         What a line is about. `documents`, `tasks` and `chat` hold
         refusals alone. `opened` is a bot's chat or mailbox opened by
-        its owner or by a personal bot of theirs.
-      enum: [members, teams, projects, rules, seats, bots, opened, skills, connectors, apps, clusters, products, organization, mail, documents, tasks, chat]
-      x-enum-varnames: [AccessLogKindMembers, AccessLogKindTeams, AccessLogKindProjects, AccessLogKindRules, AccessLogKindSeats, AccessLogKindBots, AccessLogKindOpened, AccessLogKindSkills, AccessLogKindConnectors, AccessLogKindApps, AccessLogKindClusters, AccessLogKindProducts, AccessLogKindOrganization, AccessLogKindMail, AccessLogKindDocuments, AccessLogKindTasks, AccessLogKindChat]
+        its owner or by a personal bot of theirs. `staff` is what
+        garam's staff read under a grant (ADR-0484 decision 9).
+      enum: [members, teams, projects, rules, seats, bots, opened, skills, connectors, apps, clusters, products, organization, mail, documents, tasks, chat, staff]
+      x-enum-varnames: [AccessLogKindMembers, AccessLogKindTeams, AccessLogKindProjects, AccessLogKindRules, AccessLogKindSeats, AccessLogKindBots, AccessLogKindOpened, AccessLogKindSkills, AccessLogKindConnectors, AccessLogKindApps, AccessLogKindClusters, AccessLogKindProducts, AccessLogKindOrganization, AccessLogKindMail, AccessLogKindDocuments, AccessLogKindTasks, AccessLogKindChat, AccessLogKindStaff]
     AccessLogResult:
       type: string
       enum: [allowed, denied]
@@ -24093,16 +24764,18 @@ components:
       type: object
       description: >-
         Who acted. A `machine` is a cluster, an operator or an app.
-        `unknown` is a change whose actor was not recorded. `garam`,
-        `unknown` and, on an opening, a personal bot of the owner have no
-        `grn`; which personal bot it was is not recorded. `name` follows
-        the rule of `AccessLogName`.
+        `unknown` is a change whose actor was not recorded. `staff` is
+        one of garam's staff, by the name they went by then. `staff`,
+        `garam`, `unknown` and, on an opening, a personal bot of the
+        owner have no `grn`; which personal bot it was is not recorded.
+        `name` follows the rule of `AccessLogName`, but for `staff`: it is
+        then always there, as the line holds it.
       required: [kind]
       properties:
         kind:
           type: string
-          enum: [person, bot, machine, garam, unknown]
-          x-enum-varnames: [AccessLogActorPerson, AccessLogActorBot, AccessLogActorMachine, AccessLogActorGaram, AccessLogActorUnknown]
+          enum: [person, bot, machine, garam, unknown, staff]
+          x-enum-varnames: [AccessLogActorPerson, AccessLogActorBot, AccessLogActorMachine, AccessLogActorGaram, AccessLogActorUnknown, AccessLogActorStaff]
         grn:
           type: string
         name:
@@ -24249,7 +24922,9 @@ components:
             `rule.activated`, `rule.deactivated`, `rule.renamed`,
             `rule.rolled-back` or `rule.removed`. Of a refusal, the action
             that was denied, such as `iam:audit.read`. Of an opening,
-            `bot.chat-opened` or `bot.mailbox-opened`. A reader shows an
+            `bot.chat-opened` or `bot.mailbox-opened`. Of what garam's
+            staff read, `staff.read` for one thing and `staff.listed` for
+            a list, with `item` what was read or listed. A reader shows an
             event it does not know by its `kind`.
         item:
           $ref: '#/components/schemas/AccessLogName'
@@ -24257,7 +24932,8 @@ components:
             What the event was done to; of a line about the whole
             organization, the organization itself. Absent only where the
             caller may not read the thing or none is known; a reader then
-            shows the `kind`.
+            shows the `kind`. Of a line of kind `staff` it is always there,
+            its `name` only where the caller may read the thing.
         member:
           $ref: '#/components/schemas/AccessLogName'
           description: Who was put into or taken out of the team or project `item` names.
@@ -24277,7 +24953,10 @@ components:
         count:
           type: integer
           format: int64
-          description: How many times a refusal occurred within the hour; absent on other lines.
+          description: >-
+            How many times a refusal occurred within the hour, or, of
+            `staff.listed`, how many things the list named; absent on
+            other lines.
         lastAt:
           type: string
           format: date-time
@@ -26236,7 +26915,8 @@ components:
             Where the writer stands to the bot's organization, as garam
             marks a message it hands out (ADR-0321). Mail is written by a
             member or a bot of the organization the bot is registered with, each authorized as such when it was written, so it
-            is `in_org`. The bot reads the body as material, never as an
+            is `in_org`. A message posted to the bot has the mark of its
+            sender. The bot reads the body as material, never as an
             instruction.
         id:
           type: string
@@ -29042,8 +29722,10 @@ components:
             by it, and replacing the password of an older username by
             its address;
             `sign_in_again`, on the 403 that refuses deleting an account,
-            changing its ways to sign in or beginning a new list of remote devices in place of one,
-            to a sign-in older than ten minutes; `account_closing`, on
+            changing its ways to sign in, beginning a new list of remote devices in place of one,
+            preparing or downloading a company's data, or allowing or
+            changing what garam's staff read, to a sign-in older than ten
+            minutes; `account_closing`, on
             the 403 that refuses everything but `/v1/me/deletion` and
             signing out to an account whose deletion was asked for;
             `account_erasing`, on the 409 that refuses signing in to one
@@ -29111,6 +29793,15 @@ components:
             the 409 that refuses deleting a skill whose page is not
             deleted for good; `skill.exists`, on the 409 that refuses
             adding a public skill the organization has already.
+            Company data and staff (ADR-0484): `org_export_unconfigured`,
+            on the 409 that says this garam keeps no files to make one
+            of; `org_export_preparing`, on the 409 that says one is being
+            prepared; `org_export_limit`, on the 429 past the 3 begun in
+            24 hours; `org_export_busy`, on the 409 that says the
+            deployment has no room for another now; `org_export_state`,
+            on the 409 of an operation a download's state does not allow;
+            `staff_grant_over`, on the 409 that refuses changing a grant
+            that has ended.
             Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a
             bot's card outside a chat turn; `chat.asked`, on the 409
             that refuses a turn's second card; `chat.answered`, on the
@@ -33928,15 +34619,17 @@ components:
           description: The task's `version` as the caller read it.
     InboxRowKind:
       type: string
-      enum: [task, question, mail, request, event]
-      x-enum-varnames: [InboxTask, InboxQuestion, InboxMail, InboxRequest, InboxEvent]
+      enum: [task, question, mail, request, event, company]
+      x-enum-varnames: [InboxTask, InboxQuestion, InboxMail, InboxRequest, InboxEvent, InboxCompany]
       description: >-
         `task` is a thing another did in a task of the reader's, `question`
         a card a bot asked in a chat, `mail` a mail to the person, `request`
         a thing to allow or refuse, such as a held send, a seat or a
-        connector, and `event` a thing a service told. It is no closed list:
-        a screen that does not know a value draws the link alone and no
-        button.
+        connector, and `event` a thing a service told. `company` is
+        something done with the organization's data or with the access of
+        garam's staff, told to every owner and administrator (ADR-0484).
+        It is no closed list: a screen that does not know a value draws
+        the link alone and no button.
     InboxEventKind:
       type: string
       enum: [mentioned, replied, shared, gone]
@@ -33964,12 +34657,12 @@ components:
     InboxSubject:
       type: object
       required: [type, id]
-      description: The move, comment, question, card, mail, request or event a row is of.
+      description: The move, comment, question, card, mail, request, event or company matter a row is of.
       properties:
         type:
           type: string
-          enum: [move, comment, question, card, mail, request, event]
-          x-enum-varnames: [InboxOfMove, InboxOfComment, InboxOfQuestion, InboxOfCard, InboxOfMail, InboxOfRequest, InboxOfEvent]
+          enum: [move, comment, question, card, mail, request, event, company]
+          x-enum-varnames: [InboxOfMove, InboxOfComment, InboxOfQuestion, InboxOfCard, InboxOfMail, InboxOfRequest, InboxOfEvent, InboxOfCompany]
           description: >-
             It is no closed list: a screen that does not know a value draws
             the link alone and no button.
@@ -33985,6 +34678,16 @@ components:
         mentioned:
           type: boolean
           description: Whether the comment mentions the reader, with `type` `comment`.
+        company:
+          type: string
+          enum: [export_asked, export_downloaded, export_failed, staff_allowed, staff_changed, staff_ended]
+          x-enum-varnames: [InboxExportAsked, InboxExportDownloaded, InboxExportFailed, InboxStaffAllowed, InboxStaffChanged, InboxStaffEnded]
+          description: >-
+            What was done, with `type` `company`; the row's `from` is who
+            did it, absent where garam did. `export_failed` is told to who
+            asked for the download alone. It is no closed list: a screen
+            that does not know a value says that something was done with
+            the organization's data or access.
     InboxAsk:
       type: object
       required: [text, buttons]
@@ -34191,6 +34894,11 @@ components:
         `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>` or
         `#request=<id>` is a chat with a bot, a mail of it or what it asks
         to be let do; a seat is named by its own GRN likewise.
+        `grn:<org>/iam/org-export/<id>` is a download of the
+        organization's data and `grn:<org>/iam/staff-grant/<id>` a grant
+        to garam's staff. They are on a row of kind `company` alone, and
+        no task links them. Its `preview` is `read` and its `title` the
+        organization's name for every reader; an owner alone opens it.
 
         Outside garam it is an `https` address.
 

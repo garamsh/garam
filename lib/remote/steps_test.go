@@ -228,7 +228,7 @@ func TestApproval_ByACodeOfTheNewDevice(t *testing.T) {
 	requireRefused(t, "code", err)
 
 	wrongKind := p.listed
-	wrongKind.Adds = remote.KindBrowser
+	wrongKind.Adds = "browser"
 	scanning = wrongKind.BeginScan(p.at)
 	shown, showing, err = p.new.ShowCode(scanning.ApprovalID(), p.at)
 	require.NoError(t, err)
@@ -263,7 +263,7 @@ func TestApproval_ByACodeOfTheListedDevice(t *testing.T) {
 	// is signed anew.
 	entry, err := p.list.SignAdd(newcomer, p.at, p.pc.approval)
 	require.NoError(t, err)
-	between, err := p.list.SignAddUnchecked(p.browser.device, now, p.pc.id(), p.pc.approval)
+	between, err := p.list.SignAddUnchecked(p.tablet.device, now, p.pc.id(), p.pc.approval)
 	require.NoError(t, err)
 	require.NoError(t, p.list.Append(between))
 	requireRefused(t, "previous", p.list.Append(entry))

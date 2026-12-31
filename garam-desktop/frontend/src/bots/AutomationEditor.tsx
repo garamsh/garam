@@ -21,6 +21,7 @@ import {
   Every,
   type HubCore,
   type Participant,
+  RequestBarrier,
   type Schedule,
 } from "../core/hub";
 import { useFormat, useT } from "../i18n";
@@ -42,22 +43,55 @@ import {
 } from "./automationRows";
 import { TIME_OF_DAY, TimeField } from "./TimeField";
 
-// Why a request from outside cannot start an automation of a bot, by
-// the core's word: beside the bot in the list, and as a sentence's
-// middle.
-const UNABLE_BOT: Record<string, Word | undefined> = {
-  signedOut: "automations.unable.signedOut",
-  organization: "automations.unable.organization",
-  unisolated: "automations.unable.unisolated",
-  developerMode: "automations.unable.developerMode",
-  subscription: "automations.unable.subscription",
+// Why a request from outside cannot start an automation of a bot:
+// beside the bot in the list, and below the form either as a sentence's
+// middle (why) or as it is (line). Typed by the core's own list, so a
+// reason added there does not build without its words.
+type Told = { beside: Word } & ({ why: Word } | { line: Word });
+
+const same = (word: Word): Told => ({ beside: word, line: word });
+
+const REQUEST_BARRIERS: Record<
+  Exclude<RequestBarrier, RequestBarrier.$zero>,
+  Told
+> = {
+  [RequestBarrier.BarrierSignedOut]: {
+    beside: "automations.unable.signedOut",
+    line: "automations.unableSignedOut",
+  },
+  [RequestBarrier.BarrierOrganization]: {
+    beside: "automations.unable.organization",
+    why: "automations.unableWhy.organization",
+  },
+  [RequestBarrier.BarrierUnisolated]: {
+    beside: "automations.unable.unisolated",
+    why: "automations.unableWhy.unisolated",
+  },
+  [RequestBarrier.BarrierDeveloperMode]: {
+    beside: "automations.unable.developerMode",
+    why: "automations.unableWhy.developerMode",
+  },
+  [RequestBarrier.BarrierSubscription]: {
+    beside: "automations.unable.subscription",
+    why: "automations.unableWhy.subscription",
+  },
+  [RequestBarrier.BarrierChecking]: same("automations.unable.checking"),
+  [RequestBarrier.BarrierEngineNotConfined]: same("automations.unable.engine"),
+  [RequestBarrier.BarrierDaemonOlder]: same("assign.unable.older"),
+  [RequestBarrier.BarrierPaused]: same("assign.unable.paused"),
+  [RequestBarrier.BarrierWorkspace]: same("assign.unable.workspace"),
+  [RequestBarrier.BarrierKeyGiven]: same("assign.unable.keyGiven"),
+  [RequestBarrier.BarrierKeyLimit]: same("assign.unable.keyLimit"),
+  [RequestBarrier.BarrierEngineUnanswered]: same("assign.unable.unanswered"),
+  [RequestBarrier.BarrierEngineManaged]: same("assign.unable.managed"),
+  [RequestBarrier.BarrierPlanNotPersonal]: same("assign.unable.plan"),
+  [RequestBarrier.BarrierSignInNeeded]: same("assign.unable.signIn"),
 };
-const UNABLE_WHY: Record<string, Word | undefined> = {
-  organization: "automations.unableWhy.organization",
-  unisolated: "automations.unableWhy.unisolated",
-  developerMode: "automations.unableWhy.developerMode",
-  subscription: "automations.unableWhy.subscription",
-};
+
+// The daemon may give a reason the core does not list.
+const toldOf = (barrier: string): Told =>
+  (REQUEST_BARRIERS as Record<string, Told | undefined>)[barrier] ??
+  same("assign.unable.other");
 
 // What a bot no message can wake says in place of saving.
 const BARRIERS: Record<string, Word | undefined> = {
@@ -200,6 +234,7 @@ export function Editor({
   // One that a request already starts is changed all the same.
   const keptBot = row?.automation?.spec.webhook ? row.bot : undefined;
   const why = kind === "request" && bot !== keptBot ? unusable?.[bot] : "";
+  const told = why ? toldOf(why) : undefined;
 
   const readWaking = useCallback(
     async () => ({
@@ -432,11 +467,7 @@ export function Editor({
                   mark: <HubAvatar id={one.id} size={24} />,
                   why:
                     kind === "request" && one.id !== keptBot
-                      ? unusable?.[one.id] &&
-                        t(
-                          UNABLE_BOT[unusable[one.id]] ??
-                            "automations.unable.signedOut",
-                        )
+                      ? unusable?.[one.id] && t(toldOf(unusable[one.id]).beside)
                       : undefined,
                 }))}
                 onChange={(next) =>
@@ -562,15 +593,15 @@ export function Editor({
                   onChange={change}
                 />
               )}
-              {why && (
+              {told && (
                 <p role="status">
-                  {UNABLE_WHY[why]
-                    ? t("automations.unableBot", {
+                  {"line" in told
+                    ? t(told.line)
+                    : t("automations.unableBot", {
                         name,
                         topic: topicParticle(name),
-                        why: t(UNABLE_WHY[why]),
-                      })
-                    : t("automations.unableSignedOut")}
+                        why: t(told.why),
+                      })}
                 </p>
               )}
               {kind === "request" &&

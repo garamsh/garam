@@ -61,7 +61,10 @@ func (c Client) Tools(ctx context.Context, server string, token connectors.Token
 			if err != nil {
 				return err
 			}
-			tools = append(tools, connectors.Tool{Name: tool.Name, Description: tool.Description, Schema: schema})
+			tools = append(tools, connectors.Tool{
+				Name: tool.Name, Description: tool.Description, Schema: schema,
+				ReadOnly: tool.Annotations != nil && tool.Annotations.ReadOnlyHint,
+			})
 		}
 		return nil
 	})

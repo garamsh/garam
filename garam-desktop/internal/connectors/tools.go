@@ -11,6 +11,11 @@ func (s *service) Tools(ctx context.Context, id string) ([]Tool, error) {
 	var tools []Tool
 	err := s.withToken(ctx, id, func(c Connector, token Token) (err error) {
 		tools, err = s.client.Tools(ctx, c.ServerURL, token)
+		if _, listed := s.provider(c.Provider); !listed {
+			for i := range tools {
+				tools[i].ReadOnly = false
+			}
+		}
 		return err
 	})
 	if err != nil {

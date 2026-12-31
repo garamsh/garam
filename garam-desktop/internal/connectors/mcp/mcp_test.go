@@ -57,7 +57,8 @@ func serve(t *testing.T, want connectors.Token) *server {
 	t.Helper()
 	released := make(chan struct{})
 	tools := sdk.NewServer(&sdk.Implementation{Name: "fake", Version: "1"}, nil)
-	sdk.AddTool(tools, &sdk.Tool{Name: "echo", Description: "Says back what it is given."},
+	sdk.AddTool(tools, &sdk.Tool{Name: "echo", Description: "Says back what it is given.",
+		Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true}},
 		func(_ context.Context, _ *sdk.CallToolRequest, in echoIn) (*sdk.CallToolResult, echoOut, error) {
 			return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: "said " + in.Say}}},
 				echoOut{Said: in.Say}, nil
@@ -128,6 +129,19 @@ func TestTools_ListsTheServersToolsSendingItsToken(t *testing.T) {
 	for _, header := range s.seen() {
 		assert.Equal(t, "Bearer "+string(token), header)
 	}
+}
+
+func TestTools_ReadsWhatAToolSaysOfOnlyReading(t *testing.T) {
+	s := serve(t, "")
+
+	tools, err := mcp.New().Tools(t.Context(), s.URL, "")
+
+	require.NoError(t, err)
+	readOnly := map[string]bool{}
+	for _, tool := range tools {
+		readOnly[tool.Name] = tool.ReadOnly
+	}
+	assert.Equal(t, map[string]bool{"echo": true, "fail": false, "size": false, "wait": false}, readOnly)
 }
 
 func TestTools_WithoutATokenSendsNoAuthorization(t *testing.T) {

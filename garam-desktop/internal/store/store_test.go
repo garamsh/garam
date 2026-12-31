@@ -345,13 +345,13 @@ func TestOpen_KeepsTheGrantsAndRequestsKeptBeforeSecrets(t *testing.T) {
 	require.NoError(t, db.QueryRow("SELECT count(*) FROM grant_requests WHERE state = 'open'").Scan(&requests))
 	assert.Equal(t, 2, grants)
 	assert.Equal(t, 1, requests)
-	_, err = db.Exec(`INSERT INTO grants VALUES ('mira', 'secret.use', 'api-key')`)
+	_, err = db.Exec(`INSERT INTO grants (principal, action, resource) VALUES ('mira', 'secret.use', 'api-key')`)
 	require.NoError(t, err)
 	_, err = db.Exec(`INSERT INTO grant_requests VALUES ('r2', 'mira', 'secret.use', 'api-key', 'open', 2)`)
 	require.NoError(t, err)
 	_, err = db.Exec(`INSERT INTO grant_requests VALUES ('r3', 'mira', 'tool.call', 'linear', 'open', 3)`)
 	require.Error(t, err, "one open request for a principal, an action and a resource")
-	_, err = db.Exec(`INSERT INTO grants VALUES ('mira', 'page.read', 'x')`)
+	_, err = db.Exec(`INSERT INTO grants (principal, action, resource) VALUES ('mira', 'page.read', 'x')`)
 	require.Error(t, err, "an action that is none of the five")
 }
 

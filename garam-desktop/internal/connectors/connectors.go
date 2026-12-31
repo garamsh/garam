@@ -25,6 +25,9 @@ type Connector struct {
 	// it, empty for one added by hand.
 	Provider string   `json:"provider"`
 	Bots     []string `json:"bots"`
+	// Asking are the bots of Bots that ask before a call that is no
+	// certain read: "always ask" (ADR-0483).
+	Asking []string `json:"asking,omitempty"`
 }
 
 // NewConnector is what the owner gives to add a connector. Token is
@@ -54,6 +57,10 @@ type Tool struct {
 	Description string `json:"description"`
 	// Schema is the JSON Schema of the call's arguments, an object.
 	Schema json.RawMessage `json:"schema"`
+	// ReadOnly is a tool its server says only reads. It is kept for
+	// the services of garam's own list alone: a server added by its
+	// address is not believed.
+	ReadOnly bool `json:"readOnly,omitempty"`
 }
 
 // Call is one call of a connector's tool.

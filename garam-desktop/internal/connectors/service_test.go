@@ -124,7 +124,7 @@ func (c *client) Tools(_ context.Context, server string, token connectors.Token)
 	if c.refused[token] {
 		return nil, connectors.ErrSignInAgain
 	}
-	return []connectors.Tool{{Name: "search", Schema: json.RawMessage(`{"type":"object"}`)}}, nil
+	return []connectors.Tool{{Name: "search", Schema: json.RawMessage(`{"type":"object"}`), ReadOnly: true}}, nil
 }
 
 func (c *client) Call(
@@ -345,6 +345,46 @@ func TestGive_AllowsTheToolCallUntilTakenBack(t *testing.T) {
 	require.NoError(t, h.connectors.TakeBack(t.Context(), added.ID, "ann"))
 	assert.Equal(t, permission.AnswerNeedsGrant, check())
 	require.ErrorIs(t, h.connectors.Give(t.Context(), "nothing", "ann"), connectors.ErrNotFound)
+}
+
+func TestSetAsks_ANewGrantDoesNotAskAndTakingItBackDropsTheValue(t *testing.T) {
+	h, _ := seeded(t)
+	added, err := h.connectors.Add(t.Context(), connectors.NewConnector{Name: "Files", ServerURL: "https://example.com"})
+	require.NoError(t, err)
+	require.ErrorIs(t, h.connectors.SetAsks(t.Context(), added.ID, "ann", true), permission.ErrNotGiven)
+	require.NoError(t, h.connectors.Give(t.Context(), added.ID, "ann"))
+	asks := func() bool {
+		asks, err := h.connectors.Asks(t.Context(), added.ID, "ann")
+		require.NoError(t, err)
+		return asks
+	}
+	assert.False(t, asks())
+
+	require.NoError(t, h.connectors.SetAsks(t.Context(), added.ID, "ann", true))
+	require.NoError(t, h.connectors.Give(t.Context(), added.ID, "ann"))
+	assert.True(t, asks(), "giving it again keeps the value")
+	listed, err := h.connectors.List(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, []string{"ann"}, listed[0].Asking)
+
+	require.NoError(t, h.connectors.TakeBack(t.Context(), added.ID, "ann"))
+	require.NoError(t, h.connectors.Give(t.Context(), added.ID, "ann"))
+	assert.False(t, asks())
+}
+
+func TestTools_BelievesReadOnlyOfAServiceOfGaramsListAlone(t *testing.T) {
+	h, _ := seeded(t)
+	added, err := h.connectors.Add(t.Context(), connectors.NewConnector{Name: "Files", ServerURL: "https://example.com"})
+	require.NoError(t, err)
+	signedIn := signIn(t, h, connectors.Tokens{Access: "access"})
+
+	byHand, err := h.connectors.Tools(t.Context(), added.ID)
+	require.NoError(t, err)
+	listed, err := h.connectors.Tools(t.Context(), signedIn.Connector.ID)
+	require.NoError(t, err)
+
+	assert.False(t, byHand[0].ReadOnly)
+	assert.True(t, listed[0].ReadOnly)
 }
 
 func TestRemove_DeletesTheKeyringEntryAndEveryGrant(t *testing.T) {

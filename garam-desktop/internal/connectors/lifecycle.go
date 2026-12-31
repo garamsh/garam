@@ -115,6 +115,13 @@ func (s *service) List(ctx context.Context) ([]Connector, error) {
 		if kept[i].Bots, err = s.grants.Principals(ctx, permission.ActionToolCall, c.ID); err != nil {
 			return nil, err
 		}
+		asking, err := s.grants.Asking(ctx, permission.ActionToolCall, c.ID)
+		if err != nil {
+			return nil, err
+		}
+		if len(asking) > 0 {
+			kept[i].Asking = asking
+		}
 	}
 	return kept, nil
 }

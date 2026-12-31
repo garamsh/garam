@@ -33,8 +33,9 @@ export function useSession(core: Core) {
   // read again at once.
   const [unlockTried, setUnlockTried] = useState(0);
   const [accountFailure, setAccountFailure] = useState<AccountFailure>();
-  // How this device was last disconnected, until the person signs in.
-  const [disconnected, setDisconnected] = useState<"revoked" | "unreached">();
+  // Signed out here without garam being reached, until the person signs
+  // in.
+  const [unreached, setUnreached] = useState(false);
   // Who is signed in, absent until the core could read it.
   const [person, setPerson] = useState<Person>();
   const [personFailure, setPersonFailure] = useState<string>();
@@ -126,7 +127,7 @@ export function useSession(core: Core) {
     setSigningIn(false);
     setSignedIn(true);
     forgetReads();
-    setDisconnected(undefined);
+    setUnreached(false);
     setAccountFailure(undefined);
     // The language this account chose, which may be another than this
     // PC last kept.
@@ -157,31 +158,14 @@ export function useSession(core: Core) {
   const endSession = () => {
     setAccountFailure(undefined);
     core.signOut().then(
-      () => {
+      ({ revoked }) => {
         dropCowork(core);
+        setUnreached(!revoked);
         setSignedIn(false);
       },
       (error: unknown) => {
         setAccountFailure({
           word: "shell.signOutFailed",
-          reason: message(error, t),
-        });
-      },
-    );
-  };
-
-  const disconnect = () => void part(endDevice);
-  const endDevice = () => {
-    setAccountFailure(undefined);
-    core.disconnectDevice().then(
-      ({ revoked }) => {
-        dropCowork(core);
-        setDisconnected(revoked ? "revoked" : "unreached");
-        setSignedIn(false);
-      },
-      (error: unknown) => {
-        setAccountFailure({
-          word: "shell.disconnectFailed",
           reason: message(error, t),
         });
       },
@@ -197,14 +181,13 @@ export function useSession(core: Core) {
     tryKeyring: () => setUnlockTried((n) => n + 1),
     accountFailure,
     setAccountFailure,
-    disconnected,
+    unreached,
     person,
     personFailure,
     readPerson: () => setPersonAsked((n) => n + 1),
     signedInNow,
     rename,
     signOut,
-    disconnect,
     parting,
     setParting,
     part,

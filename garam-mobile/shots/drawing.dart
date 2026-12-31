@@ -47,6 +47,8 @@ final texts = <(String, double, int, int)>[
 // down to the composer. The drawing's work line, panel, plus and model
 // name are not built.
 const chatIos = <Drawn>[
+  ('work', 16, 412.1, null, 26),
+  ('work time', 94.6, null, null, null),
   ('header', 0, 47, 500, 64),
   ('back', 4, 56.5, 44, 44),
   ('face', 48, 56.5, 44, 44),
@@ -61,6 +63,8 @@ const chatIos = <Drawn>[
 ];
 
 const chatAndroid = <Drawn>[
+  ('work', 16, 422.1, null, 26),
+  ('work time', 94.6, null, null, null),
   ('header', 0, 40, 500, 64),
   ('back', 4, 49.5, 44, 44),
   ('face', 48, 49.5, 44, 44),

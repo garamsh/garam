@@ -96,6 +96,8 @@ type Messages interface {
 	Woken(ctx context.Context, bot, task string) (bool, error)
 	// AskersOf answers whose words bot is given of the request ref.
 	AskersOf(ctx context.Context, bot, ref string) ([]string, error)
+	// PressedFor says whether the owner pressed this turn into being for ref.
+	PressedFor(ctx context.Context, bot, task, ref string) (bool, error)
 }
 
 // Participants is who a bot can address. participant.Service is it.

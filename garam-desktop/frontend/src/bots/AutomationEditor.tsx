@@ -11,7 +11,7 @@ import {
 import { Input } from "@garam/design/ui/input";
 import { Textarea } from "@garam/design/ui/textarea";
 import {
-  CirclePauseIcon,
+  ClockIcon,
   EllipsisIcon,
   Trash2Icon,
   TriangleAlertIcon,
@@ -42,6 +42,7 @@ import {
   type StartedBy,
   STARTS,
   WEEKDAYS,
+  shortWeekday,
   whenWords,
 } from "./automationRows";
 
@@ -321,7 +322,7 @@ export function Editor({
   ) : (
     held && (
       <p className="flex items-center gap-3 rounded-lg bg-muted px-4 py-3 text-sm">
-        <CirclePauseIcon
+        <TriangleAlertIcon
           aria-hidden
           className="size-4 shrink-0 text-muted-foreground"
         />
@@ -381,6 +382,7 @@ export function Editor({
               type="button"
               variant="outline"
               size="lg"
+              className="px-4"
               onClick={() => {
                 drop();
                 back();
@@ -388,7 +390,12 @@ export function Editor({
             >
               {t("automations.cancel")}
             </Button>
-            <Button type="submit" size="lg" disabled={!complete || busy}>
+            <Button
+              type="submit"
+              size="lg"
+              className="px-4"
+              disabled={!complete || busy}
+            >
               {busy
                 ? t("automations.saving")
                 : row || messages
@@ -520,10 +527,7 @@ export function Editor({
                           })
                         }
                       >
-                        {/* 1 January 2024 was a Monday. */}
-                        {format.date(new Date(2024, 0, day || 7), {
-                          weekday: "short",
-                        })}
+                        {shortWeekday(format, day)}
                       </Button>
                     ))}
                   <label className="ml-4 flex items-center gap-4">
@@ -534,25 +538,35 @@ export function Editor({
                           : t("automations.hoursBetween")
                         : t("automations.at")}
                     </span>
-                    {byInterval ? (
-                      <Input
-                        type="number"
-                        min={1}
-                        step={1}
-                        value={interval}
-                        onChange={(event) =>
-                          change({ interval: event.target.value })
-                        }
-                        className="h-11 w-28"
-                      />
-                    ) : (
-                      <Input
-                        type="time"
-                        value={at}
-                        onChange={(event) => change({ at: event.target.value })}
-                        className="h-11 w-44"
-                      />
-                    )}
+                    <span className="relative flex">
+                      {byInterval ? (
+                        <Input
+                          type="number"
+                          min={1}
+                          step={1}
+                          value={interval}
+                          onChange={(event) =>
+                            change({ interval: event.target.value })
+                          }
+                          className="h-9 w-28"
+                        />
+                      ) : (
+                        <Input
+                          type="time"
+                          value={at}
+                          onChange={(event) =>
+                            change({ at: event.target.value })
+                          }
+                          className="h-9 w-44 pr-8"
+                        />
+                      )}
+                      {!byInterval && (
+                        <ClockIcon
+                          aria-hidden
+                          className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground"
+                        />
+                      )}
+                    </span>
                   </label>
                 </div>
               )}

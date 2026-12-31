@@ -89,3 +89,33 @@ jobs:
         with:
           path: ${{ steps.go.outputs.path }}
           key: ${{ steps.go.outputs.key }}
+
+  # What Gradle downloads for the Android builds. Looked up first, so
+  # that a push that moved none of it sets up nothing. The signing
+  # workflow, mobile-testing, restores no cache.
+  mobile:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: gradle
+        uses: ./.github/actions/restore-cache
+        with:
+          name: gradle-mobile
+          lookup-only: 'true'
+      - if: steps.gradle.outputs.cache-hit != 'true'
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version-file: garam-mobile/pubspec.yaml
+      - if: steps.gradle.outputs.cache-hit != 'true'
+        run: tooling/ci/warm.sh mobile
+      # The wrapper runs what it unpacked and reads the archive no more.
+      - if: steps.gradle.outputs.cache-hit != 'true'
+        run: |
+          rm -f "$HOME"/.gradle/wrapper/dists/*/*/*.zip
+          du -sh "$HOME/.gradle/wrapper/dists" "$HOME/.gradle/caches/modules-2"
+      - if: steps.gradle.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.gradle.outputs.path }}
+          key: ${{ steps.gradle.outputs.key }}

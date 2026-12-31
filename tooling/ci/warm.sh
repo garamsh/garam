@@ -1,10 +1,10 @@
 #!/bin/sh
-# Fills the Go caches with what a pull request's jobs compile and
-# download (ADR-0392). The checks themselves are ci.yml's and
+# Fills the pipeline's caches with what a pull request's jobs compile
+# and download (ADR-0392). The checks themselves are ci.yml's and
 # bot-ci.yml's: here each runs only for what it leaves in the caches, so
 # a failure is reported and the rest still runs.
 #
-# Usage: tooling/ci/warm.sh root|bot
+# Usage: tooling/ci/warm.sh root|bot|mobile
 set -u
 
 failed=0
@@ -52,8 +52,15 @@ bot)
 	compile bot/operator
 	run env -C bot/operator go vet -tags=e2e ./test/e2e/
 	;;
+mobile)
+	# Every Android build mobile-android makes, and none of what it runs
+	# on an emulator: each asks Gradle for files of its own.
+	run make -C garam-mobile check-android
+	run make -C garam-mobile/remote build-check-android
+	run make -C garam-mobile build-keys-android
+	;;
 *)
-	echo "warm: usage: tooling/ci/warm.sh root|bot" >&2
+	echo "warm: usage: tooling/ci/warm.sh root|bot|mobile" >&2
 	exit 2
 	;;
 esac

@@ -179,7 +179,7 @@ func (b *Broker) Serve(ctx context.Context, path string) error {
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("remove the token broker's old socket: %w", err)
 	}
-	if info, err := os.Stat(filepath.Dir(path)); err != nil || info.Mode().Perm()&0o077 != 0 {
+	if !ownersAlone(filepath.Dir(path)) {
 		return fmt.Errorf("the token broker's folder %s is not the owner's alone", filepath.Dir(path))
 	}
 	l, err := (&net.ListenConfig{}).Listen(ctx, "unix", path)

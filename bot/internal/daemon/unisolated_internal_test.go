@@ -1,9 +1,11 @@
 package daemon
 
 import (
+	"path/filepath"
 	"slices"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -134,6 +136,7 @@ func TestWatchIsolation_ReportsAChangeOnceAsItIsTurnedOffAndOn(t *testing.T) {
 		kept.watchIsolationLocked()
 		return int(kept.seq - before) //nolint:gosec // a few changes
 	}
+	watch() // what was said before the watch began
 	require.Zero(t, watch())
 
 	off = true
@@ -164,6 +167,8 @@ type opened []string
 
 func (o opened) RunsOpen(uid string) bool { return slices.Contains(o, uid) }
 
+func (o opened) AnyRunsOpen() bool { return len(o) > 0 }
+
 func TestMessageEnvironment_ARunThatStillGoesOnWithNoSandboxTakesNoMessageForOneAlone(t *testing.T) {
 	_, place, _, kept := turnedOff(t)
 	kept.opts.Unisolates = func(string) bool { return false }
@@ -187,4 +192,186 @@ func TestUnisolated_WritesNoEgressRuleForTheHostsItsBotDeclares(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, all, 1)
 	assert.Empty(t, all[0].Spec.Egress)
+}
+
+func TestUnisolated_AnEntrySaysSoUntilWhatRanSoHasEndedAndWhenThatChanged_OBJ12(t *testing.T) {
+	_, place, _, kept := turnedOff(t)
+	// Later than what the daemon has said by now.
+	at := time.Now().Add(time.Hour).UTC().Round(0)
+	kept.opts.Now = func() time.Time { return at }
+	says := func(svc Service) (bool, time.Time) {
+		t.Helper()
+		entry, err := svc.Object(v1alpha1.KindBot, "ada")
+		require.NoError(t, err)
+		require.NotNil(t, entry.IsolationChangedAt)
+		assert.Equal(t, entry.Unisolated, svc.Place().DeveloperMode, "the place says what its Bot's entry does")
+		return entry.Unisolated, *entry.IsolationChangedAt
+	}
+	unisolated, first := says(kept)
+	require.True(t, unisolated)
+
+	// Isolation is turned on again while a run with no sandbox goes on.
+	kept.SetOpenRuns([]OpenRuns{opened{place.uid}})
+	kept.opts.Unisolates = func(string) bool { return false }
+	at = at.Add(time.Minute)
+	unisolated, changed := says(kept)
+	assert.True(t, unisolated, "the run has not ended")
+	assert.Equal(t, first, changed)
+
+	kept.SetOpenRuns(nil)
+	at = at.Add(time.Minute)
+	unisolated, changed = says(kept)
+	assert.False(t, unisolated)
+	assert.Equal(t, at, changed)
+
+	again, err := NewService(kept.opts)
+	require.NoError(t, err)
+	at = at.Add(time.Minute)
+	unisolated, changed = says(again)
+	assert.False(t, unisolated)
+	assert.Equal(t, at.Add(-time.Minute), changed, "kept over a restart")
+}
+
+// saidOfAda is what ada's entry says of its isolation, and when that last changed, zero where it never did.
+func saidOfAda(t *testing.T, svc Service) (bool, time.Time) {
+	t.Helper()
+	entry, err := svc.Object(v1alpha1.KindBot, "ada")
+	require.NoError(t, err)
+	if entry.IsolationChangedAt == nil {
+		return entry.Unisolated, time.Time{}
+	}
+	return entry.Unisolated, *entry.IsolationChangedAt
+}
+
+// seen looks at the Bots' isolation as the daemon does of itself, and answers how many changes it reported.
+func seen(kept *service) int {
+	kept.mu.Lock()
+	defer kept.mu.Unlock()
+	before := kept.seq
+	kept.watchIsolationLocked()
+	return int(kept.seq - before) //nolint:gosec // a few changes
+}
+
+func TestUnisolated_DeveloperModeSaysItOfThePlaceAndOfNoBot_OBJ12(t *testing.T) {
+	_, place, _, kept := turnedOff(t)
+	kept.opts.UnsandboxedProvider = "other"
+	kept.SetOpenRuns([]OpenRuns{opened{place.uid}})
+
+	unisolated, _ := saidOfAda(t, kept)
+
+	assert.False(t, unisolated)
+	assert.True(t, kept.Place().DeveloperMode)
+}
+
+func TestUnisolated_ADeveloperModeThatStartedOrEndedChangesEveryBot_OBJ12(t *testing.T) {
+	_, _, _, kept := turnedOff(t)
+	kept.opts.Unisolates = func(string) bool { return false }
+	_, before := saidOfAda(t, kept)
+
+	kept.opts.UnsandboxedProvider = "other"
+	in, err := NewService(kept.opts)
+	require.NoError(t, err)
+	_, during := saidOfAda(t, in)
+	assert.True(t, during.After(before), "started: %s, before it %s", during, before)
+
+	again, err := NewService(kept.opts)
+	require.NoError(t, err)
+	_, still := saidOfAda(t, again)
+	assert.Equal(t, during, still, "a restart in it changes nothing")
+
+	kept.opts.UnsandboxedProvider = ""
+	out, err := NewService(kept.opts)
+	require.NoError(t, err)
+	unisolated, ended := saidOfAda(t, out)
+	assert.False(t, unisolated)
+	assert.True(t, ended.After(during), "ended: %s, in it %s", ended, during)
+}
+
+func TestUnisolated_NoRunIsTakenToHaveEndedUntilTheRunsCanBeAsked_OBJ12(t *testing.T) {
+	_, _, _, kept := turnedOff(t)
+	unisolated, changed := saidOfAda(t, kept)
+	require.True(t, unisolated)
+	kept.opts.Unisolates = func(string) bool { return false }
+	kept.opts.OpenRunsNamedLater = true
+
+	again, err := NewService(kept.opts)
+	require.NoError(t, err)
+
+	unisolated, at := saidOfAda(t, again)
+	assert.True(t, unisolated)
+	assert.True(t, changed.Equal(at), "%s, %s", changed, at)
+
+	again.SetOpenRuns(nil)
+	unisolated, _ = saidOfAda(t, again)
+	assert.False(t, unisolated)
+}
+
+func TestUnisolated_ThePlaceSaysSoWhileARunOfABotItHoldsNoMoreGoesOn_PLACE2(t *testing.T) {
+	_, _, _, kept := turnedOff(t)
+	kept.opts.Unisolates = func(string) bool { return false }
+	require.False(t, kept.Place().DeveloperMode, "control")
+	seen(kept)
+	require.Zero(t, seen(kept))
+
+	kept.SetOpenRuns([]OpenRuns{opened{"the identity of a deleted Bot"}})
+
+	assert.True(t, kept.Place().DeveloperMode)
+	assert.Positive(t, seen(kept), "the place's change is reported")
+}
+
+func TestWatchIsolation_ReportsAChangeTurnedBackBetweenTwoLooks(t *testing.T) {
+	_, _, _, kept := turnedOff(t)
+	entry := kept.opts.Unisolates
+	saidOfAda(t, kept)
+	seen(kept)
+	require.Zero(t, seen(kept))
+
+	kept.opts.Unisolates = func(string) bool { return false }
+	saidOfAda(t, kept)
+	kept.opts.Unisolates = entry
+	saidOfAda(t, kept)
+
+	assert.Positive(t, seen(kept))
+}
+
+func TestUnisolated_AChangeIsLaterThanTheOneBeforeWhereTheClockWasSetBack_OBJ12(t *testing.T) {
+	_, _, _, kept := turnedOff(t)
+	_, first := saidOfAda(t, kept)
+	kept.opts.Now = func() time.Time { return first.Add(-time.Hour) }
+
+	kept.opts.Unisolates = func(string) bool { return false }
+	_, second := saidOfAda(t, kept)
+
+	assert.True(t, second.After(first), "%s, %s", second, first)
+}
+
+func TestUnisolated_AChangeThatCouldNotBeKeptIsKeptAtTheNextLook_OBJ12(t *testing.T) {
+	_, _, _, kept := turnedOff(t)
+	saidOfAda(t, kept)
+	dir := kept.opts.StateDir
+	kept.opts.StateDir = filepath.Join(dir, "missing", "below")
+	kept.opts.Unisolates = func(string) bool { return false }
+	_, changed := saidOfAda(t, kept)
+
+	kept.opts.StateDir = dir
+	seen(kept)
+
+	again, err := NewService(kept.opts)
+	require.NoError(t, err)
+	_, at := saidOfAda(t, again)
+	assert.True(t, changed.Equal(at), "%s, %s", changed, at)
+}
+
+func TestUnisolated_WhatTheAccessServerIsAnsweredIsSaidOfTheBot_OBJ12(t *testing.T) {
+	_, _, _, kept := turnedOff(t)
+	kept.mu.Lock()
+	delete(kept.said, "ada")
+	kept.mu.Unlock()
+
+	_, _, err := kept.AccessBot("ada")
+	require.NoError(t, err)
+
+	kept.mu.Lock()
+	defer kept.mu.Unlock()
+	assert.True(t, kept.said["ada"].Unisolated)
 }

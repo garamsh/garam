@@ -18,7 +18,6 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/lib/cowork"
 	"github.com/garamsh/garam/lib/errorx"
-	"github.com/garamsh/garam/lib/session"
 	"github.com/garamsh/garam/lib/session/issuertest"
 )
 
@@ -97,9 +96,7 @@ func (a *filesAPI) files(t *testing.T) *account.OrgFiles {
 	t.Helper()
 	srv := httptest.NewServer(a)
 	t.Cleanup(srv.Close)
-	path, err := account.SessionPath(t.TempDir())
-	require.NoError(t, err)
-	client := account.New(session.New(account.App, srv.URL, path, srv.Client()))
+	client := account.New(newSession(t, srv.URL, srv.Client()))
 	signIn(t, client, srv)
 	return client.OrgFiles("acme")
 }

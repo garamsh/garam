@@ -9,17 +9,18 @@
 // kernel's key calls.
 //
 // "serve" runs inside that bubblewrap. It confines itself with Landlock, so that it and everything it
-// starts write under the workspace's own folders alone, starts the workspace's entrypoint, and serves
-// the provider's calls on the listener it inherits: a command (Exec), a file (ReadFile, WriteFile), a
-// connection to a port on the sandbox's loopback (Dial), and a stop. Where the workspace may send
-// out, it also listens on the sandbox's loopback at ProxyPort and joins each connection to the
-// provider's egress proxy on the host, which allows what the workspace's rules allow. A sandbox on the
-// host's network listens at a port of the kernel's choice instead, where a connection shows a word made
-// for that run before it is joined (--proxy-word).
+// starts write under the workspace's own folders alone, and starts itself again in its place, so that
+// all of its threads hold one Landlock domain (confineAndRestart). It then starts the workspace's
+// entrypoint, and serves the provider's calls on the listener it inherits: a command (Exec), a file
+// (ReadFile, WriteFile), a connection to a port on the sandbox's loopback (Dial), and a stop. Where
+// the workspace may send out, it also listens on the sandbox's loopback at ProxyPort and joins each
+// connection to the provider's egress proxy on the host, which allows what the workspace's rules
+// allow. A sandbox on the host's network listens at a port of the kernel's choice instead, where a
+// connection shows a word made for that run before it is joined (--proxy-word).
 //
 // "run" takes serve's place in the sandbox hostworkspace.Sandbox.Check builds, which holds no
-// workspace and sends nothing out: it confines itself the same way and runs one command on its own
-// standard streams, ending with the command's exit code.
+// workspace and sends nothing out: it confines itself and starts itself again the same way, and runs
+// one command on its own standard streams, ending with the command's exit code.
 //
 // "prepare", "set-aside", "records" and "copy-records" are no stages but commands the run stage runs,
 // each on folders a Bot could have written in, in a sandbox that shows those folders alone: they ready

@@ -11,6 +11,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net"
 	"os"
@@ -64,6 +65,11 @@ func run(ctx context.Context, c config, log *slog.Logger) error {
 	for name, value := range map[string]string{"daemon": c.daemon, "egress": c.egress, "token-broker": c.broker, "lists": c.lists, "told": c.told} {
 		if value == "" {
 			return fmt.Errorf("--%s is not set", name)
+		}
+	}
+	for what, folder := range map[string]string{"the PC's addresses": c.told, "the gateway's lists": c.lists} {
+		if err := ours(folder, 0o022); err != nil {
+			return fmt.Errorf("the folder of %s: %w", what, err)
 		}
 	}
 	if !c.vsock {
@@ -177,16 +183,34 @@ func serve(ctx context.Context, stream io.ReadWriteCloser, c config, log *slog.L
 	}
 }
 
+// ours is why folder is not one of root's or this account's own that
+// gives others none of the rights in closed.
+func ours(folder string, closed fs.FileMode) error {
+	info, err := os.Stat(folder)
+	if err != nil {
+		return err
+	}
+	if by, ok := owner(info); !ok || by != 0 && by != os.Geteuid() {
+		return fmt.Errorf("%s belongs to an account that is neither root nor this one", folder)
+	}
+	if mode := info.Mode().Perm(); mode&closed != 0 {
+		return fmt.Errorf("%s is open to other accounts: its mode is %#o", folder, mode)
+	}
+	return nil
+}
+
 // listen serves a Unix socket at path, in a folder that this account
-// alone opens, in the place of one that an earlier bridge left.
+// alone opens, in the place of one of an earlier bridge. It is renamed over
+// that one, so that no program finds the path without a socket meanwhile.
 func listen(ctx context.Context, path string) (net.Listener, error) {
-	if info, err := os.Stat(filepath.Dir(path)); err != nil || info.Mode().Perm()&0o077 != 0 {
-		return nil, fmt.Errorf("the folder %s of the token broker's socket is not this account's alone", filepath.Dir(path))
+	if err := ours(filepath.Dir(path), 0o077); err != nil {
+		return nil, fmt.Errorf("the folder of the token broker's socket: %w", err)
 	}
-	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return nil, fmt.Errorf("remove the socket of an earlier bridge: %w", err)
+	beside := path + "." + strconv.Itoa(os.Getpid())
+	if err := os.Remove(beside); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("remove the socket of a bridge that was cut off: %w", err)
 	}
-	l, err := (&net.ListenConfig{}).Listen(ctx, "unix", path)
+	l, err := (&net.ListenConfig{}).Listen(ctx, "unix", beside)
 	if err != nil {
 		return nil, fmt.Errorf("serve the token broker's socket: %w", err)
 	}
@@ -194,8 +218,11 @@ func listen(ctx context.Context, path string) (net.Listener, error) {
 	if u, ok := l.(*net.UnixListener); ok {
 		u.SetUnlinkOnClose(false)
 	}
-	if err := os.Chmod(path, 0o600); err != nil {
-		return nil, errors.Join(fmt.Errorf("narrow the token broker's socket: %w", err), l.Close())
+	if err := os.Chmod(beside, 0o600); err != nil {
+		return nil, errors.Join(fmt.Errorf("narrow the token broker's socket: %w", err), l.Close(), os.Remove(beside))
+	}
+	if err := os.Rename(beside, path); err != nil {
+		return nil, errors.Join(fmt.Errorf("put the token broker's socket in its place: %w", err), l.Close(), os.Remove(beside))
 	}
 	return l, nil
 }

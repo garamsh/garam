@@ -6,7 +6,7 @@ import (
 )
 
 // SpecRelease is the release of v1alpha1's specification this package states.
-const SpecRelease = "0.20.0"
+const SpecRelease = "0.21.0"
 
 // Version is the version of the protocol these types speak.
 const Version = "agent/v1alpha1"
@@ -39,6 +39,9 @@ type Info struct {
 	// Services are the services the adapter presents to its harness, each one of the release's
 	// service names, and the only ones a session may name (SVC-2). Added in release 0.5.0.
 	Services []string `json:"services,omitempty"`
+	// SeesLeft is whether the adapter can tell that a process of an ended task is left (LEFT-1). Absent,
+	// a session that is not `ending` may have one. Added in release 0.21.0.
+	SeesLeft bool `json:"seesLeft,omitempty"`
 }
 
 // SessionSpec is the body of PUT .../sessions/{session}: what one session of the harness runs as.
@@ -157,6 +160,8 @@ const (
 	SessionIdle SessionState = "idle"
 	// SessionWorking: a task is running.
 	SessionWorking SessionState = "working"
+	// SessionEnding: the last task has ended, and something it started has not (LEFT-1).
+	SessionEnding  SessionState = "ending"
 	SessionUnknown SessionState = "unknown"
 )
 

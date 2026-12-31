@@ -544,8 +544,14 @@ func taskStop(t *testing.T, s *Subject) {
 	if last := read[len(read)-1]; last.Outcome != v1alpha1.OutcomeStopped {
 		t.Fatalf("hold ended %q, want %q", last.Outcome, v1alpha1.OutcomeStopped)
 	}
+	// What the task started may take a moment to end (LEFT-1).
 	var got v1alpha1.Session
-	s.call(t, http.MethodGet, "sessions/stop", nil).decode(t, "GET", &got)
+	for deadline := time.Now().Add(s.Timeout); ; time.Sleep(20 * time.Millisecond) {
+		s.call(t, http.MethodGet, "sessions/stop", nil).decode(t, "GET", &got)
+		if got.State != v1alpha1.SessionEnding || time.Now().After(deadline) {
+			break
+		}
+	}
 	if got.State != v1alpha1.SessionIdle {
 		t.Fatalf("the session after a stopped task is %q, want idle", got.State)
 	}

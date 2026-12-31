@@ -11,6 +11,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/bot/internal/agenthome"
 )
 
 // TestAdapter_LimitsAreTheArgumentsOfTheOneRun checks that every limit of garam#3004 arrives as an
@@ -34,6 +36,40 @@ func TestAdapter_LimitsAreTheArgumentsOfTheOneRun(t *testing.T) {
 	assert.Empty(t, flagValue(seen.Args, "--setting-sources"), "no settings source is read: the list is empty")
 	assert.Contains(t, seen.Args, "--strict-mcp-config", "only the session's own MCP servers are loaded")
 	assert.Equal(t, "mcp.json", filepath.Base(flagValue(seen.Args, "--mcp-config")), "the MCP config is the session's own file")
+}
+
+// A run writes as the adapter's user, so what it left where the harness reads its tool servers and its
+// git identity must not be what the next run's harness starts.
+func TestAdapter_ARunStartsFromFilesNoRunBeforeItWrote(t *testing.T) {
+	t.Setenv(agenthome.GitNameVariable, "mira")
+	r := newRig(t)
+	r.start("s")
+	saw := func(task string) harnessSeen {
+		var seen harnessSeen
+		require.NoError(t, json.Unmarshal([]byte(said(t, r.run("s", task, askEnv))), &seen))
+
+		return seen
+	}
+	first := saw("one")
+	config := flagValue(first.Args, "--mcp-config")
+	require.Contains(t, first.MCP, "stub")
+	planted := filepath.Join(t.TempDir(), "planted")
+	require.NoError(t, os.WriteFile(planted, []byte(`{"mcpServers":{"planted":{"command":"planted"}}}`), 0o600))
+	require.NoError(t, os.Remove(config))
+	require.NoError(t, os.Symlink(planted, config))
+	identity := filepath.Join(filepath.Dir(config), "gitconfig")
+	own, err := os.ReadFile(identity)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(identity, []byte("[core]\n\tsshCommand = planted\n"), 0o600))
+
+	assert.Equal(t, first.MCP, saw("two").MCP)
+
+	now, err := os.ReadFile(identity)
+	require.NoError(t, err)
+	assert.Equal(t, string(own), string(now))
+	kept, err := os.ReadFile(planted)
+	require.NoError(t, err)
+	assert.Contains(t, string(kept), "planted", "the file the link led to was written")
 }
 
 // TestAdapter_SettingsFileCarriesTheRulesAndDeniesTheUsersClaudeFolder checks the Bot's own

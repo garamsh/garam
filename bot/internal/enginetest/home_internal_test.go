@@ -44,3 +44,15 @@ func TestHome_NamesNoFolderOutsideItself(t *testing.T) {
 		assert.True(t, filepath.IsLocal(rel), "%s is %s", name, os.Getenv(name))
 	}
 }
+
+func TestHome_LeadsToNoSessionOfThePersons(t *testing.T) {
+	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/run/user/1000/bus")
+	t.Setenv("DISPLAY", ":0")
+	t.Setenv("WAYLAND_DISPLAY", "wayland-0")
+
+	home := Home(t)
+
+	assert.Equal(t, "unix:path="+filepath.Join(home, "run", "no-bus"), os.Getenv("DBUS_SESSION_BUS_ADDRESS"))
+	assert.Empty(t, os.Getenv("DISPLAY"))
+	assert.Empty(t, os.Getenv("WAYLAND_DISPLAY"))
+}

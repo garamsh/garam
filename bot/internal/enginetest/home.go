@@ -52,8 +52,11 @@ func HomeAt(t testing.TB, home string) {
 		}
 		t.Setenv(name, value)
 	}
-	// The session bus reaches the person's keyring.
-	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "")
+	// The session bus reaches the person's keyring, and a library given no
+	// address looks for it, so it is given one nothing listens at.
+	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path="+filepath.Join(home, "run", "no-bus"))
+	t.Setenv("DISPLAY", "")
+	t.Setenv("WAYLAND_DISPLAY", "")
 }
 
 // environment is what the variables are for home, refused where one of them

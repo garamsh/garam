@@ -277,10 +277,10 @@ func stream(w http.ResponseWriter, events [][2]string) {
 
 // TestEngines_AnswerAChatWithTheUsersLogin runs a chat on each engine ACP_ENGINES_USER_LOGIN names,
 // comma-separated, with a login the user made with the engine itself (model.userLogin), as at a
-// PC: the engine's own folders under ACP_ENGINES_LOGIN_HOME, never the user's home, hold it, and its answer comes from its real model. The
-// chat's session has a tool, an MCP server stub, which the engine must reach through the bridge's
-// tool proxy. It is the PC's run of garam#2477, for Antigravity above all, whose only way to its
-// model is the user's Google login.
+// PC: the engine's own folders under ACP_ENGINES_LOGIN_HOME, never the user's home, hold it, and its
+// answer comes from its real model. The chat's session has a tool, an MCP server stub, which the
+// engine must reach through the bridge's tool proxy. It is the PC's run of garam#2477, for
+// Antigravity above all, whose only way to its model is the user's Google login.
 func TestEngines_AnswerAChatWithTheUsersLogin(t *testing.T) {
 	names := os.Getenv("ACP_ENGINES_USER_LOGIN")
 	if names == "" {

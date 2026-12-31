@@ -703,22 +703,24 @@ final elsewhereTexts = <(String, double, int, int)>[
 // its 56px lower, and what is in the middle 28px.
 const linkStartIos = <Drawn>[
   ('back', 4, 57, 44, 44),
-  ('screen', 132, 278.2, 236, 154),
-  ('says', null, 299.8, null, 15.8),
-  ('code', 207, 324.6, 86, 86),
-  ('title', null, 486.2, null, 62.1),
-  ('line', null, 554.3, null, 46.5),
-  ('scan', 24, 798, 452, 54),
+  ('screen', 132, 250.2, 236, 154),
+  ('says', null, 271.8, null, 15.8),
+  ('code', 207, 296.6, 86, 86),
+  ('title', null, 458.2, null, 62.1),
+  ('line', null, 526.3, null, 46.5),
+  ('scan', 24, 742, 452, 54),
+  ('none', 24, 808, 452, 44),
 ];
 
 const linkStartAndroid = <Drawn>[
   ('back', 4, 50, 44, 44),
-  ('screen', 132, 279.7, 236, 154),
-  ('says', null, 301.3, null, 15.8),
-  ('code', 207, 326.1, 86, 86),
-  ('title', null, 487.7, null, 62.1),
-  ('line', null, 555.8, null, 46.5),
-  ('scan', 24, 808, 452, 54),
+  ('screen', 132, 251.7, 236, 154),
+  ('says', null, 273.3, null, 15.8),
+  ('code', 207, 298.1, 86, 86),
+  ('title', null, 459.7, null, 62.1),
+  ('line', null, 527.8, null, 46.5),
+  ('scan', 24, 752, 452, 54),
+  ('none', 24, 818, 452, 44),
 ];
 
 const linkConfirmIos = <Drawn>[
@@ -1475,6 +1477,58 @@ final questionTexts = <(String, double, int, int)>[
 final answeredTexts = <(String, double, int, int)>[
   ('said', 17, 600, _foreground),
   ('by', 15, 400, _muted),
+];
+
+// A new list of devices (b-start-over and b-start-over-done).
+const startOverIos = <Drawn>[
+  ('title', 24, 119, 452, 70.2),
+  ('easier', 24, 195.2, 452, 48),
+  ('pcs', 60, 285.6, null, 23.1),
+  ('chats', 60, 337.6, null, 23.1),
+  ('waiting', 60, 389.6, null, 23.1),
+  ('cancel', 20, 804, 224, 54),
+  ('start', 256, 804, 224, 54),
+];
+
+const startOverAndroid = <Drawn>[
+  ('title', 24, 112, 452, 70.2),
+  ('easier', 24, 188.2, 452, 48),
+  ('pcs', 60, 278.6, null, 23.1),
+  ('chats', 60, 330.6, null, 23.1),
+  ('waiting', 60, 382.6, null, 23.1),
+  ('cancel', 20, 814, 224, 54),
+  ('start', 256, 814, 224, 54),
+];
+
+// What is centred stands 36 higher than drawn: the drawing has neither
+// the line for a first PC nor the words for a lost device under it.
+const startDoneIos = <Drawn>[
+  ('screen', 132, 197.5, 236, 154),
+  ('code', 207, 244, 86, 86),
+  ('title', null, 405.5, null, 31.1),
+  ('line', null, 442.5, null, 46.5),
+  ('scan', 24, 742, 452, 54),
+  ('later', 24, 808, 452, 44),
+];
+
+const startDoneAndroid = <Drawn>[
+  ('screen', 132, 199, 236, 154),
+  ('code', 207, 245.5, 86, 86),
+  ('title', null, 407, null, 31.1),
+  ('line', null, 444, null, 46.5),
+  ('scan', 24, 752, 452, 54),
+  ('later', 24, 818, 452, 44),
+];
+
+final startOverTexts = <(String, double, int, int)>[
+  ('title', 27, 700, _foreground),
+  ('easier', 16, 400, _muted),
+  ('pcs', 16.5, 400, _foreground),
+];
+
+final startDoneTexts = <(String, double, int, int)>[
+  ('title', 23, 650, _foreground),
+  ('line', 15.5, 400, _muted),
 ];
 
 // Connecting a way (b-ways-ask, -email, -email-code, -elsewhere,

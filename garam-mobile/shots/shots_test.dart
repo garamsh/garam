@@ -29,6 +29,8 @@ import 'package:garam_mobile/devices/device_list.dart';
 import 'package:garam_mobile/devices/devices_port.dart';
 import 'package:garam_mobile/devices/link_confirm_screen.dart';
 import 'package:garam_mobile/devices/link_port.dart';
+import 'package:garam_mobile/devices/phone_keys.dart';
+import 'package:garam_mobile/devices/link_page.dart';
 import 'package:garam_mobile/devices/pc_drawing.dart';
 import 'package:garam_mobile/auth/password_screen.dart';
 import 'package:garam_mobile/auth/code_screen.dart';
@@ -1397,11 +1399,10 @@ Future<void> _showLink(
   ThemeMode theme = ThemeMode.light,
   double textScale = 1,
   bool onPhone = false,
+  DevicesPort? devices,
+  FakeLink? link,
 }) async {
-  final link = FakeLink(
-    pcName: onPhone ? '샘의 Galaxy' : '샘의 PC',
-    onPhone: onPhone,
-  );
+  link ??= FakeLink(pcName: onPhone ? '샘의 Galaxy' : '샘의 PC', onPhone: onPhone);
   await _show(
     tester,
     phone,
@@ -1410,6 +1411,7 @@ Future<void> _showLink(
     textScale: textScale,
     host: const UnlinkedHost(),
     link: link,
+    devices: devices,
   );
   await tester.pumpAndSettle();
   if (step > 0) await _press(tester, find.text('QR 찍기'));
@@ -1426,10 +1428,87 @@ Future<void> _showLink(
   await tester.pump();
 }
 
+/// A new list of devices: the question before it, or with [done] what
+/// follows it.
+Future<void> _showStartOver(
+  WidgetTester tester,
+  Phone phone, {
+  bool done = false,
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  await _showLink(
+    tester,
+    phone,
+    0,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    devices: FakeDevices(now: demoNow),
+    // With no list yet, nothing is signed in for before it is begun.
+    link: FakeLink()..hasList = !done,
+  );
+  await _press(tester, find.text('쓰던 기기가 하나도 없어요'));
+  if (done) await _press(tester, find.text('새로 시작'));
+}
+
+/// The question once the list was asked for: still under way with
+/// [error] null, else as that answer leaves it.
+Future<void> _showStartOverCame(
+  WidgetTester tester,
+  Phone phone, {
+  Exception? error,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  final link = FakeLink()
+    ..hasList = false
+    ..startFails = error
+    ..waits = error == null ? Completer<void>() : null;
+  await _showLink(
+    tester,
+    phone,
+    0,
+    theme: theme,
+    textScale: textScale,
+    link: link,
+  );
+  await _press(tester, find.text('쓰던 기기가 하나도 없어요'));
+  await tester.ensureVisible(find.text('새로 시작'));
+  await tester.tap(find.text('새로 시작'));
+  for (var frame = 0; frame < 5; frame++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+Map<String, Finder> _startOverParts() => {
+  'title': find.textContaining('새로 시작할까요'),
+  'easier': find.textContaining('편이 쉽습니다'),
+  'pcs': find.textContaining('다시 연결해야'),
+  'chats': find.textContaining('그대로 있습니다'),
+  'waiting': find.textContaining('지워집니다'),
+  'cancel': _wideButton('취소'),
+  'start': _wideButton('새로 시작'),
+};
+
+Map<String, Finder> _startDoneParts() => {
+  'screen': _within(find.byType(PcDrawing), find.byType(Container)),
+  'code': _within(find.byType(PcDrawing), find.byType(CustomPaint)),
+  'title': find.text('새 목록을 만들었습니다'),
+  'line': find.textContaining('새 목록에 연결'),
+  'scan': _wideButton('QR 찍기'),
+  'later': find.ancestor(
+    of: find.text('나중에'),
+    matching: find.byType(LinkWords),
+  ),
+};
+
 Finder _wideButton(String said) =>
     find.ancestor(of: find.text(said), matching: find.byType(Ink)).first;
 
 Map<String, Finder> _linkStartParts() => {
+  'none': find.byType(LinkWords),
   'back': find.byType(BackArrow),
   'screen': _within(find.byType(PcDrawing), find.byType(Container)),
   'says': find.text('휴대폰으로 찍어 주세요'),
@@ -2139,6 +2218,63 @@ void main() {
               '${phone.name}-link-${steps[step]}-${theme.name}$size',
             );
           }
+          for (final done in [false, true]) {
+            await _showStartOver(
+              tester,
+              phone,
+              done: done,
+              theme: theme,
+              textScale: scale,
+            );
+            expect(tester.takeException(), isNull);
+            final state = done ? 'done' : 'ask';
+            await _save(
+              tester,
+              '${phone.name}-start-over-$state-${theme.name}$size',
+            );
+          }
+          for (final (state, error) in <(String, Exception?)>[
+            ('busy', null),
+            ('unknown', ListUnknown()),
+            ('failed', const FormatException('not begun')),
+            ('moved', ListMoved()),
+            ('no-lock', const KeyRefused(KeyRefusal.noLock)),
+          ]) {
+            await _showStartOverCame(
+              tester,
+              phone,
+              error: error,
+              theme: theme,
+              textScale: scale,
+            );
+            // Only what failed unforeseen is reported.
+            expect(
+              tester.takeException(),
+              state == 'failed' ? isFormatException : isNull,
+            );
+            await _save(
+              tester,
+              '${phone.name}-start-over-$state-${theme.name}$size',
+            );
+          }
+          // A new list not heard of, by a phone that lost its approval
+          // key, which the screen under the question says.
+          await _showLink(
+            tester,
+            phone,
+            0,
+            theme: theme,
+            textScale: scale,
+            link: FakeLink()
+              ..unknown = true
+              ..mayGiveUp = true
+              ..lostApproval = true,
+          );
+          expect(tester.takeException(), isNull);
+          await _save(
+            tester,
+            '${phone.name}-link-start-waiting-${theme.name}$size',
+          );
           await _showLink(
             tester,
             phone,
@@ -2773,6 +2909,30 @@ void main() {
       (phone) => _showLink(tester, phone, 0, size: framed),
       _linkStartParts,
     );
+    for (final (screen, drawings, texts, done, parts) in [
+      (
+        'start over',
+        [(_iphone, drawing.startOverIos), (_android, drawing.startOverAndroid)],
+        drawing.startOverTexts,
+        false,
+        _startOverParts,
+      ),
+      (
+        'start over done',
+        [(_iphone, drawing.startDoneIos), (_android, drawing.startDoneAndroid)],
+        drawing.startDoneTexts,
+        true,
+        _startDoneParts,
+      ),
+    ]) {
+      await measure(
+        screen,
+        drawings,
+        texts,
+        (phone) => _showStartOver(tester, phone, done: done, size: framed),
+        parts,
+      );
+    }
     await measure(
       'link scan',
       [(_iphone, drawing.linkScanIos), (_android, drawing.linkScanAndroid)],

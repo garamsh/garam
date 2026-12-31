@@ -536,6 +536,8 @@ abstract final class LinkMeasures {
   static const double tileIcon = 40;
   static const double tileBottom = 26;
   static const double crewBottom = 30;
+  static const none = TextSpec(size: 14.5, weight: 500);
+  static const later = TextSpec(size: 16, weight: 600);
 }
 
 /// Asking whether to be told of new messages.
@@ -720,6 +722,16 @@ abstract final class TaskMeasures {
   static const other = TextSpec(size: 15, tabular: true);
   static const stage = TextSpec(size: 14);
   static const yours = TextSpec(size: 14, weight: 600);
+}
+
+/// The question before a new list of devices is begun.
+abstract final class StartOverMeasures {
+  static const double textTop = 6;
+  static const double listTop = 28;
+  static const double rowHeight = 52;
+  static const double icon = 22;
+  static const double iconGap = 14;
+  static const line = TextSpec(size: 16.5, height: 1.4);
 }
 
 /// The line of what a bot did for a message, and the sheet of its steps.

@@ -11,6 +11,7 @@ import '../cowork/cowork_screen.dart';
 import '../design/measures.dart';
 import '../devices/devices_port.dart';
 import '../devices/link_port.dart';
+import '../devices/add_pc_page.dart';
 import '../devices/link_start_screen.dart';
 import '../home/home_screen.dart';
 import '../home/send_screen.dart';
@@ -103,9 +104,38 @@ class _TabShellState extends State<TabShell> {
     _unlinked = _homes.listen((home) {
       unawaited(_unlinked?.cancel());
       _unlinked = null;
-      if (home is NoHomeHost) _push(LinkStartScreen(link: link));
+      if (home is NoHomeHost) unawaited(_lead(link));
     });
   }
+
+  /// A phone that is in the list already has no PC to show only because
+  /// none is in it, so it is led to adding one.
+  Future<void> _lead(LinkPort link) async {
+    final StartAsk ask;
+    try {
+      ask = await link.startAsk();
+    } on Exception catch (error) {
+      // Nothing opens by itself on no answer, or with remote use off.
+      debugPrint('not looked: ${error.runtimeType}');
+      return;
+    }
+    if (!mounted) return;
+    final devices = widget.devices;
+    if (!ask.listed || ask.lostApproval) {
+      _openLink(link);
+    } else if (devices != null) {
+      _push(AddPcPage(port: devices, now: widget.now));
+    }
+  }
+
+  void _openLink(LinkPort link) => _push(
+    LinkStartScreen(
+      link: link,
+      ways: widget.session,
+      devices: widget.devices,
+      now: widget.now,
+    ),
+  );
 
   /// What cannot be read is told at the next look.
   Future<void> _readChanges() async {
@@ -267,6 +297,10 @@ class _TabShellState extends State<TabShell> {
                         scroll: _scrolls[AppTab.home]!,
                         onOpenChat: _open,
                         onOpenSend: _openSend,
+                        onLink: switch (widget.link) {
+                          null => null,
+                          final link => () => _openLink(link),
+                        },
                         onOpenSettings: _openSettings,
                         onOpenTasks: switch (widget.tasks) {
                           final tasks? => () => _openTasks(tasks),

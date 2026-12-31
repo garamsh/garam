@@ -15,7 +15,7 @@ export const taskWordsEn: Record<TaskWord, string> = {
   "task.replyTo": "Reply to {name}",
   "task.openPage": "Open as page",
   "task.new": "New task",
-  "task.make": "Make a task",
+  "task.make": "Create task",
   "task.title": "Title",
   "task.assignee": "Assignee",
   "task.text": "Text",

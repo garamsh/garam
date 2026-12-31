@@ -178,6 +178,11 @@ class FakeSession with ChangeNotifier implements WaysPort {
     return SignInMethods(nickname: account.nickname, ways: methods);
   }
 
+  var profileOpened = 0;
+
+  @override
+  Future<void> openProfile() async => profileOpened++;
+
   @override
   Future<ProvenWay?> proveProvider(SignInWith way) async {
     asked.add('$demoMarker prove ${way.name}');
@@ -202,11 +207,6 @@ class FakeSession with ChangeNotifier implements WaysPort {
       throw const MethodRefused(MethodRefusal.unreachable);
     }
   }
-
-  var profileOpened = 0;
-
-  @override
-  Future<void> openProfile() async => profileOpened++;
 
   @override
   Future<void> removeSignInMethod(String kind) async {

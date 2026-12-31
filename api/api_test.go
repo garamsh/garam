@@ -589,6 +589,21 @@ func TestASlackChannelHasOneFormThatCanLeaveItsNameOut(t *testing.T) {
 			t.Errorf("%s does not name its channel by SlackChannelLabel", name)
 		}
 	}
+	argument := all["schemas/ConnectionCallArgument"]
+	if !strings.Contains(argument, "        slackChannel:\n          $ref: '#/components/schemas/SlackChannelLabel'\n") {
+		t.Error("who approves a post is not told its channel by SlackChannelLabel")
+	}
+	if !strings.Contains(argument, "      required: [name, value, text]\n") {
+		t.Error("an argument that names no channel of Slack requires one")
+	}
+}
+
+// Who linked no account is no member, and what they said is given once
+// decision 5's last part is built, by the same form.
+func TestAMessageOfSlackCanBeOfNobodyGaramKnows(t *testing.T) {
+	if !strings.Contains(components(t)["schemas/SlackMessage"], "      required: [at, text, asks]\n") {
+		t.Error("a message requires who wrote it, which a later release could not loosen")
+	}
 }
 
 // What was said in Slack is in one place, which a run and an Inbox row can

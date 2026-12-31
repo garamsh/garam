@@ -9,7 +9,13 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { type Automation, type AutomationRow, Every, Kind } from "../core/hub";
+import {
+  type Automation,
+  type AutomationRow,
+  Every,
+  Kind,
+  type RequestBarrier,
+} from "../core/hub";
 import { LanguageProvider } from "../i18n";
 import { StopSwitchOpener } from "../lib/stopSwitchOpener";
 import { Automations } from "./Automations";
@@ -336,10 +342,16 @@ test.each([
   ["unisolated", "A bot without isolation takes no outside requests"],
   ["developerMode", "No outside requests while developer mode is on"],
   ["subscription", "Outside requests need more than a subscription"],
+  ["engineNotConfined", "This bot's engine takes no outside requests."],
+  ["checking", "Checking."],
+  ["paused", "The bot is paused"],
+  ["somethingNew", "Can’t do this right now"],
 ])("offers no outside request to a bot: %s", async (word, words) => {
   render(
     <Automations
-      core={hubWith([], { automationUnusable: async () => word })}
+      core={hubWith([], {
+        automationUnusable: async () => word as RequestBarrier,
+      })}
     />,
   );
   await openNew();
@@ -551,7 +563,9 @@ test("turns on a failed automation that is off", async () => {
 test("tells the signed out to sign in for an outside request", async () => {
   render(
     <Automations
-      core={hubWith([], { automationUnusable: async () => "signedOut" })}
+      core={hubWith([], {
+        automationUnusable: async () => "signedOut" as RequestBarrier,
+      })}
     />,
   );
   await openNew();

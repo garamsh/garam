@@ -831,6 +831,21 @@ The app around them is [desktop-app.md](./desktop-app.md).
   bot's list also names a key it has no use of, with why. A gateway that
   does not run is marked too where no bot was given a key; one that runs
   and does not answer is a sync that failed.
+  On macOS and Windows the gateway is to run in garam's own Linux,
+  whose service manager starts it (ADR-0477), and nothing in the app
+  makes one of these yet: `NewInLinux` is the `Gateway` there and
+  `Linux` stands for the `Runner`. It reaches the control socket by the
+  bridge's folder on the PC, its table names the Linux's sockets, and
+  each file of `sock/` and the mark is given over the bridge
+  (`internal/bridge`). The PC keeps a copy, in which a file is before it
+  is given and until after it is taken back, so the app that follows
+  knows what the Linux may hold. A bot whose LLM socket is another's has
+  a file in the copy that names it. A gateway the app does not reach
+  there is never one that does not run: it may hold every key still, so
+  the sync or the taking back failed. A copy that lost its `granted` or
+  `addresses` does not say what the Linux holds, so an app that was to
+  leave a table standing empties it. A file whose name is not the app's
+  is taken out of the copy alone.
   The permission check, which can wait for garam, is asked before the
   lock is taken, 16 uses at a time and 30 seconds a step in all, and a
   sync under the lock takes what it last answered. One question of garam
@@ -1416,8 +1431,9 @@ refuse such a bot when they are built (decision 16).
   - It is kept in the hub's database and stays as set across a restart.
     No tool of a bot reaches it.
   - What it held does not start all at once when it is turned off. An
-    automation fires once for its missed due times. Requests from
-    outside wait at garam, and of those that came to one automation
+    automation skips the due times that passed while it was on and fires
+    from the next one, as one turned off and on again does. Requests
+    from outside wait at garam, and of those that came to one automation
     before the switch was turned off the latest starts it and the
     others are taken and not sent. A meeting that started meanwhile
     wakes nobody. A task it stopped is not run again.
@@ -2204,7 +2220,10 @@ hub decides is how a bot reaches them:
   finished by the next sync); a carrier
   (every 30 seconds, in the app's delivery loop) lists, takes and
   delivers the organization's mail to the bot's inbox as the
-  correspondent participant `org:<org>` and carries its reply back.
+  correspondent participant `org:<org>` and carries its reply back. A
+  reply garam refuses with 403, 404 or 409 is not sent again and holds
+  up no other: garam's words reach the bot's inbox the same way, and the
+  owner is told of it as of any mail there.
   `internal/app/`'s `RegisteredBotService` binds request, invitations,
   answering, listing, refreshing and ending; `internal/account/`'s
   `RegisteredBots` speaks to garam, with the owner's session for the

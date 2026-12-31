@@ -1428,6 +1428,39 @@ export interface RemoteStatus {
 }
 
 /**
+ * RequestBarrier is why a request from outside cannot start an
+ * automation of a bot. The page words each one, so that a reason added
+ * here does not build until it has its words.
+ */
+export enum RequestBarrier {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The reasons this PC's core and its daemon give. The daemon may give
+     * one not listed, which the page says no more of.
+     */
+    BarrierSignedOut = "signedOut",
+    BarrierOrganization = "organization",
+    BarrierSubscription = "subscription",
+    BarrierUnisolated = "unisolated",
+    BarrierDeveloperMode = "developerMode",
+    BarrierChecking = "checking",
+    BarrierDaemonOlder = "daemonOlder",
+    BarrierPaused = "paused",
+    BarrierWorkspace = "workspace",
+    BarrierKeyGiven = "keyGiven",
+    BarrierKeyLimit = "keyLimit",
+    BarrierEngineUnanswered = "engineUnanswered",
+    BarrierEngineNotConfined = "engineNotConfined",
+    BarrierEngineManaged = "engineManaged",
+    BarrierPlanNotPersonal = "planNotPersonal",
+    BarrierSignInNeeded = "signInNeeded",
+};
+
+/**
  * ScreenActivity is a screen target the owner must be shown at all
  * times, wherever the app is: one a bot is operating, one the owner
  * holds, or one a watch is open on (garam ADR 0366).

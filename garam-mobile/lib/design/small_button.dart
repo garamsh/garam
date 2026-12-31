@@ -10,6 +10,7 @@ class SmallButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.semanticsLabel,
+    this.fill,
   });
 
   final String label;
@@ -17,6 +18,9 @@ class SmallButton extends StatelessWidget {
   /// Where the label alone does not say what it is about.
   final String? semanticsLabel;
   final VoidCallback onPressed;
+
+  /// Behind the button, where it stands on a tinted box.
+  final Color? fill;
 
   @override
   Widget build(BuildContext context) {
@@ -40,6 +44,7 @@ class SmallButton extends StatelessWidget {
             horizontal: DeviceMeasures.buttonSide,
           ),
           decoration: BoxDecoration(
+            color: fill,
             borderRadius: radius,
             border: Border.all(
               color: palette.foreground.withValues(alpha: ButtonMeasures.edge),

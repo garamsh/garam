@@ -1578,3 +1578,117 @@ final connectCodeTexts = <(String, double, int, int)>[
   ('address', 16.5, 600, _foreground),
   ('sent', 16, 400, _foreground),
 ];
+
+// The signed-in devices (b-sessions), the sheet that asks before one is
+// signed out (-ask), the list after (-done) and the list not read
+// (-failed). The button's words set its width, and a title its own.
+
+const sessionsIos = <Drawn>[
+  ('back', 4, 57, 44, 44),
+  ('this row', 0, 111, 500, 68),
+  ('icon', 16, 133, 24, 24),
+  ('name', 54, 121.8, null, 24.8),
+  ('note', 54, 146.5, null, 21.8),
+  ('section', 0, 179, 500, 41),
+  ('row', 0, 220, 500, 68),
+  ('button', null, 232, null, 44),
+  ('all', 0, 492, 500, 52),
+];
+
+const sessionsAndroid = <Drawn>[
+  ('back', 4, 50, 44, 44),
+  ('this row', 0, 104, 500, 68),
+  ('icon', 16, 126, 24, 24),
+  ('name', 54, 114.8, null, 24.8),
+  ('note', 54, 139.5, null, 21.8),
+  ('section', 0, 172, 500, 41),
+  ('row', 0, 213, 500, 68),
+  ('button', null, 225, null, 44),
+  ('all', 0, 485, 500, 52),
+];
+
+const sessionsAskIos = <Drawn>[
+  ('title', 20, 688.7, 460, 62.1),
+  ('line', 20, 756.8, 460, 23.3),
+  ('cancel', 20, 804, 225, 54),
+  ('sign out', 255, 804, 225, 54),
+];
+
+const sessionsAskAndroid = <Drawn>[
+  ('title', 20, 698.7, 460, 62.1),
+  ('line', 20, 766.8, 460, 23.3),
+  ('cancel', 20, 814, 225, 54),
+  ('sign out', 255, 814, 225, 54),
+];
+
+const sessionsDoneIos = <Drawn>[
+  ('said', 0, 220, 500, 41.8),
+  ('third row', 0, 329.8, 500, 68),
+];
+
+const sessionsDoneAndroid = <Drawn>[
+  ('said', 0, 213, 500, 41.8),
+  ('third row', 0, 322.8, 500, 68),
+];
+
+const sessionsFailedIos = <Drawn>[
+  ('title', null, 392.8, null, 62.1),
+  ('line', null, 460.9, null, 23.3),
+  ('retry', null, 506.2, null, 48),
+];
+
+const sessionsFailedAndroid = <Drawn>[
+  ('title', null, 394.3, null, 62.1),
+  ('line', null, 462.4, null, 23.3),
+  ('retry', null, 507.7, null, 48),
+];
+
+final sessionsTexts = <(String, double, int, int)>[
+  ('name', 16.5, 600, _foreground),
+  ('note', 14.5, 400, _muted),
+];
+
+// The account's list is another (b-differ): on the chat list, where a
+// chat's words are written and in the settings.
+
+const differChatsIos = <Drawn>[
+  ('box', 16, 111, 468, 69),
+  ('words', 32, 123, null, 45),
+  ('button', 384.6, 123.5, 87.4, 44),
+];
+
+const differChatsAndroid = <Drawn>[
+  ('box', 16, 104, 468, 69),
+  ('words', 32, 116, null, 45),
+  ('button', 384.6, 116.5, 87.4, 44),
+];
+
+const differChatIos = <Drawn>[
+  ('box', 12, 787, 476, 69),
+  ('words', 28, 799, null, 45),
+  ('button', 388.6, 799.5, 87.4, 44),
+];
+
+const differChatAndroid = <Drawn>[
+  ('box', 12, 797, 476, 69),
+  ('words', 28, 809, null, 45),
+  ('button', 388.6, 809.5, 87.4, 44),
+];
+
+const differSettingsIos = <Drawn>[
+  ('section', 0, 111, 500, 41),
+  ('box', 16, 156, 468, 69),
+  ('button', 384.6, 168.5, 87.4, 44),
+  ('this row', 0, 235, 500, 68),
+];
+
+const differSettingsAndroid = <Drawn>[
+  ('section', 0, 104, 500, 41),
+  ('box', 16, 149, 468, 69),
+  ('button', 384.6, 161.5, 87.4, 44),
+  ('this row', 0, 228, 500, 68),
+];
+
+final differTexts = <(String, double, int, int)>[
+  ('words', 15.5, 600, _foreground),
+];

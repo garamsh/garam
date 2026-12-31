@@ -119,6 +119,7 @@ export {
     MemoryState,
     NoBots,
     PackageReason,
+    RequestBarrier,
     SecretState,
     StartOutcome
 } from "./models.js";

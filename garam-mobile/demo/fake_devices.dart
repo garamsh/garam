@@ -83,8 +83,15 @@ class FakeDevices implements DevicesPort, AddScan {
 
   @override
   Stream<Devices> watch() async* {
-    yield (devices: _list, state: state);
-    yield* _changes.stream.map((list) => (devices: list, state: state));
+    Devices seen(List<Device> list) => (
+      // Beside another list this phone alone is told.
+      devices: state == ListState.other
+          ? [...list.where((device) => device.isThis)]
+          : list,
+      state: state,
+    );
+    yield seen(_list);
+    yield* _changes.stream.map(seen);
   }
 
   @override

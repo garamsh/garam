@@ -41,7 +41,7 @@ type Place struct {
 	Namespace string     `json:"namespace"`
 	Providers []Provider `json:"providers"`
 	Host      Host       `json:"host"`
-	// DeveloperMode is whether workspaces of the host sandbox run with no sandbox (PLACE-2). It is
+	// DeveloperMode is whether any workspace of the host sandbox runs with no sandbox (PLACE-2). It is
 	// written whatever it is, so a client that reads false from a daemon that serves an earlier
 	// release has to require 0.14.0 first. Since 0.14.0.
 	DeveloperMode bool `json:"developerMode"`
@@ -576,6 +576,12 @@ type ForgetMessages struct {
 type MessageForgotten struct {
 	// KeptBy is that engine's harness.
 	KeptBy string `json:"keptBy"`
+	// Missing names the program this place needs to remove the record and has
+	// not, empty where that is not why it stays. Since 0.62.0.
+	Missing string `json:"missing,omitempty"`
+	// Retries is true where the place goes on trying to remove the record. Since
+	// 0.62.0.
+	Retries bool `json:"retries,omitempty"`
 }
 
 // Tool is one MCP tool a Bot's controller-mode entry offers (TOOLS-1).

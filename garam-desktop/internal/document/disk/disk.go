@@ -30,6 +30,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/document/page"
+	"github.com/garamsh/garam/garam-desktop/internal/personaltask"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
 	"github.com/garamsh/garam/lib/cowork"
 )
@@ -64,6 +65,12 @@ type Store struct {
 	writes map[string]versionWrites
 	// purging is told of the pages a delete for good is about to take.
 	purging func(ctx context.Context, ids []string) error
+	// personal keeps the personal space's tasks and the list of the
+	// pages moved to them.
+	personal *personaltask.Store
+	// between, where set, runs between two batches of a move: a test's
+	// way to write a page there.
+	between func()
 	// free answers the bytes the disk holding a folder has room for.
 	free func(dir string) (uint64, error)
 
@@ -103,6 +110,7 @@ func open(ctx context.Context, root string, ring secret.Keyring, now func() time
 		writes: map[string]versionWrites{}, pages: map[string]page.Page{}, said: map[string]*conversations{},
 		free: freeBytes, uploads: map[string]*upload{},
 	}
+	s.personal = personaltask.New(vault, now)
 	if before != nil {
 		before(s)
 	}
@@ -224,6 +232,9 @@ func (s *Store) put(p page.Page) error {
 
 // seal keeps p in its file and in memory as it stands.
 func (s *Store) seal(p page.Page) error {
+	if err := s.listTask(s.pages[p.ID], p); err != nil {
+		return err
+	}
 	if err := s.vault.Put(p); err != nil {
 		return err
 	}

@@ -611,3 +611,14 @@ the owner has yet to see drawn.
   by the mail operation there already is, and the row is then done. It is
   nothing where the sender cannot be answered. On a bot's row the bot's
   right to send mail and its rules hold as for any mail.
+- 2026-12-28 — The bots' task tools, which the entry above gives 9b,
+  move to the new files in order 10 instead. Their new shapes are one
+  package that a PC and a cluster share, so 9b would have written them
+  twice. 9b is merged only together with 10 and 13, since alone it
+  leaves the bots on the pages.
+- 2026-12-31 — Decision 20 has a task's copy read what an earlier
+  version wrote of its page. A folder put in the trash writes none of
+  the pages in it: they give no new task while it is there, and are not
+  said as diverged. Where the list of the pages moved does not open
+  under the Cowork's key, it is set aside and made again from the tasks,
+  and a page with no task then gets none, as it may have been deleted.

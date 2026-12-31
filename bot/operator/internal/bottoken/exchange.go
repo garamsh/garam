@@ -35,12 +35,13 @@ type Token struct {
 // access token is the subject, an assertion for the bot carrying jwk is the actor. It checks the answer's
 // lifetime, DPoP type, cnf.jkt and act.sub (machinetoken.Delegation is the one implementation).
 type Delegator interface {
-	Exchange(ctx context.Context, bot string, jwk any, jkt, audience string, scope []string) (machinetoken.Delegated, error)
+	Exchange(ctx context.Context, bot, run string, jwk any, jkt, audience string, scope []string) (machinetoken.Delegated, error)
 }
 
-// exchange asks garam for bot's delegated token, bound to the key of the verified proof (EXCH-1).
+// exchange asks garam for bot's delegated token, bound to the key of the verified proof (EXCH-1). It is of
+// no run: the bot's process asks garam for its next one with it.
 func (s *service) exchange(ctx context.Context, bot GRN, key proofKey) (Token, error) {
-	delegated, err := s.cfg.Delegation.Exchange(ctx, string(bot), key.jwk, key.thumbprint, s.cfg.GaramAudience,
+	delegated, err := s.cfg.Delegation.Exchange(ctx, string(bot), "", key.jwk, key.thumbprint, s.cfg.GaramAudience,
 		[]string{scopeMessage})
 	if err != nil {
 		return Token{}, mapDelegation(err)

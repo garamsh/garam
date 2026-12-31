@@ -3,7 +3,9 @@ package app
 import (
 	"context"
 	"errors"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -404,6 +406,20 @@ func TestIsolationSwitch_PreviewNamesTheSeatsBotsItStops(t *testing.T) {
 
 	assert.Equal(t, []string{"Ada\nLovelace"}, got.Stops)
 	assert.Empty(t, pc.did)
+}
+
+func TestEarlierMode_SaysWhetherTheOldSettingIsStillThere(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "developer-mode")
+	s := &IsolationSwitchService{earlierFile: file}
+
+	kept, err := s.EarlierMode()
+	require.NoError(t, err)
+	assert.False(t, kept)
+
+	require.NoError(t, os.WriteFile(file, nil, 0o600))
+	kept, err = s.EarlierMode()
+	require.NoError(t, err)
+	assert.True(t, kept)
 }
 
 func TestIsolationSwitch_OffTakesBackASettingItCannotSayWasNotWritten(t *testing.T) {

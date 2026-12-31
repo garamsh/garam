@@ -5642,6 +5642,68 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/kept-secrets:
+    get:
+      operationId: listKeptSecrets
+      tags: [org]
+      summary: List the secrets that wait for the caller to take. Takes a person's session alone.
+      description: >-
+        A bot is answered no secret: what an operation it ran would have
+        answered is kept for a person (garam-server ADR-0473 decision
+        8). The list holds what waits for the caller, as the owner of
+        the bot, or for an organization's bot as who asked it. It holds
+        no secret. A secret that was taken or has expired is not in it.
+      parameters:
+        - $ref: '#/components/parameters/org'
+      responses:
+        '200':
+          description: What waits, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KeptSecretList'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/kept-secrets/{keptSecret}/take:
+    post:
+      operationId: takeKeptSecret
+      tags: [org]
+      summary: Take a kept secret, once. Takes a person's session alone.
+      description: >-
+        Answers what the operation that made the secret answers and
+        deletes the kept copy. The caller is asked now whether they may
+        still run that operation, and is refused with 403 where not; the
+        secret then stays kept. One that was taken, has expired or waits
+        for somebody else is 404. The key or token itself stands after
+        the kept copy is gone and is issued anew to have another.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - name: keptSecret
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The secret, answered this once.
+          headers:
+            Cache-Control:
+              description: '`no-store`: the answer carries a secret no cache keeps.'
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TakenKeptSecret'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/exports:
     get:
       operationId: listOrgExports
@@ -19904,6 +19966,8 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
   /v1/orgs/{org}/tasks/{task}/confirm:
@@ -20363,6 +20427,8 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
   /v1/orgs/{org}/tasks/{task}/links:
@@ -20721,6 +20787,43 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/registered-bots/{bot}/bot-runs:
+    delete:
+      operationId: forgetRegisteredBotRuns
+      tags: [bot]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+      summary: Let a registered bot go back to a desktop that names no runs. Takes the session of the bot's owner alone.
+      description: >-
+        From the first run a person began of their bot by `beginBotRun`,
+        garam refuses the bot's own credential but at five routes, and an
+        assertion of the session that began it where that names no run,
+        with `bot.no_run` (`RegisteredBot.namesRunsSince`). This clears
+        both, for an earlier desktop put back: the record of the bot, and
+        that of each session of the owner. It turns the bot's given work,
+        automations and waits off. The next `beginBotRun` sets both again.
+
+        It is asked by the bot's owner for their own bot, any other bot being
+        404, an administrator's request too. No bot can ask it: it takes no
+        bot's token and no bot's credential. It is recorded, and a bot with
+        no such record is answered 204.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+      responses:
+        '204':
+          description: Cleared.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/registered-bots/{bot}/runs:
     post:
       operationId: beginBotRun
@@ -20771,9 +20874,17 @@ paths:
         `id` is drawn by the desktop: the same request sent again
         answers the run it made, with `stop` true where that has ended,
         and another request with the same `id` is 409 `bot.run_state`. A
-        run not renewed for two minutes is ended as `cut_off`. From a
+        run not renewed for two minutes is ended as `cut_off`, by garam
+        or by the request that goes on in its place. A session has at
+        most 100 open runs of one bot, and one more is 429. From a
         session's first run on, an assertion of that session that names
-        none is refused with `bot.no_run`.
+        none is refused with `bot.no_run`, and so is the bot's own
+        credential but at the routes it names. `forgetRegisteredBotRuns`
+        takes both back.
+
+
+        The hub that reads mail between two runs says `outside` of the
+        run it puts a piece into, where the piece has it.
 
 
         A garam of before answers 404.
@@ -20825,7 +20936,9 @@ paths:
         '409':
           $ref: '#/components/responses/Error'
         '429':
-          description: Past a limit of the bot or of who asked; the row waits until `Retry-After`.
+          description: >-
+            Past a limit of the bot or of who asked, where the row waits until
+            `Retry-After`, or past the open runs one session has of the bot.
           headers:
             Retry-After:
               description: Seconds until the run may begin.
@@ -27209,6 +27322,62 @@ components:
       type: string
       enum: [allowed, denied]
       x-enum-varnames: [AccessLogResultAllowed, AccessLogResultDenied]
+    KeptSecretOperation:
+      type: string
+      description: The operation whose answer is kept, by its `operationId`.
+      enum: [issueOperatorKey, createInvitation, createInstance, reissueInstanceRegistrationToken]
+      x-enum-varnames: [KeptSecretIssueOperatorKey, KeptSecretCreateInvitation, KeptSecretCreateInstance, KeptSecretReissueInstanceRegistrationToken]
+    KeptSecret:
+      type: object
+      description: One secret that waits, without the secret.
+      required: [id, operation, of, bot, createdAt, expiresAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        operation:
+          $ref: '#/components/schemas/KeptSecretOperation'
+        of:
+          $ref: '#/components/schemas/AccessLogName'
+        bot:
+          $ref: '#/components/schemas/AccessLogName'
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          description: >-
+            When the kept copy is gone: 24 hours after it was made, or
+            when what it opens ends if that is sooner.
+    KeptSecretList:
+      type: object
+      required: [secrets]
+      properties:
+        secrets:
+          type: array
+          items:
+            $ref: '#/components/schemas/KeptSecret'
+    TakenKeptSecret:
+      type: object
+      description: >-
+        A kept secret, with what the operation that made it answers. Of
+        `issueOperatorKey` it holds `operatorKey`; of `createInvitation`,
+        `invitation`; of `createInstance`, `instance` and
+        `registrationToken`; of `reissueInstanceRegistrationToken`,
+        `registrationToken`.
+      required: [operation]
+      properties:
+        operation:
+          $ref: '#/components/schemas/KeptSecretOperation'
+        operatorKey:
+          $ref: '#/components/schemas/IssuedOperatorKey'
+        invitation:
+          $ref: '#/components/schemas/Invitation'
+        instance:
+          $ref: '#/components/schemas/Instance'
+        registrationToken:
+          $ref: '#/components/schemas/InstanceRegistrationToken'
     AccessLogName:
       type: object
       description: >-
@@ -29134,6 +29303,13 @@ components:
           description: >-
             When the bot's access record first refused an entry for being
             full, so the organization sees it is full and not quiet.
+        namesRunsSince:
+          type: string
+          format: date-time
+          description: >-
+            Since when its owner's desktop begins its runs (`beginBotRun`).
+            Absent where it never did, and it is then started by its owner
+            alone (garam-server ADR-0475 decision 3).
         endedAt:
           type: string
           format: date-time
@@ -32301,11 +32477,16 @@ components:
             `task.to`, `task.note`, `task.no_assignee`, `task.question`,
             `task.answer`, `task.title`, `task.text`, `task.text_long`,
             `task.due`, `task.links`, `task.readers`, `task.comment`,
-            `task.mention`, `task.origin` and `task.org` on 400s;
-            `task.party` and
-            `task.comment_author` on 403s; `task.changed`, `task.moved`,
-            `task.id`, `task.answered` and `task.question_withdrawn` on 409s; and
-            `task.comments` on the 429 past the comments a task holds.
+            `task.mention`, `task.origin`, `task.owner_question` and
+            `task.org` on 400s; `task.party`, `task.message` and
+            `task.comment_author` on 403s; `task.unknown`,
+            `task.unknown_question`, `task.unknown_comment` and
+            `task.reference`, for a link or an origin the caller may not
+            read, on 404s; `task.changed`, `task.moved`, `task.id`,
+            `task.answered`, `task.question_withdrawn` and
+            `task.unreadable`, for a write to what does not open, on 409s;
+            `task.comments` on the 429 past the comments a task holds; and
+            `cowork.bot_writes` on the 429 past a bot's writes in a minute.
             `task.no_person`, on the 400 that refuses a task no person
             would be in; `task.errand_off` and `task.errand_forbidden`
             on 403s, and `task.errand_bot_off` and `task.errand_live` on
@@ -36643,6 +36824,11 @@ components:
           type: string
           format: date-time
           description: When its writer last changed it; absent where they did not.
+        unreadable:
+          type: boolean
+          description: >-
+            True where the comment does not open: `body` is then empty, which
+            says nothing of what was written. Absent on any other.
     TaskCommentList:
       type: object
       required: [comments]
@@ -39861,10 +40047,15 @@ components:
 
 
         It names no run. Once the bot's owner began a run of it by
-        `beginBotRun` it is refused at every route but
-        `issueRegisteredBotConnectionToken` with 403 `bot.no_run`. Until
-        then what is written with it bears the mark of outside words
-        (ADR-0481 decision 17).
+        `beginBotRun` it is refused with 403 `bot.no_run` at every route
+        but those the hub needs while no run is open:
+        `reportRegisteredBotPresence`, `listRegisteredBotMail`,
+        `takeRegisteredBotMail`, `recordRegisteredBotAccess` and
+        `issueRegisteredBotConnectionToken`. They take it for its own
+        bot alone, whether or not a run is open.
+        `forgetRegisteredBotRuns` lets the owner go back to a desktop
+        that begins no run. What is written with it bears the mark of
+        outside words (ADR-0481 decision 17).
     sessionCookie:
       type: apiKey
       in: cookie

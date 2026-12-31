@@ -24,6 +24,8 @@ type effect struct {
 	// one to.
 	Skills []SkillPin `json:"skills,omitempty"`
 	Bot    string     `json:"bot,omitempty"`
+	// Call is the call of a connector that waits for a press.
+	Call *call `json:"call,omitempty"`
 }
 
 // errGone is a card whose target is no longer there.
@@ -48,6 +50,7 @@ var kinds = map[card.Kind]kind{
 	card.KindSkill:     {facts: skillFacts, press: skillPress, current: skillCurrent},
 	card.KindConnector: {facts: connectorFacts, press: connectorPress},
 	card.KindSend:      {facts: sendFacts, press: sendPress},
+	card.KindCall:      {facts: callFacts, press: noPress},
 }
 
 func noPress(*Service, context.Context, Row, effect, card.Answer, *Writes) error { return nil }

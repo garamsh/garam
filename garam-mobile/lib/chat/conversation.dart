@@ -8,6 +8,7 @@ import 'more_row.dart';
 import 'owner_words.dart';
 import 'raised.dart';
 import 'reply.dart';
+import 'send_line.dart';
 import 'work_line.dart';
 
 /// What was said, the latest at the bottom. What was there when the chat
@@ -23,6 +24,7 @@ class Conversation extends StatefulWidget {
     required this.onOlder,
     required this.onRest,
     required this.onSteps,
+    required this.onAllow,
   });
 
   final Chat chat;
@@ -32,6 +34,10 @@ class Conversation extends StatefulWidget {
   final VoidCallback onOlder;
   final void Function(String entryId) onRest;
   final void Function(String workId) onSteps;
+
+  /// Leads to where a waiting send is allowed, null where this phone
+  /// cannot allow it.
+  final VoidCallback? onAllow;
 
   @override
   State<Conversation> createState() => _ConversationState();
@@ -83,6 +89,11 @@ class _ConversationState extends State<Conversation> {
     if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
   });
 
+  /// Whether [entry] is a line under words, pressed a little below what
+  /// it shows.
+  static bool _isLine(ChatEntry? entry) =>
+      entry is WorkLine || entry is SendLine;
+
   @override
   void dispose() {
     _scroll.dispose();
@@ -106,60 +117,80 @@ class _ConversationState extends State<Conversation> {
               ),
             ],
           );
-    Widget padded(ChatEntry entry, ChatEntry? next) => Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: ConversationMeasures.side,
-      ),
-      child: switch (entry) {
-        OwnerWords() => whole(
-          entry,
-          entry.rest,
-          OwnerWordsView(
-            entry,
-            gapBelow: next is! WorkLine,
-            onTakeBack: () => widget.onTakeBack(entry.id),
-            onSendAgain: () => widget.onSendAgain(entry.id),
+    Widget padded(ChatEntry? previous, ChatEntry entry, ChatEntry? next) =>
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: ConversationMeasures.side,
           ),
-        ),
-        StaysOnHost() => Padding(
-          padding: const EdgeInsets.only(bottom: ConversationMeasures.gap),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: ConversationMeasures.keptLine,
+          child: switch (entry) {
+            OwnerWords() => whole(
+              entry,
+              entry.rest,
+              OwnerWordsView(
+                entry,
+                gapBelow: !_isLine(next),
+                onTakeBack: () => widget.onTakeBack(entry.id),
+                onSendAgain: () => widget.onSendAgain(entry.id),
+              ),
             ),
-            child: Center(
-              child: Text(
-                Words.of(context).staysOnHost,
-                textAlign: TextAlign.center,
-                style: ConversationMeasures.time.style(
-                  paletteOf(context).mutedForeground,
+            StaysOnHost() => Padding(
+              padding: const EdgeInsets.only(bottom: ConversationMeasures.gap),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: ConversationMeasures.keptLine,
+                ),
+                child: Center(
+                  child: Text(
+                    Words.of(context).staysOnHost,
+                    textAlign: TextAlign.center,
+                    style: ConversationMeasures.time.style(
+                      paletteOf(context).mutedForeground,
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
-        ),
-        WorkLine() => WorkLineView(
-          entry,
-          now: widget.now,
-          onOpen: widget.chat.pcOn && entry.steps > 0
-              ? () => widget.onSteps(entry.work)
-              : null,
-        ),
-        BotReply() => whole(
-          entry,
-          entry.rest,
-          ReplyView(entry, botName: widget.chat.botName, now: widget.now),
-        ),
-      },
-    );
+            WorkLine() => Padding(
+              // Words of the owner, or the end, stand as far from it as
+              // from a reply.
+              padding: EdgeInsets.only(
+                bottom: next == null || next is OwnerWords
+                    ? ConversationMeasures.gap - WorkMeasures.reachBelow
+                    : 0,
+              ),
+              child: WorkLineView(
+                entry,
+                now: widget.now,
+                onOpen: widget.chat.pcOn && entry.steps > 0
+                    ? () => widget.onSteps(entry.work)
+                    : null,
+              ),
+            ),
+            SendLine() => SendLineView(
+              pc: widget.chat.pc,
+              onOpen: widget.onAllow,
+              gapAbove: switch (previous) {
+                // A reply and the line of a work hold their own room.
+                WorkLine() when widget.onAllow == null =>
+                  SendLineMeasures.namedTop,
+                WorkLine() || BotReply() => 0,
+                _ => ConversationMeasures.gap,
+              },
+            ),
+            BotReply() => whole(
+              entry,
+              entry.rest,
+              ReplyView(entry, botName: widget.chat.botName, now: widget.now),
+            ),
+          },
+        );
     Widget item(int index) {
       final entry = entries[index];
-      final said = padded(entry, entries.elementAtOrNull(index + 1));
       final previous = index == 0 ? null : entries[index - 1];
+      final said = padded(previous, entry, entries.elementAtOrNull(index + 1));
       return KeyedSubtree(
         key: ValueKey(entry.id),
-        // The line of a work is pressed a little below what it shows.
-        child: previous is WorkLine && entry is BotReply
+        child: previous is WorkLine && (entry is BotReply || entry is SendLine)
             ? Raised(by: WorkMeasures.reachBelow, child: said)
             : said,
       );

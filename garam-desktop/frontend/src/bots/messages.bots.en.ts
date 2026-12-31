@@ -273,9 +273,9 @@ export const botsEn = {
   "isolation.shellReadsLogin":
     "Its shell can read the engine’s sign-in on this PC: the engine’s own shell sandbox can’t run inside this PC’s sandbox.",
   "isolation.developerMode":
-    "Developer mode is on: it can see the PC’s files, other bots’ folders included.",
+    "Isolation is off: it can see the PC’s files, other bots’ folders included.",
   "isolation.developerModeUnknown":
-    "The daemon doesn’t say whether developer mode is on, so the sandbox can’t be vouched for.",
+    "The daemon doesn’t say whether its isolation is off, so the sandbox can’t be vouched for.",
   "isolation.unreadable": "Couldn’t read its isolation: {reason}",
   "isolation.mixed":
     "This bot has handled material from {count} organizations. Nothing is blocked; keep in mind that what it knows from one can show up in its work for another.",

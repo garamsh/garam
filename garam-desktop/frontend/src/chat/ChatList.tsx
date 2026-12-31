@@ -292,6 +292,8 @@ export function ChatList({
             const came = await manage.remove(these.map(own));
             kept.current = {
               keptBy: came.keptBy || kept.current.keptBy,
+              missing: came.missing || kept.current.missing,
+              retries: came.retries || kept.current.retries,
               botRemoved: came.botRemoved || kept.current.botRemoved,
             };
             const note = keptNote(kept.current);

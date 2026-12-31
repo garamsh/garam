@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -88,6 +90,30 @@ func call(t *testing.T, cfg daemonConfig) func(method, path, body string) (int, 
 			return err == nil
 		}, 10*time.Second, 10*time.Millisecond, "the daemon serves")
 		return status, body
+	}
+}
+
+// A daemon started with a flag of the developer mode that is gone says that it does nothing (garam
+// ADR-0451 decision 26).
+func TestRunDaemon_LogsThatAFlagOfTheOldDeveloperModeDoesNothing(t *testing.T) {
+	for name, flag := range map[string]func(*daemonConfig){
+		"neither":                  func(*daemonConfig) {},
+		"--sandbox-developer-mode": func(cfg *daemonConfig) { cfg.oldModeFlag = true },
+		"--developer-mode-file":    func(cfg *daemonConfig) { cfg.oldModeFileFlag = "/etc/garam-bot/developer-mode" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			log := &syncBuffer{}
+			get := serve(t, func(cfg *daemonConfig) {
+				cfg.sandbox.off = true
+				flag(cfg)
+				cfg.options.Logger = slog.New(slog.NewTextHandler(log, nil))
+			})
+
+			status, _ := get("/logins")
+
+			require.Equal(t, http.StatusOK, status)
+			assert.Equal(t, name != "neither", strings.Contains(log.String(), "developer mode is gone"))
+		})
 	}
 }
 
@@ -272,4 +298,24 @@ func TestAfterRenewals_RunsOnUntilNoEngineRenewsItsLogin(t *testing.T) {
 	close(calls)
 	require.Eventually(t, ends, 5*time.Second, time.Millisecond)
 	renewed()
+}
+
+// syncBuffer is a buffer the daemon logs to while a test reads it.
+type syncBuffer struct {
+	mu   sync.Mutex
+	held bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	return b.held.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	return b.held.String()
 }

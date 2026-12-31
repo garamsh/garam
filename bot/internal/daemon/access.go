@@ -104,9 +104,6 @@ type WorkspaceProvider struct {
 	// its workspace from it, so that the place's network reaches a Bot only where the Bot declares
 	// egress. Nil, every Bot's workspace is Provider's.
 	Isolated workspace.Provider
-	// Unsandboxed is set where the provider's workspaces run with no sandbox, which a Bot that requires
-	// one has none of (OBJ-10).
-	Unsandboxed bool
 	// Unisolates is set where the provider runs the workspace of one Bot with no sandbox when its spec
 	// says so (hostworkspace.LabelUnisolated).
 	Unisolates bool
@@ -211,6 +208,9 @@ type accessServer struct {
 	moves map[workspace.Name]*move
 	// seen is each instance and Bot a pin or a limit is held for, until it is gone.
 	seen map[seenCaller]bool
+	// settled is, by a Bot's identity and attachment, the workspace name whose folder takeOtherRoute
+	// last saw to.
+	settled sync.Map
 }
 
 // seenCaller is one instance's request for one Bot; name and uid are empty for a request that named

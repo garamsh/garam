@@ -27,6 +27,9 @@ import (
 
 // daemonConfig is what the daemon subcommand's flags set.
 type daemonConfig struct {
+	// The flags of the developer mode that is gone, taken and only logged.
+	oldModeFlag     bool
+	oldModeFileFlag string
 	// botsSlice is the slice the person named for the Bots' units.
 	botsSlice   string
 	options     daemon.Options
@@ -59,8 +62,6 @@ type daemonConfig struct {
 	egressGatewayDir string
 	// The uids the place names as its login's (T-5); none, no peer reaches a login.
 	loginUIDs []int
-	// A file whose presence turns developer mode on, read once at the start (ADR 0078).
-	developerModeFile string
 	// The browser target's signed pin and where its build is kept (bot ADR 0106 decision 4).
 	browser browserConfig
 	// progress is told of each step of the start that is finished. No flag sets it (runDaemon).
@@ -118,8 +119,10 @@ func daemonCommand(cfg *daemonConfig) *cobra.Command {
 	flags.StringVar(&cfg.sandbox.runnerUnit, "sandbox-runner-unit", "", "the template unit of the person's service manager, such as garam-bot-runner@.service, that runs \"garam-bot workspace-runner\" on the folder of --sandbox-runners-dir its instance names: each host sandbox workspace then outlives the daemon, which takes it over at its next start (garam ADR-0395); empty, each ends with the daemon")
 	flags.StringVar(&cfg.sandbox.runnersDir, "sandbox-runners-dir", "", "the folder of the host sandbox's runners, given with --sandbox-runner-unit: the daemon's account's alone, short enough for a socket's path, and none that ends with the daemon, as its runtime folder does")
 	flags.StringVar(&cfg.sandbox.daemonUnitFile, "daemon-unit-file", "", "the file of the unit that starts the daemon, which a package replaces: where it gives no --sandbox-runner-unit as the daemon stops, the next daemon takes no workspace over, and each ends before this one does; empty, each is left to it")
-	flags.StringVar(&cfg.developerModeFile, "developer-mode-file", "", "a file whose presence starts the daemon in developer mode as --sandbox-developer-mode does, read once at the start; the package names the one `garam-bot developer-mode on` writes as root (ADR 0078)")
-	flags.BoolVar(&cfg.sandbox.developerMode, "sandbox-developer-mode", false, "developer mode: run the host sandbox's workspaces on the host with no sandbox, every file and address the daemon's account reaches open to them; off by default, and no declaration turns it on")
+	// Developer mode is gone (garam ADR-0451 decision 26). Its flags are still taken, so that a daemon
+	// given one still starts.
+	flags.StringVar(&cfg.oldModeFileFlag, "developer-mode-file", "", "ignored: developer mode is gone")
+	flags.BoolVar(&cfg.oldModeFlag, "sandbox-developer-mode", false, "ignored: developer mode is gone")
 	flags.BoolVar(&cfg.workspaceNetwork, "workspace-network", false, "give each workspace made from then on the public IPv4 internet, and no private, link-local or host address; off, a workspace has no network")
 	flags.StringVar(&cfg.claudeAccountsDir, "claude-accounts-dir", "", "the folder where an earlier daemon kept a whole Claude Code folder for each further account; its accounts and their logins are taken over to login folders, and no workspace is shown it (bot ADR 0109); needs no --user-login-dir")
 	flags.StringVar(&cfg.egressGatewayDir, "egress-gateway-dir", "", "the folder of the PC's egress gateway, sluice run by the desktop app: a host sandbox workspace sends each destination the gateway serves for its Bot through the Bot's socket there (bot ADR 0096); at a pc, empty is $XDG_STATE_HOME/garam/egress; only at a pc")
@@ -325,11 +328,8 @@ func daemonOptions(cfg daemonConfig) (daemon.Options, error) {
 	}
 	if sandbox {
 		opts.WorkspaceProviders[hostProvider] = hostImages()
-		if cfg.sandbox.developerMode {
-			opts.UnsandboxedProvider = hostProvider
-		}
 		// The entries are of a person's account at their own PC (garam ADR-0451).
-		if cfg.sandbox.personHome != "" && !cfg.sandbox.developerMode {
+		if cfg.sandbox.personHome != "" {
 			opts.Unisolates, opts.HostProvider = isolation.New(os.Getuid()).Off, hostProvider
 		}
 	}
@@ -367,11 +367,9 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	})()
 	cfg = loginFolders(personsOwn(cfg, os.Getuid()))
 	cfg.progress = manager.progress
-	on, err := developerModeFromFile(cfg.developerModeFile)
-	if err != nil {
-		return err
+	if cfg.oldModeFlag || cfg.oldModeFileFlag != "" {
+		cfg.options.Logger.Warn("developer mode is gone: its flag does nothing, and every bot is isolated unless its owner turned that off")
 	}
-	cfg.sandbox.developerMode = cfg.sandbox.developerMode || on
 	if err := ownStateDir(cfg.options.StateDir); err != nil {
 		return err
 	}
@@ -518,10 +516,31 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	admission.Refresh()
 	go admission.Run(ctx)
 	go manager.follow(ctx, cfg.apiSocket)
+	records := daemon.NewRunRecords(svc, workspaces)
+	go retryForgetting(ctx, records, forgetRound, cfg.options.Logger)
 	return daemon.Serve(ctx, listener, daemon.NewHandler(svc, admission.UIDs, cfg.loginUIDs, cfg.options.Logger,
 		daemon.WithMemory(daemon.NewMemory(svc, workspaces)),
-		daemon.WithRunRecords(daemon.NewRunRecords(svc, workspaces)), daemon.WithScreens(screens),
+		daemon.WithRunRecords(records), daemon.WithScreens(screens),
 		daemon.WithFolders(daemon.NewFolders(svc, workspaces, launcher, screens))))
+}
+
+// forgetRound is how often the daemon removes what a forgetting left queued: at its start, and after.
+const forgetRound = 5 * time.Minute
+
+// retryForgetting removes what is queued until ctx ends.
+func retryForgetting(ctx context.Context, records daemon.RunRecords, every time.Duration, log *slog.Logger) {
+	tick := time.NewTicker(every)
+	defer tick.Stop()
+	for {
+		if err := records.Retry(ctx); err != nil && ctx.Err() == nil {
+			log.Warn("opencode's sessions were not removed yet", "error", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+	}
 }
 
 // stopCalls is how long a stop waits for the tool calls in hand, each of which ends by then.

@@ -365,3 +365,15 @@ together.
   chat turn, in given work of a task a person asked for, and in the run
   that follows an ask of such a run. On a PC the desktop says that the
   owner sent the turn's words, which garam cannot check.
+- 2027-01-01 — decisions 7 and 8 take it that a card can stand wherever a
+  bot works. The desktop can have a card only in the owner's chat, so a
+  personal bot's call is asked from a task that began there and is
+  refused in any other.
+- 2027-01-01 — decision 6 shows the bot's one line of why. A connector's
+  call carries the tool and its arguments and nothing else, so for a
+  personal connector there is no such line to show.
+- 2027-01-01 — decision 6 shows with which account. The desktop does not
+  know the account a connector's token is of. It shows the server's
+  address instead, and ends the card where the connector was added or
+  signed in to again since the call was asked, so that no press reaches
+  another account than the one then connected.

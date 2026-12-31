@@ -95,6 +95,12 @@ export enum Kind {
      * asks for.
      */
     KindSend = "send",
+
+    /**
+     * KindCall is one call of a connector that waits for a press, which
+     * garam makes a card of (ADR-0483).
+     */
+    KindCall = "call",
 };
 
 /**

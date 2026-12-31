@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -92,6 +94,11 @@ const (
 	shownName = 64
 )
 
+// earlierModeFile started an earlier release's daemon in developer
+// mode (ADR-0451 decision 27). Only root writes it, and every switch of
+// the new program removes it.
+const earlierModeFile = "/etc/garam-bot/developer-mode"
+
 // ownLoginEngines are the engines the daemon keeps logins of.
 var ownLoginEngines = []string{"claude-code", "codex", "opencode", "antigravity"}
 
@@ -133,8 +140,10 @@ type IsolationSwitchService struct {
 	name func(ctx context.Context, bot string) (string, error)
 	// purge ends what a bot without isolation may not have, webhooks
 	// among it.
-	purge      func()
-	wait, look time.Duration
+	purge func()
+	// earlierFile is where an earlier release kept its developer mode.
+	earlierFile string
+	wait, look  time.Duration
 	// stops keeps the bots stopped here until they are started again.
 	stops stopped.Repository
 	// off holds one password window at a time. switching holds each bot's
@@ -159,8 +168,18 @@ func NewIsolationSwitchService(
 			one, err := participants.Resolve(ctx, bot)
 			return one.Name, err
 		},
-		wait: daemonTakes, look: daemonLooks,
+		wait: daemonTakes, look: daemonLooks, earlierFile: earlierModeFile,
 	}
+}
+
+// EarlierMode says whether an earlier release's developer mode is still
+// set on this PC, where an earlier release put back would read it.
+func (s *IsolationSwitchService) EarlierMode() (bool, error) {
+	_, err := os.Stat(s.earlierFile)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // Preview says what holds turning bot's isolation off, before anything

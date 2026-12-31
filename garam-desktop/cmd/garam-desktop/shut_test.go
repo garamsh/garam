@@ -6,6 +6,8 @@ import (
 	"go/parser"
 	"go/printer"
 	"go/token"
+	"os"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -36,4 +38,16 @@ func TestMainShutsTheRuntimeBeforeItBuildsTheApp(t *testing.T) {
 		}
 	}
 	assert.Equal(t, []string{"fileserve.Shut", "application.New", "handKey"}, order)
+}
+
+// Nor can main be asked what moves the tasks of the pages: it does so
+// once the version is ready, when the keychain opens and when a page is
+// brought back.
+func TestMainMovesTheTasks(t *testing.T) {
+	source, err := os.ReadFile("main.go")
+	require.NoError(t, err)
+
+	assert.Equal(t, 1, strings.Count(string(source), "moving.Move(working)"))
+	assert.Equal(t, 1, strings.Count(string(source), "moving.Move(ctx))"))
+	assert.Equal(t, 1, strings.Count(string(source), "app.WithRestored(pages, moving.Move)"))
 }

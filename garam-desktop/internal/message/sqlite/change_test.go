@@ -126,7 +126,7 @@ func TestRepositoryChanges_NumbersEveryChangeOfAChat(t *testing.T) {
 		{"the settings dropped", func() error { return exec("DELETE FROM chat_settings") }, []string{"chat mira"}},
 		{"a card", func() error { return cards.Add(ctx, row, false) }, []string{"card c1"}},
 		{"the card's facts", func() error { return cards.Change(ctx, changedRow) }, []string{"card c1"}},
-		{"the card withdrawn", func() error { return cards.Withdraw(ctx, "c1") }, []string{"card c1"}},
+		{"the card withdrawn", func() error { return cards.Withdraw(ctx, "c1", time.Now()) }, []string{"card c1"}},
 		{"the card put off", func() error { return cards.Defer(ctx, "c1") }, []string{"card c1 gone"}},
 		{"the card dropped", func() error { return cards.Drop(ctx, "c1") }, []string{"card c1 gone"}},
 		{"a task deleted by itself", func() error { return exec("DELETE FROM tasks") }, []string{"work m1 gone"}},

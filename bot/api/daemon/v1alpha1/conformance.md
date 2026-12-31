@@ -45,7 +45,7 @@ Each subcommand exits 0 and prints its answer as one JSON object, or exits non-z
 | `server/transport/answers-an-error-with-its-code` | T-8 |
 | `server/versions/discovery-names-v1alpha1` | VER-1, VER-2 |
 | `server/place/answers-the-place` | PLACE-1 |
-| `server/place/answers-developer-mode` | PLACE-2: the answer holds `developerMode` as a bool, and it is `false` for a daemon started without developer mode |
+| `server/place/answers-developer-mode` | PLACE-2: the answer holds `developerMode` as a bool, and it is `false` where no Bot runs without isolation |
 | `server/objects/put-creates-then-replaces` | OBJ-1, OBJ-2 |
 | `server/objects/lists-sorted-by-kind-then-name` | OBJ-1 |
 | `server/objects/refuses-a-body-the-path-does-not-name` | OBJ-2 |
@@ -177,7 +177,7 @@ What the suite does not hold, and why:
 - DIR-4, DIR-5 and what DIR-7 and DIR-8 answer of a folder need folders on a PC, and are held by the daemon's own tests (`internal/daemon/folders_internal_test.go`, `pkg/hostworkspace/folders_linux_test.go`, `pkg/trash`).
 - LOGIN-3's `timedOut` is not waited out, and is held by the daemon's own tests (`internal/daemon/botsignin_internal_test.go`).
 - OBJ-11 needs an engine that names its plan, and is held by the daemon's own tests (`internal/daemon/confined_internal_test.go`) and, for the look at an installed engine, by `pkg/hostworkspace/enginelogin_linux_test.go`, with the Claude Code that ships too.
-- OBJ-10 needs a place in developer mode and LOGIN-2's `unsupported` an engine of another version, and are held by the daemon's own tests (`internal/daemon/accessworkspace_internal_test.go`, `internal/daemon/folderlogin_internal_test.go`, `pkg/hostworkspace/enginelogin_linux_test.go`).
+- OBJ-10 needs a workspace with no sandbox and LOGIN-2's `unsupported` an engine of another version, and are held by the daemon's own tests (`internal/daemon/unisolated_internal_test.go`, `internal/daemon/folderlogin_internal_test.go`, `pkg/hostworkspace/enginelogin_linux_test.go`).
 - ACCT-5's session that signs an account in needs an engine's own device sign-in, and is held by the daemon's own tests (`internal/daemon/loginrun`, `internal/daemon/accountlogin_internal_test.go`).
 - ACCT-4's removal of an account that is held changes the accounts the tests after it read, so it is held by the daemon's own tests (`internal/daemon/accountsvc_internal_test.go`). The daemon's choice of account, its rest at a usage limit and its expiry at a refusal need an engine that fails, and are held there too.
 - CRED-4 binds the server that verifies a credential, not the daemon. VER-3 to VER-5 bind the client.

@@ -1,14 +1,11 @@
 package hostworkspace
 
 import (
-	"errors"
 	"net/netip"
 	"testing"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
-
-func errorsIs(err, target error) bool { return errors.Is(err, target) }
 
 // TestEgressRules_Allows holds what the proxy lets a workspace reach (NET-1).
 func TestEgressRules_Allows(t *testing.T) {

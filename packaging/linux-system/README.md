@@ -39,6 +39,10 @@ second and five times in all (`garam-resolv.service`), and not through
 systemd-resolved, which asks a lost question again only after the daemon has
 given up. resolved stays to learn the servers. WSL has a way of its own.
 
+On macOS the system's clock is kept at the machine's real-time clock, which is the PC's
+(`garam-clock.service`). It stands still while the PC sleeps, and until it is set the bridge takes no
+address of the PC's, so no bot reaches anything. The holder of a WSL distribution sets it there.
+
 ## What cannot change after a release
 
 A system that replaces another meets the work and the logins the other left
@@ -52,9 +56,71 @@ A system that replaces another meets the work and the logins the other left
 | The form of the work and of the logins | `1`, in `.garam-data` at the root of each; a greater number is not opened and nothing is written |
 | File system of each on macOS | ext4, labelled as its disk is named |
 | The disks on macOS, by their virtio identifier | `garam-work`, `garam-logins`; the system is the first disk, `/dev/vda` |
+| A disk that counts as blank | zeros in its first 16 MiB, and no superblock of ext4 at blocks 32768, 98304, 163840, 229376 and 294912 of 4 KiB |
 | A disk handed over blank | is given its file system by the system, as the PC cannot make ext4 |
+| The last MiB of a disk on macOS | is never part of its file system, so that only the system writes it: its last 4096 bytes say `garam-data: making` while the file system is made. A disk that says so and does not hold its form never held data and is made again; one that holds it is not |
 | What the PC tells | `/run/garam-pc/pc-addresses` and `/run/garam-pc/pc-memory` |
 | The bridge on macOS | virtio-vsock port 477, held by the system manager ([ADR-0477](../../docs/architecture/adr/0477-on-macos-and-windows-garams-bots-work-in-a-linux-of-garams-own-on-the-pc-which-runs-the-linux-daemon-as-it-is.md)) |
+
+## The signed list
+
+`list.json` says which system a PC is to have. It is one file, `{"signed": <base64>, "signature":
+<armored>}`: the list's bytes and the packages key's detached signature over them (ADR-0464,
+[ADR-0487](../../docs/architecture/adr/0487-the-signed-list-of-garams-linux-is-one-file-replaced-in-place-numbered-and-expiring-with-its-files-licences-and-sources-at-paths-of-its-own.md)).
+It stands at `garam/linux-system/` on the release storage and is replaced in place; the files stand below
+`garam/linux-system/<snapshot>-<release>/` and are never overwritten.
+
+| Member of the signed list | What it says |
+|---|---|
+| `form` | 1, the form of this list |
+| `product` | `garam-linux-system` |
+| `number` | the time of signing in seconds since 1970; a list is taken only where its number is not below the highest taken |
+| `made`, `expires` | that time as a date, and 45 days after it; no system is taken from an expired list |
+| `snapshot` | the date of Ubuntu's snapshot the system is of; Settings says a system older than 30 days |
+| `oldest` | the date of the oldest system a PC may still start; one of an earlier date starts no bot |
+| `release` | the release whose units the system holds |
+| `oldestApp` | the oldest release of the app that can run this system |
+| `architectures` | for `amd64` and `arm64`, each file with its path, size and SHA-256, and each package by name, version and SHA-256 |
+
+Among the files of each architecture are `source/licenses.tar.zst`, the copyright files of the packages,
+and `source/sources`, each package with its source's name and version and the snapshot to get it from.
+
+`oldest` is written in the file of that name here, and a change raises it where an older system is not to
+run. `oldestApp` is in `oldest-app`, and a change raises it where the units of a system need a newer
+daemon than an older app brings. A list is published only where its `number` is above the published one's,
+its `snapshot`, `oldest` and `release` are not before, and its `snapshot` is not after it was made. A
+development build or a candidate publishes only until a release has.
+
+The weekly run of the `linux-system` workflow builds the newest release's system from the day's snapshot
+and says in its summary where a package differs from the published list's, or that list expires within
+two weeks. It signs and publishes nothing. Whoever signs a release then runs, within a week:
+
+```sh
+gh workflow run linux-system.yml --ref v<release> -f publish_snapshot=<snapshot>
+```
+
+The same command publishes the first list of a release, and only on a commit the whole set passed on. A
+run that the storage cut off is run again: it sends what is lacking. Where the published list is signed
+only by subkeys that have since expired or been revoked, `-f publish_past_key=true` publishes over it. The
+signing key is `PACKAGES_SIGNING_KEY` of the `releases` environment, which only `v*` tags may use.
+
+## What an app holds the list to
+
+The first released app fixes these.
+
+- **Signature.** One good signature of the packages key is enough (`CheckNew`, not `CheckSigned`).
+- **What it is.** A `product` that is not `garam-linux-system` is refused. A `form` it does not know is
+  refused, and the system it has is kept. A member it does not know is passed over.
+- **Which list.** A `number` below the highest taken is refused, and so is one more than a day ahead of the
+  PC's clock. The highest number is kept with the fingerprint of the packages key's primary key: an app
+  that holds another primary key starts from none, and a new subkey changes nothing.
+- **Which system.** An app older than `oldestApp` takes no system from the list.
+- **Sizes.** The app sets a largest size for `list.json`, for each file and for each unpacked file, and
+  stops reading a file at its listed size.
+- **Paths.** A path that is not exactly `<snapshot>-<release>/<arch>/<system>/<name>` is refused, and the
+  names of local files come from the app's own table.
+- **Growing the work's disk.** `resize2fs` is given a size that ends 1 MiB before the disk's end. Without
+  one the file system would take in the last block.
 
 ## Testing
 
@@ -63,5 +129,7 @@ the daemon and the host sandbox's tests of the commit over it from a disk of
 the test's own. The daemon must answer, the tests pass, and a system with
 another root hash or one changed byte must not start. A work disk that is
 newer, does not say its form, names it or the logins by a link or cannot be
-read is left as it was, and so is a system short of a disk. The Windows system is
-built and compared, and no test here imports it.
+read is left as it was, and so is a system short of a disk and a disk that is
+empty only at its start. A disk whose making was cut off is made again, and one
+that was used and still says it is being made is not. The Windows system is built and compared, and no test
+here imports it.

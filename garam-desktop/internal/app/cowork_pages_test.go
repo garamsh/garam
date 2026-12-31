@@ -105,3 +105,24 @@ func TestCoworkPageService_ATemplateCarriesThePagesMark(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, message.MarkOutside, kept[made.ID])
 }
+
+func TestCoworkPageService_APageBroughtBackIsGivenItsTask(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "cowork")
+	store, err := disk.Open(t.Context(), dir, &pagetest.Keyring{}, time.Now)
+	require.NoError(t, err)
+	nodes := app.NewCoworkService(store, disk.OpenPins(disk.PinsPath(dir)), func(string, any) {})
+	moved := 0
+	s := app.WithRestored(app.NewCoworkPageService(store, nil, nodes, nil, &marks{}), func(context.Context) error {
+		moved++
+		return nil
+	})
+	p, err := s.Create(t.Context(), "", "", "")
+	require.NoError(t, err)
+	require.Error(t, s.Restore(t.Context(), "", p.ID))
+	require.Zero(t, moved)
+	require.NoError(t, s.Trash(t.Context(), "", p.ID))
+
+	require.NoError(t, s.Restore(t.Context(), "", p.ID))
+
+	assert.Equal(t, 1, moved)
+}

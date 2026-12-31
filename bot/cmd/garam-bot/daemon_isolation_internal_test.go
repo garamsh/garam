@@ -31,11 +31,6 @@ func TestDaemonOptions_ReadsWhatItsOwnerTurnedOffOnlyInAPersonsOwnService(t *tes
 	require.NoError(t, err)
 	assert.NotNil(t, opts.Unisolates, "control: a person's own service")
 	assert.Equal(t, hostProvider, opts.HostProvider)
-
-	cfg.sandbox.developerMode = true
-	opts, err = daemonOptions(cfg)
-	require.NoError(t, err)
-	assert.Nil(t, opts.Unisolates, "developer mode")
 }
 
 // isolating is a provider that hands on what it is told to keep.

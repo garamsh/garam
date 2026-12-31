@@ -38,17 +38,3 @@ func TestOwnStateDir_MakesTheStateTheDaemonsAlone(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, os.FileMode(0o700), info.Mode().Perm(), "a folder another account could read is closed again")
 }
-
-func TestDeveloperModeFromFile_IsOnWhereTheFileIs(t *testing.T) {
-	file := filepath.Join(t.TempDir(), "developer-mode")
-	on, err := developerModeFromFile(file)
-	require.NoError(t, err)
-	assert.False(t, on)
-	require.NoError(t, os.WriteFile(file, nil, 0o644))
-	on, err = developerModeFromFile(file)
-	require.NoError(t, err)
-	assert.True(t, on)
-	on, err = developerModeFromFile("")
-	require.NoError(t, err)
-	assert.False(t, on, "no file named, no developer mode")
-}

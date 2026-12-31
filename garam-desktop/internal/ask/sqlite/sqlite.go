@@ -53,8 +53,8 @@ func (r *Repository) Add(ctx context.Context, row ask.Row, withdraw bool) error 
 	err = r.write(ctx, func(tx *sql.Tx) error {
 		if withdraw {
 			if _, err := tx.ExecContext(ctx,
-				"UPDATE cards SET state = ? WHERE bot = ? AND state = ? AND kind <> ?",
-				card.StateWithdrawn, row.Bot, card.StateOpen, card.KindSend); err != nil {
+				"UPDATE cards SET state = ? WHERE bot = ? AND state = ? AND kind NOT IN (?, ?)",
+				card.StateWithdrawn, row.Bot, card.StateOpen, card.KindSend, card.KindCall); err != nil {
 				return err
 			}
 		}
@@ -145,9 +145,9 @@ func (r *Repository) Change(ctx context.Context, row ask.Row) error {
 }
 
 // Withdraw implements ask.Repository.
-func (r *Repository) Withdraw(ctx context.Context, id string) error {
-	if _, err := r.db.ExecContext(ctx, "UPDATE cards SET state = ?, gone = 1 WHERE id = ? AND state = ?",
-		card.StateWithdrawn, id, card.StateOpen); err != nil {
+func (r *Repository) Withdraw(ctx context.Context, id string, at time.Time) error {
+	if _, err := r.db.ExecContext(ctx, "UPDATE cards SET state = ?, gone = 1, ended_at = ? WHERE id = ? AND state = ?",
+		card.StateWithdrawn, at.UnixMilli(), id, card.StateOpen); err != nil {
 		return errorx.Wrap(err, "withdraw the card")
 	}
 	return nil
@@ -179,6 +179,49 @@ func (r *Repository) Deferred(ctx context.Context) ([]ask.Row, error) {
 func (r *Repository) Drop(ctx context.Context, id string) error {
 	if _, err := r.db.ExecContext(ctx, "DELETE FROM cards WHERE id = ?", id); err != nil {
 		return errorx.Wrap(err, "drop the card")
+	}
+	return nil
+}
+
+// Purge implements ask.Repository.
+func (r *Repository) Purge(ctx context.Context, before time.Time) error {
+	// A card ended when it was withdrawn or answered.
+	const ended = "kind = ? AND state <> 'open' AND " +
+		"COALESCE(NULLIF(ended_at, 0), NULLIF(answered_at, 0), asked_at) < ?"
+	err := r.write(ctx, func(tx *sql.Tx) error {
+		// What the service answered is in the message that told the bot,
+		// and in a copy of it sent again.
+		if _, err := tx.ExecContext(ctx,
+			"UPDATE messages SET card_note = '' WHERE card_note <> '' AND card_note IN "+
+				"(SELECT card_note FROM messages WHERE id IN (SELECT told_in FROM cards WHERE "+ended+"))",
+			card.KindCall, before.UnixMilli()); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx,
+			"UPDATE cards SET effect = '{}', facts = '[]', told = 1 WHERE effect <> '{}' AND "+ended,
+			card.KindCall, before.UnixMilli())
+		return err
+	})
+	if err != nil {
+		return errorx.Wrap(err, "delete the old calls")
+	}
+	return nil
+}
+
+// Told implements ask.Repository.
+func (r *Repository) Told(ctx context.Context, ids []string, message string) error {
+	err := r.write(ctx, func(tx *sql.Tx) error { return told(ctx, tx, ids, message) })
+	if err != nil {
+		return errorx.Wrap(err, "record what the bot was told")
+	}
+	return nil
+}
+
+func told(ctx context.Context, tx *sql.Tx, ids []string, message string) error {
+	for _, id := range ids {
+		if _, err := tx.ExecContext(ctx, "UPDATE cards SET told = 1, told_in = ? WHERE id = ?", message, id); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -252,13 +295,11 @@ func apply(ctx context.Context, tx *sql.Tx, w ask.Writes) error {
 			return err
 		}
 	}
-	for _, id := range w.Told {
-		if err := exec("UPDATE cards SET told = 1 WHERE id = ?", id); err != nil {
-			return err
-		}
-	}
 	if w.Message == nil {
-		return nil
+		return told(ctx, tx, w.Told, "")
+	}
+	if err := told(ctx, tx, w.Told, w.Message.ID); err != nil {
+		return err
 	}
 	return messagesqlite.AddIn(ctx, tx, *w.Message, w.Bot)
 }

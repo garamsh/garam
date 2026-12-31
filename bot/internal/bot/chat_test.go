@@ -36,6 +36,8 @@ type turn struct {
 	quoted  *bot.Quoted
 	// traceparent is the trace garam stored it under, none where empty.
 	traceparent string
+	// run is the run garam made for the turn.
+	run string
 }
 
 // chatFake is the bot's chat at garam: the turns not yet handed out, the one handed out and not
@@ -156,6 +158,9 @@ func (g *garam) chatPoll(w http.ResponseWriter, r *http.Request) {
 	}
 	if g.chat.out.traceparent != "" {
 		handed["traceparent"] = g.chat.out.traceparent
+	}
+	if run := g.chat.out.run; run != "" {
+		handed["run"] = run
 	}
 	delivery := map[string]any{"cursor": g.chat.cursor, "attempt": 1, "turn": handed}
 	g.mu.Unlock()

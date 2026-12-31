@@ -335,6 +335,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 			}
 			return err == nil && barrier != WakeRegistered, err
 		}),
+		message.WithIsolation(isolationOf(parts.Seats)),
 		message.WithKeySpent(func(ctx context.Context, bot string) (bool, error) {
 			spent, err := secrets.Spent(ctx)
 			return spent[bot], err
@@ -525,8 +526,9 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	}
 	served = append(served, bottooldaemon.WithOutside(requests))
 	requests.Fill(outside.Parts{
-		Owners: requestOwners{engines: runs, bots: registeredBots{registered}, errands: errands},
-		Place:  outsidedaemon.New(parts.Daemon), Keys: errandKeys{secrets: secrets, usage: usage},
+		Owners: requestOwners{engines: runs, bots: registeredBots{registered}, errands: errands,
+			unisolated: unisolatedBots(parts.Seats)},
+		Place: outsidedaemon.New(parts.Daemon), Keys: errandKeys{secrets: secrets, usage: usage},
 		Automations: automations, Name: errand.NewName,
 	})
 	hubTools := bottool.NewService(gated, participants, documents, board, coworks, connected, secrets,

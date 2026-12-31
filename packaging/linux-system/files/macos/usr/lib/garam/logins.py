@@ -11,8 +11,8 @@ A disk whose last block says that it is new, which the holder wrote as it made i
 and garam-data makes its file system. Any other disk that the key does not open is left as it is.
 """
 
+import ast
 import glob
-import json
 import os
 import socket
 import subprocess
@@ -89,7 +89,9 @@ def formed(path):
             raise Unreadable("the disk of the logins has no header")
         raise Failed("the header of the logins' disk was not read: %d" % code)
     try:
-        head = json.loads(said)
+        # The system's Python has no json. A header of the form is written in it as in Python, and one that
+        # holds a true, a false or a null is none of the form.
+        head = ast.literal_eval(said.decode().strip())
         (slot,), (part,) = head["keyslots"].values(), head["segments"].values()
         ours = (
             (slot["type"], slot["key_size"]) == ("luks2", SIZE)
@@ -98,7 +100,7 @@ def formed(path):
             and "integrity" not in part
             and not head["config"].get("requirements")
         )
-    except (ValueError, KeyError, TypeError, AttributeError):
+    except (ValueError, SyntaxError, KeyError, TypeError, AttributeError):
         ours = False
     if not ours:
         raise Failed("the disk of the logins is in another form than this system makes")

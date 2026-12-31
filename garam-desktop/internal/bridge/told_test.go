@@ -160,23 +160,42 @@ func TestTell_TellsAgainWhatDidNotChange(t *testing.T) {
 
 // What the PC says is as old as the question at most: the time its answer
 // takes is not added to how long it holds.
-func TestFiles_CountsHowLongAnAnswerTook(t *testing.T) {
-	dir := t.TempDir()
+// slow has a PC whose clock is ahead by so much take two seconds to answer,
+// and says whether the Linux took it.
+func slow(t *testing.T, dir string, ahead time.Duration) bool {
+	t.Helper()
 	pc, linux := pipes(t)
 	b, _ := join(t, pc, linux, nil, map[string]bridge.Target{bridge.Lists: bridge.Files(dir, t.TempDir())})
 	c, err := b.Dial(t.Context(), bridge.Lists)
 	require.NoError(t, err)
 	defer func() { _ = c.Close() }()
-	said := says(`{"networks":["192.0.2.7/24"]}`, 0)
-	for _, words := range []string{bridge.PCAddresses + "\n", fmt.Sprintf("1 %d\n%s", len(said), said)} {
-		_, err = io.WriteString(c, words)
+	say := func(words string) string {
+		_, err := io.WriteString(c, words)
 		require.NoError(t, err)
-		_, err = io.ReadFull(c, make([]byte, 1))
+		answer := make([]byte, 1)
+		_, err = io.ReadFull(c, answer)
 		require.NoError(t, err)
-		if words[0] == 'p' {
-			time.Sleep(2 * time.Second)
-		}
+		return string(answer)
 	}
+	require.Equal(t, "+", say(bridge.PCAddresses+"\n"))
+	time.Sleep(2 * time.Second)
+	said := says(`{"networks":["192.0.2.7/24"]}`, ahead)
+	return say(fmt.Sprintf("1 %d\n%s", len(said), said)) == "+"
+}
+
+func TestFiles_ComparesTheClockAsTheAnswerComes(t *testing.T) {
+	t.Parallel()
+	for ahead, want := range map[time.Duration]bool{4 * time.Second: true, -6 * time.Second: false} {
+		t.Run(ahead.String(), func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, want, slow(t, t.TempDir(), ahead))
+		})
+	}
+}
+
+func TestFiles_CountsHowLongAnAnswerTook(t *testing.T) {
+	dir := t.TempDir()
+	require.True(t, slow(t, dir, 0))
 	_, left := readTold(t, filepath.Join(dir, bridge.PCAddresses))
 	assert.Less(t, left, 28100*time.Millisecond)
 	assert.Greater(t, left, 25*time.Second)

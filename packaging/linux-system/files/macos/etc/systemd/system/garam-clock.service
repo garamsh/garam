@@ -1,16 +1,22 @@
 [Unit]
 Description=Keep the clock at the PC's
 Before=garam-linux-bridge.service
+StartLimitIntervalSec=0
 
 [Service]
 ExecStart=/usr/lib/garam/clock.sh
 Restart=always
 RestartSec=1
+DynamicUser=yes
+AmbientCapabilities=CAP_SYS_TIME
 CapabilityBoundingSet=CAP_SYS_TIME
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
+ProtectKernelTunables=yes
 PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+SystemCallFilter=@system-service @clock
 
 [Install]
 WantedBy=multi-user.target

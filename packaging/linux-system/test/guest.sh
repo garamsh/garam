@@ -82,12 +82,31 @@ done
 say 'the bridge and the units are as the system says'
 
 # A clock that stood still, as while the PC slept, is set to the machine's own, which goes on.
-date -s '1 hour ago' >/dev/null
-tries=0
-until test $(($(cat /sys/class/rtc/rtc0/since_epoch) - $(date +%s))) -le 2; do
-	tries=$((tries + 1))
-	test "$tries" -lt 100 || fail 'the clock is an hour behind and is not set'
-	sleep 0.1
+# What sets it may do nothing else, and goes on however often it failed.
+clock() { systemctl show -p MainPID --value garam-clock.service; }
+# within <tries> <condition> <what>: waits a tenth of a second for each try.
+within() {
+	tries=0
+	until eval "$2"; do
+		tries=$((tries + 1))
+		test "$tries" -lt "$1" || fail "$3"
+		sleep 0.1
+	done
+}
+for _ in 1 2 3 4 5 6; do
+	pid=$(clock)
+	test "$pid" != 0 && kill "$pid" || fail 'the clock is not kept'
+	within 50 'test "$(clock)" != 0 && test "$(clock)" != "$pid"' 'the clock is kept no more after its keeper failed'
+done
+within 50 'test "$(cat "/proc/$(clock)/comm")" = clock.sh' 'the keeper of the clock does not run'
+status=/proc/$(clock)/status
+test "$(awk '$1 ~ /^Cap(Inh|Prm|Eff|Bnd|Amb):/ { print $2 }' "$status" | sort -u)" = 0000000002000000 ||
+	fail 'the keeper of the clock may do more than set it'
+test "$(awk '$1 == "Uid:" { print $2 }' "$status")" -ge 61184 || fail 'the keeper of the clock has an account of the system'
+for ago in '1 hour ago' '1 hour'; do
+	date -s "$ago" >/dev/null
+	within 100 'apart=$(($(cat /sys/class/rtc/rtc0/since_epoch) - $(date +%s))) && test "$apart" -le 2 && test "$apart" -ge -2' \
+		"the clock is set to $ago and is not set back"
 done
 say 'the clock follows the PC'
 

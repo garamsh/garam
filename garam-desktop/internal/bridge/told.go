@@ -66,8 +66,11 @@ type clocks struct {
 	up, wall time.Duration
 }
 
-// stamp is what the PC said of name as it holds from c on.
-func (c clocks) stamp(name string, said []byte) ([]byte, error) {
+// stamp is what the PC said of name by c, and was asked for at asked of the
+// uptime, which it holds from. The clock is compared as the answer comes, as
+// the PC says its time last: the time that the PC's reading takes would hide
+// a clock that is ahead.
+func (c clocks) stamp(name string, said []byte, asked time.Duration) ([]byte, error) {
 	var w word
 	if err := strictly(said, &w); err != nil {
 		return nil, fmt.Errorf("the bridge takes no %s: %w", name, err)
@@ -76,7 +79,7 @@ func (c clocks) stamp(name string, said []byte) ([]byte, error) {
 		return nil, fmt.Errorf("the bridge takes no %s: this clock is %.0f seconds behind the PC's", name, behind)
 	}
 	content := []byte(w.Told)
-	to := until{(c.up + holds).Seconds(), (c.wall + holds).Seconds()}
+	to := until{(asked + holds).Seconds(), (c.wall - (c.up - asked) + holds).Seconds()}
 	var stamped []byte
 	var err error
 	if name == PCMemory {

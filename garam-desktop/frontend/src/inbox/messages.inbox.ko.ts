@@ -118,6 +118,7 @@ export const inboxKo: Record<keyof typeof inboxEn, string> = {
   "heldTask.unknown":
     "만들어졌는지 알 수 없습니다. Cowork에서 확인한 뒤 지우세요.",
   "heldTask.due": "기한 {due}",
+  "heldTask.link": "연결한 페이지: {title}",
   "heldTask.question": "질문: {text}",
   "heldTask.approve": "승인",
   "heldTask.alwaysRecipient": "{to}에게는 항상 허용",

@@ -157,6 +157,8 @@ type Detail struct {
 type List struct {
 	Tasks []Task
 	More  bool
+	// Unopened is how many kept tasks could not be opened.
+	Unopened int
 }
 
 // Draft is a new task. Assignee is whom it is given to, as the Cowork names them.

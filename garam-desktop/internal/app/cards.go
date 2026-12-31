@@ -110,6 +110,7 @@ func (w cardWorld) heldTask(ctx context.Context, id string) (cardask.Held, bool,
 			out.Parent = title
 		}
 	}
+	out.Links = w.held.LinkTitles(ctx, t)
 	if q := t.Question; q != nil {
 		out.Question = q.Text
 		for _, b := range q.Buttons {

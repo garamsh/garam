@@ -75,13 +75,13 @@ var tools = []Tool{
 		Name: GiveTask,
 		Description: "Give someone a task: a new one with a title, or, with id and over, one that is there. It waits in their inbox and wakes nobody. A question goes with it for them to answer. " +
 			"Giving a task to someone else takes back every question still open on it. A link the other cannot read " +
-			"is named under unshared." + overRule,
+			"is named under unshared. In an organization, a task you give for your owner to someone else carries no question." + overRule,
 		Schema: json.RawMessage(`{"type":"object","properties":{` +
 			`"to":{"type":"string","description":"Whom to give it to, by the id a task or a mention names them by; me for you"},` +
 			`"title":{"type":"string","maxLength":100,"description":"A new task's title"},` +
 			`"body":{"type":"string","maxLength":8000,"description":"A new task's text, in markdown"},` +
 			`"due":{"type":"string","description":"The day a new task is due, YYYY-MM-DD"},` +
-			`"links":{"type":"array","maxItems":20,"items":{"type":"string"},"description":"The GRNs of the pages a new task is about, which give nobody the page"},` +
+			`"links":{"type":"array","maxItems":20,"items":{"type":"string"},"description":"The ids of the pages a new task is about, as find_in_cowork and read_node give them; a link gives nobody the page"},` +
 			`"id":{"type":"string","description":"The task to give, in place of a new one"},` +
 			`"over":{"type":"string","description":"With id, the task's over as you last read it"},` +
 			`"question":` + questionSchema + `,"buttons":` + Buttons + `},` +

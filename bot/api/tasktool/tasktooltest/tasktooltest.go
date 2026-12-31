@@ -156,7 +156,7 @@ const (
 	moves     = "POST " + at + "/moves"
 	get       = "GET " + at
 	list      = "GET /v1/orgs/acme/bots/keeper/tasks?"
-	page      = "grn:acme/cowork/page/p"
+	page      = "grn:acme/iam/document/p"
 )
 
 // examples are calls that are done: what each asks of garam. What the bot is told of each is
@@ -173,7 +173,7 @@ var examples = []struct {
 		{"POST /v1/orgs/acme/links/preview", preview, `{"links":["` + page + `"]}`},
 	}},
 	{"give_another", tasktool.GiveTask,
-		`{"to":"` + kim + `","title":"Ship","body":"b","due":"2026-12-24","links":["` + page + `"]}`, []request{
+		`{"to":"` + kim + `","title":"Ship","body":"b","due":"2026-12-24","links":["p"]}`, []request{
 			{"POST " + tasksPath, send,
 				`{"title":"Ship","text":"b","assignee":"` + kim + `","due":"2026-12-24","links":["` + page + `"]}`},
 		}},

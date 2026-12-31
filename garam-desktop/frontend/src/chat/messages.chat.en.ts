@@ -193,6 +193,7 @@ export const chatEn = {
   "card.send.not": "Don’t send",
   "card.send.option": "Button",
   "card.send.parent": "Parent task",
+  "card.send.link": "Linked page",
   "card.send.question": "Question",
   "card.send.quote": "Comment on",
   "card.send.scope.organization":

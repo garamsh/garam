@@ -216,6 +216,9 @@ type HubParts struct {
 	// TaskRecords are the personal tasks as the bots' tools keep them,
 	// nil where Tasks is.
 	TaskRecords *personaltask.Store
+	// TasksMoved says the records hold the personal tasks. Nil means they
+	// do.
+	TasksMoved func() bool
 	// HeldTasks keeps what a bot sends another in a task until the owner
 	// approves it, sealed. Nil keeps none, and refuses what would wait.
 	HeldTasks bottool.HeldStore
@@ -491,7 +494,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		coworks.Organization = bottool.MemoryHere{Cowork: coworks.Organization, Here: personal}
 		if tasks != nil {
 			if parts.TaskRecords != nil {
-				coworks.PersonalTasks = bottool.PersonalTasks{Store: parts.TaskRecords, People: participants, Cowork: personal}
+				coworks.PersonalTasks = bottool.PersonalTasks{Store: parts.TaskRecords, People: participants, Cowork: personal, Moved: parts.TasksMoved}
 			}
 		}
 		if tasks != nil && parts.Comments != nil {

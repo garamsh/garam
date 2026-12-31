@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 )
 
 // ErrArguments is a call whose arguments its tool's schema does not admit.
@@ -13,6 +14,9 @@ var ErrArguments = errors.New("the arguments do not fit the tool's input schema"
 
 // me is how a call names the bot itself.
 const me = "me"
+
+// pageID is the shape of a page's ID, which is no address and no words.
+var pageID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,100}$`)
 
 // arguments are what the tools take. Each tool's schema says which are its own, and a pointer tells
 // one left out from an empty one.
@@ -223,6 +227,13 @@ func give(ctx context.Context, tasks Tasks, arguments json.RawMessage) (Task, er
 	ask, err := NewAsk(a.Question, a.Buttons)
 	if err != nil {
 		return Task{}, err
+	}
+	// Refused before anything is kept: what a link holds is shown outside
+	// material, and on a card only by its page's title.
+	for _, link := range a.Links {
+		if !pageID.MatchString(link) {
+			return Task{}, fmt.Errorf("%w: a link is a page's id, as find_in_cowork and read_node give it", ErrArguments)
+		}
 	}
 	to := a.To
 	if to == "" {

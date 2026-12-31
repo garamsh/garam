@@ -469,6 +469,31 @@ func TestAccessServer_ReplacesTheWorkspaceWhenTheDeclaredHostsChange(t *testing.
 	assert.NotContains(t, string(entry.Object), "the workspace was remade for the change", "an in-place replacement is no remake, and its data went nowhere")
 }
 
+// A name server answers a host's addresses in any order, which is no change of what the Bot reaches.
+func TestAccessServer_KeepsTheWorkspaceWhereAHostsAddressesComeInAnotherOrder(t *testing.T) {
+	rule := func(prefix string) workspace.EgressRule {
+		return workspace.EgressRule{Prefix: netip.MustParsePrefix(prefix), Protocol: workspace.ProtocolTCP}
+	}
+	one, other := rule("93.184.216.34/32"), rule("93.184.216.35/32")
+	provider := workspacefake.New(workspace.Capabilities{Egress: true, PublicNetwork: true})
+	spec := func(egress []workspace.EgressRule) workspace.Spec {
+		return workspace.Spec{Image: "registry.example/claude-code@sha256:" + strings.Repeat("0", 64), Egress: egress, Resources: workspace.Resources{CPU: 1, MemoryBytes: 1 << 30, DiskBytes: 1 << 30}}
+	}
+	made, _, err := provider.Create(t.Context(), "ws", spec([]workspace.EgressRule{one, other}))
+	require.NoError(t, err)
+	at := target{name: made.Name, provider: &WorkspaceProvider{Provider: provider}}
+	for _, c := range []struct {
+		egress  []workspace.EgressRule
+		differs bool
+	}{{[]workspace.EgressRule{other, one}, false}, {[]workspace.EgressRule{one}, true}, {[]workspace.EgressRule{one, rule("93.184.216.36/32")}, true}} {
+		asked := spec(c.egress)
+		differs, err := (&accessServer{}).remakeHeld(t.Context(), at, &asked)
+		require.NoError(t, err)
+		assert.Equal(t, c.differs, differs)
+		assert.Equal(t, !c.differs, workspace.SameSpec(made.Spec, asked))
+	}
+}
+
 // A host that does not resolve waits: the daemon acquires no workspace while it fails, and starts
 // the Bot once the resolver answers and the backoff has passed.
 func TestAccessServer_StartsTheBotOnceADeclaredHostResolves(t *testing.T) {

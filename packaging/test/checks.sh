@@ -81,6 +81,28 @@ check_installed() {
 	# The daemon trusts a browser pin by this key and only this key (ADR-0368): a public block, no secret.
 	head -n 1 /usr/share/garam/packages-key.asc | grep -qx -- '-----BEGIN PGP PUBLIC KEY BLOCK-----' ||
 		fail "/usr/share/garam/packages-key.asc is not a public key block"
+	check_isolation
+}
+
+# check_isolation writes a bot's setting as pkexec has the package's
+# program do, under any umask, and takes it back. It leaves one, which
+# the caller's removal of the package has to delete.
+check_isolation() {
+	for action in isolation-off isolation-on; do
+		grep -q "id=\"sh.garam.bot.$action\"" /usr/share/polkit-1/actions/sh.garam.bot.admit.policy ||
+			fail "there is no polkit action for $action"
+	done
+	bot=0b7b5a0e-9d0f-4d5a-8f43-2a1f0c9e7d11
+	entry=/var/lib/garam/isolation/1000/$bot
+	(umask 077 && PKEXEC_UID=1000 garam-bot isolation-off "Ada=$bot") || fail "isolation-off failed"
+	mode /var/lib/garam/isolation "755 root:root"
+	mode /var/lib/garam/isolation/1000 "755 root:root"
+	mode "$entry" "644 root:root"
+	grep -qx '{"version":1,"isolation":"off"}' "$entry" || fail "$entry does not say off"
+	PKEXEC_UID=1000 garam-bot isolation-on "Ada=$bot" || fail "isolation-on failed"
+	[ ! -e "$entry" ] || fail "isolation-on left $entry"
+	if garam-bot isolation-off "Ada=$bot" 2>/dev/null; then fail "isolation-off wrote for nobody"; fi
+	PKEXEC_UID=1000 garam-bot isolation-off "Ada=$bot" || fail "isolation-off failed"
 }
 
 previous=/usr/lib/garam-previous

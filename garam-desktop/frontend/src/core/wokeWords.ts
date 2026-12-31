@@ -1,12 +1,29 @@
 import type { Entry } from "./hub";
-import type { useT } from "../i18n";
+import type { useFormat, useT } from "../i18n";
 
 type Woke = NonNullable<Entry["woke"]>;
 
 // What the app says in place of a wake's line: the meeting that started,
-// that the bot's wait ended, or how many messages and task changes the bot started on seeing, and
+// that the bot's wait ended, the waits a switch of its isolation ended, or how many messages and task changes the bot started on seeing, and
 // from whom.
-export function wokeWords(woke: Woke, t: ReturnType<typeof useT>) {
+export function wokeWords(
+  woke: Woke,
+  t: ReturnType<typeof useT>,
+  format: ReturnType<typeof useFormat>,
+) {
+  if (woke.switched?.length) {
+    const waits = woke.switched.map(
+      (one) =>
+        one.for ||
+        format.date(one.at, {
+          month: "short",
+          day: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+        }),
+    );
+    return t("transcript.woke.switched", { waits: waits.join(", ") });
+  }
   if (woke.meeting) {
     return t("transcript.woke.meeting", { title: woke.meeting });
   }

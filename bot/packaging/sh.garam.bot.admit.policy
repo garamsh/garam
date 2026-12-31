@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
-<!-- The actions under which pkexec runs "garam-bot admit" (ADR 0057), "garam-bot developer-mode" (ADR 0078)
-     and "garam-bot system-state" (ADR 0100). -->
+<!-- The actions under which pkexec runs "garam-bot admit" (ADR 0057), "garam-bot developer-mode" (ADR 0078),
+     "garam-bot system-state" (ADR 0100), and "garam-bot isolation-off" and "isolation-on" (garam ADR-0451). -->
 <policyconfig>
   <vendor>garam</vendor>
   <vendor_url>https://github.com/garamsh/garam/bot</vendor_url>
@@ -41,5 +41,35 @@
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/garam-bot</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">system-state</annotate>
+  </action>
+  <!-- No answer is remembered, and no session but the active one at the PC is asked (garam ADR-0451 decision 3).
+       The message is fixed: whoever runs pkexec chooses the words of the command. The app names the bots on the
+       screen before the window. -->
+  <action id="sh.garam.bot.isolation-off">
+    <description>Let garam bots run without isolation</description>
+    <description xml:lang="ko">garam 봇을 격리 없이 실행하도록 허용</description>
+    <message>Authentication is required to let bots use your files and network without isolation</message>
+    <message xml:lang="ko">봇이 격리 없이 내 파일과 네트워크를 쓰도록 하려면 인증이 필요합니다</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/garam-bot</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">isolation-off</annotate>
+  </action>
+  <!-- It only removes the settings of the person who asks, so that person at the PC is asked for nothing (decision 4). -->
+  <action id="sh.garam.bot.isolation-on">
+    <description>Isolate garam bots again</description>
+    <description xml:lang="ko">garam 봇을 다시 격리</description>
+    <message>Authentication is required to isolate bots again</message>
+    <message xml:lang="ko">봇을 다시 격리하려면 인증이 필요합니다</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/garam-bot</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">isolation-on</annotate>
   </action>
 </policyconfig>

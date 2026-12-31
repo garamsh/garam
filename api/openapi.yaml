@@ -28034,6 +28034,11 @@ components:
             and every other operation of it once its erasing has begun;
             `org.services_busy`, on the 409 that says a service has not
             erased it yet, so the same request may be sent again.
+            Changing an organization: `org.busy`, on the 409 that any
+            operation changing who is in it or what they may do answers
+            where others went on changing what the operation was decided
+            by; nothing was done, and the same request may be sent again
+            in a moment (garam-server ADR-0473 decision 7).
             Orders: `order.maker_deleted`, on the 409 that refuses
             writing to the maker of an order, or asking them for changes,
             once the maker organization was deleted.

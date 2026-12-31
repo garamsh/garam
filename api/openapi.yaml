@@ -9602,7 +9602,7 @@ paths:
 
 
         A run of a restricted kind, one that began in an email among
-        them, is 403 `bot.outside_words`.
+        them, is 403 `bot.run_restricted`.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/bot'
@@ -9669,7 +9669,7 @@ paths:
 
 
         A run of a restricted kind, one that began in an email among
-        them, is 403 `bot.outside_words`.
+        them, is 403 `bot.run_restricted`.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/bot'
@@ -9726,7 +9726,7 @@ paths:
 
 
         A run of a restricted kind, one that began in an email among
-        them, is 403 `bot.outside_words`.
+        them, is 403 `bot.run_restricted`.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/bot'
@@ -32157,7 +32157,9 @@ components:
             three carry the card in `card`.
             Runs of a bot (ADR-0481): `bot.run_over`, on the 403 that
             refuses a token of a run that ended, and the 409 that refuses
-            renewing one; `bot.no_run`, on the 403 that refuses a token that
+            renewing one; `bot.run_restricted`, on the 403 that refuses an
+            operation a run of a restricted kind may not call;
+            `bot.no_run`, on the 403 that refuses a token that
             names no run from a place that names them; `bot.outside_words`,
             on the 403 that says a thing came from outside and is read in a
             chat with a person alone; `bot.no_asker`, on the 403 where

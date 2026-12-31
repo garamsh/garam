@@ -336,7 +336,9 @@ func (s *service) shown(ctx context.Context, r Resource) Resource {
 		}
 	}
 	if r.Spec.On && !r.Status.Held && r.Spec.Schedule != nil {
-		next := r.Spec.Schedule.upcoming(r.Since, s.now())
+		// A switch that cannot be read skips nothing from the time shown.
+		held, _ := s.sender.StopSwitch(ctx)
+		next := r.Spec.Schedule.upcoming(dueAfter(r, held), s.now())
 		r.Status.NextAt = &next
 	}
 	if r.Spec.On && r.Spec.GitHub != nil {

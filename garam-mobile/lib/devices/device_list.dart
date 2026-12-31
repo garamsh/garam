@@ -321,7 +321,7 @@ class _DeviceListState extends State<DeviceList> {
               device,
               now: widget.now,
               onRemove: switch (snapshot.data?.state) {
-                ListState.forked || ListState.other => null,
+                ListState.forked => null,
                 _ => () => _remove(device),
               },
             ),

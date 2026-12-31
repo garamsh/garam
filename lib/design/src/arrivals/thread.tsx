@@ -72,7 +72,7 @@ export function Thread({
   );
 }
 
-function Line({ message }: { message: Message }) {
+export function Line({ message }: { message: Message }) {
   const { t, when } = useEnv();
   const text = (
     <Markdown text={message.text} copyLabel={t("arrivals.thread.copy")} />

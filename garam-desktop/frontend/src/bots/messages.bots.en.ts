@@ -263,6 +263,7 @@ export const botsEn = {
     "Couldn’t tell whether it has handled several organizations’ material: {reason}",
   "work.tab": "Work",
   "botProfile.doing": "Doing",
+  "botProfile.inbox": "Inbox",
   "botProfile.automations": "Automations",
   "botProfile.skills": "Skills",
   "botProfile.settings": "Settings",

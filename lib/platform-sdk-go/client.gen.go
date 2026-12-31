@@ -15889,7 +15889,7 @@ type WorkTask struct {
 
 // WorkTaskList defines model for WorkTaskList.
 type WorkTaskList struct {
-	// NextPageToken Reads the next page; absent at the end.
+	// NextPageToken Reads the next page; absent at the end. It is sealed and tells nothing of a task that was left unnamed.
 	NextPageToken *string    `json:"nextPageToken,omitempty"`
 	Tasks         []WorkTask `json:"tasks"`
 }
@@ -25749,7 +25749,7 @@ type ClientInterface interface {
 
 	// ListWorkWaiting List the tasks of the organization's bots that wait for a person. Requires `iam:bot.read`.
 	//
-	// The tasks in `review` whose assignee is a bot `listWorkBots` answers the caller, the one that waited last first, at most 100 to a page. Every member is told that a task waits, of which bot and since when. What the task is, is told only to who is in it and holds `iam:task.read`, an owner and an administrator among everybody else (ADR-0475 decision 5, ADR-0490).
+	// The tasks in `review` whose assignee is a bot `listWorkBots` answers the caller and whose `next` is a person, the one that waited last first, at most 100 to a page. One whose `next` is a bot waits for that bot, and one with no `next` for nobody: neither is here. Every member is told that a task waits, of which bot and since when. What the task is, is told only to who is in it and holds `iam:task.read`, an owner and an administrator among everybody else (ADR-0475 decision 5, ADR-0490).
 	//
 	// Corresponds with GET /v1/orgs/{org}/work/waiting (the `ListWorkWaiting` operationId).
 	ListWorkWaiting(ctx context.Context, org Org, params *ListWorkWaitingParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -41330,7 +41330,7 @@ func (c *Client) ListWorkBots(ctx context.Context, org Org, params *ListWorkBots
 
 // ListWorkWaiting List the tasks of the organization's bots that wait for a person. Requires `iam:bot.read`.
 //
-// The tasks in `review` whose assignee is a bot `listWorkBots` answers the caller, the one that waited last first, at most 100 to a page. Every member is told that a task waits, of which bot and since when. What the task is, is told only to who is in it and holds `iam:task.read`, an owner and an administrator among everybody else (ADR-0475 decision 5, ADR-0490).
+// The tasks in `review` whose assignee is a bot `listWorkBots` answers the caller and whose `next` is a person, the one that waited last first, at most 100 to a page. One whose `next` is a bot waits for that bot, and one with no `next` for nobody: neither is here. Every member is told that a task waits, of which bot and since when. What the task is, is told only to who is in it and holds `iam:task.read`, an owner and an administrator among everybody else (ADR-0475 decision 5, ADR-0490).
 //
 // Corresponds with GET /v1/orgs/{org}/work/waiting (the `ListWorkWaiting` operationId).
 func (c *Client) ListWorkWaiting(ctx context.Context, org Org, params *ListWorkWaitingParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -81334,7 +81334,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListWorkWaitingWithResponse List the tasks of the organization's bots that wait for a person. Requires `iam:bot.read`.
 	//
-	// The tasks in `review` whose assignee is a bot `listWorkBots` answers the caller, the one that waited last first, at most 100 to a page. Every member is told that a task waits, of which bot and since when. What the task is, is told only to who is in it and holds `iam:task.read`, an owner and an administrator among everybody else (ADR-0475 decision 5, ADR-0490).
+	// The tasks in `review` whose assignee is a bot `listWorkBots` answers the caller and whose `next` is a person, the one that waited last first, at most 100 to a page. One whose `next` is a bot waits for that bot, and one with no `next` for nobody: neither is here. Every member is told that a task waits, of which bot and since when. What the task is, is told only to who is in it and holds `iam:task.read`, an owner and an administrator among everybody else (ADR-0475 decision 5, ADR-0490).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -138743,7 +138743,7 @@ func (c *ClientWithResponses) ListWorkBotsWithResponse(ctx context.Context, org 
 
 // ListWorkWaitingWithResponse List the tasks of the organization's bots that wait for a person. Requires `iam:bot.read`.
 //
-// The tasks in `review` whose assignee is a bot `listWorkBots` answers the caller, the one that waited last first, at most 100 to a page. Every member is told that a task waits, of which bot and since when. What the task is, is told only to who is in it and holds `iam:task.read`, an owner and an administrator among everybody else (ADR-0475 decision 5, ADR-0490).
+// The tasks in `review` whose assignee is a bot `listWorkBots` answers the caller and whose `next` is a person, the one that waited last first, at most 100 to a page. One whose `next` is a bot waits for that bot, and one with no `next` for nobody: neither is here. Every member is told that a task waits, of which bot and since when. What the task is, is told only to who is in it and holds `iam:task.read`, an owner and an administrator among everybody else (ADR-0475 decision 5, ADR-0490).
 //
 // Returns a wrapper object for the known response body format(s).
 //

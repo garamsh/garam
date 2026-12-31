@@ -9080,7 +9080,7 @@ export interface paths {
         };
         /**
          * List the tasks of the organization's bots that wait for a person. Requires `iam:bot.read`.
-         * @description The tasks in `review` whose assignee is a bot `listWorkBots` answers the caller, the one that waited last first, at most 100 to a page. Every member is told that a task waits, of which bot and since when. What the task is, is told only to who is in it and holds `iam:task.read`, an owner and an administrator among everybody else (ADR-0475 decision 5, ADR-0490).
+         * @description The tasks in `review` whose assignee is a bot `listWorkBots` answers the caller and whose `next` is a person, the one that waited last first, at most 100 to a page. One whose `next` is a bot waits for that bot, and one with no `next` for nobody: neither is here. Every member is told that a task waits, of which bot and since when. What the task is, is told only to who is in it and holds `iam:task.read`, an owner and an administrator among everybody else (ADR-0475 decision 5, ADR-0490).
          */
         get: operations["listWorkWaiting"];
         put?: never;
@@ -16628,7 +16628,7 @@ export interface components {
         };
         WorkTaskList: {
             tasks: components["schemas"]["WorkTask"][];
-            /** @description Reads the next page; absent at the end. */
+            /** @description Reads the next page; absent at the end. It is sealed and tells nothing of a task that was left unnamed. */
             nextPageToken?: string;
         };
         TaskDraft: {

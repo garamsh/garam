@@ -28,7 +28,8 @@ export function InboxPane({
   answering: Answering;
   answered: () => void;
 }) {
-  const { t, when, open, headActions } = useEnv();
+  const { t, when, open, headActions, answer } = useEnv();
+  const own = (row: InboxRow) => answer?.(row, answered);
   const head = headOf(group);
   const several = group.rows.length > 1;
   const name = senderOf(t, head, group.rows) ?? head.space?.name ?? "";
@@ -75,12 +76,14 @@ export function InboxPane({
               text={row.line ?? ""}
             />
           ))}
-          <AnswerArea
-            key={head.id}
-            row={head}
-            port={answering}
-            answered={answered}
-          />
+          {own(head) ?? (
+            <AnswerArea
+              key={head.id}
+              row={head}
+              port={answering}
+              answered={answered}
+            />
+          )}
           <Links key={`links-${head.id}`} row={head} port={port} />
         </div>
       </div>

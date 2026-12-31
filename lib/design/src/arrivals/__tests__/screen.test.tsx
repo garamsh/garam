@@ -87,6 +87,16 @@ describe("InboxScreen", () => {
     expect(pane().getByRole("button", { name: "Thirty" })).toBeDisabled();
   });
 
+  it("draws what the app draws of a row in the answer's place", async () => {
+    env.answer = (row) =>
+      row.id === "q" ? <p>to Kim: the whole send</p> : undefined;
+    show([question]);
+    await userEvent.click(await line(/Two minutes/));
+    expect(pane().getByText("to Kim: the whole send")).toBeVisible();
+    expect(pane().queryByRole("button", { name: "Two" })).toBeNull();
+    delete env.answer;
+  });
+
   it("sends a line of one's own words as an answer on Enter", async () => {
     const port = show([question]);
     await userEvent.click(await line(/Two minutes/));

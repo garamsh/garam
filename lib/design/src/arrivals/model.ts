@@ -106,6 +106,9 @@ export interface InboxRow {
   opens?: "task" | "page" | "chat";
   read: boolean;
   done: boolean;
+  // What of the app's own the row is of, which the app draws in the
+  // answer's place: such a row holds no button.
+  held?: { source: string; id: string };
   // Until when the reader put the row off.
   later?: string;
 }

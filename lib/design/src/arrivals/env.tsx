@@ -18,6 +18,11 @@ export interface ArrivalsEnv {
   // What stands before "open" in the head of a row, such as giving a
   // task to a bot of one's own.
   headActions?: (row: InboxRow) => ReactNode;
+  // What the app draws in the answer's place of a row, such as a chat's
+  // card or a send that waits, so that nothing is pressed before what
+  // goes to whom is read. `answered` reads the lists again. Nothing
+  // leaves the place to the row's own buttons.
+  answer?: (row: InboxRow, answered: () => void) => ReactNode;
   // The button that opens the app's menu, where the app has no bar of its
   // own over a narrow screen.
   menu?: ReactNode;

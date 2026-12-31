@@ -140,6 +140,7 @@ export const ko: Record<Word, string> = {
   "transcript.woke.wait": "기다림이 끝나 시작했습니다",
   "transcript.woke.andWait": "{seen} (기다림도 끝났습니다)",
   "transcript.woke.meeting": "{title} 회의가 시작해 시작했습니다",
+  "transcript.woke.switched": "격리가 바뀌어 깨우지 않고 끝난 기다림: {waits}",
   "transcript.woke.message": "메시지 1개",
   "transcript.woke.messages": "메시지 {count}개",
   "transcript.woke.task": "작업 변화 1개",

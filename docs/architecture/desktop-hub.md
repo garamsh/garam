@@ -1187,7 +1187,18 @@ for. No webhook is made for such a bot, and one there
 is deleted. In developer mode, where the daemon runs every bot so and
 names none, a webhook is refused and kept, and its requests wait until
 the mode is off. A wait of its own wakes it, as a meeting of the owner's
-does. Owner-made GitHub automations are not in ADR 0451 decision 11's
+does. A wait is kept with how its bot's isolation stood when it was
+made, the bot's identity and when it was last switched, and that value is
+empty for a bot never switched. A wait is dropped once it reads
+otherwise, and one line in the bot's chat says which waits ended and
+why; the line gives no task. While it cannot be read the wait wakes
+nobody, and so it is at a daemon that says a bot runs without isolation
+and not since when. A wait kept before waits held the value counts as
+switched only where its bot runs without isolation. The daemon is asked
+once a pass for each bot that holds a wait, outside the lock that sends
+and tool calls take, and after one it does not answer for no other is
+asked until the next pass. An errand's call is refused where the owner's
+bot runs without isolation by then. Owner-made GitHub automations are not in ADR 0451 decision 11's
 table: they carry no outside text, and outside events decide only when
 they run. They do not reach what the bot itself
 once answered, which a new conversation of its engine is given again.
@@ -1250,8 +1261,11 @@ refuse such a bot when they are built (decision 16).
     and all a turn writes by a hub tool once one gave it outside
     content, comments and meetings among them. Only the owner's own
     written words lift it.
-  - A bot registered with an organization is not woken in the first
-    build. A message between the owner's bots goes with no allow
+  - A bot registered with an organization is not woken yet. Decided:
+    what its own organization gives it starts it, once its owner turns
+    that on here for the senders they choose
+    ([ADR-0481](./adr/0481-work-given-inside-an-organization-starts-its-bot-with-the-bots-own-tools-as-far-as-who-asked-may-and-outside-words-stay-restricted.md)).
+    A message between the owner's bots goes with no allow
     ([ADR-0453](./adr/0453-a-letter-between-the-owners-bots-on-one-pc-goes-with-no-allow.md)).
   - A wait is one wake for a time, a pull request or a CI run: 7 days,
     30 at most, 30 a bot. The PC asks GitHub's REST API with the

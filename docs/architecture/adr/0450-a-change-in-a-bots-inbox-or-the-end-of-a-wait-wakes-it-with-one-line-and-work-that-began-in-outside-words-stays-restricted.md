@@ -14,6 +14,9 @@
 > decisions 10, 12 and 14 superseded in part by
 > [ADR-0475](./0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)
 > (the mark is on the task, and a restricted one opens no page);
+> decisions 6, 7, 9, 10, 15, 17, 21 and 27 amended for a bot of an
+> organization by
+> [ADR-0481](./0481-work-given-inside-an-organization-starts-its-bot-with-the-bots-own-tools-as-far-as-who-asked-may-and-outside-words-stay-restricted.md);
 > decisions 3, 5 and 10 amended for email by
 > [ADR-0482](./0482-a-bot-may-have-an-address-on-its-organizations-own-email-domain-what-comes-to-it-is-outside-words-and-what-it-sends-goes-at-once-or-by-a-persons-press.md)
 > (each thread is started apart, an automation on new email starts a row

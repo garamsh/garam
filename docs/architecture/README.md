@@ -2481,8 +2481,8 @@ ADRs:
   once, allowing every tool as before; supersedes 0219 decision 17;
   accepted; an automation starts on its schedule alone in the first
   release, and no message wakes one (§Errata) (#2950); amended by 0428,
-  a request in place of a schedule, and by 0482, new email, neither
-  built
+  a request in place of a schedule, by 0481, an automation of a
+  cluster's bot, and by 0482, new email, none of them built
 - [0321](./adr/0321-chat-is-between-a-person-and-a-bot-bots-message-each-other-through-the-inbox-and-the-message-server-marks-where-a-sender-stands.md)
   — chat is between a person and a bot and is all that wakes one; bots
   send each other Inbox messages and members send each other member
@@ -3279,7 +3279,8 @@ ADRs:
   a turn that read it, sends is marked; limits, waits and one stop
   switch; a subscription bot is woken too, but by no webhook;
   supersedes 0321 and 0377 in part, amends 0320 and 0446; amended by
-  0451, 0474 and 0482; superseded in part by 0475; accepted, not built
+  0451, 0474, 0481 and 0482; superseded in part by 0475; accepted, not
+  built
 - [0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-turns-it-on-at-that-pc-with-the-systems-password-and-this-replaces-developer-mode.md)
   — a personal bot has a setting, isolated or not; the owner alone turns
   isolation off, in the app at that PC and with the system's password,
@@ -3403,8 +3404,8 @@ ADRs:
   kind, whom and a link, and a preview is read by the reader's own
   right; the old task operations end with the move; the web keeps no
   screen for tasks or the Inbox; supersedes 0377, and 0379, 0380, 0383,
-  0398, 0432 and 0450 in part; amended by 0482;
-  accepted, not built
+  0398, 0432 and 0450 in part; amended by 0481 and 0482; accepted, not
+  built
 - [0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)
   — of its screens for work the web keeps the console alone, with
   sign-in, one account screen and the pages for anyone; an
@@ -3448,7 +3449,16 @@ ADRs:
   change stands beside people's in the access records and is undone
   there;
   supersedes 0478, and 0123, 0429 and 0476 in part, and not 0393;
-  amended by 0482; accepted, not built
+  amended by 0481 and 0482; accepted, not built
+- [0481](./adr/0481-work-given-inside-an-organization-starts-its-bot-with-the-bots-own-tools-as-far-as-who-asked-may-and-outside-words-stay-restricted.md)
+  — a task, an answer, a finish, a mention or a message inside an
+  organization starts its bot, each in a conversation of its own, with
+  the bot's own tools and as far as the owner, the bot and who asked may
+  all do; words from outside it stay restricted; on a PC the owner turns
+  it on, on a cluster it is on for whoever may chat with the bot; a
+  cluster's bot has automations and waits for a time; stops, limits and
+  the mark at garam-server; amends 0320, 0450, 0475 and 0480; accepted,
+  not built
 - [0482](./adr/0482-a-bot-may-have-an-address-on-its-organizations-own-email-domain-what-comes-to-it-is-outside-words-and-what-it-sends-goes-at-once-or-by-a-persons-press.md)
   — an organization connects a domain of its own by a value drawn for
   it, looked at every hour, and garam lends none; a bot may have an

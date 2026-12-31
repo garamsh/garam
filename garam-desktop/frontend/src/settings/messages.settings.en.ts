@@ -330,6 +330,8 @@ export const settingsEn = {
   "automations.unable.unisolated":
     "A bot without isolation takes no outside requests",
   "automations.unable.signedOut": "Sign in to garam to use this",
+  "automations.unable.engine": "This bot's engine takes no outside requests.",
+  "automations.unable.checking": "Checking.",
   "automations.madeBy": "Made by",
   "automations.madeAt": "{name}, {time}",
   "automations.titleOf": "{name}, {what}",

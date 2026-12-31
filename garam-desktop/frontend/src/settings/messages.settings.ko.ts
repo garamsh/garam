@@ -328,6 +328,9 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
     "개발자 모드 중에는 외부 요청을 받지 않음",
   "automations.unable.unisolated": "격리를 끈 봇은 외부 요청을 쓸 수 없음",
   "automations.unable.signedOut": "garam에 로그인하면 쓸 수 있습니다",
+  "automations.unable.engine":
+    "이 봇의 엔진으로는 외부 요청 자동화를 쓸 수 없습니다.",
+  "automations.unable.checking": "확인하는 중입니다.",
   "automations.madeBy": "만든 봇",
   "automations.madeAt": "{name}, {time}",
   "automations.titleOf": "{name}, {what}",

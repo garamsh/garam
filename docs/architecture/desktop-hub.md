@@ -1431,8 +1431,9 @@ refuse such a bot when they are built (decision 16).
   - It is kept in the hub's database and stays as set across a restart.
     No tool of a bot reaches it.
   - What it held does not start all at once when it is turned off. An
-    automation fires once for its missed due times. Requests from
-    outside wait at garam, and of those that came to one automation
+    automation skips the due times that passed while it was on and fires
+    from the next one, as one turned off and on again does. Requests
+    from outside wait at garam, and of those that came to one automation
     before the switch was turned off the latest starts it and the
     others are taken and not sent. A meeting that started meanwhile
     wakes nobody. A task it stopped is not run again.

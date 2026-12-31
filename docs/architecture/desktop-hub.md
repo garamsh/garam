@@ -1250,8 +1250,11 @@ refuse such a bot when they are built (decision 16).
     and all a turn writes by a hub tool once one gave it outside
     content, comments and meetings among them. Only the owner's own
     written words lift it.
-  - A bot registered with an organization is not woken in the first
-    build. A message between the owner's bots goes with no allow
+  - A bot registered with an organization is not woken yet. Decided:
+    what its own organization gives it starts it, once its owner turns
+    that on here for the senders they choose
+    ([ADR-0481](./adr/0481-work-given-inside-an-organization-starts-its-bot-with-the-bots-own-tools-as-far-as-who-asked-may-and-outside-words-stay-restricted.md)).
+    A message between the owner's bots goes with no allow
     ([ADR-0453](./adr/0453-a-letter-between-the-owners-bots-on-one-pc-goes-with-no-allow.md)).
   - A wait is one wake for a time, a pull request or a CI run: 7 days,
     30 at most, 30 a bot. The PC asks GitHub's REST API with the

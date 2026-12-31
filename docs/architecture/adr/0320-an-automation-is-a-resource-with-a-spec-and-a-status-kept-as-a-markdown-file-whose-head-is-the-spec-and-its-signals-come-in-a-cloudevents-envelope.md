@@ -7,7 +7,9 @@
 > [ADR-0428](./0428-an-automation-may-be-started-by-a-signed-request-from-outside-that-garam-holds-sealed-for-the-pc-and-a-confined-bot-reads-as-material.md)
 > (a request from outside may start one in place of a schedule; not
 > built); and by
-> [ADR-0450](./0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md)
+> [ADR-0450](./0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md);
+> and by [ADR-0481](./0481-work-given-inside-an-organization-starts-its-bot-with-the-bots-own-tools-as-far-as-who-asked-may-and-outside-words-stay-restricted.md)
+> (garam-server keeps the automations of a cluster's bot; not built)
 > Date: 2026-12-15
 
 Drafted for #2950, under the decision of #2465 (section 2 of its

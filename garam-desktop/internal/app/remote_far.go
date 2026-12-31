@@ -15,6 +15,10 @@ import (
 // changes, or what was said to it does.
 const RemoteFarChanged = "remote-far-changed"
 
+// RemoteAccountChanged is emitted when who is signed in changed, for the
+// page to ask again whether remote use is offered.
+const RemoteAccountChanged = "remote-account-changed"
+
 // farOwner is what an item says it is from where the owner wrote it.
 const farOwner = "owner"
 

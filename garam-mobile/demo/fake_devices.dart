@@ -120,8 +120,8 @@ class FakeDevices implements DevicesPort, AddScan {
   @override
   Future<void> cancel() async => cancelled++;
 
-  /// The number the demo's browser shows; another one is wrong.
-  static const browserNumber = '482913';
+  /// The number the demo's new PC shows; another one is wrong.
+  static const newNumber = '482913';
 
   /// Set, a typed number or a look at the approval is not answered until
   /// it completes.
@@ -136,7 +136,7 @@ class FakeDevices implements DevicesPort, AddScan {
   Future<AddNumbers> addByNumbers() async {
     asked.add('$demoMarker add numbers');
     if (blocked) throw NumbersBlocked();
-    adding = DeviceKind.browser;
+    adding = DeviceKind.computer;
     return _FakeNumbers(this);
   }
 
@@ -207,7 +207,7 @@ class _FakeNumbers implements AddNumbers {
     devices.asked.add('$demoMarker type $number');
     await devices.typing?.future;
     if (devices.over case final over?) throw over;
-    if (number != FakeDevices.browserNumber) throw WrongNumber();
+    if (number != FakeDevices.newNumber) throw WrongNumber();
     return (number: '706254', ask: _FakeAsk(devices));
   }
 
@@ -227,7 +227,6 @@ class _FakeAsk implements AddAsk {
   String get name => switch (kind) {
     DeviceKind.phone => '샘의 새 휴대폰',
     DeviceKind.computer => '샘의 사무실 PC',
-    DeviceKind.browser => 'Chrome, macOS',
   };
 
   @override

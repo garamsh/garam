@@ -107,11 +107,7 @@ class PhoneDevices implements DevicesPort {
       final kept = await store.read();
       if (kept != null && kept.account == await store.confirmed()) {
         followed = (
-          list: remote.DeviceList.read(
-            kept.account,
-            kept.entries,
-            kept.leavings,
-          ),
+          list: remote.DeviceList.read(kept.account, kept.entries),
           own: kept.own,
           standing: kept.forked ? Standing.forked : Standing.behind,
         );
@@ -264,7 +260,6 @@ List<Device> devicesOf(
         name: device.name,
         kind: switch (device.kind) {
           remote.Kind.phone => DeviceKind.phone,
-          remote.Kind.browser => DeviceKind.browser,
           _ => DeviceKind.computer,
         },
         isThis: device.id == own,

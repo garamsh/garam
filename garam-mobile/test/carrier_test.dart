@@ -329,15 +329,6 @@ void main() {
     expect(garam.heard, isEmpty);
   });
 
-  test('a browser that left is followed', () async {
-    await connect();
-    final before = garam.follows;
-
-    garam.say('leaving', {'document': 'd', 'signature': 's'});
-
-    await until(() => garam.follows == before + 1);
-  });
-
   Future<Envelope> erase() => world.from(
     'erase',
     data: {'items': <Object>[], 'all': true},

@@ -301,7 +301,11 @@ paths:
         bot's, not of that instance or has ended is 400 `invalid_request`
         with the `reason` `bot.run_over`, and no token without the claim is
         given in its place. From an instance's first assertion with the
-        claim on, one without it is `invalid_request` with `bot.no_run`. For
+        claim on, one without it is `invalid_request` with `bot.no_run`, but
+        for one that asks garam's own audience for `iam:message.send` alone.
+        That is the token of the bot's process, which polls before it has a
+        run: it opens the routes by which the process polls, reports and
+        replies, and is 403 `bot.no_run` at every other. For
         an `audience` whose service is not registered as sending the run with
         its question, a run of the kind `given`, `automation` or `wait` is
         `invalid_target`.

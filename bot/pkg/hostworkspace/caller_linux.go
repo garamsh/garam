@@ -15,18 +15,29 @@ const maxAncestors = 64
 
 // CallerBot is the identity of the Bot whose run with no sandbox the process at the other end of conn is
 // part of: one in the control group of that run's runner, where the runner has one of its own, or one the
-// runner descends to. It answers false where it cannot tell, which includes a process that left both.
+// runner descends to. It answers false where it cannot tell, which includes a process that left both and a
+// kernel that gives no descriptor of the peer itself, as before 6.5.
 func (p *Provider) CallerBot(conn net.Conn) (string, bool) {
 	caller, err := peerOf(conn)
 	if err != nil {
 		return "", false
 	}
 	defer func() { _ = unix.Close(caller.pidfd) }()
+
+	return p.botOf(caller)
+}
+
+// botOf is CallerBot of the process caller holds.
+func (p *Provider) botOf(caller peer) (string, bool) {
+	// A number read when the connection was made names whatever process has it now.
+	if caller.byNumber {
+		return "", false
+	}
 	runners := p.openRunners()
 	if len(runners) == 0 {
 		return "", false
 	}
-	found := callersBot(caller.pid, runners)
+	found := callersBot(caller.pid, runners, groupOf)
 	// What was read of the number is the caller's only where it has not ended since.
 	if ended(caller.pidfd) {
 		return "", false
@@ -50,12 +61,12 @@ func (p *Provider) openRunners() map[int]string {
 }
 
 // callersBot is the one Bot of runners whose run pid is part of, empty for none or for more than one.
-func callersBot(pid int, runners map[int]string) string {
+func callersBot(pid int, runners map[int]string, groupOf func(int) (string, error)) string {
 	found := map[string]bool{}
 	if group, err := groupOf(pid); err == nil {
 		own, _ := groupOf(os.Getpid())
 		for runner, bot := range runners {
-			if unit, ok := runnerUnit(runner, own); ok && strings.HasPrefix(group+"/", unit+"/") {
+			if unit, ok := runnerUnit(runner, own, groupOf); ok && strings.HasPrefix(group+"/", unit+"/") {
 				found[bot] = true
 			}
 		}
@@ -77,7 +88,7 @@ func callersBot(pid int, runners map[int]string) string {
 
 // runnerUnit is the control group that holds the runner and what it starts alone, which one that shares
 // this process's group, own, does not have.
-func runnerUnit(runner int, own string) (string, bool) {
+func runnerUnit(runner int, own string, groupOf func(int) (string, error)) (string, bool) {
 	group, err := groupOf(runner)
 	if err != nil {
 		return "", false

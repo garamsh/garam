@@ -21,6 +21,8 @@ import (
 const (
 	// botChangesFile holds the record in the daemon's state folder, one line of JSON each.
 	botChangesFile = "bot-changes.jsonl"
+	// botChangesBroken holds the last record that had a line it could not read.
+	botChangesBroken = botChangesFile + ".broken"
 	// botChangesKept is how many lines are kept of each Bot, so that one changed again and again
 	// pushes out no other's.
 	botChangesKept = 200
@@ -28,6 +30,9 @@ const (
 	botChangeRepeats = 10 * time.Minute
 	// botDeletedKept is how long the line that says a Bot was deleted is kept.
 	botDeletedKept = 90 * 24 * time.Hour
+	// botDeletedLines is how many such lines are kept in all, so that Bots made and deleted under new
+	// names grow the record no further.
+	botDeletedLines = 500
 )
 
 // Actor is who asks for a change of an object: the account of the connection's peer, and the connection.
@@ -112,7 +117,8 @@ func (s *service) recordPutLocked(who asked, old, o *object) {
 		if !okWas || !okIs {
 			return
 		}
-		change.Change, change.Fields = v1alpha1.BotChangeChanged, v1alpha1.ChangedFields(was, is)
+		change.Change, change.Fields = v1alpha1.BotChangeChanged, v1alpha1.ChangedFields(was, is,
+			v1alpha1.OldForm{Classes: old.classes, Pool: old.pool}, v1alpha1.OldForm{Classes: o.classes, Pool: o.pool})
 		if len(change.Fields) == 0 {
 			return
 		}
@@ -165,6 +171,20 @@ func addChange(lines []v1alpha1.BotChange, change v1alpha1.BotChange) []v1alpha1
 		}
 	}
 	lines = append(lines, change)
+	deleted := 0
+	for _, l := range lines {
+		if l.Change == v1alpha1.BotChangeDeleted {
+			deleted++
+		}
+	}
+	lines = slices.DeleteFunc(lines, func(l v1alpha1.BotChange) bool {
+		if l.Change != v1alpha1.BotChangeDeleted || deleted <= botDeletedLines {
+			return false
+		}
+		deleted--
+
+		return true
+	})
 	held := 0
 	for _, l := range lines {
 		if l.Bot == change.Bot {
@@ -189,7 +209,8 @@ func unexpired(lines []v1alpha1.BotChange, now time.Time) []v1alpha1.BotChange {
 	})
 }
 
-// readChangesLocked reads the record once. A line that is no line of it is left out. s.mu is held.
+// readChangesLocked reads the record once. A line that is no line of it is left out, and the file is then
+// kept as it was beside the record, which the next change rewrites. s.mu is held.
 func (s *service) readChangesLocked() error {
 	if s.botChangesRead {
 		return nil
@@ -199,11 +220,20 @@ func (s *service) readChangesLocked() error {
 		return fmt.Errorf("read the record of changes of Bots: %w", err)
 	}
 	s.botChanges = nil
+	left := 0
 	for line := range bytes.Lines(data) {
 		var change v1alpha1.BotChange
 		if json.Unmarshal(line, &change) == nil && change.Bot != "" {
 			s.botChanges = append(s.botChanges, change)
+		} else {
+			left++
 		}
+	}
+	if left > 0 {
+		if err := writeAtomic(s.opts.StateDir, botChangesBroken, data); err != nil {
+			return fmt.Errorf("keep the damaged record of changes of Bots: %w", err)
+		}
+		s.log.Warn("lines of the record of changes of Bots are left out", "lines", left, "kept", botChangesBroken)
 	}
 	s.botChangesRead = true
 

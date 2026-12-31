@@ -79,6 +79,25 @@ func botChangesRecordWhatChanged(t *testing.T) {
 		assert.Empty(t, line.ByBot)
 	}
 
+	// The class is named beside the Bot of interface 1, and a change of it alone is one.
+	moved := unique("recorded")
+	class := func(named string) []byte {
+		return []byte(`{"apiVersion":"bot.garam.sh/v1alpha1","kind":"Bot","metadata":{"name":"` + moved + `"},` +
+			`"spec":{"persona":{"role":"Game Lead"},"agent":{"harness":"claude-code"},` +
+			`"workspaces":[{"name":"main","template":{"class":"` + named + `","lifetime":"Bot"}}]}}`)
+	}
+	made := api(t, http.MethodPut, "/objects/Bot/"+moved, class("container"))
+	require.Equal(t, http.StatusCreated, made.status, made.raw)
+	put := api(t, http.MethodPut, "/objects/Bot/"+moved, class("standard"))
+	require.Equal(t, http.StatusOK, put.status, put.raw)
+	got := api(t, http.MethodGet, "/bot-changes?bot="+moved, nil)
+	var ofMoved v1alpha1.List[v1alpha1.BotChange]
+	got.unmarshal(t, &ofMoved)
+	require.Len(t, ofMoved.Items, 2, "%s", got.raw)
+	assert.Equal(t, []string{"spec.workspaces"}, ofMoved.Items[0].Fields)
+	cleared := api(t, http.MethodDelete, "/objects/Bot/"+moved, nil)
+	require.Equal(t, http.StatusNoContent, cleared.status, cleared.raw)
+
 	gone := api(t, http.MethodDelete, "/objects/Bot/"+name, nil)
 	require.Equal(t, http.StatusNoContent, gone.status, gone.raw)
 	lines = list()

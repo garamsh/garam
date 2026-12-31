@@ -1,6 +1,8 @@
 package daemon
 
 import (
+	"bytes"
+	"log/slog"
 	"net"
 	"os"
 	"path/filepath"
@@ -114,6 +116,16 @@ func TestAddChange(t *testing.T) {
 		assert.Equal(t, []string{"spec.5"}, lines[1].Fields)
 	})
 
+	t.Run("the lines of deletes are no more than their number", func(t *testing.T) {
+		var lines []v1alpha1.BotChange
+		for i := range botDeletedLines + 3 {
+			lines = addChange(lines, v1alpha1.BotChange{Bot: strconv.Itoa(i), Change: v1alpha1.BotChangeDeleted, At: start, Count: 1})
+		}
+
+		require.Len(t, lines, botDeletedLines)
+		assert.Equal(t, "3", lines[0].Bot)
+	})
+
 	t.Run("a delete leaves one line, which goes after ninety days", func(t *testing.T) {
 		lines := addChange(nil, changed("ada", "spec.a", 0))
 		lines = addChange(lines, v1alpha1.BotChange{Bot: "ada", Change: v1alpha1.BotChangeDeleted, At: start.Add(time.Hour), Count: 1})
@@ -123,4 +135,58 @@ func TestAddChange(t *testing.T) {
 		assert.Len(t, addChange(lines, changed("kai", "spec.a", botDeletedKept)), 2)
 		assert.Len(t, addChange(lines, changed("kai", "spec.a", botDeletedKept+time.Hour)), 1)
 	})
+}
+
+// A Bot that deletes itself is named, though the delete forgets its identity.
+func TestBotChanges_NamesTheBotThatDeletedItself(t *testing.T) {
+	_, place, _, kept := turnedOff(t)
+	conn, other := net.Pipe()
+	defer func() { _, _ = conn.Close(), other.Close() }()
+	kept.SetOpenRuns([]OpenRuns{callerOf{identity: place.uid}})
+
+	require.NoError(t, kept.DeleteObject(v1alpha1.KindBot, "ada", "cluster", Precondition{}, Actor{Conn: conn}))
+
+	lines, err := kept.BotChanges("ada")
+	require.NoError(t, err)
+	require.Len(t, lines, 1)
+	assert.Equal(t, "ada", lines[0].ByBot)
+}
+
+func TestBotChanges_NamesAClassThatAloneChanged(t *testing.T) {
+	_, _, _, kept := turnedOff(t)
+	put := func(class string) {
+		t.Helper()
+		_, _, err := kept.PutObject(v1alpha1.KindBot, "kai", []byte(`{"apiVersion":"bot.garam.sh/v1alpha1","kind":"Bot","metadata":{"name":"kai"},`+
+			`"spec":{"persona":{"role":"Helper"},"agent":{"harness":"claude-code","auth":"apiKey"},`+
+			`"workspaces":[{"name":"main","template":{"class":"`+class+`","lifetime":"Bot"}}]}}`), Precondition{})
+		require.NoError(t, err)
+	}
+
+	put("container")
+	put("standard")
+
+	lines, err := kept.BotChanges("kai")
+	require.NoError(t, err)
+	require.Len(t, lines, 2)
+	assert.Equal(t, []string{"spec.workspaces"}, lines[0].Fields)
+}
+
+func TestBotChanges_KeepADamagedRecordBesideTheNewOne(t *testing.T) {
+	_, _, _, kept := turnedOff(t)
+	path := filepath.Join(kept.opts.StateDir, botChangesFile)
+	whole, err := os.ReadFile(path)
+	require.NoError(t, err)
+	damaged := append(whole, "not a line\n"...)
+	require.NoError(t, os.WriteFile(path, damaged, 0o600))
+	var log bytes.Buffer
+	again := &service{opts: kept.opts, log: slog.New(slog.NewTextHandler(&log, nil))}
+
+	lines, err := again.BotChanges("ada")
+	require.NoError(t, err)
+	assert.Len(t, lines, 2)
+	beside, err := os.ReadFile(filepath.Join(kept.opts.StateDir, botChangesBroken))
+	require.NoError(t, err)
+	assert.Equal(t, damaged, beside)
+	assert.Contains(t, log.String(), "lines=1")
+	assert.NotContains(t, log.String(), "not a line")
 }

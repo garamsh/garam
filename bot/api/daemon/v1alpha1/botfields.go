@@ -11,9 +11,10 @@ import (
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 )
 
-// ChangedFields names what differs between the labels, annotations and spec of two Bots, by the names of
-// the schema alone (CHG-2): it stops at a map and at a list, whose keys and values are what someone wrote.
-func ChangedFields(was, is *declaration.Bot) []string {
+// ChangedFields names what differs between the labels, annotations and spec of two Bots, and what their old
+// forms hold beside them, by the names of the schema alone (CHG-2): it stops at a map and at a list, whose
+// keys and values are what someone wrote.
+func ChangedFields(was, is *declaration.Bot, wasOld, isOld OldForm) []string {
 	var fields []string
 	for name, pair := range map[string][2]map[string]string{
 		"metadata.labels":      {was.Labels, is.Labels},
@@ -24,9 +25,16 @@ func ChangedFields(was, is *declaration.Bot) []string {
 		}
 	}
 	diffFields("spec", reflect.ValueOf(was.Spec), reflect.ValueOf(is.Spec), &fields)
+	// The classes and the pool are named beside the Bot (oldform.go).
+	if !maps.Equal(wasOld.Classes, isOld.Classes) {
+		fields = append(fields, "spec.workspaces")
+	}
+	if wasOld.Pool != isOld.Pool {
+		fields = append(fields, "spec.pool")
+	}
 	slices.Sort(fields)
 
-	return fields
+	return slices.Compact(fields)
 }
 
 // diffFields adds to fields each field under path at which was and is differ.

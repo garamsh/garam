@@ -19,7 +19,7 @@ func (s *Server) recordPutLocked(r *http.Request, old, o *object) {
 		if !okWas || !okIs {
 			return
 		}
-		change.Change, change.Fields = v1alpha1.BotChangeChanged, v1alpha1.ChangedFields(was, is)
+		change.Change, change.Fields = v1alpha1.BotChangeChanged, v1alpha1.ChangedFields(was, is, old.form, o.form)
 		if len(change.Fields) == 0 {
 			return
 		}

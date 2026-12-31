@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../design/bot_avatar.dart';
 import '../design/icons.dart';
 import '../design/measures.dart';
 import '../design/theme.dart';
 import '../devices/sheet.dart';
 import '../host/host_port.dart';
 import '../l10n/app_localizations.dart';
+import 'work_line.dart';
 
 /// The steps of one work, as they come from the PC.
 class StepsSheet extends StatefulWidget {
@@ -104,15 +106,31 @@ class _StepRowState extends State<_StepRow> {
     final muted = palette.mutedForeground;
     final step = widget.step;
     final code = WorkMeasures.code.style(muted);
-    final (icon, state) = switch (step.state) {
-      StepStatus.running => (LineIcon.clock, words.stepRunning),
-      StepStatus.done => (LineIcon.check, words.stepDone),
-      StepStatus.failed => (LineIcon.close, words.workFailed),
-      StepStatus.cancelled => (LineIcon.close, words.stepCancelled),
-      StepStatus.unknown => (null, null),
+    final (icon, color, state) = switch (step.state) {
+      StepStatus.running => (null, palette.info, words.stepRunning),
+      StepStatus.done => (LineIcon.check, muted, words.stepDone),
+      StepStatus.failed => (LineIcon.close, palette.danger, words.workFailed),
+      StepStatus.cancelled => (LineIcon.close, muted, words.stepCancelled),
     };
+    // The mark grows with the text and stands in the middle of the
+    // first line of the name.
+    final scaler = MediaQuery.textScalerOf(context);
+    final side = scaler.scale(WorkMeasures.icon);
+    final line =
+        scaler.scale(WorkMeasures.step.size) * WorkMeasures.step.height;
+    final below = scaler.scale(1) >= WorkMeasures.timeBelowFrom;
+    final title = Text(
+      step.title,
+      style: WorkMeasures.step.style(palette.foreground),
+    );
+    final lasted = step.lasted;
+    final time = lasted == null ? null : took(lasted, words);
+    final timeText = time == null
+        ? null
+        : Text(time, style: WorkMeasures.time.style(muted));
     final exit = step.exitCode ?? 0;
     final has = step.output != null || step.outputCut || exit != 0;
+    final shown = has && _open;
     void press() => setState(() => _open = !_open);
     return Padding(
       padding: EdgeInsets.only(left: step.nested ? WorkMeasures.nest : 0),
@@ -125,30 +143,50 @@ class _StepRowState extends State<_StepRow> {
             expanded: has ? _open : null,
             onTap: has ? press : null,
             excludeSemantics: true,
-            label: [step.title, ?step.command, ?state].join(', '),
+            label: [step.title, ?step.command, state, ?time].join(', '),
             child: InkWell(
               onTap: has ? press : null,
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  vertical: WorkMeasures.stepTop,
+                padding: EdgeInsets.only(
+                  top: WorkMeasures.stepTop,
+                  bottom: shown ? 0 : WorkMeasures.stepTop,
                 ),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: WorkMeasures.gap,
                   children: [
-                    SizedBox.square(
-                      dimension: WorkMeasures.icon,
-                      child: icon == null
-                          ? null
-                          : Line(icon, size: WorkMeasures.icon, color: muted),
+                    SizedBox(
+                      width: side,
+                      height: line,
+                      child: Center(
+                        child: icon == null
+                            ? SizedBox.square(
+                                dimension: scaler.scale(StateDotMeasures.ring),
+                                child: FittedBox(child: WorkingRing(color)),
+                              )
+                            : Line(icon, size: side, color: color),
+                      ),
                     ),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: WorkMeasures.lineGap,
                         children: [
-                          Text(
-                            step.title,
-                            style: WorkMeasures.step.style(palette.foreground),
-                          ),
+                          if (timeText == null)
+                            title
+                          else if (below) ...[
+                            title,
+                            timeText,
+                          ] else
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.baseline,
+                              textBaseline: TextBaseline.alphabetic,
+                              spacing: WorkMeasures.gap,
+                              children: [
+                                Expanded(child: title),
+                                timeText,
+                              ],
+                            ),
                           if (step.command case final command?)
                             Text(
                               command,
@@ -164,14 +202,17 @@ class _StepRowState extends State<_StepRow> {
               ),
             ),
           ),
-          if (_open)
+          if (shown)
             // What a step put out starts where its title does.
             Padding(
-              padding: const EdgeInsets.only(
-                left: WorkMeasures.icon + WorkMeasures.gap,
+              padding: EdgeInsets.only(
+                left: side + WorkMeasures.gap,
+                top: WorkMeasures.lineGap,
+                bottom: WorkMeasures.stepTop,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: WorkMeasures.lineGap,
                 children: [
                   if (step.output case final output?)
                     SelectableText(output, style: code),

@@ -668,6 +668,10 @@ const (
 	// codeUnseen is the API's reason for refusing a name, of whatever,
 	// that holds a character nobody sees.
 	codeUnseen = "name.unseen"
+	// codeBusy is the API's reason for not making a change of an
+	// organization that others are changing: nothing was done, and the
+	// same request may be made again.
+	codeBusy = "org.busy"
 )
 
 // refusal reads a refusal the API answered, an RFC 9457 problem, into
@@ -707,8 +711,12 @@ func refusal(resp *http.Response, body []byte) error {
 		kind = errorx.KindUnavailable
 	}
 	said := errorx.New(kind, *e.Detail)
-	if text(e.Reason) == codeUnseen {
+	switch text(e.Reason) {
+	case codeUnseen:
 		said = errorx.NewWithCode(kind, codeUnseen, *e.Detail, nil)
+	case codeBusy:
+		// Aborted, since a failed precondition is refused again.
+		said = errorx.NewWithCode(errorx.KindAborted, codeBusy, *e.Detail, nil)
 	}
 	return refused{err: said, status: resp.StatusCode, code: text(e.Reason), detail: *e.Detail}
 }

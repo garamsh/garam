@@ -39,7 +39,7 @@ func (s *service) holdForOwner(ctx context.Context, e WakeEvent) (bool, error) {
 		return false, nil
 	}
 	e.Pressed = true
-	_, may, err := s.mayWake(ctx, e)
+	_, may, err := s.mayWake(ctx, e, s.isolationOf)
 	if err != nil || !may {
 		return false, err
 	}
@@ -56,7 +56,7 @@ func (s *service) holdWhatWaits(ctx context.Context) error {
 	}
 	var dropped []int64
 	for _, e := range letters {
-		m, may, err := s.mayWake(ctx, e)
+		m, may, err := s.mayWake(ctx, e, s.isolationOf)
 		if errors.Is(err, ErrUnreachable) {
 			continue
 		}
@@ -112,7 +112,7 @@ func (s *service) HeldRequests(ctx context.Context, bot string) ([]HeldRequest, 
 	}
 	var out []HeldRequest
 	for _, e := range held {
-		m, may, err := s.mayWake(ctx, e)
+		m, may, err := s.mayWake(ctx, e, s.isolationOf)
 		if err != nil {
 			return nil, err
 		}
@@ -135,7 +135,7 @@ func (s *service) Start(ctx context.Context, bot, ref, seen string) error {
 	if !held {
 		return ErrUnknown
 	}
-	m, may, err := s.mayWake(ctx, e)
+	m, may, err := s.mayWake(ctx, e, s.isolationOf)
 	if err != nil {
 		return err
 	}
@@ -165,7 +165,7 @@ func (s *service) PressedFor(ctx context.Context, bot, task, ref string) (bool, 
 		if !e.Pressed || e.Bot != bot || e.Ref != ref {
 			continue
 		}
-		m, may, err := s.mayWake(ctx, e)
+		m, may, err := s.mayWake(ctx, e, s.isolationOf)
 		if err != nil || !may {
 			return false, err
 		}

@@ -156,6 +156,8 @@ export const orgKo: Record<keyof typeof orgEn, string> = {
   "team.delete.body": "팀만 없어지고 구성원은 조직에 남습니다.",
   "team.delete.action": "삭제",
   "error.name.unseen": "이름에 쓸 수 없는 문자가 있습니다.",
+  "error.org.busy":
+    "조직이 바뀌는 중이라 요청을 처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
   "error.group.parent_beneath":
     "팀은 자기 자신이나 그 아래 팀 밑으로 옮길 수 없습니다.",
   "error.group.too_deep": "팀은 다섯 층까지만 만들 수 있습니다.",

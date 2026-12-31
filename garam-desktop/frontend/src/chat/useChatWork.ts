@@ -2,7 +2,7 @@ import type { Work, WorkStep } from "@garam/design/chat/work";
 import { useCallback, useEffect, useState } from "react";
 
 import { type Entry, type HubCore, type HubWork, OWNER } from "../core/hub";
-import { useT } from "../i18n";
+import { useFormat, useT } from "../i18n";
 import { plainText } from "../components/Markdown";
 import { message } from "../lib/message";
 import { usePolled } from "../lib/usePolled";
@@ -94,6 +94,7 @@ export function useChatWork({
       .map((entry) => [entry.id, entry]),
   );
   const t = useT();
+  const format = useFormat();
   // In the chat itself a work with no name is called by the message.
   const drawn = (work: HubWork): Work => {
     const entry = asked.get(work.message);
@@ -104,7 +105,7 @@ export function useChatWork({
         said.name ??
         (entry &&
           (entry.woke
-            ? wokeWords(entry.woke, t)
+            ? wokeWords(entry.woke, t, format)
             : firstLine(entry.body) || undefined)),
     };
   };

@@ -140,6 +140,8 @@ export const en = {
   "transcript.woke.wait": "Started as its wait ended",
   "transcript.woke.andWait": "{seen}, and as its wait ended",
   "transcript.woke.meeting": "Started as the meeting {title} began",
+  "transcript.woke.switched":
+    "Its isolation was switched, so these waits ended with no wake: {waits}",
   "transcript.woke.message": "1 message",
   "transcript.woke.messages": "{count} messages",
   "transcript.woke.task": "1 task change",

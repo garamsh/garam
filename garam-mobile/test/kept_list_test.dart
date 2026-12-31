@@ -48,6 +48,12 @@ class _Store implements ListStore {
   KeptList? kept;
   var written = 0;
 
+  Pending? beginning;
+  @override
+  Future<Pending?> pending() async => beginning;
+  @override
+  Future<void> keepPending(Pending? pending) async => beginning = pending;
+
   @override
   Future<KeptList?> read() async => kept;
 
@@ -186,6 +192,30 @@ void main() {
     entries: _entries.sublist(0, entries),
     leavings: const [],
     forked: false,
+  );
+
+  test(
+    'a follow settles a new list first, and goes on where that fails',
+    () async {
+      keep(_entries.length);
+      var settled = 0;
+      final follower = ListFollower(
+        relay: Relay(garam.call),
+        store: store,
+        identity: (_) async => identity,
+        destroyKeys: (account) async => destroyed.add(account),
+        forgetPeers: () async => peersForgotten++,
+        settle: () async {
+          expect(garam.asked, isEmpty);
+          settled++;
+          throw const FormatException('not heard');
+        },
+      );
+
+      expect(await follower.follow(), isNotNull);
+      expect(settled, 1);
+      expect(garam.asked, isNotEmpty);
+    },
   );
 
   test('a phone in no list asks garam nothing', () async {
@@ -481,7 +511,25 @@ void main() {
       }),
     );
 
-    await forgetList(SecureListStore(), () async {});
+    final kept = await Directory.systemTemp.createTemp('pending');
+    addTearDown(() => kept.delete(recursive: true));
+    final store = SecureListStore(
+      directory: () async => Directory('${kept.path}/peers'),
+    );
+    await store.keepPending((
+      account: 'mine',
+      entry: Signed(Uint8List.fromList([1]), Uint8List.fromList([2])),
+      replaces: Hash.random(),
+    ));
+    final waiting = (await store.pending())!;
+    expect(waiting.account, 'mine');
+    expect(waiting.entry.document, [1]);
+    expect(waiting.replaces, isNotNull);
+
+    await forgetList(store, () async {});
+
+    // The record of a new list goes with the list.
+    expect(await store.pending(), isNull);
 
     expect((await SecureTriesStore().read()).json, {
       'wrong': [1, 2],

@@ -11,6 +11,8 @@ type Owners interface {
 	// Registered says whether bot is in an organization, in whatever
 	// state.
 	Registered(ctx context.Context, bot string) (bool, error)
+	// Unisolated says whether bot runs with no sandbox.
+	Unisolated(ctx context.Context, bot string) (bool, error)
 	// Unable answers why bot can have nothing done confined, empty where
 	// it can, or errand.ErrGone.
 	Unable(ctx context.Context, bot string) (errand.Reason, error)

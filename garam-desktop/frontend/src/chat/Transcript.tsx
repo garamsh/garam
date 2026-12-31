@@ -202,7 +202,7 @@ export function Transcript({
           ? t("transcript.today")
           : format.date(entry.sentAt, { month: "short", day: "numeric" }),
       body: woke ? (
-        wokeWords(woke, t)
+        wokeWords(woke, t, format)
       ) : entry.byAutomation ? (
         <Disclosure
           label={t("transcript.byAutomation", {

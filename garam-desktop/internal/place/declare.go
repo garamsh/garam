@@ -134,6 +134,43 @@ type Described struct {
 	confinedReason string
 }
 
+// ErrSwitchUnstated is Isolation's answer for a bot that runs without
+// isolation at a daemon that does not say since when.
+var ErrSwitchUnstated = errors.New("the daemon does not say when the isolation was switched")
+
+// Isolation says how name's isolation stands (OBJ-12): the same answer
+// only while the Bot is the same one and was not switched, and empty
+// where it never was, or the daemon holds no such Bot.
+func (c *Client) Isolation(ctx context.Context, name string) (string, error) {
+	if err := c.Check(ctx); err != nil {
+		return "", err
+	}
+	path := objectPath(v1alpha1.KindBot, name)
+	a, err := send(ctx, http.MethodGet, path, nil)
+	if err != nil {
+		return "", err
+	}
+	switch a.status {
+	case http.StatusOK:
+	case http.StatusNotFound:
+		return "", nil
+	default:
+		return "", a.failure(http.MethodGet, path)
+	}
+	var entry v1alpha1.Entry
+	if err := json.Unmarshal(a.body, &entry); err != nil {
+		return "", fmt.Errorf("read the Bot: %w", err)
+	}
+	if entry.IsolationChangedAt == nil {
+		// A daemon that does not say when cannot be read as never.
+		if entry.Unisolated {
+			return "", ErrSwitchUnstated
+		}
+		return "", nil
+	}
+	return entry.Identity + "/" + entry.IsolationChangedAt.UTC().Format(time.RFC3339Nano), nil
+}
+
 // Describe reads the Bot name whole, or answers ErrNotFound.
 func (c *Client) Describe(ctx context.Context, name string) (Described, error) {
 	if err := c.Check(ctx); err != nil {

@@ -69,6 +69,15 @@ How garam-server stores, wakes and judges these is garam-server's
   by a person. Each change stands in the access records beside people's,
   with whose bot it was, and is undone there by who may do that.
   What it does to other bots stays by the switches above.
+- **Decided, not built: a bot of an organization is called from Slack**
+  ([ADR-0485](./adr/0485-garams-own-slack-app-lets-a-linked-member-call-a-bot-from-a-channel-as-given-work-everybody-elses-words-stay-outside-words-and-what-was-read-goes-within-three-days.md)),
+  by garam's own Slack app, in the channels it was given. The call of a
+  member who linked their Slack account is given work of that member.
+  Anybody else's starts nothing until who may configure the bot lets it
+  answer them, and then a restricted task. Its answer and its posts
+  follow the connector's value, and what it read goes within 3 days. A
+  private channel is given to a bot by somebody who is in it, and its
+  name is shown to nobody else.
 - **Decided, not built: every bot shows which AI runs it and where**
   ([ADR-0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md) decision 19):
   the model, and this PC or an organization's cluster. A cluster's is

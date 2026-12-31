@@ -202,6 +202,7 @@ export const en = {
   "advanced.checkNow": "Check now",
   "advanced.daemon": "garam bot service",
   "advanced.daemonReading": "Reading the garam bot service…",
+  "advanced.daemonUnisolated": "Bots without isolation: {names}",
   "advanced.daemonBehind":
     "Still working on the version before: {names}. Once the new version has proved to run, each moves after the task it is on.",
   "advanced.daemonVersion": "Version {version}",

@@ -560,6 +560,14 @@ export interface IsolationSwitch {
      * switch off stops. Preview alone says them.
      */
     "stops"?: string[] | null;
+
+    /**
+     * APIKey says the bot runs on a key and so signs in with none of its
+     * own, and KeptOff that the choice to turn its isolation off is kept.
+     * Preview alone says them.
+     */
+    "apiKey"?: boolean;
+    "keptOff"?: boolean;
 }
 
 /**
@@ -1787,6 +1795,12 @@ export enum SwitchOutcome {
      */
     SwitchRefused = "refused",
     SwitchFailed = "failed",
+
+    /**
+     * SwitchMayBeOff is a switch off that failed and could not be taken
+     * back, so the bot may run without isolation.
+     */
+    SwitchMayBeOff = "mayBeOff",
 };
 
 /**

@@ -111,10 +111,12 @@ export const stubSettings: Pick<
   | "previewIsolationOff"
   | "turnIsolationOff"
   | "turnIsolationOn"
+  | "dropOwnLogin"
 > = {
   previewIsolationOff: async () => ({ outcome: SwitchOutcome.SwitchReady }),
   turnIsolationOff: async () => ({ outcome: SwitchOutcome.Switched }),
   turnIsolationOn: async () => ({ outcome: SwitchOutcome.Switched }),
+  dropOwnLogin: async () => {},
   changePending: async () => false,
   cancelChange: async () => {},
   engines: async () => catalog,

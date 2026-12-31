@@ -173,6 +173,9 @@ const calls = {
     await IsolationSwitchService.Off([bot], stop),
   turnIsolationOn: async (bot: string) =>
     await IsolationSwitchService.On([bot]),
+  // Removes the own sign-in of a bot whose switch off was given up.
+  dropOwnLogin: async (bot: string) =>
+    await IsolationSwitchService.DropOwnLogin(bot),
   // Sets the limit of all bots' memory together, in bytes; 0 is the
   // PC's own number again.
   setBotsMemory: async (limit: number) =>

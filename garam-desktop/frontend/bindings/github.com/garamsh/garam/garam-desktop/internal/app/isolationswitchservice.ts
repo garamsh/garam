@@ -17,6 +17,14 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
+ * DropOwnLogin removes the own login of bot under the engine it has now,
+ * for a switch that was given up after its bot signed in.
+ */
+export function DropOwnLogin(bot: string): $CancellablePromise<void> {
+    return $Call.ByID(1103799821, bot);
+}
+
+/**
  * Off turns the isolation of bots off behind one password, once no turn
  * of theirs is given or waits. A bot with such a turn is stopped only
  * where stop says the owner chose so, and none is given one until the

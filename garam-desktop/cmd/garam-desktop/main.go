@@ -430,6 +430,7 @@ func main() {
 		go app.StartUnrunDaemon(working, daemonService)
 		// What a switch of isolation left stopped in an earlier run is started.
 		go app.ResumeStopped(working, switcher)
+		go app.WatchKept(working, switcher)
 	}
 	options.KeyBindings = pageKeys(runtime.GOOS)
 	handKey := fileserve.Shut(&options, files.Origin())

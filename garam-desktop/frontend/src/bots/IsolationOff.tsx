@@ -1,6 +1,12 @@
 import { Button } from "@garam/design/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@garam/design/ui/dialog";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { KeySetting } from "./KeySetting";
 import { OwnSignIn } from "./OwnSignIn";
@@ -37,8 +43,18 @@ export function IsolationOff({
   const [waiting, setWaiting] = useState(false);
   const [working, setWorking] = useState(false);
   const [said, setSaid] = useState<string>();
+  // The instructions on the screen, which the password is asked over.
+  const shown = useRef<string>(undefined);
+  // A sign-in made on this screen, which giving up removes.
+  const signedHere = useRef(false);
 
-  const fail = useCallback((error: unknown) => setSaid(message(error, t)), [t]);
+  const fail = useCallback(
+    (error: unknown) => {
+      setWaiting(false);
+      setSaid(message(error, t));
+    },
+    [t],
+  );
   const look = useCallback(
     () => core.previewIsolationOff(bot).then(setPreview, fail),
     [core, bot, fail],
@@ -46,7 +62,8 @@ export function IsolationOff({
   useEffect(() => {
     void look();
     core.readBot(bot).then((one) => {
-      setInstructions(one.settings.definition.soul);
+      shown.current = one.settings.definition.soul;
+      setInstructions(shown.current);
     }, fail);
     core.listBots().then((listing) => {
       setDeclared(listing.bots?.find((one) => one.name === bot));
@@ -59,47 +76,82 @@ export function IsolationOff({
     }, fail);
   }, [core, bot, look, fail]);
 
+  const ask = useCallback(
+    async (stop: boolean) => {
+      // Read again just before: a long wait may have changed them.
+      const now = (await core.readBot(bot)).settings.definition.soul;
+      if (now !== shown.current) {
+        shown.current = now;
+        setInstructions(now);
+        setSaid(t("unisolate.instructionsChanged"));
+        return;
+      }
+      const answer = await core.turnIsolationOff(bot, stop);
+      const name = { name: called };
+      switch (answer.outcome) {
+        case SwitchOutcome.Switched:
+          close();
+          return;
+        case SwitchOutcome.SwitchRefused:
+          // The work stopped for the switch stays stopped.
+          setSaid(
+            stop ? t("unisolate.refusedStopped") : t("unisolate.refused", name),
+          );
+          break;
+        case SwitchOutcome.SwitchNoPkexec:
+          setSaid(t("unisolate.noPkexec", name));
+          break;
+        case SwitchOutcome.SwitchBusy:
+          setWaiting(true);
+          break;
+        case SwitchOutcome.SwitchMayBeOff:
+          setSaid(
+            t("unisolate.mayBeOff", { ...name, reason: answer.detail ?? "" }),
+          );
+          break;
+        default:
+          setSaid(
+            t("unisolate.failed", { ...name, reason: answer.detail ?? "" }),
+          );
+      }
+      await look();
+    },
+    [core, bot, called, close, look, t],
+  );
   const turnOff = useCallback(
     (stop: boolean) => {
       setWaiting(false);
       setWorking(true);
       setSaid(undefined);
-      core
-        .turnIsolationOff(bot, stop)
-        .then((answer) => {
-          const name = { name: called };
-          switch (answer.outcome) {
-            case SwitchOutcome.Switched:
-              close();
-              return;
-            case SwitchOutcome.SwitchRefused:
-              setSaid(t("unisolate.refused", name));
-              break;
-            case SwitchOutcome.SwitchNoPkexec:
-              setSaid(t("unisolate.noPkexec", name));
-              break;
-            case SwitchOutcome.SwitchBusy:
-              setWaiting(true);
-              break;
-            default:
-              setSaid(
-                t("unisolate.failed", {
-                  ...name,
-                  reason: answer.detail ?? "",
-                }),
-              );
-          }
-          void look();
-        }, fail)
+      void ask(stop)
+        .catch(fail)
         .finally(() => setWorking(false));
     },
-    [core, bot, called, close, look, fail, t],
+    [ask, fail],
   );
+  const cancel = () => {
+    if (!signedHere.current) {
+      close();
+      return;
+    }
+    // A second press closes though the removal fails.
+    signedHere.current = false;
+    setWorking(true);
+    core
+      .dropOwnLogin(bot)
+      .then(close, fail)
+      .finally(() => setWorking(false));
+  };
 
   useEffect(() => {
     if (!waiting) return;
     if (preview?.outcome === SwitchOutcome.SwitchReady) {
       turnOff(false);
+      return;
+    }
+    // What cannot be waited out ends the waiting.
+    if (preview && preview.outcome !== SwitchOutcome.SwitchBusy) {
+      setWaiting(false);
       return;
     }
     const timer = setTimeout(() => void look(), TASK_EVERY);
@@ -110,7 +162,7 @@ export function IsolationOff({
   const busy = preview?.outcome === SwitchOutcome.SwitchBusy;
   const signIn = preview?.outcome === SwitchOutcome.SwitchNeedsSignIn;
   return (
-    <Dialog open onOpenChange={(open) => !open && !working && close()}>
+    <Dialog open onOpenChange={(open) => !open && !working && cancel()}>
       <DialogContent
         showCloseButton={false}
         aria-describedby={undefined}
@@ -121,11 +173,16 @@ export function IsolationOff({
             {t("unisolate.title", { name: called })}
           </DialogTitle>
           <div className="flex gap-2">
-            <Button variant="outline" onClick={close} disabled={working}>
+            <Button variant="outline" onClick={cancel} disabled={working}>
               {t("ask.cancel")}
             </Button>
             <Button
-              disabled={working || waiting || !(ready || busy)}
+              disabled={
+                working ||
+                waiting ||
+                instructions === undefined ||
+                !(ready || busy)
+              }
               onClick={() => (busy ? setWaiting(true) : turnOff(false))}
             >
               {t("unisolate.act")}
@@ -141,6 +198,18 @@ export function IsolationOff({
               {t("unisolate.stopNow")}
             </Button>
           </div>
+        )}
+        {preview?.outcome === SwitchOutcome.SwitchFailed && (
+          <p role="alert" className="text-sm text-danger">
+            {t("unisolate.previewFailed", { reason: preview.detail ?? "" })}
+          </p>
+        )}
+        {preview?.outcome === SwitchOutcome.SwitchNotAllowed && (
+          <p role="alert" className="text-sm text-danger">
+            {preview.detail === "registered"
+              ? t("unisolate.registered")
+              : t("unisolate.confined")}
+          </p>
         )}
         {said && (
           <p role="alert" className="text-sm text-danger">
@@ -165,11 +234,30 @@ export function IsolationOff({
           <p className="text-muted-foreground">
             {t("unisolate.signInWhy", { name: called })}
           </p>
-          {(ready || busy) && <p>{t("unisolate.signedIn")}</p>}
+          {(ready || busy) && (
+            <p>
+              {preview?.apiKey
+                ? t("unisolate.usesKey")
+                : t("unisolate.signedIn")}
+            </p>
+          )}
           {signIn && (
             <>
-              <OwnSignIn core={core} bot={bot} done={() => void look()} />
-              {declared && <KeySetting core={core} bot={declared} />}
+              <OwnSignIn
+                core={core}
+                bot={bot}
+                done={() => {
+                  signedHere.current = true;
+                  void look();
+                }}
+              />
+              {declared && (
+                <KeySetting
+                  core={core}
+                  bot={declared}
+                  saved={() => void look()}
+                />
+              )}
             </>
           )}
         </Part>

@@ -564,5 +564,8 @@ Each is filled in here before the part that first writes it is merged.
   - The form of each is 1, written in `.garam-data` at its root. A greater
     number is not opened and nothing is written.
   - On macOS the holder names the two disks by their virtio identifiers,
-    `garam-work` and `garam-logins`, and hands a new one over blank: the PC
-    cannot make ext4, so the system makes it.
+    `garam-work` and `garam-logins`. The PC cannot make ext4, so the system
+    makes it. The holder hands a new disk over blank but for its last block
+    of 4096 bytes, which says `garam-data: making`. The system makes a file
+    system only on a disk that says so, and leaves any other as it is,
+    however empty it looks.

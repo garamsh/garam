@@ -3515,3 +3515,9 @@ ADRs:
   hashes of its `.dsc`, taken from the snapshot or else Launchpad, named
   in the signed list, and kept while a system that holds it can be had;
   supersedes 0487 decision 6 in part; accepted
+- [0494](./adr/0494-the-texts-of-the-roles-skills-are-published-under-mit-and-the-rest-of-what-garam-wrote-carries-no-license.md)
+  — the 16 texts of the roles' skills are published in `skills/roles/`
+  under the MIT license, which applies to that folder alone; the rest of
+  what garam wrote, code and documents, carries no license, and what
+  others made keeps its own; permission given by a published version is
+  not taken back, so a changed text is a new version; accepted

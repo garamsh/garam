@@ -140,11 +140,12 @@ jobs:
         with:
           setup_only: true
           version: "1.72.0"
-      - name: Install QEMU and open KVM to this account
+      - name: Install QEMU and open KVM and vsock to this account
         if: matrix.arch == 'amd64'
         run: |
           sudo apt-get install -y --no-install-recommends qemu-system-x86
-          sudo chmod 666 /dev/kvm
+          sudo modprobe vhost_vsock
+          sudo chmod 666 /dev/kvm /dev/vhost-vsock
       - if: matrix.arch == 'amd64'
         run: make -C bot proto
       - if: matrix.arch == 'amd64'

@@ -1508,7 +1508,7 @@ documents and tests (ADR-0392), and uploads nothing: those test builds
 are not signed, while what a release tag publishes is
 ([ADR-0322](./adr/0322-release-packages-are-signed-with-the-garam-packages-key-a-release-without-the-secret-ships-nothing-and-key-rotation-issues-a-new-subkey-under-the-same-primary.md)).
 It carries the license `Proprietary`, since the repository holds no
-license, and the site's icon.
+license for its code, and the site's icon.
 
 **Distribution is garam.sh's.** The owner decided on 2026-12-12
 ([discussion 9, comment 20320894](https://github.com/garamsh/discussions/discussions/9#discussioncomment-20320894))

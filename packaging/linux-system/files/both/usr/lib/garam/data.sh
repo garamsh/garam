@@ -12,7 +12,7 @@ version=1
 work=/home/garam
 logins=$work/.local/state/garam-bot/logins
 file=.garam-data
-# What the last block of a disk says while its file system is made.
+# What the last block of a disk says from when the PC made it until it has its file system.
 mark='garam-data: making'
 
 fail() {
@@ -40,33 +40,13 @@ check() {
 	test "$said" -le "$version" || fail "$1 is in form $said, and this system knows $version"
 }
 
-# blank <disk>: it holds no file system, nothing where one would begin, and none of the copies ext4
-# keeps of its superblock further on, at blocks 32768, 98304, 163840, 229376 and 294912 of 4 KiB. The
-# PC cannot make an ext4 file system, so the holder hands a new disk over empty.
-blank() {
-	code=0
-	blkid -p "$1" >/dev/null 2>&1 || code=$?
-	test "$code" = 2 && cmp -s -n 16777216 "$1" /dev/zero || return 1
-	size=$(blockdev --getsize64 "$1") || return 1
-	for block in 32768 98304 163840 229376 294912; do
-		# A block device refuses a read from past its end, and no copy is there.
-		test $((block * 4096 + 4096)) -le "$size" || continue
-		# The superblock's magic, 0xEF53, 56 bytes in; `fail` where unread.
-		found=$({ dd if="$1" iflag=skip_bytes,count_bytes skip=$((block * 4096 + 56)) count=2 status=none 2>/dev/null ||
-			echo fail; } | od -An -tx1 | tr -d ' \n')
-		case $found in
-		53ef) return 1 ;;
-		'' | ????) ;;
-		*) return 1 ;;
-		esac
-	done
-}
-
-# The file system of a disk ends before its last MiB, so that nothing but this script, as root, writes
-# the last block. The mark is written there once the disk is found blank, and taken away before the
-# user manager starts. The form is written last of what is made, so a disk that has the mark and no
-# form was never used, however far its making got; one that has both was made, and only keeps a mark
-# that could not be taken away.
+# The file system of a disk ends before its last MiB, so that nothing but root writes the last block.
+# Whoever makes a disk writes the mark there: the holder on that of the work, and logins.py inside that
+# of the logins. It is taken away before the user manager starts, and no disk without it is given a file
+# system, however empty it looks. The form is written last of what is made, so a disk that has the mark
+# and no form was never used, however far its making got; one that has both was made, and only keeps a
+# mark that could not be taken away.
+ends() { echo $(($(blockdev --getsize64 "$1") / 1024 - 1024))k; }
 last() { echo $(($(blockdev --getsize64 "$1") - 4096)); }
 marked() {
 	test "$(dd if="$1" iflag=skip_bytes skip="$(last "$1")" bs=4096 count=1 status=none | tr -d '\0')" = "$mark"
@@ -90,17 +70,17 @@ formed() {
 }
 # make <name> <disk>: nodiscard, as a discard of the whole disk would take the mark with it.
 make() {
-	printf '%s' "$mark" |
-		dd of="$2" iflag=fullblock oflag=seek_bytes seek="$(last "$2")" bs=4096 conv=sync,notrunc,fsync status=none
-	mkfs.ext4 -q -F -L "$1" -E root_owner=1000:1000,nodiscard "$2" $(($(blockdev --getsize64 "$2") / 1024 - 1024))k
+	mkfs.ext4 -q -F -L "$1" -E root_owner=1000:1000,nodiscard "$2" "$(ends "$2")"
 }
 
-# open <name> <folder>: makes a file system on a blank disk, or again on one whose making did not end,
+# open <name> <folder>: makes a file system on a new disk, or again on one whose making did not end,
 # and checks any other before it is mounted for writing, or checks the folder where there is no disk.
 # A folder that is mounted already is left, and not passed while its disk says it is being made: the
 # next start of the machine reads it again. GARAM_DATA_DISKS says that there have to be disks.
 open() {
 	disk=/dev/disk/by-id/virtio-$1
+	# The disk of the logins is encrypted, and was opened before this system ran (logins.py).
+	test "$1" != garam-logins || disk=/dev/mapper/$1
 	if mountpoint -q "$2"; then
 		if [ -b "$disk" ] && marked "$disk"; then
 			fail "disk $1 still says that it is being made: start the machine again"
@@ -117,8 +97,6 @@ open() {
 			else
 				made=1
 			fi
-		elif blank "$disk"; then
-			made=1
 		fi
 		test -z "$made" || make "$1" "$disk"
 		# noload: a read-only mount would otherwise still replay the journal onto the disk.
@@ -129,6 +107,10 @@ open() {
 		fi
 		umount "$seen"
 		mount -t ext4 -o nosuid,nodev,discard "$disk" "$2"
+		# The PC may have made the disk larger. A file system that has an error on record is not grown, and
+		# is used at the size it has.
+		test -n "$made" || resize2fs "$disk" "$(ends "$disk")" >/dev/null ||
+			echo "garam-data: disk $1 cannot be grown, and is used at its size" >&2
 		chown 1000:1000 "$2"
 		chmod 0700 "$2"
 	else

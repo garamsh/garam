@@ -254,7 +254,7 @@ func (w *Workspace) Run(ctx context.Context, report func(error)) {
 		if !isRefusal || refused.Code != access.CodeWaitingForGateway {
 			wake = nil
 		}
-		woken, err := w.sleepUntil(ctx, retry.next(err), wake)
+		woken, err := sleepUntil(ctx, w.cfg.Sleep, retry.next(err), wake)
 		if err != nil {
 			return
 		}
@@ -262,37 +262,6 @@ func (w *Workspace) Run(ctx context.Context, report func(error)) {
 			retry.reset()
 		}
 	}
-}
-
-// sleepUntil waits d, or until wake closes, and answers whether that ended it, and ctx's error where ctx
-// ended first.
-func (w *Workspace) sleepUntil(ctx context.Context, d time.Duration, wake <-chan struct{}) (woken bool, err error) {
-	if wake == nil {
-		return false, w.cfg.Sleep(ctx, d)
-	}
-	waitCtx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	stop := make(chan struct{})
-	ended := make(chan bool, 1)
-	go func() {
-		select {
-		case <-wake:
-			cancel()
-			ended <- true
-		case <-stop:
-			// Both may have come.
-			select {
-			case <-wake:
-				ended <- true
-			default:
-				ended <- false
-			}
-		}
-	}()
-	_ = w.cfg.Sleep(waitCtx, d)
-	close(stop)
-
-	return <-ended, ctx.Err()
 }
 
 // pass acquires the workspace where it is not acquired, and writes a fresh adapter token after every

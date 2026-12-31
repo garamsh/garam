@@ -4,7 +4,8 @@
 > ADR-0379 (decisions 8 to 10), ADR-0380 (decision 1's ways a page's
 > values change an assignee), ADR-0383 (decision 3's token), ADR-0398
 > (decisions 9, 11 and 13), ADR-0432 (decision 8, a task's question in a
-> chat) and ADR-0450 (decisions 10, 12 and 14)
+> chat) and ADR-0450 (decisions 10, 12 and 14); superseded in part by
+> ADR-0486 (decision 4, who changes `accountable`)
 > Date: 2026-12-28
 
 The owner (sauce) decided on 2026-12-28 that garam is the base, that

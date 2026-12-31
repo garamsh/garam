@@ -216,8 +216,9 @@ func (t checkedTasks) Give(ctx context.Context, d tasktool.Draft) (tasktool.Task
 	if err := errors.Join(task.CheckTitle(d.Title), task.CheckText(d.Text), task.CheckDue(d.Due)); err != nil {
 		return tasktool.Task{}, err
 	}
-	return t.hold(ctx, keptTask{Reached: reached, Links: d.Links, HeldTask: HeldTask{
+	return t.hold(ctx, keptTask{Reached: reached, HeldTask: HeldTask{
 		To: d.Assignee, Move: cowork.MoveAssign, Title: d.Title, Body: d.Text, Due: d.Due, Question: question,
+		Links: d.Links,
 	}})
 }
 

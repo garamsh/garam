@@ -296,6 +296,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "태스크의 페이지가 없어졌거나 휴지통에 있어 보내지 않았습니다.",
   "error.held_task.unsure":
     "보내졌는지 알 수 없습니다. Cowork에서 확인한 뒤 지우고, 보내지지 않았으면 봇에게 다시 맡기세요.",
+  "error.held_task.over_limit":
+    "본문이나 링크가 이제 태스크에 담을 수 있는 것보다 많아 보내지 않았습니다. 아직 여기에 남아 있습니다.",
   "error.held_task.refused": "Cowork가 받지 않는 내용이라 보내지 않았습니다.",
   "error.cowork.answered": "이 질문에는 이미 답이 있습니다.",
   "error.cowork.question_withdrawn": "거둬들인 질문입니다.",

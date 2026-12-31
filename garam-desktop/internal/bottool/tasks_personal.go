@@ -26,6 +26,21 @@ type PersonalTasks struct {
 	People document.Participants
 	// Cowork reads the pages a task links.
 	Cowork PersonalCowork
+	// Moved says the tasks have been made of the pages that were tasks.
+	// Nil means they have.
+	Moved func() bool
+}
+
+// errMoving is told in place of "there is none": the task asked for may
+// not be a record yet.
+var errMoving = errorx.New(errorx.KindUnavailable,
+	"the tasks are being moved to their new place: try again in a little while")
+
+func (p PersonalTasks) moving() error {
+	if p.Moved != nil && !p.Moved() {
+		return errMoving
+	}
+	return nil
 }
 
 var _ OwnersTasks = PersonalTasks{}
@@ -35,19 +50,28 @@ func (p PersonalTasks) As(bot, chat string) tasktool.Tasks {
 	return personalTasks{PersonalTasks: p, bot: bot, chat: chat}
 }
 
-// in says whether who reads t: a party to it or a reader of it.
-func in(t personaltask.Task, who string) bool {
-	return slices.Contains(t.Rules().Parties(), who) || slices.Contains(t.Readers, who)
+// inside are those In says are in t.
+func inside(t personaltask.Task) []string {
+	out := append(t.Rules().Parties(), t.Readers...)
+	for _, q := range t.Questions {
+		if q.To != "" {
+			out = append(out, q.To)
+		}
+	}
+	return out
 }
 
 // read is the task id where who reads it. One who does not is told
 // there is none.
 func (p PersonalTasks) read(ctx context.Context, who, id string) (personaltask.Task, error) {
+	if err := p.moving(); err != nil {
+		return personaltask.Task{}, err
+	}
 	t, err := p.Store.Get(ctx, id)
 	if err != nil {
 		return personaltask.Task{}, err
 	}
-	if !in(t, who) {
+	if !t.In(who) {
 		return personaltask.Task{}, personaltask.ErrUnknown
 	}
 	return t, nil
@@ -102,7 +126,7 @@ func (p PersonalTasks) Found(ctx context.Context, bot, id string) (Found, error)
 	}
 	return Found{
 		Seen: seenTask(t), Over: t.LastMove().ID, Parties: t.Rules().Parties(),
-		In: append(t.Rules().Parties(), t.Readers...),
+		In: inside(t),
 	}, nil
 }
 
@@ -128,7 +152,7 @@ func (p PersonalTasks) Asked(ctx context.Context, bot, id string, ask tasktool.A
 		}
 		tasks = []personaltask.Task{t}
 	} else {
-		all, err := p.named(ctx, bot)
+		all, _, err := p.named(ctx, bot)
 		if err != nil {
 			return tasktool.Task{}, false, err
 		}
@@ -210,6 +234,9 @@ func (p PersonalTasks) check(ctx context.Context, who ...string) error {
 }
 
 func (p PersonalTasks) give(ctx context.Context, bot, chat, key string, d tasktool.Draft) (personaltask.Task, error) {
+	if err := p.moving(); err != nil {
+		return personaltask.Task{}, err
+	}
 	if err := p.check(ctx, d.Assignee); err != nil {
 		return personaltask.Task{}, err
 	}
@@ -275,14 +302,17 @@ func taskQuestion(a *tasktool.Ask) *task.Question {
 }
 
 // named are the tasks that name who as a party.
-func (p PersonalTasks) named(ctx context.Context, who string) ([]personaltask.Task, error) {
-	all, _, err := p.Store.List(ctx)
+func (p PersonalTasks) named(ctx context.Context, who string) ([]personaltask.Task, int, error) {
+	if err := p.moving(); err != nil {
+		return nil, 0, err
+	}
+	all, unopened, err := p.Store.List(ctx)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	return slices.DeleteFunc(all, func(t personaltask.Task) bool {
 		return !slices.Contains(t.Rules().Parties(), who)
-	}), nil
+	}), len(unopened), nil
 }
 
 // person is the participant id, kept by its ID alone where the hub no
@@ -432,7 +462,7 @@ func (p personalTasks) Self(ctx context.Context) (string, error) { return p.Cowo
 // stages, the latest move first within one, or the done ones, the latest
 // done first.
 func (p personalTasks) List(ctx context.Context, done bool) (tasktool.List, error) {
-	all, err := p.named(ctx, p.bot)
+	all, unopened, err := p.named(ctx, p.bot)
 	if err != nil {
 		return tasktool.List{}, err
 	}
@@ -450,7 +480,7 @@ func (p personalTasks) List(ctx context.Context, done bool) (tasktool.List, erro
 		}
 		return strings.Compare(a.ID, b.ID)
 	})
-	out := tasktool.List{More: len(all) > maxListed}
+	out := tasktool.List{More: len(all) > maxListed, Unopened: unopened}
 	for _, t := range all[:min(len(all), maxListed)] {
 		out.Tasks = append(out.Tasks, p.task(ctx, p.bot, t))
 	}

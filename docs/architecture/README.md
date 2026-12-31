@@ -3401,7 +3401,8 @@ ADRs:
   kind, whom and a link, and a preview is read by the reader's own
   right; the old task operations end with the move; the web keeps no
   screen for tasks or the Inbox; supersedes 0377, and 0379, 0380, 0383,
-  0398, 0432 and 0450 in part; accepted, not built
+  0398, 0432 and 0450 in part; superseded in part by 0486; accepted,
+  not built
 - [0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)
   — of its screens for work the web keeps the console alone, with
   sign-in, one account screen and the pages for anyone; an
@@ -3446,3 +3447,7 @@ ADRs:
   there;
   supersedes 0478, and 0123, 0429 and 0476 in part, and not 0393;
   accepted, not built
+- [0486](./adr/0486-who-is-accountable-for-a-task-is-changed-by-whoever-asked-for-it-or-is-accountable-and-not-by-its-assignee.md)
+  — who may delete a task is decided by those who may delete it, so its
+  assignee does not change who is accountable; supersedes 0475 in part;
+  accepted, not built in garam-server

@@ -70,11 +70,16 @@ func seen(t platformsdk.Task) document.TaskSeen {
 	return document.TaskSeen{Version: t.Version, Title: t.Title, Body: text(t.Text)}
 }
 
-// GiveApproved implements bottool.Tasks. Each give draws an ID of its
-// own, so one whose answer was lost is bottool.ErrUnsure.
-func (b BotTasks) GiveApproved(ctx context.Context, bot, _ string, d tasktool.Draft) error {
-	_, err := b.As(bot, "").Give(ctx, d)
-	return err
+// GiveApproved implements bottool.Tasks. The task takes the ID it was
+// held under, which garam makes once, so it may be approved again after
+// an answer that was lost.
+func (b BotTasks) GiveApproved(ctx context.Context, bot, key string, d tasktool.Draft) error {
+	id, err := uuid.Parse(key)
+	if err != nil {
+		return errorx.Wrap(err, "give the held task")
+	}
+	_, err = botTasks{BotTasks: b, bot: bot, key: id}.Give(ctx, d)
+	return resendable(err)
 }
 
 // MoveApproved implements bottool.Tasks. A move names the move it is
@@ -98,10 +103,24 @@ func (b BotTasks) MoveApproved(
 	return err
 }
 
-// CommentApproved implements bottool.Tasks. Each comment draws an ID of
-// its own, so one whose answer was lost is bottool.ErrUnsure.
-func (b BotTasks) CommentApproved(ctx context.Context, bot, _, id, body string) error {
-	_, err := b.As(bot, "").Comment(ctx, id, body)
+// CommentApproved implements bottool.Tasks. The comment takes the ID it
+// was held under, as GiveApproved's task does, and the task is not read
+// after it: what failed there would not be the comment.
+func (b BotTasks) CommentApproved(ctx context.Context, bot, key, id, body string) error {
+	comment, err := uuid.Parse(key)
+	if err != nil {
+		return errorx.Wrap(err, "make the held comment")
+	}
+	return resendable(botTasks{BotTasks: b, bot: bot, key: comment}.comment(ctx, id, body))
+}
+
+// resendable is err of a write that may be sent again under its ID,
+// whether or not it was done.
+func resendable(err error) error {
+	var u unsure
+	if errors.As(err, &u) {
+		return u.error
+	}
 	return err
 }
 
@@ -147,6 +166,15 @@ type botTasks struct {
 	BotTasks
 	bot      string
 	forOwner bool
+	// key is the ID a new task or comment takes, drawn where it is zero.
+	key uuid.UUID
+}
+
+func (b botTasks) newID() uuid.UUID {
+	if b.key != uuid.Nil {
+		return b.key
+	}
+	return uuid.New()
 }
 
 // tasksListed is how many tasks list_tasks asks for.
@@ -310,18 +338,25 @@ func taskAskOf(a *tasktool.Ask) *platformsdk.TaskQuestionDraft {
 
 func questionsOf(ctx context.Context, api *platformsdk.ClientWithResponses, org, id string) ([]tasktool.Question, error) {
 	size := platformsdk.PageSize(recordsRead)
-	resp, err := api.ListTaskQuestionsWithResponse(ctx, org, id, &platformsdk.ListTaskQuestionsParams{PageSize: &size})
-	if err != nil {
-		return nil, errorx.Wrap(err, "read the task's questions", errorx.KindUnavailable)
+	params := &platformsdk.ListTaskQuestionsParams{PageSize: &size}
+	var out []tasktool.Question
+	for {
+		resp, err := api.ListTaskQuestionsWithResponse(ctx, org, id, params)
+		if err != nil {
+			return nil, errorx.Wrap(err, "read the task's questions", errorx.KindUnavailable)
+		}
+		if resp.JSON200 == nil {
+			return nil, taskRouteRefused(resp.HTTPResponse, resp.Body)
+		}
+		for _, q := range resp.JSON200.Questions {
+			out = append(out, taskQuestionOf(q))
+		}
+		// Every page is read: the open question is often the latest.
+		if resp.JSON200.NextPageToken == nil {
+			return out, nil
+		}
+		params.PageToken = resp.JSON200.NextPageToken
 	}
-	if resp.JSON200 == nil {
-		return nil, taskRouteRefused(resp.HTTPResponse, resp.Body)
-	}
-	out := make([]tasktool.Question, 0, len(resp.JSON200.Questions))
-	for _, q := range resp.JSON200.Questions {
-		out = append(out, taskQuestionOf(q))
-	}
-	return out, nil
 }
 
 func fetchTask(ctx context.Context, api *platformsdk.ClientWithResponses, org, id string) (platformsdk.Task, error) {
@@ -474,15 +509,25 @@ func (b botTasks) previews(ctx context.Context, links []string) []tasktool.Link 
 	return out
 }
 
+// pageGRNs are the pages ids as a task of org links them. One held by an
+// earlier build as a GRN stays as it is.
+func pageGRNs(org string, ids []string) []string {
+	out := make([]string, len(ids))
+	for i, id := range ids {
+		if !strings.HasPrefix(id, "grn:") {
+			id = "grn:" + org + "/iam/document/" + id
+		}
+		out[i] = id
+	}
+	return out
+}
+
 // Give implements tasktool.Tasks. The platform keeps no message of a
 // PC, so a task given in the owner's chat names no origin.
 func (b botTasks) Give(ctx context.Context, d tasktool.Draft) (tasktool.Task, error) {
 	draft := platformsdk.TaskDraft{
-		Id: uuid.New(), Title: d.Title, Text: optional(d.Text), Assignee: optional(d.Assignee),
+		Id: b.newID(), Title: d.Title, Text: optional(d.Text), Assignee: optional(d.Assignee),
 		Due: optional(d.Due), Ask: taskAskOf(d.Ask),
-	}
-	if len(d.Links) > 0 {
-		draft.Links = &d.Links
 	}
 	if b.forOwner {
 		draft.ForOwner = &b.forOwner
@@ -499,6 +544,10 @@ func (b botTasks) Give(ctx context.Context, d tasktool.Draft) (tasktool.Task, er
 	api, a, err := b.as(ctx, b.bot, scope...)
 	if err != nil {
 		return tasktool.Task{}, err
+	}
+	if len(d.Links) > 0 {
+		links := pageGRNs(a.Organization, d.Links)
+		draft.Links = &links
 	}
 	resp, err := api.CreateTaskWithResponse(ctx, a.Organization, draft)
 	if err != nil {
@@ -595,15 +644,31 @@ var mentionRefs = regexp.MustCompile(`\]\(person:([^)\s]+)\)`)
 // not name reaches them, so the task is read for a comment that
 // mentions anybody.
 func (b botTasks) Comment(ctx context.Context, id, body string) (tasktool.Task, error) {
+	if err := b.comment(ctx, id, body); err != nil {
+		return tasktool.Task{}, err
+	}
+	var t platformsdk.Task
+	api, a, err := b.as(ctx, b.bot, actionTaskRead)
+	if err == nil {
+		t, err = fetchTask(ctx, api, a.Organization, id)
+	}
+	if err != nil {
+		return tasktool.Task{}, errorx.Wrap(err, "the comment was kept, but the task could not be read after it", errorx.KindUnavailable)
+	}
+	return taskOf(t), nil
+}
+
+// comment writes the comment.
+func (b botTasks) comment(ctx context.Context, id, body string) error {
 	scope := []string{actionTaskRead}
 	if found := mentionRefs.FindAllStringSubmatch(body, -1); len(found) > 0 {
 		api, a, err := b.as(ctx, b.bot, actionTaskRead)
 		if err != nil {
-			return tasktool.Task{}, err
+			return err
 		}
 		t, err := fetchTask(ctx, api, a.Organization, id)
 		if err != nil {
-			return tasktool.Task{}, err
+			return err
 		}
 		named := bottool.Parties(taskOf(t))
 		var others []string
@@ -613,28 +678,20 @@ func (b botTasks) Comment(ctx context.Context, id, body string) (tasktool.Task, 
 			}
 		}
 		if scope, err = b.reaching(ctx, actionTaskRead, others...); err != nil {
-			return tasktool.Task{}, err
+			return err
 		}
 	}
 	api, a, err := b.as(ctx, b.bot, scope...)
 	if err != nil {
-		return tasktool.Task{}, err
+		return err
 	}
 	resp, err := api.CommentTaskWithResponse(ctx, a.Organization, id,
-		platformsdk.TaskCommentDraft{Id: uuid.New(), Body: body})
+		platformsdk.TaskCommentDraft{Id: b.newID(), Body: body})
 	if err != nil {
-		return tasktool.Task{}, lost(errorx.Wrap(err, "comment on the task", errorx.KindUnavailable))
+		return lost(errorx.Wrap(err, "comment on the task", errorx.KindUnavailable))
 	}
 	if resp.JSON201 == nil {
-		return tasktool.Task{}, unwrittenTask(resp.HTTPResponse, resp.Body)
+		return unwrittenTask(resp.HTTPResponse, resp.Body)
 	}
-	var t platformsdk.Task
-	api, a, err = b.as(ctx, b.bot, actionTaskRead)
-	if err == nil {
-		t, err = fetchTask(ctx, api, a.Organization, id)
-	}
-	if err != nil {
-		return tasktool.Task{}, errorx.Wrap(err, "the comment was kept, but the task could not be read after it", errorx.KindUnavailable)
-	}
-	return taskOf(t), nil
+	return nil
 }

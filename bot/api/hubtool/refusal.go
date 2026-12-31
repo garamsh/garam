@@ -81,6 +81,7 @@ var words = map[string]string{
 	"task.changed":     "the task changed since it was read: read it again",
 	"task.question": "a question has 1 to 200 characters and at most 6 buttons, each a label of its own of " +
 		"1 to 40 characters, a kind, at most one of them primary, and a note of at most 100",
+	"task.owner_question":     "a task you give for your owner to someone else carries no question: give it without one",
 	"task.answer":             "an answer is one of the question's buttons or 1 to 2000 characters, and not both",
 	"task.answered":           "the question has its answer",
 	"task.question_withdrawn": "the question was taken back",

@@ -43,13 +43,22 @@ func (s *Store) TaskSources(_ context.Context) ([]personaltask.Page, error) {
 // first move of many keeps no reader of a page waiting for all of them.
 const moveBatch = 50
 
+// TasksMoved says a move of this run made the tasks, so the records
+// hold them.
+func (s *Store) TasksMoved() bool { return s.tasksMoved.Load() }
+
 // MoveTasks makes a personal task of each page of the personal Cowork
 // that is one, writing no page (ADR-0475 decision 20). From the first
 // move on, this store lists a page before it changes it or gives it an
 // assignee, so a later move reads as written only what an earlier
 // version wrote. It can be run again, as after the keychain opens. It
 // lets the store go between batches.
-func (s *Store) MoveTasks(ctx context.Context) (personaltask.Copied, error) {
+func (s *Store) MoveTasks(ctx context.Context) (_ personaltask.Copied, err error) {
+	defer func() {
+		if err == nil {
+			s.tasksMoved.Store(true)
+		}
+	}()
 	ids, failed, unread, err := s.moveList(ctx)
 	if err != nil {
 		return personaltask.Copied{}, err

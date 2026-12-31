@@ -14,9 +14,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/workspacefake"
-	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 )
 
 // takingProvider is workspacefake that records what it is asked to take, and answers it with err. With

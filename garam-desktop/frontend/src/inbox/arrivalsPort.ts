@@ -13,6 +13,7 @@ import type * as worktask from "../../bindings/github.com/garamsh/garam/garam-de
 import type { WorkTaskCalls } from "../core/workTasks";
 import { type HubCore, OWNER } from "../core/hub";
 import { call } from "../cowork/coworkRefusal";
+import type { Application } from "./applications";
 
 export interface ArrivalsCalls {
   list: (done: boolean) => Promise<inbox.List>;
@@ -22,6 +23,11 @@ export interface ArrivalsCalls {
   participants: HubCore["participants"];
   // The mail a participant sent or received, oldest first.
   exchanged: HubCore["exchanged"];
+  // The applications for the seats the reader keeps.
+  applications?: () => Promise<{
+    list: readonly Application[];
+    failure?: unknown;
+  }>;
   // Replies to a comment of a page of an organization.
   replyPage: (
     org: string,
@@ -80,6 +86,10 @@ const STANDINGS: Record<string, string> = {
   out_of_org: "inbox.outOfOrg",
   unknown: "inbox.unknownSender",
 };
+
+// The ID of the row of an application, which garam keeps no marks of
+// and this PC none.
+const APPLICATION = "application:";
 
 // The shared Inbox's port over the core's list of garam's rows and this
 // PC's. `word` says a title or a name in the app's words.
@@ -144,6 +154,29 @@ export function arrivalsPort(
     };
   };
 
+  // An application carries no time: it is as old as it was first read.
+  const seen = new Map<string, string>();
+  const applied = ({ org, seat }: Application): InboxRow => {
+    const id = `${APPLICATION}${org}/${seat.id}`;
+    const at = seen.get(id) ?? new Date().toISOString();
+    seen.set(id, at);
+    return {
+      id,
+      space: { id: org, name: org },
+      at,
+      kind: "request",
+      link: id,
+      what: "seat",
+      title: seat.name,
+      turn: true,
+      reply: "none",
+      preview: "read",
+      held: { source: "application", id: `${org}/${seat.id}` },
+      read: true,
+      done: false,
+    };
+  };
+
   const raw = (row: InboxRow) => {
     const found = read.get(row.id);
     if (!found) throw new Error("a row that was not read");
@@ -158,13 +191,20 @@ export function arrivalsPort(
 
   return {
     read: async ({ org, done }) => {
-      const [list, tasks] = await Promise.all([
+      const [list, tasks, applications] = await Promise.all([
         call(calls.list(done)),
         // What is being done is a part of the open list alone, and one
         // that cannot be read hides no row.
         done ? undefined : call(calls.tasks.list(false)).catch(() => undefined),
+        done ? undefined : calls.applications?.(),
       ]);
-      const all = (list.rows ?? []).map(model);
+      const orgs = list.orgs ?? [];
+      const asked = (applications?.list ?? []).map((one) => {
+        const row = applied(one);
+        const name = orgs.find((of) => of.org === one.org)?.name;
+        return name ? { ...row, space: { id: one.org, name } } : row;
+      });
+      const all = [...asked, ...(list.rows ?? []).map(model)];
       const waiting = (of: readonly InboxRow[]) =>
         new Set(
           of
@@ -176,7 +216,6 @@ export function arrivalsPort(
             )
             .map((row) => row.link),
         ).size;
-      const orgs = list.orgs ?? [];
       const unread: InboxRead["unread"][number][] = orgs
         .filter((one) => one.state !== "read")
         .map((one) => ({ id: one.org, name: one.name, why: "failed" }));
@@ -184,6 +223,12 @@ export function arrivalsPort(
         unread.push({
           id: "orgs",
           name: word("inbox.row.orgs"),
+          why: "failed",
+        });
+      if (applications?.failure)
+        unread.push({
+          id: "applications",
+          name: word("inbox.row.applications"),
           why: "failed",
         });
       if (list.pcUnread || list.locked || list.unopened)
@@ -215,7 +260,7 @@ export function arrivalsPort(
           name: one.name,
           yours: waiting(all.filter((row) => row.space?.id === one.org)),
         })),
-        yours: org || done ? waiting(rows) : list.yours,
+        yours: org || done ? waiting(rows) : list.yours + waiting(asked),
         unread,
       };
     },
@@ -298,7 +343,10 @@ export function arrivalsPort(
           .map((one) => ({ id: one.id, name: one.name, bot: true })),
       send: (to, body) => call(calls.sendMail(to, body, "")),
     },
-    mark: (ids, marks) => call(calls.mark({ ids: [...ids], ...marks })),
+    mark: async (ids, marks) => {
+      const kept = ids.filter((id) => !id.startsWith(APPLICATION));
+      if (kept.length) await call(calls.mark({ ids: kept, ...marks }));
+    },
     subscribe: (changed) => {
       const every = setInterval(changed, EVERY);
       return () => clearInterval(every);

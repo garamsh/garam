@@ -1,9 +1,11 @@
+import { SeatApplication } from "@garam/design/seats/application";
 import { ChatCard } from "@garam/design/chat/card/card";
 import { useCallback, useMemo, useState } from "react";
 
 import { Kind } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
 import type { CoworkCore } from "../core/coworkCore";
 import type { HubCore } from "../core/hub";
+import type { Core } from "../core/place";
 import type { Registration, SeatView } from "../core/registeredBots";
 import { useT } from "../i18n";
 import { nameOf } from "../lib/names";
@@ -14,10 +16,17 @@ import { HeldMessage, HeldTaskRequest } from "./HeldMessage";
 import { OwnerAsk } from "./OwnerAsk";
 import { SiteAddressNotice } from "./SiteAddress";
 import { InboxSeat, type SeatCore, seatKey } from "./InboxSeat";
+import { seatsPort, useSeatsEnv } from "../teams/seatsPort";
+import {
+  type Application,
+  readApplications,
+  SEATS_CHANGED,
+} from "./applications";
 import { useHeldNames } from "./useHeldNames";
 import { useWaitingReads } from "./useWaitingReads";
 
 const noSeats = async (): Promise<SeatView[]> => [];
+const noApplications = async () => ({ list: [] as Application[] });
 const noRegistrations = async (): Promise<Registration[]> => [];
 
 // What waits on this PC, drawn in the place a row of it is answered:
@@ -32,6 +41,8 @@ export function WaitingAnswer({
   seats,
   organizations = new Map(),
   newAccount = () => {},
+  keeper,
+  account = "",
 }: {
   core: HubCore;
   cowork?: CoworkCore;
@@ -45,6 +56,9 @@ export function WaitingAnswer({
   organizations?: ReadonlyMap<string, string>;
   // Goes to Settings' AI accounts.
   newAccount?: () => void;
+  // Answers the applications for the seats the person keeps.
+  keeper?: Core;
+  account?: string;
 }) {
   const t = useT();
   const waiting = useWaitingReads(core);
@@ -61,6 +75,21 @@ export function WaitingAnswer({
   });
   const seatsRead = usePolled(seats ? seats.seats : noSeats);
   const seatList = seatsRead.data;
+  const seatsEnv = useSeatsEnv();
+  const seatPort = useMemo(
+    () => keeper && seatsPort(keeper, account),
+    [keeper, account],
+  );
+  const [org = "", seatId = ""] = id.split("/");
+  const applications = usePolled(
+    useCallback(
+      () =>
+        keeper && source === "application"
+          ? readApplications(keeper, account, [org])
+          : noApplications(),
+      [keeper, account, source, org],
+    ),
+  );
   const [said, say] = useState<string>();
   // The read that had the thing, and then the lists.
   const after = useCallback(
@@ -79,6 +108,26 @@ export function WaitingAnswer({
 
   const body = () => {
     switch (source) {
+      case "application": {
+        const one = applications.data?.list.find((of) => of.seat.id === seatId);
+        return (
+          seatPort &&
+          one && (
+            <SeatApplication
+              key={id}
+              env={seatsEnv}
+              port={seatPort}
+              org={org}
+              organization={organizations.get(org) ?? org}
+              seat={one.seat}
+              done={after(() => {
+                applications.refresh();
+                dispatchEvent(new Event(SEATS_CHANGED));
+              })}
+            />
+          )
+        );
+      }
       case "seat": {
         const seat = seatList?.find((one) => seatKey(one) === id);
         return (

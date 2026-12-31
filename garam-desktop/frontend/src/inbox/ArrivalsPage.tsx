@@ -6,11 +6,13 @@ import { useMemo } from "react";
 
 import type { CoworkCore } from "../core/coworkCore";
 import type { HubCore } from "../core/hub";
+import type { Core } from "../core/place";
 import type { Registration } from "../core/registeredBots";
 import { workTaskCalls } from "../core/workTasks";
 import { useFormat, useLanguage, useT } from "../i18n";
 import { message } from "../lib/message";
 import type { Word as AppWord } from "../messages.en";
+import { readApplications } from "./applications";
 import { type ArrivalsCalls, arrivalsPort, myInboxCalls } from "./arrivalsPort";
 import { arrivalsWhen } from "./arrivalsWhen";
 import type { SeatCore } from "./InboxSeat";
@@ -31,6 +33,8 @@ export function ArrivalsPage({
   seats,
   organizations,
   newAccount,
+  keeper,
+  account,
   openTask,
   openPage,
   openChat,
@@ -44,6 +48,9 @@ export function ArrivalsPage({
   seats?: SeatCore;
   organizations?: ReadonlyMap<string, string>;
   newAccount?: () => void;
+  // Reads and answers the applications for the seats the person keeps.
+  keeper?: Core;
+  account?: string;
   // The space is empty for a task of the person's own.
   openTask: (org: string, task: string) => void;
   openPage: (org: string, page: string, comment?: string) => void;
@@ -63,13 +70,19 @@ export function ArrivalsPage({
           sendMail: core.sendMail,
           participants: core.participants,
           exchanged: core.exchanged,
+          applications:
+            keeper &&
+            (() =>
+              readApplications(keeper, account ?? "", [
+                ...(organizations?.keys() ?? []),
+              ])),
           replyPage: async (org, page, thread, body) => {
             await cowork.comments!.add({ space: org, page }, { body, thread });
           },
         },
         (key) => t(key as AppWord),
       ),
-    [calls, core, cowork, t],
+    [calls, core, cowork, keeper, account, organizations, t],
   );
   const env = useMemo(() => {
     const follow = (link: string) => {
@@ -97,6 +110,8 @@ export function ArrivalsPage({
             seats={seats}
             organizations={organizations}
             newAccount={newAccount}
+            keeper={keeper}
+            account={account}
             held={row.held}
             answered={answered}
           />
@@ -112,6 +127,8 @@ export function ArrivalsPage({
     seats,
     organizations,
     newAccount,
+    keeper,
+    account,
     openTask,
     openPage,
     openChat,

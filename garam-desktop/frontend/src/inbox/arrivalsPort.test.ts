@@ -189,4 +189,27 @@ describe("arrivalsPort", () => {
     await p.compose!.send("rex", "do this");
     expect(calls.sendMail).toHaveBeenCalledWith("rex", "do this", "");
   });
+
+  it("lists an application as the reader's turn and marks none", async () => {
+    const { calls } = port([]);
+    const p = arrivalsPort(
+      {
+        ...(calls as unknown as ArrivalsCalls),
+        applications: async () => ({
+          list: [{ org: "acme", seat: { id: "s1", name: "Support" } as never }],
+        }),
+      },
+      (key) => key,
+    );
+    const { rows, yours } = await p.read({ done: false });
+    expect(rows[0]).toMatchObject({
+      title: "Support",
+      space: { id: "acme", name: "Acme" },
+      turn: true,
+      held: { source: "application", id: "acme/s1" },
+    });
+    expect(yours).toBe(3);
+    await p.mark([rows[0]!.id], { read: true });
+    expect(calls.mark).not.toHaveBeenCalled();
+  });
 });

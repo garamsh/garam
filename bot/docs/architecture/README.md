@@ -167,7 +167,7 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0143` — A cluster Bot's process reports its availability to the connector, which alone writes the condition
 - `0147` — A workspace on a PC reaches no network of that PC, at a public address either, amending ADR 0055
 - `0148` — A bot's mailbox piles up and starts nothing, and a task begins with its owner's instruction or a person's turn
-- `0149` — An adapter ends every process of a task before it begins another
+- `0149` — A run's processes, and its way to the place's own tools, end before another run begins
 
 ### Modules
 

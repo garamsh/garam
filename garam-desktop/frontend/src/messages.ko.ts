@@ -18,7 +18,6 @@ import { commentWordsKo } from "./cowork/messages.comments.ko";
 // The app's words in Korean. Every word of the English is here, which
 // the type checks.
 export const ko: Record<Word, string> = {
-  "admin.roleFailed": "내 역할을 읽지 못했습니다: {reason}",
   "menu.chat": "채팅",
   "menu.products": "제품",
   "menu.mybots": "내 봇",
@@ -257,17 +256,6 @@ export const ko: Record<Word, string> = {
   "earlier.notAllowed": "{name}은(는) 격리 없이 실행할 수 없습니다.",
   "earlier.busy": "{name}이(가) 일하고 있거나 기다리는 일이 있습니다.",
   "earlier.failed": "바꾸지 못했습니다. {reason}",
-  "permissions.canUpdate": "조직 바꾸기",
-  "permissions.canInvite": "사람 초대하기",
-  "permissions.canGroup": "그룹 만들기",
-  "permissions.canRule": "권한 규칙 쓰기",
-  "permissions.canCluster": "클러스터 등록하기",
-  "permissions.canBot": "봇 만들기",
-  "permissions.canAudit": "감사 기록 보기",
-  "computers.failed": "컴퓨터를 읽지 못했습니다: {reason}",
-  "computers.noClusters":
-    "아직 클러스터가 없습니다. garam.sh 조직의 커넥터에서 ‘봇 클러스터’로 등록하세요.",
-  "computers.registered": "{date}에 등록",
 
   "profile.signIn": "로그인",
   "profile.disconnectedUnreached":
@@ -344,29 +332,6 @@ export const ko: Record<Word, string> = {
   "groups.chooseWho": "대상 선택",
   "groups.participants": "참여자",
   "groups.leadShort": "그룹은 리더를 통해 움직입니다.",
-  "members.owner": "소유자",
-  "members.admin": "관리자",
-  "members.member": "구성원",
-  "members.roleTitle": "{name}의 역할 바꾸기",
-  "members.roleAsk":
-    "{name}님을 {role}(으)로 바꿀까요? 조직에서 할 수 있는 일이 곧바로 달라집니다.",
-  "members.roleConfirm": "역할 바꾸기",
-  "members.noName": "이름이 없습니다",
-  "members.remove": "{name} 내보내기",
-  "members.removeAsk":
-    "{name}님을 조직에서 내보낼까요? 이 조직의 모든 팀과 프로젝트에서 한꺼번에 빠집니다. 다른 조직은 그대로입니다.",
-  "members.removeConfirm": "내보내기",
-  "members.transfer": "{name}님에게 소유권 넘기기",
-  "members.transferAsk":
-    "소유권을 {name}님에게 넘길까요? 그분이 소유자가 되고 나는 그분의 지금 역할을 맡습니다. 다른 소유자는 그대로입니다.",
-  "members.transferConfirm": "소유권 넘기기",
-  "members.team": "팀",
-  "members.addToTeam": "팀에 넣기…",
-  "members.addTitle": "{name}을(를) 팀에 넣기",
-  "members.add": "넣기",
-  "members.cancel": "취소",
-  "members.readFailed": "구성원을 읽지 못했습니다: {reason}",
-  "members.changeFailed": "구성원을 바꾸지 못했습니다: {reason}",
   ...settingsKo,
   "error.app.unanswered": "제때 답이 없습니다",
   "error.skill.changed": "본 뒤에 글이 바뀌었습니다. 다시 확인하세요.",

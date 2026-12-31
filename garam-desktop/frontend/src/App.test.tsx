@@ -619,32 +619,6 @@ test("leaving a settings screen with text nothing has sent asks first", async ()
   ).toBeDefined();
 });
 
-test("a role that could not be read says so and is read again", async () => {
-  const organizationRole = vi
-    .fn()
-    .mockRejectedValueOnce(new Error("refused"))
-    .mockResolvedValue("admin");
-  render(
-    <App
-      core={{
-        ...coreOf(async () => []),
-        ...organizationsOf([{ id: "o1", name: "Acme" }], "o1"),
-        organizationRole,
-      }}
-    />,
-  );
-  fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
-  fireEvent.click(await screen.findByRole("button", { name: "General" }));
-  expect(
-    await screen.findByText("Couldn’t read your role: refused"),
-  ).toBeDefined();
-  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-  await waitFor(() =>
-    expect(screen.queryByText("Couldn’t read your role: refused")).toBeNull(),
-  );
-  expect(screen.getByRole("button", { name: "General" })).toBeDefined();
-});
-
 // The menu of a person with this answer for their role in "a/b".
 function inOrganization(organizationRole: () => Promise<string>) {
   const openLink = vi.fn();

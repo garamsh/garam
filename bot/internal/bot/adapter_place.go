@@ -24,4 +24,12 @@ type AdapterPlace interface {
 	// Rewrite asks for the workspace's tokens to be written again at once: the adapter refused both
 	// tokens, as a restarted one whose token directory is empty does.
 	Rewrite()
+	// BeginRun gives the run its own tokens of the tools the place serves by a run's way, which no run
+	// before it can use (interface 7's WAY-1). It is asked before the run's task is given, again with
+	// the same run or not, and while nothing of a run before is left where ends is set: whether the
+	// adapter says when that is (interface 2's LEFT-1). Without ends the tokens are of no run.
+	BeginRun(ctx context.Context, run string, ends bool) error
+	// EndRun ends what BeginRun gave, which opens nothing from then on. Where the place cannot be asked
+	// now, it is asked again until it was, and before another run begins.
+	EndRun(ctx context.Context)
 }

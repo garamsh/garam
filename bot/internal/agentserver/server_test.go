@@ -249,6 +249,7 @@ func TestServer_BeginsNothingWhileAProcessOfAnEndedTaskIsLeft(t *testing.T) {
 		assert.Equal(t, v1alpha1.SessionEnding, state())
 		require.Equal(t, http.StatusAccepted, do(http.MethodPost, "sessions/s/tasks", task("two")).Code)
 		time.Sleep(time.Minute)
+		assert.Equal(t, v1alpha1.SessionEnding, state(), "a task that waits hides what is left")
 		assert.Equal(t, []string{"one begins", "one ends"}, did())
 
 		// The session's delete gives up waiting where its caller does, and no other session begins.

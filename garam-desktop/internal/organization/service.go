@@ -28,20 +28,8 @@ type Account interface {
 	BotUsage(ctx context.Context, id string) (BotUsage, error)
 	// Members answers id's people with their roles.
 	Members(ctx context.Context, id string) ([]Member, error)
-	// SetMemberRole changes a member's role in id.
-	SetMemberRole(ctx context.Context, id, member, role string) error
-	// RemoveMember removes a member from id.
-	RemoveMember(ctx context.Context, id, member string) error
-	// TransferOwnership hands the account's ownership of id to member.
-	TransferOwnership(ctx context.Context, id, member string) error
 	// LeaveOrg ends the account's membership of id.
 	LeaveOrg(ctx context.Context, id string) error
-	// Profile answers what garam says of id.
-	Profile(ctx context.Context, id string) (Profile, error)
-	// RenameOrg gives id another name.
-	RenameOrg(ctx context.Context, id, name string) error
-	// SetErrands turns id's members' errands on or off.
-	SetErrands(ctx context.Context, id string, on bool) error
 }
 
 // Participants is who can be shown to an organization.
@@ -101,25 +89,10 @@ type Service interface {
 	// Members answers id's people with their roles, for a signed-in
 	// account that belongs to it.
 	Members(ctx context.Context, id string) ([]Member, error)
-	// SetMemberRole changes a member's role in id. The platform
-	// decides what the account may change.
-	SetMemberRole(ctx context.Context, id, member, role string) error
-	// RemoveMember removes a member from id, with their teams and
-	// projects there.
-	RemoveMember(ctx context.Context, id, member string) error
-	// TransferOwnership hands the account's ownership of id to member.
-	TransferOwnership(ctx context.Context, id, member string) error
 	// LeaveMembership ends the account's membership of id on the
 	// platform only. Leave then forgets id on this PC; the two are
 	// apart so a failed forget is retried without leaving again.
 	LeaveMembership(ctx context.Context, id string) error
-	// Profile answers what garam says of id.
-	Profile(ctx context.Context, id string) (Profile, error)
-	// Rename gives id another name, on the platform and then on this
-	// PC. The platform decides what the account may change.
-	Rename(ctx context.Context, id, name string) error
-	// SetErrands turns id's members' errands on or off.
-	SetErrands(ctx context.Context, id string, on bool) error
 }
 
 type service struct {
@@ -203,56 +176,11 @@ func (s *service) Members(ctx context.Context, id string) ([]Member, error) {
 	return s.account.Members(ctx, id)
 }
 
-func (s *service) SetMemberRole(ctx context.Context, id, member, role string) error {
-	if !s.account.SignedIn(ctx) {
-		return ErrSignedOut
-	}
-	return s.account.SetMemberRole(ctx, id, member, role)
-}
-
-func (s *service) RemoveMember(ctx context.Context, id, member string) error {
-	if !s.account.SignedIn(ctx) {
-		return ErrSignedOut
-	}
-	return s.account.RemoveMember(ctx, id, member)
-}
-
-func (s *service) TransferOwnership(ctx context.Context, id, member string) error {
-	if !s.account.SignedIn(ctx) {
-		return ErrSignedOut
-	}
-	return s.account.TransferOwnership(ctx, id, member)
-}
-
 func (s *service) LeaveMembership(ctx context.Context, id string) error {
 	if !s.account.SignedIn(ctx) {
 		return ErrSignedOut
 	}
 	return s.account.LeaveOrg(ctx, id)
-}
-
-func (s *service) Profile(ctx context.Context, id string) (Profile, error) {
-	if !s.account.SignedIn(ctx) {
-		return Profile{}, ErrSignedOut
-	}
-	return s.account.Profile(ctx, id)
-}
-
-func (s *service) Rename(ctx context.Context, id, name string) error {
-	if !s.account.SignedIn(ctx) {
-		return ErrSignedOut
-	}
-	if err := s.account.RenameOrg(ctx, id, name); err != nil {
-		return err
-	}
-	return s.repository.Rename(ctx, id, name)
-}
-
-func (s *service) SetErrands(ctx context.Context, id string, on bool) error {
-	if !s.account.SignedIn(ctx) {
-		return ErrSignedOut
-	}
-	return s.account.SetErrands(ctx, id, on)
 }
 
 func (s *service) Overview(ctx context.Context) (Overview, error) {

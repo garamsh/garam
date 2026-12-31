@@ -10,6 +10,7 @@ import 'package:garam_mobile/devices/phone_keys.dart';
 import 'package:garam_mobile/host/host_port.dart';
 import 'package:garam_mobile/host/unlinked_host.dart';
 
+import '../demo/fake_cowork.dart';
 import '../demo/fake_devices.dart';
 import '../demo/fake_link.dart';
 import '../demo/fake_lock.dart';
@@ -42,6 +43,7 @@ Future<void> open(
 }) async {
   await tester.pumpWidget(
     GaramApp(
+      cowork: FakeCowork(),
       host: host,
       lock: FakeLock(on: false),
       session: session ?? FakeSession(),

@@ -7,7 +7,6 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/x509"
 	"encoding/json"
 	"flag"
 	"os"
@@ -93,14 +92,6 @@ func newActor(t *testing.T, kind remote.Kind, role remote.Role, name string, sui
 		ApprovalKey: &remote.ApprovalKey{Alg: remote.AlgorithmP256, Key: point(t, a.approval)},
 		IdentityKey: point(t, a.identity), Kind: kind, Name: name, Role: role, Suites: suites,
 	}
-	if kind == remote.KindBrowser {
-		spki, err := x509.MarshalPKIXPublicKey(a.approval.Public())
-		require.NoError(t, err)
-		a.device.ApprovalKey = &remote.ApprovalKey{
-			Alg: remote.AlgorithmWebAuthnES256, Credential: []byte("credential 1"), Key: spki,
-			Origin: "https://chat.example.org", RPID: "chat.example.org",
-		}
-	}
 	for _, one := range change {
 		one(&a.device)
 	}
@@ -120,23 +111,23 @@ func (a actor) receiving(suite int64) *ecdh.PrivateKey {
 // one for every other suite the device names. A device with both has
 // the numbers 2n-1 and 2n, one with one key the number n.
 func (a actor) receivingKeys(n int64) []remote.ReceivingKey {
-	var others, browsers []int64
+	var others, aes []int64
 	for _, suite := range a.device.Suites {
 		if suite == remote.SuiteAES {
-			browsers = append(browsers, suite)
+			aes = append(aes, suite)
 		} else {
 			others = append(others, suite)
 		}
 	}
 	if others == nil {
-		return []remote.ReceivingKey{{Key: a.p256.PublicKey().Bytes(), Number: n, Suites: browsers}}
+		return []remote.ReceivingKey{{Key: a.p256.PublicKey().Bytes(), Number: n, Suites: aes}}
 	}
-	if browsers == nil {
+	if aes == nil {
 		return []remote.ReceivingKey{{Key: a.x25519.PublicKey().Bytes(), Number: n, Suites: others}}
 	}
 	return []remote.ReceivingKey{
 		{Key: a.x25519.PublicKey().Bytes(), Number: 2*n - 1, Suites: others},
-		{Key: a.p256.PublicKey().Bytes(), Number: 2 * n, Suites: browsers},
+		{Key: a.p256.PublicKey().Bytes(), Number: 2 * n, Suites: aes},
 	}
 }
 
@@ -210,16 +201,16 @@ func resign(t *testing.T, purpose string, s remote.Signed, key *ecdsa.PrivateKey
 }
 
 // cast is the devices the vectors are of.
-type cast struct{ pc, laptop, phone, browser actor }
+type cast struct{ pc, laptop, phone, tablet actor }
 
 func newCast(t *testing.T, seed uint64) cast {
 	t.Helper()
 	cryptotest.SetGlobalRandom(t, seed)
 	return cast{
-		pc:      newActor(t, remote.KindPC, remote.RoleBoth, "Studio PC", []int64{1, 2}),
-		laptop:  newActor(t, remote.KindPC, remote.RoleHost, "노트북", []int64{1, 2}),
-		phone:   newActor(t, remote.KindPhone, remote.RoleViewer, "Phone 📱", []int64{1}),
-		browser: newActor(t, remote.KindBrowser, remote.RoleViewer, "Browser", []int64{2}),
+		pc:     newActor(t, remote.KindPC, remote.RoleBoth, "Studio PC", []int64{1, 2}),
+		laptop: newActor(t, remote.KindPC, remote.RoleHost, "노트북", []int64{1, 2}),
+		phone:  newActor(t, remote.KindPhone, remote.RoleViewer, "Phone 📱", []int64{1}),
+		tablet: newActor(t, remote.KindPhone, remote.RoleViewer, "Tablet", []int64{2}),
 	}
 }
 

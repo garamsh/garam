@@ -348,6 +348,10 @@ type Task struct {
 	// Marks are what the turn took from what hub tools gave it
 	// (ADR-0450 decision 13), beside those its message came with.
 	Marks Marks
+	// Under is how the bot's isolation stood when the turn was given,
+	// where UnderKept says the hub keeps it.
+	Under     string
+	UnderKept bool
 }
 
 // Sends are the marks of all the turn writes.

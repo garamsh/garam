@@ -109,9 +109,11 @@ export interface Block {
     doneAt?: number;
   };
   by: string;
-  // A table: its header row first, then a row for each line of the
-  // page it was made from.
+  // A table: its header row first, then its rows, each cell as a
+  // line's text is, and how each column is aligned: "", ":--", "--:"
+  // or ":-:".
   rows?: string[][];
+  align?: string[];
   // A canvas: what was drawn on it, one SVG path a stroke.
   strokes?: string[];
   // A file line of an older body, which holds no bytes: only its name

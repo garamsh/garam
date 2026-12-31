@@ -170,30 +170,28 @@ again. It links to no PC, and says so on Home and Chat.
   nothing opens.
 - **Android libraries are pinned by version**, with no file of their
   hashes.
-- **Decided, not built: no browser is a device**
-  ([ADR-0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)),
-  so what the two points below do for a browser goes.
-- **The settings list the account's devices and allow a new PC or a
-  browser**: each device but this phone can be taken away once the person
-  says so. The person first chooses a phone, a PC or a browser, which the
-  phone's offer and the approval at garam name, and a code of another
-  kind of device is refused. For a PC or a browser this phone reads the
-  new device's code; for a phone it shows one, with the time it has left,
-  and the new phone reads it. Either way it says what the device is and
-  what it will get, and signs only after the phone's own check; there is
-  no way back while that runs. While it asks, the phone keeps looking
-  at garam, and an approval that is over there closes the question; it
-  looks again before the check and before it gives the entry. A code
-  whose time is over, or that was read, is shown no longer. All of it goes through one port, `DevicesPort`, which
-  only a build with remote use has an implementation of (`PhoneDevices`).
-- **A browser can also be allowed by numbers**, where the camera cannot
-  read its code: the person types the number the browser shows, then types
-  into the browser the number this phone shows, and says so on the phone,
-  which nothing else tells it. The question and the phone's own check
-  follow as for a code. A wrong number ends the approval, and so does
-  leaving. The phone counts the wrong ones beside the kept list, where
-  signing out does not clear the count; the fifth within an hour ends
-  numbers for an hour. An approval the browser ends allows nothing.
+- **The settings list the account's devices and allow a new phone or PC**:
+  each device but this phone can be taken away once the person says so.
+  The person first chooses a phone or a PC, which the phone's offer and
+  the approval at garam name, and a code of another kind of device is
+  refused. For a PC this phone reads the new PC's code; for a phone it
+  shows one, with the time it has left, and the new phone reads it. Either
+  way it says what the device is and what it will get, and signs only
+  after the phone's own check; there is no way back while that runs. While
+  it asks, the phone keeps looking at garam, and an approval that is over
+  there closes the question; it looks again before the check and before it
+  gives the entry. A code whose time is over, or that was read, is shown
+  no longer. All of it goes through one port, `DevicesPort`, which only a
+  build with remote use has an implementation of (`PhoneDevices`).
+- **A PC can also be allowed by numbers**, where the camera cannot read
+  its code, may not be used or does not open: the person types the number
+  the new PC shows, then types into that PC the number this phone shows,
+  and says so on the phone, which nothing else tells it. The question and
+  the phone's own check follow as for a code. A wrong number ends the
+  approval, and so does leaving. The phone counts the wrong ones beside
+  the kept list, where signing out does not clear the count; the fifth
+  within an hour ends numbers for an hour. An approval the new PC ends
+  allows nothing.
 - **The device list is read off the kept list.** Names, kinds and when
   each was added come from its entries, and from garam only which are
   connected. The list says where it is behind garam's, and where the two
@@ -208,7 +206,7 @@ again. It links to no PC, and says so on Home and Chat.
   garam answered or not. Where the list cannot be read the screen says so
   and can look again.
 - **The phone trusts the list it took itself** (`lib/devices/`,
-  `specs/remote-devices` §5): entries and browsers' leavings are kept in
+  `specs/remote-devices` §5): entries are kept in
   the Keychain or the Keystore's storage, and only ones that go on from
   them by the rules are added. Where garam's list parted from the kept one
   the phone claims nothing from then on. Another account's list or one
@@ -290,7 +288,7 @@ again. It links to no PC, and says so on Home and Chat.
   `garam-mobile/remote/`, which draws, stores and connects nothing
   ([ADR-0461](./adr/0461-the-phone-app-signs-and-seals-with-boringssl-through-one-file-and-writes-only-the-order-that-hpke-gives.md)).
   BoringSSL does the computing and one file calls it. It has what a
-  viewer does by `specs/remote-devices/`: the list and the leavings, key
+  viewer does by `specs/remote-devices/`: the list, key
   documents, both approvals, envelopes, their numbers, and the words.
   What garam or a host alone does is in `lib/remote`. Its tests read the
   specification's vectors in their place, open what `lib/remote` sealed,

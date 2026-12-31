@@ -10,6 +10,7 @@ import 'package:garam_mobile/design/icons.dart';
 import 'package:garam_mobile/design/mix.dart';
 import 'package:garam_mobile/design/tokens.g.dart';
 import 'package:garam_mobile/devices/devices_port.dart';
+import 'package:garam_mobile/devices/scan_screen.dart';
 import 'package:garam_mobile/devices/qr_card.dart';
 import 'package:garam_mobile/devices/pc_words.dart';
 import 'package:garam_mobile/host/unlinked_host.dart';
@@ -149,53 +150,6 @@ void main() {
     // And it is asked again the next time.
     await choose(tester, 'PC');
     expect(devices.asked.single, endsWith(' add computer'));
-  });
-
-  testWidgets('a browser in the list has its own mark', (tester) async {
-    await open(tester, FakeDevices()..kindOfNotebook = DeviceKind.browser);
-    Finder mark(LineIcon icon) =>
-        find.byWidgetPredicate((w) => w is Line && w.icon == icon);
-    expect(mark(LineIcon.globe), findsOneWidget);
-    await tester.tap(find.text('빼기').last);
-    await tester.pumpAndSettle();
-    expect(mark(LineIcon.globe), findsNWidgets(2));
-  });
-
-  testWidgets('a browser is named and told what it gets', (tester) async {
-    final devices = FakeDevices();
-    await open(tester, devices);
-    await choose(tester, '브라우저');
-    expect(devices.asked.single, endsWith(' add browser'));
-    expect(find.text('브라우저에 나온 QR을 맞춰 주세요'), findsOneWidget);
-    devices.see!('RD1.code');
-    await tester.pumpAndSettle();
-
-    expect(find.text('이 브라우저를\n허용할까요?'), findsOneWidget);
-    expect(find.text('Chrome, macOS'), findsOneWidget);
-    expect(find.text('대화만 하는 브라우저'), findsOneWidget);
-    expect(
-      find.byWidgetPredicate((w) => w is Line && w.icon == LineIcon.globe),
-      findsOneWidget,
-    );
-    expect(find.textContaining('"웹에서 쓰기"를 켠 PC의 봇들과'), findsOneWidget);
-    expect(find.textContaining('대화를 모두 읽고'), findsNothing);
-    await tester.tap(find.text('허용'));
-    await tester.pumpAndSettle();
-    expect(find.text('브라우저를 허용했습니다'), findsOneWidget);
-    expect(find.textContaining('"웹에서 쓰기"를 켜세요'), findsOneWidget);
-    expect(find.textContaining('새 PC'), findsNothing);
-  });
-
-  testWidgets('a browser that is not allowed is told where to begin again', (
-    tester,
-  ) async {
-    final devices = FakeDevices()..allows = null;
-    await open(tester, devices);
-    await reach(tester, devices, '브라우저');
-    await tester.tap(find.text('허용'));
-    await tester.pumpAndSettle();
-    expect(find.text('허용하지 못했습니다. 브라우저에서 QR을 다시 띄워 주세요.'), findsOneWidget);
-    expect(tester.takeException(), isFormatException);
   });
 
   testWidgets('cancelling allows nothing', (tester) async {
@@ -637,29 +591,27 @@ void main() {
     expect(devices.cancelled, 1);
   });
 
-  /// From the settings to the number a browser shows.
+  /// From the settings to the number a new PC shows.
   Future<void> byNumbers(WidgetTester tester, FakeDevices devices) async {
     await open(tester, devices);
-    await choose(tester, '브라우저');
+    await choose(tester, 'PC');
     await tester.tap(find.text('숫자로 연결'));
     await tester.pumpAndSettle();
   }
 
-  testWidgets('a browser is connected by numbers and then allowed', (
-    tester,
-  ) async {
+  testWidgets('a PC is connected by numbers and then allowed', (tester) async {
     final devices = FakeDevices();
     await byNumbers(tester, devices);
     // The camera's approval is over before the other begins.
     expect(devices.cancelled, 1);
-    expect(find.text('브라우저에 나온 숫자를\n적어 주세요'), findsOneWidget);
+    expect(find.text('새 PC에 나온 숫자를\n적어 주세요'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), '482913');
     await tester.pumpAndSettle();
     expect(find.text('706'), findsOneWidget);
     expect(find.text('254'), findsOneWidget);
     expect(find.text('1분 52초 남음'), findsOneWidget);
-    expect(find.text('브라우저에 이 숫자를 적은 뒤\n"다음"을 누르세요.'), findsOneWidget);
+    expect(find.text('새 PC에 이 숫자를 적은 뒤\n"다음"을 누르세요.'), findsOneWidget);
     await tester.tap(find.text('다음'));
     await tester.pumpAndSettle();
 
@@ -668,10 +620,10 @@ void main() {
     await tester.tap(find.text('허용'));
     await tester.pumpAndSettle();
     expect(devices.asked.last, endsWith('allow'));
-    expect(find.text('브라우저를 허용했습니다'), findsOneWidget);
+    expect(find.text('새 PC에서도 연결을 눌러 주세요.'), findsOneWidget);
   });
 
-  testWidgets('a browser that gives up allows nothing', (tester) async {
+  testWidgets('a new PC that gives up allows nothing', (tester) async {
     final devices = FakeDevices();
     await byNumbers(tester, devices);
     await tester.enterText(find.byType(TextField), '482913');
@@ -728,7 +680,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('2분이 지나\n연결을 멈췄습니다'), findsOneWidget);
-    expect(find.text('휴대폰과 브라우저에서\n다시 시작해 주세요.'), findsOneWidget);
+    expect(find.text('휴대폰과 새 PC에서\n다시 시작해 주세요.'), findsOneWidget);
   });
 
   testWidgets('turning back from the number goes to the camera', (
@@ -861,12 +813,25 @@ void main() {
     await second(tester);
     expect(tester.takeException(), isA<FormatException>());
 
-    expect(find.text('추가하지 못했습니다. 브라우저에서 처음부터 다시 해 주세요.'), findsOneWidget);
+    expect(find.text('추가하지 못했습니다. 새 PC에서 처음부터 다시 해 주세요.'), findsOneWidget);
   });
 
-  testWidgets('only a browser is offered the numbers', (tester) async {
-    await open(tester, FakeDevices());
-    await choose(tester, 'PC');
-    expect(find.text('숫자로 연결'), findsNothing);
-  });
+  for (final (case_, notice) in <(String, ScanNotice?)>[
+    ('open', null),
+    ('not allowed', CameraDenied(() {})),
+    ('not there', const CameraFailed()),
+  ]) {
+    testWidgets('a PC is offered the numbers with the camera $case_', (
+      tester,
+    ) async {
+      await open(tester, FakeDevices());
+      await choose(tester, 'PC');
+      tester.widget<ScanNotices>(find.byType(ScanNotices)).notice.value =
+          notice;
+      await tester.pump();
+      await tester.tap(find.text('숫자로 연결'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsOneWidget);
+    });
+  }
 }

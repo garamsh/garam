@@ -47,7 +47,7 @@
 - A run costs the bot's process one call to open its way, one write and one call to end it. While the connector cannot be reached no run begins that has such a tool, as none began without its session's tokens.
 - An end that cannot be delivered is tried again until it is, and before the next run. Until then the way's tokens stand, ten minutes at most past the last answer.
 - A connector that starts again leaves a run in hand without its tools until its way's tokens are written anew. The services it reaches through the gateway are refused meanwhile, where garam takes no token of no run. That is up to five seconds past the first dial it answers, and the dials' own back-off comes before it: a second, doubling to a minute while the connector is away.
-- `garam-bot daemon` marks no tool as reached by a way, and its runs' tools at a PC are as before.
+- `garam-bot daemon` marks the tools its owner's client serves `way` (ADR 0146).
 - A gateway that is lost with its node holds back, for 40 seconds at most and once, the next run of each bot it had a run's token for.
 - What the gateways hold is in the connector's memory alone. Its end breaks every stream, on which they drop what they hold. One that cannot see the end, as where the connector's node is lost, finds it within the same 40 seconds.
 - With a gateway that opens no stream, a service a bot uses all through a run costs garam an exchange each ten seconds, and a run that begins within ten seconds of the end of the one before may have a request refused that takes the token kept from it. Those ten seconds are a time the connector's clock gives and the gateway's clock reads: one ten seconds ahead refuses every token of a run as expired, and one behind keeps it longer by as much.

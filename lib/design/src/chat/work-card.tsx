@@ -207,7 +207,13 @@ export function WorkLine({
     <>
       <WorkMark state={work.state} say={say} />
       {work.state === "stopped" && <span>{say("work.stopped")}</span>}
-      {total > 0 && <span>{say("work.stepCount", { count: total })}</span>}
+      {total > 0 && (
+        <span>
+          {say(total === 1 ? "work.stepCountOne" : "work.stepCount", {
+            count: total,
+          })}
+        </span>
+      )}
       <span className="tabular-nums">
         {duration(lasted(work, Date.parse(work.startedAt)), say)}
       </span>

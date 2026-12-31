@@ -567,7 +567,7 @@ test("Ctrl+K finds pages, people and settings by name and opens one by the keys 
   await show(searched());
   toMenu("Teams");
 
-  fireEvent.click(screen.getByRole("button", { name: /^Find/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^Search/ }));
   await screen.findByRole("dialog", { name: /Find a page/ });
   await vi.waitFor(() => {
     typeIn("ro");

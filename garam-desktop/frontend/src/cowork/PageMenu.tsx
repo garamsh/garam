@@ -23,6 +23,7 @@ export function pageMenu({
   setDialog,
   setAsked,
   t,
+  botsHere,
 }: {
   cowork: CoworkSpace;
   node: CoworkNode | undefined;
@@ -34,9 +35,11 @@ export function pageMenu({
   setDialog: (dialog: PageDialog) => void;
   setAsked: (asked: string | undefined) => void;
   t: ReturnType<typeof useT>;
+  // Whether there is a bot of this PC to ask.
+  botsHere: boolean;
 }) {
   const ask =
-    node && askable(node) && cowork.askBot
+    node && askable(node) && botsHere && cowork.askBot
       ? () => {
           setAsked(undefined);
           setDialog("ask");

@@ -16,6 +16,7 @@ import type { Participant } from "../../bindings/github.com/garamsh/garam/garam-
 
 import { HubAvatar } from "../components/HubAvatar";
 import { useFormat, useT } from "../i18n";
+import { useBotsHere } from "../lib/platform";
 import { ownBot } from "./ownBot";
 import { sentWhen } from "../lib/sentWhen";
 import { answeredInTime, type TaskCalls, telling } from "../core/tasks";
@@ -52,6 +53,7 @@ export function TaskErrand({
   // Opens a bot's own chat, by its participant's ID.
   openChat?: (participant: string) => void;
 }) {
+  const botsHere = useBotsHere();
   const t = useT();
   const format = useFormat();
   const space = task.org ?? "";
@@ -121,6 +123,9 @@ export function TaskErrand({
   // The shared parts name their words, which are the app's.
   const words: ErrandT = (word, vars) => t(word as "assign.action", vars);
   const { for: owner, by, at, note } = current.last;
+  // Where no bot runs a task is not given from here; what another PC's
+  // bot was given still shows.
+  if (!botsHere && !current.errand) return null;
   return (
     <SharedTaskErrand
       {...screen}

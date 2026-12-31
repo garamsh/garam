@@ -24,6 +24,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	syncatomic "sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -68,6 +69,8 @@ type Store struct {
 	// personal keeps the personal space's tasks and the list of the
 	// pages moved to them.
 	personal *personaltask.Store
+	// tasksMoved says a move to the records has run through.
+	tasksMoved syncatomic.Bool
 	// between, where set, runs between two batches of a move: a test's
 	// way to write a page there.
 	between func()

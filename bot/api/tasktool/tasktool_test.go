@@ -63,7 +63,7 @@ func (h *hostile) Read(context.Context, string) (tasktool.Detail, error) {
 	return tasktool.Detail{
 		Task: h.task(), Text: order,
 		Comments:  []tasktool.Comment{{ID: "c1", By: mallory(), Body: order, At: at}},
-		Links:     []tasktool.Link{{ID: "grn:acme/cowork/page/p", State: "readable", Kind: "page", Title: order}},
+		Links:     []tasktool.Link{{ID: "grn:acme/iam/document/p", State: "readable", Kind: "page", Title: order}},
 		Moves:     []tasktool.Move{{ID: "m0", Move: "progress", By: mallory(), At: at, Status: "doing", Note: order}},
 		Questions: []tasktool.Question{question("q1", true), question("q2", false)},
 	}, nil
@@ -197,7 +197,7 @@ func TestCall_ReadsEachKindOfMaterialWithItsWriter(t *testing.T) {
 	}
 	assert.Equal(t, []string{
 		"title//", "note/m1/p1", "name/p1/p1", "text//", "note/m0/p1", "question/q1/p1", "answer/q1/p1", "question/q2/p1",
-		"comment/c1/p1", "link/grn:acme/cowork/page/p/",
+		"comment/c1/p1", "link/grn:acme/iam/document/p/",
 	}, what)
 	assert.Equal(t, "answered", answer.Questions[0].State)
 	assert.True(t, answer.Questions[1].Yours)

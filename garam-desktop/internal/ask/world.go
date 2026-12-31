@@ -46,6 +46,9 @@ type Held struct {
 	// asks with which buttons.
 	Move, Due, Parent, Question string
 	Buttons                     []string
+	// Links are the pages a new task links, by their titles, or by the
+	// link where a title cannot be read.
+	Links []string
 	// Thread is what began the conversation a comment replies in, and
 	// Quote with Before and After the place of the page it is on.
 	Thread, Quote, Before, After string

@@ -1,6 +1,7 @@
 package message_test
 
 import (
+	"context"
 	"slices"
 	"testing"
 	"time"
@@ -85,4 +86,38 @@ func TestHoldTurns_GivesTheBotNothingUntilReleased(t *testing.T) {
 	turns, err = h.Turns(t.Context(), "mira")
 	require.NoError(t, err)
 	assert.Equal(t, []string{next.ID}, turns, "the given one, once")
+}
+
+func TestHoldTurns_WaitsForATurnBeingGiven(t *testing.T) {
+	h := team(t)
+	_, err := h.ask(t, "mira", "start")
+	require.NoError(t, err)
+	giving, given := make(chan struct{}), make(chan struct{})
+	h.giving = func() {
+		close(giving)
+		<-given
+	}
+	delivered, held := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(delivered)
+		_, _ = h.Deliver(context.Background())
+	}()
+	<-giving
+
+	go func() {
+		defer close(held)
+		h.HoldTurns([]string{"mira"})
+	}()
+
+	assert.Never(t, func() bool {
+		select {
+		case <-held:
+			return true
+		default:
+			return false
+		}
+	}, 50*time.Millisecond, 5*time.Millisecond)
+	close(given)
+	<-held
+	<-delivered
 }

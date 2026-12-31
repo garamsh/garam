@@ -8,11 +8,7 @@ export function dayClock(
   at: string,
   format: ReturnType<typeof useFormat>,
 ): string {
-  const time = {
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  } as const;
+  const time = { hour: "numeric", minute: "2-digit" } as const;
   const days = Math.abs(
     Math.round(
       (new Date(at).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) /

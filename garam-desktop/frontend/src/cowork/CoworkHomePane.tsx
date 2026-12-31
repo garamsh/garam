@@ -7,7 +7,7 @@ import type { ComponentProps } from "react";
 
 import { kindIcon } from "./CoworkPicker";
 import type { Person } from "../core/coworkCore";
-import { useLanguage, useT } from "../i18n";
+import { useLocale, useT } from "../i18n";
 
 // The most pages the home lists, as the web's does (ADR-0415).
 const LATEST = 20;
@@ -123,7 +123,7 @@ function Rows({
   create?: { label: string; run: () => void };
 }) {
   const t = useT();
-  const { spoken } = useLanguage();
+  const locale = useLocale();
   const titles = new Map(all.map((page) => [page.id, page.title]));
   const rows: HomeRow[] = pages.map((page) => ({
     id: page.id,
@@ -138,7 +138,7 @@ function Rows({
   return (
     <CoworkHome
       title={title}
-      locale={spoken}
+      locale={locale}
       now={new Date()}
       words={{
         empty,

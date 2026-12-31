@@ -48,8 +48,10 @@ function Line({
         <span className="min-w-0 flex-1 truncate">
           {title || t("untitled")}
         </span>
-        <span className="shrink-0 text-xs text-muted-foreground">{state}</span>
-        <span className="ml-4 flex max-w-32 min-w-0 shrink-0 items-center gap-2 text-xs text-muted-foreground">
+        <span className="w-20 shrink-0 truncate text-xs text-muted-foreground">
+          {state}
+        </span>
+        <span className="ml-4 flex w-32 shrink-0 items-center gap-2 text-xs text-muted-foreground max-sm:w-5">
           <Face
             id={who.id}
             called={called}

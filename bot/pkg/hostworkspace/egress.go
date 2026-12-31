@@ -37,7 +37,7 @@ type egressRules struct {
 	// any lets every destination through: developer mode's.
 	any bool
 	// login are the engine's own sign-in and model hosts (Profile.Hosts): each is reached on port 443
-	// at a public address that is not the host's own whatever else the rules say, and its stream is
+	// at a public address outside the PC's networks whatever else the rules say, and its stream is
 	// tunnelled unopened (bot ADR 0099 decision 5).
 	login []string
 	// renewing is told of each connection to the one of login where the engine renews its login.
@@ -46,7 +46,7 @@ type egressRules struct {
 	// for the Bot goes through the Bot's proxy socket rather than straight out.
 	gateway *gatewayRoute
 	// names, where set, is all the rules there are: the browser's. Only a host of the list is
-	// reached, on port 80 or 443, at a public address that is not the host's own, so a name that
+	// reached, on port 80 or 443, at a public address outside the PC's networks, so a name that
 	// resolves to a loopback, private, link-local or node address is refused as an address is.
 	names []string
 	// pcTold is set where whoever made the rules follows the addresses of a PC around this Linux, which the
@@ -72,11 +72,11 @@ func (r egressRules) loginHost(host string) bool {
 }
 
 // loginAllows reports whether a login host's address and port may be reached: port 443 of a public
-// address that is not the host's own.
+// address.
 func loginAllows(addr netip.Addr, port uint16) bool {
 	addr = addr.Unmap()
 
-	return port == 443 && publicaddr.Is(addr) && !hostAddress(addr)
+	return port == 443 && publicaddr.Is(addr)
 }
 
 // hostIn reports whether host is one of names: each a name, or "*." and a domain, which takes the
@@ -98,15 +98,15 @@ func hostIn(names []string, host string) bool {
 
 // allows reports whether the workspace may open a TCP connection to addr on port. A spec with
 // rules is held to them; a rule-less one on the public network reaches a public address
-// (publicaddr.Is) that is not the host's own (NET-1). UDP leaves no workspace, so a UDP rule allows
-// nothing here.
+// (publicaddr.Is). UDP leaves no workspace, so a UDP rule allows nothing here. What of it is the host's own
+// or its networks' the proxy refuses (egressProxy.refusesPC).
 func (r egressRules) allows(addr netip.Addr, port uint16) bool {
 	addr = addr.Unmap()
 	if r.any {
 		return true
 	}
 	if r.names != nil {
-		return browserPort(port) && publicaddr.Is(addr) && !hostAddress(addr)
+		return browserPort(port) && publicaddr.Is(addr)
 	}
 	if len(r.rules) > 0 {
 		for _, rule := range r.rules {
@@ -116,11 +116,8 @@ func (r egressRules) allows(addr netip.Addr, port uint16) bool {
 		}
 		return false
 	}
-	if !r.public || !publicaddr.Is(addr) {
-		return false
-	}
 
-	return !hostAddress(addr)
+	return r.public && publicaddr.Is(addr)
 }
 
 func portIn(ranges []v1alpha1.PortRange, port uint16) bool {
@@ -134,23 +131,6 @@ func portIn(ranges []v1alpha1.PortRange, port uint16) bool {
 	}
 
 	return false
-}
-
-// hostAddress reports whether addr leads to one of the host's own: a workspace on the public network
-// reaches none (NET-1). An address the host cannot list counts as its own.
-func hostAddress(addr netip.Addr) bool {
-	addrs, err := net.InterfaceAddrs()
-	if err != nil {
-		return true
-	}
-	own := make([]netip.Prefix, 0, len(addrs))
-	for _, a := range addrs {
-		if prefix, err := netip.ParsePrefix(a.String()); err == nil {
-			own = append(own, prefix)
-		}
-	}
-
-	return pcaddress.LeadsTo(own, addr)
 }
 
 // egressProxy is one workspace's HTTP proxy on the host: CONNECT for any TCP stream, and an
@@ -222,41 +202,100 @@ func (e *egressProxy) narrow(rules egressRules) {
 		}
 	}
 	e.mu.Unlock()
-	e.closeAll(closed)
+	e.closeAll(closed, errRefused.Error())
 }
 
-func (e *egressProxy) closeAll(conns []*ruledConn) {
+// closeAll closes conns and logs why.
+func (e *egressProxy) closeAll(conns []*ruledConn, why string) {
 	for _, conn := range conns {
-		e.log.Info("egress closed", "destination", conn.to)
+		e.log.Info("egress closed", "destination", conn.to, "reason", why)
 		_ = conn.Close()
 	}
 }
 
-// followPC closes every open connection to an address that became the PC's, until the proxy closes. Where the
-// addresses are told no more, the open connections stay and dial opens none.
+// refusesPC is why addr, which the rules let through, is not reached as the PC's: it is one of its addresses or
+// in one of their networks, as they are now, or that cannot be told.
+func (e *egressProxy) refusesPC(addr netip.Addr) error {
+	if err := e.pc.Refuses(addr); err != nil {
+		return err
+	}
+	if !e.heldToHere(addr) {
+		return nil
+	}
+	here, err := e.net.Addresses()
+	if err != nil {
+		return err
+	}
+	if pcaddress.LeadsInto(here, addr) {
+		return pcaddress.Refusal(addr)
+	}
+
+	return nil
+}
+
+// heldToHere reports whether addr is refused where it is this machine's own or in a network of it. Developer
+// mode reaches everything, and an address that is not public is reached only by a rule that names it.
+func (e *egressProxy) heldToHere(addr netip.Addr) bool { return !e.rules.any && publicaddr.Is(addr) }
+
+// followPC closes every open connection to an address that became the PC's or one of its networks', until the
+// proxy closes. While the addresses cannot be read, the open connections stay and dial opens none.
 func (e *egressProxy) followPC(every time.Duration) {
 	ticker := time.NewTicker(every)
 	defer ticker.Stop()
+	told := pcNetworks{of: "the PC", read: e.pc.Networks}
+	here := pcNetworks{of: "this machine", read: e.net.Addresses}
+	if e.rules.any {
+		here.read = func() ([]netip.Prefix, error) { return nil, nil }
+	}
 	for {
 		select {
 		case <-e.closed:
 			return
 		case <-ticker.C:
 		}
-		networks, err := e.pc.Networks()
-		if err != nil {
-			continue
-		}
+		toldNow, hereNow := told.look(e.log), here.look(e.log)
 		e.mu.Lock()
 		var closed []*ruledConn
 		for conn := range e.open {
-			if pcaddress.LeadsTo(networks, conn.to.Addr()) {
+			if to := conn.to.Addr(); pcaddress.LeadsInto(toldNow, to) || e.heldToHere(to) && pcaddress.LeadsInto(hereNow, to) {
 				closed = append(closed, conn)
 			}
 		}
 		e.mu.Unlock()
-		e.closeAll(closed)
+		e.closeAll(closed, "it became an address of this PC or of a network it is on")
 	}
+}
+
+// pcNetworks are the networks of a PC as followPC reads them from one source, and what it logged of them.
+type pcNetworks struct {
+	of      string
+	read    func() ([]netip.Prefix, error)
+	unknown bool
+	wide    map[netip.Prefix]bool
+}
+
+// look gives the networks as they are now, none where they cannot be read. It logs once when they become unknown
+// or known, and once each network that is too wide to be one.
+func (n *pcNetworks) look(log *slog.Logger) []netip.Prefix {
+	networks, err := n.read()
+	switch {
+	case err != nil && !n.unknown:
+		log.Warn("the addresses of "+n.of+" are not known, so new connections are refused", "error", err)
+	case err == nil && n.unknown:
+		log.Info("the addresses of " + n.of + " are known")
+	}
+	n.unknown = err != nil
+	for _, p := range networks {
+		if pcaddress.TooWide(p) && !n.wide[p] {
+			if n.wide == nil {
+				n.wide = map[netip.Prefix]bool{}
+			}
+			n.wide[p] = true
+			log.Warn("a network of "+n.of+" is ignored: none is this wide", "network", p)
+		}
+	}
+
+	return networks
 }
 
 // allows reports whether the rules over addresses, narrowed or not, let a connection to addr on port through.
@@ -273,7 +312,7 @@ func (r egressRules) told() runnerEgressRules {
 	return runnerEgressRules{Rules: r.rules, Public: r.public}
 }
 
-// ruled keeps conn among the open ones, or closes it where the rules were narrowed while it was opened. The
+// ruled keeps conn among the open ones, or closes it where the rules were narrowed or its address became the PC's while it was opened. The
 // rules do not hold one to a login host.
 func (e *egressProxy) ruled(conn net.Conn, to netip.AddrPort, login bool) (net.Conn, error) {
 	c := &ruledConn{Conn: conn, proxy: e, to: to, login: login}
@@ -286,6 +325,11 @@ func (e *egressProxy) ruled(conn net.Conn, to netip.AddrPort, login bool) (net.C
 	if !login && !e.allows(to.Addr(), to.Port()) {
 		_ = c.Close()
 		return nil, fmt.Errorf("%w: %s", errRefused, to)
+	}
+	// The PC may have joined the address's network, or what it told may have run out, while it was dialled.
+	if err := e.refusesPC(to.Addr()); err != nil {
+		_ = c.Close()
+		return nil, fmt.Errorf("%w: %s: %w", errRefused, to, err)
 	}
 
 	return c, nil
@@ -301,9 +345,7 @@ func startEgress(path string, rules egressRules, log *slog.Logger, network hostn
 	if rules.pcTold {
 		e.pc = e.pc.Required()
 	}
-	if e.pc.Set() {
-		go e.followPC(time.Second)
-	}
+	go e.followPC(time.Second)
 	e.forward = &httputil.ReverseProxy{
 		Rewrite: func(r *httputil.ProxyRequest) { r.Out.Host = r.In.Host },
 		Transport: &http.Transport{
@@ -425,7 +467,7 @@ func closeWrite(c net.Conn) {
 // refuse answers a destination the rules do not allow with 403, and any other failure with 502.
 func (e *egressProxy) refuse(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.Is(err, errRefused) {
-		e.log.Info("egress refused", "destination", r.Host)
+		e.log.Info("egress refused", "destination", r.Host, "reason", err)
 		http.Error(w, err.Error(), http.StatusForbidden)
 		return
 	}
@@ -478,7 +520,7 @@ func (e *egressProxy) dial(ctx context.Context, _, address string) (net.Conn, er
 		if !asLogin && !e.allows(addr, uint16(port)) {
 			continue
 		}
-		if err := e.pc.Refuses(addr); err != nil {
+		if err := e.refusesPC(addr); err != nil {
 			pcs = err
 			continue
 		}

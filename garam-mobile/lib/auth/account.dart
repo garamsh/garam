@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../deletion/deletion_port.dart';
+import '../sign_ins/closed_changes.dart';
 import '../sign_ins/ways_port.dart';
 import 'device_key.dart';
 import 'dpop.dart';
@@ -63,12 +64,14 @@ class Account extends ChangeNotifier implements WaysPort {
     this.openPatience = const Duration(seconds: 30),
     this.forgetDevice,
     this.sessionChanged,
+    this.closedChanges = const ClosedChanges(),
   }) : endpoint = _origin(endpoint),
        _http = http ?? HttpClient();
 
   /// The deployment's origin.
   final Uri endpoint;
   final TokenVault vault;
+  final ClosedChanges closedChanges;
   final DeviceKey key;
   final IdentityProviders identity;
   final DateTime Function() now;
@@ -678,7 +681,12 @@ class Account extends ChangeNotifier implements WaysPort {
     final access = await renewing(accessToken);
     if (access == null) throw const SignInFailed('nobody is signed in');
     final answer = await _call(method, path, access, body);
-    if (answer.$1 != HttpStatus.unauthorized) return answer;
+    // A 401 that names its reason refuses what was sent, a mailed code
+    // or a provider's token, and sending it again would spend another
+    // try. One that names none says the session's token ran out.
+    if (answer.$1 != HttpStatus.unauthorized || answer.$2['reason'] != null) {
+      return answer;
+    }
     final tokens = _tokens;
     final renewed = await renewing(
       tokens == null || tokens.access != access
@@ -818,6 +826,122 @@ class Account extends ChangeNotifier implements WaysPort {
   }
 
   @override
+  Future<List<SignInChange>> signInChanges() async {
+    final (status, me) = await _wayCall('GET', '/v1/me');
+    if (status != HttpStatus.ok) {
+      throw const MethodRefused(MethodRefusal.unreachable);
+    }
+    final told = me['signInChanges'];
+    if (told is! List<Object?>) return const [];
+    final closed = await closedChanges.read();
+    return [
+      for (final change in told)
+        if (change
+            case {
+              'id': final String id,
+              'kind': final String kind,
+              'change': final String what,
+              'at': final String at,
+            }
+            when !closed.contains(id))
+          if (DateTime.tryParse(at) case final moment?)
+            SignInChange(
+              id: id,
+              kind: kind,
+              added: what == 'added',
+              at: moment,
+            ),
+    ]..sort((a, b) => b.at.compareTo(a.at));
+  }
+
+  @override
+  Future<void> closeSignInChange(SignInChange change) async {
+    final closed = await closedChanges.read();
+    final kept = [...closed, change.id];
+    // garam tells of a change for thirty days, so the latest are enough.
+    await closedChanges.write(
+      kept.sublist(kept.length > 50 ? kept.length - 50 : 0),
+    );
+  }
+
+  @override
+  Future<ProvenWay?> proveProvider(SignInWith way) async {
+    final (IdCredential, Map<String, Object?>)? asked;
+    try {
+      asked = await _ask(way);
+    } on SignInRefused {
+      throw const MethodRefused(MethodRefusal.proof);
+    }
+    if (asked == null) return null;
+    final given = asked.$1;
+    return _Proven(
+      way,
+      given.name,
+      () => _addWay({
+        way.name: {'idToken': given.idToken},
+      }),
+    );
+  }
+
+  @override
+  Future<MailedWay> mailWayCode(String email) async {
+    final int status;
+    final Object? json;
+    try {
+      (status, json) = await _askCode(email)
+          .timeout(const Duration(seconds: 30));
+    } on Exception catch (error) {
+      debugPrint('no code asked: ${error.runtimeType}');
+      throw const MethodRefused(MethodRefusal.unreachable);
+    }
+    final body = json is Map<String, Object?>
+        ? json
+        : const <String, Object?>{};
+    final flow = body['flow'];
+    if (status == HttpStatus.accepted && flow is String) {
+      return _MailedForWay(
+        (code, password) => _addWay({
+          'email': {
+            'email': email,
+            'flow': flow,
+            'code': code,
+            'password': ?password,
+          },
+        }),
+      );
+    }
+    throw MethodRefused(switch (status) {
+      HttpStatus.badRequest => MethodRefusal.notAddress,
+      HttpStatus.tooManyRequests => MethodRefusal.tooMany,
+      HttpStatus.conflict when body['reason'] == 'mail_suppressed' =>
+        MethodRefusal.mailSuppressed,
+      HttpStatus.conflict when body['reason'] == 'mail_unconfigured' =>
+        MethodRefusal.mailOff,
+      _ => MethodRefusal.unreachable,
+    });
+  }
+
+  Future<void> _addWay(Map<String, Object?> proven) async {
+    final (status, body) = await _wayCall('POST', '/v1/me/sign-ins', proven);
+    if (status == HttpStatus.created) return;
+    final reason = body['reason'];
+    throw MethodRefused(switch (status) {
+      HttpStatus.badRequest when reason == null => MethodRefusal.notTaken,
+      HttpStatus.unauthorized when reason == 'code_rejected' =>
+        MethodRefusal.codeRejected,
+      HttpStatus.unauthorized when reason == 'id_token_rejected' =>
+        MethodRefusal.proof,
+      HttpStatus.forbidden when reason == 'sign_in_again' =>
+        MethodRefusal.signInAgain,
+      HttpStatus.conflict when reason == 'way_elsewhere' =>
+        MethodRefusal.elsewhere,
+      HttpStatus.conflict when reason == 'way_exists' => MethodRefusal.exists,
+      HttpStatus.tooManyRequests => MethodRefusal.tooMany,
+      _ => MethodRefusal.unreachable,
+    });
+  }
+
+  @override
   Future<void> removeSignInMethod(String kind) async {
     final (status, body) = await _wayCall(
       'DELETE',
@@ -842,10 +966,11 @@ class Account extends ChangeNotifier implements WaysPort {
 
   Future<(int, Map<String, Object?>)> _wayCall(
     String method,
-    String path,
-  ) async {
+    String path, [
+    Object? body,
+  ]) async {
     try {
-      return await callApi(method, path);
+      return await callApi(method, path, body);
     } on Exception catch (error) {
       debugPrint('ways unanswered: ${error.runtimeType}');
       throw const MethodRefused(MethodRefusal.unreachable);
@@ -937,7 +1062,10 @@ class Account extends ChangeNotifier implements WaysPort {
       );
       if (read.dueAt == null && _who == null) {
         try {
-          _who = await _whoIs(access);
+          final asked = _session;
+          final who = await _whoIs(access);
+          // Another may have signed in meanwhile.
+          if (asked == _session) _who = who;
         } on Exception catch (error) {
           debugPrint('person unread: ${error.runtimeType}');
         }
@@ -975,8 +1103,10 @@ class Account extends ChangeNotifier implements WaysPort {
   Future<String> _same() async {
     if (_who == null) {
       try {
+        final asked = _session;
         final (status, body, _) = await _get('/v1/me');
-        _who = _person(status, body);
+        // Another may have signed in meanwhile.
+        if (asked == _session) _who = _person(status, body);
       } on Exception catch (error) {
         debugPrint('person unread: ${error.runtimeType}');
       }
@@ -1071,6 +1201,14 @@ class Account extends ChangeNotifier implements WaysPort {
     } else {
       throw const DeletionRefused(DeletionRefusal.unreachable);
     }
+  }
+
+  @override
+  Future<void> openProfile() async {
+    await launchUrl(
+      endpoint.replace(pathSegments: ['console', 'settings', 'profile']),
+      mode: LaunchMode.externalApplication,
+    );
   }
 
   @override
@@ -1299,4 +1437,28 @@ class _Mailed implements MailedCode {
     String? name,
     bool separate = false,
   }) => _use(code, password, name, separate);
+}
+
+class _Proven implements ProvenWay {
+  _Proven(this.way, this.name, this._add);
+
+  @override
+  final SignInWith way;
+
+  @override
+  final String? name;
+
+  final Future<void> Function() _add;
+
+  @override
+  Future<void> add() => _add();
+}
+
+class _MailedForWay implements MailedWay {
+  _MailedForWay(this._add);
+
+  final Future<void> Function(String code, String? password) _add;
+
+  @override
+  Future<void> add(String code, {String? password}) => _add(code, password);
 }

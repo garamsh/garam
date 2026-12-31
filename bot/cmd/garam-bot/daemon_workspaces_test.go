@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/bot/internal/pcaddress"
 	"github.com/garamsh/garam/bot/pkg/containerworkspace"
 )
 
@@ -50,6 +51,21 @@ func TestWorkspacesOf_TakesAClaudeFolderAtAPCAlone(t *testing.T) {
 	cfg.options.Kind = "pc"
 	provider, closeProvider, _, err := workspacesOf(t.Context(), cfg, "place")
 	require.NoError(t, err)
+	assert.Len(t, provider, 1)
+	assert.NoError(t, closeProvider())
+}
+
+// A container's filter does not know the addresses of a PC around this Linux.
+func TestWorkspacesOf_LinksNoContainerProviderInALinuxOfGaramsOwn(t *testing.T) {
+	cfg := daemonConfig{containerHost: "unix:///engine.sock", helperImage: fixtureImage, workspaceImages: map[string]string{"claude-code": fixtureImage}}
+	cfg.options.Logger = slog.New(slog.DiscardHandler)
+	t.Setenv(pcaddress.Variable, "/run/garam-pc/pc-addresses")
+	_, _, _, err := workspacesOf(t.Context(), cfg, "place")
+	require.ErrorContains(t, err, "a Linux of garam's own")
+
+	require.NoError(t, os.Unsetenv(pcaddress.Variable))
+	provider, closeProvider, _, err := workspacesOf(t.Context(), cfg, "place")
+	require.NoError(t, err, "the control")
 	assert.Len(t, provider, 1)
 	assert.NoError(t, closeProvider())
 }

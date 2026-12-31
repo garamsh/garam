@@ -207,7 +207,7 @@ export function Face({
   return (
     <span
       aria-hidden
-      style={{ minWidth: size, fontSize: size * 0.55 }}
+      style={{ minWidth: size, height: size, fontSize: size * 0.55 }}
       className={cn(
         "inline-flex aspect-square shrink-0 items-center justify-center rounded-full px-0.5 leading-none font-semibold",
         tint(id),

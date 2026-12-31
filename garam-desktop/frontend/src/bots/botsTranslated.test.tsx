@@ -122,13 +122,13 @@ test("a bot's look setting is in Korean", () => {
   expect(screen.getAllByRole("radio", { name: "없음" })).toHaveLength(3);
 });
 
-test("times are on 24 hours in Korean and in English", () => {
+test("times are told as the words' language tells them", () => {
   const at = new Date(2026, 2, 4, 21, 5).toISOString();
   const Time = () => (
     <time>{useFormat().time(at, { hour: "2-digit", minute: "2-digit" })}</time>
   );
   korean(<Time />);
-  expect(screen.getByText("21:05")).toBeTruthy();
+  expect(screen.getByText("오후 09:05")).toBeTruthy();
   cleanup();
   localStorage.setItem("garam-desktop:language", "en");
   render(
@@ -138,5 +138,5 @@ test("times are on 24 hours in Korean and in English", () => {
       <Time />
     </LanguageProvider>,
   );
-  expect(screen.getByText("21:05")).toBeTruthy();
+  expect(screen.getByText("09:05 PM")).toBeTruthy();
 });

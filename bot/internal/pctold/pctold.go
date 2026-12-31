@@ -5,6 +5,8 @@
 //
 //	{"until": 1234.5, "wall": 1767225600.5, ...}
 //
+// The file and its folder belong to root or to the reader's own account, and no other may write either.
+//
 // "until" is the uptime of the Linux in seconds, its sleep included (CLOCK_BOOTTIME), that the rest holds to,
 // at most 30 seconds from now. "wall" is what the wall clock of the Linux says at that moment: where the two
 // clocks no longer agree, the Linux stood still or its clock was set, and the file holds no more. A reader
@@ -17,8 +19,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"math"
 	"os"
+	"path/filepath"
 	"time"
 )
 
@@ -80,11 +84,25 @@ func (f File) Read(v any) error {
 }
 
 func (f File) content() ([]byte, error) {
+	folder, err := os.Stat(filepath.Dir(f.path))
+	if err != nil {
+		return nil, err
+	}
+	if err := ours(folder); err != nil {
+		return nil, err
+	}
 	file, err := os.Open(f.path)
 	if err != nil {
 		return nil, err
 	}
 	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if err := ours(info); err != nil {
+		return nil, err
+	}
 	raw, err := io.ReadAll(io.LimitReader(file, maxFile+1))
 	if err != nil {
 		return nil, err
@@ -94,6 +112,19 @@ func (f File) content() ([]byte, error) {
 	}
 
 	return raw, nil
+}
+
+// ours is why another account than root and this process's own could have written what info is of, a file or its
+// folder.
+func ours(info fs.FileInfo) error {
+	if by, ok := owner(info); !ok || by != 0 && by != os.Geteuid() {
+		return fmt.Errorf("%s belongs to an account that is neither root nor this one", info.Name())
+	}
+	if info.Mode().Perm()&0o022 != 0 {
+		return fmt.Errorf("others than its owner may write %s", info.Name())
+	}
+
+	return nil
 }
 
 // holds is why what a file says to the uptime until, when the wall clock says wall, holds no more.

@@ -83,6 +83,19 @@ void main() {
     );
   });
 
+  test('each screen the release can start on is one it waits for', () {
+    final waits = RegExp(
+      RegExp("grep -qE '([^']+)'")
+          .firstMatch(File('device/launch.sh').readAsStringSync())![1]!,
+    );
+    final words = jsonDecode(
+      File('lib/l10n/app_en.arb').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    for (final key in ['needScreenLock', 'signInPassword', 'offlineTitle']) {
+      expect(waits.hasMatch(words[key] as String), isTrue, reason: key);
+    }
+  });
+
   group('the script', () {
     late Directory root;
 

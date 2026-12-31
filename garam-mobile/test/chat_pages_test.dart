@@ -615,6 +615,32 @@ void main() {
       expect(told.last, ['step a done', 'step b running']);
     });
 
+    test('has the time of a step only once it ended', () async {
+      await watch();
+      await answer((id) => page([worked('running', steps: 2)], answers: id));
+      final told = <List<Duration?>>[];
+      final steps = views
+          .watchSteps(_chatId, 'one')
+          .listen((all) => told.add([for (final one in all) one.lasted]));
+      addTearDown(steps.cancel);
+      await pumpEventQueue();
+
+      await hearSteps(5, [
+        {...step('a', 'done'), 'endedAt': 2100},
+        step('b', 'running'),
+      ]);
+
+      expect(told.last, [const Duration(seconds: 2), null]);
+    });
+
+    test('reads a state it does not know as running', () async {
+      await follow('running');
+
+      await hearSteps(5, [step('a', 'paused')]);
+
+      expect(told.last, ['step a running']);
+    });
+
     test('takes the answer to its latest request alone', () async {
       await follow('running');
 

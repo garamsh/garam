@@ -436,8 +436,6 @@ export const botsEn = {
   "unisolate.registered":
     "A bot registered with an organization can't run without isolation.",
   "unisolate.confined": "This bot can't run without isolation.",
-  "unisolate.noOwnSignIn":
-    "This AI can't sign in separately for each bot, so isolation can't be turned off.",
   "unisolate.title": "Turn off isolation of {name}",
   "unisolate.act": "Turn off isolation",
   "unisolate.changes": "What changes",

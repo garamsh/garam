@@ -128,6 +128,12 @@ class WorldStore implements ListStore {
   KeptList? kept;
   String? named;
 
+  Pending? beginning;
+  @override
+  Future<Pending?> pending() async => beginning;
+  @override
+  Future<void> keepPending(Pending? pending) async => beginning = pending;
+
   @override
   Future<KeptList?> read() async => kept;
   @override

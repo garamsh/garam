@@ -1,6 +1,8 @@
 # ADR 0223: A bot lists the tools of each connector it was given under the connector's name, and the hub checks every call
 
-> Status: accepted
+> Status: accepted; decision 2 amended by
+> [ADR-0483](./0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)
+> (an allowed call may wait for a press; not built)
 > Date: 2026-12-11
 
 Drafted for #2386, which reserves no number: 0223 is the next free one

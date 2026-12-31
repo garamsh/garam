@@ -93,6 +93,15 @@
       }
     }
   },
+  "sendWaits": "A send is waiting to be allowed",
+  "allowSendOn": "Allow the send on {pc}",
+  "@allowSendOn": {
+    "placeholders": {
+      "pc": {
+        "type": "String"
+      }
+    }
+  },
   "answerOnPc": "Answer it on your PC",
   "answerWhenOn": "You can answer once the PC is on",
   "answerSending": "Sending",

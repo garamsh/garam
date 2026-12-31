@@ -18,12 +18,20 @@ class ChatScreen extends StatefulWidget {
     required this.host,
     required this.chatId,
     required this.now,
+    required this.onOpenSend,
+    required this.onHome,
     this.onRelink,
   });
 
   final HostPort host;
   final String chatId;
   final DateTime Function() now;
+
+  /// Opens the screen that allows the send of the card.
+  final void Function(String cardId) onOpenSend;
+
+  /// Goes back to Home, where what waits is listed.
+  final VoidCallback onHome;
 
   /// Joins the account's list, where this phone is in another.
   final VoidCallback? onRelink;
@@ -43,52 +51,75 @@ class _ChatScreenState extends State<ChatScreen> {
         : SystemUiOverlayStyle.dark,
     child: Scaffold(
       body: SafeArea(
-        child: StreamBuilder<Chat>(
-          stream: _chat,
-          builder: (context, snapshot) {
-            // Nothing stays of a chat the phone holds no more.
-            final chat = snapshot.connectionState == ConnectionState.done
-                ? null
-                : snapshot.data;
-            return Column(
-              children: [
-                ChatHeader(chat),
-                Expanded(
-                  child: chat == null
-                      ? const SizedBox.shrink()
-                      : Conversation(
-                          chat: chat,
-                          now: widget.now,
-                          onTakeBack: (id) =>
-                              widget.host.takeBack(widget.chatId, id),
-                          onSendAgain: (id) =>
-                              widget.host.sendAgain(widget.chatId, id),
-                          onOlder: () => widget.host.loadOlder(widget.chatId),
-                          onRest: (id) =>
-                              widget.host.loadRest(widget.chatId, id),
-                          onSteps: (work) => showSheet<void>(
-                            context,
-                            (_) => StepsSheet(
-                              host: widget.host,
-                              chatId: widget.chatId,
-                              workId: work,
+        child: StreamBuilder<Home>(
+          stream: _home,
+          builder: (context, home) => StreamBuilder<Chat>(
+            stream: _chat,
+            builder: (context, snapshot) {
+              // Nothing stays of a chat the phone holds no more.
+              final chat = snapshot.connectionState == ConnectionState.done
+                  ? null
+                  : snapshot.data;
+              return Column(
+                children: [
+                  ChatHeader(chat),
+                  Expanded(
+                    child: chat == null
+                        ? const SizedBox.shrink()
+                        : Conversation(
+                            chat: chat,
+                            now: widget.now,
+                            onTakeBack: (id) =>
+                                widget.host.takeBack(widget.chatId, id),
+                            onSendAgain: (id) =>
+                                widget.host.sendAgain(widget.chatId, id),
+                            onOlder: () => widget.host.loadOlder(widget.chatId),
+                            onRest: (id) =>
+                                widget.host.loadRest(widget.chatId, id),
+                            onSteps: (work) => showSheet<void>(
+                              context,
+                              (_) => StepsSheet(
+                                host: widget.host,
+                                chatId: widget.chatId,
+                                workId: work,
+                              ),
                             ),
+                            onAllow: _allowing(chat, home.data),
                           ),
-                        ),
-                ),
-                StreamBuilder<Home>(
-                  stream: _home,
-                  builder: (context, home) => home.data is OtherListHome
+                  ),
+                  home.data is OtherListHome
                       ? ListDiffers(onRelink: widget.onRelink, docked: true)
                       : _foot(chat),
-                ),
-              ],
-            );
-          },
+                ],
+              );
+            },
+          ),
         ),
       ),
     ),
   );
+
+  /// The way to allow a send of this chat: its own screen where one send
+  /// can be told, else Home. Null where this phone cannot allow it: the
+  /// PC cannot be reached, or takes the answer on itself alone.
+  VoidCallback? _allowing(Chat chat, Home? home) {
+    if (!chat.pcOn) return null;
+    final sends = [
+      if (home is HostHome)
+        for (final pc in home.pcs)
+          for (final entry in pc.entries)
+            if (entry.kind == EntryKind.send &&
+                entry.chatId == widget.chatId &&
+                entry.answered == null)
+              entry,
+    ];
+    final here = sends.where((entry) => entry.here).toList();
+    // None held says nothing: the list may not have come yet.
+    if (sends.isNotEmpty && here.isEmpty) return null;
+    return here.length == 1
+        ? () => widget.onOpenSend(here.single.id)
+        : widget.onHome;
+  }
 
   Widget _foot(Chat? chat) {
     if (chat == null) return const SizedBox.shrink();

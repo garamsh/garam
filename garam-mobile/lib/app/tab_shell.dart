@@ -226,9 +226,16 @@ class _TabShellState extends State<TabShell> {
       host: widget.host,
       chatId: chatId,
       now: widget.now,
+      onOpenSend: _openSend,
+      onHome: _toHome,
       onRelink: _relink,
     ),
   );
+
+  void _toHome() {
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    setState(() => _tab = AppTab.home);
+  }
 
   void _openSend(String cardId) =>
       _push(SendScreen(host: widget.host, cardId: cardId, now: widget.now));

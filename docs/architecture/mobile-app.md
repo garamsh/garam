@@ -142,6 +142,11 @@ until Cowork is read there.
   (`steps.get`), again as they change while the work is in hand, and a
   step shows what it put out. A work that ended well without a step has
   no line, and with the PC off the line opens nothing.
+- **A send that waits under a message is one line there**
+  (`sendWaits`), which says nothing of the send. A press opens the
+  screen that allows it where one send of the chat can be told, and Home
+  otherwise. Where this phone cannot allow it, with the PC off or the
+  send answered on the PC alone, the line names the PC instead.
 - **A phone that no PC has approved is led to linking once**
   (`lib/devices/`): the camera reads the code a PC or another phone
   shows, the person confirms the device it names, and that one allows it

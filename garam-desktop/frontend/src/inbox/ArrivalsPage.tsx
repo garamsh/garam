@@ -97,7 +97,8 @@ export function ArrivalsPage({
         });
       },
       why: (error: unknown) => message(error, t),
-      open: (row: InboxRow) => follow(row.link),
+      open: (row: InboxRow) =>
+        row.held ? openChat(row.from!.id) : follow(row.link),
       openLink: follow,
       answer: (row: InboxRow, answered: () => void) =>
         row.held && !row.outcome ? (

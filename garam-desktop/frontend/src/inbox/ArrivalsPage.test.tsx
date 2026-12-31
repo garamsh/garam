@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { CoworkCore } from "../core/coworkCore";
 import type { HubCore } from "../core/hub";
+import { inboxEn } from "./messages.inbox.en";
 import { ArrivalsPage } from "./ArrivalsPage";
 import type { ArrivalsCalls } from "./arrivalsPort";
 
@@ -99,5 +100,22 @@ describe("ArrivalsPage", () => {
     const { user } = page();
     await user.click(await screen.findByText("A message to Kim"));
     expect(await screen.findByText("the whole of the message")).toBeTruthy();
+  });
+
+  it("holds a title for every kind of thing that waits", () => {
+    for (const source of [
+      "held_message",
+      "held_task",
+      "held_comment",
+      "grant",
+      "owner_ask",
+      "card",
+      "org_card",
+      "site_address",
+      "handled",
+      "orgs",
+      "here",
+    ])
+      expect(inboxEn).toHaveProperty([`inbox.row.${source}`]);
   });
 });

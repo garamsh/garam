@@ -65,6 +65,7 @@ export function WaitingAnswer({
 
   const body = () => {
     switch (source) {
+      case "org_card":
       case "card": {
         const card = cards.find((one) => one.id === id);
         return (

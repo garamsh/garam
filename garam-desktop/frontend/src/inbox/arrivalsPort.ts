@@ -130,7 +130,12 @@ export function arrivalsPort(
         row.turn === "yours" && !!row.of.move && MOVES.includes(row.of.move),
       reply: row.reply as InboxRow["reply"],
       preview: row.preview as InboxRow["preview"],
-      opens: source ? undefined : opensOf(row),
+      // A card is answered here, and said in its bot's chat.
+      opens: source
+        ? /card$/.test(source) && row.from
+          ? "chat"
+          : undefined
+        : opensOf(row),
       held: source ? { source, id: row.of.id } : undefined,
       read: row.read,
       done: row.done,

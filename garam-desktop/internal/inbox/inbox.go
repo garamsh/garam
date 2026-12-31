@@ -73,6 +73,8 @@ const (
 	SourceGrant   = "grant"
 	SourceAsk     = "owner_ask"
 	SourceCard    = "card"
+	// SourceOrgCard is a card of a chat with a bot on a cluster.
+	SourceOrgCard = "org_card"
 	SourceAddress = "site_address"
 )
 

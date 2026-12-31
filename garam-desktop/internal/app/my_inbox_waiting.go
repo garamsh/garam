@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/garamsh/garam/garam-desktop/internal/account"
 	cardask "github.com/garamsh/garam/garam-desktop/internal/ask"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
@@ -23,6 +24,8 @@ type OwnerAsked interface {
 	GrantRequests(ctx context.Context) ([]message.Request, error)
 	OwnerAsks(ctx context.Context) ([]message.Ask, error)
 	OpenCards(ctx context.Context) ([]cardask.Card, error)
+	// OrgCards are the cards of the chats with the bots on clusters.
+	OrgCards(ctx context.Context) ([]account.OrgCard, error)
 	// Exchanged and MarkRead are the mail of the bots on this PC.
 	Exchanged(ctx context.Context, participant string) ([]message.Mail, error)
 	MarkRead(ctx context.Context, id string) error
@@ -212,6 +215,17 @@ func (w *OwnerWaiting) rows(ctx context.Context) (out []inbox.Row, failed []stri
 			continue
 		}
 		add(inbox.SourceCard, "question", c.ID, c.Bot, c.AskedAt, c.Message, "")
+	}
+	bounded, cancel := context.WithTimeout(ctx, orgListWait)
+	defer cancel()
+	cluster, err := w.Asked.OrgCards(bounded)
+	unread(inbox.SourceOrgCard, err)
+	for _, c := range cluster {
+		row := waitingRow(inbox.SourceOrgCard, "question", c.ID, c.AskedAt)
+		row.Title, row.OrgName = inbox.FirstLine(c.Message), c.OrgName
+		row.Org, _ = clusterBot(c.Bot)
+		row.From = &inbox.Sender{ID: c.Bot, Name: c.BotName, Bot: true, Standing: "in_org"}
+		out = append(out, row)
 	}
 	names, err := w.Sites.List(ctx)
 	unread(inbox.SourceAddress, err)

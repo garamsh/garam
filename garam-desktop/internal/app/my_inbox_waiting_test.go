@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	cardask "github.com/garamsh/garam/garam-desktop/internal/ask"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
@@ -29,6 +30,7 @@ type ownerAsked struct {
 	messages []message.Message
 	tasks    []bottool.HeldTask
 	cards    []cardask.Card
+	cluster  []account.OrgCard
 	tasksErr error
 	mails    []message.Mail
 	read     []string
@@ -54,6 +56,8 @@ func (o *ownerAsked) GrantRequests(context.Context) ([]message.Request, error) {
 func (o *ownerAsked) OwnerAsks(context.Context) ([]message.Ask, error) { return nil, nil }
 
 func (o *ownerAsked) OpenCards(context.Context) ([]cardask.Card, error) { return o.cards, nil }
+
+func (o *ownerAsked) OrgCards(context.Context) ([]account.OrgCard, error) { return o.cluster, nil }
 
 type siteNames []siteaddress.Name
 
@@ -221,4 +225,20 @@ func TestMyInboxService_AMailToTheOwnerIsARowThatKeepsItsReadMark(t *testing.T) 
 
 	require.NoError(t, s.Mark(t.Context(), inbox.Marks{IDs: []string{"pc:mail:new"}, Read: yes()}))
 	assert.Equal(t, []string{"new"}, asked.read)
+}
+
+func TestMyInboxService_ACardOfABotOnAClusterIsARowOfItsOrganization(t *testing.T) {
+	at := time.Date(2027, 1, 1, 9, 0, 0, 0, time.UTC)
+	asked := &ownerAsked{cluster: []account.OrgCard{{
+		Card: cardask.Card{Card: card.Card{ID: "k1", Message: "deploy?", AskedAt: at}, Bot: "grn:acme/iam/bot/ops"},
+		OrgName: "Acme", BotName: "Ops",
+	}}}
+
+	list := inboxList(t, inboxOfWaiting(t, asked, siteNames{}, time.Now), false)
+
+	require.Equal(t, []string{"pc:org_card:k1"}, rowIDs(list.Rows))
+	row := list.Rows[0]
+	assert.Equal(t, "acme", row.Org)
+	assert.Equal(t, "Ops", row.From.Name)
+	assert.Equal(t, inbox.TurnYours, row.Turn)
 }

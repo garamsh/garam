@@ -1,0 +1,103 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+
+import type { CoworkCore } from "../core/coworkCore";
+import type { HubCore } from "../core/hub";
+import { ArrivalsPage } from "./ArrivalsPage";
+import type { ArrivalsCalls } from "./arrivalsPort";
+
+const none = async () => [];
+const core = {
+  heldMessages: async () => [
+    {
+      id: "h1",
+      sender: "rex",
+      recipient: "kim",
+      body: "the whole of the message",
+      sentAt: "2027-01-01T09:00:00Z",
+    },
+  ],
+  heldTasks: none,
+  heldComments: none,
+  siteAddresses: none,
+  grantRequests: none,
+  ownerAsks: none,
+  openCards: none,
+  orgCards: none,
+  participants: async () => [{ id: "kim", name: "Kim", kind: "person" }],
+  connectors: none,
+} as unknown as HubCore;
+
+const row = (over: object) => ({
+  at: "2027-01-01T09:00:00Z",
+  turn: "yours",
+  reply: "none",
+  preview: "read",
+  read: true,
+  done: false,
+  edited: false,
+  deleted: false,
+  ...over,
+});
+
+const calls = {
+  list: async () => ({
+    rows: [
+      row({
+        id: "r1",
+        kind: "task",
+        link: "grn:acme/iam/task/t1",
+        title: "Check the invoice",
+        org: "acme",
+        orgName: "Acme",
+        of: { type: "move", id: "m1", move: "assign" },
+      }),
+      row({
+        id: "r2",
+        kind: "request",
+        link: "pc:held_message:h1",
+        title: "A message to Kim",
+        of: { type: "request", id: "h1", source: "held_message" },
+      }),
+    ],
+    yours: 2,
+    orgs: [{ org: "acme", name: "Acme", state: "read" }],
+  }),
+  mark: async () => {},
+  tasks: {
+    list: async () => ({ tasks: [] }),
+    task: async () => ({ task: { last: { id: "m1" } }, previews: [] }),
+  },
+} as unknown as ArrivalsCalls;
+
+function page() {
+  const openTask = vi.fn();
+  render(
+    <ArrivalsPage
+      core={core}
+      cowork={{} as CoworkCore}
+      openTask={openTask}
+      openPage={() => {}}
+      openChat={() => {}}
+      openLink={() => {}}
+      calls={calls}
+    />,
+  );
+  return { openTask, user: userEvent.setup() };
+}
+
+describe("ArrivalsPage", () => {
+  it("opens the task of a row in its organization", async () => {
+    const { openTask, user } = page();
+    await user.click(await screen.findByText("Check the invoice"));
+    await user.click(screen.getByRole("button", { name: "Open task" }));
+    expect(openTask).toHaveBeenCalledWith("acme", "t1");
+  });
+
+  it("shows the whole of what waits on this PC before a press", async () => {
+    const { user } = page();
+    await user.click(await screen.findByText("A message to Kim"));
+    expect(await screen.findByText("the whole of the message")).toBeTruthy();
+  });
+});

@@ -4,6 +4,7 @@ import { canvasEn } from "./cowork/messages.canvas.en";
 import { coworkEn } from "./cowork/messages.cowork.en";
 import { inboxEn } from "./inbox/messages.inbox.en";
 import { tasksEn } from "./tasks/messages.tasks.en";
+import { arrivalsEn } from "./inbox/messages.arrivals.en";
 import { settingsEn } from "./settings/messages.settings.en";
 import { botsEn } from "./bots/messages.bots.en";
 import { chatEn } from "./chat/messages.chat.en";
@@ -374,6 +375,7 @@ export const en = {
   ...storeEn,
   ...inboxEn,
   ...tasksEn,
+  ...arrivalsEn,
   ...shellEn,
   ...orgEn,
   ...seatsEn,

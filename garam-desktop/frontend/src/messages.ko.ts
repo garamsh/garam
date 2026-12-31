@@ -8,6 +8,7 @@ import { coworkKo } from "./cowork/messages.cowork.ko";
 import type { Word } from "./messages.en";
 import { inboxKo } from "./inbox/messages.inbox.ko";
 import { tasksKo } from "./tasks/messages.tasks.ko";
+import { arrivalsKo } from "./inbox/messages.arrivals.ko";
 import { settingsKo } from "./settings/messages.settings.ko";
 import { seatsKo } from "./teams/messages.seats.ko";
 import { orgKo } from "./orgs/messages.org.ko";
@@ -373,6 +374,7 @@ export const ko: Record<Word, string> = {
   ...storeKo,
   ...inboxKo,
   ...tasksKo,
+  ...arrivalsKo,
   ...shellKo,
   ...orgKo,
   ...seatsKo,

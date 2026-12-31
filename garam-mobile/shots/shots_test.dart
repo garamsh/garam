@@ -2158,6 +2158,24 @@ void main() {
               '${phone.name}-start-over-$state-${theme.name}$size',
             );
           }
+          // A new list not heard of, by a phone that lost its approval
+          // key, which the screen under the question says.
+          await _showLink(
+            tester,
+            phone,
+            0,
+            theme: theme,
+            textScale: scale,
+            link: FakeLink()
+              ..unknown = true
+              ..mayGiveUp = true
+              ..lostApproval = true,
+          );
+          expect(tester.takeException(), isNull);
+          await _save(
+            tester,
+            '${phone.name}-link-start-waiting-${theme.name}$size',
+          );
           await _showLink(
             tester,
             phone,

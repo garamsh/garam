@@ -156,10 +156,13 @@ class _LinkStartScreenState extends State<LinkStartScreen> {
     }
   }
 
-  Widget _said(String text) => Text(
-    text,
-    textAlign: TextAlign.center,
-    style: LinkMeasures.line.style(paletteOf(context).foreground),
+  Widget _said(String text) => Padding(
+    padding: const EdgeInsets.only(top: LinkMeasures.lineTop),
+    child: Text(
+      text,
+      textAlign: TextAlign.center,
+      style: LinkMeasures.line.style(paletteOf(context).foreground),
+    ),
   );
 
   Widget _press(String text, VoidCallback press) => LinkWords(
@@ -175,6 +178,11 @@ class _LinkStartScreenState extends State<LinkStartScreen> {
       middle: const PcDrawing(),
       title: words.linkStartTitle,
       lines: [words.linkStartWhere],
+      // With what can be read, which scrolls at large text.
+      below: [
+        if (_ask?.lostApproval ?? false) _said(words.approvalLost),
+        if (_ask?.unknown ?? false) _said(words.startOverWaits),
+      ],
       foot: [
         if (_failed)
           Semantics(
@@ -185,8 +193,6 @@ class _LinkStartScreenState extends State<LinkStartScreen> {
               style: LinkMeasures.line.style(paletteOf(context).danger),
             ),
           ),
-        if (_ask?.lostApproval ?? false) _said(words.approvalLost),
-        if (_ask?.unknown ?? false) _said(words.startOverWaits),
         WideButton(
           label: words.linkScan,
           primary: true,

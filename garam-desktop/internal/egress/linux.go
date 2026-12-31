@@ -5,9 +5,13 @@ import (
 	"errors"
 	"io/fs"
 	"log/slog"
+	"net/http"
 	"os"
 	"path/filepath"
+	"runtime/debug"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/garamsh/sluice/egressapi"
@@ -37,6 +41,70 @@ func NewInLinux(dir string, linux bridge.Folder, confirmed Confirmed) *Gateway {
 	g := New(dir, confirmed)
 	g.linux, g.client = linux, egressapi.NewClient(linux.Egress())
 	return g
+}
+
+// release is the sluice release whose control API the app links. It is a
+// variable for the tests.
+var release = sync.OnceValue(func() string {
+	built, _ := debug.ReadBuildInfo()
+	if built == nil {
+		return ""
+	}
+	at := slices.IndexFunc(built.Deps, func(m *debug.Module) bool { return m.Path == "github.com/garamsh/sluice/egressapi" })
+	if at < 0 {
+		return ""
+	}
+	return built.Deps[at].Version
+})
+
+// mayGive says why a table of grants and addresses is not to be given.
+// Between an update of the app and that of garam's Linux the gateway there
+// is of another release, and the control API holds within one: it goes on
+// with what it has, and what it has is taken back all the same.
+func (g *Gateway) mayGive(ctx context.Context, grants, addresses []string) error {
+	if g.linux == "" {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, g.limit)
+	defer cancel()
+	health, err := g.client.Health(ctx)
+	if err != nil {
+		return called(err)
+	}
+	if health.Version == release() || g.gave(grantedFile, grants) && g.gave(addressesFile, addresses) {
+		return nil
+	}
+	return ErrOtherRelease
+}
+
+// gave says whether the Linux was given each of lines before. One that is
+// paused is less than the same without its pause.
+func (g *Gateway) gave(file string, lines []string) bool {
+	had, _ := held(g.dir, file)
+	return !slices.ContainsFunc(lines, func(line string) bool {
+		return !slices.Contains(had, line) && !slices.Contains(had, unpaused(line))
+	})
+}
+
+// replace has garam's Linux hold table in place of the one it holds. That
+// Linux may stand still for longer than a call waits, as while the PC
+// sleeps, and take a table that was given up once it goes on. So each
+// names the one it was made to replace, and takes the place of no other
+// (sluice ADR 0033).
+func (g *Gateway) replace(ctx context.Context, table egressapi.Table) error {
+	for {
+		health, err := g.client.Health(ctx)
+		if err != nil {
+			return err
+		}
+		table.Instance, table.Replaces = health.Instance, &health.Revision
+		err = g.client.SetTable(ctx, table)
+		var answered *egressapi.Error
+		// Another came first, or the gateway started again.
+		if !errors.As(err, &answered) || answered.Status != http.StatusPreconditionFailed && answered.Status != http.StatusConflict {
+			return err
+		}
+	}
 }
 
 // give has garam's Linux hold the file at path, which err says whether it

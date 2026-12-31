@@ -708,6 +708,12 @@ There is one sign-out, which leaves no login on the PC whether or not
 garam was reached
 ([ADR-0479](./adr/0479-a-desktop-has-one-sign-out-which-leaves-no-login-on-the-pc-whether-or-not-garam-was-reached.md)).
 
+garam can end a sign-in from elsewhere. Where it refuses both the
+access token and its refresh, `lib/session` marks the entry ended, and
+the app opens the sign-in screen, which says so. A garam that is not
+reached ends nothing, and the person stays signed in. Nothing kept on
+this PC is deleted for an ended sign-in.
+
 A bound call that panics rejects in the page rather than ending the
 app, and the page puts it in its own words; the core logs the panic.
 

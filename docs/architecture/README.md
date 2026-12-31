@@ -3325,7 +3325,7 @@ ADRs:
   no other device and not to garam; the phone's app lock is on from the
   start; supersedes 0398, 0447 and 0451 in part; superseded in part by
   0459 and 0468; accepted, not built;
-  superseded in part by 0476
+  superseded in part by 0476; amended by an erratum (§Errata)
 - [0458](./adr/0458-the-phone-app-is-a-flutter-app-in-garam-mobile.md)
   — the phone app is a Flutter app in `garam-mobile/`, for iOS 17 and
   Android 11, as `sh.garam.mobile`; made-up data stays outside `lib/`;

@@ -20,10 +20,19 @@ Future<void> _open(
   WidgetTester tester,
   HostPort host, {
   String chatId = 'c',
+  List<String>? led,
 }) async {
   await tester.pumpWidget(const SizedBox());
   await tester.pumpWidget(
-    appOn(ChatScreen(host: host, chatId: chatId, now: () => demoNow)),
+    appOn(
+      ChatScreen(
+        host: host,
+        chatId: chatId,
+        now: () => demoNow,
+        onOpenSend: (card) => led?.add('send $card'),
+        onHome: () => led?.add('home'),
+      ),
+    ),
   );
   await tester.pump();
   await tester.pump();
@@ -442,5 +451,69 @@ void main() {
     await tester.tap(find.text('더 보기'));
 
     expect(host.asked, ['loadRest w']);
+  });
+
+  Entry send(String id, {bool here = true, String chat = 'c'}) => Entry(
+    id,
+    kind: EntryKind.send,
+    botId: 'b',
+    chatId: chat,
+    text: 'a send',
+    at: demoNow,
+    here: here,
+  );
+
+  HostHome holding(List<Entry> entries) => HostHome(
+    pcs: [PcView('샘의 PC', at: demoNow, entries: entries)],
+  );
+
+  testWidgets('a waiting send leads to the screen that allows it', (
+    tester,
+  ) async {
+    usePhone(tester);
+    final led = <String>[];
+    final host = ScriptedHost(const [
+      SendLine('send a'),
+    ], home: holding([send('mine'), send('other', chat: 'd')]));
+    await _open(tester, host, led: led);
+
+    await tester.tap(find.text('보내기가 허락을 기다립니다'));
+
+    expect(led, ['send mine']);
+
+    // Which of two it is cannot be told, and Home lists both.
+    host.showHome(holding([send('mine'), send('next')]));
+    await tester.pump();
+    await tester.tap(find.text('보내기가 허락을 기다립니다'));
+
+    // Nor is one that is not held yet.
+    host.showHome(holding(const []));
+    await tester.pump();
+    await tester.tap(find.text('보내기가 허락을 기다립니다'));
+
+    expect(led, ['send mine', 'home', 'home']);
+  });
+
+  testWidgets('a send this phone cannot allow names the PC', (tester) async {
+    usePhone(tester);
+    final led = <String>[];
+    const named = '\u2068샘의 PC\u2069에서 보내기를 허락해 주세요';
+    for (final host in [
+      ScriptedHost(const [
+        SendLine('send a'),
+      ], home: holding([send('mine', here: false)])),
+      ScriptedHost(
+        const [SendLine('send a')],
+        pcOn: false,
+        home: holding([send('mine')]),
+      ),
+    ]) {
+      await _open(tester, host, led: led);
+
+      await tester.tap(find.text(named));
+
+      expect(find.text('보내기가 허락을 기다립니다'), findsNothing);
+    }
+    expect(led, isEmpty);
   });
 }

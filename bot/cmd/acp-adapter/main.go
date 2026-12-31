@@ -47,7 +47,7 @@ func run(ctx context.Context, args []string, log *slog.Logger) error {
 	version := acpadapter.Version(probe, profile)
 	cancel()
 	srv := &http.Server{
-		Handler:           acpadapter.New(acpadapter.Config{Profile: profile, Version: version, Log: log}),
+		Handler:           acpadapter.New(acpadapter.Config{Profile: profile, Version: version, EndAll: runleft.EndAll(), Log: log}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	listener, err := agentserver.Listen(ctx, socket)

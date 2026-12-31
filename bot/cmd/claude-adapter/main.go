@@ -50,7 +50,7 @@ func run(ctx context.Context, log *slog.Logger) error {
 	}
 	socket := agentserver.TakeSocket()
 	srv := &http.Server{
-		Handler:           claudeadapter.New(claudeadapter.Config{Command: command, Version: version(ctx, command), Log: log}),
+		Handler:           claudeadapter.New(claudeadapter.Config{Command: command, Version: version(ctx, command), EndAll: runleft.EndAll(), Log: log}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	listener, err := agentserver.Listen(ctx, socket)

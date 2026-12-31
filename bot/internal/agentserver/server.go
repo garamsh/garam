@@ -83,20 +83,26 @@ type ResultSaver interface {
 
 // Ender is a Session whose runs may leave processes behind.
 type Ender interface {
-	// EndLeft ends what the last run left and reports whether nothing of it is left. The Server calls
-	// it once Run has returned, and again until it reports so. No other run, no forget and no new
-	// session begins before that (LEFT-1).
-	EndLeft() bool
+	// EndLeft ends what the last run left and answers an error that names what is left of it, nil once
+	// nothing is. The Server calls it once Run has returned and once the session is closed, each time
+	// again until it answers nil. No other run, no forget and no new session begins before that (LEFT-1).
+	EndLeft() error
 }
 
 // endAgain is how long the Server waits before it asks an Ender again.
 const endAgain = time.Second
+
+// giveUp is how long something may be left before the Server ends its sandbox (Config.EndAll).
+const giveUp = 5 * time.Minute
 
 // Config is what a Server is made of besides its harness.
 type Config struct {
 	// Token returns the content of the file holding the adapter's bearer token. It is called for
 	// each request (AUTH-1). Nil reads v1alpha1.TokenPath.
 	Token func() ([]byte, error)
+	// EndAll ends this process and with it every other of its sandbox. It is called where what a task
+	// started does not end for giveUp. Nil, others would run on, and the session's state alone says it.
+	EndAll func()
 	// Log receives what the server reports of itself, never a token or a header. Nil discards.
 	Log *slog.Logger
 }
@@ -241,8 +247,7 @@ func (a *Server) serveSession(w http.ResponseWriter, r *http.Request, id string)
 	}
 }
 
-// deleteSession ends the session id and returns once nothing its task started is left, or ctx has
-// ended.
+// deleteSession ends the session id and returns once nothing of it is left, or ctx has ended.
 func (a *Server) deleteSession(ctx context.Context, id string) {
 	a.mu.Lock()
 	s := a.session
@@ -254,13 +259,20 @@ func (a *Server) deleteSession(ctx context.Context, id string) {
 	if s.stop != nil {
 		s.stop()
 	}
-	last, gone := s.last, a.gone
+	last, previous, gone := s.last, a.gone, make(chan struct{})
+	a.gone = gone
 	a.wake()
 	a.mu.Unlock()
-	if last != nil {
-		<-last
-	}
-	s.harness.Close()
+	go func() {
+		defer close(gone)
+		if last != nil {
+			<-last
+		}
+		s.harness.Close()
+		<-previous
+		// Closing ends a harness the session kept, and what that one started is left then.
+		a.endLeft(s)
+	}()
 	select {
 	case <-gone:
 	case <-ctx.Done():
@@ -397,19 +409,28 @@ func (a *Server) run(ctx context.Context, s *session, task v1alpha1.TaskRequest,
 	}
 	a.runTask(ctx, s, task)
 	close(returned)
-	a.endLeft(s, task.ID)
+	a.endLeft(s)
 }
 
-// endLeft returns once nothing the run of task started is left.
-func (a *Server) endLeft(s *session, task string) {
+// endLeft returns once nothing the last run of s started is left.
+func (a *Server) endLeft(s *session) {
 	ender, ok := s.harness.(Ender)
 	if !ok {
 		return
 	}
-	for told := false; !ender.EndLeft(); time.Sleep(endAgain) {
+	begun := time.Now()
+	for told := false; ; time.Sleep(endAgain) {
+		err := ender.EndLeft()
+		if err == nil {
+			return
+		}
 		if !told {
-			a.cfg.Log.Warn("a process the task started does not end, and no other task starts before it has", "task", task)
+			a.cfg.Log.Warn("what a task started does not end, and nothing begins before it has", "session", s.id, "left", err)
 			told = true
+		}
+		if a.cfg.EndAll != nil && time.Since(begun) >= giveUp {
+			a.cfg.Log.Error("what a task started does not end: end the sandbox", "session", s.id, "left", err)
+			a.cfg.EndAll()
 		}
 	}
 }

@@ -10,6 +10,8 @@ package runleft
 import (
 	"bytes"
 	"crypto/rand"
+	"errors"
+	"fmt"
 	"os"
 	"strconv"
 	"strings"
@@ -25,10 +27,13 @@ const variable = "GARAM_BOT_RUN"
 // settleLimit bounds one End.
 const settleLimit = 2 * time.Second
 
+// maxNamed bounds how many processes End names.
+const maxNamed = 5
+
 // adopts is set once Adopt has made this process the parent of what its processes detach.
 var adopts atomic.Bool
 
-// marks holds each entry Mark drew until an End that kept nothing found nothing left of its run.
+// marks holds each entry Mark drew until an End that kept nothing.
 var marks sync.Map
 
 // Mark returns a new entry for the environment of an engine's process.
@@ -40,9 +45,10 @@ func Mark() string {
 }
 
 // Adopt has every process that this one's descendants detach become its child, so that End finds one
-// that cleared its environment too. From then on End takes a descendant of this process for one a
-// run left unless it has the entry of a run that goes on, so a program calls it that starts no other
-// while it calls End. It does nothing where the system has no such thing.
+// that cleared its environment too, and keeps this one's memory from them, though they are of its user.
+// From then on End takes a descendant of this process for one a run left unless it has the entry of a
+// run that goes on, so a program calls it that starts no other while it calls End. It does nothing where
+// the system has no such thing.
 func Adopt() error {
 	taken, err := adopt()
 	adopts.Store(taken)
@@ -50,57 +56,104 @@ func Adopt() error {
 	return err
 }
 
-// End kills every process of the run of mark, except keep and what descends from it, and reports
-// whether none is left. A keep of 0 excepts none. A process with the entry of another run that goes
-// on is not touched; one with an entry Mark did not draw wrote it itself.
+// Sees is whether End can know what is left of a run: this process adopts, and the system lists it.
+func Sees() bool {
+	_, found := readProcesses()[os.Getpid()]
+
+	return adopts.Load() && found
+}
+
+// ownVariable is the place's, which spells it for itself: 1 where the sandbox's processes are its own
+// and end with the program it was made for.
+const ownVariable = "GARAM_BOT_OWN_PROCESSES"
+
+// EndAll returns what ends this process and with it every other of its sandbox, which the kernel does
+// where it is the first of a container or the place says so. It is nil where others would run on, as on
+// a computer whose processes are not the bot's alone.
+func EndAll() func() {
+	if os.Getpid() != 1 && os.Getenv(ownVariable) != "1" {
+		return nil
+	}
+
+	return func() { os.Exit(1) }
+}
+
+// End kills every process of the run of mark, except keep and what descends from it, and answers an
+// error that names what is left, nil where nothing is. A keep of 0 excepts none, and ends the run: what
+// is left of it then is any later End's to kill. A process with the entry of another run that goes on is
+// not touched; one with an entry Mark did not draw wrote it itself.
 //
 // A process that is starting a program has no environment to read until it has, and one may start
-// another and end after the list was read. So End returns only once two readings in a row named
-// none and met no such start, or after settleLimit.
-func End(mark string, keep int) bool {
-	left := false
+// another and end after the list was read. So End says that nothing is left only once two readings in a
+// row named none, met no such start and showed no process that the reading before did not, one that has
+// ended included: what starts the next and ends stays to be seen until Reap. It gives up after
+// settleLimit.
+func End(mark string, keep int) error { return end(mark, keep, settleLimit) }
+
+// end is End within limit.
+func end(mark string, keep int, limit time.Duration) error {
+	if keep == 0 {
+		marks.Delete(mark)
+	}
+	var left []string
+	seen := processes{}
 	quiet := 0
-	for deadline := time.Now().Add(settleLimit); quiet < 2 && time.Now().Before(deadline); {
-		var again bool
-		if left, again = endOnce(mark, keep); again {
+	for deadline := time.Now().Add(limit); quiet < 2 && time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		all, named, again := endOnce(mark, keep, seen)
+		seen, left = all, named
+		if again {
 			quiet = 0
 		} else {
 			quiet++
 		}
-		time.Sleep(10 * time.Millisecond)
 	}
-	if !left && keep == 0 {
-		marks.Delete(mark)
+	switch {
+	case quiet >= 2:
+		return nil
+	case len(left) == 0:
+		return errors.New("processes start others faster than they can be listed")
 	}
 
-	return !left
+	return fmt.Errorf("these run on: %s", strings.Join(left, ", "))
 }
 
-// endOnce kills what one reading of the processes shows of the run. left is whether it showed any,
-// and again whether another reading may show more.
-func endOnce(mark string, keep int) (left, again bool) {
+// endOnce kills what one reading of the processes shows of the run. left names the first of them, and
+// again is whether another reading may show more, as it may where this one shows a process that seen,
+// the reading before, did not.
+func endOnce(mark string, keep int, seen processes) (all processes, left []string, again bool) {
 	self, adopting := os.Getpid(), adopts.Load()
-	all := readProcesses()
-	if _, seen := all[self]; adopting && !seen {
-		return true, true
+	all = readProcesses()
+	if _, found := all[self]; adopting && !found {
+		return all, []string{"what the list of processes does not show"}, true
 	}
 	for pid, p := range all {
 		// Every process of the run descends from one that adopts, so no other's environment is read.
-		if pid == self || p.ended() || adopting && !all.descends(pid, self) || all.descends(pid, keep) {
+		if pid == self || adopting && !all.descends(pid, self) || all.descends(pid, keep) {
+			continue
+		}
+		if p.ended() {
+			if _, before := seen[pid]; adopting && !before {
+				again = true
+			}
 			continue
 		}
 		raw, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/environ")
 		entry := entryOf(raw)
 		switch {
 		case err == nil && len(raw) == 0 && p.starting():
-			left, again = left || adopting, true
+			again = true
 		case entry == mark || adopting && !goesOn(entry):
-			left, again = true, true
+			again = true
 			_ = syscall.Kill(pid, syscall.SIGKILL)
+		default:
+			continue
+		}
+		if len(left) < maxNamed {
+			left = append(left, strconv.Itoa(pid)+" "+p.name)
 		}
 	}
 
-	return left, again
+	return all, left, again
 }
 
 // Reap waits for the processes that Adopt made this one's children and that have ended, except keep.
@@ -137,6 +190,7 @@ func entryOf(environ []byte) string {
 
 // process is what /proc/<pid>/stat says of a process.
 type process struct {
+	name   string
 	parent int
 	state  string
 	flags  uint64
@@ -181,11 +235,12 @@ func readProcesses() processes {
 			continue
 		}
 		// The fields follow the name, which is in parentheses and may hold spaces, from the third on.
+		_, named, _ := bytes.Cut(stat[:max(bytes.LastIndexByte(stat, ')'), 0)], []byte("("))
 		fields := strings.Fields(string(stat[bytes.LastIndexByte(stat, ')')+1:]))
 		if len(fields) < 49 {
 			continue
 		}
-		p := process{state: fields[0], envStart: fields[47], envEnd: fields[48]}
+		p := process{name: string(named), state: fields[0], envStart: fields[47], envEnd: fields[48]}
 		p.parent, _ = strconv.Atoi(fields[1])
 		p.flags, _ = strconv.ParseUint(fields[6], 10, 64)
 		all[pid] = p

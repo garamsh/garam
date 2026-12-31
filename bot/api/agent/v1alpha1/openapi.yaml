@@ -191,6 +191,9 @@ components:
           type: array
           items: { type: string }
           description: The services the adapter presents to its harness, and the only ones a session may name (SVC-2). Added in release 0.5.0.
+        seesLeft:
+          type: boolean
+          description: Whether the adapter can tell that a process of an ended task is left (LEFT-1). Absent, a session that is not `ending` may have one. Added in release 0.21.0.
     SessionSpec:
       type: object
       required: [bot, model]

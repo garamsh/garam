@@ -1,0 +1,150 @@
+name: desktop-signing
+
+# The Mac app, signed with the Developer ID Application certificate
+# (ADR-0477 §Installing, signing and updating the app). It starts by hand
+# and runs on `dev` alone. The environment `desktop-signing` holds the
+# certificate, and lets no other branch read it. What builds the app runs
+# every dependency and is given no secret; what holds the key builds
+# nothing, and one step of it is given the secrets.
+#
+# Unless `keep_locked` is chosen at the start, it keeps nothing. Chosen,
+# the signed disk image is kept for one day, locked to the certificates in
+# the environment's variable GARAM_LOCK_CERTS (garam-mobile/tool/lock.sh),
+# for a person to open and send to Apple's notary (packaging/notarize);
+# the job waits for Apple's ticket, staples it, checks the image as a Mac
+# will, and keeps that one locked in its place. The ticket is stapled
+# here because `stapler` runs on a Mac alone and the signed image then
+# never leaves the runner unlocked. It uploads no cache.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version the app says, x.y.z.
+        type: string
+        default: 0.0.1
+      keep_locked:
+        description: Keep the signed disk image, locked, for one day, and staple it once it is notarized.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-signing
+  cancel-in-progress: false
+
+jobs:
+  page:
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          package-json-file: package.json
+          install: false
+          node-version-file: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: make -C garam-desktop/frontend install build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signing-page
+          path: garam-desktop/frontend/dist
+          retention-days: 1
+
+  build:
+    needs: page
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: tooling/go.mod
+          cache: false
+      - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          name: signing-page
+          path: garam-desktop/frontend/dist
+      - name: build
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          echo "$VERSION" | grep -q -x '[0-9]\{1,5\}\.[0-9]\{1,5\}\.[0-9]\{1,5\}' ||
+            { echo 'the version is not x.y.z' >&2; exit 1; }
+          tooling/ci/desktop-os.sh
+          # A tar keeps what is executable; an artifact does not.
+          tar -C garam-desktop/packaging/out -cf app.tar garam.app
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signing-app
+          path: app.tar
+          retention-days: 1
+
+  sign:
+    needs: build
+    if: github.ref == 'refs/heads/dev'
+    runs-on: macos-26
+    environment: desktop-signing
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          name: signing-app
+          path: ${{ runner.temp }}
+      - run: tar -C "$RUNNER_TEMP" -xf "$RUNNER_TEMP/app.tar"
+      - name: sign
+        env:
+          GARAM_MAC_SIGNING_P12_BASE64: ${{ secrets.GARAM_MAC_SIGNING_P12_BASE64 }}
+          GARAM_MAC_SIGNING_P12_PASSWORD: ${{ secrets.GARAM_MAC_SIGNING_P12_PASSWORD }}
+          GARAM_MAC_SIGNING_CERT_SHA256: ${{ vars.GARAM_MAC_SIGNING_CERT_SHA256 }}
+        run: >-
+          garam-desktop/packaging/macos/sign.sh
+          "$RUNNER_TEMP/garam.app" "$RUNNER_TEMP/garam.dmg"
+      - name: lock the signed disk image
+        if: inputs.keep_locked
+        env:
+          GARAM_LOCK_CERTS: ${{ vars.GARAM_LOCK_CERTS }}
+        run: |
+          mkdir "$RUNNER_TEMP/locked"
+          # The system's openssl writes no AES-GCM; Homebrew's does.
+          OPENSSL="$(brew --prefix openssl@3)/bin/openssl" garam-mobile/tool/lock.sh \
+            "$RUNNER_TEMP/garam.dmg" "$RUNNER_TEMP/locked/garam-signed.dmg.cms"
+      - if: inputs.keep_locked
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-signed
+          path: ${{ runner.temp }}/locked/garam-signed.dmg.cms
+          retention-days: 1
+          if-no-files-found: error
+      # From here a person sends that image to the notary.
+      - name: staple and check
+        if: inputs.keep_locked
+        run: garam-desktop/packaging/macos/staple.sh "$RUNNER_TEMP/garam.dmg"
+      - name: lock the stapled disk image
+        if: inputs.keep_locked
+        env:
+          GARAM_LOCK_CERTS: ${{ vars.GARAM_LOCK_CERTS }}
+        run: |
+          OPENSSL="$(brew --prefix openssl@3)/bin/openssl" garam-mobile/tool/lock.sh \
+            "$RUNNER_TEMP/garam.dmg" "$RUNNER_TEMP/locked/garam.dmg.cms"
+      - if: inputs.keep_locked
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-notarized
+          path: ${{ runner.temp }}/locked/garam.dmg.cms
+          retention-days: 1
+          if-no-files-found: error

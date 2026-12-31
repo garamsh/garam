@@ -13,6 +13,7 @@ export type {
     AccountSwitching,
     Availability,
     Bot,
+    BotChange,
     DaemonStatus,
     Definition,
     Described,

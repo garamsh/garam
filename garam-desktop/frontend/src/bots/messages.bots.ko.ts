@@ -463,6 +463,16 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "unisolate.changes": "바뀌는 것",
   "unisolate.onlyHere":
     "이 PC에서만 쓸 수 있습니다. 다른 기기에서는 사라지고, 받아 둔 대화도 지웁니다.",
+  "unisolate.recent": "이 봇의 최근 변경",
+  "unisolate.recentNote":
+    "참고 기록입니다. 격리 없이 도는 봇은 이 기록을 바꿀 수 있습니다.",
+  "unisolate.created": "만듦",
+  "unisolate.changed": "{fields} 바꿈",
+  "unisolate.deleted": "지움",
+  "unisolate.byBot": "{name}의 실행",
+  "unisolate.byController": "{name}",
+  "unisolate.byAccount": "이 PC의 계정",
+  "unisolate.times": "{count}번",
   "unisolate.stops": "멈추는 것",
   "unisolate.seats": "이 PC에 있는 조직의 봇({names})이 멈춥니다.",
   "unisolate.webhooks":

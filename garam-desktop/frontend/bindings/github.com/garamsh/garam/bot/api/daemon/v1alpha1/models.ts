@@ -116,6 +116,35 @@ export interface Activity {
 }
 
 /**
+ * BotChange is a line of the record of changes of Bot objects made through this API (CHG-1). It is for
+ * reference and proves nothing (CHG-3). It holds no value of any field. Since 0.63.0.
+ */
+export interface BotChange {
+    "bot": string;
+    "change": string;
+    "at": string;
+
+    /**
+     * Count is how many changes the line stands for, and Since when the first was made, where more than one.
+     */
+    "count": number;
+    "since"?: string | null;
+
+    /**
+     * Fields are the changed fields of a BotChangeChanged, by their names in the object's schema.
+     */
+    "fields"?: string[] | null;
+
+    /**
+     * Owner is the object's owner, UID the account whose process asked, and ByBot the Bot whose run that
+     * process is part of, absent where the daemon cannot tell.
+     */
+    "owner": string;
+    "uid"?: number | null;
+    "byBot"?: string;
+}
+
+/**
  * BotsMemory is the limit of the memory of all Bots together and what it may be set to (PLACE-4).
  * Since 0.56.0.
  */

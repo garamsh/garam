@@ -61,6 +61,10 @@ type IsolationSwitch struct {
 	// Preview alone says them.
 	APIKey  bool `json:"apiKey,omitempty"`
 	KeptOff bool `json:"keptOff,omitempty"`
+	// Changes are the latest recorded changes of the bot, for reference
+	// alone (CHG-3), ByBot naming a bot as the person knows it. Preview
+	// alone says them.
+	Changes []place.BotChange `json:"changes,omitempty"`
 }
 
 // Why a bot is SwitchNotAllowed, in Detail.
@@ -68,6 +72,9 @@ const (
 	notAllowedRegistered = "registered"
 	notAllowedConfined   = "confined"
 )
+
+// changesShown is how many of a bot's recorded changes a preview says.
+const changesShown = 5
 
 // The waits of a switch.
 const (
@@ -97,6 +104,7 @@ type switchedPlace interface {
 	OwnAccounts(ctx context.Context, harness string) ([]place.EngineAccount, error)
 	RemoveEngineAccount(ctx context.Context, harness, id string) ([]place.EngineAccount, error)
 	KeptWithoutEffect(ctx context.Context) ([]string, error)
+	BotChanges(ctx context.Context, bot string) ([]place.BotChange, error)
 }
 
 // switchedSeats is what the switch asks of the registrations.
@@ -164,6 +172,7 @@ func (s *IsolationSwitchService) Preview(ctx context.Context, bot string) Isolat
 	}
 	said := func(answer IsolationSwitch) IsolationSwitch {
 		answer.APIKey, answer.KeptOff = facts.APIKey, facts.KeptOff
+		answer.Changes = s.changes(ctx, bot)
 		return answer
 	}
 	_, busy, refused := s.check(ctx, []string{bot})
@@ -193,6 +202,29 @@ func (s *IsolationSwitchService) Preview(ctx context.Context, bot string) Isolat
 		answer.Stops = append(answer.Stops, name)
 	}
 	return said(answer)
+}
+
+// changes is the latest recorded changes of bot. The record holds up
+// nothing, so one that cannot be read, or a daemon that keeps none,
+// says nothing.
+func (s *IsolationSwitchService) changes(ctx context.Context, bot string) []place.BotChange {
+	all, err := s.place.BotChanges(ctx, bot)
+	if err != nil {
+		if !errors.Is(err, place.ErrUnsupported) {
+			slog.Warn("the changes of a bot are not read", "bot", bot, "error", err)
+		}
+		return nil
+	}
+	all = all[:min(len(all), changesShown)]
+	for i, one := range all {
+		if one.ByBot == "" {
+			continue
+		}
+		if name, err := s.name(ctx, one.ByBot); err == nil && name != "" {
+			all[i].ByBot = name
+		}
+	}
+	return all
 }
 
 // Off turns the isolation of bots off behind one password, once no turn

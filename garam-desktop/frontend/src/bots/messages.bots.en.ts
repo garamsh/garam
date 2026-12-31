@@ -463,6 +463,16 @@ export const botsEn = {
   "unisolate.changes": "What changes",
   "unisolate.onlyHere":
     "It can be used on this PC only. It leaves your other devices, and the chats they took are deleted.",
+  "unisolate.recent": "Recent changes to this bot",
+  "unisolate.recentNote":
+    "For reference only. A bot without isolation can change this record.",
+  "unisolate.created": "Made",
+  "unisolate.changed": "Changed {fields}",
+  "unisolate.deleted": "Deleted",
+  "unisolate.byBot": "by {name}'s run",
+  "unisolate.byController": "by {name}",
+  "unisolate.byAccount": "by this PC's account",
+  "unisolate.times": "{count} times",
   "unisolate.stops": "What stops",
   "unisolate.seats": "The organization bots on this PC ({names}) stop.",
   "unisolate.webhooks":

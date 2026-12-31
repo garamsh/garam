@@ -568,6 +568,13 @@ export interface IsolationSwitch {
      */
     "apiKey"?: boolean;
     "keptOff"?: boolean;
+
+    /**
+     * Changes are the latest recorded changes of the bot, for reference
+     * alone (CHG-3), ByBot naming a bot as the person knows it. Preview
+     * alone says them.
+     */
+    "changes"?: place$0.BotChange[] | null;
 }
 
 /**

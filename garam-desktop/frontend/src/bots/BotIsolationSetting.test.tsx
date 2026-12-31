@@ -53,6 +53,42 @@ test("a bot registered with an organization has its switch locked", async () => 
   await vi.waitFor(() => expect(found.getAttribute("disabled")).not.toBeNull());
 });
 
+test("the screen that turns isolation off shows the bot's recorded changes as reference", async () => {
+  const line = { bot: "p1", at: "2027-01-01T03:00:00Z", owner: "cluster" };
+  setting(
+    stubCore({
+      daemonStatus: daemon([]),
+      previewIsolationOff: async () => ({
+        outcome: SwitchOutcome.SwitchReady,
+        changes: [
+          {
+            ...line,
+            change: "changed",
+            count: 3,
+            fields: ["spec.persona.instructions"],
+            byBot: "Ben",
+          },
+          { ...line, change: "created", count: 1 },
+        ],
+      }),
+    }),
+  );
+  const user = userEvent.setup();
+
+  await vi.waitFor(async () =>
+    expect((await toggle()).getAttribute("disabled")).toBeNull(),
+  );
+  await user.click(await toggle());
+
+  expect(
+    await screen.findByText(
+      /Changed spec\.persona\.instructions · by Ben's run · 3 times/,
+    ),
+  ).toBeTruthy();
+  expect(screen.getByText(/Made · by this PC's account/)).toBeTruthy();
+  expect(screen.getByText(/For reference only/)).toBeTruthy();
+});
+
 test("isolation is turned off from its own screen, asking once", async () => {
   const turnIsolationOff = vi.fn(async () => ({
     outcome: SwitchOutcome.Switched,

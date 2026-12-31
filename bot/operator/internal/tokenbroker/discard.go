@@ -114,7 +114,8 @@ func (d *discards) asking(bot string, at place) (answered func(expires time.Time
 	}
 }
 
-// prune drops the holdings that hold nothing now. Its caller holds mu.
+// prune drops the holdings that hold nothing now, and the words of what nothing holds any more: a bot that is
+// deleted has no next run to wait for them. Its caller holds mu.
 func (d *discards) prune() {
 	now := d.now()
 	for bot, held := range d.held {
@@ -125,6 +126,13 @@ func (d *discards) prune() {
 		}
 		if len(held) == 0 {
 			delete(d.held, bot)
+		}
+	}
+	for bot, left := range d.left {
+		for at, l := range left {
+			if !now.Before(l.until) {
+				d.gone(bot, at)
+			}
 		}
 	}
 }
@@ -293,7 +301,7 @@ func (b *Broker) Discard(uid string) { b.discards.discard(uid) }
 
 // Wait waits until no gateway may send a token of a run of the Bot of uid that ended, or until ctx ends, and
 // answers how much longer one may, which is nothing once none does. A gateway that opened no stream is not
-// waited for: it was given a run's tokens for runTokenReuse.
+// waited for: it was given a run's tokens for runTokenReuseUntold.
 func (b *Broker) Wait(ctx context.Context, uid string) time.Duration {
 	return b.discards.wait(ctx, uid)
 }

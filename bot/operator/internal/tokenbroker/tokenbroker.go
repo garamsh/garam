@@ -229,10 +229,15 @@ func (b *Broker) refuseService(ctx context.Context, log *slog.Logger, service Se
 	return nil
 }
 
-// runTokenReuse is the life answered of a token of a run to a gateway that cannot be told to drop it, which
-// keeps it for no longer. The gateway knows no run, so it would send what it kept for the next one too, where
-// garam takes it no more.
-const runTokenReuse = 10 * time.Second
+const (
+	// runTokenReuse is the longest life answered of a token of a run, which a gateway keeps it for. A run that
+	// ends without its bot's process saying so, as one a person stops or whose process hangs, is told to no
+	// gateway, and garam issues nothing for it once the gateway asks again.
+	runTokenReuse = time.Minute
+	// runTokenReuseUntold is the same for a gateway that cannot be told to drop it. The gateway knows no run, so
+	// it would send what it kept for the next one too, where garam takes it no more.
+	runTokenReuseUntold = 10 * time.Second
+)
 
 // delegate answers a service's token by the delegation exchange: the principal is the bot's GRN, and the
 // token is bound to the key the gateway sent, which a service needs (garam-server ADR-0362). at is where the
@@ -264,8 +269,12 @@ func (b *Broker) delegate(ctx context.Context, log *slog.Logger, ask connection.
 		return nil, refused
 	}
 	life := delegated.ExpiresIn
-	if run != "" && !b.discards.reaches(at) {
+	switch {
+	case run == "":
+	case b.discards.reaches(at):
 		life = min(life, runTokenReuse)
+	default:
+		life = min(life, runTokenReuseUntold)
 	}
 	expires := b.cfg.Now().Add(life)
 	if run != "" {

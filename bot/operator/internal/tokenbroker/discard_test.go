@@ -132,7 +132,7 @@ func (h *harness) settles(t *testing.T) {
 func TestDiscardTokens_HasTheGatewayDropAnEndedRunsTokenBeforeTheNextRun(t *testing.T) {
 	h, at := inRun(t)
 	stream, _ := h.follow(t, gatewayToken)
-	require.Equal(t, tokenLife, h.serviceToken(t, gatewayToken, at), "a gateway that can be told keeps the token for its life")
+	require.Equal(t, time.Minute, h.serviceToken(t, gatewayToken, at), "a run may end and no word be sent of it")
 	require.Zero(t, h.waits(t), "control: no run ended")
 
 	h.broker.Discard(botUID)
@@ -219,7 +219,7 @@ func TestDiscardTokens_AWordNotAnsweredIsToldAgainOnTheStreamTheGatewayOpensNext
 	assert.Equal(t, codes.Aborted, status.Code(err), "the one before is ended: %v", err)
 	answer(t, second, word(t, second))
 	h.settles(t)
-	assert.Equal(t, tokenLife, h.serviceToken(t, gatewayToken, at), "the end of the one before ends the other")
+	assert.Equal(t, time.Minute, h.serviceToken(t, gatewayToken, at), "the end of the one before ends the other")
 }
 
 func TestDiscardTokens_ATokenAskedForAsTheRunEndsIsDroppedToo(t *testing.T) {

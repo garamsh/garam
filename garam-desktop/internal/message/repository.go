@@ -151,6 +151,9 @@ type Repository interface {
 	Waiting(ctx context.Context, bot string) ([]Task, error)
 	// Given records that the daemon holds the task id.
 	Given(ctx context.Context, id string) error
+	// KeepTurnUnder keeps how the bot's isolation stood when the task id
+	// was first given.
+	KeepTurnUnder(ctx context.Context, id, isolation string) error
 	// Started keeps that the bot's worker began the task id at at, and
 	// leaves the first start of one it began before.
 	Started(ctx context.Context, id string, at time.Time) error

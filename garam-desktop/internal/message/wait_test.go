@@ -120,9 +120,12 @@ func TestDeliver_AWaitOfABotNoLongerWokenWakesNobody(t *testing.T) {
 
 // A wait is good for the isolation its bot made it under (ADR-0451).
 func TestDeliver_AWaitMadeUnderAnotherIsolationIsDropped(t *testing.T) {
-	h, start := working(t)
-	h.switched = map[string]string{"mira": "first"}
-	_, err := h.AddWait(t.Context(), "mira", start.ID, after(time.Hour))
+	h := team(t)
+	h.isolated, h.switched = true, map[string]string{"mira": "first"}
+	start, err := h.ask(t, "mira", "start")
+	require.NoError(t, err)
+	h.deliver(t)
+	_, err = h.AddWait(t.Context(), "mira", start.ID, after(time.Hour))
 	require.NoError(t, err)
 	h.end(t, "mira", start.ID, v1alpha1.OutcomeDone)
 
@@ -302,8 +305,6 @@ func TestDeliver_AWaitWhoseBotsIsolationCannotBeReadWaits(t *testing.T) {
 	_, err := h.AddWait(t.Context(), "mira", start.ID, after(time.Hour))
 	require.NoError(t, err)
 	h.noIsolation = true
-	_, err = h.AddWait(t.Context(), "mira", start.ID, after(time.Hour))
-	require.Error(t, err)
 	h.end(t, "mira", start.ID, v1alpha1.OutcomeDone)
 
 	h.later = 2 * time.Hour

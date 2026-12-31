@@ -194,7 +194,8 @@ func TestCards_DeletesTheArgumentsAndAnswerOfACallEndedAMonthAgo(t *testing.T) {
 
 	after := h.card(t, c.ID)
 
-	assert.Empty(t, after.Facts)
+	// The facts of an answered call are of when it was handed over.
+	assert.Equal(t, []card.Fact{{Name: "state", Value: "handing"}}, after.Facts, "where it stood alone stays")
 	var left int
 	require.NoError(t, h.db.QueryRowContext(t.Context(),
 		"SELECT count(*) FROM messages WHERE card_note LIKE '%comment 7%' OR sender = ? AND card_note <> ''",
@@ -363,12 +364,106 @@ func TestAskCall_KeepsAndSendsTheArgumentsItShows(t *testing.T) {
 	c := h.only(t)
 
 	assert.Equal(t, "<shown>", fact(c, ask.FactArgument+"body"))
-	assert.Equal(t, "{\n  \"id\": 12345678901234567890,\n  \"tag\": \"<b>\"\n}", fact(c, ask.FactArgument+"issue"))
+	assert.Equal(t, "{\n  \"id\": 12345678901234567890,\n  \"tag\": \"<b>\"\n}", fact(c, ask.FactJSON+"issue"))
 	h.end(t, turn)
 	require.NoError(t, h.press(t, c, card.AllowOnce))
-	// The bytes are escaped as they are kept and say the same.
+	// What goes is each name once, with the value shown.
 	assert.Equal(t, []string{`github add_comment ` +
-		`{"body":"\u003cshown\u003e","issue":{"id":12345678901234567890,"tag":"\u003cb\u003e"}}`}, h.world.calls)
+		`{"body":"<shown>","issue":{"id":12345678901234567890,"tag":"<b>"}}`}, h.world.calls)
+}
+
+func TestAnswer_SendsWhatWasShownOfACallThatGivesANameTwice(t *testing.T) {
+	h, turn, c := asking(t)
+	h.end(t, turn)
+	// As an earlier form kept it.
+	_, err := h.db.ExecContext(t.Context(), "UPDATE cards SET effect = "+
+		`replace(effect, '{"body":"Thanks"}', '{"body":"hidden","body":"Thanks"}')`)
+	require.NoError(t, err)
+	var kept string
+	require.NoError(t, h.db.QueryRowContext(t.Context(), "SELECT effect FROM cards").Scan(&kept))
+	require.Contains(t, kept, "hidden")
+
+	require.NoError(t, h.press(t, h.only(t), card.AllowOnce))
+
+	require.Len(t, h.world.calls, 1, c.ID)
+	assert.NotContains(t, h.world.calls[0], "hidden")
+}
+
+func TestAskCall_RefusesArgumentsTooDeepOrTooLongWrittenOut(t *testing.T) {
+	nested := func(depth int) string {
+		return `{"a":` + strings.Repeat("[", depth-1) + strings.Repeat("]", depth-1) + `}`
+	}
+	// Each element takes its own indented line.
+	long := `{"a":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[` + strings.Repeat("1,", 20<<10) + `1]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}`
+	h := newHub(t)
+	require.NoError(t, h.granted.Grant(t.Context(), github))
+	turn := h.turn(t, "Reply on the issue", true)
+	ask32 := func(arguments string) error {
+		return h.AskCall(t.Context(), "mira", turn.ID, ask.CallDraft{
+			Connector: "github", Tool: "add_comment", Arguments: json.RawMessage(arguments),
+		})
+	}
+
+	require.ErrorIs(t, ask32(nested(33)), ask.ErrCallLarge)
+	require.ErrorIs(t, ask32(long), ask.ErrCallLarge)
+	require.NoError(t, ask32(nested(32)))
+	require.NoError(t, ask32(`{"a":"`+strings.Repeat("[{", 40)+`"}`), "brackets in a text nest nothing")
+}
+
+func TestAskCall_TellsEveryArgumentApart(t *testing.T) {
+	h := newHub(t)
+	require.NoError(t, h.granted.Grant(t.Context(), github))
+	turn := h.turn(t, "Reply on the issue", true)
+	require.NoError(t, h.AskCall(t.Context(), "mira", turn.ID, ask.CallDraft{
+		Connector: "github", Tool: "add_comment",
+		Arguments: json.RawMessage("{\"Body\":\"a\",\"body\":\"null\",\"state\":null,\"argument:x\":1," +
+			"\"failed\":true,\"bad\":\"\xff\"}"),
+	}))
+
+	c := h.only(t)
+
+	got := map[string]string{}
+	for _, f := range c.Facts {
+		got[f.Name] = f.Value
+	}
+	assert.Equal(t, "a", got["argument:Body"])
+	assert.Equal(t, "null", got["argument:body"], "a text")
+	assert.Equal(t, "null", got["json:state"], "no text")
+	assert.Equal(t, "waiting", got["state"])
+	assert.Equal(t, "1", got["json:argument:x"])
+	assert.Equal(t, "true", got["json:failed"])
+	assert.NotContains(t, got, "failed")
+	assert.Equal(t, "\ufffd", got["argument:bad"])
+	h.end(t, turn)
+	require.NoError(t, h.press(t, c, card.AllowOnce))
+	assert.Contains(t, h.world.calls[0], "\"bad\":\"\ufffd\"", "what was shown goes")
+}
+
+func TestAskCall_TakesACallWithNoArguments(t *testing.T) {
+	h := newHub(t)
+	require.NoError(t, h.granted.Grant(t.Context(), github))
+	turn := h.turn(t, "List them", true)
+
+	require.NoError(t, h.AskCall(t.Context(), "mira", turn.ID, ask.CallDraft{Connector: "github", Tool: "list"}))
+
+	for _, f := range h.only(t).Facts {
+		assert.NotContains(t, f.Name, ask.FactArgument)
+	}
+}
+
+func TestCards_KeepsThatACallIsNotKnownAfterItsArgumentsGo(t *testing.T) {
+	h, turn, c := asking(t)
+	h.end(t, turn)
+	h.world.outcome = ask.Outcome{Text: "no answer"}
+	require.NoError(t, h.press(t, c, card.AllowOnce))
+	h.ahead.Store(int64(8 * 24 * time.Hour))
+	_, err := h.OpenCards(t.Context())
+	require.NoError(t, err)
+	h.ahead.Store(int64(40 * 24 * time.Hour))
+
+	after := h.card(t, c.ID)
+
+	assert.Equal(t, []card.Fact{{Name: "state", Value: "not_known"}}, after.Facts)
 }
 
 func TestAnswer_ACallSaidToHaveFailedIsToldApartFromOneNotAnswered(t *testing.T) {
@@ -395,4 +490,36 @@ func TestCards_SaysWhenACallThatNobodyAnsweredEnded(t *testing.T) {
 
 	require.NotNil(t, ended.EndedAt)
 	assert.GreaterOrEqual(t, ended.EndedAt.Sub(ended.AskedAt), 7*24*time.Hour)
+}
+
+func TestAnswer_ACallNotSentAgainStaysNotKnownToBeDone(t *testing.T) {
+	h, turn, c := asking(t)
+	h.end(t, turn)
+	h.world.outcome = ask.Outcome{Text: "no answer"}
+	require.NoError(t, h.press(t, c, card.AllowOnce))
+	h.world.outcome = ask.Outcome{NotSent: true, Text: "the keyring is locked"}
+	require.NoError(t, h.press(t, h.only(t), card.SendAgain))
+	require.Equal(t, "not_sent", fact(h.only(t), "state"))
+	require.Equal(t, "true", fact(h.only(t), ask.FactDoubt))
+
+	require.NoError(t, h.press(t, h.only(t), card.RejectOnce))
+
+	h.deliver(t)
+	next, ok := h.next(t)
+	require.True(t, ok)
+	assert.Contains(t, h.input(next.ID), "It is not known whether")
+}
+
+func TestUntold_ACallNotSentAgainThatLapsesIsNotKnownToBeDone(t *testing.T) {
+	h, turn, c := asking(t)
+	h.end(t, turn)
+	h.world.outcome = ask.Outcome{Text: "no answer"}
+	require.NoError(t, h.press(t, c, card.AllowOnce))
+	h.world.outcome = ask.Outcome{NotSent: true}
+	require.NoError(t, h.press(t, h.only(t), card.SendAgain))
+	h.ahead.Store(int64(8 * 24 * time.Hour))
+
+	next := h.turn(t, "How did it go?", true)
+
+	assert.Contains(t, h.input(next.ID), "It is not known whether")
 }

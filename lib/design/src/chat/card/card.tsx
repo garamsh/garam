@@ -56,6 +56,13 @@ export function ChatCard({
       aria-describedby={card.message ? said : undefined}
       className="mt-3 flex w-full min-w-0 flex-col items-start gap-3 break-keep"
     >
+      {/* Kept through every state, so that what a press led to is
+          heard, though what was pressed is gone. */}
+      {kind?.news && (
+        <p role="status" className="sr-only">
+          {sent === undefined ? "" : kind.news(card, port)}
+        </p>
+      )}
       {/* The bot's words, as they are: no markup and no links. A call
           carries none. */}
       {card.message && (

@@ -62,24 +62,33 @@ export function ContentFrom({
       )}
     >
       <span className={labelled ? undefined : "sr-only"}>{label}</span>
-      {sources.map((source) => (
-        <a
-          key={source.url}
-          href={source.url}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center rounded-sm outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 max-md:min-h-11"
-          onClick={
-            open &&
-            ((event) => {
-              event.preventDefault();
-              open(source.url);
-            })
-          }
-        >
-          {MARKS.get(source.mark)?.(source.name) ?? source.name}
-        </a>
-      ))}
+      {sources.map((source) => {
+        // Only an address of the web is led to.
+        if (!/^https:\/\//i.test(source.url))
+          return (
+            <span key={source.url} className="shrink-0">
+              {source.name}
+            </span>
+          );
+        return (
+          <a
+            key={source.url}
+            href={source.url}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex shrink-0 items-center rounded-sm outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 max-md:min-h-11"
+            onClick={
+              open &&
+              ((event) => {
+                event.preventDefault();
+                open(source.url);
+              })
+            }
+          >
+            {MARKS.get(source.mark)?.(source.name) ?? source.name}
+          </a>
+        );
+      })}
     </p>
   );
 }

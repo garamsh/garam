@@ -45,6 +45,8 @@ export function InboxCardRow({
             label={contentLabel}
             labelled={false}
             open={openLink}
+            // One line, which the row keeps room for.
+            className="max-w-full flex-nowrap overflow-x-auto"
           />
         )
       }

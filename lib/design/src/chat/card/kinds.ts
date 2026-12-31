@@ -1,7 +1,7 @@
 import type { ComponentType } from "react";
 
 import { type Card, type CardPort, factOf, type PartProps } from "./port";
-import { CallEnded, CallPart } from "./call";
+import { CallEnded, callNews, CallPart } from "./call";
 import { ChoosePart } from "./choose";
 import { ConnectorPart } from "./connector";
 import { ContactPart } from "./contact";
@@ -19,6 +19,9 @@ export interface Kind {
   draws?: (card: Card) => boolean;
   // Drawn once it waits no longer, in place of the one line.
   closed?: ComponentType<{ card: Card; port: CardPort }>;
+  // What a screen reader hears of a card once it was pressed, for a
+  // kind whose presses change what the card says.
+  news?: (card: Card, port: CardPort) => string;
 }
 
 // How each kind of card is drawn. A kind that is not here shows what the
@@ -37,7 +40,10 @@ export const KINDS: ReadonlyMap<string, Kind> = new Map<string, Kind>([
       words: false,
       bare: true,
       closed: CallEnded,
-      draws: (card) => factOf(card, "tool") !== undefined,
+      // An ended one says how it ended though its arguments are gone.
+      draws: (card) =>
+        card.state !== "open" || factOf(card, "tool") !== undefined,
+      news: callNews,
     },
   ],
 ]);

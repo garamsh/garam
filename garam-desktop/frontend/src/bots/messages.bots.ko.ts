@@ -27,6 +27,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "usage.readFailed": "봇 멈춤을 읽지 못했습니다: {reason}",
 
   "botConnectors.add": "추가",
+  "botConnectors.blocked": "조직에서 막아 이 봇은 쓸 수 없습니다.",
   "botConnectors.github": "저장소와 이슈를 읽고 씁니다",
   "botConnectors.notIsolated":
     "격리하지 않은 봇이라 묻지 않고 씁니다. 물어보게 하려면 격리를 켜 주세요.",

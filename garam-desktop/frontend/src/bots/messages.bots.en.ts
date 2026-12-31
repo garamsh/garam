@@ -26,6 +26,8 @@ export const botsEn = {
   "usage.readFailed": "Couldn’t read the bot stops: {reason}",
 
   "botConnectors.add": "Add",
+  "botConnectors.blocked":
+    "Your organization blocks this, so this bot cannot use it.",
   "botConnectors.github": "Reads and writes repositories and issues",
   "botConnectors.notIsolated":
     "This bot is not isolated, so it uses this without asking. Turn on isolation to make it ask.",

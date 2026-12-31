@@ -202,7 +202,11 @@ func (r *Repository) Purge(ctx context.Context, before time.Time) error {
 			return err
 		}
 		_, err := tx.ExecContext(ctx,
-			"UPDATE cards SET effect = '{}', facts = '[]', told = 1 WHERE effect <> '{}' AND "+ended,
+			// Where the call stood, and any doubt of it, stay: its card still says whether it
+			// is known to have been done.
+			"UPDATE cards SET effect = '{}', told = 1, facts = (SELECT json_group_array(json(value)) "+
+				"FROM json_each(cards.facts) WHERE json_extract(value, '$.Name') IN ('state', 'doubt')) "+
+				"WHERE effect <> '{}' AND "+ended,
 			card.KindCall, before.UnixMilli())
 		return err
 	})

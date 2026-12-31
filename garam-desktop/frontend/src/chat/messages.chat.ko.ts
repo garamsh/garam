@@ -184,9 +184,11 @@ export const chatKo: Record<keyof typeof chatEn, string> = {
   "card.call.again": "다시 하기",
   "card.call.allow": "허용",
   "card.call.allowed": "허용",
+  "card.call.answer": "{service}의 답",
   "card.call.denied": "거부",
   "card.call.deny": "거부",
   "card.call.doing": "하는 중입니다.",
+  "card.call.empty": "(비어 있음)",
   "card.call.end": "하지 않고 끝내기",
   "card.call.expired": "답이 없어 거절됨",
   "card.call.failed":
@@ -194,10 +196,13 @@ export const chatKo: Record<keyof typeof chatEn, string> = {
   "card.call.givenUp": "다시 하지 않고 끝냄",
   "card.call.noAnswer":
     "{service}이(가) 응답하지 않아 됐는지 확인하지 못했습니다. 먼저 확인해 주세요. 다시 하면 두 번 될 수 있습니다.",
-  "card.call.notSent":
-    "{service}이(가) 받지 않아 보내지 못했습니다. 허용을 누르면 다시 보냅니다.",
+  "card.call.notSent": "보내지 못했습니다. 허용을 누르면 다시 보냅니다.",
+  "card.call.reason": "오류 내용",
   "card.call.settings": "설정 열기",
+  "card.call.spaces": "(빈칸)",
   "card.call.stopped": "취소됨: 답하지 않아도 됩니다.",
+  "card.call.unsure":
+    "답 없이 끝났습니다. 되었는지 알 수 없으니 서비스에서 확인해 주세요.",
   "card.call.why": "{service}에서 보내거나 바꿀 때마다 묻습니다.",
   "card.changed": "묻는 내용이 바뀌었습니다. 다시 확인해 주세요.",
   "card.chosen": "고른 것: {choice}",

@@ -104,3 +104,9 @@ test("says why the connectors could not be read or given", async () => {
     "Couldn’t read the connectors: down",
   );
 });
+
+test("says that an organization blocks a connector, in place of the rest", async () => {
+  draw([connector("files", { blocked: ["ada"] })]);
+
+  await screen.findByText(/organization blocks this/);
+});

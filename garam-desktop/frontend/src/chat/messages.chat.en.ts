@@ -180,9 +180,11 @@ export const chatEn = {
   "card.call.again": "Do it again",
   "card.call.allow": "Allow",
   "card.call.allowed": "Allowed",
+  "card.call.answer": "{service}’s answer",
   "card.call.denied": "Denied",
   "card.call.deny": "Deny",
   "card.call.doing": "Doing it now.",
+  "card.call.empty": "(empty)",
   "card.call.end": "End without doing it",
   "card.call.expired": "Nobody answered in time, so it was denied.",
   "card.call.failed":
@@ -190,10 +192,13 @@ export const chatEn = {
   "card.call.givenUp": "Ended without doing it again",
   "card.call.noAnswer":
     "{service} did not answer, so we could not tell whether it was done. Check there first: doing it again may do it twice.",
-  "card.call.notSent":
-    "{service} did not take it, so it was not sent. Allow sends it again.",
+  "card.call.notSent": "It was not sent. Press Allow to send it again.",
+  "card.call.reason": "What went wrong",
   "card.call.settings": "Open settings",
+  "card.call.spaces": "(blank)",
   "card.call.stopped": "Canceled: there is nothing to answer anymore.",
+  "card.call.unsure":
+    "Ended without an answer. It is not known whether it was done: look at the service.",
   "card.call.why": "It asks before it sends or changes anything at {service}.",
   "card.changed": "The question changed. Check it again.",
   "card.chosen": "You chose: {choice}",

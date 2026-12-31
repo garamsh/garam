@@ -7,6 +7,7 @@ import { hides, written } from "../../lib/hidden-marks";
 import { Button } from "../../ui/button";
 import { Marked } from "./marked";
 import {
+  CALL_PICKS,
   type Card,
   type CardPort,
   chosen,
@@ -19,8 +20,49 @@ import { cardBox, cardButton } from "./row";
 const callBox =
   "flex w-full max-w-138 flex-col items-start gap-3 in-data-card-pane:max-w-170";
 
-// The name before each argument's own in a call's facts.
+// The names before each argument's own in a call's facts: a text's,
+// and anything else's.
 const ARGUMENT = "argument:";
+const OTHER = "json:";
+
+// A call that was handed over and not heard from may have been done.
+const unsure = (card: Card) =>
+  factOf(card, "doubt") !== undefined ||
+  ["handing", "not_known"].includes(factOf(card, "state") ?? "");
+
+const service = (card: Card) => written(factOf(card, "name") ?? "");
+
+/** What a screen reader hears of a call once it was pressed. */
+export function callNews(card: Card, port: CardPort) {
+  if (card.state !== "open") {
+    if (card.state === "withdrawn" || !card.answer)
+      return port.say(ending(card));
+    return chosen(card, port.say);
+  }
+  const words = standing(card);
+  return words ? port.say(words, { service: service(card) }) : "";
+}
+
+// What an open call's card says of where it stands.
+function standing(card: Card) {
+  switch (factOf(card, "state")) {
+    case "handing":
+      return "card.call.doing";
+    case "not_sent":
+      return "card.call.notSent";
+    case "not_known":
+      return factOf(card, "failed") === undefined
+        ? "card.call.noAnswer"
+        : "card.call.failed";
+  }
+  return undefined;
+}
+
+// How a call ended that no press ended.
+function ending(card: Card) {
+  if (unsure(card)) return "card.call.unsure";
+  return card.expired ? "card.call.expired" : "card.call.stopped";
+}
 
 // Where a call is named: the connector's name and the tool's.
 export const callTitle = (card: Card) =>
@@ -35,9 +77,10 @@ export const callTitle = (card: Card) =>
 export function CallPart({ card, port, busy, press }: PartProps) {
   const id = useId();
   const state = factOf(card, "state");
-  const service = written(factOf(card, "name") ?? "");
+  const name = service(card);
   const reason = factOf(card, "reason");
   const failed = factOf(card, "failed") !== undefined;
+  const words = standing(card);
   const offers = (pick: string) =>
     card.choices.some((one) => one.const === pick);
   const button = (
@@ -65,41 +108,33 @@ export function CallPart({ card, port, busy, press }: PartProps) {
     <div className={callBox}>
       <Asked card={card} port={port} id={id} />
       <div className="flex flex-wrap gap-2">
-        {button("allow_once", "card.call.allow", "default")}
-        {button("reject_once", "card.call.deny", "outline")}
-        {button("send_again", "card.call.again", "default")}
-        {button("end_call", "card.call.end", "outline")}
+        {button(CALL_PICKS.allow, "card.call.allow", "default")}
+        {button(CALL_PICKS.deny, "card.call.deny", "outline")}
+        {button(CALL_PICKS.again, "card.call.again", "default")}
+        {button(CALL_PICKS.end, "card.call.end", "outline")}
       </div>
-      {state === "handing" && (
-        <p role="status" className="text-xs text-muted-foreground">
-          {port.say("card.call.doing")}
-        </p>
-      )}
-      {state === "not_sent" && (
-        <p className="text-xs text-destructive">
-          {port.say("card.call.notSent", { service })}
-        </p>
-      )}
-      {state === "not_known" && (
-        <>
-          <p className="text-xs text-destructive">
-            {port.say(failed ? "card.call.failed" : "card.call.noAnswer", {
-              service,
-            })}
-          </p>
-          {failed && reason && (
-            <p
-              dir="auto"
-              className="max-h-40 w-full overflow-y-auto text-xs wrap-anywhere whitespace-pre-wrap text-muted-foreground [unicode-bidi:isolate]"
-            >
-              <Marked text={reason} />
-            </p>
+      {words && (
+        <p
+          className={cn(
+            "text-xs",
+            state === "handing" ? "text-muted-foreground" : "text-destructive",
           )}
-        </>
+        >
+          {port.say(words, { service: name })}
+        </p>
+      )}
+      {reason && state === "not_sent" && (
+        <Quoted label={port.say("card.call.reason")} text={reason} />
+      )}
+      {reason && state === "not_known" && failed && (
+        <Quoted
+          label={port.say("card.call.answer", { service: name })}
+          text={reason}
+        />
       )}
       {state === "waiting" && (
         <p className="text-sm text-muted-foreground">
-          {port.say("card.call.why", { service })}{" "}
+          {port.say("card.call.why", { service: name })}{" "}
           {port.settings && (
             <button
               type="button"
@@ -115,18 +150,39 @@ export function CallPart({ card, port, busy, press }: PartProps) {
   );
 }
 
-/** A call that waits no longer: what it was and how it ended. */
+// Words that are not garam's: what a service or a failure said.
+function Quoted({ label, text }: { label: string; text: string }) {
+  return (
+    <figure className="flex w-full min-w-0 flex-col gap-1">
+      <figcaption className="text-xs text-muted-foreground">{label}</figcaption>
+      <blockquote
+        dir="auto"
+        className="max-h-40 overflow-y-auto border-l-2 pl-2 font-mono text-xs wrap-anywhere whitespace-pre-wrap [unicode-bidi:isolate]"
+      >
+        <Marked text={text} />
+      </blockquote>
+    </figure>
+  );
+}
+
+/**
+ * A call that waits no longer: what it was, where that is still kept,
+ * and how it ended.
+ */
 export function CallEnded({ card, port }: { card: Card; port: CardPort }) {
   const id = useId();
   const answer = card.answer;
-  const refused = answer?.pick === "reject_once" || answer?.pick === "end_call";
+  const refused =
+    answer?.pick === CALL_PICKS.deny || answer?.pick === CALL_PICKS.end;
   const Icon = refused ? XIcon : CheckIcon;
   return (
     <div className={callBox}>
-      <Asked card={card} port={port} id={id} />
+      {factOf(card, "tool") !== undefined && (
+        <Asked card={card} port={port} id={id} />
+      )}
       {card.state === "withdrawn" || !answer ? (
         <p className="text-xs text-muted-foreground">
-          {port.say(card.expired ? "card.call.expired" : "card.call.stopped")}
+          {port.say(ending(card))}
         </p>
       ) : (
         <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
@@ -146,14 +202,21 @@ export function CallEnded({ card, port }: { card: Card; port: CardPort }) {
 
 // The title and table of a call, the same while it waits and after.
 function Asked({ card, port, id }: { card: Card; port: CardPort; id: string }) {
-  const rows = card.facts.filter((fact) => fact.name.startsWith(ARGUMENT));
+  const rows = card.facts.flatMap(({ name, value }) => {
+    const text = name.startsWith(ARGUMENT);
+    if (!text && !name.startsWith(OTHER)) return [];
+    const key = name.slice((text ? ARGUMENT : OTHER).length);
+    return [{ key, value, text }];
+  });
+  // What stands for a text nothing of which would be seen.
+  const blank = (value: string) =>
+    value.trim()
+      ? undefined
+      : port.say(value ? "card.call.spaces" : "card.call.empty");
   const server = factOf(card, "server") ?? "";
   const invisible =
     hides(factOf(card, "name") ?? "", false) ||
-    rows.some(
-      (row) =>
-        hides(row.name.slice(ARGUMENT.length), false) || hides(row.value),
-    );
+    rows.some((row) => hides(row.key, false) || hides(row.value));
   return (
     <>
       <div className="flex min-w-0 flex-col gap-0.5">
@@ -170,20 +233,28 @@ function Asked({ card, port, id }: { card: Card; port: CardPort; id: string }) {
       {rows.length > 0 && (
         <dl className={cn(cardBox, "w-full divide-y bg-transparent text-sm")}>
           {rows.map((row) => (
-            <div key={row.name} className="flex gap-2 py-2">
+            <div key={`${row.text} ${row.key}`} className="flex gap-2 py-2">
               <dt className="w-21 shrink-0 wrap-anywhere text-muted-foreground">
                 <bdi>
-                  <Marked
-                    text={row.name.slice(ARGUMENT.length)}
-                    lines={false}
-                  />
+                  {blank(row.key) ? (
+                    <i>{blank(row.key)}</i>
+                  ) : (
+                    <Marked text={row.key} lines={false} />
+                  )}
                 </bdi>
               </dt>
               <dd
                 dir="auto"
-                className="min-w-0 flex-1 wrap-anywhere whitespace-pre-wrap [unicode-bidi:isolate]"
+                className={cn(
+                  "min-w-0 flex-1 wrap-anywhere whitespace-pre-wrap [unicode-bidi:isolate]",
+                  !row.text && "font-mono",
+                )}
               >
-                <Marked text={row.value} />
+                {blank(row.value) ? (
+                  <i className="text-muted-foreground">{blank(row.value)}</i>
+                ) : (
+                  <Marked text={row.value} />
+                )}
               </dd>
             </div>
           ))}

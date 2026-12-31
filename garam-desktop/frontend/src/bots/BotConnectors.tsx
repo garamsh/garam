@@ -73,6 +73,7 @@ export function BotConnectors({ core, bot }: { core: Core; bot: string }) {
               core={core}
               connector={one}
               off={off === true}
+              blocked={(one.blocked ?? []).includes(bot)}
               busy={busy === one.id}
               take={() =>
                 step(one.id, "botConnectors.takeBackFailed", () =>
@@ -117,6 +118,7 @@ function Given({
   core,
   connector,
   off,
+  blocked,
   busy,
   take,
 }: {
@@ -124,6 +126,8 @@ function Given({
   connector: Connector;
   // The bot runs without isolation, so nothing of it waits for a press.
   off: boolean;
+  // An organization refuses its calls.
+  blocked: boolean;
   busy: boolean;
   take: () => void;
 }) {
@@ -177,7 +181,10 @@ function Given({
           changed={() => setRead((n) => n + 1)}
         />
       )}
-      {!signInAgain && off && (
+      {blocked && (
+        <p className="text-xs text-danger">{t("botConnectors.blocked")}</p>
+      )}
+      {!signInAgain && !blocked && off && (
         <p className="text-xs text-muted-foreground">
           {t("botConnectors.notIsolated")}
         </p>

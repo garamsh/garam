@@ -108,6 +108,15 @@ export function factOf(
 }
 
 /** What the person chose, in the words the card drew it in. */
+// The values a call's buttons are pressed with: the hub's own, in
+// lib/card.
+export const CALL_PICKS = {
+  allow: "allow_once",
+  deny: "reject_once",
+  again: "send_again",
+  end: "end",
+} as const;
+
 export function chosen(card: Card, say: CardSay): string {
   const answer = card.answer;
   if (!answer) return "";
@@ -126,9 +135,9 @@ export function chosen(card: Card, say: CardSay): string {
   }
   if (card.kind === "call") {
     return say(
-      pick === "reject_once"
+      pick === CALL_PICKS.deny
         ? "card.call.denied"
-        : pick === "end_call"
+        : pick === CALL_PICKS.end
           ? "card.call.givenUp"
           : "card.call.allowed",
     );

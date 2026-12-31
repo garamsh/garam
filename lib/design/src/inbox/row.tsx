@@ -125,7 +125,7 @@ export function InboxListRow({
       ) : (
         <div {...shared}>{body}</div>
       )}
-      {foot && <div className="absolute bottom-2 left-15">{foot}</div>}
+      {foot && <div className="absolute right-3 bottom-2 left-15">{foot}</div>}
       {actions.length > 0 && (
         // Over the row's time, and out of the way until the row is
         // pointed at or reached by keyboard. A finger has no hover: it

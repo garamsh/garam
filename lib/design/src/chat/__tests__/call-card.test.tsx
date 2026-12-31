@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
 import { afterEach, expect, test, vi } from "vitest";
 
 import { InboxCardRow } from "../../inbox/card";
 import { ChatCard } from "../card/card";
-import type { Card, CardPort } from "../card/port";
+import { CALL_PICKS, type Card, type CardPort } from "../card/port";
 
 afterEach(cleanup);
 
@@ -21,7 +24,7 @@ const call = (
   message: "",
   choices:
     state === "not_known"
-      ? choices("send_again", "end_call")
+      ? choices("send_again", "end")
       : state === "handing"
         ? []
         : choices("allow_once", "reject_once"),
@@ -111,14 +114,14 @@ test("shows the service's own words where it said that it failed", () => {
 
 test("offers no press while the call is made", () => {
   draw(call("handing"));
-  screen.getByText("card.call.doing");
+  screen.getByText("card.call.doing Slack");
   expect(buttons()).toEqual([]);
 });
 
 test.each([
   ["allow_once", "card.call.allowed"],
   ["reject_once", "card.call.denied"],
-  ["end_call", "card.call.givenUp"],
+  ["end", "card.call.givenUp"],
 ])("answered with %s keeps the table and says so", (pick, word) => {
   draw(
     call("done", {
@@ -206,4 +209,138 @@ test("leads to a service's address from its Inbox row without opening it", () =>
   fireEvent.click(screen.getByRole("link", { name: "Asana" }));
   expect(openLink).toHaveBeenCalledWith("https://asana.com");
   expect(open).not.toHaveBeenCalled();
+});
+
+const hub = (path: string) =>
+  readFileSync(resolve(__dirname, "../../../../..", path), "utf8");
+
+test("presses with the values the hub takes", () => {
+  const go = hub("lib/card/card.go");
+  const value = (name: string) =>
+    go.match(new RegExp(`\\b${name}\\s*=\\s*"([^"]*)"`))?.[1];
+  expect(CALL_PICKS).toEqual({
+    allow: value("AllowOnce"),
+    deny: value("RejectOnce"),
+    again: value("SendAgain"),
+    end: value("EndCall"),
+  });
+});
+
+test("an ended call whose arguments are gone says how it ended", () => {
+  const facts = [{ name: "state", value: "done" }];
+  draw(
+    call("done", {
+      state: "answered",
+      facts,
+      choices: [],
+      answer: {
+        action: "accept",
+        pick: "allow_once",
+        at: "2026-11-30T05:39:00Z",
+      },
+    }),
+  );
+  screen.getByText("card.call.allowed");
+  expect(screen.queryByText("card.needsNewer")).toBeNull();
+});
+
+test.each([
+  ["not_known", []],
+  ["handing", []],
+  ["not_sent", [{ name: "doubt", value: "true" }]],
+])("ended while %s, is not said to have been refused", (state, extra) => {
+  for (const expired of [false, true]) {
+    draw(call(state, { state: "withdrawn", gone: true, expired }, extra));
+    screen.getByText("card.call.unsure");
+    expect(screen.queryByText("card.call.expired")).toBeNull();
+    expect(screen.queryByText("card.call.stopped")).toBeNull();
+    cleanup();
+  }
+});
+
+test("shows why it was not sent, as words that are not garam's", () => {
+  draw(call("not_sent", {}, [{ name: "reason", value: "keyring locked" }]));
+  screen.getByText("card.call.reason");
+  expect(screen.getByText("keyring locked").closest("blockquote")).toBeTruthy();
+});
+
+test("names the service whose answer it quotes", () => {
+  draw(
+    call("not_known", {}, [
+      { name: "reason", value: "card.call.allowed" },
+      { name: "failed", value: "true" },
+    ]),
+  );
+  screen.getByText("card.call.answer Slack");
+  expect(
+    screen.getByText("card.call.allowed").closest("blockquote"),
+  ).toBeTruthy();
+});
+
+test("tells apart texts, values that are none, and nothing to see", () => {
+  draw(
+    call("waiting", {}, [
+      { name: "argument:a", value: "null" },
+      { name: "json:b", value: "null" },
+      { name: "argument:c", value: "" },
+      { name: "argument:d", value: "  \n" },
+      { name: "argument:", value: "x" },
+      { name: "argument:argument:e", value: "y" },
+      { name: "argument:state", value: "done" },
+    ]),
+  );
+  const [text, other] = screen
+    .getAllByText("null")
+    .map((one) => one.closest("dd"));
+  expect(text?.className).not.toContain("font-mono");
+  expect(other?.className).toContain("font-mono");
+  expect(screen.getAllByText("card.call.empty")).toHaveLength(2);
+  screen.getByText("card.call.spaces");
+  screen.getByText("argument:e");
+  // An argument's name is none of the call's own facts.
+  expect(buttons()).toEqual(["card.call.allow", "card.call.deny"]);
+});
+
+test("draws a call with no arguments", () => {
+  const card = call("waiting");
+  draw({
+    ...card,
+    facts: card.facts.filter((fact) => !fact.name.startsWith("argument:")),
+  });
+  screen.getByText("Slack: post_message");
+  expect(buttons()).toHaveLength(2);
+});
+
+test("leads nowhere but to the web", () => {
+  draw(
+    call("waiting", {
+      contentFrom: [
+        { name: "Script", url: "javascript:alert(1)", mark: "asana" },
+        { name: "Plain", url: "http://plain.example", mark: "" },
+        { name: "Web", url: "https://web.example", mark: "" },
+      ],
+    }),
+  );
+  screen.getByText("Script");
+  screen.getByText("Plain");
+  expect(screen.getAllByRole("link").map((one) => one.textContent)).toEqual([
+    "Web",
+  ]);
+});
+
+test("reads out what a press led to, and nothing before one", () => {
+  const given = port();
+  const { rerender } = draw(call("waiting"), given);
+  const status = screen.getByRole("status");
+  expect(status.textContent).toBe("");
+  fireEvent.click(screen.getByRole("button", { name: "card.call.allow" }));
+  rerender(
+    <ChatCard
+      card={call("not_sent", { revision: "r2" })}
+      asker="Loa"
+      port={given}
+    />,
+  );
+  // The same region, which a screen reader is already listening to.
+  expect(status.textContent).toBe("card.call.notSent Slack");
 });

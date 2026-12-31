@@ -28,6 +28,9 @@ type Connector struct {
 	// Asking are the bots of Bots that ask before a call that is no
 	// certain read: "always ask" (ADR-0483).
 	Asking []string `json:"asking,omitempty"`
+	// Blocked are the bots of Bots whose calls of it are refused though
+	// they were given it: an organization's doing.
+	Blocked []string `json:"blocked,omitempty"`
 	// Connected changes each time a person adds the connector or signs
 	// in to it, and with no renewal of its token.
 	Connected string `json:"-"`

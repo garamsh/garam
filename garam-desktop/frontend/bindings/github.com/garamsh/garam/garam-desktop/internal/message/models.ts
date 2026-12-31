@@ -117,6 +117,17 @@ export interface Deletion {
     "keptBy": string;
 
     /**
+     * Missing names the program this PC lacks to remove that record, empty
+     * where that is not why it stays.
+     */
+    "missing": string;
+
+    /**
+     * Retries says that the PC goes on trying to remove that record.
+     */
+    "retries": boolean;
+
+    /**
      * BotRemoved says a bot of the conversation is gone from the PC's
      * daemon, so what its engine recorded may still be there.
      */

@@ -152,7 +152,7 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
     trashUnavailable: false,
     left: DeleteStep.$zero,
     mounted: false,
-    kept: { keptBy: "", botRemoved: false },
+    kept: { keptBy: "", missing: "", retries: false, botRemoved: false },
   }),
   openBotFolders: async () => {},
   leftFolders: async () => [],

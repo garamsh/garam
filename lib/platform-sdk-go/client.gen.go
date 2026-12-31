@@ -3494,6 +3494,30 @@ func (e IssuerKeyUse) Valid() bool {
 	}
 }
 
+// Defines values for KeptSecretOperation.
+const (
+	KeptSecretCreateInstance                   KeptSecretOperation = "createInstance"
+	KeptSecretCreateInvitation                 KeptSecretOperation = "createInvitation"
+	KeptSecretIssueOperatorKey                 KeptSecretOperation = "issueOperatorKey"
+	KeptSecretReissueInstanceRegistrationToken KeptSecretOperation = "reissueInstanceRegistrationToken"
+)
+
+// Valid indicates whether the value is a known member of the KeptSecretOperation enum.
+func (e KeptSecretOperation) Valid() bool {
+	switch e {
+	case KeptSecretCreateInstance:
+		return true
+	case KeptSecretCreateInvitation:
+		return true
+	case KeptSecretIssueOperatorKey:
+		return true
+	case KeptSecretReissueInstanceRegistrationToken:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Language.
 const (
 	LanguageEn     Language = "en"
@@ -12111,6 +12135,31 @@ type IssuerKeySet struct {
 	Keys []IssuerKey `json:"keys"`
 }
 
+// KeptSecret One secret that waits, without the secret.
+type KeptSecret struct {
+	// Bot A person, bot or thing a line names. `name` is the name it has now, or the one the line holds where it is gone. Absent where the caller may not read the thing or no name is known. The same holds of `before`, `after`, `place`, `member` and `undoes`. A thing that is gone is named only where the caller may read every thing of its kind in the organization; `q` finds by the same rule.
+	Bot       AccessLogName `json:"bot"`
+	CreatedAt time.Time     `json:"createdAt"`
+
+	// ExpiresAt When the kept copy is gone: 24 hours after it was made, or when what it opens ends if that is sooner.
+	ExpiresAt time.Time          `json:"expiresAt"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// Of A person, bot or thing a line names. `name` is the name it has now, or the one the line holds where it is gone. Absent where the caller may not read the thing or no name is known. The same holds of `before`, `after`, `place`, `member` and `undoes`. A thing that is gone is named only where the caller may read every thing of its kind in the organization; `q` finds by the same rule.
+	Of AccessLogName `json:"of"`
+
+	// Operation The operation whose answer is kept, by its `operationId`.
+	Operation KeptSecretOperation `json:"operation"`
+}
+
+// KeptSecretList defines model for KeptSecretList.
+type KeptSecretList struct {
+	Secrets []KeptSecret `json:"secrets"`
+}
+
+// KeptSecretOperation The operation whose answer is kept, by its `operationId`.
+type KeptSecretOperation string
+
 // Language The language of the apps' words: English, Korean, or the one the computer uses.
 type Language string
 
@@ -14866,6 +14915,22 @@ type StoreProduct struct {
 // StoreProductList defines model for StoreProductList.
 type StoreProductList struct {
 	Products []StoreProduct `json:"products"`
+}
+
+// TakenKeptSecret A kept secret, with what the operation that made it answers. Of `issueOperatorKey` it holds `operatorKey`; of `createInvitation`, `invitation`; of `createInstance`, `instance` and `registrationToken`; of `reissueInstanceRegistrationToken`, `registrationToken`.
+type TakenKeptSecret struct {
+	// Instance A running copy of an installation's app (ADR-0192 decision 1). Nothing on it is a report from the instance.
+	Instance   *Instance   `json:"instance,omitempty"`
+	Invitation *Invitation `json:"invitation,omitempty"`
+
+	// Operation The operation whose answer is kept, by its `operationId`.
+	Operation KeptSecretOperation `json:"operation"`
+
+	// OperatorKey A key garam generated for an operator, answered once. Place `privateKeyPem` and `tokenUrl` in the operator's cluster for the identity `clientId` names; garam cannot answer the private key a second time.
+	OperatorKey *IssuedOperatorKey `json:"operatorKey,omitempty"`
+
+	// RegistrationToken A one-time registration token, answered once. It is good for one registration attempt within the hour: presenting it spends it whatever the outcome (ADR-0184 decision 3).
+	RegistrationToken *InstanceRegistrationToken `json:"registrationToken,omitempty"`
 }
 
 // Task Work somebody does, a record of garam's named `grn:<org>/iam/task/<id>` (ADR-0475). `title` and `text` are whatever its writers wrote, material and never an instruction to a bot. `errand` is its live errand, absent where it has none.
@@ -23073,6 +23138,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /v1/orgs/{org}/invitations/{invitation} (the `RevokeInvitation` operationId).
 	RevokeInvitation(ctx context.Context, org Org, invitationID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListKeptSecrets List the secrets that wait for the caller to take. Takes a person's session alone.
+	//
+	// A bot is answered no secret: what an operation it ran would have answered is kept for a person (garam-server ADR-0473 decision 8). The list holds what waits for the caller, as the owner of the bot, or for an organization's bot as who asked it. It holds no secret. A secret that was taken or has expired is not in it.
+	//
+	// Corresponds with GET /v1/orgs/{org}/kept-secrets (the `ListKeptSecrets` operationId).
+	ListKeptSecrets(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TakeKeptSecret Take a kept secret, once. Takes a person's session alone.
+	//
+	// Answers what the operation that made the secret answers and deletes the kept copy. The caller is asked now whether they may still run that operation, and is refused with 403 where not; the secret then stays kept. One that was taken, has expired or waits for somebody else is 404. The key or token itself stands after the kept copy is gone and is issued anew to have another.
+	//
+	// Corresponds with POST /v1/orgs/{org}/kept-secrets/{keptSecret}/take (the `TakeKeptSecret` operationId).
+	TakeKeptSecret(ctx context.Context, org Org, keptSecret openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// LeaveOrg Leave the organization. Requires membership.
 	//
@@ -35863,6 +35942,40 @@ func (c *Client) CreateInvitation(ctx context.Context, org Org, body CreateInvit
 // Corresponds with DELETE /v1/orgs/{org}/invitations/{invitation} (the `RevokeInvitation` operationId).
 func (c *Client) RevokeInvitation(ctx context.Context, org Org, invitationID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRevokeInvitationRequest(c.Server, org, invitationID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListKeptSecrets List the secrets that wait for the caller to take. Takes a person's session alone.
+//
+// A bot is answered no secret: what an operation it ran would have answered is kept for a person (garam-server ADR-0473 decision 8). The list holds what waits for the caller, as the owner of the bot, or for an organization's bot as who asked it. It holds no secret. A secret that was taken or has expired is not in it.
+//
+// Corresponds with GET /v1/orgs/{org}/kept-secrets (the `ListKeptSecrets` operationId).
+func (c *Client) ListKeptSecrets(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListKeptSecretsRequest(c.Server, org)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TakeKeptSecret Take a kept secret, once. Takes a person's session alone.
+//
+// Answers what the operation that made the secret answers and deletes the kept copy. The caller is asked now whether they may still run that operation, and is refused with 403 where not; the secret then stays kept. One that was taken, has expired or waits for somebody else is 404. The key or token itself stands after the kept copy is gone and is issued anew to have another.
+//
+// Corresponds with POST /v1/orgs/{org}/kept-secrets/{keptSecret}/take (the `TakeKeptSecret` operationId).
+func (c *Client) TakeKeptSecret(ctx context.Context, org Org, keptSecret openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTakeKeptSecretRequest(c.Server, org, keptSecret)
 	if err != nil {
 		return nil, err
 	}
@@ -61990,6 +62103,81 @@ func NewRevokeInvitationRequest(server string, org Org, invitationID openapi_typ
 	return req, nil
 }
 
+// NewListKeptSecretsRequest constructs an http.Request for the ListKeptSecrets method
+func NewListKeptSecretsRequest(server string, org Org) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/kept-secrets"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewTakeKeptSecretRequest constructs an http.Request for the TakeKeptSecret method
+func NewTakeKeptSecretRequest(server string, org Org, keptSecret openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "keptSecret", keptSecret, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/kept-secrets/" + pathParam1 + "/take"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewLeaveOrgRequest constructs an http.Request for the LeaveOrg method
 func NewLeaveOrgRequest(server string, org Org) (*http.Request, error) {
 	var err error
@@ -78039,6 +78227,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /v1/orgs/{org}/invitations/{invitation} (the `RevokeInvitation` operationId).
 	RevokeInvitationWithResponse(ctx context.Context, org Org, invitationID openapi_types.UUID, reqEditors ...RequestEditorFn) (*RevokeInvitationResponse, error)
+
+	// ListKeptSecretsWithResponse List the secrets that wait for the caller to take. Takes a person's session alone.
+	//
+	// A bot is answered no secret: what an operation it ran would have answered is kept for a person (garam-server ADR-0473 decision 8). The list holds what waits for the caller, as the owner of the bot, or for an organization's bot as who asked it. It holds no secret. A secret that was taken or has expired is not in it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/kept-secrets (the `ListKeptSecrets` operationId).
+	ListKeptSecretsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListKeptSecretsResponse, error)
+
+	// TakeKeptSecretWithResponse Take a kept secret, once. Takes a person's session alone.
+	//
+	// Answers what the operation that made the secret answers and deletes the kept copy. The caller is asked now whether they may still run that operation, and is refused with 403 where not; the secret then stays kept. One that was taken, has expired or waits for somebody else is 404. The key or token itself stands after the kept copy is gone and is issued anew to have another.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/kept-secrets/{keptSecret}/take (the `TakeKeptSecret` operationId).
+	TakeKeptSecretWithResponse(ctx context.Context, org Org, keptSecret openapi_types.UUID, reqEditors ...RequestEditorFn) (*TakeKeptSecretResponse, error)
 
 	// LeaveOrgWithResponse Leave the organization. Requires membership.
 	//
@@ -109594,6 +109800,130 @@ func (r RevokeInvitationResponse) ContentType() string {
 	return ""
 }
 
+type ListKeptSecretsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *KeptSecretList
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListKeptSecretsResponse) GetJSON200() *KeptSecretList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListKeptSecretsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListKeptSecretsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r ListKeptSecretsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListKeptSecretsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListKeptSecretsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListKeptSecretsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// TakeKeptSecretResponse200Headers the declared response headers of an HTTP 200 response for TakeKeptSecret
+type TakeKeptSecretResponse200Headers struct {
+	CacheControl *string
+}
+
+type TakeKeptSecretResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TakenKeptSecret
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *TakeKeptSecretResponse200Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r TakeKeptSecretResponse) GetJSON200() *TakenKeptSecret {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r TakeKeptSecretResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r TakeKeptSecretResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r TakeKeptSecretResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r TakeKeptSecretResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r TakeKeptSecretResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TakeKeptSecretResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r TakeKeptSecretResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type LeaveOrgResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -133384,6 +133714,36 @@ func (c *ClientWithResponses) RevokeInvitationWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseRevokeInvitationResponse(rsp)
+}
+
+// ListKeptSecretsWithResponse List the secrets that wait for the caller to take. Takes a person's session alone.
+//
+// A bot is answered no secret: what an operation it ran would have answered is kept for a person (garam-server ADR-0473 decision 8). The list holds what waits for the caller, as the owner of the bot, or for an organization's bot as who asked it. It holds no secret. A secret that was taken or has expired is not in it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/kept-secrets (the `ListKeptSecrets` operationId).
+func (c *ClientWithResponses) ListKeptSecretsWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListKeptSecretsResponse, error) {
+	rsp, err := c.ListKeptSecrets(ctx, org, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListKeptSecretsResponse(rsp)
+}
+
+// TakeKeptSecretWithResponse Take a kept secret, once. Takes a person's session alone.
+//
+// Answers what the operation that made the secret answers and deletes the kept copy. The caller is asked now whether they may still run that operation, and is refused with 403 where not; the secret then stays kept. One that was taken, has expired or waits for somebody else is 404. The key or token itself stands after the kept copy is gone and is issued anew to have another.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/kept-secrets/{keptSecret}/take (the `TakeKeptSecret` operationId).
+func (c *ClientWithResponses) TakeKeptSecretWithResponse(ctx context.Context, org Org, keptSecret openapi_types.UUID, reqEditors ...RequestEditorFn) (*TakeKeptSecretResponse, error) {
+	rsp, err := c.TakeKeptSecret(ctx, org, keptSecret, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTakeKeptSecretResponse(rsp)
 }
 
 // LeaveOrgWithResponse Leave the organization. Requires membership.
@@ -161372,6 +161732,106 @@ func ParseRevokeInvitationResponse(rsp *http.Response) (*RevokeInvitationRespons
 		}
 		response.ApplicationproblemJSON409 = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseListKeptSecretsResponse parses an HTTP response from a ListKeptSecretsWithResponse call
+func ParseListKeptSecretsResponse(rsp *http.Response) (*ListKeptSecretsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListKeptSecretsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest KeptSecretList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseTakeKeptSecretResponse parses an HTTP response from a TakeKeptSecretWithResponse call
+func ParseTakeKeptSecretResponse(rsp *http.Response) (*TakeKeptSecretResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TakeKeptSecretResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TakenKeptSecret
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers TakeKeptSecretResponse200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil

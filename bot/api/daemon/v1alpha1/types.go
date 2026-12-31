@@ -551,6 +551,12 @@ type ForgetMessages struct {
 type MessageForgotten struct {
 	// KeptBy is that engine's harness.
 	KeptBy string `json:"keptBy"`
+	// Missing names the program this place needs to remove the record and has
+	// not, empty where that is not why it stays. Since 0.62.0.
+	Missing string `json:"missing,omitempty"`
+	// Retries is true where the place goes on trying to remove the record. Since
+	// 0.62.0.
+	Retries bool `json:"retries,omitempty"`
 }
 
 // Tool is one MCP tool a Bot's controller-mode entry offers (TOOLS-1).

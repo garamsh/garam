@@ -516,10 +516,31 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	admission.Refresh()
 	go admission.Run(ctx)
 	go manager.follow(ctx, cfg.apiSocket)
+	records := daemon.NewRunRecords(svc, workspaces)
+	go retryForgetting(ctx, records, forgetRound, cfg.options.Logger)
 	return daemon.Serve(ctx, listener, daemon.NewHandler(svc, admission.UIDs, cfg.loginUIDs, cfg.options.Logger,
 		daemon.WithMemory(daemon.NewMemory(svc, workspaces)),
-		daemon.WithRunRecords(daemon.NewRunRecords(svc, workspaces)), daemon.WithScreens(screens),
+		daemon.WithRunRecords(records), daemon.WithScreens(screens),
 		daemon.WithFolders(daemon.NewFolders(svc, workspaces, launcher, screens))))
+}
+
+// forgetRound is how often the daemon removes what a forgetting left queued: at its start, and after.
+const forgetRound = 5 * time.Minute
+
+// retryForgetting removes what is queued until ctx ends.
+func retryForgetting(ctx context.Context, records daemon.RunRecords, every time.Duration, log *slog.Logger) {
+	tick := time.NewTicker(every)
+	defer tick.Stop()
+	for {
+		if err := records.Retry(ctx); err != nil && ctx.Err() == nil {
+			log.Warn("opencode's sessions were not removed yet", "error", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+	}
 }
 
 // stopCalls is how long a stop waits for the tool calls in hand, each of which ends by then.

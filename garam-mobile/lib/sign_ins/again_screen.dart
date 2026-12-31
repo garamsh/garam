@@ -12,6 +12,42 @@ import '../design/theme.dart';
 import '../l10n/app_localizations.dart';
 import 'ways_port.dart';
 
+/// Signs the person in once more by a way of the account, any but
+/// [without]. Answers false where they turn back, and throws
+/// [MethodRefused] where the ways cannot be read.
+Future<bool> signInOnceMore(
+  BuildContext context,
+  WaysPort port, {
+  List<SignInMethod>? ways,
+  String? without,
+}) async {
+  final Offers offers;
+  final Set<String> kinds;
+  try {
+    offers = await port.offers();
+    kinds = {
+      for (final way in ways ?? (await port.signInMethods()).ways)
+        if (way.kind != without) way.kind,
+    };
+  } on SignInRefused {
+    throw const MethodRefused(MethodRefusal.unreachable);
+  }
+  if (!context.mounted) return false;
+  final signed = await Navigator.of(context).push(
+    MaterialPageRoute<bool>(
+      builder: (_) => AgainScreen(
+        port: port,
+        ways: {
+          for (final way in offers.ways)
+            if (kinds.contains(way.name)) way,
+        },
+        password: kinds.contains('email') || kinds.contains('username'),
+      ),
+    ),
+  );
+  return signed ?? false;
+}
+
 /// Signing in once more by one of the account's ways, which changing them
 /// may take. It pops true once signed in.
 class AgainScreen extends StatefulWidget {

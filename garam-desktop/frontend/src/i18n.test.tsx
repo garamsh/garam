@@ -12,6 +12,7 @@ import { AccountMenu } from "./auth/AccountMenu";
 import {
   type Language,
   LanguageProvider,
+  localeOf,
   parseLanguage,
   spoken,
   translate,
@@ -274,3 +275,23 @@ test("signing out forgets the language so the next account does not inherit it",
   expect(screen.getByRole("button", { name: "Sign in" })).toBeDefined();
   expect(localStorage.getItem("garam-desktop:language")).toBeNull();
 });
+
+test.each([
+  ["en", "en-US", "9:46 AM"],
+  ["en", "en-GB", "9:46"],
+  ["ko", "ko-KR", "오전 9:46"],
+  // The words decide the language and the computer only the region.
+  ["en", "ko-KR", "9:46 AM"],
+  // A computer set to no language leaves the words' own.
+  ["en", "C.UTF-8", "9:46 AM"],
+] as const)(
+  "tells the time in %s words on a %s computer",
+  (words, os, said) => {
+    const at = new Date(2026, 0, 1, 9, 46);
+    const time = at.toLocaleTimeString(localeOf(words, os), {
+      hour: "numeric",
+      minute: "2-digit",
+    });
+    expect(time.replace(/\s/g, " ")).toBe(said);
+  },
+);

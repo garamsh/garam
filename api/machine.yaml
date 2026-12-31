@@ -277,7 +277,52 @@ paths:
         and it lives at most an hour and no longer than the subject
         token. A bot exchanges at most 30 a minute, and 429 with
         `Retry-After` past it. It answers 503 where the issuer is not
-        configured.
+        configured. From an instance's first assertion with the claim
+        `bot_run` on, this exchange is `invalid_request` with the `reason`
+        `bot.no_run` for every bot on it, since its token names no run. A
+        `garam_bt_` token of that instance then opens the routes of the
+        bot's process alone, those named under the delegated exchange below.
+
+        **A delegated token exchange** (RFC 8693, garam-server ADR-0362) is
+        told from the two above by its `actor_token_type`,
+        `urn:ietf:params:oauth:token-type:jwt`. `subject_token` is the
+        connector's own access token, of the access token type,
+        `actor_token` a bot assertion, `client_assertion` the place's
+        workload proof under the `client_assertion_type` of its kind,
+        `requested_token_type` `urn:ietf:params:oauth:token-type:jwt`, and
+        `audience` and `scope` the one service and the actions asked for.
+        The assertion is an RS256 JWT a live key of the instance signs: `iss`
+        the instance's GRN, `sub` the bot's, `aud` this endpoint, `iat`, `exp`
+        at most 60 seconds after it, a `jti` that is spent once, and `cnf`
+        with the public `jwk` the token is to be bound to. The answer is the
+        issuer's JWT of at most 600 seconds: `sub` the bot's owner, `act.sub`
+        the bot, `aud`, `scope` and `cnf.jkt`.
+
+        The assertion may carry the claim `bot_run`, the `run` of the turn the
+        token is for (ADR-0481 decision 18). The connector ties it to the run's
+        own way and takes it from no tool, header or bot. The JWT then
+        carries `bot_run` too, for whatever audience. A run that is not that
+        bot's, not of that instance or has ended is 400 `invalid_request`
+        with the `reason` `bot.run_over`, and no token without the claim is
+        given in its place. From an instance's first assertion with the
+        claim on, one without it is `invalid_request` with `bot.no_run`, but
+        for one that asks garam's own audience for `iam:message.send` alone.
+        That is the token of the bot's process, which polls before it has a
+        run. It opens `pollBotChat`, `beginBotChatTurn`, `reportBotChatWork`,
+        `watchBotChatTurn`, `replyBotChat`, `listBotChatForgets`,
+        `ackBotChatForget`, `pollBotMailbox`, `ackBotMailbox` and
+        `reportBotPresence`, and is 403 `bot.no_run` at every other route of
+        either listener, `postMessage` and `askInBotChat` among them. The
+        connector asks for it for the key of the bot's process alone, never
+        for the egress gateway or for anything a workspace asks, and refuses
+        a request of a run's way that it cannot tie to a run. What such a
+        request writes takes the run, the mark and who asked from the turn it
+        names, and one of a turn whose `kind` is not `chat` needs its
+        `claim_id`.
+
+        For an `audience` whose service is not registered as sending the run with
+        its question, a run of the kind `given`, `automation` or `wait` is
+        `invalid_target`.
 
         A `client_id` that is an installation's GRN,
         `grn:<org>/iam/installation/<slug>`, takes the installation route
@@ -1205,6 +1250,10 @@ paths:
         A bot that is to take no further message acknowledges its
         last one with `ackBotMailbox` instead of polling.
 
+        A process of an instance that names runs gives a run no word of
+        what this hands out: the bot reads it by its tool, which marks the
+        run where outside words are in it (garam-server ADR-0475).
+
         A cursor whose message was handed out again since is answered
         409 `failed_precondition`, nothing is acknowledged and nothing
         is claimed; the caller polls again with no cursor. A cursor
@@ -1370,6 +1419,22 @@ paths:
         A bot answers a turn into its conversation with
         `replyBotChat`.
 
+        **What starts by itself is handed out here too** (ADR-0481,
+        garam-server ADR-0475 decision 9), and only to a process that names
+        its kind in `takes`, of a bot whose connector says which run each
+        token is for. A process that names none is handed a person's turns
+        alone. Such a turn has a `kind` other than `chat`, and `run`, the
+        run garam made for it, which the process says to its connector as it
+        starts the bot. A person's turn goes first, then `given`, then
+        `automation` and `wait`, but one that waited over 30 minutes goes
+        before whatever came after it.
+
+        The process says that it began one with `beginBotChatTurn` before it
+        starts the engine. Once it began it is not handed out again,
+        whatever its lease, and lasts an hour at most, after which it is to
+        be stopped. One that did not begin is handed out again as any turn
+        is.
+
         A cursor whose turn was handed out again since, or went with its
         chat's deletion (ADR-0413), is answered 409
         `failed_precondition`, nothing is acknowledged and nothing is
@@ -1394,6 +1459,20 @@ paths:
             which acknowledges its turn. Absent acknowledges nothing.
           schema:
             type: string
+        - name: takes
+          in: query
+          required: false
+          description: >-
+            The kinds the process takes beside a person's turn: `given`,
+            `automation` and `wait`. A garam of before does not read it, and
+            one it does not know is passed over: no turn of that kind is
+            handed out.
+          schema:
+            type: array
+            maxItems: 16
+            items:
+              type: string
+              maxLength: 32
       responses:
         '200':
           description: The oldest chat turn not yet acknowledged.
@@ -1514,6 +1593,110 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '503':
+          $ref: '#/components/responses/Error'
+  /bots/{bot}/chat/turns/{turn}/begin:
+    post:
+      operationId: beginBotChatTurn
+      tags: [message]
+      security:
+        - botDPoP: []
+      summary: Say that the bot is about to start on a turn that nobody typed.
+      description: >-
+        Sent for a turn whose `kind` is not `chat`, before the engine is
+        started on it, and the engine is started only once this has answered
+        200 with `stop` and `gone` false. From then on the turn is not handed
+        out again: cut off, it stays so until a person who asked for it
+        starts it again (garam-server ADR-0475 decision 9). Sent again with
+        the same `claim_id` it answers how the turn stands.
+
+        garam asks once more here whether the turn may start. One that may
+        not is answered `stop`, and what it was for waits as before. A
+        `claim_id` that is no longer the turn's is 409
+        `failed_precondition`. A turn of the kind `chat` is 400. A turn the
+        bot was never handed, or one of another bot, is 404. The token and
+        the proof are sent, refused and limited as `pollBotChat` takes them.
+      parameters:
+        - $ref: '#/components/parameters/bot'
+        - name: turn
+          in: path
+          required: true
+          description: The `id` of the turn's `turn`, as a chat poll handed it out.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotChatTurnBeginning'
+      responses:
+        '200':
+          description: How the turn stands.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotChatTurnState'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/BotTokenRefused'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          description: Too many chat calls of this bot; try again after `Retry-After`.
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /bots/{bot}/runs/{run}:
+    get:
+      operationId: getBotRunState
+      tags: [bot]
+      security:
+        - machineToken: []
+        - machineBearer: []
+      summary: Ask whether a run of a bot stands. Is the instance the bot is placed on.
+      description: >-
+        A connector asks it before each use of a company's connector or a
+        secret in a run (garam-server ADR-0475 decision 11). It holds an
+        answer for 10 seconds at most, and reads any answer but a 200 with
+        `stands` true as no. It then closes the run's way and ends its
+        processes.
+
+        A run garam never made, one of another bot and a bot that is not
+        placed on the caller by a live declaration are 404, alike.
+      parameters:
+        - $ref: '#/components/parameters/bot'
+        - name: run
+          in: path
+          required: true
+          description: The `run` a chat poll handed out.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Whether it stands.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotRunState'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
           $ref: '#/components/responses/Error'
   /bots/{bot}/chat/turns/{turn}/work:
     put:
@@ -1707,7 +1890,12 @@ paths:
         A turn a person stopped takes its reply for 30 seconds from the
         stop and is 409 `failed_precondition` after, as is a `claim_id`
         that is no longer the turn's. A reply without `claim_id` is taken
-        by its turn alone. The
+        by its turn alone.
+
+        A reply ends the turn's run. That of a `given` turn is posted into no
+        conversation: garam keeps it sealed as the last words of that work,
+        for who asked to read, and its `body` may be empty where the bot said
+        nothing. The
         token and the proof are sent, refused and limited as
         `pollBotChat` takes them; a reply takes none of the two polls
         held at once.
@@ -2731,7 +2919,11 @@ components:
         refuses a client authentication parameter. The service token
         exchange (ADR-0209) requires `subject_token`,
         `subject_token_type`, `requested_token_type` and `audience`,
-        and refuses an actor token. `client_credentials`
+        and refuses an actor token. A delegated token exchange
+        (garam-server ADR-0362) requires `subject_token`,
+        `subject_token_type`, `actor_token`, `actor_token_type`,
+        `client_assertion_type`, `client_assertion`, `audience` and
+        `scope`. `client_credentials`
         ignores a parameter it does not read.
       required: [grant_type]
       properties:
@@ -2744,11 +2936,21 @@ components:
           example: grn:acme/iam/operator/controller
         client_assertion_type:
           type: string
-          enum: ['urn:ietf:params:oauth:client-assertion-type:jwt-bearer']
+          enum:
+            - 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer'
+            - 'urn:garam:params:oauth:client-assertion-type:kubernetes-service-account'
+            - 'urn:ietf:params:oauth:client-assertion-type:jwt-spiffe'
+          x-enum-varnames:
+            - TokenRequestClientAssertionTypeUrnIetfParamsOauthClientAssertionTypeJwtBearer
+            - TokenRequestClientAssertionTypeKubernetesServiceAccount
+            - TokenRequestClientAssertionTypeJwtSpiffe
         client_assertion:
           type: string
           maxLength: 8192
-          description: One compact RS256 JWT the operator's private key signed; never the key itself.
+          description: >-
+            One compact RS256 JWT the operator's private key signed, never
+            the key itself; for a delegated token exchange, the place's
+            workload proof.
         audience:
           type: string
           description: >-
@@ -2780,10 +2982,18 @@ components:
             token exchange.
         actor_token:
           type: string
-          description: The connector's own access token, prefixed `garam_ct_`.
+          description: >-
+            For the bot token exchange, the connector's own access token,
+            prefixed `garam_ct_`; for a delegated token exchange, the bot
+            assertion the connector signed, which may carry `bot_run`.
         actor_token_type:
           type: string
-          enum: ['urn:ietf:params:oauth:token-type:access_token']
+          enum:
+            - 'urn:ietf:params:oauth:token-type:access_token'
+            - 'urn:ietf:params:oauth:token-type:jwt'
+          x-enum-varnames:
+            - TokenRequestActorTokenTypeUrnIetfParamsOauthTokenTypeAccessToken
+            - TokenRequestActorTokenTypeUrnIetfParamsOauthTokenTypeJwt
         requested_token_type:
           type: string
           enum:
@@ -2792,9 +3002,9 @@ components:
         scope:
           type: string
           description: >-
-            What the bot is to call. No scope is defined yet, so any
-            value is `invalid_scope`, and nothing is implied by its
-            absence.
+            Of a delegated token exchange, the actions asked for, separated
+            by spaces. On any other no scope is defined yet, so any value is
+            `invalid_scope`, and nothing is implied by its absence.
     OAuthToken:
       type: object
       description: >-
@@ -2820,7 +3030,7 @@ components:
         token_type:
           type: string
           enum: [Bearer, DPoP]
-          description: '`DPoP` for a bot token exchange, `Bearer` for every other grant.'
+          description: '`DPoP` for a bot token exchange and a delegated one, `Bearer` for every other grant.'
         expires_in:
           type: integer
           description: >-
@@ -2846,6 +3056,7 @@ components:
         client_assertion_type:
           type: string
           enum: ['urn:ietf:params:oauth:client-assertion-type:jwt-bearer']
+          x-enum-varnames: [IntrospectionRequestClientAssertionTypeUrnIetfParamsOauthClientAssertionTypeJwtBearer]
         client_assertion:
           type: string
         dpop_jkt:
@@ -2898,6 +3109,13 @@ components:
             sub:
               type: string
               description: The bot's GRN.
+        bot_run:
+          type: string
+          format: uuid
+          description: >-
+            The run a bot's delegated token is for (ADR-0481 decision 18).
+            One whose run ended is not active. Absent where the token names
+            none.
     OAuthError:
       type: object
       description: RFC 6749's error response (ADR-0102).
@@ -2936,7 +3154,9 @@ components:
             an `invalid_client` whose instance assertion was signed by a
             key garam withdrew on a record it still holds, which no
             retry of the same client repairs; every other
-            `invalid_client` carries none. Branch on it only on that
+            `invalid_client` carries none. A delegated token exchange sets
+            `bot.run_over` and `bot.no_run` on an `invalid_request`, and a
+            service token exchange `bot.no_run`. Branch on it only on that
             route; a new reason is a new contract value.
     BotAccessToken:
       type: object
@@ -2993,6 +3213,11 @@ components:
             arithmetic, and 256 KiB is the figure that arithmetic runs
             on: size a buffer or a row estimate against it, not against
             the character count.
+        status:
+          type: boolean
+          description: >-
+            True for a message that tells how something stands and asks for
+            nothing: it starts no bot (ADR-0481). Absent, false.
     OutboxSubmission:
       type: object
       description: >-
@@ -3052,6 +3277,14 @@ components:
           format: date-time
         standing:
           $ref: '#/components/schemas/MessageStanding'
+        outside:
+          type: boolean
+          description: >-
+            Whether outside words are in it (ADR-0481 decision 17). garam
+            sets it. Absent, it is read as true.
+        status:
+          type: boolean
+          description: Whether its sender said that it asks for nothing. Absent, false.
         traceparent:
           type: string
           pattern: '^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$'
@@ -3298,9 +3531,37 @@ components:
       type: object
       description: >-
         A message a person posted to the bot in the organization's chat,
-        which the bot takes as that person's instruction.
-      required: [id, conversation, sender, message, body, sentAt]
+        which the bot takes as that person's instruction. One whose `kind`
+        is `given` or `wait` is no person's: its `body` is garam's own
+        line and says what came, how many and on what by its ID, and nothing
+        anybody wrote. `conversation`, `sender` and `message` are on every
+        turn but a `given` one, and but a `wait` made in given work.
+      required: [id, body, sentAt]
       properties:
+        kind:
+          type: string
+          enum: [chat, given, automation, wait]
+          x-enum-varnames: [BotChatTurnChat, BotChatTurnGiven, BotChatTurnAutomation, BotChatTurnWait]
+          description: >-
+            What started it (ADR-0481). Absent is `chat`. `automation` is the
+            instruction of who made the automation, in their chat.
+        run:
+          type: string
+          format: uuid
+          description: >-
+            The run garam made for the turn, which the connector says in the
+            claim `bot_run` of each assertion for it. It opens nothing by
+            itself. Absent from a garam of before.
+        outside:
+          type: boolean
+          description: >-
+            Whether the run began with the mark of outside words, which what
+            it writes then bears. Absent, false on a `chat` turn. Absent on a
+            turn of any other kind, it is read as true.
+        'on':
+          type: string
+          maxLength: 512
+          description: The GRN of what a `given` turn is on, with a locator, as `ResourceLink` of the browser API has it.
         id:
           type: string
           description: >-
@@ -3375,7 +3636,7 @@ components:
       properties:
         body:
           type: string
-          description: The bot's answer, UTF-8 of at most 32 KiB.
+          description: The bot's answer, UTF-8 of at most 32 KiB, and empty for a `given` turn alone.
         suggestion:
           type: string
           maxLength: 500
@@ -3395,10 +3656,24 @@ components:
       properties:
         id:
           type: string
-          description: The chat message's identifier.
+          description: The chat message's identifier, and for a `given` turn, which has none, its run's.
         sentAt:
           type: string
           format: date-time
+    BotChatTurnBeginning:
+      type: object
+      required: [claim_id]
+      properties:
+        claim_id:
+          type: string
+          description: The `claim_id` the turn was handed out with.
+    BotRunState:
+      type: object
+      required: [stands]
+      properties:
+        stands:
+          type: boolean
+          description: False once the run ended or was told to stop.
     BotChatTurnState:
       type: object
       required: [watched, stop, gone]

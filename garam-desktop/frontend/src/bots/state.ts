@@ -54,7 +54,7 @@ export function clock(
   time: string,
   write: (at: string, options: Intl.DateTimeFormatOptions) => string,
 ): string {
-  return write(time, { hour: "2-digit", minute: "2-digit" });
+  return write(time, { hour: "numeric", minute: "2-digit" });
 }
 
 // The word every screen says a state with; none for a bot nothing has

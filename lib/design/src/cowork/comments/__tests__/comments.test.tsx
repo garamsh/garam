@@ -530,6 +530,19 @@ describe("a conversation", () => {
     await within(shown()!).findByText("Mine");
   };
 
+  it.each([
+    ["one comment", 1, "comment.countOne 1"],
+    ["more", 2, "comment.count 2"],
+  ])("heads %s in the words for that many", async (_, many, said) => {
+    const held = two();
+    if (many === 1) held.replies = [];
+    await show({ held });
+    await waitFor(() => expect(marks()).toEqual(["t"]));
+    await pressAt(14);
+
+    expect(await within(shown()!).findByText(said)).toBeVisible();
+  });
+
   it("says whom an errand's bot wrote a comment for", async () => {
     const held = two();
     held.replies[0] = {

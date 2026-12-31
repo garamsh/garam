@@ -136,6 +136,7 @@ type (
 	oauthError struct {
 		Error       string `json:"error"`
 		Description string `json:"error_description"`
+		Reason      string `json:"reason"`
 	}
 )
 

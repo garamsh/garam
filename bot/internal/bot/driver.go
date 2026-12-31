@@ -569,7 +569,7 @@ func (d *Driver) catchUp(ctx context.Context) error {
 	}
 	if session.State == agent.SessionWorking && session.Task == d.run {
 		// The way of a process before this one ends with it, and the run goes on with one of its own.
-		if err := d.cfg.Place.BeginRun(ctx, d.run, d.endsRuns()); err != nil {
+		if err := d.cfg.Place.BeginRun(ctx, d.run, d.current.run, d.endsRuns()); err != nil {
 			return err
 		}
 		d.given = true
@@ -1250,7 +1250,7 @@ func (d *Driver) beginRun(ctx context.Context) (stopped bool, err error) {
 		}
 	}
 
-	return false, d.cfg.Place.BeginRun(ctx, d.run, d.endsRuns())
+	return false, d.cfg.Place.BeginRun(ctx, d.run, d.current.run, d.endsRuns())
 }
 
 // endsRuns is whether the adapter tells when nothing of a run is left.

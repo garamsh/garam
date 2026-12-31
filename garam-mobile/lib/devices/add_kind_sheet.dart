@@ -93,7 +93,6 @@ class _KindSheet extends StatelessWidget {
             const SizedBox(height: SheetMeasures.rowsTop),
             row(DeviceKind.phone, words.kindPhone, words.kindPhoneWhen),
             row(DeviceKind.computer, words.kindPc, words.kindPcWhen),
-            row(DeviceKind.browser, words.kindBrowser, words.kindBrowserWhen),
           ],
         ),
       ),

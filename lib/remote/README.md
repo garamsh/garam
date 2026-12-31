@@ -17,7 +17,7 @@ specification for each byte.
 - **The phone app's own implementation** (`garam-mobile/remote/`) is
   held to those vectors, and its gate has
   `TestOpen_WhatAnotherImplementationSealed` here open what it sealed.
-- **The caller stores** `Entries` and `Leavings` of a list together, the
+- **The caller stores** the `Entries` of a list, the
   last key document of each device, and `Tries` before what a person
   typed is answered. What an envelope changes is one value,
   `Taken.Change`, stored with what the word did and its receipt.
@@ -30,14 +30,13 @@ file of vectors is read by the test beside it.
 
 | Rule | Function | Test |
 |---|---|---|
-| 3.1 The one form of a document | `Encode`, `decode` | `TestEncode_Vectors`, `TestLeave_Vectors` |
+| 3.1 The one form of a document | `Encode`, `decode` | `TestEncode_Vectors` |
 | 3.2 Bytes, names | `Bytes.UnmarshalText`, `ValidName` | `TestBytes_OneWritingAlone`, `TestEncode_Vectors` |
 | 3.3 Purposes, signatures | `Purpose.Input`, `signDocument`, `verify` | `TestEncode_Vectors`, `TestList_Vectors` |
 | 4.2 The device object | `Device.check` | `TestList_Vectors` |
 | 4.3 Key documents | `readKeyDocument`, `NextKeyDocument` | `TestNextKeyDocument_Vectors` |
 | 5.2 Rules of a list | `List.check`, `List.Append` | `TestList_Vectors` |
 | 5.3 A fork, an older list | `List.Take`, `List.GoesOnFrom` | `TestList_Vectors` |
-| 5.6 A browser's leaving | `List.Leave`, `List.Reachable` | `TestLeave_Vectors`, `TestList_ABrowserThatLeftIsRemovedByAnEntry` |
 | 6.1 The steps, their order and time | `approval.step`, `List.SignAdd` | `TestApproval_By…` |
 | 6.1 The list a new device takes | `List.Joined` | `TestApproval_Vectors` |
 | 6.2 Offers | `reading.read` | `TestApproval_Vectors` |
@@ -53,8 +52,7 @@ file of vectors is read by the test beside it.
 | 9.4 What ended and what is missing | `Recipient.Ended`, `Numbers.Missing` | `TestOpen_Vectors`, `TestNumbers_Vectors` |
 | 10.1 How a word is read | `readWord`, `readData` | `TestWord_Vectors`, `TestData_HasTheShapeOfTheSchema` |
 | 10.2 The table of words | `words`, `Word.allowed` | `TestOpen_TheTableOfWords` |
-| 10.6 Approving a send | `SendApproval.Check`, `ApprovalKey.checkAssertion` | `TestSendApproval_Vectors` |
-| 5.7 A browser that is not used | `BrowserVoid` | `TestBrowserVoid` |
+| 10.6 Approving a send | `SendApproval.Check`, `verify` | `TestSendApproval_Vectors` |
 | 11 A session claim | `List.ReadClaim` | `TestReadClaim_Vectors` |
 
 What the caller holds and this package cannot: that a person confirms
@@ -62,5 +60,4 @@ each approval on both devices (5.2, 6.1), that a fork stops remote use
 until the owner chooses (5.3), when a receiving key is changed and destroyed
 (4.3), that `at` and the next number are stored before sealing (8.5,
 9.1), and that a send's value is drawn for one card and device, ends
-after 2 minutes and is spent before the check, with 20 approvals of a
-browser in 24 hours (10.6, 10.7).
+after 2 minutes and is spent before the check (10.6).

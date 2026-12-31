@@ -272,7 +272,7 @@ func (s *service) request(ctx context.Context, h *heard, id format.RandomID) err
 	switch h.word.Name {
 	case format.SayErase:
 		return s.eraseFar(ctx, h)
-	case format.SayAck, format.SayOpened:
+	case format.SayAck:
 		return nil
 	case format.SayResend:
 		return s.resend(ctx, h)

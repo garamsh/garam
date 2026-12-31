@@ -44,36 +44,25 @@ void main() {
     expect(world.list.devices.map((one) => one.name), contains('새 PC'));
   });
 
-  for (final (kind, made) in [
-    (DeviceKind.computer, Kind.pc),
-    (DeviceKind.browser, Kind.browser),
-  ]) {
-    test('a new ${kind.name} is added as what was chosen', () async {
-      final scan = await world.begin(kind);
-      final ask = await scan.read(await world.show('새 기기', null, made));
+  test('a new computer is added as a PC', () async {
+    final scan = await world.begin(DeviceKind.computer);
+    final ask = await scan.read(await world.show('새 기기', null, Kind.pc));
 
-      expect(world.openAdds, made.name);
-      expect(ask.kind, kind);
-      expect(await ask.allow(), isTrue);
-      expect(world.list.devices.last.kind, made);
-    });
+    expect(world.openAdds, Kind.pc.name);
+    expect(ask.kind, DeviceKind.computer);
+    expect(await ask.allow(), isTrue);
+    expect(world.list.devices.last.kind, Kind.pc);
+  });
 
-    for (final other in [Kind.pc, Kind.phone, Kind.browser]) {
-      if (other == made) continue;
-      test(
-        'a ${other.name} is refused where a ${kind.name} was chosen',
-        () async {
-          final scan = await world.begin(kind);
+  test('a phone is refused where a computer was chosen', () async {
+    final scan = await world.begin(DeviceKind.computer);
 
-          await expectLater(
-            scan.read(await world.show('새 기기', null, other)),
-            throwsA(Refusal.kind),
-          );
-          expect(world.appended, isNull);
-        },
-      );
-    }
-  }
+    await expectLater(
+      scan.read(await world.show('새 기기', null, Kind.phone)),
+      throwsA(Refusal.kind),
+    );
+    expect(world.appended, isNull);
+  });
 
   test('a new phone that scanned this one\'s code is added', () async {
     final show = await world.shows();
@@ -265,21 +254,19 @@ void main() {
     expect(world.appended, isNull);
   });
 
-  for (final kind in [Kind.pc, Kind.browser]) {
-    test('a ${kind.name} that scanned a phone\'s code is refused', () async {
-      final show = await world.shows();
-      Object? refused;
-      try {
-        await world.scan(show.code, '새 기기', kind);
-        await show.scanned();
-      } on Object catch (error) {
-        refused = error;
-      }
+  test('a PC that scanned a phone\'s code is refused', () async {
+    final show = await world.shows();
+    Object? refused;
+    try {
+      await world.scan(show.code, '새 기기', Kind.pc);
+      await show.scanned();
+    } on Object catch (error) {
+      refused = error;
+    }
 
-      expect(refused, Refusal.kind);
-      expect(world.appended, isNull);
-    });
-  }
+    expect(refused, Refusal.kind);
+    expect(world.appended, isNull);
+  });
 
   test('a cancelled approval is ended and adds nothing', () async {
     final scan = await world.begin();
@@ -477,11 +464,11 @@ void main() {
     });
   }
 
-  /// An approval by numbers in which the browser has begun its half.
+  /// An approval by numbers in which the new PC has begun its half.
   Future<AddNumbers> byNumbers() async {
     final numbers = await world.adding().numbers();
-    await world.browses();
-    while (world.browserShows == null) {
+    await world.newPcBegins();
+    while (world.newPcShows == null) {
       await numbers.check();
       await Future<void>.delayed(Duration.zero);
     }
@@ -490,27 +477,27 @@ void main() {
 
   String other(String number) => number == '000000' ? '000001' : '000000';
 
-  test('a browser is added by the two numbers, and only by allowing', () async {
+  test('a PC is added by the two numbers, and only by allowing', () async {
     final numbers = await byNumbers();
     expect(world.openWay, 'numbers');
-    expect(world.openAdds, Kind.browser.name);
+    expect(world.openAdds, Kind.pc.name);
 
-    final (:number, :ask) = await numbers.type(world.browserShows!);
-    // The browser takes the number the phone shows.
-    world.browserTyping!.typed(number, world.moment(), Tries());
-    expect(ask.kind, DeviceKind.browser);
-    expect(ask.name, 'Chrome');
+    final (:number, :ask) = await numbers.type(world.newPcShows!);
+    // The new PC takes the number the phone shows.
+    world.newPcTyping!.typed(number, world.moment(), Tries());
+    expect(ask.kind, DeviceKind.computer);
+    expect(ask.name, '새 PC');
     expect(world.appended, isNull);
 
     expect(await ask.allow(), isTrue);
-    expect(world.list.devices.last.kind, Kind.browser);
+    expect(world.list.devices.last.kind, Kind.pc);
   });
 
   test('a wrong number is noted and adds nothing', () async {
     final numbers = await byNumbers();
 
     await expectLater(
-      numbers.type(other(world.browserShows!)),
+      numbers.type(other(world.newPcShows!)),
       throwsA(isA<WrongNumber>()),
     );
     expect(world.tries.kept!['wrong'], hasLength(1));
@@ -520,14 +507,14 @@ void main() {
   test('the fifth wrong number begins no more approvals', () async {
     for (var time = 1; time <= 5; time++) {
       world
-        ..browser = null
+        ..newPc = null
         ..commitment = null
-        ..browserOffer = null
-        ..browserShows = null
+        ..newPcOffer = null
+        ..newPcShows = null
         ..parts.clear();
       final numbers = await byNumbers();
       await expectLater(
-        numbers.type(other(world.browserShows!)),
+        numbers.type(other(world.newPcShows!)),
         throwsA(time < 5 ? isA<WrongNumber>() : isA<NumbersBlocked>()),
       );
     }
@@ -537,10 +524,10 @@ void main() {
     expect(world.asked, isNot(contains('POST /v1/me/remote/approvals')));
   });
 
-  test('a number typed after the browser gave up is not taken', () async {
+  test('a number typed after the new PC gave up is not taken', () async {
     final numbers = await byNumbers();
-    final number = world.browserShows!;
-    // The phone has the browser's offer by now.
+    final number = world.newPcShows!;
+    // The phone has the new PC's offer by now.
     await Future<void>.delayed(const Duration(milliseconds: 20));
     world.open = null;
 
@@ -558,8 +545,8 @@ void main() {
 
   test('an offer that was not committed to is refused', () async {
     final numbers = await world.adding().numbers();
-    await world.browses();
-    // Another hash than the browser's.
+    await world.newPcBegins();
+    // Another hash than the new PC's.
     world.commitment = world.list.id;
 
     await expectLater(numbers.type('123456'), throwsA(Refusal.commit));
@@ -571,7 +558,7 @@ void main() {
     final writing = world.tries.writing = Completer<void>();
     Object? told;
     final typed = numbers
-        .type(other(world.browserShows!))
+        .type(other(world.newPcShows!))
         .then<void>((_) {}, onError: (Object error) => told = error);
     await Future<void>.delayed(const Duration(milliseconds: 20));
     expect(told, isNull);
@@ -583,7 +570,7 @@ void main() {
 
   test('a count that cannot be read allows nothing', () async {
     final numbers = await byNumbers();
-    final number = world.browserShows!;
+    final number = world.newPcShows!;
     world.tries.kept = {'wrong': 'none', 'until': 0};
     world.asked.clear();
 
@@ -593,13 +580,13 @@ void main() {
     expect(world.tries.kept!['wrong'], 'none');
   });
 
-  /// The question of a browser connected by numbers.
+  /// The question of a PC connected by numbers.
   Future<AddAsk> asked() async {
     final numbers = await byNumbers();
-    return (await numbers.type(world.browserShows!)).ask;
+    return (await numbers.type(world.newPcShows!)).ask;
   }
 
-  test('a browser that was not allowed in time is not added', () async {
+  test('a PC that was not allowed in time is not added', () async {
     final ask = await asked();
     world.running += approvalLasts;
 
@@ -607,7 +594,7 @@ void main() {
     expect(world.appended, isNull);
   });
 
-  test('signing out keeps a browser from being added', () async {
+  test('signing out keeps a PC from being added', () async {
     final ask = await asked();
     await world.store.clear();
 
@@ -617,7 +604,7 @@ void main() {
 
   test('an approval by numbers that was left adds nothing', () async {
     final numbers = await byNumbers();
-    final ask = (await numbers.type(world.browserShows!)).ask;
+    final ask = (await numbers.type(world.newPcShows!)).ask;
     await numbers.cancel();
 
     await expectLater(ask.allow(), throwsA(isA<AddRefused>()));

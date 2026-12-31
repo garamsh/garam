@@ -154,6 +154,13 @@ func (c *Client) accountAuto(ctx context.Context, method string, body []byte) (A
 	return out, nil
 }
 
+// OwnAccounts reads the logins of harness that are one bot's own
+// (ADR-0451 decision 9), which EngineAccounts leaves out.
+func (c *Client) OwnAccounts(ctx context.Context, harness string) ([]EngineAccount, error) {
+	all, err := c.allAccounts(ctx, http.MethodGet, accountsPath(harness), http.StatusOK, nil)
+	return slices.DeleteFunc(all, func(a EngineAccount) bool { return a.BotIdentity == "" }), err
+}
+
 // FollowAccountInUse has the Bot name run on the account in use by
 // emptying its own list of accounts, by edit. A Bot whose list is empty
 // is left alone, running.
@@ -207,9 +214,17 @@ func accountsPath(harness string) string {
 	return v1alpha1.Prefix + "/accounts/" + url.PathEscape(harness)
 }
 
-// accounts makes one call of an accounts route and reads the list it
-// answers; a route that answers none (a 204) gives nil.
+// accounts is allAccounts less the logins that are one bot's own, which
+// the app offers nowhere an account of the PC is shown or chosen
+// (ADR-0451 decision 9).
 func (c *Client) accounts(ctx context.Context, method, path string, want int, body []byte) ([]EngineAccount, error) {
+	all, err := c.allAccounts(ctx, method, path, want, body)
+	return slices.DeleteFunc(all, func(a EngineAccount) bool { return a.BotIdentity != "" }), err
+}
+
+// allAccounts makes one call of an accounts route and reads the list it
+// answers; a route that answers none (a 204) gives nil.
+func (c *Client) allAccounts(ctx context.Context, method, path string, want int, body []byte) ([]EngineAccount, error) {
 	if err := c.requires(ctx, accountsSince); err != nil {
 		return nil, err
 	}
@@ -236,7 +251,5 @@ func (c *Client) accounts(ctx context.Context, method, path string, want int, bo
 	if err := json.Unmarshal(a.body, &list); err != nil {
 		return nil, fmt.Errorf("read the accounts' answer: %w", err)
 	}
-	// A bot's own login is that bot's alone (ADR-0451 decision 9): the app
-	// offers it nowhere an account of the PC is shown or chosen.
-	return slices.DeleteFunc(list.Items, func(a EngineAccount) bool { return a.BotIdentity != "" }), nil
+	return list.Items, nil
 }

@@ -826,3 +826,40 @@ func TestSync_KeepsARegisteredBotWithNoSeatSandboxedAndLeftRunningByTheSeatsRule
 	assert.Equal(t, []string{"b1"}, h.sandboxed)
 	assert.NotContains(t, h.done, "halt")
 }
+
+func TestHoldSeats_KeepsTheSeatsBotsStoppedUntilItIsReleased(t *testing.T) {
+	for name, resume := range map[string]bool{"the switch did not happen": true, "it did": false} {
+		t.Run(name, func(t *testing.T) {
+			h := &pc{}
+			repository := keeping(inSeat())
+			service := seats(repository, &server{seats: []registeredbot.Seat{filled(&thisPC)}}, h)
+
+			release, err := service.HoldSeats(t.Context())
+			require.NoError(t, err)
+
+			assert.Equal(t, registeredbot.PausedDeveloperMode, repository.all["r1"].Paused)
+			assert.Contains(t, h.sandboxed, "b1")
+			require.ErrorIs(t, service.MayStart(t.Context(), "b1"), registeredbot.ErrDeveloperMode)
+			require.NoError(t, service.Sync(t.Context()))
+			assert.Equal(t, registeredbot.PausedDeveloperMode, repository.all["r1"].Paused, "a Sync during the hold")
+
+			require.NoError(t, release(resume))
+
+			assert.Equal(t, resume, repository.all["r1"].Paused == "")
+			assert.NoError(t, service.MayStart(t.Context(), "b1"), "the daemon's own word holds from here")
+		})
+	}
+}
+
+func TestHoldSeats_HoldsNothingWhereABotCannotBeKeptInASandbox(t *testing.T) {
+	h := &pc{sandboxErr: errors.New("no daemon")}
+	repository := keeping(inSeat())
+	service := seats(repository, &server{}, h)
+
+	release, err := service.HoldSeats(t.Context())
+
+	require.Error(t, err)
+	assert.Nil(t, release)
+	assert.Empty(t, repository.all["r1"].Paused)
+	assert.NoError(t, service.MayStart(t.Context(), "b1"))
+}

@@ -89,12 +89,6 @@
       "required": ["word", "data"]
     },
     {
-      "title": "opened",
-      "properties": {"word": {"const": "opened"}, "data": false, "answers": false},
-      "required": ["word"],
-      "description": "The page was opened or used."
-    },
-    {
       "title": "receipt",
       "properties": {"word": {"const": "receipt"}, "data": {"$ref": "#/$defs/data.receipt"}},
       "required": ["word", "data", "answers"]
@@ -219,10 +213,7 @@
         "too_late",
         "value",
         "approval",
-        "limit",
         "unavailable",
-        "web_off",
-        "released",
         "clock",
         "unknown_word",
         "word"
@@ -495,19 +486,9 @@
         "button": {"type": "string", "enum": ["allow_once", "reject_once"]},
         "value": {"$ref": "#/$defs/bytes32"},
         "approval": {
-          "oneOf": [
-            {
-              "type": "object",
-              "required": ["signature"],
-              "properties": {"signature": {"type": "string", "pattern": "^[A-Za-z0-9_-]{86}$"}},
-              "additionalProperties": false
-            },
-            {
-              "type": "object",
-              "required": ["authenticatorData", "clientDataJSON", "signature"],
-              "properties": {"authenticatorData": {"$ref": "#/$defs/bytes"}, "clientDataJSON": {"$ref": "#/$defs/bytes"}, "signature": {"$ref": "#/$defs/bytes"}}
-            }
-          ]
+          "type": "object",
+          "required": ["signature"],
+          "properties": {"signature": {"type": "string", "pattern": "^[A-Za-z0-9_-]{86}$"}}
         }
       }
     },
@@ -526,16 +507,15 @@
       "then": {"required": ["reason"]}
     },
     "data.news": {
-      "description": "An answer ended, something waits for the owner, or a browser did what they are told of.",
+      "description": "An answer ended, or something waits for the owner.",
       "type": "object",
       "required": ["about", "at"],
       "properties": {
         "about": {
           "type": "string",
-          "description": "`browser` is a send a browser approved, or a limit it met. One that is not known is shown by its text.",
-          "examples": ["answer", "question", "browser"]
+          "description": "One that is not known is shown by its text.",
+          "examples": ["answer", "question"]
         },
-        "device": {"$ref": "#/$defs/bytes32", "description": "The browser's ID."},
         "bot": {"$ref": "#/$defs/id"},
         "name": {"type": "string", "description": "The bot's name."},
         "chat": {"$ref": "#/$defs/id"},
@@ -637,7 +617,6 @@
       "properties": {
         "items": {"type": "array", "items": {"$ref": "#/$defs/itemRef"}},
         "all": {"type": "boolean", "description": "Everything of this host."},
-        "keys": {"type": "boolean", "description": "A browser's own keys and copy as well."},
         "undelivered": {
           "type": "array",
           "description": "The `id`s of this device's words that will not be done.",

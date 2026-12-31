@@ -119,6 +119,8 @@ type hub struct {
 	// begins has a task begin just before its stop reaches the daemon,
 	// which then has yet to end it.
 	begins bool
+	// giving is called as a task is about to be given.
+	giving func()
 }
 
 func (h *hub) RunsUnattended(context.Context, string) (bool, error) { return h.onKey, nil }
@@ -128,6 +130,9 @@ func (h *hub) GivenKey(context.Context, string) (bool, error) { return h.givenKe
 // Give gives through the daemon, and answers as one whose answer was
 // lost on the way back while lost lasts.
 func (h *hub) Give(ctx context.Context, bot, id string, given message.Given) error {
+	if h.giving != nil {
+		h.giving()
+	}
 	if h.boundless && given.SandboxOnly {
 		return message.ErrNoSandboxOnly
 	}

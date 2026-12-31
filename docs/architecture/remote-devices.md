@@ -11,16 +11,15 @@ the words it takes. Only a build made to try it starts it, which no
 release is, and no screen turns it on. The rest is the direction
 these two give:
 [ADR-0447](./adr/0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)
-and, for the browser and for bots without isolation,
+and, for bots without isolation,
 [ADR-0457](./adr/0457-an-approved-browser-talks-with-the-bots-of-the-owners-pc-and-a-bot-without-isolation-is-used-and-known-only-at-its-pc.md).
 Today the bots of a PC are talked to in the app on that PC. How the
 phone app itself is built is [mobile-app.md](./mobile-app.md).
 
 **No browser talks with a PC's bots**
 ([ADR-0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)).
-ADR-0457 approved one as a device; no web chat is made now. The
-browser's part of the format, in the spec, is still in the tree until
-it is taken out.
+ADR-0457 approved one as a device; no web chat is made now, and the
+format names no browser.
 
 ## Current decisions
 
@@ -37,9 +36,8 @@ it is taken out.
   use on a phone. A PC's keyring does not ask by itself, so an approval
   made on a PC proves less.
 - **A receiving key is vouched for by its device's signature** and
-  changes weekly. A phone's is X25519, for suite 1; a browser's is
-  P-256, for suite 2, which every engine keeps where no script can
-  export it; a host has one of each
+  changes weekly. A phone's is X25519, for suite 1; a host has a
+  P-256 key besides, for suite 2, which was the browser's
   ([ADR-0468](./adr/0468-a-browsers-receiving-key-is-p-256-since-webkit-does-not-keep-an-x25519-key-that-cannot-be-exported.md)).
 - **What passes is sealed from device to device** with HPKE and signed
   by the sender. garam carries it and sees who, when and how much, and

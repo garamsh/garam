@@ -13,7 +13,6 @@ class LinkPage extends StatelessWidget {
     required this.middle,
     required this.title,
     required this.foot,
-    this.named,
     this.lines = const [],
     this.below = const [],
     this.back = true,
@@ -22,8 +21,6 @@ class LinkPage extends StatelessWidget {
   final Widget middle;
   final String title;
 
-  /// Said strongly under the title: the name of what it is about.
-  final String? named;
   final List<String> lines;
 
   /// What stands under the lines.
@@ -46,15 +43,6 @@ class LinkPage extends StatelessWidget {
             style: LinkMeasures.title.style(palette.foreground),
           ),
         ),
-        if (named case final named?)
-          Padding(
-            padding: const EdgeInsets.only(top: LinkMeasures.lineTop),
-            child: Text(
-              named,
-              textAlign: TextAlign.center,
-              style: LinkMeasures.named.style(palette.foreground),
-            ),
-          ),
         for (final line in lines)
           Padding(
             padding: const EdgeInsets.only(top: LinkMeasures.lineTop),

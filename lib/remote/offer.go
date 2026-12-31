@@ -85,7 +85,7 @@ func (a reading) readListed(given Signed, own Kind) (offer, error) {
 	if err != nil {
 		return offer{}, err
 	}
-	if o.Adds == "" || o.List == nil || o.Device.Kind == KindBrowser {
+	if o.Adds == "" || o.List == nil {
 		return offer{}, ErrOffer
 	}
 	if o.Adds != own {

@@ -110,9 +110,6 @@ class _Garam {
   final asked = <String>[];
   Object? claimed;
 
-  /// The browsers' leavings garam hands out with its devices.
-  List<Signed> leavings = [];
-
   /// Waited on before an answer of where the list stands.
   Future<void>? gate;
 
@@ -141,16 +138,6 @@ class _Garam {
     if (method == 'PUT') {
       claimed = body;
       return (204, <String, Object?>{});
-    }
-    if (uri.path == '/v1/me/remote/devices') {
-      return (
-        200,
-        <String, Object?>{
-          'devices': [
-            for (final leaving in leavings) {'leaving': leaving.json},
-          ],
-        },
-      );
     }
     final after = int.parse(uri.queryParameters['after']!);
     final at = int.parse(uri.queryParameters['pageToken'] ?? '$after');
@@ -190,7 +177,6 @@ void main() {
     account: _account,
     own: own ?? _own,
     entries: _entries.sublist(0, entries),
-    leavings: const [],
     forked: false,
   );
 
@@ -383,7 +369,6 @@ void main() {
         account: account,
         own: Hash.read(_document(entries.first)['signer']),
         entries: entries,
-        leavings: const [],
         forked: false,
       );
       garam
@@ -423,35 +408,6 @@ void main() {
     final claim = Signed.of(garam.claimed).document;
     final signed = identity.signed.last;
     expect(signed.sublist(signed.length - claim.length), claim);
-  });
-
-  test('a browser that left is kept as such', () async {
-    final leaving = jsonDecode(
-      File('../specs/remote-devices/vectors/leaving.json').readAsStringSync(),
-    ) as Map<String, Object?>;
-    final entries = _signed(leaving['entries']);
-    final one = (leaving['cases']! as List<Object?>)
-        .cast<Map<String, Object?>>()
-        .firstWhere((one) => one['refused'] == null);
-    final account = leaving['account']! as String;
-    store.kept = (
-      account: account,
-      own: Hash.read(_document(entries.first)['signer']),
-      entries: entries,
-      leavings: const [],
-      forked: false,
-    );
-    garam
-      ..account = account
-      ..listId = DeviceList.read(account, entries).id.text
-      ..entries = entries
-      ..leavings = [Signed.of(one['leaving'])];
-
-    await follower().follow();
-
-    expect(store.kept!.leavings, hasLength(1));
-    final again = await follower().follow();
-    expect(again!.list.hasLeft(Hash.read(one['device'])), isTrue);
   });
 
   test('pages without end stop at a hundred', () async {

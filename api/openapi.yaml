@@ -20708,6 +20708,43 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/registered-bots/{bot}/bot-runs:
+    delete:
+      operationId: forgetRegisteredBotRuns
+      tags: [bot]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+      summary: Let a registered bot go back to a desktop that names no runs. Takes the session of the bot's owner alone.
+      description: >-
+        From the first run a person began of their bot by `beginBotRun`,
+        garam refuses the bot's own credential but at five routes, and an
+        assertion of the session that began it where that names no run,
+        with `bot.no_run` (`RegisteredBot.namesRunsSince`). This clears
+        both, for an earlier desktop put back: the record of the bot, and
+        that of each session of the owner. It turns the bot's given work,
+        automations and waits off. The next `beginBotRun` sets both again.
+
+        It is asked by the bot's owner for their own bot, any other bot being
+        404, an administrator's request too. No bot can ask it: it takes no
+        bot's token and no bot's credential. It is recorded, and a bot with
+        no such record is answered 204.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+      responses:
+        '204':
+          description: Cleared.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/registered-bots/{bot}/runs:
     post:
       operationId: beginBotRun
@@ -20758,9 +20795,17 @@ paths:
         `id` is drawn by the desktop: the same request sent again
         answers the run it made, with `stop` true where that has ended,
         and another request with the same `id` is 409 `bot.run_state`. A
-        run not renewed for two minutes is ended as `cut_off`. From a
+        run not renewed for two minutes is ended as `cut_off`, by garam
+        or by the request that goes on in its place. A session has at
+        most 100 open runs of one bot, and one more is 429. From a
         session's first run on, an assertion of that session that names
-        none is refused with `bot.no_run`.
+        none is refused with `bot.no_run`, and so is the bot's own
+        credential but at the routes it names. `forgetRegisteredBotRuns`
+        takes both back.
+
+
+        The hub that reads mail between two runs says `outside` of the
+        run it puts a piece into, where the piece has it.
 
 
         A garam of before answers 404.
@@ -20805,7 +20850,9 @@ paths:
         '409':
           $ref: '#/components/responses/Error'
         '429':
-          description: Past a limit of the bot or of who asked; the row waits until `Retry-After`.
+          description: >-
+            Past a limit of the bot or of who asked, where the row waits until
+            `Retry-After`, or past the open runs one session has of the bot.
           headers:
             Retry-After:
               description: Seconds until the run may begin.
@@ -28941,6 +28988,13 @@ components:
           description: >-
             When the bot's access record first refused an entry for being
             full, so the organization sees it is full and not quiet.
+        namesRunsSince:
+          type: string
+          format: date-time
+          description: >-
+            Since when its owner's desktop begins its runs (`beginBotRun`).
+            Absent where it never did, and it is then started by its owner
+            alone (garam-server ADR-0475 decision 3).
         endedAt:
           type: string
           format: date-time
@@ -39551,10 +39605,15 @@ components:
 
 
         It names no run. Once the bot's owner began a run of it by
-        `beginBotRun` it is refused at every route but
-        `issueRegisteredBotConnectionToken` with 403 `bot.no_run`. Until
-        then what is written with it bears the mark of outside words
-        (ADR-0481 decision 17).
+        `beginBotRun` it is refused with 403 `bot.no_run` at every route
+        but those the hub needs while no run is open:
+        `reportRegisteredBotPresence`, `listRegisteredBotMail`,
+        `takeRegisteredBotMail`, `recordRegisteredBotAccess` and
+        `issueRegisteredBotConnectionToken`. They take it for its own
+        bot alone, whether or not a run is open.
+        `forgetRegisteredBotRuns` lets the owner go back to a desktop
+        that begins no run. What is written with it bears the mark of
+        outside words (ADR-0481 decision 17).
     sessionCookie:
       type: apiKey
       in: cookie

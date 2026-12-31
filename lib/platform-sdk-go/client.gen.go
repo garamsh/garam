@@ -13929,6 +13929,9 @@ type RegisteredBot struct {
 	Look *BotLook `json:"look,omitempty"`
 	Name string   `json:"name"`
 
+	// NamesRunsSince Since when its owner's desktop begins its runs (`beginBotRun`). Absent where it never did, and it is then started by its owner alone (garam-server ADR-0475 decision 3).
+	NamesRunsSince *time.Time `json:"namesRunsSince,omitempty"`
+
 	// Notice That the bot runs on its owner's PC, where the owner and their personal bot can open it.
 	Notice *string `json:"notice,omitempty"`
 	Owner  struct {
@@ -23892,6 +23895,14 @@ type ClientInterface interface {
 	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ApproveBotRegistration(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ApproveBotRegistrationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ForgetRegisteredBotRuns Let a registered bot go back to a desktop that names no runs. Takes the session of the bot's owner alone.
+	//
+	// From the first run a person began of their bot by `beginBotRun`, garam refuses the bot's own credential but at five routes, and an assertion of the session that began it where that names no run, with `bot.no_run` (`RegisteredBot.namesRunsSince`). This clears both, for an earlier desktop put back: the record of the bot, and that of each session of the owner. It turns the bot's given work, automations and waits off. The next `beginBotRun` sets both again.
+	// It is asked by the bot's owner for their own bot, any other bot being 404, an administrator's request too. No bot can ask it: it takes no bot's token and no bot's credential. It is recorded, and a bot with no such record is answered 204.
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/registered-bots/{bot}/bot-runs (the `ForgetRegisteredBotRuns` operationId).
+	ForgetRegisteredBotRuns(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListBotChats List the registered bot's conversations. Presents the bot's credential.
 	//
 	// Deprecated: nothing replaces it. A bot in a seat has no chat with members and is written to by mail (ADR-0394 decision 16).
@@ -24269,7 +24280,9 @@ type ClientInterface interface {
 	//
 	// `after` is for a run that garam ended as `cut_off` because it was not renewed while the desktop still had it, and for no other: one that ended in another way is 409 `bot.run_state`, and so is one that was told to stop, one whose work `restartBotRun` started again, and one that another run went on in place of already. Every check of `rows` but `bot.started` is made again, and the hour of given work is counted from the first of these runs.
 	//
-	// `id` is drawn by the desktop: the same request sent again answers the run it made, with `stop` true where that has ended, and another request with the same `id` is 409 `bot.run_state`. A run not renewed for two minutes is ended as `cut_off`. From a session's first run on, an assertion of that session that names none is refused with `bot.no_run`.
+	// `id` is drawn by the desktop: the same request sent again answers the run it made, with `stop` true where that has ended, and another request with the same `id` is 409 `bot.run_state`. A run not renewed for two minutes is ended as `cut_off`, by garam or by the request that goes on in its place. A session has at most 100 open runs of one bot, and one more is 429. From a session's first run on, an assertion of that session that names none is refused with `bot.no_run`, and so is the bot's own credential but at the routes it names. `forgetRegisteredBotRuns` takes both back.
+	//
+	// The hub that reads mail between two runs says `outside` of the run it puts a piece into, where the piece has it.
 	//
 	// A garam of before answers 404.
 	//
@@ -24292,7 +24305,9 @@ type ClientInterface interface {
 	//
 	// `after` is for a run that garam ended as `cut_off` because it was not renewed while the desktop still had it, and for no other: one that ended in another way is 409 `bot.run_state`, and so is one that was told to stop, one whose work `restartBotRun` started again, and one that another run went on in place of already. Every check of `rows` but `bot.started` is made again, and the hour of given work is counted from the first of these runs.
 	//
-	// `id` is drawn by the desktop: the same request sent again answers the run it made, with `stop` true where that has ended, and another request with the same `id` is 409 `bot.run_state`. A run not renewed for two minutes is ended as `cut_off`. From a session's first run on, an assertion of that session that names none is refused with `bot.no_run`.
+	// `id` is drawn by the desktop: the same request sent again answers the run it made, with `stop` true where that has ended, and another request with the same `id` is 409 `bot.run_state`. A run not renewed for two minutes is ended as `cut_off`, by garam or by the request that goes on in its place. A session has at most 100 open runs of one bot, and one more is 429. From a session's first run on, an assertion of that session that names none is refused with `bot.no_run`, and so is the bot's own credential but at the routes it names. `forgetRegisteredBotRuns` takes both back.
+	//
+	// The hub that reads mail between two runs says `outside` of the run it puts a piece into, where the piece has it.
 	//
 	// A garam of before answers 404.
 	//
@@ -37650,6 +37665,24 @@ func (c *Client) ApproveBotRegistration(ctx context.Context, org Org, registered
 	return c.Client.Do(req)
 }
 
+// ForgetRegisteredBotRuns Let a registered bot go back to a desktop that names no runs. Takes the session of the bot's owner alone.
+//
+// From the first run a person began of their bot by `beginBotRun`, garam refuses the bot's own credential but at five routes, and an assertion of the session that began it where that names no run, with `bot.no_run` (`RegisteredBot.namesRunsSince`). This clears both, for an earlier desktop put back: the record of the bot, and that of each session of the owner. It turns the bot's given work, automations and waits off. The next `beginBotRun` sets both again.
+// It is asked by the bot's owner for their own bot, any other bot being 404, an administrator's request too. No bot can ask it: it takes no bot's token and no bot's credential. It is recorded, and a bot with no such record is answered 204.
+//
+// Corresponds with DELETE /v1/orgs/{org}/registered-bots/{bot}/bot-runs (the `ForgetRegisteredBotRuns` operationId).
+func (c *Client) ForgetRegisteredBotRuns(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewForgetRegisteredBotRunsRequest(c.Server, org, registeredBotSlug)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListBotChats List the registered bot's conversations. Presents the bot's credential.
 //
 // Deprecated: nothing replaces it. A bot in a seat has no chat with members and is written to by mail (ADR-0394 decision 16).
@@ -38432,7 +38465,9 @@ func (c *Client) ReportRegisteredBotPresence(ctx context.Context, org Org, regis
 //
 // `after` is for a run that garam ended as `cut_off` because it was not renewed while the desktop still had it, and for no other: one that ended in another way is 409 `bot.run_state`, and so is one that was told to stop, one whose work `restartBotRun` started again, and one that another run went on in place of already. Every check of `rows` but `bot.started` is made again, and the hour of given work is counted from the first of these runs.
 //
-// `id` is drawn by the desktop: the same request sent again answers the run it made, with `stop` true where that has ended, and another request with the same `id` is 409 `bot.run_state`. A run not renewed for two minutes is ended as `cut_off`. From a session's first run on, an assertion of that session that names none is refused with `bot.no_run`.
+// `id` is drawn by the desktop: the same request sent again answers the run it made, with `stop` true where that has ended, and another request with the same `id` is 409 `bot.run_state`. A run not renewed for two minutes is ended as `cut_off`, by garam or by the request that goes on in its place. A session has at most 100 open runs of one bot, and one more is 429. From a session's first run on, an assertion of that session that names none is refused with `bot.no_run`, and so is the bot's own credential but at the routes it names. `forgetRegisteredBotRuns` takes both back.
+//
+// The hub that reads mail between two runs says `outside` of the run it puts a piece into, where the piece has it.
 //
 // A garam of before answers 404.
 //
@@ -38465,7 +38500,9 @@ func (c *Client) BeginBotRunWithBody(ctx context.Context, org Org, registeredBot
 //
 // `after` is for a run that garam ended as `cut_off` because it was not renewed while the desktop still had it, and for no other: one that ended in another way is 409 `bot.run_state`, and so is one that was told to stop, one whose work `restartBotRun` started again, and one that another run went on in place of already. Every check of `rows` but `bot.started` is made again, and the hour of given work is counted from the first of these runs.
 //
-// `id` is drawn by the desktop: the same request sent again answers the run it made, with `stop` true where that has ended, and another request with the same `id` is 409 `bot.run_state`. A run not renewed for two minutes is ended as `cut_off`. From a session's first run on, an assertion of that session that names none is refused with `bot.no_run`.
+// `id` is drawn by the desktop: the same request sent again answers the run it made, with `stop` true where that has ended, and another request with the same `id` is 409 `bot.run_state`. A run not renewed for two minutes is ended as `cut_off`, by garam or by the request that goes on in its place. A session has at most 100 open runs of one bot, and one more is 429. From a session's first run on, an assertion of that session that names none is refused with `bot.no_run`, and so is the bot's own credential but at the routes it names. `forgetRegisteredBotRuns` takes both back.
+//
+// The hub that reads mail between two runs says `outside` of the run it puts a piece into, where the piece has it.
 //
 // A garam of before answers 404.
 //
@@ -65316,6 +65353,47 @@ func NewApproveBotRegistrationRequestWithBody(server string, org Org, registered
 	return req, nil
 }
 
+// NewForgetRegisteredBotRunsRequest constructs an http.Request for the ForgetRegisteredBotRuns method
+func NewForgetRegisteredBotRunsRequest(server string, org Org, registeredBotSlug RegisteredBotSlug) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", registeredBotSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/registered-bots/" + pathParam1 + "/bot-runs"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListBotChatsRequest constructs an http.Request for the ListBotChats method
 func NewListBotChatsRequest(server string, org Org, registeredBotSlug RegisteredBotSlug, params *ListBotChatsParams) (*http.Request, error) {
 	var err error
@@ -78451,6 +78529,16 @@ type ClientWithResponsesInterface interface {
 	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ApproveBotRegistrationWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, body ApproveBotRegistrationJSONRequestBody, reqEditors ...RequestEditorFn) (*ApproveBotRegistrationResponse, error)
 
+	// ForgetRegisteredBotRunsWithResponse Let a registered bot go back to a desktop that names no runs. Takes the session of the bot's owner alone.
+	//
+	// From the first run a person began of their bot by `beginBotRun`, garam refuses the bot's own credential but at five routes, and an assertion of the session that began it where that names no run, with `bot.no_run` (`RegisteredBot.namesRunsSince`). This clears both, for an earlier desktop put back: the record of the bot, and that of each session of the owner. It turns the bot's given work, automations and waits off. The next `beginBotRun` sets both again.
+	// It is asked by the bot's owner for their own bot, any other bot being 404, an administrator's request too. No bot can ask it: it takes no bot's token and no bot's credential. It is recorded, and a bot with no such record is answered 204.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/orgs/{org}/registered-bots/{bot}/bot-runs (the `ForgetRegisteredBotRuns` operationId).
+	ForgetRegisteredBotRunsWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*ForgetRegisteredBotRunsResponse, error)
+
 	// ListBotChatsWithResponse List the registered bot's conversations. Presents the bot's credential.
 	//
 	// Deprecated: nothing replaces it. A bot in a seat has no chat with members and is written to by mail (ADR-0394 decision 16).
@@ -78854,7 +78942,9 @@ type ClientWithResponsesInterface interface {
 	//
 	// `after` is for a run that garam ended as `cut_off` because it was not renewed while the desktop still had it, and for no other: one that ended in another way is 409 `bot.run_state`, and so is one that was told to stop, one whose work `restartBotRun` started again, and one that another run went on in place of already. Every check of `rows` but `bot.started` is made again, and the hour of given work is counted from the first of these runs.
 	//
-	// `id` is drawn by the desktop: the same request sent again answers the run it made, with `stop` true where that has ended, and another request with the same `id` is 409 `bot.run_state`. A run not renewed for two minutes is ended as `cut_off`. From a session's first run on, an assertion of that session that names none is refused with `bot.no_run`.
+	// `id` is drawn by the desktop: the same request sent again answers the run it made, with `stop` true where that has ended, and another request with the same `id` is 409 `bot.run_state`. A run not renewed for two minutes is ended as `cut_off`, by garam or by the request that goes on in its place. A session has at most 100 open runs of one bot, and one more is 429. From a session's first run on, an assertion of that session that names none is refused with `bot.no_run`, and so is the bot's own credential but at the routes it names. `forgetRegisteredBotRuns` takes both back.
+	//
+	// The hub that reads mail between two runs says `outside` of the run it puts a piece into, where the piece has it.
 	//
 	// A garam of before answers 404.
 	//
@@ -78877,7 +78967,9 @@ type ClientWithResponsesInterface interface {
 	//
 	// `after` is for a run that garam ended as `cut_off` because it was not renewed while the desktop still had it, and for no other: one that ended in another way is 409 `bot.run_state`, and so is one that was told to stop, one whose work `restartBotRun` started again, and one that another run went on in place of already. Every check of `rows` but `bot.started` is made again, and the hour of given work is counted from the first of these runs.
 	//
-	// `id` is drawn by the desktop: the same request sent again answers the run it made, with `stop` true where that has ended, and another request with the same `id` is 409 `bot.run_state`. A run not renewed for two minutes is ended as `cut_off`. From a session's first run on, an assertion of that session that names none is refused with `bot.no_run`.
+	// `id` is drawn by the desktop: the same request sent again answers the run it made, with `stop` true where that has ended, and another request with the same `id` is 409 `bot.run_state`. A run not renewed for two minutes is ended as `cut_off`, by garam or by the request that goes on in its place. A session has at most 100 open runs of one bot, and one more is 429. From a session's first run on, an assertion of that session that names none is refused with `bot.no_run`, and so is the bot's own credential but at the routes it names. `forgetRegisteredBotRuns` takes both back.
+	//
+	// The hub that reads mail between two runs says `outside` of the run it puts a piece into, where the piece has it.
 	//
 	// A garam of before answers 404.
 	//
@@ -114455,6 +114547,75 @@ func (r ApproveBotRegistrationResponse) ContentType() string {
 	return ""
 }
 
+type ForgetRegisteredBotRunsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ForgetRegisteredBotRunsResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ForgetRegisteredBotRunsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ForgetRegisteredBotRunsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ForgetRegisteredBotRunsResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ForgetRegisteredBotRunsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ForgetRegisteredBotRunsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ForgetRegisteredBotRunsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ForgetRegisteredBotRunsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ForgetRegisteredBotRunsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // ListBotChatsResponse200Headers the declared response headers of an HTTP 200 response for ListBotChats
 type ListBotChatsResponse200Headers struct {
 	GaramOutsideLeftOut *int
@@ -133955,6 +134116,22 @@ func (c *ClientWithResponses) ApproveBotRegistrationWithResponse(ctx context.Con
 	return ParseApproveBotRegistrationResponse(rsp)
 }
 
+// ForgetRegisteredBotRunsWithResponse Let a registered bot go back to a desktop that names no runs. Takes the session of the bot's owner alone.
+//
+// From the first run a person began of their bot by `beginBotRun`, garam refuses the bot's own credential but at five routes, and an assertion of the session that began it where that names no run, with `bot.no_run` (`RegisteredBot.namesRunsSince`). This clears both, for an earlier desktop put back: the record of the bot, and that of each session of the owner. It turns the bot's given work, automations and waits off. The next `beginBotRun` sets both again.
+// It is asked by the bot's owner for their own bot, any other bot being 404, an administrator's request too. No bot can ask it: it takes no bot's token and no bot's credential. It is recorded, and a bot with no such record is answered 204.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/orgs/{org}/registered-bots/{bot}/bot-runs (the `ForgetRegisteredBotRuns` operationId).
+func (c *ClientWithResponses) ForgetRegisteredBotRunsWithResponse(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, reqEditors ...RequestEditorFn) (*ForgetRegisteredBotRunsResponse, error) {
+	rsp, err := c.ForgetRegisteredBotRuns(ctx, org, registeredBotSlug, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseForgetRegisteredBotRunsResponse(rsp)
+}
+
 // ListBotChatsWithResponse List the registered bot's conversations. Presents the bot's credential.
 //
 // Deprecated: nothing replaces it. A bot in a seat has no chat with members and is written to by mail (ADR-0394 decision 16).
@@ -134603,7 +134780,9 @@ func (c *ClientWithResponses) ReportRegisteredBotPresenceWithResponse(ctx contex
 //
 // `after` is for a run that garam ended as `cut_off` because it was not renewed while the desktop still had it, and for no other: one that ended in another way is 409 `bot.run_state`, and so is one that was told to stop, one whose work `restartBotRun` started again, and one that another run went on in place of already. Every check of `rows` but `bot.started` is made again, and the hour of given work is counted from the first of these runs.
 //
-// `id` is drawn by the desktop: the same request sent again answers the run it made, with `stop` true where that has ended, and another request with the same `id` is 409 `bot.run_state`. A run not renewed for two minutes is ended as `cut_off`. From a session's first run on, an assertion of that session that names none is refused with `bot.no_run`.
+// `id` is drawn by the desktop: the same request sent again answers the run it made, with `stop` true where that has ended, and another request with the same `id` is 409 `bot.run_state`. A run not renewed for two minutes is ended as `cut_off`, by garam or by the request that goes on in its place. A session has at most 100 open runs of one bot, and one more is 429. From a session's first run on, an assertion of that session that names none is refused with `bot.no_run`, and so is the bot's own credential but at the routes it names. `forgetRegisteredBotRuns` takes both back.
+//
+// The hub that reads mail between two runs says `outside` of the run it puts a piece into, where the piece has it.
 //
 // A garam of before answers 404.
 //
@@ -134632,7 +134811,9 @@ func (c *ClientWithResponses) BeginBotRunWithBodyWithResponse(ctx context.Contex
 //
 // `after` is for a run that garam ended as `cut_off` because it was not renewed while the desktop still had it, and for no other: one that ended in another way is 409 `bot.run_state`, and so is one that was told to stop, one whose work `restartBotRun` started again, and one that another run went on in place of already. Every check of `rows` but `bot.started` is made again, and the hour of given work is counted from the first of these runs.
 //
-// `id` is drawn by the desktop: the same request sent again answers the run it made, with `stop` true where that has ended, and another request with the same `id` is 409 `bot.run_state`. A run not renewed for two minutes is ended as `cut_off`. From a session's first run on, an assertion of that session that names none is refused with `bot.no_run`.
+// `id` is drawn by the desktop: the same request sent again answers the run it made, with `stop` true where that has ended, and another request with the same `id` is 409 `bot.run_state`. A run not renewed for two minutes is ended as `cut_off`, by garam or by the request that goes on in its place. A session has at most 100 open runs of one bot, and one more is 429. From a session's first run on, an assertion of that session that names none is refused with `bot.no_run`, and so is the bot's own credential but at the routes it names. `forgetRegisteredBotRuns` takes both back.
+//
+// The hub that reads mail between two runs says `outside` of the run it puts a piece into, where the piece has it.
 //
 // A garam of before answers 404.
 //
@@ -164774,6 +164955,63 @@ func ParseApproveBotRegistrationResponse(rsp *http.Response) (*ApproveBotRegistr
 			return nil, err
 		}
 		response.ApplicationproblemJSON410 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseForgetRegisteredBotRunsResponse parses an HTTP response from a ForgetRegisteredBotRunsWithResponse call
+func ParseForgetRegisteredBotRunsResponse(rsp *http.Response) (*ForgetRegisteredBotRunsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ForgetRegisteredBotRunsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

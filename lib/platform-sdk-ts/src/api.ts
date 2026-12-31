@@ -9047,6 +9047,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/registered-bots/{bot}/bot-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Let a registered bot go back to a desktop that names no runs. Takes the session of the bot's owner alone.
+         * @description From the first run a person began of their bot by `beginBotRun`, garam refuses the bot's own credential but at five routes, and an assertion of the session that began it where that names no run, with `bot.no_run` (`RegisteredBot.namesRunsSince`). This clears both, for an earlier desktop put back: the record of the bot, and that of each session of the owner. It turns the bot's given work, automations and waits off. The next `beginBotRun` sets both again.
+         *     It is asked by the bot's owner for their own bot, any other bot being 404, an administrator's request too. No bot can ask it: it takes no bot's token and no bot's credential. It is recorded, and a bot with no such record is answered 204.
+         */
+        delete: operations["forgetRegisteredBotRuns"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/registered-bots/{bot}/runs": {
         parameters: {
             query?: never;
@@ -9066,7 +9087,9 @@ export interface paths {
          *
          *     `after` is for a run that garam ended as `cut_off` because it was not renewed while the desktop still had it, and for no other: one that ended in another way is 409 `bot.run_state`, and so is one that was told to stop, one whose work `restartBotRun` started again, and one that another run went on in place of already. Every check of `rows` but `bot.started` is made again, and the hour of given work is counted from the first of these runs.
          *
-         *     `id` is drawn by the desktop: the same request sent again answers the run it made, with `stop` true where that has ended, and another request with the same `id` is 409 `bot.run_state`. A run not renewed for two minutes is ended as `cut_off`. From a session's first run on, an assertion of that session that names none is refused with `bot.no_run`.
+         *     `id` is drawn by the desktop: the same request sent again answers the run it made, with `stop` true where that has ended, and another request with the same `id` is 409 `bot.run_state`. A run not renewed for two minutes is ended as `cut_off`, by garam or by the request that goes on in its place. A session has at most 100 open runs of one bot, and one more is 429. From a session's first run on, an assertion of that session that names none is refused with `bot.no_run`, and so is the bot's own credential but at the routes it names. `forgetRegisteredBotRuns` takes both back.
+         *
+         *     The hub that reads mail between two runs says `outside` of the run it puts a piece into, where the piece has it.
          *
          *     A garam of before answers 404.
          *
@@ -12627,6 +12650,11 @@ export interface components {
              * @description When the bot's access record first refused an entry for being full, so the organization sees it is full and not quiet.
              */
             traceFullAt?: string;
+            /**
+             * Format: date-time
+             * @description Since when its owner's desktop begins its runs (`beginBotRun`). Absent where it never did, and it is then started by its owner alone (garam-server ADR-0475 decision 3).
+             */
+            namesRunsSince?: string;
             /** Format: date-time */
             endedAt?: string;
         };
@@ -35047,6 +35075,34 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    forgetRegisteredBotRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cleared. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     beginBotRun: {
         parameters: {
             query?: never;
@@ -35079,7 +35135,7 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
-            /** @description Past a limit of the bot or of who asked; the row waits until `Retry-After`. */
+            /** @description Past a limit of the bot or of who asked, where the row waits until `Retry-After`, or past the open runs one session has of the bot. */
             429: {
                 headers: {
                     /** @description Seconds until the run may begin. */

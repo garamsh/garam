@@ -48,7 +48,7 @@ func (g *Gateway) Usage(ctx context.Context, source, epoch string, after int64) 
 	defer cancel()
 	r, err := g.of(source).Records(ctx, epoch, after)
 	if err != nil {
-		if notRunning(err) {
+		if g.notRunning(err) {
 			err = nil
 		}
 		return UsagePage{Epoch: epoch, Through: after}, called(err)

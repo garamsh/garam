@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/agenthome"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
 )
 
@@ -129,6 +130,7 @@ func forgetTrees(root *os.Root, runs []string) error {
 		for _, at := range []string{
 			path.Join("tasks", run),
 			path.Join("attachments", run),
+			agenthome.RunSessionPath(run),
 			path.Join("repo/.git/worktrees", run),
 			path.Join("repo/.git/refs/heads/task", run),
 			path.Join("repo/.git/logs/refs/heads/task", run),

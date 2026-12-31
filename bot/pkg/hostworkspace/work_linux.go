@@ -33,7 +33,7 @@ const (
 
 // readyWork makes the Bot's repository before the sandbox starts, so that the entries of WorkConfig that
 // are git's are there to be bound read-only from the first run on (bot ADR 0099 decision 3). What a Bot
-// wrote there in a run without them, as one of developer mode is, is not taken over: the provider keeps the
+// wrote there in a run without them, as one of a Bot whose isolation is off is, is not taken over: the provider keeps the
 // settings that say where the repository's remotes are and who commits, and moves what was there beside the
 // repository, for the Bot to read. It is called while nothing of the workspace runs.
 func (p *Provider) readyWork(name v1alpha1.Name, spec v1alpha1.Spec, l layout) error {

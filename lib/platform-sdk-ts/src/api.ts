@@ -2418,6 +2418,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/kept-secrets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the secrets that wait for the caller to take. Takes a person's session alone.
+         * @description A bot is answered no secret: what an operation it ran would have answered is kept for a person (garam-server ADR-0473 decision 8). The list holds what waits for the caller, as the owner of the bot, or for an organization's bot as who asked it. It holds no secret. A secret that was taken or has expired is not in it.
+         */
+        get: operations["listKeptSecrets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/kept-secrets/{keptSecret}/take": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a kept secret, once. Takes a person's session alone.
+         * @description Answers what the operation that made the secret answers and deletes the kept copy. The caller is asked now whether they may still run that operation, and is refused with 403 where not; the secret then stays kept. One that was taken, has expired or waits for somebody else is 404. The key or token itself stands after the kept copy is gone and is issued anew to have another.
+         */
+        post: operations["takeKeptSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/exports": {
         parameters: {
             query?: never;
@@ -11740,6 +11780,37 @@ export interface components {
         AccessLogKind: "members" | "teams" | "projects" | "rules" | "seats" | "bots" | "opened" | "skills" | "connectors" | "apps" | "clusters" | "products" | "organization" | "mail" | "documents" | "tasks" | "chat" | "staff";
         /** @enum {string} */
         AccessLogResult: "allowed" | "denied";
+        /**
+         * @description The operation whose answer is kept, by its `operationId`.
+         * @enum {string}
+         */
+        KeptSecretOperation: "issueOperatorKey" | "createInvitation" | "createInstance" | "reissueInstanceRegistrationToken";
+        /** @description One secret that waits, without the secret. */
+        KeptSecret: {
+            /** Format: uuid */
+            id: string;
+            operation: components["schemas"]["KeptSecretOperation"];
+            of: components["schemas"]["AccessLogName"];
+            bot: components["schemas"]["AccessLogName"];
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When the kept copy is gone: 24 hours after it was made, or when what it opens ends if that is sooner.
+             */
+            expiresAt: string;
+        };
+        KeptSecretList: {
+            secrets: components["schemas"]["KeptSecret"][];
+        };
+        /** @description A kept secret, with what the operation that made it answers. Of `issueOperatorKey` it holds `operatorKey`; of `createInvitation`, `invitation`; of `createInstance`, `instance` and `registrationToken`; of `reissueInstanceRegistrationToken`, `registrationToken`. */
+        TakenKeptSecret: {
+            operation: components["schemas"]["KeptSecretOperation"];
+            operatorKey?: components["schemas"]["IssuedOperatorKey"];
+            invitation?: components["schemas"]["Invitation"];
+            instance?: components["schemas"]["Instance"];
+            registrationToken?: components["schemas"]["InstanceRegistrationToken"];
+        };
         /** @description A person, bot or thing a line names. `name` is the name it has now, or the one the line holds where it is gone. Absent where the caller may not read the thing or no name is known. The same holds of `before`, `after`, `place`, `member` and `undoes`. A thing that is gone is named only where the caller may read every thing of its kind in the organization; `q` finds by the same rule. */
         AccessLogName: {
             grn: string;
@@ -22346,6 +22417,60 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             503: components["responses"]["Error"];
+        };
+    };
+    listKeptSecrets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What waits, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeptSecretList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    takeKeptSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                keptSecret: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The secret, answered this once. */
+            200: {
+                headers: {
+                    /** @description `no-store`: the answer carries a secret no cache keeps. */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TakenKeptSecret"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     listOrgExports: {

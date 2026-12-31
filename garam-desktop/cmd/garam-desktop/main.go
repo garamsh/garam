@@ -291,7 +291,7 @@ func main() {
 	stops := stoppedsqlite.New(db)
 	switcher := app.NewIsolationSwitchService(runner, local, hub.Registered,
 		hub.Participants, hub.Messages, hub.Automations.Purge, stops)
-	daemonService := app.NewDaemonService(runner, app.UserDaemonFolders(), hub.Registered)
+	daemonService := app.NewDaemonService(runner, app.UserDaemonFolders())
 	options := application.Options{
 		Name: "garam",
 		// Wails logs a bound call's arguments at debug, and the Claude

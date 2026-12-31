@@ -28,3 +28,11 @@ func TestAppxManifest_HasNoBlankTheBuildLeavesUnfilled(t *testing.T) {
 
 	assert.ElementsMatch(t, given, blanks)
 }
+
+// garam is put out for Windows 11, whose first build is 22000.
+func TestAppxManifest_InstallsOnWindows11Alone(t *testing.T) {
+	manifest, err := os.ReadFile("../../packaging/windows/AppxManifest.xml")
+	require.NoError(t, err)
+
+	assert.Contains(t, string(manifest), `MinVersion="10.0.22000.0"`)
+}

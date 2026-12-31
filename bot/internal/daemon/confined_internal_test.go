@@ -359,21 +359,6 @@ func TestConfined_IsAskedForAgainOnceTheEngineWasLookedAt_OBJ11(t *testing.T) {
 	require.Eventually(t, func() bool { return wakeOf(t, s, "ada") > before }, 5*time.Second, time.Millisecond)
 }
 
-func TestConfined_RunsNowhereInDeveloperMode_OBJ11(t *testing.T) {
-	eachWay(t, func(*loginEngine) {}, func(t *testing.T, s *service, _ *LoginGuard, _ *loginEngine) {
-		runs(t, s)
-
-		s.mu.Lock()
-		s.opts.UnsandboxedProvider = "host-sandbox"
-		s.mu.Unlock()
-
-		assert.Equal(t, v1alpha1.ReasonEngineNotConfined, confinedReason(t, s, "ada"))
-		reason, why := waitsOf(t, s, "ada")
-		assert.Equal(t, v1alpha1.ReasonEngineNotConfined, reason)
-		assert.Equal(t, confinedMessages[v1alpha1.ReasonEngineNotConfined], why)
-	})
-}
-
 // What a workspace holds is of the Bot's identity, which the daemon keeps, so a file that is changed while the
 // daemon is off is held to it as one that is changed while it runs.
 func TestAFileThatChangesWhetherItsBotIsConfinedWhileTheDaemonIsOffIsLeftOut_CONF1(t *testing.T) {

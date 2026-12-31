@@ -645,8 +645,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
   A newer sign-in cancels one still waiting. The access and refresh
   tokens are in the keyring alone; `hub.db` keeps only which service a
   connector was signed in to. A server that refuses the token gets
-  it refreshed once, one refresh at a time, and the call is made
-  again; where no refresh token is kept or GitHub no longer accepts
+  it refreshed once, one refresh at a time, and the listing, or a call
+  the refusal shows ran no tool, is made again; where no refresh token is kept or GitHub no longer accepts
   it, the connector needs signing in again, which its card offers, and
   signing in again keeps its identifier and the bots given it.
 - The hub lists a connector's tools (name, description and the JSON
@@ -850,8 +850,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
   with what it has: it is given no grant and no address that it was not
   given before, and what it has is taken back all the same.
   The process that holds the Linux has `linux.lock` in the bridge's
-  folder locked for as long as it may run, and a folder without that
-  file says nothing. A copy that lost its `granted` or
+  folder locked for as long as it may run, and its machine has the disk
+  that file names locked until it is gone. Off is both free, and a folder
+  without that file says nothing. A copy that lost its `granted` or
   `addresses` does not say what the Linux holds, so an app that was to
   leave a table standing empties it. A file whose name is not the app's
   is taken out of the copy alone.
@@ -1019,14 +1020,38 @@ The app around them is [desktop-app.md](./desktop-app.md).
   reads from the keyring, and hand the bot the answer; no token reaches
   the daemon, the list, the arguments or the answer by the hub's doing.
   `list_connectors` tells a bot which connectors it is given.
-- **Decided, not built: a connector of a bot asks before it sends or
-  changes anything, where its owner chose so**
+- **A connector of a bot asks before it sends or changes anything, where
+  its owner chose so**
   ([ADR-0483](./adr/0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)).
-  "Always allow" is the first value. The hub keeps what a server says of
-  a tool that only reads, and believes it for the services garam lists
-  alone. A call it cannot tell to be a read is kept whole, shown in the
-  Inbox and in its chat, and made by the hub itself on a press, once. One
-  that may have been sent is not sent again by itself.
+  The value is kept on the grant, "always allow" first, and only a bot
+  known to run isolated is told to ask. A read is a tool that says it
+  only reads, at a service garam lists.
+  - A call that waits is a card of kind `call` in the hub's database
+    with the connector, its address, the tool and the arguments, 64 KiB
+    at most and 20 to a bot. It is asked only from a task of the owner's
+    chat that nobody asked to stop; elsewhere the call is refused. A
+    tool's name is 128 characters at most, of letters, digits and
+    `_ . / -`. The bot goes on once the last card of its turn is
+    answered, told of every call in as much of each answer as an input
+    holds.
+  - A press is taken by the card's revision, and none is taken while the
+    call is being made. The call is kept as handed over before the server
+    is dialled, and one cut short reads as not known. It goes only to the
+    address shown, and not where the connector was added or signed in to
+    again since. It is "not sent" only where no tool call left or the
+    server's status or code says none ran; else "not known", sent again
+    only by that press. One press sends one tool call: the client answers
+    no server that asks for more, and a refused token is renewed and the
+    call made again only where no tool can have run.
+  - A call ends unanswered where the connector went, moved or was signed
+    in to again, the bot lost it, a rule blocks it, its turn was stopped
+    or 7 days passed. It begins no turn: the bot is told it was denied as
+    not answered with the next answer or the owner's next message.
+  - Arguments, answers and what a message told of them are deleted 30
+    days after the call ended.
+  - What a connector answers marks the turn as outside words.
+  - No screen sets the value or draws the card, and no other device is
+    told of one.
 - **A bot asks its owner with one tool, `ask_in_chat`**
   ([ADR-0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)).
   `internal/ask/` keeps each question as a card in the hub's database.

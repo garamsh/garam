@@ -1,7 +1,6 @@
 import type { Core } from "../core/place";
 import {
   AdmitOutcome,
-  DeveloperOutcome,
   ListingState,
   MemoryState,
   StartOutcome,
@@ -57,10 +56,6 @@ export const stubCore = (over: Partial<Core> = {}): Core => ({
   }),
   admit: async () => ({ outcome: AdmitOutcome.Admitted, detail: "" }),
   setBotsMemory: async () => {},
-  setDeveloperMode: async () => ({
-    outcome: DeveloperOutcome.DeveloperChanged,
-    detail: "",
-  }),
   onOpenBot: () => () => {},
   onAccessNotice: () => () => {},
   onRegistrationEnded: () => () => {},
@@ -79,7 +74,7 @@ export const stubCore = (over: Partial<Core> = {}): Core => ({
     trashUnavailable: false,
     left: DeleteStep.$zero,
     mounted: false,
-    kept: { keptBy: "", botRemoved: false },
+    kept: { keptBy: "", missing: "", retries: false, botRemoved: false },
   }),
   openBotFolders: async () => {},
   leftFolders: async () => [],

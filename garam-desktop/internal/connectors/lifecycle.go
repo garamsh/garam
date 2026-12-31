@@ -2,6 +2,7 @@ package connectors
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"net/url"
 	"strings"
@@ -39,6 +40,7 @@ func (s *service) add(ctx context.Context, name, rawURL, provider string, tokens
 	for n := 1; n <= suffixes; n++ {
 		k := Connector{
 			ID: participant.Suffixed(base, n), Name: name, ServerURL: server, Provider: provider, Bots: []string{},
+			Connected: rand.Text(),
 		}
 		if tokens.Access != "" {
 			k.KeyringRef = refPrefix + k.ID
@@ -114,6 +116,13 @@ func (s *service) List(ctx context.Context) ([]Connector, error) {
 	for i, c := range kept {
 		if kept[i].Bots, err = s.grants.Principals(ctx, permission.ActionToolCall, c.ID); err != nil {
 			return nil, err
+		}
+		asking, err := s.grants.Asking(ctx, permission.ActionToolCall, c.ID)
+		if err != nil {
+			return nil, err
+		}
+		if len(asking) > 0 {
+			kept[i].Asking = asking
 		}
 	}
 	return kept, nil

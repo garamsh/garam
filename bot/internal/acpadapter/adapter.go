@@ -610,6 +610,10 @@ func (s *session) run(ctx context.Context, task v1alpha1.TaskRequest, emit func(
 			caused(ctx, err)
 			return v1alpha1.OutcomeFailed, err.Error()
 		}
+		// Before the prompt: what is not recorded here cannot be removed later.
+		if err := agenthome.KeepRunSession(s.cfg.DefaultDir, task.ID, a.id); err != nil {
+			s.cfg.Log.Error("a task's session was not recorded; forgetting the task leaves it", "task", task.ID, "error", err)
+		}
 	}
 
 	// However the task ends, nothing it detached outlives it.

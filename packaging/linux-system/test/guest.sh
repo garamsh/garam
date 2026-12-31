@@ -79,6 +79,13 @@ for unit in garam-bot-daemon.service garam-bot-runner@test.service; do
 		case " $told " in *" $variable "*) ;; *) fail "$unit lacks $variable" ;; esac
 	done
 done
+# The user manager lets a unit of its own end in the time that unit has, and is not ended before it.
+manager=$(systemctl show -p TimeoutStopUSec --value user@1000.service)
+for unit in garam-bot-daemon.service garam-bot-runner@test.service; do
+	limit=$(as_garam systemctl --user show -p TimeoutStopUSec --value "$unit")
+	test "$(systemd-analyze timespan "$manager" | sed -n 's/.*μs: //p')" -gt "$(systemd-analyze timespan "$limit" | sed -n 's/.*μs: //p')" ||
+		fail "$unit may take $limit to stop, and its manager $manager: $(systemctl show -p DropInPaths --value user@1000.service)"
+done
 say 'the bridge and the units are as the system says'
 
 # A clock that stood still, as while the PC slept, is set to the machine's own, which goes on.
@@ -156,19 +163,16 @@ say 'names are asked again in a second, and of the server in use'
 
 # Told in full, and counted: a run in which every test skipped would otherwise read as one that passed.
 report=/tmp/garam-tests
-# This one asks whether a run is over the moment its processes are gone, before the provider may have
-# seen its runner end, and loses that race in a virtual machine.
-early=TestIsolate_EndsARunWithNoSandboxWhateverItsRecordHolds
 # The tests start units of their own, which get the manager's PATH: theirs is to find the copy of
 # bubblewrap that AppArmor lets make a user namespace, as the daemon's flag does.
 as_garam systemctl --user set-environment PATH=/usr/lib/garam:/usr/bin:/bin || fail 'the manager takes no PATH'
 as_garam systemd-run --user --pipe --quiet -p Delegate=yes -p "WorkingDirectory=$test_disk/pkg/hostworkspace" \
 	env PATH=/usr/lib/garam:/usr/bin:/bin GARAM_BOT_REQUIRE_USERNS=1 GARAM_BOT_REQUIRE_CGROUPS=1 \
 	"HOSTWORKSPACE_TEST_IMAGE=$test_disk/image" \
-	"$test_disk/hostworkspace.test" -test.skip="Browser|TestEngines|$early" -test.timeout=15m -test.v >$report 2>&1
+	"$test_disk/hostworkspace.test" -test.skip='Browser|TestEngines' -test.timeout=15m -test.v >$report 2>&1
 code=$?
 passed=$(grep -c -E '^ *--- PASS:' $report)
-say "tests of the host sandbox: $passed passed, $(grep -c -E '^ *--- FAIL:' $report) failed, $(grep -c -E '^ *--- SKIP:' $report) skipped, without the browser's, the engines' and $early"
+say "tests of the host sandbox: $passed passed, $(grep -c -E '^ *--- FAIL:' $report) failed, $(grep -c -E '^ *--- SKIP:' $report) skipped, without the browser's and the engines'"
 grep -E '^ *--- SKIP:' $report
 if [ "$code" != 0 ] || [ "$passed" = 0 ]; then
 	cat $report

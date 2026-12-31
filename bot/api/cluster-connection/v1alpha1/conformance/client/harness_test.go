@@ -101,15 +101,13 @@ func newHarness(t *testing.T, opts ...func(*options)) *harness {
 		set(&o)
 	}
 	h := &harness{t: t}
-	var handler http.Handler
-	ts := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		h.serve(w, r, handler)
-	}))
+	ts := httptest.NewUnstartedServer(nil)
+	h.base = "https://" + ts.Listener.Addr().String()
+	h.ref = reference.New(reference.Config{BaseURL: h.base, PageSize: o.pageSize, Now: time.Now, Random: rand.Reader})
+	handler := h.ref.Handler()
+	ts.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { h.serve(w, r, handler) })
 	ts.StartTLS()
 	t.Cleanup(ts.Close)
-	h.base = ts.URL
-	h.ref = reference.New(reference.Config{BaseURL: ts.URL, PageSize: o.pageSize, Now: time.Now, Random: rand.Reader})
-	handler = h.ref.Handler()
 	h.trustFile = filepath.Join(t.TempDir(), "ca.pem")
 	require.NoError(t, os.WriteFile(h.trustFile,
 		pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: ts.Certificate().Raw}), 0o600))
@@ -588,19 +586,6 @@ func (p *process) pid() int {
 	return p.cmd.Process.Pid
 }
 
-// exited answers whether the client has ended.
-func (p *process) exited() bool {
-	p.mu.Lock()
-	done := p.done
-	p.mu.Unlock()
-	select {
-	case <-done:
-		return true
-	default:
-		return false
-	}
-}
-
 // wake places a declaration, so a poll the server holds is answered and the client asks again.
 func (h *harness) wake() {
 	h.t.Helper()
@@ -643,6 +628,20 @@ func once(path string, f func(w http.ResponseWriter, r *http.Request, next http.
 		f(w, r, next)
 		return true
 	}
+}
+
+// await answers what the server's side of a test sends on c, which hands it over to the test: a variable
+// that both read and write is a race.
+func await[T any](t *testing.T, c <-chan T, why string) T {
+	t.Helper()
+	select {
+	case got := <-c:
+		return got
+	case <-time.After(eventually):
+		require.Fail(t, "nothing within "+eventually.String(), why)
+	}
+	var none T
+	return none
 }
 
 // gaps are the times between consecutive requests.

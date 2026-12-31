@@ -340,7 +340,7 @@ test.each([
   ["signedOut", "Sign in to garam to use this"],
   ["organization", "Organization bots take no outside requests"],
   ["unisolated", "A bot without isolation takes no outside requests"],
-  ["developerMode", "No outside requests while developer mode is on"],
+  ["developerMode", "No outside requests while isolation is off"],
   ["subscription", "Outside requests need more than a subscription"],
   ["engineNotConfined", "This bot's engine takes no outside requests."],
   ["checking", "Checking."],

@@ -320,12 +320,12 @@ func (s *Service) remove(ctx context.Context, parts *Parts, id string) error {
 
 // Forget implements message.Bots. A confined Bot is deleted with all it
 // keeps; the other messages are forgotten at the owner's bot.
-func (s *Service) Forget(ctx context.Context, bot string, ids []string) (string, error) {
+func (s *Service) Forget(ctx context.Context, bot string, ids []string) (message.Kept, error) {
 	var rest []string
 	for _, id := range ids {
 		_, held, err := s.repository.Bot(ctx, id)
 		if err != nil {
-			return "", unreachable("read the confined Bot", err)
+			return message.Kept{}, unreachable("read the confined Bot", err)
 		}
 		if !held {
 			rest = append(rest, id)
@@ -333,14 +333,14 @@ func (s *Service) Forget(ctx context.Context, bot string, ids []string) (string,
 		}
 		parts := s.parts.Load()
 		if parts == nil {
-			return "", unreachable("remove the confined Bot", errors.New("requests from outside are not ready"))
+			return message.Kept{}, unreachable("remove the confined Bot", errors.New("requests from outside are not ready"))
 		}
 		if err := s.remove(ctx, parts, id); err != nil {
-			return "", err
+			return message.Kept{}, err
 		}
 	}
 	if len(rest) == 0 {
-		return "", nil
+		return message.Kept{}, nil
 	}
 	return s.inner.Forget(ctx, bot, rest)
 }

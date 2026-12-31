@@ -287,10 +287,19 @@ test-claude-code:
 # (garam#2477). It is not part of `make ci`: it pulls the engines' packages.
 ACP_ENGINES = $(CURDIR)/.cache/acp-engines
 ACP_ENGINE_PACKAGES = @agentclientprotocol/codex-acp@2.13.0 opencode-ai@1.19.6
+# opencode 2 is published as a release archive and no npm package.
+OPENCODE_2_VERSION = 2.6.6
+OPENCODE_2_SHA256 = 66c939505a2f03124afbe472501be419ab12c41458563ae09932c8bc6aa5072e
+OPENCODE_2_DIR = $(ACP_ENGINES)/opencode-$(OPENCODE_2_VERSION)
 
 test-acp-engines:
 	npm install --no-save --no-audit --no-fund --prefix $(ACP_ENGINES) $(ACP_ENGINE_PACKAGES)
+	mkdir -p $(OPENCODE_2_DIR)
+	curl -fsSL -o $(OPENCODE_2_DIR)/opencode.tar.gz https://github.com/anomalyco/opencode/releases/download/v$(OPENCODE_2_VERSION)/opencode-linux-x64.tar.gz
+	echo "$(OPENCODE_2_SHA256)  $(OPENCODE_2_DIR)/opencode.tar.gz" | sha256sum -c -
+	tar -xzf $(OPENCODE_2_DIR)/opencode.tar.gz -C $(OPENCODE_2_DIR)
 	ACP_ENGINES_PATH=$(ACP_ENGINES)/node_modules/.bin go test -tags conformance -count=1 -timeout 30m -v ./internal/acpadapter/ -run TestEngines
+	OPENCODE_1=$(ACP_ENGINES)/node_modules/opencode-linux-x64/bin/opencode OPENCODE_2=$(OPENCODE_2_DIR)/opencode go test -tags conformance -count=1 -timeout 30m -v ./pkg/hostworkspace/ -run TestEngines_Forget
 
 # The login folders' run (pkg/hostworkspace, ADR 0109) against the real Claude Code at the version below,
 # in the host sandbox: it renews, signs in and says whose a login is against a stand-in of its provider,

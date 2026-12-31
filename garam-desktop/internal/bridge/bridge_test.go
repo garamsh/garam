@@ -166,7 +166,13 @@ func TestJoin_RefusesAnotherVersion(t *testing.T) {
 func TestJoin_KeepsWhatASideThatIsNoBridgeSays(t *testing.T) {
 	for _, said := range []string{"no", "There is no distribution with the supplied name.\n"} {
 		pc, linux := sockets(t)
-		go func() { _, _ = io.WriteString(linux, said); _ = linux.Close() }()
+		go func() {
+			_, _ = io.WriteString(linux, said)
+			// On Windows a socket that is closed with something unread takes
+			// back what it said.
+			_, _ = linux.Read(make([]byte, 64))
+			_ = linux.Close()
+		}()
 		_, err := bridge.Join(t.Context(), pc, bridge.PC, nil, quiet)
 		require.ErrorIs(t, err, bridge.ErrNoBridge)
 		require.NotErrorIs(t, err, bridge.ErrVersion)

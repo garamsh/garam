@@ -935,9 +935,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
   the Cowork's twelve (`find_in_cowork`, `read_node`, `create_page`,
   `edit_node`, `schedule_meeting`, `write_meeting_notes`,
   `post_in_room`, `recall`, `read_memory`, `remember`, `revise_memory`
-  and `forget`) and its nine of tasks (`list_tasks`, `read_task`,
+  and `forget`) and its ten of tasks (`list_tasks`, `read_task`,
   `give_task`, `take_task`, `update_task`, `ask_about_task`,
-  `answer_task`, `return_task` and `finish_task`; the list is
+  `answer_task`, `return_task`, `finish_task` and
+  `comment_on_task`; the list is
   [bots.md](./bots.md)'s). The sender is the Bot the call came
   from and the task the daemon names, never an argument, and each send
   goes through the same `Send` as the owner's, so a bot reads why one

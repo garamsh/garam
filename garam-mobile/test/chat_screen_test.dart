@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:garam_mobile/design/theme.dart';
+import 'package:garam_mobile/design/icons.dart';
+import 'package:garam_mobile/design/bot_avatar.dart';
 import 'package:garam_mobile/app/tab_shell.dart';
 import 'package:garam_mobile/chat/chat_row.dart';
 import 'package:garam_mobile/chat/chat_screen.dart';
@@ -78,14 +81,105 @@ void main() {
     expect(find.text('1분 20초'), findsOneWidget);
 
     await tester.tap(find.text('작업 4개'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     expect(find.text('작업 기록'), findsOneWidget);
     expect(find.text('결제 기록 읽기'), findsOneWidget);
     expect(find.text('287'), findsNothing);
 
     await tester.tap(find.text('결제 기록 읽기'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     expect(find.text('287'), findsOneWidget);
+  });
+
+  Future<void> openSteps(WidgetTester tester) async {
+    await _open(tester, FakeHost(), chatId: demoChats.first.id);
+    await tester.tap(find.text('작업 4개'));
+    // A step in hand turns for as long as it is shown.
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  Finder stepRow(String title) =>
+      find.ancestor(of: find.text(title), matching: find.byType(InkWell)).first;
+
+  Finder markOf(String title) =>
+      find.descendant(of: stepRow(title), matching: find.byType(Line));
+
+  testWidgets('a step says how it stands and how long it took', (tester) async {
+    usePhone(tester);
+    await openSteps(tester);
+    final palette = paletteOf(tester.element(find.text('작업 기록')));
+
+    final failed = tester.widget<Line>(markOf('시험 돌리기'));
+    expect(failed.color, palette.danger);
+    expect(
+      tester.widget<Line>(markOf('결제 기록 읽기')).color,
+      palette.mutedForeground,
+    );
+    expect(find.bySemanticsLabel(RegExp('^시험 돌리기, .*실패')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r', 1분 5초$')), findsOneWidget);
+    final running = stepRow('다시 시험 돌리기');
+    expect(
+      find.descendant(of: running, matching: find.byType(WorkingRing)),
+      findsOneWidget,
+    );
+    expect(markOf('다시 시험 돌리기'), findsNothing);
+    // The time is at the end of the line of the name, and there is
+    // none where the PC told none.
+    final title = tester.getRect(find.text('시험 돌리기'));
+    final time = tester.getRect(find.text('1분 5초'));
+    expect(time.left, greaterThanOrEqualTo(title.right));
+    expect(time.center.dy, closeTo(title.center.dy, 2));
+    expect(time.right, tester.getRect(stepRow('시험 돌리기')).right);
+  });
+
+  testWidgets('the mark of a step is on the first line of its name', (
+    tester,
+  ) async {
+    usePhone(tester);
+    await openSteps(tester);
+
+    final mark = tester.getRect(markOf('결제 기록 읽기'));
+    final title = tester.getRect(find.text('결제 기록 읽기'));
+    expect(mark.height, 16);
+    expect(mark.center.dy, closeTo(title.center.dy, 0.5));
+  });
+
+  testWidgets('at a large text the mark grows and the time goes under', (
+    tester,
+  ) async {
+    usePhone(tester);
+    await openSteps(tester);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await tester.pump();
+
+    final mark = tester.getRect(markOf('결제 기록 읽기'));
+    final title = tester.getRect(find.text('결제 기록 읽기'));
+    expect(mark.height, 32);
+    // The first line of a name that may run to two.
+    expect(mark.center.dy, closeTo(title.top + 15 * 2 * 1.5 / 2, 0.5));
+    final time = tester.getRect(find.text('2초'));
+    expect(time.top, title.bottom + 2);
+    expect(time.left, title.left);
+  });
+
+  testWidgets('16 is between steps and 2 within one', (tester) async {
+    usePhone(tester);
+    await openSteps(tester);
+    Rect text(String words) => tester.getRect(find.text(words));
+
+    final command = find.textContaining('grep "payment failed"');
+    expect(tester.getRect(command).top - text('결제 기록 읽기').bottom, 2);
+    expect(text('결제사 공지 확인').top - tester.getRect(command).bottom, 16);
+
+    await tester.tap(find.text('결제 기록 읽기'));
+    await tester.pump(const Duration(seconds: 1));
+    final output = tester.getRect(find.text('287'));
+    expect(output.top - tester.getRect(command).bottom, 2);
+    expect(text('결제사 공지 확인').top - output.bottom, 16);
   });
 
   testWidgets('the line of a work is 44 to press and 26 to see', (
@@ -118,7 +212,8 @@ void main() {
 
     // The top of the room is part of the button.
     await tester.tapAt(Offset(line.center.dx, line.top - 15));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     expect(find.text('작업 기록'), findsOneWidget);
   });
 

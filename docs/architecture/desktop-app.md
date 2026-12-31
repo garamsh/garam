@@ -1613,6 +1613,14 @@ developer-mode on|off` under a polkit action of its own, which asks
   session bus, unless the bus refuses it the name, and a later launch
   hands over to it or, unanswered for 5 seconds, says so and ends
   ([ADR-0426](./adr/0426-a-web-page-opens-a-seat-request-in-the-desktop-app-by-a-garam-address-that-only-moves-the-screen-and-the-app-is-one-to-a-session-bus.md)).
+- macOS and Windows have no session bus, so there one app runs to an
+  account (ADR-0477): the first holds a lock in the folder of locks and
+  listens on a socket beside it (`internal/instance`), and a later
+  launch hands it its command line before it opens the hub or asks for a
+  secret. Windows starts a process for an address; macOS tells the app
+  that runs. On macOS the window's close button puts the window away,
+  the Dock brings it back and Cmd+Q quits, and the menu bar has garam,
+  Edit, View and Window. On Windows closing the window ends the app.
 - In the `garam` package `/usr/bin/garam-desktop` is a launcher, which
   starts the package's app at `/usr/lib/garam/garam-desktop` and goes
   back to the version before where a new one fails twice in its first

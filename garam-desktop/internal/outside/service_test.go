@@ -113,6 +113,8 @@ type world struct {
 	reason        errand.Reason
 	unableErr     error
 	ownerRuns     bool
+	unisolated    bool
+	unisolatedErr error
 	givenKey      bool
 	givenKeyErr   error
 	botRuns       bool
@@ -134,6 +136,9 @@ type world struct {
 
 func (w *world) Registered(context.Context, string) (bool, error) {
 	return w.registered, w.registeredErr
+}
+func (w *world) Unisolated(context.Context, string) (bool, error) {
+	return w.unisolated, w.unisolatedErr
 }
 func (w *world) Unable(context.Context, string) (errand.Reason, error) { return w.reason, w.unableErr }
 func (w *world) RunsUnattended(_ context.Context, bot string) (bool, error) {
@@ -592,6 +597,26 @@ func TestDeclare_GivesTheToolsOfTheAllowedOutputsAlone(t *testing.T) {
 		names = append(names, tool.Name)
 	}
 	assert.ElementsMatch(t, []string{bottool.SendMail, hubtool.NameWork}, names)
+}
+
+// A confined Bot's call is made as its owner's bot, which may have had
+// its isolation turned off since the request was given.
+func TestAdmit_RefusesWhereTheOwnersBotRunsUnisolatedNow(t *testing.T) {
+	r := newRig(t)
+	m := r.fire("body")
+	r.deliver()
+	admit := func() error {
+		_, confined, err := r.service.Admit(t.Context(), "errand-a", m.ID, bottool.SendChat)
+		assert.True(t, confined)
+		return err
+	}
+	require.NoError(t, admit())
+
+	r.world.unisolated = true
+	assert.Error(t, admit())
+
+	r.world.unisolated, r.world.unisolatedErr = false, errors.New("not known")
+	assert.Error(t, admit(), "not known is not isolated")
 }
 
 func TestAdmit(t *testing.T) {

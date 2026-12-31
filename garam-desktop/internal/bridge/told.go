@@ -17,6 +17,10 @@ import (
 // bot/internal/pctold states their form. The Linux says how long each
 // holds, by its own clocks and from before it asked the PC: whatever
 // time the answer takes is taken off.
+//
+// A Linux takes no member of a file that it does not know, and its bots
+// then reach nothing. What the PC learns to tell later has a name of its
+// own.
 
 // holds is how long what is told lasts, the longest its readers take.
 const holds = 30 * time.Second
@@ -93,9 +97,16 @@ func strictly(content []byte, v any) error {
 	return nil
 }
 
-// tellAddresses is how often addresses that did not change are told
-// again, well before they hold no more. It is a variable for the tests.
-var tellAddresses = 10 * time.Second
+// They are variables for the tests.
+var (
+	// tellAddresses is how often addresses that did not change are told
+	// again, well before they hold no more.
+	tellAddresses = 10 * time.Second
+	// tellWait bounds one time that something is told, its reading among it.
+	tellWait = 10 * time.Second
+	// wall is the PC's time since 1970, which goes on while the PC sleeps.
+	wall = func() time.Duration { return time.Duration(time.Now().UnixNano()) }
+)
 
 const (
 	// tellMemory is how often the memory is told, which always changes.
@@ -105,19 +116,29 @@ const (
 )
 
 // Told is what the PC tells of itself. Each of its functions reads one
-// thing as it is now.
+// thing as it is now, and ends with its context.
 type Told struct {
-	// Addresses are the PC's, those of its virtual interfaces among them,
-	// each with the prefix length of the network the interface is in: one
-	// that says /32 or /128 leaves the devices beside the PC in reach.
-	Addresses func() ([]netip.Prefix, error)
-	Memory    func() (Memory, error)
+	// Addresses are the PC's by the rule that a Linux PC reads its own by
+	// (bot ADR 0147, bot/internal/pcaddress): those of every interface, its
+	// loopback and its virtual ones among them, each with the prefix length
+	// of its network, and each IPv6 network that a route has beside an
+	// interface with no gateway, by the system's own making or a router's
+	// word. An address of DHCPv6 says /128, and such a route alone names the
+	// devices beside the PC. Where one of them cannot be read it is an
+	// error, and none is left out in silence.
+	Addresses func(context.Context) ([]netip.Prefix, error)
+	Memory    func(context.Context) (Memory, error)
 }
 
 // Tell tells the Linux t until ctx or the bridge ends: at once, again
 // before it holds no more, and within a second of a change of the
-// addresses or of the PC's waking. What cannot be read is not told, and
-// what was told of it before ends by itself.
+// addresses. What cannot be read is not told, and what was told of it
+// before ends by itself. One Tell runs at a time.
+//
+// The PC's clocks and the Linux's stop as it sleeps, so what it told would
+// hold after it woke on another network. Before the PC sleeps, Pause
+// takes that back. After it wakes, and once the Linux's clock is set to the
+// PC's, Resume has it told at once.
 func (b *Bridge) Tell(ctx context.Context, t Told) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -131,16 +152,16 @@ func (b *Bridge) Tell(ctx context.Context, t Told) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		keep(ctx, b, PCMemory, tellMemory, false, func() ([]byte, error) {
-			m, err := t.Memory()
+		keep(ctx, b, PCMemory, tellMemory, false, func(ctx context.Context) ([]byte, error) {
+			m, err := t.Memory(ctx)
 			if err != nil {
 				return nil, err
 			}
 			return json.Marshal(m)
 		})
 	}()
-	keep(ctx, b, PCAddresses, tellAddresses, true, func() ([]byte, error) {
-		networks, err := t.Addresses()
+	keep(ctx, b, PCAddresses, tellAddresses, true, func(ctx context.Context) ([]byte, error) {
+		networks, err := t.Addresses(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -152,6 +173,10 @@ func (b *Bridge) Tell(ctx context.Context, t Told) {
 // addressesOf is networks as the Linux takes them: an IPv4 address as one,
 // for whose IPv6 form its readers refuse all of them.
 func addressesOf(networks []netip.Prefix) ([]byte, error) {
+	if len(networks) == 0 {
+		// Its loopback has one at least.
+		return nil, errors.New("the PC names no address of its own")
+	}
 	a := addresses{Networks: make([]string, 0, len(networks))}
 	for _, n := range networks {
 		if !n.IsValid() {
@@ -168,50 +193,106 @@ func addressesOf(networks []netip.Prefix) ([]byte, error) {
 	return json.Marshal(a)
 }
 
+// Pause has Tell tell nothing more, and has the Linux hold no addresses of
+// the PC's. An error says that it may still, for as long as they hold.
+func (b *Bridge) Pause(ctx context.Context) error {
+	b.telling.Lock()
+	b.paused = true
+	b.telling.Unlock()
+	// What is on its way has an earlier number, and is dropped if it comes
+	// after this.
+	return b.Remove(ctx, PCAddresses)
+}
+
+// Resume has Tell go on, at once.
+func (b *Bridge) Resume() {
+	b.telling.Lock()
+	defer b.telling.Unlock()
+	b.paused = false
+	close(b.resumed)
+	b.resumed = make(chan struct{})
+}
+
+// pausing says whether Tell is paused, and what the next Resume closes.
+func (b *Bridge) pausing() (paused bool, resumed <-chan struct{}) {
+	b.telling.Lock()
+	defer b.telling.Unlock()
+	return b.paused, b.resumed
+}
+
+// errPaused is what Pause stopped.
+var errPaused = errors.New("the PC is about to sleep")
+
 // keep tells name what read answers until ctx ends, each every and, where
-// changes says so, on a change.
-func keep(ctx context.Context, b *Bridge, name string, every time.Duration, changes bool, read func() ([]byte, error)) {
+// changes says so, on a change. What fails is tried less and less often, up
+// to every.
+func keep(ctx context.Context, b *Bridge, name string, every time.Duration, changes bool, read func(context.Context) ([]byte, error)) {
 	var last []byte
-	var at time.Time
-	failed := false
-	tick := time.NewTicker(look)
-	defer tick.Stop()
+	var at time.Duration
+	told, wait := false, look
 	for {
-		// By the wall clock, which goes on while the PC sleeps.
-		began := time.Now().Round(0)
-		due := began.Sub(at).Abs() >= every
+		paused, resumed := b.pausing()
+		if paused {
+			select {
+			case <-ctx.Done():
+				return
+			case <-resumed:
+			}
+			told = false
+			continue
+		}
+		began := wall()
+		due := !told || (began-at).Abs() >= every
+		once, cancel := context.WithTimeout(ctx, tellWait)
 		content, err := last, error(nil)
 		if changes && !due {
-			content, err = read()
+			content, err = read(once)
 		}
 		if err == nil && (due || !bytes.Equal(content, last)) {
-			if content, err = b.tell(ctx, name, read); err == nil {
-				last, at = content, began
+			if content, err = b.tell(once, name, read); err == nil {
+				last, at, told = content, began, true
 			}
 		}
-		switch {
+		cancel()
+		switch failed := wait > look; {
 		case ctx.Err() != nil:
 			return
-		case err != nil && !failed:
-			b.log.Warn("the PC does not tell of itself", "name", name, "error", err)
-		case err == nil && failed:
-			b.log.Info("the PC tells of itself again", "name", name)
+		case errors.Is(err, errPaused):
+			told = false
+			continue
+		case err != nil:
+			if !failed {
+				b.log.Warn("the PC does not tell of itself", "name", name, "error", err)
+			}
+			wait = min(wait*2, every)
+		default:
+			if failed {
+				b.log.Info("the PC tells of itself again", "name", name)
+			}
+			wait = look
 		}
-		failed = err != nil
 		select {
 		case <-ctx.Done():
 			return
-		case <-tick.C:
+		case <-resumed:
+			told = false
+		case <-time.After(wait):
 		}
 	}
 }
 
 // tell says name as it is once the Linux waits for it, and answers what it
 // said.
-func (b *Bridge) tell(ctx context.Context, name string, read func() ([]byte, error)) (said []byte, err error) {
-	err = b.list(ctx, name, func() (int, []byte, error) {
-		said, err = read()
-		return len(said), said, err
+func (b *Bridge) tell(ctx context.Context, name string, read func(context.Context) ([]byte, error)) (said []byte, err error) {
+	err = b.say(ctx, name, func() (list, error) {
+		b.telling.Lock()
+		paused, number := b.paused, b.said.Add(1)
+		b.telling.Unlock()
+		if paused {
+			return list{}, errPaused
+		}
+		said, err = read(ctx)
+		return list{name: name, number: number, content: said}, err
 	})
 	return said, err
 }

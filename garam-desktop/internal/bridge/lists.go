@@ -60,7 +60,7 @@ func Files(told, gateway string) Target {
 		var since clocks
 		return receive(c, func(name string) (err error) {
 			if !isTold(name) && !gatewayList.MatchString(name) {
-				return fmt.Errorf("the bridge takes no list %q", name)
+				return fmt.Errorf("%w: no list is called %q", ErrRefused, name)
 			}
 			// Before the PC is asked: what it says is as old as this at most.
 			since, err = now()
@@ -82,12 +82,15 @@ type list struct {
 
 // receive takes a list from c. The one who says it names it first, reads
 // what it is only once ready let the name pass, and is answered once put
-// did.
+// did. An ErrRefused of either is a name that is not known.
 func receive(c net.Conn, ready func(name string) error, put func(list) error) error {
 	answered := func(err error) error {
 		answer := byte(joined)
-		if err != nil {
+		switch {
+		case errors.Is(err, ErrRefused):
 			answer = refused
+		case err != nil:
+			answer = notTaken
 		}
 		_, writeErr := c.Write([]byte{answer})
 		return errors.Join(err, writeErr)
@@ -176,7 +179,7 @@ func putLink(path string, l list) error {
 	case l.remove:
 		return os.Remove(path)
 	case !aWorkspace.Match(l.content):
-		return fmt.Errorf("link a workspace: %q is none", l.content)
+		return fmt.Errorf("link a workspace: %q is none", l.content[:min(len(l.content), maxLine)])
 	case err == nil && !is:
 		return errors.New("link a workspace: it has a socket of its own")
 	}
@@ -210,35 +213,32 @@ func replace(path string, content []byte) error {
 
 // Put has the other side hold content as the list name.
 func (b *Bridge) Put(ctx context.Context, name string, content []byte) error {
-	return b.list(ctx, name, func() (int, []byte, error) { return len(content), content, nil })
+	return b.give(ctx, list{name: name, number: b.said.Add(1), content: content})
 }
 
 // Remove has the other side hold no list name.
 func (b *Bridge) Remove(ctx context.Context, name string) error {
-	return b.list(ctx, name, nothing)
+	return b.give(ctx, list{name: name, number: b.said.Add(1), remove: true})
 }
 
-func nothing() (int, []byte, error) { return removed, nil, nil }
+// give says l, which has its number from when it was decided, however
+// long the other side takes to ask for it.
+func (b *Bridge) give(ctx context.Context, l list) error {
+	return b.say(ctx, l.name, func() (list, error) { return l, nil })
+}
 
-// list says the list name, which read reads once the other side waits for
-// it.
-func (b *Bridge) list(ctx context.Context, name string, read func() (int, []byte, error)) error {
+// say says the list name, which read answers once the other side waits
+// for it.
+func (b *Bridge) say(ctx context.Context, name string, read func() (list, error)) error {
 	c, err := b.Dial(ctx, Lists)
 	if err != nil {
 		return err
 	}
-	return send(ctx, c, name, func() (string, error) {
-		// What was read later has the later number.
-		b.saying.Lock()
-		defer b.saying.Unlock()
-		size, content, err := read()
-		b.said++
-		return fmt.Sprintf("%d %d\n%s", b.said, size, content), err
-	})
+	return send(ctx, c, name, read)
 }
 
 // send says the list name over c, which it closes, to a receive.
-func send(ctx context.Context, c net.Conn, name string, say func() (string, error)) error {
+func send(ctx context.Context, c net.Conn, name string, read func() (list, error)) error {
 	defer func() { _ = c.Close() }()
 	stop := context.AfterFunc(ctx, func() { _ = c.Close() })
 	defer stop()
@@ -248,8 +248,10 @@ func send(ctx context.Context, c net.Conn, name string, say func() (string, erro
 		if err == nil {
 			_, err = io.ReadFull(c, answer)
 		}
-		if err == nil && answer[0] != joined {
+		if err == nil && answer[0] == refused {
 			err = ErrRefused
+		} else if err == nil && answer[0] != joined {
+			err = ErrNotTaken
 		}
 		if err != nil {
 			return fmt.Errorf("give the list %s over the bridge: %w", name, err)
@@ -259,9 +261,13 @@ func send(ctx context.Context, c net.Conn, name string, say func() (string, erro
 	if err := word(name + "\n"); err != nil {
 		return err
 	}
-	said, err := say()
+	l, err := read()
 	if err != nil {
 		return err
 	}
-	return word(said)
+	size := len(l.content)
+	if l.remove {
+		size = removed
+	}
+	return word(fmt.Sprintf("%d %d\n%s", l.number, size, l.content))
 }

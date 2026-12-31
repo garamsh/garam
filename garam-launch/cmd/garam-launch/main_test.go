@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/garam-launch/internal/launch"
+	"github.com/garamsh/garam/lib/versions"
 	"github.com/garamsh/garam/lib/versions/versionstest"
 )
 
@@ -117,4 +118,35 @@ func TestTellBefore_WritesOverThePairAndLeavesItOpen(t *testing.T) {
 	assert.Equal(t, `{"begins":true}`+"\nand on", string(said))
 	tellBefore("")
 	tellBefore("987654")
+}
+
+func TestMay_StartsOnlyWhatTheProgramItselfIsAndNoAppAsRoot(t *testing.T) {
+	tests := []struct {
+		called, file string
+		euid         int
+		starts       bool
+	}{
+		{versions.App, "garam-desktop", 1000, true},
+		{versions.App, "garam-desktop", 0, false},
+		{versions.App, "garam-bot", 1000, false},
+		{versions.App, "garam-bot", 0, false},
+		{versions.Daemon, "garam-bot", 1000, true},
+		{versions.Daemon, "garam-bot", 0, true},
+		{versions.Daemon, "garam-desktop", 0, false},
+		{versions.Daemon, "garam-big", 0, false},
+	}
+	for _, tt := range tests {
+		err := may(tt.called, "/usr/bin/"+tt.file, tt.euid)
+
+		assert.Equal(t, tt.starts, err == nil, "%s called as %s by %d: %v", tt.file, tt.called, tt.euid, err)
+	}
+}
+
+// Under each name the test binary is another program, so none starts: the
+// two that pick a version refuse it, and any other name takes only the
+// launcher's own verbs.
+func TestRun_StartsNothingUnderABorrowedName(t *testing.T) {
+	for _, name := range []string{versions.App, versions.Daemon, "garam-big"} {
+		require.Error(t, run(name, []string{name, "isolation-on"}), name)
+	}
 }

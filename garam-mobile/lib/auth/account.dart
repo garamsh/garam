@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../deletion/deletion_port.dart';
+import '../sign_ins/closed_changes.dart';
 import '../sign_ins/ways_port.dart';
 import 'device_key.dart';
 import 'dpop.dart';
@@ -63,12 +64,14 @@ class Account extends ChangeNotifier implements WaysPort {
     this.openPatience = const Duration(seconds: 30),
     this.forgetDevice,
     this.sessionChanged,
+    this.closedChanges = const ClosedChanges(),
   }) : endpoint = _origin(endpoint),
        _http = http ?? HttpClient();
 
   /// The deployment's origin.
   final Uri endpoint;
   final TokenVault vault;
+  final ClosedChanges closedChanges;
   final DeviceKey key;
   final IdentityProviders identity;
   final DateTime Function() now;
@@ -819,6 +822,45 @@ class Account extends ChangeNotifier implements WaysPort {
           if (way case {'kind': final String kind, 'current': final current})
             SignInMethod(kind, current: current == true),
       ],
+    );
+  }
+
+  @override
+  Future<List<SignInChange>> signInChanges() async {
+    final (status, me) = await _wayCall('GET', '/v1/me');
+    if (status != HttpStatus.ok) {
+      throw const MethodRefused(MethodRefusal.unreachable);
+    }
+    final told = me['signInChanges'];
+    if (told is! List<Object?>) return const [];
+    final closed = await closedChanges.read();
+    return [
+      for (final change in told)
+        if (change
+            case {
+              'id': final String id,
+              'kind': final String kind,
+              'change': final String what,
+              'at': final String at,
+            }
+            when !closed.contains(id))
+          if (DateTime.tryParse(at) case final moment?)
+            SignInChange(
+              id: id,
+              kind: kind,
+              added: what == 'added',
+              at: moment,
+            ),
+    ]..sort((a, b) => b.at.compareTo(a.at));
+  }
+
+  @override
+  Future<void> closeSignInChange(SignInChange change) async {
+    final closed = await closedChanges.read();
+    final kept = [...closed, change.id];
+    // garam tells of a change for thirty days, so the latest are enough.
+    await closedChanges.write(
+      kept.sublist(kept.length > 50 ? kept.length - 50 : 0),
     );
   }
 

@@ -16,7 +16,16 @@
 > (the mark is on the task, and a restricted one opens no page);
 > decisions 6, 7, 9, 10, 15, 17, 21 and 27 amended for a bot of an
 > organization by
-> [ADR-0481](./0481-work-given-inside-an-organization-starts-its-bot-with-the-bots-own-tools-as-far-as-who-asked-may-and-outside-words-stay-restricted.md)
+> [ADR-0481](./0481-work-given-inside-an-organization-starts-its-bot-with-the-bots-own-tools-as-far-as-who-asked-may-and-outside-words-stay-restricted.md);
+> decisions 3, 5 and 10 amended for email by
+> [ADR-0482](./0482-a-bot-may-have-an-address-on-its-organizations-own-email-domain-what-comes-to-it-is-outside-words-and-what-it-sends-goes-at-once-or-by-a-persons-press.md)
+> (each thread is started apart, an automation on new email starts a row
+> of a sender garam cannot vouch for, and a restricted task may read the
+> documents a person picked for it);
+> decisions 13 and 15 amended by
+> [ADR-0483](./0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)
+> (what a connector answers marks a turn, and a person's confirmation
+> starts a marked task that no restricted task wrote)
 > Date: 2026-12-27
 
 ## Contents

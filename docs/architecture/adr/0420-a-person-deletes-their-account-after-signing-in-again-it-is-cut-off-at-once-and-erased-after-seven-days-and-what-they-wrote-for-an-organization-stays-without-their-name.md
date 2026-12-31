@@ -1,6 +1,8 @@
 # ADR 0420: A person deletes their account after signing in again, it is cut off at once and erased after seven days, and what they wrote for an organization stays without their name
 
-> Status: accepted, not built
+> Status: accepted, not built; decision 8 amended by
+> [ADR-0482](./0482-a-bot-may-have-an-address-on-its-organizations-own-email-domain-what-comes-to-it-is-outside-words-and-what-it-sends-goes-at-once-or-by-a-persons-press.md)
+> (the email of a person's registered bots stays, as the organization's)
 > Date: 2026-12-25
 
 This is the whole decision, garam-server's part included. It rests on

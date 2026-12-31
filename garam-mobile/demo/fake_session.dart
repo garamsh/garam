@@ -77,6 +77,16 @@ class FakeSession with ChangeNotifier implements WaysPort {
     SignInMethod('email'),
   ];
 
+  /// The changes of the ways that are told of.
+  var changes = <SignInChange>[];
+
+  @override
+  Future<List<SignInChange>> signInChanges() async => [...changes];
+
+  @override
+  Future<void> closeSignInChange(SignInChange change) async =>
+      changes.removeWhere((one) => one.id == change.id);
+
   /// What taking a way off is refused with, one for each time asked.
   final removalRefusals = <MethodRefusal>[];
 

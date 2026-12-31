@@ -2481,8 +2481,8 @@ ADRs:
   once, allowing every tool as before; supersedes 0219 decision 17;
   accepted; an automation starts on its schedule alone in the first
   release, and no message wakes one (§Errata) (#2950); amended by 0428,
-  a request in place of a schedule, not built, and by 0481, an
-  automation of a cluster's bot, not built
+  a request in place of a schedule, by 0481, an automation of a
+  cluster's bot, and by 0482, new email, none of them built
 - [0321](./adr/0321-chat-is-between-a-person-and-a-bot-bots-message-each-other-through-the-inbox-and-the-message-server-marks-where-a-sender-stands.md)
   — chat is between a person and a bot and is all that wakes one; bots
   send each other Inbox messages and members send each other member
@@ -3124,7 +3124,8 @@ ADRs:
   again; it is cut off at once, can be kept for seven days by signing
   in, and is then erased, what they wrote for an organization staying
   under an identifier with no name; who is the one active owner of an
-  organization hands it over or deletes it first; accepted, not built
+  organization hands it over or deletes it first; amended by 0482;
+  accepted, not built
 - [0421](./adr/0421-a-mailed-code-proves-an-address-and-then-sets-a-password-which-makes-and-recovers-an-email-account-and-an-accounts-identifier-is-drawn-and-never-derived.md)
   — an email account is made, and a forgotten password replaced, by one
   path of a mailed code and a new password that says to nobody but the
@@ -3279,7 +3280,8 @@ ADRs:
   a turn that read it, sends is marked; limits, waits and one stop
   switch; a subscription bot is woken too, but by no webhook;
   supersedes 0321 and 0377 in part, amends 0320 and 0446; amended by
-  0451, 0474 and 0481; superseded in part by 0475; accepted, not built
+  0451, 0474, 0481, 0482 and 0483; superseded in part by 0475; accepted, not
+  built
 - [0451](./adr/0451-one-bot-runs-without-isolation-where-its-owner-turns-it-on-at-that-pc-with-the-systems-password-and-this-replaces-developer-mode.md)
   — a personal bot has a setting, isolated or not; the owner alone turns
   isolation off, in the app at that PC and with the system's password,
@@ -3403,7 +3405,8 @@ ADRs:
   kind, whom and a link, and a preview is read by the reader's own
   right; the old task operations end with the move; the web keeps no
   screen for tasks or the Inbox; supersedes 0377, and 0379, 0380, 0383,
-  0398, 0432 and 0450 in part; amended by 0481; accepted, not built
+  0398, 0432 and 0450 in part; amended by 0481 and 0482; accepted, not
+  built
 - [0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)
   — of its screens for work the web keeps the console alone, with
   sign-in, one account screen and the pages for anyone; an
@@ -3447,7 +3450,7 @@ ADRs:
   change stands beside people's in the access records and is undone
   there;
   supersedes 0478, and 0123, 0429 and 0476 in part, and not 0393;
-  amended by 0481; accepted, not built
+  amended by 0481 and 0482; accepted, not built
 - [0481](./adr/0481-work-given-inside-an-organization-starts-its-bot-with-the-bots-own-tools-as-far-as-who-asked-may-and-outside-words-stay-restricted.md)
   — a task, an answer, a finish, a mention or a message inside an
   organization starts its bot, each in a conversation of its own, with
@@ -3455,8 +3458,21 @@ ADRs:
   all do; words from outside it stay restricted; on a PC the owner turns
   it on, on a cluster it is on for whoever may chat with the bot; a
   cluster's bot has automations and waits for a time; stops, limits and
-  the mark at garam-server; amends 0320, 0450, 0475 and 0480; accepted,
-  not built
+  the mark at garam-server; amends 0320, 0450, 0475 and 0480; amended
+  by 0483; accepted, not built
+- [0482](./adr/0482-a-bot-may-have-an-address-on-its-organizations-own-email-domain-what-comes-to-it-is-outside-words-and-what-it-sends-goes-at-once-or-by-a-persons-press.md)
+  — an organization connects a domain of its own by a value drawn for
+  it, looked at every hour, and garam lends none; a bot may have an
+  address there, or by forwarding one the organization uses already, and
+  garam sends only as addresses given; one person is responsible for a
+  bot's email, and they and those added by name read it, by the bot too;
+  the sender is known only by a signature garam checked; what comes is
+  outside words and starts a restricted task by that person's automation
+  on new email, one thread at a time, which may read the documents they
+  picked; sends go at once or by a press, in work an email began three
+  always wait, and in a person's own work one to an address they did not
+  write; limits; the email stays the organization's; amends 0320, 0420,
+  0450, 0475 and 0480; accepted, not built
 - [0483](./adr/0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)
   — each connector of a bot goes at once, the first value, or asks before
   it sends or changes anything; a read is one garam can tell, and
@@ -3464,5 +3480,7 @@ ADRs:
   and the chat, of the one person who answers for the bot, and a press is
   for that one call; nothing is sent again by itself; a block always
   wins; an organization's connection with an MCP server is called by
-  garam-server and its token goes to no gateway; Notion, Asana, HubSpot
-  and Slack; amends 0223, 0342, 0346 and 0432; accepted, not built
+  garam-server and its token goes to no gateway; what a service answers
+  is outside words, and a task written after it waits for a person;
+  Notion, Asana, HubSpot and Slack; amends 0223, 0342, 0346, 0432, 0450
+  and 0481; accepted, not built

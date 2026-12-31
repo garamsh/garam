@@ -7,10 +7,17 @@
 > (decisions 6 and 7: the list says which bots may be given a connection,
 > and one with tools hands no token to a gateway),
 > [ADR-0346](./0346-a-pcs-desktop-is-its-egress-gateways-token-broker-and-asks-garam-for-each-app-connection-token-with-the-registered-bots-own-credential.md)
-> (decision 5: the same, on a PC) and
+> (decision 5: the same, on a PC),
 > [ADR-0432](./0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)
 > (decisions 3 and 9: one more kind of card, asked of who answers for the
-> bot); garam-server's part is its ADR-0477
+> bot),
+> [ADR-0450](./0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md)
+> (decision 13: what a connector answers marks a turn, and decision 15: a
+> person's confirmation starts a marked task that no restricted task
+> wrote) and
+> [ADR-0481](./0481-work-given-inside-an-organization-starts-its-bot-with-the-bots-own-tools-as-far-as-who-asked-may-and-outside-words-stay-restricted.md)
+> (decision 9: work that starts by itself is given what a connector
+> answers); garam-server's part is its ADR-0477
 > Date: 2026-12-31
 
 The owner (sauce) decided that each connector of a bot has two values,
@@ -68,10 +75,19 @@ drawings this record follows.
    is its owner, for a bot of an organization whoever may configure it
    (`iam:bot.configure`). No bot sets one, its own or another's, and no
    card or press changes one.
+   - **A bot that runs without isolation has no value to choose**
+     (ADR-0451). It could write the hub's own files, so an ask would
+     promise what nothing holds. It uses a connector without asking, and
+     its screen says so in place of the value.
+   - While a session on this desktop's own screen is open, the app takes
+     no press and no change of a value (ADR-0366).
 4. **What is blocked is refused, whatever the value.** The block is a
-   rule of the organization's that forbids `iam:bot.tool-call`, as today.
-   It is asked before the value is read, and again as a press is made.
-   A refused call makes no ask.
+   rule of the organization's that forbids `iam:bot.tool-call`. It is
+   asked before the value is read, and again as a press is made. A refused
+   call makes no ask.
+   - A rule names a connector, as today, and then holds for every tool of
+     it, one that the service adds later among them. A rule can also name
+     one tool.
 5. **Where a connector cannot be used, the reason stands in place of the
    value**: it needs signing in again, the organization's connection is
    broken, or the organization blocked it. Its calls are refused with
@@ -94,7 +110,9 @@ drawings this record follows.
    - With nobody named there, or where that person left or was suspended,
      "always ask" refuses the call and says that somebody has to be
      named. Whoever may configure the bot is told once.
-   - Naming another moves what is open to them. It is recorded.
+   - Naming another moves what is open to them. It is recorded. **Where
+     the bot has email the screen says first that they will read its
+     earlier email too**, since the person is one.
 8. **It is one row of their Inbox and one card in the chat it came from,
    and an answer in either ends both.** The row is a `request` of
    ADR-0475, and the card a sixth kind of ADR-0432, `call`.
@@ -103,10 +121,14 @@ drawings this record follows.
    - It is no question of the bot's own: a turn can make several, and a
      new one takes none back.
 9. **The bot is told that it was asked and ends its turn.** No call stays
-   open for a press. On an answer one turn begins in the same
-   conversation, held to what the turn that asked was held to (ADR-0432
-   decision 5), and is given what the service answered or that it was
-   refused.
+   open for a press. Once the last ask of a turn is answered, one turn
+   begins (ADR-0432 decision 7) and is given what the services answered or
+   that it was refused.
+   - It is held to what the turn that asked was held to (ADR-0432 decision
+     5), and to every mark its conversation has by then.
+   - It goes on in the same conversation where who asked then may read
+     what was said there since. Otherwise it begins a new one on the same
+     thing.
 10. **"Allow" is for that one call.** garam itself makes it, with exactly
     what was shown, once every check has been asked again. The same call
     made a minute later is asked again. There is no button that goes on
@@ -119,8 +141,8 @@ drawings this record follows.
     | What happened | What the ask says | What can be pressed |
     |---|---|---|
     | the service answered that it is done | allowed, by whom and when | nothing |
-    | it certainly was not done: it was never handed over, or the service refused it | that it was not sent, and why | Allow again, or Deny |
-    | **it is not known**: no answer came after it was handed over | that garam could not tell, and where to look first | Send again, or End without sending |
+    | it certainly was not done: it was never handed over, or the service refused it before running the tool | that it was not sent, and why | Allow again, or Deny |
+    | **it is not known**: no answer came after it was handed over, or the service said that it failed | that garam could not tell, and where to look first | Send again, or End without sending |
     | denied | denied, by whom and when | nothing |
     | the work stopped first | canceled | nothing |
     | nobody answered in 7 days | denied, as not answered | nothing |
@@ -148,10 +170,29 @@ drawings this record follows.
       `list_app_connections` does not name it.
     - An ask is kept there too, so a person answers it while the PC is
       off. The bot goes on when it is back.
+    - **What a connected service answers is outside words**, an
+      organization's connection and a personal connector alike: anybody
+      may have written what stands there. The turn that is given it is
+      marked, as by a hub's tool (ADR-0450 decision 13), and so is what it
+      writes after.
+    - **It takes no tool from the bot.** A chat goes on with all of them.
+      Given work, an automation and a wait are given the answer and keep
+      theirs too, which is what changes in ADR-0481 decision 9.
+    - **A task written after it does not start another bot by itself.** It
+      waits until a person who is in it, and may chat with that bot, has
+      seen it and confirms it. That press stands for their own words "do
+      this task": the bot then has its own tools, who confirmed is who
+      asked, and the task's words stay material with their mark. A changed
+      task is confirmed anew. The task says why it waits.
+    - **The press is for a task that a run with its own tools wrote.** One
+      that a restricted task wrote, such as from an email, is started by a
+      person's written words alone, as before (ADR-0450 decision 15,
+      ADR-0482 decision 21).
 13. **A connection with no MCP server stays as it is, for the shell**,
     such as one for `git`. It has no value to choose: its row says that
-    garam cannot ask before the bot uses it. A service is one of the two
-    and never both, so that a call that would be asked has no other way.
+    garam cannot ask before the bot uses it. A bot is given a service in
+    one of the two ways and never in both, so that a call that would be
+    asked has no other way.
 14. **The organization says which bots may have a connection, and the
     bot's settings whether it does.** The list of ADR-0342 decision 6 is
     the first, under `iam:org.update`. Adding one from it to a bot and
@@ -180,7 +221,9 @@ drawings this record follows.
     - A person's Notion is signed in to by ADR-0219 decision 16's form,
       which ADR-0222 left for a service with no device flow: a code with
       PKCE, and a listener on the PC's own loopback address for that one
-      sign-in, 10 minutes at most.
+      sign-in, 10 minutes at most. It is on 127.0.0.1 at a port drawn for
+      that sign-in, compares a `state` once, and is closed after the first
+      answer that bears it.
     - Slack's posting is a tool as any other. It has the two values, and
       this record's asks.
     - Settings shows a member what their organization connected, and
@@ -209,7 +252,12 @@ drawings this record follows.
     | The press | 허용 / 거부 | Allow / Deny |
     | It was not sent | Slack이 받지 않아 보내지 못했습니다. 허용을 누르면 다시 보냅니다. | Slack did not take it, so it was not sent. Allow sends it again. |
     | It is not known | Slack이 응답하지 않아 보냈는지 확인하지 못했습니다. 이미 올라와 있는데 다시 보내면 두 번 올라갑니다. | Slack did not answer, so we could not tell whether it was sent. If it is already there, sending again posts it twice. |
-    | Its presses | 다시 보내기 / 보내지 않고 끝내기 | Send again / End without sending |
+    | It said that it failed | Notion이 실패했다고 답했습니다. 일부가 이미 되었을 수 있으니 먼저 확인해 주세요. | Notion said that it failed. Part of it may be done, so check there first. |
+    | Its presses, for a send | 다시 보내기 / 보내지 않고 끝내기 | Send again / End without sending |
+    | Its presses, for a change | 다시 하기 / 하지 않고 끝내기 | Do it again / End without doing it |
+    | A bot without isolation | 격리하지 않은 봇이라 묻지 않고 씁니다. 물어보게 하려면 격리를 켜 주세요. | This bot is not isolated, so it uses this without asking. Turn on isolation to make it ask. |
+    | A task that waits | 외부에서 읽은 내용이 들어 있어 확인을 기다립니다. 내용을 보고 맞으면 확인해 주세요. | It has content read from outside, so it waits. Check it, then confirm. |
+    | Another for "Asks go to" | 이지민 님이 이 봇의 지난 메일도 읽게 됩니다. | Jimin Lee will also be able to read this bot’s earlier mail. |
     | Blocked | 조직이 차단했습니다 | Blocked by a rule |
     | One for the shell | 봇이 셸에서 바로 씁니다. 쓰기 전에 물을 수 없습니다. | The bot uses it from its shell. It cannot ask first. |
 
@@ -240,7 +288,9 @@ together.
 | 0346 | 5: a stand-in is bound for a connection with no tools alone | the broker and what it checks |
 | 0222 | nothing | the device flow where a service has one |
 | 0432 | 3: a sixth kind; 9: `call` is asked of who answers for the bot | the digest, the press, going on at once, what a press gives |
-| 0450 | nothing: a restricted task has no connector | all |
+| 0450 | 13: a connector's answer marks; 15: a confirmation starts a marked task that no restricted one wrote | a restricted task has no connector |
+| 0481 | 9: such work is given a connector's answer | all else |
+| 0482 | nothing: garam-server keeps its one person with the connectors' | all |
 | 0475 | nothing: an ask is its `request` | all |
 
 ## Consequences
@@ -260,6 +310,10 @@ together.
   too.
 - A bot can no longer reach a service with tools by its own HTTP
   requests from the shell. A script that did so breaks.
+- **A bot that read a connected service hands on work that waits for a
+  person.** Two bots that pass work between them by what stands in Notion
+  stop at that press.
+- A person who confirms such a task without reading it lets its words in.
 - Who gives a cluster's bot work sees that it waits for somebody else,
   and that person reads what it is about to send.
 
@@ -287,4 +341,6 @@ together.
 | The gateway reads the requests and holds a send | it would have to know each service's API, and could not show one as a person reads it |
 | Both ways for one connection | a bot would send from its shell what was to be asked |
 | Asking whoever is in the chat | in work with no chat there is nobody, and one bot would have two rules |
+| A connector's answer as the organization's own words | a customer's words in a form would start other bots with all their tools |
+| No connector for work that starts by itself | most of what it is for would stop |
 | Slack's MCP server | it takes only an app in Slack's directory, which asks for ten active workspaces first |

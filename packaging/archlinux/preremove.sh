@@ -16,6 +16,8 @@ user_systemctl() {
 }
 
 systemctl --global disable garam-bot-daemon.service 2>/dev/null || true
+# No setting outlasts the package (ADR-0451 decision 25).
+rm -rf /var/lib/garam/isolation
 # The versions before, which preinstall.sh kept, and whose they are.
 rm -rf /usr/lib/garam-previous /var/lib/garam/passed /var/lib/garam/install.lock /var/lib/garam/install-*
 rmdir /var/lib/garam 2>/dev/null || true

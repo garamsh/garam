@@ -34,37 +34,6 @@ const draw = (all: Connector[], over: Partial<Core> = {}) => {
   return core;
 };
 
-const value = (name: string) =>
-  screen.findByRole("combobox", { name: `${name}: allow or ask` });
-
-test("shows each given connector's value and keeps the one picked", async () => {
-  const setConnectorAsks = vi.fn(async () => {});
-  draw([connector("files")], { setConnectorAsks });
-  const user = userEvent.setup();
-
-  const chosen = await value("files");
-  expect(chosen.textContent).toBe("Always allow");
-  expect(screen.queryByText(/begun in your chat/)).toBeNull();
-
-  await user.click(chosen);
-  await user.click(screen.getByRole("option", { name: /Always ask/ }));
-
-  await waitFor(() =>
-    expect(setConnectorAsks).toHaveBeenCalledWith("files", "ada", true),
-  );
-});
-
-test("says where a bot that asks does, and that all of a server added by hand is asked", async () => {
-  draw([
-    connector("files", { asking: ["ada"] }),
-    connector("github", { asking: ["ada"], provider: "github" }),
-  ]);
-
-  expect((await value("files")).textContent).toBe("Always ask");
-  screen.getByText(/begun in your chat/);
-  expect(screen.getAllByText(/added this server yourself/)).toHaveLength(1);
-});
-
 test("adds a connector and takes one back", async () => {
   const giveConnector = vi.fn(async () => {});
   const takeBackConnector = vi.fn(async () => {});
@@ -87,9 +56,9 @@ test("adds a connector and takes one back", async () => {
   );
 });
 
-test("has no value to choose for a bot without isolation", async () => {
+test("says why a bot without isolation is not asked", async () => {
   const listing = await stubCore().daemonStatus();
-  draw([connector("files", { asking: ["ada"] })], {
+  draw([connector("files")], {
     daemonStatus: async () => ({
       ...listing,
       state: ListingState.ListingRead,
@@ -98,11 +67,9 @@ test("has no value to choose for a bot without isolation", async () => {
   });
 
   await screen.findByText(/is not isolated/);
-  expect(screen.queryByRole("combobox")).toBeNull();
-  expect(screen.queryByText(/begun in your chat/)).toBeNull();
 });
 
-test("says in the value's place that a connector needs signing in again", async () => {
+test("says that a connector needs signing in again", async () => {
   draw([connector("github", { provider: "github" })], {
     connectorTools: async () => ({
       state: ConnectorState.ConnectorSignInAgain,
@@ -112,7 +79,6 @@ test("says in the value's place that a connector needs signing in again", async 
   });
 
   await screen.findByText("Sign in again to use it.");
-  expect(screen.queryByRole("combobox")).toBeNull();
 });
 
 test("says why the connectors could not be read or given", async () => {

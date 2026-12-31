@@ -5,13 +5,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@garam/design/ui/dropdown-menu";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@garam/design/ui/select";
 import { PlusIcon, XIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
@@ -23,8 +16,7 @@ import { message } from "../lib/message";
 import { usePolled } from "../lib/usePolled";
 import { Connect, PROVIDERS } from "../components/useConnect";
 
-// The connectors this bot has, each with whether it asks before it sends
-// or changes anything (ADR-0483), and the owner's others to add.
+// The connectors this bot has, and the owner's others to add.
 // Connecting and removing a connector is Settings › This PC.
 export function BotConnectors({ core, bot }: { core: Core; bot: string }) {
   const t = useT();
@@ -33,17 +25,14 @@ export function BotConnectors({ core, bot }: { core: Core; bot: string }) {
     async () => runsUnisolated(await core.daemonStatus(), bot),
     [core, bot],
   );
-  // Where it cannot be told, the choice stands: the hub decides.
+  // Where it cannot be told, nothing is said of it.
   const { data: off } = usePolled(readOff);
   const [busy, setBusy] = useState<string>();
   const [problem, setProblem] = useState<string>();
 
   const step = (
     id: string,
-    failed:
-      | "botConnectors.giveFailed"
-      | "botConnectors.takeBackFailed"
-      | "botConnectors.setFailed",
+    failed: "botConnectors.giveFailed" | "botConnectors.takeBackFailed",
     act: () => Promise<unknown>,
   ) => {
     setBusy(id);
@@ -60,7 +49,6 @@ export function BotConnectors({ core, bot }: { core: Core; bot: string }) {
 
   const given = all?.filter((one) => (one.bots ?? []).includes(bot)) ?? [];
   const others = all?.filter((one) => !(one.bots ?? []).includes(bot)) ?? [];
-  const asks = (one: Connector) => (one.asking ?? []).includes(bot);
 
   return (
     <div className="flex flex-col items-start gap-3">
@@ -85,13 +73,7 @@ export function BotConnectors({ core, bot }: { core: Core; bot: string }) {
               core={core}
               connector={one}
               off={off === true}
-              asks={asks(one)}
               busy={busy === one.id}
-              set={(next) =>
-                step(one.id, "botConnectors.setFailed", () =>
-                  core.setConnectorAsks(one.id, bot, next),
-                )
-              }
               take={() =>
                 step(one.id, "botConnectors.takeBackFailed", () =>
                   core.takeBackConnector(one.id, bot),
@@ -100,11 +82,6 @@ export function BotConnectors({ core, bot }: { core: Core; bot: string }) {
             />
           ))}
         </ul>
-      )}
-      {!off && given.some(asks) && (
-        <p className="text-xs text-muted-foreground">
-          {t("botConnectors.chatOnly")}
-        </p>
       )}
       {others.length > 0 && (
         <DropdownMenu>
@@ -134,24 +111,20 @@ export function BotConnectors({ core, bot }: { core: Core; bot: string }) {
   );
 }
 
-// One connector the bot has: its value, or why it cannot be used and
-// what to do about it in the value's place.
+// One connector the bot has, or why it cannot be used and what to do
+// about it.
 function Given({
   core,
   connector,
   off,
-  asks,
   busy,
-  set,
   take,
 }: {
   core: Core;
   connector: Connector;
   // The bot runs without isolation, so nothing of it waits for a press.
   off: boolean;
-  asks: boolean;
   busy: boolean;
-  set: (asks: boolean) => void;
   take: () => void;
 }) {
   const t = useT();
@@ -170,12 +143,6 @@ function Given({
       current = false;
     };
   }, [core, id, read]);
-  const value = asks ? "ask" : "allow";
-  const words = {
-    allow: ["botConnectors.allow", "botConnectors.allowNote"],
-    ask: ["botConnectors.ask", "botConnectors.askNote"],
-  } as const;
-
   return (
     <li className="flex flex-col gap-2 px-4 py-3 text-sm">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -191,32 +158,6 @@ function Given({
             connector.serverUrl
           )}
         </span>
-        {!signInAgain && !off && (
-          <Select
-            value={value}
-            disabled={busy}
-            onValueChange={(next) => set(next === "ask")}
-          >
-            <SelectTrigger
-              className="w-40"
-              aria-label={t("botConnectors.valueNamed", { name })}
-            >
-              <SelectValue>{t(words[value][0])}</SelectValue>
-            </SelectTrigger>
-            <SelectContent position="popper" className="max-w-72">
-              {(["allow", "ask"] as const).map((one) => (
-                <SelectItem key={one} value={one}>
-                  <span className="flex flex-col items-start">
-                    <span className="font-semibold">{t(words[one][0])}</span>
-                    <span className="text-xs whitespace-normal text-muted-foreground">
-                      {t(words[one][1])}
-                    </span>
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
         <Button
           size="icon-sm"
           variant="ghost"
@@ -239,11 +180,6 @@ function Given({
       {!signInAgain && off && (
         <p className="text-xs text-muted-foreground">
           {t("botConnectors.notIsolated")}
-        </p>
-      )}
-      {!signInAgain && !off && asks && provider === "" && (
-        <p className="text-xs text-muted-foreground">
-          {t("botConnectors.byHand")}
         </p>
       )}
     </li>

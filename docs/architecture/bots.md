@@ -159,25 +159,32 @@ How garam-server stores, wakes and judges these is garam-server's
     console, by a value in its DNS that garam looks at every hour. A
     domain that is lost stops, and another organization that proves it
     begins with nothing. garam lends no domain. An address in use
-    already is given to a bot by forwarding, and answered as where its
-    domain is connected for sending too.
+    already is given to a bot by forwarding, and answered as. It is the
+    organization's, and can go to another bot. One garam made for a bot
+    goes to no other.
   - One person is responsible for a bot's email, a registered bot's
-    owner or a member named for a cluster's bot. They read what came and
-    went, and press what waits. An administrator does not by their role.
+    owner or a member named for a cluster's bot. They press what waits.
+    They read it, with those added by name, and nobody by their role. A
+    bot reads its email only for them.
   - An email is outside words. It is a row of the bot's Inbox and of
     that person's, and starts work only by an automation on new email,
-    as a restricted task for each thread. Beside its own thread that
-    task reads the pages a person picked in the automation by hand.
-  - A send goes at once ("always allow", the first value) or by the
-    press ("always ask"). In work that began in outside words, one to
-    anybody but a known sender, one whose reply address differs and one
-    with an attachment always wait. `iam:email.send` and
-    `iam:email.read` say who may, and a guardrail wins over either
-    value. `iam:email-domain.manage` connects a domain.
+    which is theirs alone, as a restricted task for each thread. Beside
+    its own thread that task reads the pages they picked by hand.
+  - The sender is known only by a signature of their own domain that
+    garam checked. A send goes at once ("always allow", the first value)
+    or by the press ("always ask"). In work that began in outside words,
+    one to anybody but a known sender, one whose reply address differs
+    and one with an attachment always wait. In a person's own work that
+    read an email, one to an address they did not write waits.
+    `iam:email.send` and `iam:email.read` say who may, and a guardrail
+    wins over either value. `iam:email-domain.manage` connects a domain.
+  - Email is the organization's. It stays, read by nobody, where its
+    bot's registration ends or a member leaves, until somebody is named
+    or it is deleted.
   - What a bot, an organization and the deployment send in 24 hours is
-    limited, and garam stops one organization whose email comes back or
-    is reported. How it is received, kept and sent is garam-server's
-    `agent-email.md`.
+    limited, and what comes by the hour. garam stops one organization
+    whose email comes back or is reported. How it is received, kept and
+    sent is garam-server's `agent-email.md`.
 - **Decided, not built: a bot is online, working or offline**, by what
   runs it: a PC for its bots, a process for a cluster's. That tells a
   change and a sign of life, and without the sign the bot is offline

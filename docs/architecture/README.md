@@ -3123,7 +3123,8 @@ ADRs:
   again; it is cut off at once, can be kept for seven days by signing
   in, and is then erased, what they wrote for an organization staying
   under an identifier with no name; who is the one active owner of an
-  organization hands it over or deletes it first; accepted, not built
+  organization hands it over or deletes it first; amended by 0482;
+  accepted, not built
 - [0421](./adr/0421-a-mailed-code-proves-an-address-and-then-sets-a-password-which-makes-and-recovers-an-email-account-and-an-accounts-identifier-is-drawn-and-never-derived.md)
   — an email account is made, and a forgotten password replaced, by one
   path of a mailed code and a new password that says to nobody but the
@@ -3447,15 +3448,17 @@ ADRs:
   change stands beside people's in the access records and is undone
   there;
   supersedes 0478, and 0123, 0429 and 0476 in part, and not 0393;
-  accepted, not built
+  amended by 0482; accepted, not built
 - [0482](./adr/0482-a-bot-may-have-an-address-on-its-organizations-own-email-domain-what-comes-to-it-is-outside-words-and-what-it-sends-goes-at-once-or-by-a-persons-press.md)
   — an organization connects a domain of its own by a value drawn for
   it, looked at every hour, and garam lends none; a bot may have an
   address there, or by forwarding one the organization uses already, and
   garam sends only as addresses given; one person is responsible for a
-  bot's email and alone reads it; the sender is known only by a
-  signature of its domain; what comes is outside words and starts a
-  restricted task by an automation on new email, one thread at a time,
-  which may read the documents a person picked for it; sends go at once
-  or by a press, and in work an email began three always wait; limits;
-  amends 0320, 0450 and 0475; accepted, not built
+  bot's email, and they and those added by name read it, by the bot too;
+  the sender is known only by a signature garam checked; what comes is
+  outside words and starts a restricted task by that person's automation
+  on new email, one thread at a time, which may read the documents they
+  picked; sends go at once or by a press, in work an email began three
+  always wait, and in a person's own work one to an address they did not
+  write; limits; the email stays the organization's; amends 0320, 0420,
+  0450, 0475 and 0480; accepted, not built

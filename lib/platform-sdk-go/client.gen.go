@@ -21904,7 +21904,7 @@ type ClientInterface interface {
 
 	// ChangeTaskWithBody Change a task's title, text, due date or who answers for it. Requires `iam:task.write`.
 	//
-	// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`: a move, an answer or a comment since refuses nothing. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept. An `accountable` outside the organization is 400 `task.org`.
+	// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`: a move, an answer or a comment since refuses nothing. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept. An `accountable` outside the organization is 400 `task.org`. A bot making accountable one not yet in the task needs `iam:message.send` beside it, else 403.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -21913,7 +21913,7 @@ type ClientInterface interface {
 
 	// ChangeTask Change a task's title, text, due date or who answers for it. Requires `iam:task.write`.
 	//
-	// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`: a move, an answer or a comment since refuses nothing. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept. An `accountable` outside the organization is 400 `task.org`.
+	// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`: a move, an answer or a comment since refuses nothing. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept. An `accountable` outside the organization is 400 `task.org`. A bot making accountable one not yet in the task needs `iam:message.send` beside it, else 403.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -22089,7 +22089,7 @@ type ClientInterface interface {
 
 	// SetTaskReadersWithBody Say who reads a task beside its parties. Requires `iam:task.write`.
 	//
-	// Only who may give the task on may. `version` is the task's as the caller read it, and where the readers were written since, it is 409 `task.changed`. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`, or `task.org` for one outside it. A reader added reads, comments and answers what they are asked, and changes nothing else.
+	// Only who may give the task on may. `version` is the task's as the caller read it, and where the readers were written since, it is 409 `task.changed`. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`, or `task.org` for one outside it. A reader added reads, comments and answers what they are asked, and changes nothing else. A bot adding one not yet in the task needs `iam:message.send` beside it, else 403.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -22098,7 +22098,7 @@ type ClientInterface interface {
 
 	// SetTaskReaders Say who reads a task beside its parties. Requires `iam:task.write`.
 	//
-	// Only who may give the task on may. `version` is the task's as the caller read it, and where the readers were written since, it is 409 `task.changed`. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`, or `task.org` for one outside it. A reader added reads, comments and answers what they are asked, and changes nothing else.
+	// Only who may give the task on may. `version` is the task's as the caller read it, and where the readers were written since, it is 409 `task.changed`. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`, or `task.org` for one outside it. A reader added reads, comments and answers what they are asked, and changes nothing else. A bot adding one not yet in the task needs `iam:message.send` beside it, else 403.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -35091,7 +35091,7 @@ func (c *Client) GetTask(ctx context.Context, org Org, taskID TaskID, reqEditors
 
 // ChangeTaskWithBody Change a task's title, text, due date or who answers for it. Requires `iam:task.write`.
 //
-// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`: a move, an answer or a comment since refuses nothing. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept. An `accountable` outside the organization is 400 `task.org`.
+// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`: a move, an answer or a comment since refuses nothing. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept. An `accountable` outside the organization is 400 `task.org`. A bot making accountable one not yet in the task needs `iam:message.send` beside it, else 403.
 //
 // Takes any type of body and a specified content type.
 //
@@ -35110,7 +35110,7 @@ func (c *Client) ChangeTaskWithBody(ctx context.Context, org Org, taskID TaskID,
 
 // ChangeTask Change a task's title, text, due date or who answers for it. Requires `iam:task.write`.
 //
-// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`: a move, an answer or a comment since refuses nothing. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept. An `accountable` outside the organization is 400 `task.org`.
+// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`: a move, an answer or a comment since refuses nothing. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept. An `accountable` outside the organization is 400 `task.org`. A bot making accountable one not yet in the task needs `iam:message.send` beside it, else 403.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -35486,7 +35486,7 @@ func (c *Client) WithdrawTaskQuestion(ctx context.Context, org Org, taskID TaskI
 
 // SetTaskReadersWithBody Say who reads a task beside its parties. Requires `iam:task.write`.
 //
-// Only who may give the task on may. `version` is the task's as the caller read it, and where the readers were written since, it is 409 `task.changed`. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`, or `task.org` for one outside it. A reader added reads, comments and answers what they are asked, and changes nothing else.
+// Only who may give the task on may. `version` is the task's as the caller read it, and where the readers were written since, it is 409 `task.changed`. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`, or `task.org` for one outside it. A reader added reads, comments and answers what they are asked, and changes nothing else. A bot adding one not yet in the task needs `iam:message.send` beside it, else 403.
 //
 // Takes any type of body and a specified content type.
 //
@@ -35505,7 +35505,7 @@ func (c *Client) SetTaskReadersWithBody(ctx context.Context, org Org, taskID Tas
 
 // SetTaskReaders Say who reads a task beside its parties. Requires `iam:task.write`.
 //
-// Only who may give the task on may. `version` is the task's as the caller read it, and where the readers were written since, it is 409 `task.changed`. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`, or `task.org` for one outside it. A reader added reads, comments and answers what they are asked, and changes nothing else.
+// Only who may give the task on may. `version` is the task's as the caller read it, and where the readers were written since, it is 409 `task.changed`. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`, or `task.org` for one outside it. A reader added reads, comments and answers what they are asked, and changes nothing else. A bot adding one not yet in the task needs `iam:message.send` beside it, else 403.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -70017,7 +70017,7 @@ type ClientWithResponsesInterface interface {
 
 	// ChangeTaskWithBodyWithResponse Change a task's title, text, due date or who answers for it. Requires `iam:task.write`.
 	//
-	// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`: a move, an answer or a comment since refuses nothing. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept. An `accountable` outside the organization is 400 `task.org`.
+	// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`: a move, an answer or a comment since refuses nothing. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept. An `accountable` outside the organization is 400 `task.org`. A bot making accountable one not yet in the task needs `iam:message.send` beside it, else 403.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -70026,7 +70026,7 @@ type ClientWithResponsesInterface interface {
 
 	// ChangeTaskWithResponse Change a task's title, text, due date or who answers for it. Requires `iam:task.write`.
 	//
-	// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`: a move, an answer or a comment since refuses nothing. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept. An `accountable` outside the organization is 400 `task.org`.
+	// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`: a move, an answer or a comment since refuses nothing. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept. An `accountable` outside the organization is 400 `task.org`. A bot making accountable one not yet in the task needs `iam:message.send` beside it, else 403.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -70216,7 +70216,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetTaskReadersWithBodyWithResponse Say who reads a task beside its parties. Requires `iam:task.write`.
 	//
-	// Only who may give the task on may. `version` is the task's as the caller read it, and where the readers were written since, it is 409 `task.changed`. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`, or `task.org` for one outside it. A reader added reads, comments and answers what they are asked, and changes nothing else.
+	// Only who may give the task on may. `version` is the task's as the caller read it, and where the readers were written since, it is 409 `task.changed`. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`, or `task.org` for one outside it. A reader added reads, comments and answers what they are asked, and changes nothing else. A bot adding one not yet in the task needs `iam:message.send` beside it, else 403.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -70225,7 +70225,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetTaskReadersWithResponse Say who reads a task beside its parties. Requires `iam:task.write`.
 	//
-	// Only who may give the task on may. `version` is the task's as the caller read it, and where the readers were written since, it is 409 `task.changed`. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`, or `task.org` for one outside it. A reader added reads, comments and answers what they are asked, and changes nothing else.
+	// Only who may give the task on may. `version` is the task's as the caller read it, and where the readers were written since, it is 409 `task.changed`. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`, or `task.org` for one outside it. A reader added reads, comments and answers what they are asked, and changes nothing else. A bot adding one not yet in the task needs `iam:message.send` beside it, else 403.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -119364,7 +119364,7 @@ func (c *ClientWithResponses) GetTaskWithResponse(ctx context.Context, org Org, 
 
 // ChangeTaskWithBodyWithResponse Change a task's title, text, due date or who answers for it. Requires `iam:task.write`.
 //
-// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`: a move, an answer or a comment since refuses nothing. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept. An `accountable` outside the organization is 400 `task.org`.
+// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`: a move, an answer or a comment since refuses nothing. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept. An `accountable` outside the organization is 400 `task.org`. A bot making accountable one not yet in the task needs `iam:message.send` beside it, else 403.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -119379,7 +119379,7 @@ func (c *ClientWithResponses) ChangeTaskWithBodyWithResponse(ctx context.Context
 
 // ChangeTaskWithResponse Change a task's title, text, due date or who answers for it. Requires `iam:task.write`.
 //
-// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`: a move, an answer or a comment since refuses nothing. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept. An `accountable` outside the organization is 400 `task.org`.
+// Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`: a move, an answer or a comment since refuses nothing. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept. An `accountable` outside the organization is 400 `task.org`. A bot making accountable one not yet in the task needs `iam:message.send` beside it, else 403.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -119689,7 +119689,7 @@ func (c *ClientWithResponses) WithdrawTaskQuestionWithResponse(ctx context.Conte
 
 // SetTaskReadersWithBodyWithResponse Say who reads a task beside its parties. Requires `iam:task.write`.
 //
-// Only who may give the task on may. `version` is the task's as the caller read it, and where the readers were written since, it is 409 `task.changed`. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`, or `task.org` for one outside it. A reader added reads, comments and answers what they are asked, and changes nothing else.
+// Only who may give the task on may. `version` is the task's as the caller read it, and where the readers were written since, it is 409 `task.changed`. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`, or `task.org` for one outside it. A reader added reads, comments and answers what they are asked, and changes nothing else. A bot adding one not yet in the task needs `iam:message.send` beside it, else 403.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -119704,7 +119704,7 @@ func (c *ClientWithResponses) SetTaskReadersWithBodyWithResponse(ctx context.Con
 
 // SetTaskReadersWithResponse Say who reads a task beside its parties. Requires `iam:task.write`.
 //
-// Only who may give the task on may. `version` is the task's as the caller read it, and where the readers were written since, it is 409 `task.changed`. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`, or `task.org` for one outside it. A reader added reads, comments and answers what they are asked, and changes nothing else.
+// Only who may give the task on may. `version` is the task's as the caller read it, and where the readers were written since, it is 409 `task.changed`. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`, or `task.org` for one outside it. A reader added reads, comments and answers what they are asked, and changes nothing else. A bot adding one not yet in the task needs `iam:message.send` beside it, else 403.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

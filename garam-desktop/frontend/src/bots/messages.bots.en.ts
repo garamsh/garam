@@ -446,4 +446,69 @@ export const botsEn = {
   "left.askPermanent": "Delete the folders of {name} for good?",
   "left.mounted":
     "Nothing was removed. Unmount the disk in the folder, then try again.",
+  "unisolate.label": "Isolation",
+  "unisolate.on": "On",
+  "unisolate.off": "Off",
+  "unisolate.onDetail": "It uses only its own folder and what you allow.",
+  "unisolate.offDetail":
+    "This bot reaches every file and sign-in on this PC, your other bots' included.",
+  "unisolate.mark": "Not isolated",
+  "unisolate.others":
+    "{names} on this PC runs without isolation and can see {name}'s files.",
+  "unisolate.registered":
+    "A bot registered with an organization can't run without isolation.",
+  "unisolate.confined": "This bot can't run without isolation.",
+  "unisolate.title": "Turn off isolation of {name}",
+  "unisolate.act": "Turn off isolation",
+  "unisolate.changes": "What changes",
+  "unisolate.onlyHere":
+    "It can be used on this PC only. It leaves your other devices, and the chats they took are deleted.",
+  "unisolate.stops": "What stops",
+  "unisolate.seats": "The organization bots on this PC ({names}) stop.",
+  "unisolate.webhooks":
+    "{count} outside requests are deleted. You have to make them again.",
+  "unisolate.signIn": "{name}'s AI sign-in",
+  "unisolate.signedIn": "Signed in",
+  "unisolate.signInWhy":
+    "It could change a sign-in other bots use, so {name} needs its own.",
+  "unisolate.instructions": "Instructions now",
+  "unisolate.password": "Password",
+  "unisolate.passwordNote":
+    "The system's window opens next. Type the password only when you pressed the switch yourself.",
+  "unisolate.busy":
+    "{name} is working or has work waiting. The password is asked once that ends.",
+  "unisolate.waiting": "Waiting for the work to end",
+  "unisolate.stopNow": "Stop it now",
+  "unisolate.refused":
+    "No password was given, so isolation stays on. {name} goes on as before.",
+  "unisolate.noPkexec":
+    "This PC has no pkexec, so isolation can't be turned off. {name} goes on as before.",
+  "unisolate.failed":
+    "Isolation wasn't turned off. {reason} {name} goes on as before.",
+  "unisolate.onTitle": "Turn on isolation of {name}?",
+  "unisolate.onAct": "Turn on isolation",
+  "unisolate.onStops": "What it is doing stops at once.",
+  "unisolate.onDevices":
+    "It shows on your other devices again. The chats from while isolation was off stay on this PC.",
+  "unisolate.onKeeps": "What {name} already changed on this PC is not undone.",
+  "unisolate.onFailed": "Isolation wasn't turned on. {reason}",
+  "unisolate.loginLeft":
+    "Isolation is on. {name}'s own sign-in couldn't be removed; it is removed the next time isolation is turned on.",
+  "unisolate.unknown":
+    "This PC's service doesn't answer, so the isolation isn't known.",
+  "unisolate.kept": "Off setting kept",
+  "unisolate.keptDetail":
+    "The setting that turns isolation off is still kept. It takes no effect now, and may again when the bot's engine or place of work changes. Turning isolation on removes it.",
+  "unisolate.ownKept": "{name}'s own sign-in is kept on this PC.",
+  "unisolate.onAfter":
+    "Isolation is on. To cut it at the account too, log out in that service's account settings.",
+  "unisolate.previewFailed":
+    "Couldn't check whether isolation can be turned off. {reason}",
+  "unisolate.instructionsChanged":
+    "The instructions changed meanwhile. Read them and press again.",
+  "unisolate.refusedStopped":
+    "Isolation is on. The stopped work does not start again.",
+  "unisolate.mayBeOff":
+    "Isolation wasn't turned off, and the setting couldn't be taken back. {name} may run without isolation: check its settings and turn isolation on. {reason}",
+  "unisolate.usesKey": "Uses an API key",
 } as const;

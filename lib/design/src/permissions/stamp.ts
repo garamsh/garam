@@ -12,9 +12,8 @@ export function stamp(
 ): string {
   const then = new Date(at);
   const time = new Intl.DateTimeFormat(locale, {
-    hour: "2-digit",
+    hour: "numeric",
     minute: "2-digit",
-    hourCycle: "h23",
     timeZone,
   }).format(then);
   if (daysBefore(at, now, timeZone) === 0) {

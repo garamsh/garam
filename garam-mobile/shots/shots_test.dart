@@ -10,6 +10,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:garam_mobile/design/small_button.dart';
 import 'package:garam_mobile/devices/page_tile.dart';
 import 'package:garam_mobile/notices/notices_port.dart';
 import 'package:garam_mobile/notices/notify_ask_screen.dart';
@@ -224,6 +225,76 @@ Future<void> _save(WidgetTester tester, String name) async {
     File('${_out.path}/$name.png').writeAsBytesSync(png!.buffer.asUint8List());
   });
 }
+
+/// The account's list is another: the chat list, a chat or the settings.
+Future<void> _showDiffer(
+  WidgetTester tester,
+  Phone phone,
+  String state, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  await _show(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    tab: state == 'settings' ? AppTab.home : AppTab.chat,
+    host: state == 'chat' ? _OtherWithChats() : const _Other(),
+    link: FakeLink(),
+    devices: FakeDevices()..state = ListState.other,
+  );
+  if (state == 'chat') await tester.tap(find.byType(ChatRow).first);
+  if (state == 'settings') {
+    await tester.tap(find.text('홈'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('설정'));
+  }
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+  await _loadImages(tester);
+}
+
+class _Other extends UnlinkedHost {
+  const _Other();
+
+  @override
+  Stream<Home> watchHome() => Stream.value(const OtherListHome());
+}
+
+class _OtherWithChats extends FakeHost {
+  @override
+  Stream<Home> watchHome() => Stream.value(const OtherListHome());
+}
+
+Map<String, Finder> _differParts() {
+  final box = find
+      .ancestor(
+        of: find.textContaining('것과 다릅니다').hitTestable(),
+        matching: find.byType(DecoratedBox),
+      )
+      .first;
+  return {
+    'box': box,
+    'words': find.textContaining('것과 다릅니다').hitTestable(),
+    'button': _within(
+      find.widgetWithText(SmallButton, '다시 연결').hitTestable(),
+      find.byType(Container),
+    ),
+  };
+}
+
+Map<String, Finder> _differSettingsParts() => {
+  'section': find
+      .ancestor(of: find.text('기기'), matching: find.byType(Padding))
+      .first,
+  ..._differParts(),
+  'this row': find
+      .ancestor(of: find.text('샘의 iPhone'), matching: find.byType(Container))
+      .first,
+};
 
 /// The signed-in devices, from the settings, stopped at [state].
 Future<void> _showSessions(
@@ -1588,20 +1659,20 @@ Map<String, Finder> _addPhoneLateParts() {
   };
 }
 
-Map<String, Finder> _addWebLinkParts() => {
+Map<String, Finder> _addNumLinkParts() => {
   'link': find.ancestor(
     of: find.text('숫자로 연결'),
     matching: find.byType(TextButton),
   ),
 };
 
-Map<String, Finder> _addWebNumParts() {
+Map<String, Finder> _addNumParts() {
   final screen = find.byType(NumberEntryScreen);
   final cells = find.descendant(of: screen, matching: find.byType(Container));
   return {
     'back': _within(screen, find.byType(BackArrow)),
     'title': find.textContaining('적어 주세요'),
-    'line': find.textContaining('로그인하면'),
+    'line': find.textContaining('누르면 나옵니다'),
     'first cell': cells.at(0),
     'third cell': cells.at(2),
     'fourth cell': cells.at(3),
@@ -1609,7 +1680,7 @@ Map<String, Finder> _addWebNumParts() {
   };
 }
 
-Map<String, Finder> _addWebShowParts() {
+Map<String, Finder> _addNumShowParts() {
   final screen = find.byType(NumberShowScreen);
   return {
     'back': _within(screen, find.byType(BackArrow)),
@@ -1623,7 +1694,7 @@ Map<String, Finder> _addWebShowParts() {
   };
 }
 
-Map<String, Finder> _addWebStopParts() => {
+Map<String, Finder> _addNumStopParts() => {
   'title': find.textContaining(RegExp('멈췄습니다|틀렸습니다')),
   'then': find.textContaining(RegExp('다시 시작해|다시 할 수')),
   'close': _wideButton('닫기'),
@@ -1668,14 +1739,11 @@ const _deviceStates = [
   'add-scan',
   'add-confirm',
   'add-done',
-  'add-web-scan',
-  'add-web-num',
-  'add-web-num-ok',
-  'add-web-wrong',
-  'add-web-late',
-  'add-web-blocked',
-  'add-web-confirm',
-  'add-web-done',
+  'add-num',
+  'add-num-ok',
+  'add-num-wrong',
+  'add-num-late',
+  'add-num-blocked',
 ];
 
 /// The devices in the settings and allowing a new PC, by the states of
@@ -1730,24 +1798,21 @@ Future<void> _showDevices(
       if (state == 'add-phone-done') await _press(tester, find.text('허용'));
       return;
     }
-    await _press(
-      tester,
-      find.text(state.startsWith('add-web') ? '브라우저' : 'PC'),
-    );
-    final step = state.replaceFirst('add-web-', '');
-    if (const ['num', 'num-ok', 'wrong', 'late', 'blocked'].contains(step)) {
-      devices.blocked = step == 'blocked';
+    await _press(tester, find.text('PC'));
+    if (state.startsWith('add-num')) {
+      final step = state.replaceFirst('add-', '');
+      devices.blocked = step == 'num-blocked';
       await _press(tester, find.text('숫자로 연결'));
-      if (step == 'late') {
+      if (step == 'num-late') {
         devices.over = AddTimedOut();
         await tester.pump(const Duration(seconds: 1));
         await tester.pumpAndSettle();
       }
-      if (step == 'num-ok' || step == 'wrong') {
+      if (step == 'num-ok' || step == 'num-wrong') {
         devices.remains = const Duration(minutes: 1, seconds: 24);
         await tester.enterText(
           find.byType(TextField),
-          step == 'num-ok' ? FakeDevices.browserNumber : '111111',
+          step == 'num-ok' ? FakeDevices.newNumber : '111111',
         );
         await tester.pumpAndSettle();
       }
@@ -1912,10 +1977,6 @@ Map<String, Finder> _addDoneParts() {
 
 Map<String, Finder> _addKindParts() {
   final sheet = find.byType(BottomSheet);
-  Finder line(LineIcon icon) => _within(
-    sheet,
-    find.byWidgetPredicate((w) => w is Line && w.icon == icon),
-  );
   Finder row(String said) =>
       find.ancestor(of: find.text(said), matching: find.byType(InkWell)).first;
   return {
@@ -1926,40 +1987,6 @@ Map<String, Finder> _addKindParts() {
     'pc icon': _within(row('PC'), find.byType(Line)),
     'pc name': find.text('PC'),
     'pc when': find.text('새 PC에서 garam 앱을 쓸 때'),
-    'browser row': row('브라우저'),
-    'browser icon': line(LineIcon.globe),
-    'browser chevron': find
-        .descendant(of: row('브라우저'), matching: find.byType(Line))
-        .last,
-  };
-}
-
-Map<String, Finder> _addWebConfirmParts() {
-  final screen = find.byType(AddConfirmScreen);
-  final icon = _within(screen, find.byType(Line).last);
-  return {
-    'back': _within(screen, find.byType(BackArrow)),
-    'tile': find.ancestor(of: icon, matching: find.byType(DecoratedBox)).first,
-    'icon': icon,
-    'title': find.textContaining('허용할까요?'),
-    'name': find.text('Chrome, macOS'),
-    'role': find.text('대화만 하는 브라우저'),
-    'gives': find.textContaining('켠 PC의 봇들과'),
-    'unasked': find.textContaining('직접 시작한'),
-    'cancel': _wideButton('취소'),
-    'allow': _wideButton('허용'),
-  };
-}
-
-Map<String, Finder> _addWebDoneParts() {
-  final screen = find.byType(AddDoneScreen);
-  final icon = _within(screen, find.byType(Line));
-  return {
-    'tile': find.ancestor(of: icon, matching: find.byType(DecoratedBox)).first,
-    'icon': icon,
-    'title': find.text('브라우저를 허용했습니다'),
-    'then': find.textContaining('"웹에서 쓰기"를 켜세요'),
-    'ok': _wideButton('확인'),
   };
 }
 
@@ -2429,6 +2456,33 @@ void main() {
         }
       }
       debugDefaultTargetPlatformOverride = null;
+    });
+  }
+
+  for (final phone in [_iphone, _android]) {
+    testWidgets('another list: ${phone.name}', (tester) async {
+      debugDefaultTargetPlatformOverride = phone.platform;
+      for (final theme in [ThemeMode.light, ThemeMode.dark]) {
+        for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
+          for (final state in ['chats', 'chat', 'settings']) {
+            await _showDiffer(
+              tester,
+              phone,
+              state,
+              theme: theme,
+              textScale: scale,
+            );
+            expect(tester.takeException(), isNull, reason: '$state $size');
+            await _save(
+              tester,
+              '${phone.name}-differ-$state-${theme.name}$size',
+            );
+          }
+        }
+      }
+      debugDefaultTargetPlatformOverride = null;
+      tester.view.reset();
+      tester.platformDispatcher.clearAllTestValues();
     });
   }
 
@@ -3057,81 +3111,61 @@ void main() {
         _addKindParts,
       ),
       (
-        'add web link',
-        'add-web-scan',
+        'add numbers link',
+        'add-scan',
         [
-          (_iphone, drawing.addWebLinkIos),
-          (_android, drawing.addWebLinkAndroid),
+          (_iphone, drawing.addNumLinkIos),
+          (_android, drawing.addNumLinkAndroid),
         ],
-        drawing.addWebLinkTexts,
-        _addWebLinkParts,
+        drawing.addNumLinkTexts,
+        _addNumLinkParts,
       ),
       (
-        'add web number',
-        'add-web-num',
-        [(_iphone, drawing.addWebNumIos), (_android, drawing.addWebNumAndroid)],
-        drawing.addWebNumTexts,
-        _addWebNumParts,
+        'add number',
+        'add-num',
+        [(_iphone, drawing.addNumIos), (_android, drawing.addNumAndroid)],
+        drawing.addNumTexts,
+        _addNumParts,
       ),
       (
-        'add web show',
-        'add-web-num-ok',
+        'add number show',
+        'add-num-ok',
         [
-          (_iphone, drawing.addWebShowIos),
-          (_android, drawing.addWebShowAndroid),
+          (_iphone, drawing.addNumShowIos),
+          (_android, drawing.addNumShowAndroid),
         ],
-        drawing.addWebShowTexts,
-        _addWebShowParts,
+        drawing.addNumShowTexts,
+        _addNumShowParts,
       ),
       (
-        'add web wrong',
-        'add-web-wrong',
+        'add number wrong',
+        'add-num-wrong',
         [
-          (_iphone, drawing.addWebWrongIos),
-          (_android, drawing.addWebWrongAndroid),
+          (_iphone, drawing.addNumWrongIos),
+          (_android, drawing.addNumWrongAndroid),
         ],
-        drawing.addWebStopTexts,
-        _addWebStopParts,
+        drawing.addNumStopTexts,
+        _addNumStopParts,
       ),
       (
-        'add web late',
-        'add-web-late',
+        'add number late',
+        'add-num-late',
         [
-          (_iphone, drawing.addWebWrongIos),
-          (_android, drawing.addWebWrongAndroid),
+          (_iphone, drawing.addNumWrongIos),
+          (_android, drawing.addNumWrongAndroid),
         ],
-        drawing.addWebStopTexts,
-        _addWebStopParts,
+        drawing.addNumStopTexts,
+        _addNumStopParts,
       ),
       (
-        'add web blocked',
-        'add-web-blocked',
+        'add number blocked',
+        'add-num-blocked',
         [
-          (_iphone, drawing.addWebBlockedIos),
-          (_android, drawing.addWebBlockedAndroid),
+          (_iphone, drawing.addNumBlockedIos),
+          (_android, drawing.addNumBlockedAndroid),
         ],
-        drawing.addWebStopTexts,
-        _addWebStopParts,
-      ),
-      (
-        'add web confirm',
-        'add-web-confirm',
-        [
-          (_iphone, drawing.addWebConfirmIos),
-          (_android, drawing.addWebConfirmAndroid),
-        ],
-        drawing.addWebConfirmTexts,
-        _addWebConfirmParts,
-      ),
-      (
-        'add web done',
-        'add-web-done',
-        [
-          (_iphone, drawing.addWebDoneIos),
-          (_android, drawing.addWebDoneAndroid),
-        ],
-        drawing.addWebDoneTexts,
-        _addWebDoneParts,
+        drawing.addNumStopTexts,
+        _addNumStopParts,
       ),
     ]) {
       await measure(
@@ -3182,6 +3216,40 @@ void main() {
         drawings,
         texts,
         (phone) => _showSessions(tester, phone, state: state, size: framed),
+        parts,
+      );
+    }
+    for (final (state, drawings, parts) in [
+      (
+        'chats',
+        [
+          (_iphone, drawing.differChatsIos),
+          (_android, drawing.differChatsAndroid),
+        ],
+        _differParts,
+      ),
+      (
+        'chat',
+        [
+          (_iphone, drawing.differChatIos),
+          (_android, drawing.differChatAndroid),
+        ],
+        _differParts,
+      ),
+      (
+        'settings',
+        [
+          (_iphone, drawing.differSettingsIos),
+          (_android, drawing.differSettingsAndroid),
+        ],
+        _differSettingsParts,
+      ),
+    ]) {
+      await measure(
+        'differ $state',
+        drawings,
+        drawing.differTexts,
+        (phone) => _showDiffer(tester, phone, state, size: framed),
         parts,
       );
     }

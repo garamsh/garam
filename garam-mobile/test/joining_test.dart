@@ -450,7 +450,6 @@ KeptList _keptOf(_Pc pc) => (
   account: _account,
   own: Hash.random(),
   entries: pc.list.entries,
-  leavings: const [],
   forked: false,
 );
 
@@ -619,7 +618,6 @@ void main() {
       account: 'grn:example/iam/user/1',
       own: old.own,
       entries: old.entries,
-      leavings: old.leavings,
       forked: false,
     );
     final ask = await joining().read(pc.showing.next.code);
@@ -1212,7 +1210,6 @@ void main() {
         account: _account,
         own: DeviceList.read(_account, pc.list.entries).devices.first.id,
         entries: pc.list.entries,
-        leavings: const [],
         forked: false,
       );
 
@@ -1227,7 +1224,6 @@ void main() {
         account: 'grn:example/iam/user/1',
         own: Hash.random(),
         entries: pc.list.entries,
-        leavings: const [],
         forked: false,
       );
 
@@ -1432,7 +1428,6 @@ void main() {
         account: _account,
         own: DeviceList.read(_account, pc.list.entries).devices.first.id,
         entries: pc.list.entries,
-        leavings: const [],
         forked: false,
       );
       keys.unapproved = true;

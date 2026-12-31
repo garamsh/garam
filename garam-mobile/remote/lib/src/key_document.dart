@@ -13,7 +13,7 @@ const keyLasts = Duration(days: 7);
 const keyKept = Duration(days: 8);
 
 /// Whether this package seals and opens by the suite of a number. It
-/// has suite 1 alone: suite 2 is a browser's (ADR-0468).
+/// has suite 1 alone.
 bool opensSuite(int suite) => suite == 1;
 
 /// One public key others seal to. Its [number] names it for good.

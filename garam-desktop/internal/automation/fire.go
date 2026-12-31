@@ -27,7 +27,8 @@ func (s *service) FireGitHub(ctx context.Context) error {
 func (s *service) pass(
 	ctx context.Context, github bool, one func(context.Context, Resource) error,
 ) error {
-	if held, err := s.sender.StopSwitch(ctx); err != nil || held.On {
+	held, err := s.sender.StopSwitch(ctx)
+	if err != nil || held.On {
 		return err
 	}
 	all, err := s.repository.List(ctx)
@@ -47,6 +48,17 @@ func (s *service) pass(
 	return errors.Join(failed...)
 }
 
+// dueAfter answers the instant after which a time of r's schedule is
+// still to be fired: its Since, or where later the time the stop switch
+// was last turned off, so that what passed while the owner stopped all
+// is skipped.
+func dueAfter(r Resource, held message.StopSwitch) time.Time {
+	if held.ReleasedAt.After(r.Since) {
+		return held.ReleasedAt
+	}
+	return r.Since
+}
+
 // fire claims the automation's due time, where it has one, and then
 // sends it. The claim reads the automation again, so a change made since the
 // list counts, and another process claims no due time twice. One that
@@ -56,6 +68,10 @@ func (s *service) fire(ctx context.Context, listed Resource) error {
 	if waits, err := s.mustWait(ctx, listed); err != nil || waits {
 		return err
 	}
+	held, err := s.sender.StopSwitch(ctx)
+	if err != nil {
+		return err
+	}
 	id, claimed := listed.ID, false
 	var before, claim time.Time
 	r, err := s.repository.Update(ctx, id, func(r *Resource) bool {
@@ -63,7 +79,7 @@ func (s *service) fire(ctx context.Context, listed Resource) error {
 			return false
 		}
 		now := s.now()
-		due, ok := r.Spec.Schedule.due(r.Since, now)
+		due, ok := r.Spec.Schedule.due(dueAfter(*r, held), now)
 		if !ok {
 			return false
 		}
@@ -106,7 +122,11 @@ func (s *service) mustWait(ctx context.Context, r Resource) (bool, error) {
 	if r.Spec.Schedule == nil {
 		return false, nil
 	}
-	if _, due := r.Spec.Schedule.due(r.Since, s.now()); !due {
+	held, err := s.sender.StopSwitch(ctx)
+	if err != nil {
+		return false, err
+	}
+	if _, due := r.Spec.Schedule.due(dueAfter(r, held), s.now()); !due {
 		return false, nil
 	}
 	unended, err := s.sender.Unended(ctx, r.ID)

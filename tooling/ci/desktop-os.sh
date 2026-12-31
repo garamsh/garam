@@ -14,7 +14,7 @@
 set -eu
 
 # The packages whose tests are each system's own, apart by a space.
-packages='./internal/secretservice/ ./internal/folders/ ./internal/instance/ ./internal/store/ ./internal/account/ ./internal/tokenbroker/ ./internal/document/disk/ ./internal/bridge/'
+packages='./internal/secretservice/ ./internal/folders/ ./internal/instance/ ./internal/store/ ./internal/account/ ./internal/tokenbroker/ ./internal/document/disk/ ./internal/bridge/ ./internal/egress/'
 
 fail() { echo "desktop-os: $*" >&2; exit 1; }
 

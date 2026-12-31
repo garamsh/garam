@@ -11,11 +11,8 @@ import 'cast.dart';
 
 void main() {
   final file = vectors<Json>('envelopes.json');
-  DeviceList list() => DeviceList.read(
-    file['account']! as String,
-    signedOf(file['entries']),
-    [Signed.of(file['leaving'])],
-  );
+  DeviceList list() =>
+      DeviceList.read(file['account']! as String, signedOf(file['entries']));
   // The public half stands in the device's own key document.
   AgreementKey? keyOfDevice(DeviceList list, Hash id, int number) {
     final device = list.device(id)!;
@@ -376,15 +373,15 @@ void main() {
     late Recipient pc;
     setUp(() async {
       c = await newCast();
-      devices = await listed(c.pc, [c.phone, c.browser]);
+      devices = await listed(c.pc, [c.phone, c.tablet]);
       numbers = Numbers();
-      final ofBrowser = Numbers();
+      final ofTablet = Numbers();
       pc = Recipient(
         account: account,
         self: c.pc.id,
         list: devices,
         key: (_, _) => c.pc.receiving,
-        numbers: (from) => from == c.phone.id ? numbers : ofBrowser,
+        numbers: (from) => from == c.phone.id ? numbers : ofTablet,
       );
     });
     Future<Envelope> sealed(EnvelopeClass of, int number, {Actor? from}) {
@@ -426,7 +423,7 @@ void main() {
       });
       await storing.future;
       // Another sender's do not wait.
-      await pc.open(await sealed(live, 1, from: c.browser), now, stored);
+      await pc.open(await sealed(live, 1, from: c.tablet), now, stored);
       expect(begun, [5]);
       stores.complete();
       await Future.wait([first, second]);

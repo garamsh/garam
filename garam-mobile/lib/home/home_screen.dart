@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../devices/list_differs.dart';
 import '../design/icons.dart';
 import '../design/measures.dart';
 import '../design/notice.dart';
@@ -67,7 +68,10 @@ class HomeScreen extends StatelessWidget {
           child: switch (home) {
             null => const SizedBox.shrink(),
             NoHomeHost() => Notice(words.noHost),
-            OtherListHome() => _OtherList(onLink),
+            OtherListHome() => Align(
+              alignment: Alignment.topCenter,
+              child: ListDiffers(onRelink: onLink),
+            ),
             HostHome() => _list(context, home),
           },
         ),
@@ -191,55 +195,6 @@ class _Offline extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Pressed, it leads to joining the account's list. Nothing opens by
-/// itself on garam's word that there is another (specs/remote-devices
-/// §5.8).
-class _OtherList extends StatelessWidget {
-  const _OtherList(this.onLink);
-
-  final VoidCallback? onLink;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = paletteOf(context);
-    return Align(
-      alignment: Alignment.topCenter,
-      child: InkWell(
-        onTap: onLink,
-        child: Semantics(
-          button: onLink != null,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: HomeMeasures.offlineHeight,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: HomeMeasures.side,
-              ),
-              child: Row(
-                spacing: HomeMeasures.offlineGap,
-                children: [
-                  Line(
-                    LineIcon.computer,
-                    size: HomeMeasures.offlineIcon,
-                    color: palette.mutedForeground,
-                  ),
-                  Expanded(
-                    child: Text(
-                      Words.of(context).otherList,
-                      style: HomeMeasures.offline.style(palette.foreground),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
         ),
       ),
     );

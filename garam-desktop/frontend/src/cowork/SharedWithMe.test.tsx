@@ -107,6 +107,8 @@ test("an organization's pages shared with the person are listed apart, and open 
       .getAllByRole("button")
       .map((b) => b.textContent),
   ).toEqual(["Budget", "Plan"]);
+  // Nothing but the group is drawn under the tree.
+  expect(screen.queryByText(",", { exact: true })).toBeNull();
   await waitFor(async () => expect(await inTree("Handbook")).toBeTruthy());
   expect(await inTree("Plan")).toBeNull();
 

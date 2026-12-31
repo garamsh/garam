@@ -397,7 +397,6 @@ export function SpaceCowork({
                     sendToFolder(env, id, files);
                   }}
                 />
-                ,
                 <SharedGroup
                   rows={shared.rows}
                   failure={shared.failure}

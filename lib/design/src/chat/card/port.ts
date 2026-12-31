@@ -1,3 +1,4 @@
+import type { ContentSource } from "../content-from";
 import type { ReactNode } from "react";
 
 import type { CardSay } from "../words";
@@ -9,7 +10,7 @@ import type { CardSay } from "../words";
  */
 export interface Card {
   id: string;
-  // `choose`, `contact`, `skill`, `connector` or `send`. It is no
+  // `choose`, `contact`, `skill`, `connector`, `send` or `call`. It is no
   // closed list, as `state` is none.
   kind: string;
   message: string;
@@ -21,6 +22,10 @@ export interface Card {
   // Withdrawn because what it asked about no longer waits, and not
   // because the bot asked again.
   gone?: boolean;
+  // The services whose content the card shows.
+  contentFrom?: readonly ContentSource[];
+  // Withdrawn because nobody answered it in time.
+  expired?: boolean;
   answer?: {
     action: string;
     pick?: string;
@@ -73,6 +78,13 @@ export interface CardPort {
   why: (error: unknown) => string;
   // The face of a contact a choice stands for.
   face?: (card: Card, pick: string) => ReactNode;
+  // The name of the person who answers, shown with how a call ended.
+  me?: string;
+  // Opens an address outside the app. Without it a link of the page does.
+  openLink?: (url: string) => void;
+  // Opens the settings where a call's bot is set to ask. Without it no
+  // card offers to.
+  settings?: (card: Card) => void;
   // The text of a skill a choice stands for. Without it no card offers
   // to read one.
   read?: (card: Card, pick: string) => Promise<string>;
@@ -110,6 +122,15 @@ export function chosen(card: Card, say: CardSay): string {
         : pick === "reject_once"
           ? "card.send.not"
           : "card.send",
+    );
+  }
+  if (card.kind === "call") {
+    return say(
+      pick === "reject_once"
+        ? "card.call.denied"
+        : pick === "end_call"
+          ? "card.call.givenUp"
+          : "card.call.allowed",
     );
   }
   if (card.kind === "connector") {

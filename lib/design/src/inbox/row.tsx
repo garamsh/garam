@@ -49,6 +49,9 @@ export interface RowProps {
   actions?: readonly RowAction[];
   // What the ⋯ is called.
   more: string;
+  // What stands under the row, outside what opens it, so that it can
+  // hold links of its own.
+  foot?: ReactNode;
   // What a test or the app finds the row by.
   id?: string;
   // What a screen sets over the row's own classes, such as its height.
@@ -70,6 +73,7 @@ export function InboxListRow({
   open,
   actions = [],
   more,
+  foot,
   id,
   className,
 }: RowProps) {
@@ -98,7 +102,8 @@ export function InboxListRow({
   const shared = {
     "data-row": id,
     "aria-current": current ? ("true" as const) : undefined,
-    className: cn(inboxRow, className),
+    // Room for the foot, which lies over it.
+    className: cn(inboxRow, className, foot && "pb-8"),
   };
   return (
     <div
@@ -120,6 +125,7 @@ export function InboxListRow({
       ) : (
         <div {...shared}>{body}</div>
       )}
+      {foot && <div className="absolute bottom-2 left-15">{foot}</div>}
       {actions.length > 0 && (
         // Over the row's time, and out of the way until the row is
         // pointed at or reached by keyboard. A finger has no hover: it

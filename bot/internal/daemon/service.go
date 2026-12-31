@@ -39,9 +39,9 @@ type Service interface {
 	Object(kind, name string) (v1alpha1.Entry, error)
 	// PutObject creates or replaces an object of origin api from its file form (OBJ-2 to OBJ-7), and
 	// reports whether it created it.
-	PutObject(kind, name string, body []byte, pre Precondition) (v1alpha1.Entry, bool, error)
+	PutObject(kind, name string, body []byte, pre Precondition, by ...Actor) (v1alpha1.Entry, bool, error)
 	// DeleteObject deletes an object of origin api (OBJ-5 to OBJ-8). A non-empty owner must be its.
-	DeleteObject(kind, name, owner string, pre Precondition) error
+	DeleteObject(kind, name, owner string, pre Precondition, by ...Actor) error
 	// SetStopped sets or clears a Bot's stop flag (STOP-1).
 	SetStopped(name string, stopped bool) (v1alpha1.Entry, error)
 	// StopAfterCurrent stops a Bot once its task in hand ends (STOP-5).
@@ -264,6 +264,8 @@ type Service interface {
 	// SetAccountSwitchers records the providers that seed a running workspace from another engine
 	// account.
 	SetAccountSwitchers(switchers []AccountSwitcher)
+	// BotChanges lists the recorded changes of the Bot of name, the newest first (CHG-1).
+	BotChanges(name string) ([]v1alpha1.BotChange, error)
 	// SetOpenRuns names the providers asked whether a run goes on with no sandbox.
 	SetOpenRuns(providers []OpenRuns)
 	// SetLoginFolders has the place's Bots run on the login folders of the provider p under its guard,
@@ -392,6 +394,9 @@ type service struct {
 	// openRuns are the providers asked whether a run of a Bot's goes on with no sandbox.
 	openRuns      []OpenRuns
 	openRunsNamed bool
+	// botChanges is the record of changes of Bot objects, oldest first, read at its first use.
+	botChanges     []v1alpha1.BotChange
+	botChangesRead bool
 	// moves brought the place to its login folders, and modelKeys is the folder of the egress gateway
 	// that lists the Bots' model keys. They are set with guard, or modelKeys with loginless.
 	moves     *LoginMoves

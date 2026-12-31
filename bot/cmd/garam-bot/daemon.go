@@ -565,6 +565,9 @@ func afterRenewals(ctx context.Context, workspaces []daemon.WorkspaceProvider, f
 	return runs, renewed
 }
 
+// The host sandbox is the provider that tells whose run a caller of the socket is part of (bot ADR 0152).
+var _ daemon.CallerRuns = (*hostworkspace.Provider)(nil)
+
 // openRunsOf is each linked provider that can run a workspace with no sandbox of its own.
 func openRunsOf(linked []daemon.WorkspaceProvider) []daemon.OpenRuns {
 	var out []daemon.OpenRuns

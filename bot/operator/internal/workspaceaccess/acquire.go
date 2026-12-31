@@ -243,7 +243,7 @@ func (s *service) writeWorkspace(w http.ResponseWriter, r *http.Request, c calle
 		}
 		answered := access.Tool{
 			Name: tool.Name, URL: strings.TrimRight(t.place.ToolProxyURL, "/") + path + tool.Name,
-			Trust: trust,
+			Trust: trust, Way: tool.Controller,
 		}
 		if tool.Audience != "" {
 			answered.Federated = &access.Federated{Audience: tool.Audience}

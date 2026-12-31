@@ -170,6 +170,13 @@ function Answer({ status, names }: { status: DaemonStatus; names: Names }) {
               })}
             </p>
           )}
+          {(status.status.unisolated?.length ?? 0) > 0 && (
+            <p>
+              {t("advanced.daemonUnisolated", {
+                names: (status.status.unisolated ?? []).map(names).join(", "),
+              })}
+            </p>
+          )}
           {providers.length > 0 && (
             <ul>
               {providers.map((one) => (

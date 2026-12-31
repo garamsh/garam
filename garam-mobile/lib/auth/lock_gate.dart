@@ -41,6 +41,22 @@ class _ConcealedState extends State<Concealed> {
   Widget build(BuildContext context) => widget.child;
 }
 
+/// Whether the app lock stands between the person and the app: before it
+/// is first passed, and from when it locks until it is passed again. A
+/// screen holding what was read drops it meanwhile.
+class LockShut extends InheritedWidget {
+  const LockShut({super.key, required this.shut, required super.child});
+
+  final bool shut;
+
+  /// False under no lock.
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<LockShut>()?.shut ?? false;
+
+  @override
+  bool updateShouldNotify(LockShut old) => shut != old.shut;
+}
+
 /// Shows [child] only once the app lock is passed: as the app opens, and
 /// when it was away for a minute. Where the lock is on, the app is
 /// covered as soon as it stops being the one in use, so the system's list
@@ -67,6 +83,7 @@ class LockGate extends StatefulWidget {
 class _LockGateState extends State<LockGate> {
   late final AppLifecycleListener _lifecycle;
   var _gate = _Gate.checking;
+  var _shut = true;
   var _prompting = false;
   DateTime? _leftAt;
   var _covered = false;
@@ -102,6 +119,12 @@ class _LockGateState extends State<LockGate> {
     _lifecycle.dispose();
     super.dispose();
   }
+
+  void _to(_Gate gate) => setState(() {
+    _gate = gate;
+    // Looking again changes nothing until it has answered.
+    if (gate != _Gate.checking) _shut = gate != _Gate.open;
+  });
 
   Future<void> _changed() async => _lockOn = await widget.lock.isOn();
 
@@ -142,7 +165,7 @@ class _LockGateState extends State<LockGate> {
       );
     }
     if (!mounted) return;
-    setState(() => _gate = gate);
+    _to(gate);
     if (gate == _Gate.locked) await _unlock();
   }
 
@@ -151,7 +174,7 @@ class _LockGateState extends State<LockGate> {
     _prompting = true;
     try {
       if (await widget.lock.unlock(Words.of(context).unlockReason)) {
-        if (mounted) setState(() => _gate = _Gate.open);
+        if (mounted) _to(_Gate.open);
       }
     } finally {
       _prompting = false;
@@ -168,7 +191,10 @@ class _LockGateState extends State<LockGate> {
         // Kept, so the person returns to where they were.
         Offstage(
           offstage: !open,
-          child: ExcludeFocus(excluding: !open, child: widget.child),
+          child: ExcludeFocus(
+            excluding: !open,
+            child: LockShut(shut: _shut, child: widget.child),
+          ),
         ),
         switch (_gate) {
           _Gate.open => const SizedBox.shrink(),

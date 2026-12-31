@@ -24,6 +24,7 @@ import * as DocumentAskService from "./documentaskservice.js";
 import * as DocumentService from "./documentservice.js";
 import * as EngineAccountService from "./engineaccountservice.js";
 import * as EngineService from "./engineservice.js";
+import * as IsolationSwitchService from "./isolationswitchservice.js";
 import * as LinkService from "./linkservice.js";
 import * as LoginService from "./loginservice.js";
 import * as MakerService from "./makerservice.js";
@@ -77,6 +78,7 @@ export {
     DocumentService,
     EngineAccountService,
     EngineService,
+    IsolationSwitchService,
     LinkService,
     LoginService,
     MakerService,
@@ -121,7 +123,8 @@ export {
     PackageReason,
     RequestBarrier,
     SecretState,
-    StartOutcome
+    StartOutcome,
+    SwitchOutcome
 } from "./models.js";
 
 export type {
@@ -144,6 +147,7 @@ export type {
     DeleteCheck,
     Handed,
     Import,
+    IsolationSwitch,
     LeftAnswer,
     Listing,
     LoginAnswer,

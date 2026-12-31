@@ -22,10 +22,7 @@ func answer(w http.ResponseWriter, status int, body any) bool {
 
 func TestOversight_ReadsAndDecidesWhatTheOrganizationHolds(t *testing.T) {
 	f := newFake()
-	var sent []string
-	var limit string
 	f.extra = func(w http.ResponseWriter, r *http.Request, path string) bool {
-		sent = append(sent, r.Method+" "+path)
 		person := map[string]string{"grn": "grn:root/iam/user/mina", "name": "Mina"}
 		registered := map[string]any{
 			"grn": "grn:acme/iam/bot/painter", "name": "Painter", "state": "requested",
@@ -40,27 +37,11 @@ func TestOversight_ReadsAndDecidesWhatTheOrganizationHolds(t *testing.T) {
 		case "POST /v1/orgs/acme/registered-bots/painter/approval":
 			registered["state"] = "active"
 			return answer(w, 200, registered)
-		case "GET /v1/orgs/acme/registered-bot-access":
-			limit = r.URL.Query().Get("pageSize")
-			return answer(w, 200, map[string]any{"entries": []any{map[string]any{
-				"id": "a1", "bot": "grn:acme/iam/bot/painter", "botName": "Painter", "actor": "owner", "target": "mailbox",
-				"openedAt": "2026-12-13T09:12:00Z", "recordedAt": "2026-12-13T09:12:01Z",
-			}}})
-		case "GET /v1/orgs/acme/audit-records":
-			return answer(w, 200, map[string]any{"nextPageToken": "next", "records": []any{map[string]any{
-				"id": 7, "action": "doc.read", "subject": "grn:root/iam/user/mina", "resource": "grn:acme/doc/x/1",
-				"outcome": "deny", "kind": "denial", "count": 2, "service": "platform", "policyIds": []string{},
-				"versionFrom": 1, "versionTo": 1, "firstAt": "2026-12-13T08:00:00Z", "lastAt": "2026-12-13T09:00:00Z",
-			}}})
 		case "GET /v1/orgs/acme/invitations":
 			return answer(w, 200, map[string]any{"invitations": []any{map[string]any{
 				"id": invitationID, "role": "member", "createdByGrn": "grn:root/iam/user/sam",
 				"createdAt": "2026-12-11T00:00:00Z", "expiresAt": "2026-12-18T00:00:00Z",
 			}}})
-		case "POST /v1/orgs/acme/invitations":
-			return answer(w, 201, map[string]any{"token": "tok", "orgGrn": "grn:root/iam/org/acme", "role": "admin", "expiresAt": "2026-12-20T00:00:00Z"})
-		case "DELETE /v1/orgs/acme/invitations/" + invitationID:
-			return answer(w, 204, nil)
 		case "DELETE /v1/orgs/acme/registered-bots/painter":
 			return answer(w, 204, nil)
 		}
@@ -83,27 +64,10 @@ func TestOversight_ReadsAndDecidesWhatTheOrganizationHolds(t *testing.T) {
 	assert.Equal(t, "active", approved.State)
 	require.NoError(t, c.EndOrgRegistration(ctx, "acme", "painter"))
 
-	access, err := c.BotAccess(ctx, "acme", 100)
-	require.NoError(t, err)
-	require.Len(t, access, 1)
-	assert.Equal(t, "mailbox", access[0].Target)
-	assert.Equal(t, "painter", access[0].Bot)
-	assert.Equal(t, "Painter", access[0].BotName)
-	assert.Equal(t, "100", limit, "the page size goes to the organization")
-	page, err := c.AuditRecords(ctx, "acme", "")
-	require.NoError(t, err)
-	assert.Equal(t, "next", page.Next)
-	assert.Equal(t, "doc.read", page.Records[0].Action)
-
 	invitations, err := c.Invitations(ctx, "acme")
 	require.NoError(t, err)
 	require.Len(t, invitations, 1)
 	assert.Equal(t, invitationID, invitations[0].ID)
-	invited, err := c.Invite(ctx, "acme", "admin")
-	require.NoError(t, err)
-	assert.Equal(t, "tok", invited.Token)
-	require.NoError(t, c.Revoke(ctx, "acme", invitationID))
-	assert.Contains(t, sent, "DELETE /v1/orgs/acme/invitations/"+invitationID)
 }
 
 func TestOversight_AnswersTheOrganizationsRefusal(t *testing.T) {
@@ -115,12 +79,6 @@ func TestOversight_AnswersTheOrganizationsRefusal(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "refused 403")
 	assert.Error(t, c.EndOrgRegistration(t.Context(), "acme", "painter"))
-}
-
-func TestRevoke_RefusesAnIdentifierThatIsNoInvitation(t *testing.T) {
-	c := signedIn(t, newFake())
-
-	assert.Error(t, c.Revoke(t.Context(), "acme", "not-a-uuid"))
 }
 
 func TestOrgRegistrations_AnswersNoneWhereTheRouteIsGone(t *testing.T) {

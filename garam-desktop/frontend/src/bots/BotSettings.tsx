@@ -5,6 +5,7 @@ import { type ReactNode, useMemo, useState } from "react";
 import { AccountSetting } from "./AccountSetting";
 import { BotConnectors } from "./BotConnectors";
 import { BotInstructions } from "./BotInstructions";
+import { BotIsolationSetting } from "./BotIsolationSetting";
 import { BotIsolationStatus } from "./BotIsolationStatus";
 import { BotLookSetting } from "./BotLookSetting";
 import { BotMemory } from "./BotMemory";
@@ -25,6 +26,7 @@ import { WorkspaceKindSetting } from "./WorkspaceKindSetting";
 export function BotSettings({
   core,
   bot,
+  called,
   now,
   changed,
   restart,
@@ -33,6 +35,8 @@ export function BotSettings({
 }: {
   core: Core;
   bot: Bot;
+  // The name the bot is shown by.
+  called: string;
   now: number;
   // The Bot was changed: the list is read again.
   changed: () => void;
@@ -82,6 +86,12 @@ export function BotSettings({
           bot={bot}
           now={now}
           changed={changed}
+        />
+        <BotIsolationSetting
+          key={`unisolate-${name}`}
+          core={core}
+          bot={name}
+          called={called}
         />
         <BotIsolationStatus key={`isolation-${name}`} core={core} bot={name} />
       </Section>

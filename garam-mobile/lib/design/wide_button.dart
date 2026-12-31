@@ -14,6 +14,7 @@ class WideButton extends StatelessWidget {
     this.primary = false,
     this.busy = false,
     this.height = ButtonMeasures.tallHeight,
+    this.side = 0,
     this.text = ButtonMeasures.label,
     this.leading,
     this.fill,
@@ -26,6 +27,9 @@ class WideButton extends StatelessWidget {
   final bool primary;
   final bool busy;
   final double height;
+
+  /// The room beside the label, for a button as wide as its words.
+  final double side;
   final TextSpec text;
 
   /// A mark before the label.
@@ -72,24 +76,27 @@ class WideButton extends StatelessWidget {
                 constraints: BoxConstraints(minHeight: height - edges),
                 child: Center(
                   heightFactor: 1,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: StartMeasures.providerGap,
-                    children: [
-                      ?leading,
-                      Flexible(
-                        child: Text(
-                          label,
-                          textAlign: TextAlign.center,
-                          style: text.style(
-                            ink ??
-                                (primary
-                                    ? palette.primaryForeground
-                                    : palette.foreground),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: side),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: StartMeasures.providerGap,
+                      children: [
+                        ?leading,
+                        Flexible(
+                          child: Text(
+                            label,
+                            textAlign: TextAlign.center,
+                            style: text.style(
+                              ink ??
+                                  (primary
+                                      ? palette.primaryForeground
+                                      : palette.foreground),
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),

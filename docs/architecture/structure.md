@@ -136,7 +136,10 @@ decision, and the same partitioning serves one deployable or many.
 - **`packaging/`**, the one install, the `garam` package carrying the
   desktop app and garam-bot's daemon together
   ([ADR-0217](./adr/0217-one-garam-package-carries-the-desktop-app-the-connector-and-the-daemon.md),
-  `packaging/README.md`).
+  `packaging/README.md`). `packaging/linux-system/` makes the Linux that
+  bots work in on macOS and Windows, which its own workflow builds
+  ([ADR-0477](./adr/0477-on-macos-and-windows-garams-bots-work-in-a-linux-of-garams-own-on-the-pc-which-runs-the-linux-daemon-as-it-is.md),
+  `packaging/linux-system/README.md`).
 - **`skills/`**, garam's list of public skills as it is published
   (`skills/catalog/README.md`,
   [ADR-0431](./adr/0431-a-skill-reaches-a-bot-through-hub-a-persons-own-are-kept-on-their-pc-and-a-public-one-is-text-pinned-to-the-version-a-person-added.md)).
@@ -236,7 +239,11 @@ reach the site, and then a package `main.go` calls
   `cmd/release-facts` beside it prints what a release says of the app
   and is no part of one.
   `cmd/garam-linux-bridge` is the end of the app's bridge in a Linux of
-  garam's own on a PC (ADR-0477), which nothing ships yet.
+  garam's own on a PC (ADR-0477), which nothing ships yet. Both ends are
+  in `internal/bridge`: on the PC, whoever holds the bridge gives the app
+  the Linux's daemon and gateway as sockets of a folder of the person's,
+  and tells the Linux the PC's addresses and memory, 30 seconds at a
+  time. Nothing holds one yet.
 - **`garam-launch/`**: `garam-launch/cmd/garam-launch/main.go`.
 - **`garam-mobile/`**: `garam-mobile/lib/main.dart`.
 - **`bot/`**: each binary under `bot/cmd/`, and the operator's under

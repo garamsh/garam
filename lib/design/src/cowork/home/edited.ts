@@ -48,17 +48,20 @@ export function edited(
 ): string {
   const then = new Date(at);
   const days = daysBefore(at, now, timeZone);
-  const ago = new Intl.RelativeTimeFormat(locale, {
+  const relative = new Intl.RelativeTimeFormat(locale, {
     numeric: "auto",
-    style: "narrow",
+    style: "short",
   });
+  // English shortens with a period, which the app's own words leave out.
+  const ago = (count: number, unit: Intl.RelativeTimeFormatUnit) =>
+    relative.format(count, unit).replace(/\b(min|hr)\./, "$1");
   if (days <= 0) {
     const minutes = Math.floor((now.getTime() - then.getTime()) / 60_000);
     if (minutes < 1) return justNow;
-    if (minutes < 60) return ago.format(-minutes, "minute");
-    return ago.format(-Math.floor(minutes / 60), "hour");
+    if (minutes < 60) return ago(-minutes, "minute");
+    return ago(-Math.floor(minutes / 60), "hour");
   }
-  if (days === 1) return ago.format(-1, "day");
+  if (days === 1) return ago(-1, "day");
   return new Intl.DateTimeFormat(
     locale,
     days < 7

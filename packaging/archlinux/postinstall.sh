@@ -5,6 +5,9 @@
 # account from its next login (ADR-0359).
 set -eu
 
+# No setting of an earlier install holds (ADR-0451 decision 25).
+rm -rf /var/lib/garam/isolation
+
 systemctl --global enable garam-bot-daemon.service
 
 systemd-tmpfiles --create /usr/lib/tmpfiles.d/garam-bot.conf /usr/lib/tmpfiles.d/garam.conf

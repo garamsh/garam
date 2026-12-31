@@ -11,6 +11,7 @@ import '../cowork/cowork_screen.dart';
 import '../design/measures.dart';
 import '../devices/devices_port.dart';
 import '../devices/link_port.dart';
+import '../devices/add_pc_page.dart';
 import '../devices/link_start_screen.dart';
 import '../home/home_screen.dart';
 import '../home/send_screen.dart';
@@ -22,7 +23,9 @@ import '../settings/settings_screen.dart';
 import '../tasks/task_list_screen.dart';
 import '../tasks/tasks_port.dart';
 import 'bottom_menu.dart';
+import '../sign_ins/change_notice.dart';
 import '../sign_ins/ways_port.dart';
+import '../sign_ins/ways_screen.dart';
 
 enum AppTab { home, chat, cowork }
 
@@ -72,6 +75,9 @@ class _TabShellState extends State<TabShell> {
   StreamSubscription<Home>? _unlinked;
   AppLifecycleListener? _resumes;
 
+  /// The changes of the ways still to be told of, the newest first.
+  var _changes = const <SignInChange>[];
+
   /// Asked once in a run, so that a person who left it open is not asked
   /// again until the next.
   var _asked = false;
@@ -84,17 +90,83 @@ class _TabShellState extends State<TabShell> {
   void initState() {
     super.initState();
     final notices = widget.notices;
-    if (notices != null) {
-      notices.addListener(_ask);
-      _resumes = AppLifecycleListener(onResume: notices.refresh);
-    }
+    notices?.addListener(_ask);
+    _resumes = AppLifecycleListener(
+      onResume: () {
+        notices?.refresh();
+        unawaited(_readChanges());
+      },
+    );
+    unawaited(_readChanges());
     final link = widget.link;
     if (link == null) return;
     _unlinked = _homes.listen((home) {
       unawaited(_unlinked?.cancel());
       _unlinked = null;
-      if (home is NoHomeHost) _push(LinkStartScreen(link: link));
+      if (home is NoHomeHost) unawaited(_lead(link));
     });
+  }
+
+  /// A phone that is in the list already has no PC to show only because
+  /// none is in it, so it is led to adding one.
+  Future<void> _lead(LinkPort link) async {
+    final StartAsk ask;
+    try {
+      ask = await link.startAsk();
+    } on Exception catch (error) {
+      // Nothing opens by itself on no answer, or with remote use off.
+      debugPrint('not looked: ${error.runtimeType}');
+      return;
+    }
+    if (!mounted) return;
+    final devices = widget.devices;
+    if (!ask.listed || ask.lostApproval) {
+      _openLink(link);
+    } else if (devices != null) {
+      _push(AddPcPage(port: devices, now: widget.now));
+    }
+  }
+
+  void _openLink(LinkPort link) => _push(
+    LinkStartScreen(
+      link: link,
+      ways: widget.session,
+      devices: widget.devices,
+      now: widget.now,
+    ),
+  );
+
+  /// What cannot be read is told at the next look.
+  Future<void> _readChanges() async {
+    try {
+      final changes = await widget.session.signInChanges();
+      if (mounted) setState(() => _changes = changes);
+    } on Exception catch (error) {
+      debugPrint('changes unread: ${error.runtimeType}');
+    }
+  }
+
+  /// Closing the newest shows the one before.
+  Future<void> _closeChange(SignInChange change) async {
+    setState(
+      () => _changes = [
+        for (final one in _changes)
+          if (one.id != change.id) one,
+      ],
+    );
+    try {
+      await widget.session.closeSignInChange(change);
+    } on Exception catch (error) {
+      debugPrint('change not closed: ${error.runtimeType}');
+    }
+  }
+
+  /// The ways may be changed there, which is told too.
+  Future<void> _openMethods() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => WaysScreen(port: widget.session)),
+    );
+    await _readChanges();
   }
 
   /// Screens over this one, such as linking, are left first.
@@ -149,8 +221,14 @@ class _TabShellState extends State<TabShell> {
     }
   }
 
-  void _open(String chatId) =>
-      _push(ChatScreen(host: widget.host, chatId: chatId, now: widget.now));
+  void _open(String chatId) => _push(
+    ChatScreen(
+      host: widget.host,
+      chatId: chatId,
+      now: widget.now,
+      onRelink: _relink,
+    ),
+  );
 
   void _openSend(String cardId) =>
       _push(SendScreen(host: widget.host, cardId: cardId, now: widget.now));
@@ -165,8 +243,14 @@ class _TabShellState extends State<TabShell> {
       devices: widget.devices,
       notices: widget.notices,
       now: widget.now,
+      onRelink: _relink,
     ),
   );
+
+  VoidCallback? get _relink => switch (widget.link) {
+    null => null,
+    final link => () => _openLink(link),
+  };
 
   void _push(Widget screen) =>
       Navigator.of(context)
@@ -199,30 +283,43 @@ class _TabShellState extends State<TabShell> {
             child: Scaffold(
               body: SafeArea(
                 bottom: false,
-                child: IndexedStack(
-                  index: _tab.index,
-                  children: [
-                    HomeScreen(
-                      home: home,
-                      host: widget.host,
-                      now: widget.now,
-                      scroll: _scrolls[AppTab.home]!,
-                      onOpenChat: _open,
-                      onOpenSend: _openSend,
-                      onOpenSettings: _openSettings,
-                      onOpenTasks: switch (widget.tasks) {
-                        final tasks? => () => _openTasks(tasks),
-                        null => null,
-                      },
+                child: _Below(
+                  notice: switch (_changes.firstOrNull) {
+                    final change? => ChangeNotice(
+                      change,
+                      onOpen: _openMethods,
+                      onClose: () => _closeChange(change),
                     ),
-                    ChatListScreen(
-                      chats: chats,
-                      now: widget.now,
-                      scroll: _scrolls[AppTab.chat]!,
-                      onOpen: _open,
-                    ),
-                    if (widget.cowork) CoworkScreen(chats: chats),
-                  ],
+                    null => null,
+                  },
+                  child: IndexedStack(
+                    index: _tab.index,
+                    children: [
+                      HomeScreen(
+                        home: home,
+                        host: widget.host,
+                        now: widget.now,
+                        scroll: _scrolls[AppTab.home]!,
+                        onOpenChat: _open,
+                        onOpenSend: _openSend,
+                        onLink: _relink,
+                        onOpenSettings: _openSettings,
+                        onOpenTasks: switch (widget.tasks) {
+                          final tasks? => () => _openTasks(tasks),
+                          null => null,
+                        },
+                      ),
+                      ChatListScreen(
+                        chats: chats,
+                        now: widget.now,
+                        scroll: _scrolls[AppTab.chat]!,
+                        onOpen: _open,
+                        differs: home is OtherListHome,
+                        onRelink: _relink,
+                      ),
+                      if (widget.cowork) CoworkScreen(chats: chats),
+                    ],
+                  ),
                 ),
               ),
               bottomNavigationBar: BottomMenu(
@@ -250,4 +347,22 @@ class _TabShellState extends State<TabShell> {
         ? min(inset, MenuMeasures.iosBottom)
         : inset;
   }
+}
+
+/// [child] with [notice] over it. The screens keep their place in the
+/// tree whether or not there is one.
+class _Below extends StatelessWidget {
+  const _Below({required this.notice, required this.child});
+
+  final Widget? notice;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      ?notice,
+      Expanded(key: const ValueKey('screens'), child: child),
+    ],
+  );
 }

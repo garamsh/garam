@@ -643,10 +643,32 @@ where none is, the first bot's screen also offers the way to Settings >
 Devices.
 
 Bots holds one table of the space's bots, and its "New bot" opens the
-card that makes one: a name, what the bot is for, an optional note, the
-Claude login and the bot's look; behind "More settings" are the sites it
-may reach and whether it keeps its files and memory. What it is for is
-the bot's role and, with the note, its SOUL. Creating it opens its chat.
+form that makes one. It asks for a role first: nine cards, eight roles
+and one the person writes. The roles' words are one file the console can
+share (`lib/design/src/roles/`), and so is the form. A role fills the
+name and the instructions alone. It suggests connectors and a first
+automation, none of them selected, and the bot gets only what the person
+selected: a connector is given to it, a skill of their own added from
+the list is switched on for it, and the automation is made allowed the
+results the role names for it and the tools of each selected connector
+its task works with, never mail. A line under the automation says so
+before it is selected, from the same lists. The tools are read from the
+list the automation form picks other tools from; where a connector's are
+not in it, the automation is not made, and it counts as a part the bot
+did not get. Choosing another role refills what the person did not
+edit. A suggested connector the owner does not keep is offered with
+Connect where the app can sign in to it, which is GitHub, and is not
+listed otherwise. Slack is not suggested: it is an organization's bot's.
+A role's skills are not listed, as none has a body yet. The form also
+holds the AI account and the model, and behind "More settings" what the
+bot is for, the engine, the model its tasks run on, the sites it may
+reach and whether it keeps its files and memory. What it is for, where
+the person writes none, is the role's line, or the first line of the
+instructions for a role they wrote; the instructions are its SOUL. A name
+another of their bots holds is refused on the form. Creating the bot
+opens its chat. Where the bot was made and something selected could not
+be given, its page opens instead and says which, with Try again, which
+gives that alone and makes no second bot.
 A row of the table has a checkbox, the name, the state the AI and where
 it runs; the chosen bots of this PC start or pause together from a
 toolbar over the table, which names a bot it could not change with the

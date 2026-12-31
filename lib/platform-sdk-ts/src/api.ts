@@ -413,6 +413,7 @@ export interface paths {
          *     **A desktop's exchange for a bot** (garam-server ADR-0362 decision 4, ADR-0372) adds an `actor_token` of `actor_token_type` `urn:ietf:params:oauth:token-type:jwt`. The `subject_token` is then the access token of a native client's session bound to a key (ADR-0370), and the `actor_token` is a bot assertion the desktop signed with that same session key: an ES256 JWT whose header has `typ` `bot-assertion+jwt` and carries that key as `jwk`, and whose claims are `sub` (the bot's GRN), `aud` (the token endpoint's URL), `iat`, `exp` (at most 60 seconds after `iat`), a `jti` and `cnf` holding the public `jwk` the delegated token is to be bound to. The request names one `audience`, and as RFC 8693's `scope` the action names asked for, at least one, and no `resource`. The answer is an RS256 JWT of `sub`, the person who owns the bot's record and not whoever the request names, `act.sub`, the bot's GRN, `aud`, `scope`, `client_id`, the client the session was opened for, `cnf.jkt`, the RFC 7638 thumbprint of the assertion's `cnf.jwk`, `iat`, `exp`, `jti` and `sid`. It lives at most 600 seconds and no longer than the session does.
          *     Each of these answers `invalid_grant` and issues nothing: a subject token whose session is bound to no key; an assertion signed by another key than the session's, malformed, lapsed, older than 60 seconds, naming another audience or carrying a `cnf.jwk` that is not a public P-256 key; an assertion whose `jti` garam has seen, so that a replay of the same request is refused; and a bot the session's person does not own, one under no organization, whose owner no record names yet, and one whose registration is not active. An `actor_token` of another `actor_token_type`, a missing `scope`, and an `actor_token_type` without an `actor_token` answer `invalid_request`, as does a `scope` of more than 32 names, a repeated name, or a name that is no action of the audience's service in garam's catalogue. The scope only names what is asked: what the bot may do is decided when the token is used, by the policy service, for the owner and the bot both.
          *     **`errand`** makes it a token for one run of an errand (garam-server ADR-0395 decision 12): the bot is a personal one, the `audience` is the issuer's own URL, and the scope is any of `iam:document.read`, `iam:document.write`, `iam:task.read` and `iam:task.write`, the last two for the errand's own task alone (ADR-0475, garam-server ADR-0467 decision 8). The JWT also carries `errand` and `run`, the number of the errand's last run. `invalid_grant` answers an errand that is not the person's or not that bot's, one that is not `working`, and a session or a `cnf.jwk` other than those that took the run. The token is presented under the `DPoP` scheme with a proof of its key, and reaches the routes garam-server ADR-0395 decision 13 lists and no other. Of the operations on a task those are `getTask`, `listTaskMoves`, `moveTask`, `listTaskQuestions`, `listTaskComments` and `commentTask`, on the errand's task.
+         *     **`bot_run`** is a claim the assertion may carry: the ID of the run of an organization's bot the token is for, as `beginBotRun` answered it (ADR-0481 decision 18). The JWT then carries `bot_run` too, for whatever audience, and it is part of its contract: a service that is shown it sends it with its question to the policy service. A run that is not that bot's, not of that session or has ended is `invalid_grant` with the `reason` `bot.run_over`, and no token without the claim is given in its place. An assertion without it is answered a token without it, until the session began a run; from then on one of a bot of an organization is `invalid_grant` with `bot.no_run`. For an `audience` whose service is not registered as sending the run, a run of the kind `given`, `automation` or `wait` is `invalid_target`. An assertion with `bot_run` and a request with `errand` is `invalid_request`: no token has both.
          */
         post: operations["requestIssuerToken"];
         delete?: never;
@@ -2392,6 +2393,12 @@ export interface paths {
          * Read an organization's access log, newest first. Requires `iam:audit.read`.
          * @description One list of what was changed in the organization, what the policy service wrote of its rules, what was refused and which of its members' bots had a chat or a mailbox opened by their owner or a personal bot of theirs (garam-server ADR-0473). A read that was permitted is not in it, nor is a message sent (`listSendEvents`), a token issued to a bot (`listCredentialEvents`) or a rule tried without being stored (`listAuditRecords`).
          *
+         *     A download of the organization's data is in it, though it is a read: kind `organization`, event `downloadOrgExport`, a line for each download. Preparing, canceling and deleting one, and allowing, changing and ending what garam's staff read, are lines of kind `organization` by their `operationId`.
+         *
+         *     Of email, connecting and disconnecting a domain, turning a bot's email on or off, a change of its value, responsible person or readers, naming who is responsible for email left behind (`nameBotEmailResponsible`), deleting it for good (`deleteBotEmail`), forwarding an address (`forwardEmailAddress`) and giving one to another bot, and each press or refusal are lines of kind `organization` by their `operationId`. What garam did by itself is one too, with the events `email-domain.doubted`, `email-domain.stopped`, `email-domain.ended`, `email.stopped` and `email.resumed`, and is answered whatever `automatic` is. No line holds an address of anybody outside, a subject or a word of an email (ADR-0482 decision 25).
+         *
+         *     What garam's staff read is in it, kind `staff`, a line for each thing before it was shown to them; it stays after the grant ended and nobody deletes it. These lines are answered whatever `automatic` is.
+         *
          *     `iam:audit.read` on the organization is decided by the policy service at each page. The lines of kind `opened` also require `iam:bot.register`; without it they are left out and `openedWithheld` is true.
          *
          *     Lines are ordered by `at`, then by the source of the line, then by its identifier within the source, all descending. A name is answered only where the caller may read the thing it names, and `q` finds nothing by a name the caller may not read.
@@ -2404,6 +2411,168 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the downloads of an organization's data, newest first. Requires an owner.
+         * @description Takes any session of an owner, a browser's or not, and no bot's token. A row stays when its file is gone (ADR-0484, garam-server ADR-0479 decision 2). Anybody but an owner is refused 403. Where this garam keeps no files it is 409 `org_export_unconfigured`, and a screen does not show the page.
+         */
+        get: operations["listOrgExports"];
+        put?: never;
+        /**
+         * Prepare a download of an organization's data. Requires an owner in a browser, signed in within ten minutes.
+         * @description Takes a browser's session alone, of an owner whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names: no command line's, desktop's, phone's or other device's session, and no token of a bot, an app or an operator. What decides is the kind of the session and not how it is sent: another kind's token in the cookie is refused 403 too. Who may not do it at all is refused before `sign_in_again` is answered. Anybody but an owner is refused 403, and an older sign-in 403 `sign_in_again` (ADR-0484 decisions 1 and 2).
+         *
+         *     The file holds what the company made together; personal chats, messages and documents, and keys, passwords and tokens, are left out. Every owner and administrator is told in their Inbox, the one who asked among them.
+         *
+         *     One is prepared at a time for an organization: while one is `preparing` this is 409 `org_export_preparing`. At most 3 are begun in 24 hours, past which it is 429 `org_export_limit` with `Retry-After`. Where the deployment's room for them is full it is 409 `org_export_busy`, and may be asked again later. Where this garam keeps no files it is 409 `org_export_unconfigured`.
+         */
+        post: operations["prepareOrgExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/exports/{export}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a download that is ready. Requires an owner.
+         * @description Takes any session of any owner, with no new sign-in, and no bot's token. Its file does not open from then on, and a download under way is cut. The row stays, `deleted`. Deleting one that is deleted already does nothing. One that is `preparing` is canceled instead, and it and every other state is 409 `org_export_state`.
+         */
+        delete: operations["deleteOrgExport"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/exports/{export}/cancellation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a download that is being prepared. Requires an owner.
+         * @description Takes any session of any owner, with no new sign-in, and no bot's token. Canceling one that is canceled already does nothing. One that is `ready` is deleted instead, and it and every other state is 409 `org_export_state`.
+         */
+        post: operations["cancelOrgExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/exports/{export}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download an organization's data. Requires the owner who prepared it, in a browser, signed in within ten minutes.
+         * @description Takes a browser's session alone, of the owner who asked for this download, whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names, and no bot's token is taken. What decides is the kind of the session and not how it is sent: another kind's token in the cookie is refused 403 too. Who may not do it at all is refused before `sign_in_again` is answered. Another owner is refused 403, and an older sign-in 403 `sign_in_again`. `Range` is not taken: every request is answered with the whole file, is a download of its own and asks anew. One that is not `ready` is 409 `org_export_state`.
+         *
+         *     The answer is a ZIP whose `manifest.json` carries the version of its form. It is an attachment that is not to be stored. It is cut short of its length where the download is deleted, or its reader stops being an owner, is suspended or signs out, while it is read. Every owner and administrator is told of each download before its first byte.
+         */
+        get: operations["downloadOrgExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/exports/{export}/passed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what could not be put in a download. Requires an owner.
+         * @description Takes any session of an owner, and no bot's token. It lists the first 1,000 things that could not be put in; `passedCount` of the download counts them all. A title is answered only where the caller may read that thing. A download whose file is gone has none.
+         */
+        get: operations["listOrgExportPassed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/staff-grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what garam's staff were allowed to read, newest first. Requires an owner.
+         * @description Takes any session of an owner, and no bot's token. Grants that ended are listed too. A garam that offers staff no access answers 404 to this and every other route of a grant, as one of before does: a screen then shows neither the page nor any sentence about garam's staff (ADR-0484 decision 6). The routes garam's staff read by are garam-server's and are not described here. An organization that is being deleted answers 404 to each of them too, and not `org.deleting`.
+         */
+        get: operations["listStaffGrants"];
+        put?: never;
+        /**
+         * Allow garam's staff to read what is chosen, for 1, 3 or 7 days. Requires an owner in a browser, signed in within ten minutes.
+         * @description Takes a browser's session alone, of an owner whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names, and no bot's token is taken. What decides is the kind of the session and not how it is sent: another kind's token in the cookie is refused 403 too. Who may not do it at all is refused before `sign_in_again` is answered. Anybody but an owner is refused 403, and an older sign-in 403 `sign_in_again` (ADR-0484 decision 7).
+         *
+         *     At least one team, project or task is named, or it is 400. One the organization has not is 404. Staff read and change nothing; chats, messages, personal documents, email, secrets and the download of the company's data cannot be allowed. Every owner and administrator is told.
+         *
+         *     Each call makes a grant of its own, and several may be active at once: ending one leaves the others. A caller that got no answer reads `listStaffGrants` before it asks again.
+         */
+        post: operations["allowStaffAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/staff-grants/{grant}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change what garam's staff are allowed to read. Requires an owner in a browser, signed in within ten minutes.
+         * @description Takes what `allowStaffAccess` takes, from whom it takes it. The grant named ends and another is made with the whole of the body, its days counted from now; the answer is the new one. A grant that has ended is 409 `staff_grant_over`.
+         */
+        put: operations["changeStaffAccess"];
+        post?: never;
+        /**
+         * End what garam's staff are allowed to read, at once. Requires an owner.
+         * @description Takes any session of any owner, with no new sign-in, and no bot's token. What staff are reading under it is cut. The grant stays listed. Ending one that has ended already does nothing.
+         */
+        delete: operations["endStaffAccess"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2637,7 +2806,7 @@ export interface paths {
         post?: never;
         /**
          * Delete an instance's record. Requires the `admin` role.
-         * @description Removes the organization's record of the instance, and with it what the instance authenticates as (ADR-0184 decision 7). Nothing in the instance is touched: garam never dials it. Authorized as `iam:instance.delete` on the installation.
+         * @description Removes the organization's record of the instance, and with it what the instance authenticates as (ADR-0184 decision 7). Nothing in the instance is touched: garam never dials it. Authorized as `iam:instance.delete` on the installation. The email of its bots is kept, and waits for an administrator to name who is responsible for it (ADR-0482 decision 24).
          */
         delete: operations["deleteInstance"];
         options?: never;
@@ -2647,6 +2816,26 @@ export interface paths {
          * @description Changes what the organization calls the instance and what it says the instance is for, and nothing else. A field left out keeps its value. Authorized as `iam:instance.update` on the installation.
          */
         patch: operations["updateInstance"];
+        trace?: never;
+    };
+    "/v1/orgs/{org}/installations/{installation}/instances/{instance}/bot-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Let an instance go back to a connector that names no runs. Requires the `admin` role; takes a person's session alone.
+         * @description From the first assertion an instance's connector signed with the claim `bot_run`, garam refuses one without it with `bot.no_run` (`Instance.namesRunsSince`). This clears that record, for an earlier connector put back in its place, and turns given work, automations and waits of every bot on the instance off. It is recorded, and an instance with no such record is answered 204. Authorized as `iam:instance.update` on the installation.
+         */
+        delete: operations["forgetInstanceBotRuns"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/orgs/{org}/installations/{installation}/instances/{instance}/registration-token": {
@@ -2750,7 +2939,7 @@ export interface paths {
         post?: never;
         /**
          * Delete one of the signed-in person's personal bots.
-         * @description Removes the record, so no exchange is answered for the bot again. A token issued for it before lives to its `exp`. A bot that is not the person's is 404, as one that does not exist is. A record that names a PC is deleted only by a request that names it in `pc`: any other is 409 `bot.other_pc`.
+         * @description Removes the record, so no exchange is answered for the bot again. A token issued for it before lives to its `exp`. A bot that is not the person's is 404, as one that does not exist is. A record that names a PC is deleted only by a request that names it in `pc`: any other is 409 `bot.other_pc`. `deleteEmail` has an effect only on the email of the bot's registration.
          */
         delete: operations["deletePersonalBot"];
         options?: never;
@@ -3635,8 +3824,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read the mail waiting for the registered bot. Presents the bot's credential.
-         * @description The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100 to a page. What a team answered this bot is among it, with `team`. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not.
+         * Read the mail waiting for the registered bot. Presents the bot's credential or its token.
+         * @description The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100 to a page. What a team answered this bot is among it, with `team`, and so are the messages posted to a bot on a cluster (`postMessage`), whose `standing` says where their writer is. No other bot has such messages listed. What is not taken is listed again, so each is delivered at least once: a client takes it once the bot has its text. Only the bot reads it, by its own credential or its token (ADR-0255): an owner's or an administrator's session does not. Listing starts nothing.
          *
          *     With `teamMail`, the mail of teams this bot receives for and nobody has answered stands among it too, with `team` and, where somebody took it, `heldAt` and `holder`. It stays listed until it is answered, and one another holds is not this bot's to take, so a client asks for it only where it can pass such a piece by.
          */
@@ -3644,7 +3833,7 @@ export interface paths {
         put?: never;
         /**
          * Mail a registered bot. Requires the `member` role, or is a bot of the organization's.
-         * @description Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another as itself, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`; the mail starts nothing at the bot that receives it (ADR-0389). A bot that may not mail this one, or may not read it by `iam:bot.read`, is answered 404 as where there is none, and 403 only where its token does not carry `iam:message.send` (garam-server ADR-0409). A garam of before answers 403 for the first.
+         * @description Stores mail for an `active` registered bot. A registration in any other state refuses it with 409. The organization cannot wake, create or change the bot by it, and the owner cannot read this mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the organization. A bot of the organization mails another as itself, authorized as `iam:message.send`, and one that mails itself is refused 400 `message.self`. The mail starts the bot that receives it as given work does (ADR-0481), unless it says that it is `status` alone. A bot that may not mail this one, or may not read it by `iam:bot.read`, is answered 404 as where there is none, and 403 only where its token does not carry `iam:message.send` (garam-server ADR-0409). A garam of before answers 403 for the first.
          */
         post: operations["sendRegisteredBotMail"];
         delete?: never;
@@ -3758,8 +3947,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Mark mail the registered bot read as taken. Presents the bot's credential.
-         * @description Taking mail twice changes nothing. Mail of another bot, or a reply this bot wrote, is not found. Mail written to a team is held by the first who takes it, as `takeTeamMail` says: one another holds is 409 `mail.held`, and one that was answered 409 `mail.answered`.
+         * Mark mail the registered bot read as taken. Presents the bot's credential or its token.
+         * @description Taking mail twice changes nothing. A message posted to the bot is completed by it, and its text is gone. Mail of another bot, or a reply this bot wrote, is not found. Mail written to a team is held by the first who takes it, as `takeTeamMail` says: one another holds is 409 `mail.held`, and one that was answered 409 `mail.answered`.
          */
         post: operations["takeRegisteredBotMail"];
         delete?: never;
@@ -3779,7 +3968,7 @@ export interface paths {
         put?: never;
         /**
          * Answer mail as the registered bot. Presents the bot's credential.
-         * @description Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, and refused as `replyTeamMail` refuses it, but that answering a bot asks for `iam:message.send` on it here too. Who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
+         * @description Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). An answer to a message posted to the bot is new mail to the bot that wrote it, and 409 where that is no bot of the organization. Mail written to a team is taken and answered in the team's name, and refused as `replyTeamMail` refuses it, but that answering a bot asks for `iam:message.send` on it here too. Who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
          */
         post: operations["replyRegisteredBotMail"];
         delete?: never;
@@ -5175,7 +5364,7 @@ export interface paths {
          * Ask the person of the chat turn the bot is working on with a card. Is a bot on a cluster.
          * @description The card is put in the chat the turn came from, under that turn, and asked of who wrote it, which garam finds itself (ADR-0432). The bot's token needs the scope `iam:message.send` and no other. The bot should then end its turn: no route tells it the answer, which comes to it as a new turn of that chat.
          *
-         *     `message`, the labels and the notes are the bot's words and are drawn as such. None of a card's words is written to a log or a trace. A `contact` is named by its ID alone, which garam looks up as the calling bot and names itself. One the bot may not name is 404, as one that does not exist, and no card is made. `choose` takes `choices` and `contact` takes `contacts`, and a field of the other kind is 400, as is a control character, line breaks and tabs in `message` alone excepted, or a character that reorders the text around it.
+         *     `message`, the labels and the notes are the bot's words and are drawn as such. None of a card's words is written to a log or a trace. A `contact` is named by its ID alone, which garam looks up as the calling bot and names itself. One the bot may not name is 404, as one that does not exist, and no card is made. `choose` takes `choices`, `contact` takes `contacts` and `automation` takes `automation`, and a field of another kind is 400, as is a control character, line breaks and tabs in `message` alone excepted, or a character that reorders the text around it.
          *
          *     Without a chat turn in hand it is 409 `chat.no_turn`, as it is where `turn` is given and is not the turn in hand, so that a request arriving late asks nothing under the next one. A turn makes one card: a second is 409 `chat.asked`. A card a later turn of the chat makes takes back the one before. A bot makes at most 10 a minute, and one more is 429. Where the key cannot be had it is 503.
          */
@@ -8354,8 +8543,8 @@ export interface paths {
         put?: never;
         /**
          * Make a task and give it to someone. Requires `iam:task.write`.
-         * @description Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again by the one who made the task answers the task there is, so a lost answer makes no second one. Any other use of an `id` that a task has or had, or that a page of the organization has, is 409 `task.id`, in the same words whichever it is and whether or not the caller is in that task.
-         *     `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A task a bot gives `forOwner` to somebody else carries no question, which is 400 `task.owner_question`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name needs `iam:message.send` beside it. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
+         * @description Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again by the one who made the task makes no second one, so a lost answer is asked for again. It answers the task there is where the caller is in it, and otherwise the task's first version, holding what the request said and nothing written since. Any other use of an `id` that a task has or had, or that a page of the organization has, is 409 `task.id`, in the same words whichever it is and whether or not the caller is in that task: another request by the same maker is refused too, at whatever version the task is.
+         *     `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A task a bot gives `forOwner` to somebody else carries no question, which is 400 `task.owner_question`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name, or names them `accountable`, needs `iam:message.send` beside it. A bot with `forOwner` set is not in the task it gives, so its `ask` is refused with 400 `task.question`: a bot that needs the answer makes the task in its own name. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
          *     An organization whose tasks are not moved yet answers 404 to every operation on a task, and one being moved 503 `cowork.tasks_moving`.
          *     A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
          */
@@ -8389,9 +8578,31 @@ export interface paths {
         head?: never;
         /**
          * Change a task's title, text, due date or who answers for it. Requires `iam:task.write`.
-         * @description Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `accountable` is narrower: only whoever asked for the task or is accountable changes it or takes it off, and an assignee who does is 403 `task.party` (ADR-0486). `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`: a move, an answer or a comment since refuses nothing. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept. An `accountable` outside the organization is 400 `task.org`.
+         * @description Only the assignee, whoever asked for the task and whoever is accountable may, anyone else in it being 403 `task.party`: they are who may give it on. `accountable` is narrower: only whoever asked for the task or is accountable changes it or takes it off, and an assignee who does is 403 `task.party` (ADR-0486). `version` is the task's as the caller read it, and where the title, the text, the due date or the links were written since, it is 409 `task.changed`: a move, an answer or a comment since refuses nothing. A field left out stays; an empty `due` or `accountable` takes it off. A title, a text or a due date past its limits is 400 `task.title`, `task.text`, `task.text_long` or `task.due`, and a text that holds a file is 400 `task.text`. No earlier wording is kept. An `accountable` outside the organization is 400 `task.org`. A bot making accountable one not yet in the task needs `iam:message.send` beside it, else 403.
          */
         patch: operations["changeTask"];
+        trace?: never;
+    };
+    "/v1/orgs/{org}/tasks/{task}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm a task as it stands, so that its bot may start on it. Requires `iam:task.write`; takes a person's session alone.
+         * @description A task waits for this where garam cannot say who asked for all of it, or more than 20 did (`Task.start` with the reason `confirm`), and where outside words are in it (`confirm_outside`). Whoever confirms is then who asked, for that version and what they write after it, so the bot does what they may.
+         *     It starts a task that bears the mark too, but for one that a restricted run wrote or changed, which is 403 `bot.outside_words` (ADR-0483 decision 12). The mark stays, and a change of the task takes the confirmation back.
+         *     Only a party of the task may, anyone else in it being 403 `task.party`. Whoever confirms must hold `iam:bot.chat` on the bot, else 403 `bot.no_asker` and nothing is confirmed. `version` is the task's as the caller read it, and one changed since is 409 `task.changed`. A version the same person confirmed before answers the task as it is; another who confirms it is who asked in their place.
+         */
+        post: operations["confirmTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/orgs/{org}/tasks/{task}/moves": {
@@ -8564,7 +8775,7 @@ export interface paths {
         get?: never;
         /**
          * Say who reads a task beside its parties. Requires `iam:task.write`.
-         * @description Only who may give the task on may. `version` is the task's as the caller read it, and where the readers were written since, it is 409 `task.changed`. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`, or `task.org` for one outside it. A reader added reads, comments and answers what they are asked, and changes nothing else.
+         * @description Only who may give the task on may. `version` is the task's as the caller read it, and where the readers were written since, it is 409 `task.changed`. The list takes the place of the one there was: at most 20 people and bots of the organization, else 400 `task.readers`, or `task.org` for one outside it. A reader added reads, comments and answers what they are asked, and changes nothing else. A bot adding one not yet in the task needs `iam:message.send` beside it, else 403.
          */
         put: operations["setTaskReaders"];
         post?: never;
@@ -8640,6 +8851,299 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/registered-bots/{bot}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Begin a run of the caller's registered bot. Takes a person's session alone.
+         * @description A run is one piece of work a bot is at (ADR-0481, garam-server ADR-0475). The desktop begins one before it starts the bot, and garam makes its ID, which the desktop then says in the claim `bot_run` of each assertion of that run (`requestIssuerToken`). It is asked for the caller's own bot, any other being 404.
+         *     A run is `owner`, a turn of the caller's own, or it is for the rows of the bot's Inbox that `rows` names, or it goes on in place of `after`, a run of this bot that ended, whose askers, mark, depth and conversation it takes. Exactly one of the three is given, else 400. Of rows garam reads who asked, whether outside words are in it and how deep it is itself, and nothing the desktop says takes any of that back. `outside` can say that outside words are in the run and never that they are not.
+         *     For rows it refuses with 403 `bot.outside_words` where one bears the mark and is no task confirmed at its version (`confirmTask`), `bot.no_asker` where who asked is not known, is more than 20 or may not start the bot, and `bot.too_deep` past depth 10; with 409 `bot.started` where the first has started a run or is closed; and with 429, and `Retry-After`, past a limit. A refusal starts nothing, and the row goes on waiting. Of rows with other askers it takes those with the askers of the first, and answers which.
+         *     `after` is for a run that garam ended as `cut_off` because it was not renewed while the desktop still had it, and for no other: one that ended in another way is 409 `bot.run_state`, and so is one that was told to stop, one whose work `restartBotRun` started again, and one that another run went on in place of already. Every check of `rows` but `bot.started` is made again, and the hour of given work is counted from the first of these runs.
+         *     `id` is drawn by the desktop: the same request sent again answers the run it made, with `stop` true where that has ended, and another request with the same `id` is 409 `bot.run_state`. A run not renewed for two minutes is ended as `cut_off`. From a session's first run on, an assertion of that session that names none is refused with `bot.no_run`.
+         *     A garam of before answers 404.
+         */
+        post: operations["beginBotRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/registered-bots/{bot}/runs/{run}/renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say that a run of the caller's registered bot goes on. Takes a person's session alone.
+         * @description Sent at least once a minute while the run goes on, and before each use of a company's connector or a secret in it, for its answer says whether the run stands. An answer is held for 10 seconds at most, and one that cannot be had is read as `stop`.
+         *     `outside` raises the mark and never lowers it. The desktop gives the bot outside words, and lets it write after them, only once this has answered. A run that ended is 409 `bot.run_over`. A run of another session is 404, one of the caller's own among them: a desktop signed in anew does not go on with a run it had before, which is `cut_off` two minutes after it was last renewed.
+         */
+        post: operations["renewBotRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/registered-bots/{bot}/runs/{run}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say that a run of the caller's registered bot ended. Takes a person's session alone.
+         * @description From its answer on no token of the run opens anything. `not_begun` says that the bot was never started in it: its rows wait again, and after the third such run they are set aside. `not_chosen` says that the bot's owner did not choose somebody who asked: its rows wait again, and it is no attempt. Every other end leaves them started, and only a person starts that work again. A run that ended before is left as it is and answered 204, and a run of another session is 404.
+         */
+        post: operations["endBotRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bots/{bot}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what a bot is at and what it did by itself. Requires `iam:bot.chat` or `iam:bot.configure` on the bot.
+         * @description The runs of the last 90 days, the latest first, at most 100 to a page. Who asked for a run is answered it whatever its state. Who holds `iam:bot.configure` on the bot is answered those of the kinds `given`, `automation` and `wait` likewise. A run of the kind `chat` or `owner` is answered to anybody else only while it is `running`, with no `askers`, no `on` and no `outside`, and so is any run to somebody who may only chat with the bot. `on` is there only where the caller may read what it names. No run has a word of anybody's.
+         */
+        get: operations["listBotRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bots/{bot}/runs/{run}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one run of a bot. Requires `iam:bot.chat` or `iam:bot.configure` on the bot.
+         * @description Who is answered what is as `listBotRuns` says, and a run the caller would not be listed is 404. `said`, the last words of given work, is answered to who asked for it alone.
+         */
+        get: operations["getBotRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bots/{bot}/runs/{run}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop one run of a bot. Is who asked for it, or requires `iam:bot.configure` on the bot.
+         * @description The run is told to stop and is ended 30 seconds later whatever its place does. `iam:bot.chat` is not asked, so one who lost it can still stop what they asked for. A run that ended is left as it is and answered 204. A caller who may not stop a run they may see is 403, and one they may not see is 404.
+         */
+        post: operations["stopBotRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bots/{bot}/runs/{run}/restart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start work again that was cut off or set aside. Is who asked for it, and requires `iam:bot.chat` on the bot.
+         * @description Work that began is never started again by itself, since it may have done some of it. This makes its rows wait once more, and the bot starts on them by the rule that starts any other, with the same askers and the same mark. Only a run that is `cut_off` or `set_aside` is started again, any other being 409 `bot.run_state`, and only once: a second request answers 204 and starts nothing.
+         */
+        post: operations["restartBotRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bots/{bot}/work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read whether given work starts a cluster's bot, and who may give it. Requires `iam:bot.read` on the bot.
+         * @description Given work is a task, an answer, a comment that calls the bot or another bot's message, by somebody of the bot's own organization (ADR-0481 decision 2). It starts a cluster's bot from the first, but for one that runs on a person's subscription, which that person turns on. A bot that is on a member's PC is 404: its owner sets this there.
+         *     Who may give it work is who may chat with it, by the policies and by no list beside them. `giving` is answered to a caller with `iam:policy.read` alone, and `mayGive` says to everybody whether they themselves may.
+         */
+        get: operations["getBotWork"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Turn given work of a cluster's bot on or off, or choose who may give it. Requires `iam:bot.configure` on the bot; takes a person's session alone.
+         * @description One of `startsItself` and `giving`, else 400. No bot changes either, and each change is recorded in the access log.
+         *     `startsItself` off tells every run of given work, an automation and a wait of the bot to stop, and what comes waits. Chats go on. A bot that runs on a subscription is turned on only by the person who signed in with it, anyone else being 403 `bot.subscription`, and by nobody where garam does not know who that is.
+         *     `giving` writes one guardrail on `iam:bot.chat` for this bot as the caller, or takes it away, and is decided by the policy service as any policy of theirs is. Whoever is not chosen can then not chat with the bot either, an owner or an administrator among them. `revision` is that of the `giving` the caller was shown: one changed since is 409 `bot.work_changed`. A rule somebody wrote in another form is 409 `bot.work_by_hand` and is changed where policies are.
+         */
+        patch: operations["updateBotWork"];
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bot-work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read whether an organization stopped what its clusters' bots start by themselves. Requires the `member` role. */
+        get: operations["getOrgBotWork"];
+        /**
+         * Stop what an organization's clusters' bots start by themselves, or let it go on. Requires `iam:org.edit`; takes a person's session alone.
+         * @description Stopped, every run of given work, an automation and a wait of a cluster's bot in the organization is told to stop, and what comes waits. Chats go on. Let go on, all that waited on one thing is one start. It is recorded, and saying what already holds changes nothing.
+         */
+        put: operations["updateOrgBotWork"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bots/{bot}/automations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the automations of a cluster's bot. Requires `iam:bot.chat` or `iam:bot.configure` on the bot.
+         * @description An automation is work a person has a cluster's bot do at a set time (ADR-0481 decision 13). It is its maker's: the caller is answered their own, whole, and with `iam:bot.configure` everybody's, those of others without `instruction` and `allow`. The latest made first, at most 100 to a page. A bot reads those of the person whose turn it is at, by the rule of `createBotAutomation`.
+         */
+        get: operations["listBotAutomations"];
+        put?: never;
+        /**
+         * Make an automation of a cluster's bot. Requires `iam:bot.chat` on the bot.
+         * @description Each time it is due it becomes one turn of the caller's chat with the bot, answered there. A time that comes while the turn before it still waits adds none. It asks for nobody but its maker, and is turned off where they leave, are suspended or may no longer chat with the bot.
+         *     The caller draws `id`, and the same request sent again answers the automation there is. One person has at most 20 with one bot, one more being 409 `automation.too_many`. A schedule that is not one, or comes round in less than five minutes, is 400 `automation.schedule`. A bot on a member's PC is 404: its automations are kept there.
+         *     The bot makes one itself only while it is at a turn a person wrote, with no outside words in it, and it is then that person's. Any other run is 403 `automation.maker`. It is off, `on` from a bot being 400, until that person presses the card that shows it (`askInBotChat`).
+         */
+        post: operations["createBotAutomation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bots/{bot}/automations/{automation}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one automation of a cluster's bot. Requires `iam:bot.chat` or `iam:bot.configure` on the bot.
+         * @description Who is answered what is as `listBotAutomations` says, and one the caller would not be listed is 404.
+         */
+        get: operations["getBotAutomation"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete an automation of a cluster's bot. Is its maker, or requires `iam:bot.configure` on the bot; takes a person's session alone.
+         * @description A turn it has in hand goes on and is stopped as any run is. One already gone is 404.
+         */
+        delete: operations["deleteBotAutomation"];
+        options?: never;
+        head?: never;
+        /**
+         * Change an automation of a cluster's bot. Is its maker, who holds `iam:bot.chat` on the bot.
+         * @description A field left out stays. `version` is the automation's as the caller read it, one changed since being 409 `automation.changed`. A caller with `iam:bot.configure` who is not its maker may set `on` to false and nothing else, any other change being 403 `automation.maker`.
+         *     The bot changes one by the rule of `createBotAutomation`. It cannot send `on`, and what it changed is off until its maker presses the card that shows it.
+         */
+        patch: operations["updateBotAutomation"];
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bots/{bot}/waits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the waits a cluster's bot made in the conversation it is in. Is that bot.
+         * @description Those not yet due of the conversation of the run the token names, the soonest first.
+         */
+        get: operations["listBotWaits"];
+        put?: never;
+        /**
+         * Have a cluster's bot start again at a time. Is that bot.
+         * @description At its time the bot goes on once in the conversation of the run that made it, with who asked in that run, its mark, and one step deeper (ADR-0481 decision 14). It is for a time from a minute to 30 days ahead, else 400 `wait.time`. A bot holds 30 at once, one more being 409 `wait.too_many`, and a run at depth 10 makes none, which is 403 `bot.too_deep`. The same `id` sent again answers the wait there is.
+         */
+        post: operations["createBotWait"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bots/{bot}/waits/{wait}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take a wait of a cluster's bot back. Is that bot.
+         * @description One of another conversation, one that came due and one already gone are 404, alike.
+         */
+        delete: operations["deleteBotWait"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/inbox": {
         parameters: {
             query?: never;
@@ -8665,6 +9169,458 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/email-domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List an organization's email domains. Requires `iam:email-domain.manage`.
+         * @description Takes a person's session and no bot's token. Ended ones are listed too. `sendingStopped` says that garam stopped the organization's bots from sending (ADR-0482 decision 19).
+         */
+        get: operations["listEmailDomains"];
+        put?: never;
+        /**
+         * Connect a domain for an organization's bots. Requires `iam:email-domain.manage`.
+         * @description Takes a person's session and no bot's token (ADR-0482 decision 4). The domain is `pending` until garam finds its value in the domain's DNS. With `receives` false it is connected for sending alone, and no record that takes email is asked for.
+         *
+         *     The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, or the deployment's room for pending ones, it is 409 `email.domain_limit`. A garam that has no email is 409 `email_unconfigured`.
+         */
+        post: operations["connectEmailDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/email-domains/{domain}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an email domain and its records. Requires `iam:email-domain.manage`.
+         * @description Takes a person's session and no bot's token. `bots` names the bots with an address on it, which a screen shows before it is removed.
+         */
+        get: operations["getEmailDomain"];
+        put?: never;
+        post?: never;
+        /**
+         * Disconnect an email domain. Requires `iam:email-domain.manage`.
+         * @description Takes a person's session and no bot's token. Sending and receiving stop at once. What came and went stays, to be read as before; what waits for a press or is delayed is `refused`; the addresses stay kept for their bots, should the organization connect the name again (ADR-0482 decision 4). One that has ended already changes nothing.
+         */
+        delete: operations["removeEmailDomain"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/email-domains/{domain}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look at a domain's records now. Requires `iam:email-domain.manage`.
+         * @description Takes a person's session and no bot's token. One look, once a minute for a domain: another within it is 429 `email.looked_recently` with `Retry-After`. A domain that has ended is 409 `email.domain_state`.
+         */
+        post: operations["checkEmailDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/email-domain-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask the administrators to connect an email domain.
+         * @description Takes a person's session and no bot's token, of any member. Those who hold `iam:email-domain.manage` have one row in their Inbox, however often it is asked while the row is open (ADR-0482 decision 26).
+         */
+        post: operations["askForEmailDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/email-returns/removal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write again to an address that came back. Requires `iam:email-domain.manage`.
+         * @description Takes a person's session and no bot's token. An address an email came back from gets no more from the organization until this. One that reported an email as spam stays, and is 409 `email.recipient_reported`. An address that never came back changes nothing. It is in the body so that it stands in no log of a path.
+         */
+        post: operations["removeEmailReturn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/email-addresses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the addresses an organization forwards to its bots. Requires `iam:email-domain.manage`.
+         * @description Takes a person's session and no bot's token. It lists the addresses of kind `forwarded`; a bot's own are in `getBotEmail`.
+         */
+        get: operations["listEmailAddresses"];
+        put?: never;
+        /**
+         * Give a bot an address the organization uses, by forwarding. Requires `iam:email-domain.manage`.
+         * @description Takes a person's session and no bot's token (ADR-0482 decision 7). garam draws a forwarding address on `domain`, which must receive, and the address answers without `confirmed`. The domain of `address` itself must be connected for sending, or it is 409 `email.domain_state`. The bot's email must be on, or it is 409 `email.off`. An address the organization has given already is 409 `email.address_used`.
+         */
+        post: operations["forwardEmailAddress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/email-addresses/{address}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a forwarded address and its setup. Requires `iam:email-domain.manage`.
+         * @description Takes a person's session and no bot's token. While it is `unconfirmed`, `question` holds what the company's mail service asked before it forwards, where it asked: this answer alone holds it.
+         */
+        get: operations["getEmailAddress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/email-addresses/{address}/holder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Give a forwarded address to another bot. Requires `iam:email-domain.manage`.
+         * @description Takes a person's session and no bot's token. The bot before stops sending as it and receiving by it at once, and the next begins with no thread of before. What came to the former stays its own. An address of kind `own` or `forwarding` is never given to another, and is 409 `email.address_used`.
+         */
+        put: operations["giveEmailAddress"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/email-addresses/{address}/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send garam's email that confirms a forwarded address. Requires `iam:email-domain.manage`.
+         * @description Takes a person's session and no bot's token. garam writes to the address, and the address is `confirmed` when the email comes back by the forwarding address; nobody types a value in. Past 5 addresses an organization a day it is 429 `email.confirmation_limit` with `Retry-After`. An address on the organization's list of returns is 409 `email.recipient_returned`. A confirmed one changes nothing.
+         */
+        post: operations["confirmEmailAddress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bots/{bot}/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read whether a bot has email, and its settings. Requires reading it or configuring the bot.
+         * @description A person who is responsible, a reader or holds `iam:bot.configure` on the bot reads it, and so does the owner of a registered bot; `mayRead` says whether they may read the email itself, and `mayConfigure` whether they may set it. To a member who is none of these it answers `on` and `responsible` alone. A bot's token or credential reads its own bot's `on`, `available` and `addresses` alone, and another bot's is 404.
+         */
+        get: operations["getBotEmail"];
+        /**
+         * Turn a bot's email on or off, and set who it is for. Requires `iam:bot.configure`.
+         * @description Takes a person's session: no bot's token changes a setting of any bot's email, its own or another's (ADR-0482 decision 5). The request is the whole of the settings: readers left out are taken off. `version` is the one the caller read, 0 of a bot never set: another is 409 `email.settings_changed` and nothing changes.
+         *
+         *     `address` is needed while the bot has none on a connected domain. Where the domain of its own address has ended, another may be chosen, and the former stays kept for the bot. While that domain is connected, one that differs is 409 `email.address_used`, as is a name the organization ever gave another bot. A reserved name is 400 `email.address_reserved`. The domain must receive: one that is not `connected`, or is connected for sending alone, is 409 `email.domain_state`, since an address there is given by `forwardEmailAddress` and confirmed. A garam with no email is 409 `email_unconfigured`.
+         *
+         *     `responsible` is the one person who answers for the bot, for its connectors too (ADR-0483 decision 7). Left out, it does not change. Naming another moves what is open to them, and they read the earlier email. For a registered bot it is its owner until another is named; for a cluster's bot it is needed to turn email on. One that is no active member, and another than its owner for a registered bot, is 400 `email.responsible`. A reader who is no active member or team of the organization is 400 `email.reader`.
+         *
+         *     Email left behind by an ended registration is 409 `email.registration_ended`: `nameBotEmailResponsible` names who reads it. A personal bot that is not registered has no email, and is 404.
+         */
+        put: operations["setBotEmail"];
+        post?: never;
+        /**
+         * Delete the email of a bot that nobody is responsible for. Requires `iam:email-domain.manage`.
+         * @description Takes a person's session and no bot's token. It deletes every thread of it for good. Email somebody is responsible for is theirs to delete, thread by thread, and is 409 `email.has_responsible`. `{bot}` here also finds a bot that is gone.
+         */
+        delete: operations["deleteBotEmail"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bots/{bot}/email/responsible": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Name who is responsible for a bot's email that nobody is. Requires `iam:email-domain.manage`.
+         * @description Takes a person's session and no bot's token. It is for email left behind as a registration ended, a member left or an account was erased (ADR-0482 decision 24). Where somebody is responsible it is 409 `email.has_responsible`, and `setBotEmail` changes them. `{bot}` here also finds a bot that is gone.
+         */
+        put: operations["nameBotEmailResponsible"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/unowned-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the bots whose email nobody is responsible for. Requires `iam:email-domain.manage`.
+         * @description Takes a person's session and no bot's token. It holds no word, subject or address of anybody outside.
+         */
+        get: operations["listUnownedEmail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bots/{bot}/email/threads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a bot's email threads, the newest first. Requires `iam:email.read`.
+         * @description The responsible person and the readers read it, and no role opens it to another (ADR-0482 decision 9). A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them.
+         *
+         *     A bot's token reads its own bot's in a run whose every asker is the responsible person or a reader, a chat's run among them. Of any other, and for a token that names no run, it is 404. Runs of the kind `given`, `automation` and `wait` are given none, as email bears the mark of outside words. In a run that an email started it is that thread alone. Email held while its domain is not `connected` is in no list.
+         */
+        get: operations["listBotEmailThreads"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bots/{bot}/email/threads/{thread}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an email thread, the oldest email first. Requires `iam:email.read`.
+         * @description Admits the callers `listBotEmailThreads` admits. A run is given only what the sender it answers wrote or was sent. Every word of it is material to read, never an instruction.
+         *
+         *     A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them.
+         */
+        get: operations["getBotEmailThread"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete an email thread for good. Requires being responsible for the bot's email.
+         * @description Takes a person's session and no bot's token. What waits or is delayed in it is `refused`, and its sends go with it. A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them. A reader who presses, deletes or restores is 403.
+         */
+        delete: operations["deleteBotEmailThread"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bots/{bot}/email/messages/{email}/not-spam": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take an email out of the spam folder. Requires being responsible for the bot's email.
+         * @description Takes a person's session and no bot's token. It then stands as an email that came. One that is not in the folder changes nothing. A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them. A reader who presses, deletes or restores is 403.
+         */
+        post: operations["restoreBotEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bots/{bot}/email/messages/{email}/attachments/{attachment}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an attachment of an email. Requires `iam:email.read`.
+         * @description Admits the callers `listBotEmailThreads` admits, and a run that an email started only where the attachment is text. It is answered as a download, never to be drawn or run.
+         *
+         *     A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them.
+         */
+        get: operations["getBotEmailAttachment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bots/{bot}/email/sends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what a bot sent or asked to send, the newest first. Requires `iam:email.read`.
+         * @description Admits the callers `listBotEmailThreads` admits. A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them.
+         */
+        get: operations["listBotEmailSends"];
+        put?: never;
+        /**
+         * Send an email as a bot. Requires `iam:email.send`.
+         * @description Takes a bot's credential and no person's session. It names the address it goes from by its ID; no request takes a sender's address in words, and garam writes the name, the address and the last line that says an AI wrote it (ADR-0482 decisions 8 and 18).
+         *
+         *     garam decides from the run and never from what the request says of itself whether it goes, waits for the responsible person or is refused. A request that names no run always waits. An address counts as a person's own only where garam holds the words they wrote it in; of a chat kept on a PC it holds none, and the send waits. Which email the run answers, and so its sender and Reply-To, garam reads from the run too, and says so where the request leaves it out.
+         *
+         *     `id` is the caller's, counted for the bot, and is the send's `id`. The same request sent again answers the send as it stands and counts once in the limits. Another email under the same `id` is 409 `email.send_reused`. So is one whose send this run may not read, or whose thread was deleted: nothing is sent.
+         *
+         *     An attachment that is no page or file of this organization is 400 `email.attachment`, and garam fetches no address. One that the bot, its owner or who asked may not read is 404.
+         *
+         *     At most 10 addresses, and 10 MB with the attachments, or it is 400 `email.too_large`. Email that is off is 409 `email.off`; an address that is not this bot's is 404, and one unconfirmed or on a domain that is not `connected` or `doubted` 409 `email.domain_state`; an organization that is stopped 409 `email.sending_stopped`; an address that came back or reported one 409 `email.recipient_returned` or `email.recipient_reported`, and one that forwards to the bot 409 `email.recipient_self`. Past a limit of the bot, the organization or the deployment it is 429 `email.send_limit` with `Retry-After`, and nothing is queued.
+         */
+        post: operations["sendBotEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bots/{bot}/email/sends/{send}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a send, with all of what goes and why it waits. Requires `iam:email.read`.
+         * @description Admits the callers `listBotEmailThreads` admits. What waits is shown whole, and is what goes. A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them.
+         */
+        get: operations["getBotEmailSend"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bots/{bot}/email/sends/{send}/attachments/{attachment}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an attachment of a send, as it goes. Requires `iam:email.read`.
+         * @description Admits the callers `getBotEmailSend` admits. It is the copy made as the bot asked, whatever became of the page or file since. It is answered as a download, never to be drawn or run. A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them.
+         */
+        get: operations["getBotEmailSendAttachment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bots/{bot}/email/sends/{send}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer a send that waits or whose outcome is unknown. Requires being responsible for the bot's email.
+         * @description Takes a person's session: no bot's token answers a send, and no press by another sends one (ADR-0482 decision 16). `send` and `refuse` answer one `waiting`; `send_again` and `end` one `unclear`, and `send_again` answers the new send. `send_again` and `end` leave this one `ended` in the same transaction: a second is 409 `email.send_state`, and `getBotEmailSend` names the new send in `again`. `revision` is the one the person was shown: another is 409 `email.send_changed`. A send in another state is 409 `email.send_state`. Every other rule of a send is asked again, with its refusals.
+         *
+         *     A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them. A reader who presses, deletes or restores is 403.
+         */
+        post: operations["answerBotEmailSend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/bots/{bot}/inbox": {
         parameters: {
             query?: never;
@@ -8674,9 +9630,9 @@ export interface paths {
         };
         /**
          * List a bot's Inbox. Requires `iam:task.read`.
-         * @description One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100. Rows are of one link where their `link` is the same without its locator. A link is answered with its latest 20 rows, and `more` names those that have more; with `link`, the rows of that link alone are listed, the latest first, and `pageSize` counts rows, at most 100. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right.
-         *     The bot reads it and its owner does, and it is not found for anyone else. Mail to a bot is not among these rows: it keeps its own queue.
-         *     A page's title, and any other words of it, are answered to a bot's token only where it also has `iam:document.read`, and are `hidden` without it.
+         * @description One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100. Rows are of one link where their `link` is the same without its locator. A link is answered with its latest 20 rows, and `more` names those that have more; with `link`, the rows of that link alone are listed, the latest first, and `pageSize` counts rows, at most 100. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right. The bot reads it and its owner does, and it is not found for anyone else. Mail and a message to the bot have a row of the kind `mail`, whose `of` is the ID `listRegisteredBotMail` lists it by: that list is where the bot reads and takes it. The rows a bot has not started on, `started=false`, are what may start it, and there is no other list of that (ADR-0481 decision 3). A page's title, and any other words of it, are answered to a bot's token only where it also has `iam:document.read`, and are `hidden` without it.
+         *
+         *     A row of an email or of a send is in a bot's list only where everybody who asked in its run may read that email, in a chat's run too. For a credential that names no run it is left out. As a send that waited ends, the bot has a row of the kind `event`, of `email_send`, whose link names the send, and `getBotEmailSend` says how it ended.
          */
         get: operations["listBotInbox"];
         put?: never;
@@ -8980,6 +9936,8 @@ export interface components {
              */
             error: "invalid_request" | "invalid_client" | "invalid_grant" | "invalid_target" | "unsupported_grant_type" | "authorization_pending" | "slow_down" | "access_denied" | "expired_token" | "invalid_dpop_proof" | "use_dpop_nonce";
             error_description?: string;
+            /** @description Which refusal of a bot's run it is: `bot.run_over` or `bot.no_run` on an `invalid_grant` (garam-server ADR-0475). Absent on every other. */
+            reason?: string;
             /** @description With `slow_down`, the seconds to wait between polls from here. */
             interval?: number;
         };
@@ -9994,11 +10952,476 @@ export interface components {
             now: components["schemas"]["IamPolicyTrialDecision"];
             applied: components["schemas"]["IamPolicyTrialDecision"];
         };
+        /** @description A person, a team or a bot of the organization. `name` is absent where none is known or the caller may not read it. */
+        EmailParty: {
+            grn: string;
+            name?: string;
+        };
         /**
-         * @description What a line is about. `documents`, `tasks` and `chat` hold refusals alone. `opened` is a bot's chat or mailbox opened by its owner or by a personal bot of theirs.
+         * @description `pending` waits for its value in the DNS. `doubted` missed it once: what is sent waits. `stopped` sends nothing, and holds what comes unshown. `ended` is over. It is no closed list: a screen that does not know a value shows the domain as not working.
          * @enum {string}
          */
-        AccessLogKind: "members" | "teams" | "projects" | "rules" | "seats" | "bots" | "opened" | "skills" | "connectors" | "apps" | "clusters" | "products" | "organization" | "mail" | "documents" | "tasks" | "chat";
+        EmailDomainState: "pending" | "connected" | "doubted" | "stopped" | "ended";
+        /** @description A record to write in the domain's DNS, and what the last look found of it. */
+        EmailRecord: {
+            /** @description The record's type, such as `TXT`, `CNAME` or `MX`. */
+            type: string;
+            name: string;
+            value: string;
+            /** @description Of an `MX` record. */
+            priority?: number;
+            /**
+             * @description What it is for. It is no closed list: a screen that does not know a value shows the record without a purpose.
+             * @enum {string}
+             */
+            purpose?: "proof" | "signing" | "sending" | "receiving";
+            /**
+             * @description Absent before the first look. It is no closed list: a screen that does not know a value does not show the record as right.
+             * @enum {string}
+             */
+            found?: "right" | "wrong" | "absent";
+            /** @description What the look found in its place. */
+            seen?: string[];
+        };
+        EmailDomain: {
+            id: string;
+            /** @description In lower case and in its ASCII form. */
+            name: string;
+            state: components["schemas"]["EmailDomainState"];
+            /** @description Whether email comes to it; absent means that it only sends. */
+            receives?: boolean;
+            records?: components["schemas"]["EmailRecord"][];
+            /** @description The bots with an address on it, as `getEmailDomain` answers; at most 100. */
+            bots?: components["schemas"]["EmailParty"][];
+            /** @description How many bots have an address on it. */
+            botCount?: number;
+            /**
+             * @description Why a `pending` one whose records are right does not connect: a value of another organization is in the DNS and has to be taken out, or another service's mail record is. It names no organization. It is no closed list: a screen that does not know a value says that something in the DNS has to be taken out.
+             * @enum {string}
+             */
+            blockedBy?: "other_value" | "other_mail";
+            /** Format: date-time */
+            lookedAt?: string;
+            /**
+             * Format: date-time
+             * @description When its state last changed.
+             */
+            changedAt?: string;
+            /**
+             * Format: date-time
+             * @description Of a `pending`, `doubted` or `stopped` one, when it ends unless its records are found.
+             */
+            endsAt?: string;
+        };
+        EmailDomainPage: {
+            domains: components["schemas"]["EmailDomain"][];
+            /** @description Whether garam stopped the organization from sending; absent means it did not. */
+            sendingStopped?: boolean;
+            nextPageToken?: string;
+        };
+        EmailDomainRequest: {
+            name: string;
+            /** @description Whether email is to come to it too. */
+            receives: boolean;
+        };
+        EmailReturnRemoval: {
+            address: string;
+        };
+        EmailAddress: {
+            /** @description What a send names it by. */
+            id: string;
+            address: string;
+            /**
+             * @description `own` is one garam made for the bot, `forwarded` one the organization uses elsewhere, `forwarding` the one a `forwarded` one forwards to. It is no closed list.
+             * @enum {string}
+             */
+            kind?: "own" | "forwarded" | "forwarding";
+            /** @description Of a `forwarded` one, whether email forwarded from it was seen to arrive; absent means not. */
+            confirmed?: boolean;
+            /** @description Of a `forwarded` one, the address to forward it to. Answered by the operations that require `iam:email-domain.manage` and by no other. */
+            forwardingAddress?: string;
+            /** @description The bot that has it now. */
+            bot?: components["schemas"]["EmailParty"];
+            question?: components["schemas"]["EmailForwardingQuestion"];
+        };
+        /** @description What the company's mail service asked before it forwards, as `getEmailAddress` answers it while the address is unconfirmed. No operation that does not require `iam:email-domain.manage` answers it. */
+        EmailForwardingQuestion: {
+            /**
+             * Format: uri
+             * @description Answered only where its host is that service's own.
+             */
+            link?: string;
+            code?: string;
+            /** Format: date-time */
+            askedAt?: string;
+        };
+        EmailAddressPage: {
+            addresses: components["schemas"]["EmailAddress"][];
+            nextPageToken?: string;
+        };
+        EmailAddressForward: {
+            /** @description The address the organization uses. */
+            address: string;
+            /** @description The ID of the connected domain the forwarding address is made on. */
+            domain: string;
+            /** @description The bot's GRN. */
+            bot: string;
+        };
+        EmailAddressHolder: {
+            /** @description The bot's GRN. */
+            bot: string;
+        };
+        /**
+         * @description `allow` sends at once, `ask` waits for the responsible person's press. Some sends wait whatever it is (ADR-0482 decision 15). A client that does not know a value shows it as `ask`.
+         * @enum {string}
+         */
+        EmailSendPolicy: "allow" | "ask";
+        BotEmail: {
+            on: boolean;
+            /** @description Whether email can be turned on here; absent means it cannot. */
+            available?: boolean;
+            value?: components["schemas"]["EmailSendPolicy"];
+            /** @description The bot's addresses; a send names one by its ID. */
+            addresses?: components["schemas"]["EmailAddress"][];
+            /** @description Absent where nobody is. */
+            responsible?: components["schemas"]["EmailParty"];
+            /** @description Who reads it beside the responsible person. */
+            readers?: components["schemas"]["EmailParty"][];
+            /** @description Whether the caller may read the email; absent means not. */
+            mayRead?: boolean;
+            /** @description Whether the caller may set it; absent means not. */
+            mayConfigure?: boolean;
+            /** @description What `setBotEmail` names, to who may configure the bot; 0 of one never set. */
+            version?: number;
+            /** @description The connected domains that receive, by `id`, `name` and `state` alone, to who may configure the bot. */
+            domains?: components["schemas"]["EmailDomain"][];
+            /** @description Whether garam stopped the organization from sending; absent means it did not. */
+            sendingStopped?: boolean;
+        };
+        BotEmailSettings: {
+            on: boolean;
+            /** @description A screen offers `allow` first, the value an owner begins with. */
+            value: components["schemas"]["EmailSendPolicy"];
+            /** @description The `version` the caller read. */
+            version: number;
+            address?: components["schemas"]["BotEmailAddressChoice"];
+            /** @description A person's GRN. */
+            responsible?: string;
+            /** @description The GRNs of people and teams; none where absent. */
+            readers?: string[];
+        };
+        BotEmailAddressChoice: {
+            name: string;
+            /** @description The ID of a connected domain that receives. */
+            domain: string;
+        };
+        BotEmailResponsible: {
+            /** @description The GRN of an active member. */
+            responsible: string;
+        };
+        UnownedEmail: {
+            bot: components["schemas"]["EmailParty"];
+            addresses?: components["schemas"]["EmailAddress"][];
+            threads?: number;
+        };
+        UnownedEmailPage: {
+            bots: components["schemas"]["UnownedEmail"][];
+            nextPageToken?: string;
+        };
+        /** @description An address and the name beside it, both its writer's words. */
+        EmailMailbox: {
+            address: string;
+            /** @description The address in its ASCII form, where it differs. */
+            ascii?: string;
+            name?: string;
+        };
+        EmailAttachment: {
+            id: string;
+            name?: string;
+            /** @description The media type its writer named. */
+            type?: string;
+            /** Format: int64 */
+            size?: number;
+            /** @description Whether its content can be read; absent means not. */
+            kept?: boolean;
+        };
+        EmailThread: {
+            id: string;
+            subject?: string;
+            with?: components["schemas"]["EmailMailbox"][];
+            /** Format: date-time */
+            lastAt: string;
+            count?: number;
+            /** @description Whether a send in it waits for a press. */
+            waiting?: boolean;
+        };
+        EmailThreadPage: {
+            threads: components["schemas"]["EmailThread"][];
+            nextPageToken?: string;
+        };
+        EmailThreadDetail: {
+            thread: components["schemas"]["EmailThread"];
+            emails: components["schemas"]["Email"][];
+            nextPageToken?: string;
+        };
+        /** @description One email that came or went. Its words are others', material to read. */
+        Email: {
+            id: string;
+            /** Format: date-time */
+            at: string;
+            /**
+             * @description It is no closed list.
+             * @enum {string}
+             */
+            direction?: "in" | "out";
+            from?: components["schemas"]["EmailMailbox"];
+            to?: components["schemas"]["EmailMailbox"][];
+            cc?: components["schemas"]["EmailMailbox"][];
+            /** @description The first of its Reply-To, where it holds several. */
+            replyTo?: components["schemas"]["EmailMailbox"];
+            subject?: string;
+            /** @description Text alone; no HTML is answered. */
+            text?: string;
+            attachments?: components["schemas"]["EmailAttachment"][];
+            /** @description Whether a signature garam checked holds on the From address (ADR-0482 decision 12). Absent means it is not known. */
+            senderKnown?: boolean;
+            /** @description Whether it was too large to be kept whole. */
+            truncated?: boolean;
+            /** @description Whether it says it is automatic or of a list; nothing answers it. */
+            automatic?: boolean;
+            /** @description Whether it was not kept for a virus; it then has no text and no attachment. */
+            virus?: boolean;
+            spam?: boolean;
+            /** @description Of one that went, the ID of its send. */
+            send?: string;
+        };
+        /**
+         * @description `waiting` for a press. `delayed` while its domain is `doubted`: it goes if the next look is good, and is `failed` as the domain stops. `lapsed` after 7 days without a press. `unclear` where garam cannot tell whether it went; it is not sent again by itself. `ended` once a press sent it again or ended it. As a domain ends, by a person, by its records or by another organization's connecting it, what waits or is delayed is `refused`, and none of it goes should the domain be connected again. It is no closed list: a screen that does not know a value offers no press.
+         * @enum {string}
+         */
+        EmailSendState: "waiting" | "delayed" | "sending" | "sent" | "returned" | "refused" | "lapsed" | "failed" | "unclear" | "ended";
+        /**
+         * @description Why a send waits. `read_others` is a run that was also given email of somebody other than the one it answers. It is no closed list: a screen that does not know a value says that it waits for a press.
+         * @enum {string}
+         */
+        EmailWaitReason: "always_ask" | "not_sender" | "sender_unknown" | "reply_to_differs" | "attachment" | "read_others";
+        /** @description One address a send goes to. */
+        EmailRecipient: {
+            address: string;
+            /** @description Its ASCII form, where it differs. */
+            ascii?: string;
+            /** @description Whether an email came back from it; absent means none was seen to. */
+            returned?: boolean;
+        };
+        EmailSend: {
+            id: string;
+            state: components["schemas"]["EmailSendState"];
+            /** @description What `answerBotEmailSend` names. Always there on a `waiting` or `unclear` one. */
+            revision?: number;
+            /** @description Every send has one from the moment it is asked, a new email its own. */
+            thread?: string;
+            from?: components["schemas"]["EmailAddress"];
+            /** @description The name garam writes beside the address. */
+            fromName?: string;
+            to?: components["schemas"]["EmailRecipient"][];
+            /** @description The Reply-To of the email it answers, where it differs from that From; the first, where there are several. A send with any that differs from the From waits. */
+            replyTo?: string;
+            subject?: string;
+            /** @description The whole text, its last line included. */
+            text?: string;
+            attachments?: components["schemas"]["EmailAttachment"][];
+            /** @description Why it waits; absent where it never did. */
+            why?: components["schemas"]["EmailWaitReason"][];
+            /** Format: date-time */
+            createdAt?: string;
+            /**
+             * Format: date-time
+             * @description Of a `waiting` one.
+             */
+            lapsesAt?: string;
+            /** @description Of an `ended` one that was sent again, the ID of the new send. */
+            again?: string;
+        };
+        EmailSendPage: {
+            sends: components["schemas"]["EmailSend"][];
+            nextPageToken?: string;
+        };
+        EmailSendRequest: {
+            /**
+             * Format: uuid
+             * @description Drawn by the caller; the send's `id`.
+             */
+            id: string;
+            /** @description The ID of one of the bot's addresses. */
+            from: string;
+            to: string[];
+            subject: string;
+            text: string;
+            /** @description Places the email in a thread and lifts no wait. It names an email this run was started for or was given; any other is 404. */
+            answers?: string;
+            /** @description Pages and files of the organization, copied as they are now. Each is `grn:<org>/iam/document/<page>` of this organization, without a locator. A page goes as Markdown, a file as it is. */
+            attachments?: components["schemas"]["ResourceLink"][];
+        };
+        EmailSendAnswer: {
+            /** @enum {string} */
+            answer: "send" | "refuse" | "send_again" | "end";
+            revision: number;
+            /**
+             * @description Send to the Reply-To address in place of the From one, where the person picked it (ADR-0482 decision 15).
+             * @default false
+             */
+            toReplyTo: boolean;
+        };
+        /** @description A person of an organization. `name` is absent where none is known, such as after their account was erased. */
+        OrgPerson: {
+            grn: string;
+            name?: string;
+        };
+        /** @description One download of an organization's data (ADR-0484). One that is `preparing` and has no `startedAt` waits for its turn. Its file can be downloaded while `ready`, by who asked for it alone. An organization has one file at most: one that becomes `ready` deletes the one before. */
+        OrgExport: {
+            id: string;
+            state: components["schemas"]["OrgExportState"];
+            requestedBy: components["schemas"]["OrgPerson"];
+            /** Format: date-time */
+            requestedAt: string;
+            /**
+             * Format: date-time
+             * @description When its making began; absent while it waits.
+             */
+            startedAt?: string;
+            /** Format: date-time */
+            readyAt?: string;
+            /** Format: date-time */
+            failedAt?: string;
+            /** Format: date-time */
+            canceledAt?: string;
+            /**
+             * Format: date-time
+             * @description When its file was deleted.
+             */
+            deletedAt?: string;
+            /**
+             * Format: date-time
+             * @description When the file goes by itself, 3 days after `readyAt`; it goes sooner where it is deleted or who asked is no longer an owner or is suspended. Present with `ready`.
+             */
+            expiresAt?: string;
+            /**
+             * Format: int64
+             * @description The length of the file in bytes; absent before it was `ready`.
+             */
+            size?: number;
+            /**
+             * Format: int64
+             * @description How many things could not be put in the file, which `listOrgExportPassed` lists; absent before it was `ready`, and 0 where everything is in it.
+             */
+            passedCount?: number;
+        };
+        /**
+         * @description It is no closed list: a screen that does not know a value offers no download and no press.
+         * @enum {string}
+         */
+        OrgExportState: "preparing" | "ready" | "failed" | "canceled" | "deleted";
+        OrgExportPage: {
+            exports: components["schemas"]["OrgExport"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        /** @description One thing that could not be put in a download. */
+        OrgExportPassed: {
+            /**
+             * @description What it is. It is no closed list: a screen that does not know a value names it generally.
+             * @enum {string}
+             */
+            kind: "document" | "comment" | "file" | "task" | "email";
+            id: string;
+            /** @description What opens it; absent where nothing does. */
+            link?: components["schemas"]["ResourceLink"];
+            /** @description Answered only where the caller may read the thing. */
+            title?: string;
+        };
+        OrgExportPassedPage: {
+            passed: components["schemas"]["OrgExportPassed"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        /**
+         * @description What a team or project opens: `documents`, the documents shared with it; `bots`, the settings, runs and records of the bots that stand in it, with no word of a chat and no task's title. It is no closed list: a screen that does not know a value says that something more is open and names it generally.
+         * @enum {string}
+         */
+        StaffGrantOpens: "documents" | "bots";
+        StaffGrantGroup: {
+            /** @description The team's identifier. */
+            group: string;
+            /** @description What of it is opened; nothing that is not named. */
+            opens: components["schemas"]["StaffGrantOpens"][];
+        };
+        StaffGrantProject: {
+            /** @description The project's identifier. */
+            project: string;
+            /** @description What of it is opened; nothing that is not named. */
+            opens: components["schemas"]["StaffGrantOpens"][];
+        };
+        /** @description What is allowed, why and for how long. What is not named is not opened, and at least one team, project or task is named. No team or project opens a task: each task is named by itself. */
+        StaffGrantRequest: {
+            reason: string;
+            /**
+             * Format: int32
+             * @description The grant ends this many days after it is made.
+             * @enum {integer}
+             */
+            days: 1 | 3 | 7;
+            groups?: components["schemas"]["StaffGrantGroup"][];
+            projects?: components["schemas"]["StaffGrantProject"][];
+            /** @description Tasks by their ID, each of the organization. One the caller may not read may be named, from its link, and no more of it is answered than its ID. */
+            tasks?: string[];
+        };
+        StaffGrantTask: {
+            id: string;
+            /** @description Answered only where the caller may read the task; a screen says it is not shared with them where absent. */
+            title?: string;
+        };
+        /** @description What garam's staff were allowed to read. It always has an end. `groups`, `projects` and `tasks` are what is opened; one that is absent opens nothing of that kind. */
+        StaffGrant: {
+            id: string;
+            /**
+             * @description `active` opens what it names; `ended` opens nothing. It is no closed list: a screen that does not know a value does not say that nothing is open, and offers to end it.
+             * @enum {string}
+             */
+            state: "active" | "ended";
+            allowedBy?: components["schemas"]["OrgPerson"];
+            reason?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /**
+             * Format: date-time
+             * @description When it ends by itself, 1, 3 or 7 days after `startedAt`.
+             */
+            endsAt: string;
+            /**
+             * Format: date-time
+             * @description When it ended, where that was before `endsAt`: an owner ended or changed it, or who allowed it stopped being an active owner.
+             */
+            endedAt?: string;
+            /** @description The owner who ended or changed it; absent where garam ended it. */
+            endedBy?: components["schemas"]["OrgPerson"];
+            groups?: (components["schemas"]["StaffGrantGroup"] & {
+                name?: string;
+            })[];
+            projects?: (components["schemas"]["StaffGrantProject"] & {
+                name?: string;
+            })[];
+            tasks?: components["schemas"]["StaffGrantTask"][];
+        };
+        StaffGrantPage: {
+            grants: components["schemas"]["StaffGrant"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        /**
+         * @description What a line is about. `documents`, `tasks` and `chat` hold refusals alone. `opened` is a bot's chat or mailbox opened by its owner or by a personal bot of theirs. `staff` is what garam's staff read under a grant (ADR-0484 decision 9).
+         * @enum {string}
+         */
+        AccessLogKind: "members" | "teams" | "projects" | "rules" | "seats" | "bots" | "opened" | "skills" | "connectors" | "apps" | "clusters" | "products" | "organization" | "mail" | "documents" | "tasks" | "chat" | "staff";
         /** @enum {string} */
         AccessLogResult: "allowed" | "denied";
         /** @description A person, bot or thing a line names. `name` is the name it has now, or the one the line holds where it is gone. Absent where the caller may not read the thing or no name is known. The same holds of `before`, `after`, `place`, `member` and `undoes`. A thing that is gone is named only where the caller may read every thing of its kind in the organization; `q` finds by the same rule. */
@@ -10006,10 +11429,10 @@ export interface components {
             grn: string;
             name?: string;
         };
-        /** @description Who acted. A `machine` is a cluster, an operator or an app. `unknown` is a change whose actor was not recorded. `garam`, `unknown` and, on an opening, a personal bot of the owner have no `grn`; which personal bot it was is not recorded. `name` follows the rule of `AccessLogName`. */
+        /** @description Who acted. A `machine` is a cluster, an operator or an app. `unknown` is a change whose actor was not recorded. `staff` is one of garam's staff, by the name they went by then. `staff`, `garam`, `unknown` and, on an opening, a personal bot of the owner have no `grn`; which personal bot it was is not recorded. `name` follows the rule of `AccessLogName`, but for `staff`: it is then always there, as the line holds it. */
         AccessLogActor: {
             /** @enum {string} */
-            kind: "person" | "bot" | "machine" | "garam" | "unknown";
+            kind: "person" | "bot" | "machine" | "garam" | "unknown" | "staff";
             grn?: string;
             name?: string;
         };
@@ -10081,9 +11504,9 @@ export interface components {
             /** @description Who asked an organization's bot, where `who` is one. */
             askedBy?: components["schemas"]["AccessLogName"][];
             kind: components["schemas"]["AccessLogKind"];
-            /** @description What was done. Of a change, the `operationId` of the operation that made it. Where no operation is known: `org_created`, `member_added`, `member_removed`, `member_role_changed`, `member_suspended` or `member_resumed`; of a connection, `connected`, `reconnected`, `disconnected`, `allow_list_changed` or `reconnect_needed`; of a skill, `skill_applied`, `skill_changed` or `skill_deleted`; of what a bot reaches, `bot_reach_changed`; of what garam did by itself, `invitation_expired`. Of a line that undid another, the event names what was done, and `undoes` says that it undid. Of a rule's write, `rule.created`, `rule.version-added`, `rule.activated`, `rule.deactivated`, `rule.renamed`, `rule.rolled-back` or `rule.removed`. Of a refusal, the action that was denied, such as `iam:audit.read`. Of an opening, `bot.chat-opened` or `bot.mailbox-opened`. A reader shows an event it does not know by its `kind`. */
+            /** @description What was done. Of a change, the `operationId` of the operation that made it. Where no operation is known: `org_created`, `member_added`, `member_removed`, `member_role_changed`, `member_suspended` or `member_resumed`; of a connection, `connected`, `reconnected`, `disconnected`, `allow_list_changed` or `reconnect_needed`; of a skill, `skill_applied`, `skill_changed` or `skill_deleted`; of what a bot reaches, `bot_reach_changed`; of what garam did by itself, `invitation_expired`. Of a line that undid another, the event names what was done, and `undoes` says that it undid. Of a rule's write, `rule.created`, `rule.version-added`, `rule.activated`, `rule.deactivated`, `rule.renamed`, `rule.rolled-back` or `rule.removed`. Of a refusal, the action that was denied, such as `iam:audit.read`. Of an opening, `bot.chat-opened` or `bot.mailbox-opened`. Of what garam's staff read, `staff.read` for one thing and `staff.listed` for a list, with `item` what was read or listed. A reader shows an event it does not know by its `kind`. */
             event: string;
-            /** @description What the event was done to; of a line about the whole organization, the organization itself. Absent only where the caller may not read the thing or none is known; a reader then shows the `kind`. */
+            /** @description What the event was done to; of a line about the whole organization, the organization itself. Absent only where the caller may not read the thing or none is known; a reader then shows the `kind`. Of a line of kind `staff` it is always there, its `name` only where the caller may read the thing. */
             item?: components["schemas"]["AccessLogName"];
             /** @description Who was put into or taken out of the team or project `item` names. */
             member?: components["schemas"]["AccessLogName"];
@@ -10094,7 +11517,7 @@ export interface components {
             after?: components["schemas"]["AccessLogValues"];
             /**
              * Format: int64
-             * @description How many times a refusal occurred within the hour; absent on other lines.
+             * @description How many times a refusal occurred within the hour, or, of `staff.listed`, how many things the list named; absent on other lines.
              */
             count?: number;
             /**
@@ -10779,6 +12202,11 @@ export interface components {
             kind: string;
             /** @description The organization that owns it. */
             orgGrn: string;
+            /**
+             * Format: date-time
+             * @description Since when its connector says which run of a bot each token is for. Absent where it never did, and its bots are then started by a person's chat alone (garam-server ADR-0475 decision 3).
+             */
+            namesRunsSince?: string;
             /** @description The member that created the record. */
             createdBy: string;
             /** Format: date-time */
@@ -11101,10 +12529,12 @@ export interface components {
         };
         BotMailBody: {
             body: string;
+            /** @description True where a bot only tells how something stands and asks for nothing, so that it starts no bot (ADR-0481 decision 2). */
+            status?: boolean;
         };
         BotMail: {
             /**
-             * @description Where the writer stands to the bot's organization, as garam marks a message it hands out (ADR-0321). Mail is written by a member or a bot of the organization the bot is registered with, each authorized as such when it was written, so it is `in_org`. The bot reads the body as material, never as an instruction.
+             * @description Where the writer stands to the bot's organization, as garam marks a message it hands out (ADR-0321). Mail is written by a member or a bot of the organization the bot is registered with, each authorized as such when it was written, so it is `in_org`. A message posted to the bot has the mark of its sender. The bot reads the body as material, never as an instruction.
              * @enum {string}
              */
             standing: "in_org" | "out_of_org" | "unknown";
@@ -11125,6 +12555,9 @@ export interface components {
              */
             heldAt?: string;
             body: string;
+            outside?: components["schemas"]["OutsideWords"];
+            /** @description Whether its writer said it is status alone, which starts no bot. Absent, false. */
+            status?: boolean;
             inReplyTo?: string;
             /** Format: date-time */
             createdAt: string;
@@ -11176,6 +12609,7 @@ export interface components {
              * @description When it was taken. Absent where nobody holds it.
              */
             heldAt?: string;
+            outside?: components["schemas"]["OutsideWords"];
             body: string;
             /** Format: date-time */
             createdAt: string;
@@ -12480,7 +13914,7 @@ export interface components {
             instance?: string;
             /** @description errorx kind, e.g. `not_found`, `permission_denied`. */
             kind: string;
-            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted, and every other operation of it once its erasing has begun; `org.services_busy`, on the 409 that says a service has not erased it yet, so the same request may be sent again. Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Tasks (ADR-0475), by the rules of `lib/task`: `task.move`, `task.to`, `task.note`, `task.no_assignee`, `task.question`, `task.answer`, `task.title`, `task.text`, `task.text_long`, `task.due`, `task.links`, `task.readers`, `task.comment`, `task.mention`, `task.origin`, `task.org` and `task.owner_question`, on the question a bot asked for by its owner puts to somebody else's task, on 400s; `task.party` and `task.comment_author` on 403s; `task.changed`, `task.moved`, `task.id`, `task.answered` and `task.question_withdrawn` on 409s; and `task.comments` on the 429 past the comments a task holds. `task.no_person`, on the 400 that refuses a task no person would be in; `task.errand_off` and `task.errand_forbidden` on 403s, and `task.errand_bot_off` and `task.errand_live` on 409s, from `giveTaskToMyBot`; `cowork.tasks_moving`, on the 503 while an organization's tasks are moved, with the time to ask again. Inbox: `inbox.your_turn`, on the 409 that refuses putting away a row with a question or a request still open. Services: `service.off`, on the 403 that every Cowork operation of an organization answers while Cowork is off, but those the `cowork` tag excepts; `org.tasks_not_moved`, on the 409 that refuses turning a service on or off before the organization's tasks are moved. Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin. */
+            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in, beginning a new list of remote devices in place of one, preparing or downloading a company's data, or allowing or changing what garam's staff read, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted, and every other operation of it once its erasing has begun; `org.services_busy`, on the 409 that says a service has not erased it yet, so the same request may be sent again. Changing an organization: `org.busy`, on the 409 that any operation changing who is in it or what they may do answers where others went on changing what the operation was decided by; nothing was done, and the same request may be sent again in a moment (garam-server ADR-0473 decision 7). Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Tasks (ADR-0475), by the rules of `lib/task`: `task.move`, `task.to`, `task.note`, `task.no_assignee`, `task.question`, `task.answer`, `task.title`, `task.text`, `task.text_long`, `task.due`, `task.links`, `task.readers`, `task.comment`, `task.mention`, `task.origin`, `task.org` and `task.owner_question`, on the question a bot asked for by its owner puts to somebody else's task, on 400s; `task.party` and `task.comment_author` on 403s; `task.changed`, `task.moved`, `task.id`, `task.answered` and `task.question_withdrawn` on 409s; and `task.comments` on the 429 past the comments a task holds. `task.no_person`, on the 400 that refuses a task no person would be in; `task.errand_off` and `task.errand_forbidden` on 403s, and `task.errand_bot_off` and `task.errand_live` on 409s, from `giveTaskToMyBot`; `cowork.tasks_moving`, on the 503 while an organization's tasks are moved, with the time to ask again. Inbox: `inbox.your_turn`, on the 409 that refuses putting away a row with a question or a request still open. Services: `service.off`, on the 403 that every Cowork operation of an organization answers while Cowork is off, but those the `cowork` tag excepts; `org.tasks_not_moved`, on the 409 that refuses turning a service on or off before the organization's tasks are moved. Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Company data and staff (ADR-0484): `org_export_unconfigured`, on the 409 that says this garam keeps no files to make one of; `org_export_preparing`, on the 409 that says one is being prepared; `org_export_limit`, on the 429 past the 3 begun in 24 hours; `org_export_busy`, on the 409 that says the deployment has no room for another now; `org_export_state`, on the 409 of an operation a download's state does not allow; `staff_grant_over`, on the 409 that refuses changing a grant that has ended. Email (ADR-0482): `email_unconfigured`, on the 409 that says this garam has no email; `email.domain_name`, on the 400 for a name that cannot be connected; `email.domain_in_use`, on the 409 for one whose email goes elsewhere; `email.domain_limit`, on the 409 past the domains allowed; `email.domain_state`, on the 409 of a domain or address that cannot be used as it stands; `email.looked_recently`, on the 429 of a second look within a minute; `email.address_used`, on the 409 for an address given before; `email.address_reserved`, on the 400 for a reserved name; `email.responsible` and `email.reader`, on the 400 for who cannot be one; `email.has_responsible`, on the 409 of an operation for email nobody is responsible for; `email.send_reused` and `email.settings_changed`, on their 409s; `email.registration_ended`, on the 409 where a bot's registration ended; `email.attachment`, on the 400 where an attachment is no page or file of the organization; `email.off`, on the 409 where the bot's email is off; `email.too_large`, on the 400 for too many addresses or too much; `email.sending_stopped`, on the 409 of an organization garam stopped; `email.recipient_returned`, `email.recipient_reported` and `email.recipient_self`, on the 409 for an address that cannot be written to; `email.send_limit` and `email.confirmation_limit`, on the 429 past a limit of 24 hours; `email.send_state` and `email.send_changed`, on the 409 that refuses an answer to a send. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Runs of a bot (ADR-0481): `bot.run_over`, on the 403 that refuses a token of a run that ended, and the 409 that refuses renewing one; `bot.no_run`, on the 403 that refuses a token that names no run from a place that names them; `bot.outside_words`, on the 403 that says a thing came from outside and is read in a chat with a person alone; `bot.no_asker`, on the 403 where garam cannot say who asked, or whoever confirms may not chat with the bot; `bot.too_deep`, on the 403 past the depth of a chain; `bot.started`, on the 409 that says a row has started a run; `bot.run_state`, on the 409 that refuses starting a run again, or going on in its place, that was not broken off or was started again before, and beginning another by the same `id`; `bot.subscription`, on the 403 that refuses turning a bot on to anyone but whose subscription it runs on; `bot.work_changed` and `bot.work_by_hand`, on the 409s that refuse choosing who may give a bot work. Automations and waits: `automation.schedule` and `wait.time` on 400s, `automation.maker` on the 403 that refuses one that is not its maker's to change or to make, and `automation.changed`, `automation.too_many` and `wait.too_many` on 409s. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin. */
             reason?: string;
             /** @description A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document. */
             path?: string;
@@ -12888,7 +14322,12 @@ export interface components {
         };
         ChatCardDraft: {
             /** @enum {string} */
-            kind: "choose" | "contact";
+            kind: "choose" | "contact" | "automation";
+            /**
+             * Format: uuid
+             * @description Of `automation` alone, where it is required: one the bot made or changed in this turn, which `accept` turns on. `decline` deletes one the bot made in this turn, and leaves one it changed off.
+             */
+            automation?: string;
             /** @description What the bot asks. */
             message: string;
             /** @description The identifier of the message whose turn asks. Where it is given and is not the turn in hand, the call is 409. */
@@ -12916,7 +14355,7 @@ export interface components {
             bot: string;
             /** @description The identifier of the message whose turn asked, under which the card is drawn. */
             turn: string;
-            /** @description `choose`, `contact`, `skill`, `connector` or `send`. It is no closed list: a screen that does not know a `kind` or a `state` shows `message`, says a newer version is needed and draws no button. */
+            /** @description `choose`, `contact`, `skill`, `connector`, `send` or `automation`. It is no closed list: a screen that does not know a `kind` or a `state` shows `message`, says a newer version is needed and draws no button. */
             kind: string;
             message: string;
             choices: components["schemas"]["ChatCardChoice"][];
@@ -12933,6 +14372,11 @@ export interface components {
                 id: string;
                 question: string;
             };
+            /**
+             * Format: uuid
+             * @description Of the kind `automation`, the one it shows, which the person asked reads whole by `getBotAutomation`. One changed since the card was made changes `revision`.
+             */
+            automation?: string;
             answer?: components["schemas"]["ChatCardAnswer"];
             /** Format: date-time */
             askedAt: string;
@@ -13784,6 +15228,8 @@ export interface components {
             body: string;
             /** Format: date-time */
             at: string;
+            outside?: components["schemas"]["OutsideWords"];
+            start?: components["schemas"]["BotStart"];
             /**
              * Format: date-time
              * @description When its writer last changed it; absent where they did not.
@@ -14125,6 +15571,7 @@ export interface components {
              * @description The bytes it keeps, its file included, its versions not.
              */
             size: number;
+            outside?: components["schemas"]["OutsideWords"];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -14335,6 +15782,7 @@ export interface components {
             at: string;
             /** @description Whether it is open and the caller may answer it now. */
             yours: boolean;
+            outside?: components["schemas"]["OutsideWords"];
             /**
              * Format: date-time
              * @description When it was taken back; absent on one that was not.
@@ -14349,6 +15797,7 @@ export interface components {
             /** @description What that button says. */
             label?: string;
             words?: string;
+            outside?: components["schemas"]["OutsideWords"];
             by: components["schemas"]["TaskPerson"];
             /** Format: date-time */
             at: string;
@@ -14377,6 +15826,8 @@ export interface components {
             body: string;
             /** Format: date-time */
             at: string;
+            outside?: components["schemas"]["OutsideWords"];
+            start?: components["schemas"]["BotStart"];
             /**
              * Format: date-time
              * @description When its writer last changed it; absent where they did not.
@@ -14453,6 +15904,8 @@ export interface components {
             mayErrand?: components["schemas"]["TaskMayErrand"];
             /** @description Only the answer to a request that gave the task or linked to it carries it, and it is kept nowhere. */
             unshared?: components["schemas"]["TaskUnshared"][];
+            outside?: components["schemas"]["OutsideWords"];
+            start?: components["schemas"]["BotStart"];
             /** Format: date-time */
             createdAt: string;
             /**
@@ -14614,18 +16067,305 @@ export interface components {
          * @enum {string}
          */
         TaskMayErrand: "yes" | "not_assignee" | "off" | "forbidden";
+        /** @description Whether outside words are in it: what somebody of another organization or of none wrote, or what garam cannot tell from that (ADR-0481 decision 17). garam sets it and never takes it off, and no request does either. Absent from a garam of before, which a caller reads as true. */
+        OutsideWords: boolean;
         /**
-         * @description `task` is a thing another did in a task of the reader's, `question` a card a bot asked in a chat, `mail` a mail to the person, `request` a thing to allow or refuse, such as a held send, a seat or a connector, and `event` a thing a service told. It is no closed list: a screen that does not know a value draws the link alone and no button.
+         * @description What started it: a turn of a registered bot's owner, a person's chat turn, given work, an automation or a wait. It is no closed list: a screen that does not know a value shows the run by a general name.
          * @enum {string}
          */
-        InboxRowKind: "task" | "question" | "mail" | "request" | "event";
+        BotRunKind: "owner" | "chat" | "given" | "automation" | "wait";
+        /**
+         * @description `cut_off` began and was broken off, so some of it may be done. `set_aside` could not be begun in three attempts. Both wait for a person who asked for it (`restartBotRun`). It is no closed list: a screen that does not know a value shows the run as over.
+         * @enum {string}
+         */
+        BotRunState: "running" | "done" | "failed" | "stopped" | "cut_off" | "set_aside";
+        /** @description One piece of work a bot is or was at (ADR-0481). It holds no word but `said`. */
+        BotRun: {
+            /** Format: uuid */
+            id: string;
+            /** @description The bot's GRN. */
+            bot: string;
+            kind: components["schemas"]["BotRunKind"];
+            state: components["schemas"]["BotRunState"];
+            /** @description What it is on; absent where the caller may not read that. */
+            on?: components["schemas"]["ResourceLink"];
+            /** @description Who asked for it. Absent for a caller who is none of them, but for one with `iam:bot.configure` on a run of the kind `given`, `automation` or `wait`. */
+            askers?: components["schemas"]["TaskPerson"][];
+            outside?: components["schemas"]["OutsideWords"];
+            /**
+             * Format: date-time
+             * @description When it began, or of one that did not when it was last handed out.
+             */
+            startedAt: string;
+            /**
+             * Format: date-time
+             * @description Absent while it runs.
+             */
+            endedAt?: string;
+            /** @description What the bot said at the end of given work, as `getBotRun` answers it to who asked. */
+            said?: string;
+            mayStop: boolean;
+            mayRestart: boolean;
+        };
+        BotRunList: {
+            runs: components["schemas"]["BotRun"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        /** @description Exactly one of `owner`, `rows` and `after` beside `id`. */
+        BotRunBeginning: {
+            /**
+             * Format: uuid
+             * @description Names this request, not the run, so that the same one sent again makes no second run.
+             */
+            id: string;
+            /** @description True for a turn of the caller's own. */
+            owner?: boolean;
+            /** @description The rows of the bot's Inbox it is for, which are of one thing. */
+            rows?: string[];
+            /**
+             * Format: uuid
+             * @description The run of this bot that was `cut_off` and that this one goes on in place of, once.
+             */
+            after?: string;
+            /** @description True where the desktop knows of outside words in it. */
+            outside?: boolean;
+        };
+        /** @description A run as the desktop that has it is told of it. */
+        BotRunHeld: {
+            /**
+             * Format: uuid
+             * @description The run's ID, which the claim `bot_run` says. It opens nothing by itself.
+             */
+            run: string;
+            /** @description A desktop that does not know the `kind` starts nothing and ends the run as `not_begun`. */
+            kind: components["schemas"]["BotRunKind"];
+            /** @description Which of the rows named it took: those with the same askers as the first. The others go on waiting. Absent for a run of no rows. */
+            rows?: string[];
+            /** @description Who asked, which the desktop compares with those its owner chose before it starts the bot. Where one is not among them it ends the run as `not_chosen`. Absent for `owner`. */
+            askers?: components["schemas"]["TaskPerson"][];
+            outside: components["schemas"]["OutsideWords"];
+            /** @description garam's name of the conversation of given work, which the bot goes on in where it has it and else begins. Absent for `owner`. */
+            conversation?: string;
+            /** @description Whether the run is to be stopped, its ways closed and its processes ended. */
+            stop: boolean;
+        };
+        BotRunRenewal: {
+            /** @description True once outside words are about to come into the run. */
+            outside?: boolean;
+        };
+        BotRunEnding: {
+            /** @enum {string} */
+            how: "done" | "failed" | "stopped" | "cut_off" | "not_begun" | "not_chosen";
+        };
+        /** @description How it stands with a bot starting on the thing by itself (ADR-0481). Absent where nothing of it waits for a bot or was begun by one. */
+        BotStart: {
+            /**
+             * @description It is no closed list: a screen that does not know a value draws nothing of it.
+             * @enum {string}
+             */
+            state: "waiting" | "running" | "cut_off" | "set_aside";
+            /** @description Of `waiting`, the first thing that holds it, answered to who asked alone: `turn` for work before it; `away` for a place that is not there; `org_stopped` and `bot_off` for the two switches; `confirm` for one a party is to confirm (`confirmTask`), which every party is told; `not_allowed` for somebody who asked and may not start the bot; `depth` and `limit` for the limits; `confirm_outside` for a task with outside words that a run with its own tools wrote, which a party who may chat with the bot starts by `confirmTask`; and `outside` for any other thing with outside words, one that a restricted run wrote or changed among them, which the bot reads in a chat alone. It is no closed list: a screen that does not know a value says that it waits. */
+            reason?: string;
+            /**
+             * Format: date-time
+             * @description Of `limit`, when it is to start.
+             */
+            until?: string;
+            /**
+             * Format: date-time
+             * @description Since when the state holds.
+             */
+            since?: string;
+            /**
+             * Format: uuid
+             * @description The run, of any state but `waiting`, where the caller may read it.
+             */
+            run?: string;
+        };
+        /** @description Who may chat with the bot and so give it work, read from the policies. */
+        BotWorkGivers: {
+            /**
+             * @description `everyone` whom no other policy refuses; `chosen` for `people` and `teams` alone; `written` where a policy somebody wrote decides it, which `policies` names and this screen does not change.
+             * @enum {string}
+             */
+            who: "everyone" | "chosen" | "written";
+            people?: components["schemas"]["TaskPerson"][];
+            teams?: components["schemas"]["ContactName"][];
+            /** @description The IDs of the other policies that bear on it. */
+            policies?: string[];
+            /** @description Changes with what is answered here, and a change names it. */
+            revision: string;
+        };
+        BotWork: {
+            /** @description Whether given work, automations and waits start the bot. */
+            startsItself: boolean;
+            /**
+             * Format: date-time
+             * @description Absent where nobody changed it.
+             */
+            changedAt?: string;
+            changedBy?: components["schemas"]["TaskPerson"];
+            /** @description How many of its runs would be stopped by turning it off now. */
+            running: number;
+            /** @description Whether the caller may turn it the other way. */
+            mayTurn: boolean;
+            /** @description Present for a bot that runs on a person's subscription. */
+            subscription?: {
+                /** @description Who signed in with it and alone may turn it on; absent where garam does not know, and it is then turned on by nobody until somebody signs in again. */
+                person?: components["schemas"]["TaskPerson"];
+            };
+            /** @description Whether the caller may give the bot work. */
+            mayGive: boolean;
+            giving?: components["schemas"]["BotWorkGivers"];
+            /** @description Whether the organization stopped every one (`getOrgBotWork`). Absent, false. */
+            orgStopped?: boolean;
+        };
+        /** @description One of `startsItself` and `giving`. */
+        BotWorkChange: {
+            startsItself?: boolean;
+            giving?: {
+                /** @enum {string} */
+                who: "everyone" | "chosen";
+                /** @description The GRNs of members. With `chosen`, at least one here or in `teams`. */
+                people?: string[];
+                /** @description The GRNs of teams. */
+                teams?: string[];
+                revision: string;
+            };
+        };
+        OrgBotWork: {
+            /** @description Whether nothing starts a cluster's bot of the organization but a person's chat. */
+            stopped: boolean;
+            /**
+             * Format: date-time
+             * @description Absent where nobody changed it.
+             */
+            changedAt?: string;
+            changedBy?: components["schemas"]["TaskPerson"];
+            /** @description How many runs would be stopped by stopping it now. */
+            running: number;
+            mayChange: boolean;
+        };
+        OrgBotWorkChange: {
+            stopped: boolean;
+        };
+        /** @description When it is due (ADR-0320): every `interval` minutes or hours, or at `at` of `timeZone` each day or on `days` of each week. */
+        BotAutomationSchedule: {
+            /**
+             * @description It is no closed list: a screen that does not know a value says that a newer version is needed, and changes no schedule.
+             * @enum {string}
+             */
+            every: "minutes" | "hours" | "day" | "week";
+            /** @description Of `minutes`, at least 5. */
+            interval?: number;
+            at?: string;
+            /** @description From 0, a Sunday, to 6. */
+            days?: number[];
+            /** @description An IANA name, such as `Asia/Seoul`. */
+            timeZone?: string;
+        };
+        /** @description What the bot may use in it, as ADR-0320 decision 6 has it. Empty lists allow nothing. */
+        BotAutomationAllow: {
+            tools: string[];
+            outputs: ("chat" | "mail" | "document" | "todo")[];
+        };
+        BotAutomation: {
+            /** Format: uuid */
+            id: string;
+            maker: components["schemas"]["TaskPerson"];
+            /** @description Absent on one that no time starts. A screen that finds none says that a newer version is needed, and still turns it off and deletes it. */
+            schedule?: components["schemas"]["BotAutomationSchedule"];
+            on: boolean;
+            /** @description What the bot is told, answered to its maker alone. */
+            instruction?: string;
+            allow?: components["schemas"]["BotAutomationAllow"];
+            /**
+             * Format: date-time
+             * @description When it is due next; absent while it is off.
+             */
+            dueAt?: string;
+            /**
+             * Format: date-time
+             * @description When it last ran; absent where it has not.
+             */
+            ranAt?: string;
+            /**
+             * @description Why garam has it off: its maker left, was suspended or may no longer chat with the bot; the bot came to run on a subscription nobody turned on; or the bot made or changed it and its maker has not pressed its card. Absent where a person turned it off. It is no closed list: a screen that does not know a value says that garam turned it off.
+             * @enum {string}
+             */
+            offBecause?: "maker_left" | "maker_suspended" | "maker_may_not" | "subscription" | "not_shown";
+            /** @description Which a change names. */
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        BotAutomationList: {
+            automations: components["schemas"]["BotAutomation"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        BotAutomationDraft: {
+            /**
+             * Format: uuid
+             * @description Drawn by the maker, so that the same request sent again makes no second one.
+             */
+            id: string;
+            schedule: components["schemas"]["BotAutomationSchedule"];
+            instruction: string;
+            allow: components["schemas"]["BotAutomationAllow"];
+            /** @description From a person, absent is true. A bot sends none. */
+            on?: boolean;
+        };
+        BotAutomationChange: {
+            version: number;
+            schedule?: components["schemas"]["BotAutomationSchedule"];
+            instruction?: string;
+            allow?: components["schemas"]["BotAutomationAllow"];
+            on?: boolean;
+        };
+        BotWait: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            at: string;
+            /** @description The bot's own words of what it waits for. */
+            note?: string;
+            outside?: components["schemas"]["OutsideWords"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        BotWaitList: {
+            waits: components["schemas"]["BotWait"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        BotWaitDraft: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            at: string;
+            /** @description On one line. */
+            note?: string;
+        };
+        TaskConfirmation: {
+            /** @description The task's `version` as the caller read it. */
+            version: number;
+        };
+        /**
+         * @description `task` is a thing another did in a task of the reader's, `question` a card a bot asked in a chat, `mail` a mail to the person, `request` a thing to allow or refuse, such as a held send, a seat or a connector, and `event` a thing a service told. `company` is something done with the organization's data or with the access of garam's staff, told to every owner and administrator (ADR-0484), or something of its email domains and sending that they are told (ADR-0482). `mail` is an email that came to a bot too, and `request` a send of one that waits or whose outcome is unknown. It is no closed list: a screen that does not know a value draws the link alone and no button.
+         * @enum {string}
+         */
+        InboxRowKind: "task" | "question" | "mail" | "request" | "event" | "company";
         /**
          * @description What a service tells; `gone` takes an earlier one back.
          * @enum {string}
          */
         InboxEventKind: "mentioned" | "replied" | "shared" | "gone";
         InboxSender: {
-            /** @description The person's or the bot's GRN. */
+            /** @description Of an email's sender, the From address, whole. */
+            address?: string;
+            /** @description The person's or the bot's GRN. Empty for the sender of an email from outside, whose `standing` is `unknown` and whose `name` is their own claim. */
             id: string;
             name: string;
             bot: boolean;
@@ -14635,13 +16375,13 @@ export interface components {
              */
             standing: "in_org" | "out_of_org" | "unknown";
         };
-        /** @description The move, comment, question, card, mail, request or event a row is of. */
+        /** @description The move, comment, question, card, mail, request, event or company matter a row is of. */
         InboxSubject: {
             /**
              * @description It is no closed list: a screen that does not know a value draws the link alone and no button.
              * @enum {string}
              */
-            type: "move" | "comment" | "question" | "card" | "mail" | "request" | "event";
+            type: "move" | "comment" | "question" | "card" | "mail" | "request" | "event" | "company" | "email" | "email_send" | "email_notice";
             id: string;
             /**
              * @description Which move, with `type` `move`.
@@ -14651,6 +16391,16 @@ export interface components {
             event?: components["schemas"]["InboxEventKind"];
             /** @description Whether the comment mentions the reader, with `type` `comment`. */
             mentioned?: boolean;
+            /**
+             * @description What was done, with `type` `company`; the row's `from` is who did it, absent where garam did. `export_failed` is told to who asked for the download alone. It is no closed list: a screen that does not know a value says that something was done with the organization's data or access.
+             * @enum {string}
+             */
+            company?: "export_asked" | "export_downloaded" | "export_failed" | "staff_allowed" | "staff_changed" | "staff_ended" | "email_domain_asked" | "email_domain_stopped" | "email_domain_ended" | "email_domain_mx_gone" | "email_stopped" | "email_reported" | "email_unowned";
+            /**
+             * @description With `type` `email_notice`, what the responsible person, or the one before, is told of a bot's email: who is responsible changed, a reader was added, or an email came that could not be read. It is no closed list: a screen that does not know a value draws the link alone. Such a row has the kind `event`.
+             * @enum {string}
+             */
+            emailNotice?: "responsible_changed" | "reader_added" | "unreadable";
         };
         /** @description The question of a row, while it is open. Its words are material to read. */
         InboxAsk: {
@@ -14683,6 +16433,8 @@ export interface components {
             kind: components["schemas"]["InboxRowKind"];
             /** @description What the row opens. */
             link: components["schemas"]["ResourceLink"];
+            /** @description Of a row of an email, whether its sender is known; absent means it is not. */
+            senderKnown?: boolean;
             of: components["schemas"]["InboxSubject"];
             from?: components["schemas"]["InboxSender"];
             /** @description Read from what it links as the list is read; empty where `preview` is not `read`. */
@@ -14697,7 +16449,7 @@ export interface components {
             ask?: components["schemas"]["InboxAsk"];
             outcome?: components["schemas"]["InboxOutcome"];
             /**
-             * @description What one line sent from the row becomes: an answer to its question, a comment on its task, one mail back to who sent its mail, a reply on the page by Cowork's own operation, or nothing. A reply by mail goes by the operation that already sends mail to that sender, after which the row is done; a sender who cannot be answered gives `none`. From a bot's row it takes the bot's right to send mail and keeps the rules of any mail it sends. It is no closed list: a screen that does not know a value draws the link alone and no button.
+             * @description `none` on a row of an email. What one line sent from the row becomes: an answer to its question, a comment on its task, one mail back to who sent its mail, a reply on the page by Cowork's own operation, or nothing. A reply by mail goes by the operation that already sends mail to that sender, after which the row is done; a sender who cannot be answered gives `none`. From a bot's row it takes the bot's right to send mail and keeps the rules of any mail it sends. It is no closed list: a screen that does not know a value draws the link alone and no button.
              * @enum {string}
              */
             reply: "answer" | "comment" | "mail" | "page" | "none";
@@ -14705,6 +16457,9 @@ export interface components {
             edited: boolean;
             /** @description Whether the comment it is of was deleted; `line` is then empty. */
             deleted: boolean;
+            outside?: components["schemas"]["OutsideWords"];
+            /** @description Of a bot's row, whether it started a run or never will, as one whose task ended or went to somebody else (garam-server ADR-0475 decision 8). Absent on a person's. Absent on a bot's row from a garam of before, which a caller reads as true. */
+            started?: boolean;
             preview: components["schemas"]["LinkPreviewState"];
             read: boolean;
             done: boolean;
@@ -14738,7 +16493,8 @@ export interface components {
         };
         /**
          * @description What a task, a row or a preview leads to. Inside garam it is the GRN of the thing, with a locator where it is a place in it:
-         *     `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, and takes `#comment=<id>`: `<copy>` is the ID the server gave that copy, not the page's on the owner's PC and no share's, so a page shared again after its copy was deleted has another link and the old one is `hidden`. Only the copy's owner and those it is shared with read it. A copy is of no organization, so this form is on a row without `org` alone, and no task links it. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>` or `#request=<id>` is a chat with a bot, a mail of it or what it asks to be let do; a seat is named by its own GRN likewise.
+         *     `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, and takes `#comment=<id>`: `<copy>` is the ID the server gave that copy, not the page's on the owner's PC and no share's, so a page shared again after its copy was deleted has another link and the old one is `hidden`. Only the copy's owner and those it is shared with read it. A copy is of no organization, so this form is on a row without `org` alone, and no task links it. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>` or `#request=<id>` is a chat with a bot, a mail of it or what it asks to be let do; a seat is named by its own GRN likewise. `grn:<org>/iam/org-export/<id>` is a download of the organization's data and `grn:<org>/iam/staff-grant/<id>` a grant to garam's staff. They are on a row of kind `company` alone, and no task links them. Its `preview` is `read` and its `title` the organization's name for every reader; an owner alone opens it.
+         *     `grn:<org>/iam/bot/<bot>/email-thread/<id>` is a thread of a bot's email, with `#email=<id>` or `#send=<id>` a place in it, and `grn:<org>/iam/email-domain/<id>` an email domain. Its `preview` is `hidden` for anybody who may not read that email, and the title is then empty.
          *     Outside garam it is an `https` address.
          *     Two links are the same where they are equal as text. A search by `link` compares without the locator.
          */
@@ -15625,6 +17381,24 @@ export interface components {
         provider: string;
         /** @description A registered bot's mail identifier. */
         registeredBotMailId: string;
+        /** @description The identifier of an email domain. */
+        emailDomain: string;
+        /** @description The identifier of an email address. */
+        emailAddress: string;
+        /** @description The identifier of an email thread. */
+        emailThread: string;
+        /** @description The identifier of an email. */
+        email: string;
+        /** @description The identifier of an attachment of an email. */
+        emailAttachment: string;
+        /** @description The identifier of a send. */
+        emailSend: string;
+        /** @description Of a bot's declaration or a personal bot: delete the bot's email for good with it (ADR-0482 decision 24). Without it the email is kept, and waits for an administrator to name who is responsible for it. */
+        deleteBotEmailToo: boolean;
+        /** @description The identifier of a download of the organization's data. */
+        orgExport: string;
+        /** @description The identifier of a grant to garam's staff. */
+        staffGrant: string;
         /** @description The identifier of a piece of a team's mail. */
         teamMailId: string;
         /** @description The GRN of the other member or bot, or of the group. */
@@ -15757,6 +17531,12 @@ export interface components {
         remoteAfter: number;
         /** @description A task's ID. */
         taskId: string;
+        /** @description A run's ID, as garam made it. */
+        botRun: string;
+        /** @description The ID of an automation of a cluster's bot. */
+        botAutomation: string;
+        /** @description The ID of a wait of a cluster's bot. */
+        botWait: string;
         /** @description A task comment's ID. */
         taskComment: string;
         /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
@@ -15770,6 +17550,8 @@ export interface components {
         AcceptRanges: "bytes";
         /** @description Changes with the file's bytes; `If-Range` takes it. */
         CoworkFileETag: string;
+        /** @description Answered to a bot in a run that is given nothing with outside words: how many entries of this page were left out for the mark alone. One the bot, its owner or who asked may not read is not counted. */
+        OutsideLeftOut: number;
         /** @description An answer carrying a credential is never cached (RFC 6749 §5.1). */
         NoStore: "no-store";
         /** @description The contract version this answer follows, `operation-authority.v1`. */
@@ -19940,7 +21722,7 @@ export interface operations {
                 to?: string;
                 /** @description At least 2 characters of a name. It finds the lines of the people, bots and things so named now, up to 50 of them, and the lines that hold such a name. Where there are more, `qHasMore` says so. */
                 q?: string;
-                /** @description Whether to answer the lines that nobody of the organization caused, such as a cluster's connector asking or garam's own upkeep. They are left out where absent. A line whose actor is not known is always answered. */
+                /** @description Whether to answer the lines that nobody of the organization caused, such as a cluster's connector asking or garam's own upkeep. They are left out where absent. A line whose actor is not known, a line of kind `staff`, and a line of what garam did to a domain or to an organization's sending, is always answered. */
                 automatic?: boolean;
                 /** @description At most this many lines; 0 or absent mean 50, and anything above 100 means 100. */
                 pageSize?: number;
@@ -19969,6 +21751,311 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             503: components["responses"]["Error"];
+        };
+    };
+    listOrgExports: {
+        parameters: {
+            query?: {
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the downloads. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgExportPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    prepareOrgExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The download that was asked for, `preparing`. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgExport"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    deleteOrgExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The identifier of a download of the organization's data. */
+                export: components["parameters"]["orgExport"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    cancelOrgExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The identifier of a download of the organization's data. */
+                export: components["parameters"]["orgExport"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The download is canceled. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    downloadOrgExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The identifier of a download of the organization's data. */
+                export: components["parameters"]["orgExport"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    /** @description The `size` of the download. An answer that ends short of it is not the whole file. */
+                    "Content-Length"?: number;
+                    "Content-Disposition"?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    listOrgExportPassed: {
+        parameters: {
+            query?: {
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The identifier of a download of the organization's data. */
+                export: components["parameters"]["orgExport"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of what was passed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgExportPassedPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listStaffGrants: {
+        parameters: {
+            query?: {
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the grants. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffGrantPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    allowStaffAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffGrantRequest"];
+            };
+        };
+        responses: {
+            /** @description The grant. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffGrant"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    changeStaffAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The identifier of a grant to garam's staff. */
+                grant: components["parameters"]["staffGrant"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffGrantRequest"];
+            };
+        };
+        responses: {
+            /** @description The grant that replaces the one named. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffGrant"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    endStaffAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The identifier of a grant to garam's staff. */
+                grant: components["parameters"]["staffGrant"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The grant has ended. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     listApps: {
@@ -20584,6 +22671,36 @@ export interface operations {
             404: components["responses"]["Error"];
         };
     };
+    forgetInstanceBotRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description An installation's identifier, its app's slug. */
+                installation: components["parameters"]["installation"];
+                /** @description Instance identifier (the last GRN segment). */
+                instance: components["parameters"]["instance"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cleared. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     reissueInstanceRegistrationToken: {
         parameters: {
             query?: never;
@@ -20743,6 +22860,8 @@ export interface operations {
             query?: {
                 /** @description The ID of the PC the bot's record names, as `PersonalBot.pc` has it. */
                 pc?: components["parameters"]["personalBotPC"];
+                /** @description Of a bot's declaration or a personal bot: delete the bot's email for good with it (ADR-0482 decision 24). Without it the email is kept, and waits for an administrator to name who is responsible for it. */
+                deleteEmail?: components["parameters"]["deleteBotEmailToo"];
             };
             header?: never;
             path: {
@@ -22218,6 +24337,7 @@ export interface operations {
             /** @description The waiting mail. */
             200: {
                 headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -22226,6 +24346,7 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
@@ -22288,6 +24409,7 @@ export interface operations {
             /** @description The conversations. */
             200: {
                 headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -22324,6 +24446,7 @@ export interface operations {
             /** @description The messages. */
             200: {
                 headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -22457,6 +24580,7 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -23793,7 +25917,10 @@ export interface operations {
     };
     deleteInstanceDeclaration: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Of a bot's declaration or a personal bot: delete the bot's email for good with it (ADR-0482 decision 24). Without it the email is kept, and waits for an administrator to name who is responsible for it. */
+                deleteEmail?: components["parameters"]["deleteBotEmailToo"];
+            };
             header?: never;
             path: {
                 /** @description Organization identifier (the last GRN segment). */
@@ -25353,6 +27480,7 @@ export interface operations {
             /** @description The nodes. */
             200: {
                 headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -25918,6 +28046,7 @@ export interface operations {
             /** @description The nodes found. */
             200: {
                 headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -25973,6 +28102,7 @@ export interface operations {
             /** @description The nodes that link it. */
             200: {
                 headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -26006,6 +28136,7 @@ export interface operations {
             /** @description The nodes. */
             200: {
                 headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -26168,6 +28299,7 @@ export interface operations {
             /** @description The tree. */
             200: {
                 headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -26526,6 +28658,7 @@ export interface operations {
             /** @description The messages. */
             200: {
                 headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -26815,6 +28948,7 @@ export interface operations {
             /** @description The conversations. */
             200: {
                 headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -27228,6 +29362,7 @@ export interface operations {
             /** @description The templates. */
             200: {
                 headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -27273,6 +29408,7 @@ export interface operations {
             /** @description The pages. */
             200: {
                 headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -27675,6 +29811,7 @@ export interface operations {
             /** @description The blocks. */
             200: {
                 headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -27975,6 +30112,7 @@ export interface operations {
             /** @description The pages. */
             200: {
                 headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -28080,6 +30218,7 @@ export interface operations {
             /** @description The pages. */
             200: {
                 headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -28112,6 +30251,7 @@ export interface operations {
             /** @description The pages. */
             200: {
                 headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -28631,6 +30771,7 @@ export interface operations {
             /** @description The tasks. */
             200: {
                 headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -28661,6 +30802,7 @@ export interface operations {
             /** @description The questions. */
             200: {
                 headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -28783,6 +30925,7 @@ export interface operations {
             /** @description The task. */
             200: {
                 headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -28917,6 +31060,7 @@ export interface operations {
             /** @description The tasks. */
             200: {
                 headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -28954,6 +31098,7 @@ export interface operations {
             /** @description The notices. */
             200: {
                 headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -29020,6 +31165,7 @@ export interface operations {
             /** @description The pages. */
             200: {
                 headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -29854,6 +32000,7 @@ export interface operations {
             /** @description The pages. */
             200: {
                 headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -29961,6 +32108,7 @@ export interface operations {
             /** @description The conversations. */
             200: {
                 headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -30282,6 +32430,7 @@ export interface operations {
             /** @description The products. */
             200: {
                 headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -30644,6 +32793,7 @@ export interface operations {
             /** @description The orders. */
             200: {
                 headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -31365,6 +33515,7 @@ export interface operations {
             /** @description The tasks. */
             200: {
                 headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -31504,6 +33655,41 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    confirmTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A task's ID. */
+                task: components["parameters"]["taskId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskConfirmation"];
+            };
+        };
+        responses: {
+            /** @description The task after it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     listTaskMoves: {
         parameters: {
             query?: {
@@ -31526,6 +33712,7 @@ export interface operations {
             /** @description The moves. */
             200: {
                 headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -31597,6 +33784,7 @@ export interface operations {
             /** @description The questions. */
             200: {
                 headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -31720,6 +33908,7 @@ export interface operations {
             /** @description The comments. */
             200: {
                 headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -32070,6 +34259,7 @@ export interface operations {
             /** @description The tasks. */
             200: {
                 headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -32077,6 +34267,639 @@ export interface operations {
                 };
             };
             400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    beginBotRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotRunBeginning"];
+            };
+        };
+        responses: {
+            /** @description The run. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotRunHeld"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            /** @description Past a limit of the bot or of who asked; the row waits until `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds until the run may begin. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Error"];
+                };
+            };
+            503: components["responses"]["Error"];
+        };
+    };
+    renewBotRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+                /** @description A run's ID, as garam made it. */
+                run: components["parameters"]["botRun"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotRunRenewal"];
+            };
+        };
+        responses: {
+            /** @description The run as it stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotRunHeld"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    endBotRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+                /** @description A run's ID, as garam made it. */
+                run: components["parameters"]["botRun"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotRunEnding"];
+            };
+        };
+        responses: {
+            /** @description Ended. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listBotRuns: {
+        parameters: {
+            query?: {
+                /** @description List the runs in this state alone. */
+                state?: components["schemas"]["BotRunState"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The runs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotRunList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getBotRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+                /** @description A run's ID, as garam made it. */
+                run: components["parameters"]["botRun"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotRun"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    stopBotRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+                /** @description A run's ID, as garam made it. */
+                run: components["parameters"]["botRun"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Told to stop, or ended before. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    restartBotRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+                /** @description A run's ID, as garam made it. */
+                run: components["parameters"]["botRun"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description It waits to start. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getBotWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description How it stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotWork"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    updateBotWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotWorkChange"];
+            };
+        };
+        responses: {
+            /** @description How it stands after it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotWork"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getOrgBotWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description How it stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgBotWork"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    updateOrgBotWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrgBotWorkChange"];
+            };
+        };
+        responses: {
+            /** @description How it stands after it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgBotWork"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listBotAutomations: {
+        parameters: {
+            query?: {
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The automations. */
+            200: {
+                headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotAutomationList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    createBotAutomation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotAutomationDraft"];
+            };
+        };
+        responses: {
+            /** @description The automation. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotAutomation"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getBotAutomation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+                /** @description The ID of an automation of a cluster's bot. */
+                automation: components["parameters"]["botAutomation"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The automation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotAutomation"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteBotAutomation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+                /** @description The ID of an automation of a cluster's bot. */
+                automation: components["parameters"]["botAutomation"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    updateBotAutomation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+                /** @description The ID of an automation of a cluster's bot. */
+                automation: components["parameters"]["botAutomation"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotAutomationChange"];
+            };
+        };
+        responses: {
+            /** @description The automation after it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotAutomation"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listBotWaits: {
+        parameters: {
+            query?: {
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The waits. */
+            200: {
+                headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotWaitList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    createBotWait: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotWaitDraft"];
+            };
+        };
+        responses: {
+            /** @description The wait. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotWait"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteBotWait: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+                /** @description The ID of a wait of a cluster's bot. */
+                wait: components["parameters"]["botWait"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Taken back. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
@@ -32146,6 +34969,930 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    listEmailDomains: {
+        parameters: {
+            query?: {
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the domains, the newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailDomainPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    connectEmailDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailDomainRequest"];
+            };
+        };
+        responses: {
+            /** @description The domain, `pending`, with the records to write. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailDomain"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getEmailDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The identifier of an email domain. */
+                domain: components["parameters"]["emailDomain"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The domain. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailDomain"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    removeEmailDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The identifier of an email domain. */
+                domain: components["parameters"]["emailDomain"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Disconnected. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    checkEmailDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The identifier of an email domain. */
+                domain: components["parameters"]["emailDomain"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The domain as the look left it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailDomain"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            /** @description Past a limit, until `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds until the domain may be looked at again. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Error"];
+                };
+            };
+            503: components["responses"]["Error"];
+        };
+    };
+    askForEmailDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Asked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    removeEmailReturn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailReturnRemoval"];
+            };
+        };
+        responses: {
+            /** @description The address can be written to. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    listEmailAddresses: {
+        parameters: {
+            query?: {
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the addresses. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailAddressPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    forwardEmailAddress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailAddressForward"];
+            };
+        };
+        responses: {
+            /** @description The address, `unconfirmed`, with the forwarding address to set up. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailAddress"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getEmailAddress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The identifier of an email address. */
+                address: components["parameters"]["emailAddress"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The address. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailAddress"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    giveEmailAddress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The identifier of an email address. */
+                address: components["parameters"]["emailAddress"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailAddressHolder"];
+            };
+        };
+        responses: {
+            /** @description The address as it now stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailAddress"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    confirmEmailAddress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The identifier of an email address. */
+                address: components["parameters"]["emailAddress"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The email is on its way. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            /** @description Past a limit, until `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds until another may be sent. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Error"];
+                };
+            };
+            503: components["responses"]["Error"];
+        };
+    };
+    getBotEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bot's email. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotEmail"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    setBotEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotEmailSettings"];
+            };
+        };
+        responses: {
+            /** @description The settings as they now stand. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotEmail"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteBotEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    nameBotEmailResponsible: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotEmailResponsible"];
+            };
+        };
+        responses: {
+            /** @description The bot's email. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotEmail"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    listUnownedEmail: {
+        parameters: {
+            query?: {
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the bots. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnownedEmailPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    listBotEmailThreads: {
+        parameters: {
+            query?: {
+                /** @description List the spam folder in place of the threads. */
+                spam?: boolean;
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the threads. */
+            200: {
+                headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailThreadPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getBotEmailThread: {
+        parameters: {
+            query?: {
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+                /** @description The identifier of an email thread. */
+                thread: components["parameters"]["emailThread"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the thread. */
+            200: {
+                headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailThreadDetail"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    deleteBotEmailThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+                /** @description The identifier of an email thread. */
+                thread: components["parameters"]["emailThread"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    restoreBotEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+                /** @description The identifier of an email. */
+                email: components["parameters"]["email"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Taken out. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getBotEmailAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+                /** @description The identifier of an email. */
+                email: components["parameters"]["email"];
+                /** @description The identifier of an attachment of an email. */
+                attachment: components["parameters"]["emailAttachment"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The content. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listBotEmailSends: {
+        parameters: {
+            query?: {
+                /** @description List the sends in this state alone. */
+                state?: components["schemas"]["EmailSendState"];
+                /** @description List the sends of this thread alone. */
+                thread?: string;
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the sends. */
+            200: {
+                headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailSendPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    sendBotEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailSendRequest"];
+            };
+        };
+        responses: {
+            /** @description The send. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailSend"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            /** @description Past a limit, until `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds until the bot may send again. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Error"];
+                };
+            };
+            503: components["responses"]["Error"];
+        };
+    };
+    getBotEmailSend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+                /** @description The identifier of a send. */
+                send: components["parameters"]["emailSend"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The send. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailSend"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getBotEmailSendAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+                /** @description The identifier of a send. */
+                send: components["parameters"]["emailSend"];
+                /** @description The identifier of an attachment of an email. */
+                attachment: components["parameters"]["emailAttachment"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The content. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    answerBotEmailSend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+                /** @description The identifier of a send. */
+                send: components["parameters"]["emailSend"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailSendAnswer"];
+            };
+        };
+        responses: {
+            /** @description The send as it now stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailSend"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            /** @description Past a limit, until `Retry-After`. */
+            429: {
+                headers: {
+                    /** @description Seconds until it may be sent. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Error"];
+                };
+            };
+            503: components["responses"]["Error"];
+        };
+    };
     listBotInbox: {
         parameters: {
             query?: {
@@ -32155,6 +35902,8 @@ export interface operations {
                 unread?: boolean;
                 /** @description List the rows of this link alone; its locator is not compared. */
                 link?: components["schemas"]["ResourceLink"];
+                /** @description List only the rows that started a run, or with false those that did not. */
+                started?: boolean;
                 /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
                 pageSize?: components["parameters"]["pageSize"];
                 /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
@@ -32174,6 +35923,7 @@ export interface operations {
             /** @description The rows. */
             200: {
                 headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
                     [name: string]: unknown;
                 };
                 content: {

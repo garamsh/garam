@@ -9,7 +9,7 @@ import '../design/theme.dart';
 import '../l10n/app_localizations.dart';
 import 'devices_port.dart';
 
-/// Where the number a browser shows is typed. It answers what
+/// Where the number a new PC shows is typed. It answers what
 /// [AddNumbers.type] does, the exception that ended the approval, or null
 /// where the person turned back.
 class NumberEntryScreen extends StatefulWidget {

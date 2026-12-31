@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../devices/list_differs.dart';
 import '../design/notice.dart';
 import '../devices/sheet.dart';
 import '../host/host_port.dart';
@@ -17,11 +18,15 @@ class ChatScreen extends StatefulWidget {
     required this.host,
     required this.chatId,
     required this.now,
+    this.onRelink,
   });
 
   final HostPort host;
   final String chatId;
   final DateTime Function() now;
+
+  /// Joins the account's list, where this phone is in another.
+  final VoidCallback? onRelink;
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -29,6 +34,7 @@ class ChatScreen extends StatefulWidget {
 
 class _ChatScreenState extends State<ChatScreen> {
   late final _chat = widget.host.watchChat(widget.chatId);
+  late final _home = widget.host.watchHome();
 
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
@@ -70,13 +76,12 @@ class _ChatScreenState extends State<ChatScreen> {
                           ),
                         ),
                 ),
-                if (chat != null && chat.pcLost)
-                  Notice(Words.of(context).pcLostHow)
-                else if (chat != null)
-                  Composer(
-                    botName: chat.botName,
-                    onSend: (text) => widget.host.send(widget.chatId, text),
-                  ),
+                StreamBuilder<Home>(
+                  stream: _home,
+                  builder: (context, home) => home.data is OtherListHome
+                      ? ListDiffers(onRelink: widget.onRelink, docked: true)
+                      : _foot(chat),
+                ),
               ],
             );
           },
@@ -84,4 +89,13 @@ class _ChatScreenState extends State<ChatScreen> {
       ),
     ),
   );
+
+  Widget _foot(Chat? chat) {
+    if (chat == null) return const SizedBox.shrink();
+    if (chat.pcLost) return Notice(Words.of(context).pcLostHow);
+    return Composer(
+      botName: chat.botName,
+      onSend: (text) => widget.host.send(widget.chatId, text),
+    );
+  }
 }

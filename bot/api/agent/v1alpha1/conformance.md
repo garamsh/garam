@@ -27,6 +27,7 @@ The tests of `README.md`'s requirements: what each one is, and how a new adapter
 | SES-3 | `SES-3/delete is idempotent and frees the adapter` |
 | TASK-1 | `TASK-1/a task is idempotent by identifier and one runs at a time` |
 | TASK-2 | `TASK-2/a stopped task ends stopped` |
+| LEFT-1 | None. The suite's harness leaves no process and the suite sees none, so `internal/agentserver`'s `TestServer_BeginsNothingWhileAProcessOfAnEndedTaskIsLeft` holds the state and what it holds back, and `internal/runleft`'s and each adapter's own tests which processes end. `internal/runleft` holds `seesLeft`, which the suite cannot check from outside. The suite reads `ending` as a state that passes |
 | EVT-1 | `EVT-1/events are numbered from 1 and read after a sequence number`, `EVT-1/an events read holds until an event is added` |
 | EVT-3 | `EVT-3/an events answer is bounded and read on from`, for an adapter whose `info` answers 0.17.0 or later; skipped otherwise. It asks the harness to repeat a long text, so a harness that answers briefly leaves the bound easily kept, and each implementation's own tests hold its cutting |
 | STEP-3 | None. The suite cannot make a harness's tool answer at length, so `api/agent/v1alpha1`'s own tests and the adapters' server's hold the cutting and the splitting |

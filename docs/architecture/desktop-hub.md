@@ -1210,10 +1210,11 @@ for. No webhook is made for such a bot, and one there
 is deleted. In developer mode, where the daemon runs every bot so and
 names none, a webhook is refused and kept, and its requests wait until
 the mode is off. A wait of its own wakes it, as a meeting of the owner's
-does. A wait is kept with how its bot's isolation stood when it was
-made, the bot's identity and when it was last switched, and that value is
-empty for a bot never switched. A wait is dropped once it reads
-otherwise, and one line in the bot's chat says which waits ended and
+does. A wait is kept with how its bot's isolation stood when the turn
+that asked for it was first given, the bot's identity and when it was
+last switched, and that value is empty for a bot never switched; where
+the daemon did not tell it then, it is read when the wait is asked for. A
+wait is dropped once it reads otherwise, and one line in the bot's chat says which waits ended and
 why; the line gives no task. While it cannot be read the wait wakes
 nobody, and so it is at a daemon that says a bot runs without isolation
 and not since when. A wait kept before waits held the value counts as
@@ -1262,6 +1263,22 @@ refuse such a bot when they are built (decision 16).
   it runs so ([ADR-0457](./adr/0457-an-approved-browser-talks-with-the-bots-of-the-owners-pc-and-a-bot-without-isolation-is-used-and-known-only-at-its-pc.md)).
 - A PC in developer mode comes up with every bot isolated, and the app
   asks once which should not be.
+- One service switches a bot's isolation, so every way of switching
+  takes the same steps. Turning it off asks for no password where the
+  bot may not run so or has neither a login of its own nor a key, or
+  while a turn of it is given or waits: those are stopped, and a bot with
+  a task in hand with them, only on the owner's word. No turn of it is
+  given until the switch is over. It holds the seats' bots stopped before the password, runs the package's program
+  under it, waits for the daemon to say the bot runs so, and then ends
+  the bot's webhooks. A step that fails leaves each bot as it was: an
+  entry that may have been written is removed again. Whether a bot may
+  run so is the daemon's answer. Turning it on asks for nothing, then
+  signs out and removes the bot's own login.
+- The bots a switch stops are kept in `hub.db` until they are started
+  again, by the switch or by the app's next start. A seat's bot is
+  started once no bot of the PC runs without isolation, and not where it
+  has since left the seat or been cut off. Its owner's own start or stop
+  of a bot drops it from them.
 
 ## Chat, mail and permission
 

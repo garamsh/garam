@@ -51,6 +51,7 @@ func (s *service) entry(o *object) v1alpha1.Entry {
 			entry.Identity, _ = s.identifyLocked(o.name, bot)
 			unisolated, changed := s.saysUnisolatedLocked(bot)
 			entry.Unisolated = unisolated
+			entry.Unisolatable = s.unisolatableLocked(bot)
 			if !changed.IsZero() {
 				entry.IsolationChangedAt = &changed
 			}

@@ -179,6 +179,12 @@ func TestEngineAccounts_ABotsOwnLoginIsNoAccountOfThePC(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, listed, 1)
 	assert.Equal(t, "default", listed[0].ID)
+
+	own, err := place.New(nil).OwnAccounts(t.Context(), reference.AccountHarness)
+
+	require.NoError(t, err)
+	require.Len(t, own, 1)
+	assert.Equal(t, "0a1b", own[0].ID)
 }
 
 // A Bot's answer changes with its identity and with each switch of its

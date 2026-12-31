@@ -48,6 +48,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/secretservice"
 	"github.com/garamsh/garam/garam-desktop/internal/skill/catalog"
 	skillgithub "github.com/garamsh/garam/garam-desktop/internal/skill/github"
+	stoppedsqlite "github.com/garamsh/garam/garam-desktop/internal/stopped/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
 	"github.com/garamsh/garam/garam-desktop/internal/update"
 	"github.com/garamsh/garam/garam-desktop/internal/webkitgtk"
@@ -283,6 +284,9 @@ func main() {
 		},
 	}, closing, handed)
 	daemon := app.NewDaemonUpdate(run, runner, local, place.ClockSleep, func() { wails.Event.Emit(app.DaemonChanged) })
+	stops := stoppedsqlite.New(db)
+	switcher := app.NewIsolationSwitchService(runner, local, hub.Registered,
+		hub.Participants, hub.Messages, hub.Automations.Purge, stops)
 	daemonService := app.NewDaemonService(runner, app.UserDaemonFolders(), hub.Registered)
 	options := application.Options{
 		Name: "garam",
@@ -299,7 +303,7 @@ func main() {
 		Services: []application.Service{
 			app.Bound(app.NewPlaceService(local, personalBots, func(folder string) error {
 				return wails.Env.OpenFileManager(folder, false)
-			}, hub.Registered, app.WithChats(chats), app.WithPauses(hub.Errands), app.WithSpent(hub.Secrets.Spent), app.WithSecrets(hub.Secrets))),
+			}, hub.Registered, app.WithChats(chats), app.WithPauses(hub.Errands), app.WithSpent(hub.Secrets.Spent), app.WithSecrets(hub.Secrets), app.WithStops(stops))),
 			app.Bound(app.NewBotStatusService(local, hub.Participants, hub.Board, hub.Material)),
 			app.Bound(app.NewMaterialService(hub.Material)),
 			app.Bound(app.NewLoginService(local)),
@@ -423,6 +427,8 @@ func main() {
 	// A daemon the install enabled and nothing has started yet is started.
 	if platform.BotsHere {
 		go app.StartUnrunDaemon(working, daemonService)
+		// What a switch of isolation left stopped in an earlier run is started.
+		go app.ResumeStopped(working, switcher)
 	}
 	options.KeyBindings = pageKeys(runtime.GOOS)
 	handKey := fileserve.Shut(&options, files.Origin())

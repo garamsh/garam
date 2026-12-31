@@ -208,6 +208,7 @@ const BY_REASON: Record<string, () => string> = {
     "This domain already receives mail. Use a subdomain so that mail is not interrupted.",
   "email.domain_limit": () =>
     "No more domains can be added now. Remove one, or try again later.",
+  "email.attachment": () => "Attach a page or a file of this organization.",
   "email.domain_name": () => "This domain can't be connected. Check the name.",
   "email.domain_state": () =>
     "The domain isn't ready for this. Check its records.",
@@ -216,6 +217,8 @@ const BY_REASON: Record<string, () => string> = {
   "email.looked_recently": () =>
     "The records were just checked. Try again in a minute.",
   "email.off": () => "Email is off for this bot.",
+  "email.registration_ended": () =>
+    "This bot's registration ended. An administrator names who reads its email.",
   "email.reader": () => "Only active members and teams can be added.",
   "email.recipient_reported": () =>
     "This address reported an email as spam. It can't be written to again.",
@@ -228,6 +231,8 @@ const BY_REASON: Record<string, () => string> = {
     "This email changed. Read it again before you answer.",
   "email.send_limit": () => "Too many emails in 24 hours. Try again later.",
   "email.send_state": () => "This email was already answered.",
+  "email.settings_changed": () =>
+    "Someone changed these settings. Look at them again.",
   "email.sending_stopped": () =>
     "Sending is stopped for your organization. Contact support.",
   "email.too_large": () =>
@@ -358,6 +363,7 @@ export const MAPPED_REASONS: readonly string[] = Object.keys(BY_REASON);
  * `bot.no_asker`, `bot.no_run`, `bot.outside_words`, `bot.started`,
  * `bot.too_deep`, `wait.time` and `wait.too_many` refuse a bot, or the
  * place that runs it, and no screen is told.
+ * `email.send_reused` refuses a bot's send, and no screen is told.
  * `other_site` refuses a cookie's write made from another origin, which
  * a screen of garam's own does not make.
  *
@@ -387,6 +393,7 @@ export const UNMAPPED_REASONS: readonly string[] = [
   "bot.too_deep",
   "chat.asked",
   "chat.no_turn",
+  "email.send_reused",
   "id_token_rejected",
   "invalid_dpop_proof",
   "other_site",

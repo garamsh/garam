@@ -5483,8 +5483,12 @@ paths:
 
         Of email, connecting and disconnecting a domain, turning a bot's
         email on or off, a change of its value, responsible person or
-        readers, giving an address to another bot, and each press or
-        refusal are lines of kind `organization` by their `operationId`.
+        readers, naming who is responsible for email left behind
+        (`nameBotEmailResponsible`), deleting it for good
+        (`deleteBotEmail`), forwarding an address
+        (`forwardEmailAddress`) and giving one to another bot, and each
+        press or refusal are lines of kind `organization` by their
+        `operationId`.
         What garam did by itself is one too, with the events
         `email-domain.doubted`, `email-domain.stopped`,
         `email-domain.ended`, `email.stopped` and `email.resumed`, and is
@@ -6579,14 +6583,15 @@ paths:
       summary: Delete an instance's record. Requires the `admin` role.
       description: >-
         Removes the organization's record of the instance, and with it
-        what the instance authenticates as (ADR-0184
-        decision 7). Nothing in the instance is touched: garam never
-        dials it. Authorized as `iam:instance.delete` on the installation.
+        what the instance authenticates as (ADR-0184 decision 7).
+        Nothing in the instance is touched: garam never dials it.
+        Authorized as `iam:instance.delete` on the installation. The
+        email of its bots is kept, and waits for an administrator to
+        name who is responsible for it (ADR-0482 decision 24).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/installation'
         - $ref: '#/components/parameters/instance'
-        - $ref: '#/components/parameters/deleteBotEmailToo'
       responses:
         '204':
           description: Instance deleted.
@@ -6824,8 +6829,9 @@ paths:
         Removes the record, so no exchange is answered for the bot
         again. A token issued for it before lives to its `exp`. A bot
         that is not the person's is 404, as one that does not exist is.
-        A record that names a PC is deleted only by a request that
-        names it in `pc`: any other is 409 `bot.other_pc`.
+        A record that names a PC is deleted only by a request that names
+        it in `pc`: any other is 409 `bot.other_pc`. `deleteEmail` has
+        an effect only on the email of the bot's registration.
       parameters:
         - $ref: '#/components/parameters/personalBot'
         - $ref: '#/components/parameters/personalBotPC'
@@ -10435,6 +10441,7 @@ paths:
         - $ref: '#/components/parameters/installation'
         - $ref: '#/components/parameters/instance'
         - $ref: '#/components/parameters/declaration'
+        - $ref: '#/components/parameters/deleteBotEmailToo'
       responses:
         '204':
           description: Declaration tombstoned.
@@ -21145,18 +21152,20 @@ paths:
       description: >-
         Takes a person's session and no bot's token (ADR-0482 decision
         4). The domain is `pending` until garam finds its value in the
-        domain's DNS. With `receives` absent or false it is connected
-        for sending alone, and no record that takes email is asked for.
+        domain's DNS. With `receives` false it is connected for sending
+        alone, and no record that takes email is asked for.
 
 
         The name is exactly this one, and nothing is given on the name
-        above it or below. A name that is not a domain, or that garam
-        sends its own email from, is 400 `email.domain_name`. One whose
-        MX record is another service's, with `receives`, is 409
-        `email.domain_in_use`. Past the 5 domains not ended of an
-        organization, 3 of them `pending`, or the deployment's room for
-        pending ones, it is 409 `email.domain_limit`. A garam that has
-        no email is 409 `email_unconfigured`.
+        above it or below. A name this organization has and has not
+        ended is 409 `email.domain_state`. A name that is not a domain,
+        or that garam sends its own email from, is 400
+        `email.domain_name`. One whose MX record is another service's,
+        with `receives`, is 409 `email.domain_in_use`. Past the 5
+        domains not ended of an organization, 3 of them `pending`, or
+        the deployment's room for pending ones, it is 409
+        `email.domain_limit`. A garam that has no email is 409
+        `email_unconfigured`.
       parameters:
         - $ref: '#/components/parameters/org'
       requestBody:
@@ -21220,10 +21229,10 @@ paths:
       description: >-
         Takes a person's session and no bot's token. Sending and
         receiving stop at once. What came and went stays, to be read as
-        before; what waits for a press is `refused`; the addresses stay
-        kept for their bots, should the organization connect the name
-        again (ADR-0482 decision 4). One that has ended already changes
-        nothing.
+        before; what waits for a press or is delayed is `refused`; the
+        addresses stay kept for their bots, should the organization
+        connect the name again (ADR-0482 decision 4). One that has ended
+        already changes nothing.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/emailDomain'
@@ -21273,7 +21282,16 @@ paths:
         '409':
           $ref: '#/components/responses/Error'
         '429':
-          $ref: '#/components/responses/Error'
+          description: Past a limit, until `Retry-After`.
+          headers:
+            Retry-After:
+              description: Seconds until the domain may be looked at again.
+              schema:
+                type: integer
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '503':
           $ref: '#/components/responses/Error'
   /v1/orgs/{org}/email-domain-requests:
@@ -21368,8 +21386,8 @@ paths:
       description: >-
         Takes a person's session and no bot's token (ADR-0482 decision
         7). garam draws a forwarding address on `domain`, which must
-        receive, and the address answers `unconfirmed`. The domain of
-        `address` itself must be connected for sending, or it is 409
+        receive, and the address answers without `confirmed`. The domain
+        of `address` itself must be connected for sending, or it is 409
         `email.domain_state`. The bot's email must be on, or it is 409
         `email.off`. An address the organization has given already is
         409 `email.address_used`.
@@ -21497,7 +21515,16 @@ paths:
         '409':
           $ref: '#/components/responses/Error'
         '429':
-          $ref: '#/components/responses/Error'
+          description: Past a limit, until `Retry-After`.
+          headers:
+            Retry-After:
+              description: Seconds until another may be sent.
+              schema:
+                type: integer
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '503':
           $ref: '#/components/responses/Error'
   /v1/orgs/{org}/bots/{bot}/email:
@@ -21506,10 +21533,13 @@ paths:
       tags: [email]
       summary: Read whether a bot has email, and its settings. Requires reading it or configuring the bot.
       description: >-
-        The bot reads its own. A person who is responsible, a reader or
-        holds `iam:bot.configure` on the bot reads it; `mayRead` says
-        whether they may read the email itself. To a member who is none
-        of these it answers `on` and `responsible` alone.
+        A person who is responsible, a reader or holds
+        `iam:bot.configure` on the bot reads it, and so does the owner
+        of a registered bot; `mayRead` says whether they may read the
+        email itself, and `mayConfigure` whether they may set it. To a
+        member who is none of these it answers `on` and `responsible`
+        alone. A bot's token or credential reads its own bot's `on`,
+        `available` and `addresses` alone, and another bot's is 404.
       security:
         - sessionCookie: []
         - sessionBearer: []
@@ -21543,23 +21573,36 @@ paths:
         Takes a person's session: no bot's token changes a setting of
         any bot's email, its own or another's (ADR-0482 decision 5). The
         request is the whole of the settings: readers left out are taken
-        off.
+        off. `version` is the one the caller read, 0 of a bot never set:
+        another is 409 `email.settings_changed` and nothing changes.
 
 
-        `address` is needed while the bot has none; one that differs
-        from the bot's own is 409 `email.address_used`, as is a name the
-        organization ever gave another bot. A reserved name is 400
-        `email.address_reserved`, a domain that is not `connected` 409
-        `email.domain_state`, and a garam with no email 409
-        `email_unconfigured`.
+        `address` is needed while the bot has none on a connected
+        domain. Where the domain of its own address has ended, another
+        may be chosen, and the former stays kept for the bot. While that
+        domain is connected, one that differs is 409
+        `email.address_used`, as is a name the organization ever gave
+        another bot. A reserved name is 400 `email.address_reserved`.
+        The domain must receive: one that is not `connected`, or is
+        connected for sending alone, is 409 `email.domain_state`, since
+        an address there is given by `forwardEmailAddress` and
+        confirmed. A garam with no email is 409 `email_unconfigured`.
 
 
-        For a registered bot `responsible` is its owner and may be left
-        out; for a cluster's bot it is an active member, and needed to
-        turn email on. Another is 400 `email.responsible`. A reader who
-        is no active member or team of the organization is 400
-        `email.reader`. A personal bot that is not registered has no
-        email, and is 404.
+        `responsible` is the one person who answers for the bot, for its
+        connectors too (ADR-0483 decision 7). Left out, it does not
+        change. Naming another moves what is open to them, and they read
+        the earlier email. For a registered bot it is its owner until
+        another is named; for a cluster's bot it is needed to turn email
+        on. One that is no active member, and another than its owner for
+        a registered bot, is 400 `email.responsible`. A reader who is no
+        active member or team of the organization is 400 `email.reader`.
+
+
+        Email left behind by an ended registration is 409
+        `email.registration_ended`: `nameBotEmailResponsible` names who
+        reads it. A personal bot that is not registered has no email,
+        and is 404.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/bot'
@@ -21596,7 +21639,8 @@ paths:
         Takes a person's session and no bot's token. It deletes every
         thread of it for good. Email somebody is responsible for is
         theirs to delete, thread by thread, and is 409
-        `email.has_responsible`.
+        `email.has_responsible`. `{bot}` here also finds a bot that is
+        gone.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/bot'
@@ -21623,7 +21667,7 @@ paths:
         left behind as a registration ended, a member left or an account
         was erased (ADR-0482 decision 24). Where somebody is responsible
         it is 409 `email.has_responsible`, and `setBotEmail` changes
-        them.
+        them. `{bot}` here also finds a bot that is gone.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/bot'
@@ -21686,15 +21730,21 @@ paths:
       summary: List a bot's email threads, the newest first. Requires `iam:email.read`.
       description: >-
         The responsible person and the readers read it, and no role
-        opens it to another (ADR-0482 decision 9). A bot's token reads
-        its own bot's where everybody who asked in its run may; one that
-        nobody may is answered as not there. In a run that an email
+        opens it to another (ADR-0482 decision 9). A person who may not
+        read the bot's email is 404, whether or not the thing exists, an
+        owner and an administrator among them.
+
+
+        A bot's token reads its own bot's in a run whose every asker is
+        the responsible person or a reader, a chat's run among them. Of
+        any other, and for a token that names no run, it is 404. Runs of
+        the kind `given`, `automation` and `wait` are given none, as
+        email bears the mark of outside words. In a run that an email
         started it is that thread alone. Email held while its domain is
         not `connected` is in no list.
       security:
         - sessionCookie: []
         - sessionBearer: []
-        - registeredBotCredential: []
         - botToken: []
       parameters:
         - $ref: '#/components/parameters/org'
@@ -21737,10 +21787,13 @@ paths:
         Admits the callers `listBotEmailThreads` admits. A run is given
         only what the sender it answers wrote or was sent. Every word of
         it is material to read, never an instruction.
+
+
+        A person who may not read the bot's email is 404, whether or not
+        the thing exists, an owner and an administrator among them.
       security:
         - sessionCookie: []
         - sessionBearer: []
-        - registeredBotCredential: []
         - botToken: []
       parameters:
         - $ref: '#/components/parameters/org'
@@ -21773,8 +21826,11 @@ paths:
       tags: [email]
       summary: Delete an email thread for good. Requires being responsible for the bot's email.
       description: >-
-        Takes a person's session and no bot's token. What waits in it is
-        `refused`.
+        Takes a person's session and no bot's token. What waits or is
+        delayed in it is `refused`, and its sends go with it. A person
+        who may not read the bot's email is 404, whether or not the
+        thing exists, an owner and an administrator among them. A reader
+        who presses, deletes or restores is 403.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/bot'
@@ -21800,7 +21856,9 @@ paths:
       description: >-
         Takes a person's session and no bot's token. It then stands as
         an email that came. One that is not in the folder changes
-        nothing.
+        nothing. A person who may not read the bot's email is 404,
+        whether or not the thing exists, an owner and an administrator
+        among them. A reader who presses, deletes or restores is 403.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/bot'
@@ -21827,10 +21885,13 @@ paths:
         Admits the callers `listBotEmailThreads` admits, and a run that
         an email started only where the attachment is text. It is
         answered as a download, never to be drawn or run.
+
+
+        A person who may not read the bot's email is 404, whether or not
+        the thing exists, an owner and an administrator among them.
       security:
         - sessionCookie: []
         - sessionBearer: []
-        - registeredBotCredential: []
         - botToken: []
       parameters:
         - $ref: '#/components/parameters/org'
@@ -21861,11 +21922,12 @@ paths:
       tags: [email]
       summary: List what a bot sent or asked to send, the newest first. Requires `iam:email.read`.
       description: >-
-        Admits the callers `listBotEmailThreads` admits.
+        Admits the callers `listBotEmailThreads` admits. A person who
+        may not read the bot's email is 404, whether or not the thing
+        exists, an owner and an administrator among them.
       security:
         - sessionCookie: []
         - sessionBearer: []
-        - registeredBotCredential: []
         - botToken: []
       parameters:
         - $ref: '#/components/parameters/org'
@@ -21876,6 +21938,11 @@ paths:
             List the sends in this state alone.
           schema:
             $ref: '#/components/schemas/EmailSendState'
+        - name: thread
+          in: query
+          description: List the sends of this thread alone.
+          schema:
+            type: string
         - $ref: '#/components/parameters/pageSize'
         - $ref: '#/components/parameters/pageToken'
       responses:
@@ -21912,7 +21979,24 @@ paths:
 
         garam decides from the run and never from what the request says
         of itself whether it goes, waits for the responsible person or
-        is refused. The same `id` sent again answers the send there is.
+        is refused. A request that names no run always waits. An address
+        counts as a person's own only where garam holds the words they
+        wrote it in; of a chat kept on a PC it holds none, and the send
+        waits. Which email the run answers, and so its sender and
+        Reply-To, garam reads from the run too, and says so where the
+        request leaves it out.
+
+
+        `id` is the caller's, counted for the bot, and is the send's
+        `id`. The same request sent again answers the send as it stands
+        and counts once in the limits. Another email under the same `id`
+        is 409 `email.send_reused`. So is one whose send this run may
+        not read, or whose thread was deleted: nothing is sent.
+
+
+        An attachment that is no page or file of this organization is
+        400 `email.attachment`, and garam fetches no address. One that
+        the bot, its owner or who asked may not read is 404.
 
 
         At most 10 addresses, and 10 MB with the attachments, or it is
@@ -21956,7 +22040,16 @@ paths:
         '409':
           $ref: '#/components/responses/Error'
         '429':
-          $ref: '#/components/responses/Error'
+          description: Past a limit, until `Retry-After`.
+          headers:
+            Retry-After:
+              description: Seconds until the bot may send again.
+              schema:
+                type: integer
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '503':
           $ref: '#/components/responses/Error'
   /v1/orgs/{org}/bots/{bot}/email/sends/{send}:
@@ -21966,11 +22059,12 @@ paths:
       summary: Read a send, with all of what goes and why it waits. Requires `iam:email.read`.
       description: >-
         Admits the callers `listBotEmailThreads` admits. What waits is
-        shown whole, and is what goes.
+        shown whole, and is what goes. A person who may not read the
+        bot's email is 404, whether or not the thing exists, an owner
+        and an administrator among them.
       security:
         - sessionCookie: []
         - sessionBearer: []
-        - registeredBotCredential: []
         - botToken: []
       parameters:
         - $ref: '#/components/parameters/org'
@@ -21993,6 +22087,44 @@ paths:
           $ref: '#/components/responses/Error'
         '409':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/bots/{bot}/email/sends/{send}/attachments/{attachment}:
+    get:
+      operationId: getBotEmailSendAttachment
+      tags: [email]
+      summary: Read an attachment of a send, as it goes. Requires `iam:email.read`.
+      description: >-
+        Admits the callers `getBotEmailSend` admits. It is the copy made
+        as the bot asked, whatever became of the page or file since. It
+        is answered as a download, never to be drawn or run. A person
+        who may not read the bot's email is 404, whether or not the
+        thing exists, an owner and an administrator among them.
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - botToken: []
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/bot'
+        - $ref: '#/components/parameters/emailSend'
+        - $ref: '#/components/parameters/emailAttachment'
+      responses:
+        '200':
+          description: The content.
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/bots/{bot}/email/sends/{send}/answer:
     post:
       operationId: answerBotEmailSend
@@ -22002,11 +22134,18 @@ paths:
         Takes a person's session: no bot's token answers a send, and no
         press by another sends one (ADR-0482 decision 16). `send` and
         `refuse` answer one `waiting`; `send_again` and `end` one
-        `unclear`, and `send_again` answers the new send. `revision` is
-        the one the person was shown: another is 409
-        `email.send_changed`. A send in another state is 409
-        `email.send_state`. Every other rule of a send is asked again,
-        with its refusals.
+        `unclear`, and `send_again` answers the new send. `send_again`
+        and `end` leave this one `ended` in the same transaction: a
+        second is 409 `email.send_state`, and `getBotEmailSend` names
+        the new send in `again`. `revision` is the one the person was
+        shown: another is 409 `email.send_changed`. A send in another
+        state is 409 `email.send_state`. Every other rule of a send is
+        asked again, with its refusals.
+
+
+        A person who may not read the bot's email is 404, whether or not
+        the thing exists, an owner and an administrator among them. A
+        reader who presses, deletes or restores is 403.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/bot'
@@ -22035,7 +22174,16 @@ paths:
         '409':
           $ref: '#/components/responses/Error'
         '429':
-          $ref: '#/components/responses/Error'
+          description: Past a limit, until `Retry-After`.
+          headers:
+            Retry-After:
+              description: Seconds until it may be sent.
+              schema:
+                type: integer
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '503':
           $ref: '#/components/responses/Error'
   /v1/orgs/{org}/bots/{bot}/inbox:
@@ -22049,30 +22197,35 @@ paths:
         - botToken: []
       summary: List a bot's Inbox. Requires `iam:task.read`.
       description: >-
-        One list of rows of one shape (ADR-0475 decision 9): a row is one
-        thing that happened, and what happens next is a row of its own. The
-        rows of one link stand together, the newest on top, the link of the
-        newest row first, and the list is paged by link: `pageSize` counts
-        links, at most 100. Rows are of one link where their `link` is the
-        same without its locator. A link is answered with its latest 20
-        rows, and `more` names those that have more; with `link`, the rows
-        of that link alone are listed, the latest first, and `pageSize`
-        counts rows, at most 100. Rows that were put away are left out, and
-        with `done` they are listed alone. A row put off stays listed with
-        `later`, outside `yours` until then. A row holds no copy of the
-        words: `title` and `line` are read as the list is, by the reader's
-        own right.
+        One list of rows of one shape (ADR-0475 decision 9): a row is
+        one thing that happened, and what happens next is a row of its
+        own. The rows of one link stand together, the newest on top, the
+        link of the newest row first, and the list is paged by link:
+        `pageSize` counts links, at most 100. Rows are of one link where
+        their `link` is the same without its locator. A link is answered
+        with its latest 20 rows, and `more` names those that have more;
+        with `link`, the rows of that link alone are listed, the latest
+        first, and `pageSize` counts rows, at most 100. Rows that were
+        put away are left out, and with `done` they are listed alone. A
+        row put off stays listed with `later`, outside `yours` until
+        then. A row holds no copy of the words: `title` and `line` are
+        read as the list is, by the reader's own right. The bot reads it
+        and its owner does, and it is not found for anyone else. Mail
+        and a message to the bot have a row of the kind `mail`, whose
+        `of` is the ID `listRegisteredBotMail` lists it by: that list is
+        where the bot reads and takes it. The rows a bot has not started
+        on, `started=false`, are what may start it, and there is no
+        other list of that (ADR-0481 decision 3). A page's title, and
+        any other words of it, are answered to a bot's token only where
+        it also has `iam:document.read`, and are `hidden` without it.
 
-        The bot reads it and its owner does, and it is not found for anyone
-        else. Mail and a message to the bot have a row of the kind `mail`,
-        whose `of` is the ID `listRegisteredBotMail` lists it by: that list
-        is where the bot reads and takes it. The rows a bot has not started on,
-        `started=false`, are what may start it, and there is no other list of
-        that (ADR-0481 decision 3).
 
-        A page's title, and any other words of it, are answered to a bot's
-        token only where it also has `iam:document.read`, and are `hidden`
-        without it.
+        A row of an email or of a send is in a bot's list only where
+        everybody who asked in its run may read that email, in a chat's
+        run too. For a credential that names no run it is left out. As a
+        send that waited ends, the bot has a row of the kind `event`, of
+        `email_send`, whose link names the send, and `getBotEmailSend`
+        says how it ended.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/bot'
@@ -22402,9 +22555,10 @@ components:
       in: query
       required: false
       description: >-
-        Delete the bot's email with it (ADR-0482 decision 24). Without
-        it the email is kept, and waits for an administrator to name who
-        is responsible for it.
+        Of a bot's declaration or a personal bot: delete the bot's email
+        for good with it (ADR-0482 decision 24). Without it the email is
+        kept, and waits for an administrator to name who is responsible
+        for it.
       schema:
         type: boolean
         default: false
@@ -25540,9 +25694,25 @@ components:
             $ref: '#/components/schemas/EmailRecord'
         bots:
           type: array
-          description: The bots with an address on it, as `getEmailDomain` answers.
+          maxItems: 100
+          description: The bots with an address on it, as `getEmailDomain` answers; at most 100.
           items:
             $ref: '#/components/schemas/EmailParty'
+        botCount:
+          type: integer
+          minimum: 0
+          description: How many bots have an address on it.
+        blockedBy:
+          type: string
+          enum: [other_value, other_mail]
+          x-enum-varnames: [EmailDomainOtherValue, EmailDomainOtherMail]
+          description: >-
+            Why a `pending` one whose records are right does not
+            connect: a value of another organization is in the DNS and
+            has to be taken out, or another service's mail record is. It
+            names no organization. It is no closed list: a screen that
+            does not know a value says that something in the DNS has to
+            be taken out.
         lookedAt:
           type: string
           format: date-time
@@ -25569,14 +25739,13 @@ components:
           type: string
     EmailDomainRequest:
       type: object
-      required: [name]
+      required: [name, receives]
       properties:
         name:
           type: string
           maxLength: 253
         receives:
           type: boolean
-          default: false
           description: Whether email is to come to it too.
     EmailReturnRemoval:
       type: object
@@ -25607,7 +25776,10 @@ components:
           description: Of a `forwarded` one, whether email forwarded from it was seen to arrive; absent means not.
         forwardingAddress:
           type: string
-          description: Of a `forwarded` one, the address to forward it to.
+          description: >-
+            Of a `forwarded` one, the address to forward it to. Answered
+            by the operations that require `iam:email-domain.manage` and
+            by no other.
         bot:
           $ref: '#/components/schemas/EmailParty'
           description: The bot that has it now.
@@ -25618,6 +25790,8 @@ components:
       description: >-
         What the company's mail service asked before it forwards, as
         `getEmailAddress` answers it while the address is unconfirmed.
+        No operation that does not require `iam:email-domain.manage`
+        answers it.
       properties:
         link:
           type: string
@@ -25665,7 +25839,8 @@ components:
       x-enum-varnames: [EmailSendAllow, EmailSendAsk]
       description: >-
         `allow` sends at once, `ask` waits for the responsible person's
-        press. Some sends wait whatever it is (ADR-0482 decision 15).
+        press. Some sends wait whatever it is (ADR-0482 decision 15). A
+        client that does not know a value shows it as `ask`.
     BotEmail:
       type: object
       required: [on]
@@ -25693,9 +25868,20 @@ components:
         mayRead:
           type: boolean
           description: Whether the caller may read the email; absent means not.
+        mayConfigure:
+          type: boolean
+          description: Whether the caller may set it; absent means not.
+        version:
+          type: integer
+          minimum: 0
+          description: >-
+            What `setBotEmail` names, to who may configure the bot; 0 of
+            one never set.
         domains:
           type: array
-          description: The connected domains an address can be chosen on, to who may configure the bot.
+          description: >-
+            The connected domains that receive, by `id`, `name` and
+            `state` alone, to who may configure the bot.
           items:
             $ref: '#/components/schemas/EmailDomain'
         sendingStopped:
@@ -25703,12 +25889,17 @@ components:
           description: Whether garam stopped the organization from sending; absent means it did not.
     BotEmailSettings:
       type: object
-      required: [on, value]
+      required: [on, value, version]
       properties:
         on:
           type: boolean
         value:
           $ref: '#/components/schemas/EmailSendPolicy'
+          description: A screen offers `allow` first, the value an owner begins with.
+        version:
+          type: integer
+          minimum: 0
+          description: The `version` the caller read.
         address:
           $ref: '#/components/schemas/BotEmailAddressChoice'
         responsible:
@@ -25730,7 +25921,7 @@ components:
           pattern: '^[a-z0-9-]+(\.[a-z0-9-]+)*$'
         domain:
           type: string
-          description: The ID of a connected domain.
+          description: The ID of a connected domain that receives.
     BotEmailResponsible:
       type: object
       required: [responsible]
@@ -25768,6 +25959,9 @@ components:
       properties:
         address:
           type: string
+        ascii:
+          type: string
+          description: The address in its ASCII form, where it differs.
         name:
           type: string
     EmailAttachment:
@@ -25857,6 +26051,7 @@ components:
             $ref: '#/components/schemas/EmailMailbox'
         replyTo:
           $ref: '#/components/schemas/EmailMailbox'
+          description: The first of its Reply-To, where it holds several.
         subject:
           type: string
         text:
@@ -25887,21 +26082,41 @@ components:
           description: Of one that went, the ID of its send.
     EmailSendState:
       type: string
-      enum: [waiting, delayed, sending, sent, returned, refused, lapsed, failed, unclear]
-      x-enum-varnames: [EmailSendWaiting, EmailSendDelayed, EmailSendSending, EmailSendSent, EmailSendReturned, EmailSendRefused, EmailSendLapsed, EmailSendFailed, EmailSendUnclear]
+      enum: [waiting, delayed, sending, sent, returned, refused, lapsed, failed, unclear, ended]
+      x-enum-varnames: [EmailSendWaiting, EmailSendDelayed, EmailSendSending, EmailSendSent, EmailSendReturned, EmailSendRefused, EmailSendLapsed, EmailSendFailed, EmailSendUnclear, EmailSendEnded]
       description: >-
-        `waiting` for a press, `delayed` while its domain is doubted,
-        `lapsed` after 7 days without a press, `unclear` where garam
-        cannot tell whether it went; it is not sent again by itself. It is
-        no closed list: a screen that does not know a value offers no
-        press.
+        `waiting` for a press. `delayed` while its domain is `doubted`:
+        it goes if the next look is good, and is `failed` as the domain
+        stops. `lapsed` after 7 days without a press. `unclear` where
+        garam cannot tell whether it went; it is not sent again by
+        itself. `ended` once a press sent it again or ended it. As a
+        domain ends, by a person, by its records or by another
+        organization's connecting it, what waits or is delayed is
+        `refused`, and none of it goes should the domain be connected
+        again. It is no closed list: a screen that does not know a value
+        offers no press.
     EmailWaitReason:
       type: string
-      enum: [always_ask, not_sender, sender_unknown, reply_to_differs, attachment]
-      x-enum-varnames: [EmailWaitAlwaysAsk, EmailWaitNotSender, EmailWaitSenderUnknown, EmailWaitReplyToDiffers, EmailWaitAttachment]
+      enum: [always_ask, not_sender, sender_unknown, reply_to_differs, attachment, read_others]
+      x-enum-varnames: [EmailWaitAlwaysAsk, EmailWaitNotSender, EmailWaitSenderUnknown, EmailWaitReplyToDiffers, EmailWaitAttachment, EmailWaitReadOthers]
       description: >-
-        Why a send waits. It is no closed list: a screen that does not
-        know a value says that it waits for a press.
+        Why a send waits. `read_others` is a run that was also given
+        email of somebody other than the one it answers. It is no closed
+        list: a screen that does not know a value says that it waits for
+        a press.
+    EmailRecipient:
+      type: object
+      required: [address]
+      description: One address a send goes to.
+      properties:
+        address:
+          type: string
+        ascii:
+          type: string
+          description: Its ASCII form, where it differs.
+        returned:
+          type: boolean
+          description: Whether an email came back from it; absent means none was seen to.
     EmailSend:
       type: object
       required: [id, state]
@@ -25913,18 +26128,27 @@ components:
         revision:
           type: integer
           minimum: 1
-          description: What `answerBotEmailSend` names.
+          description: >-
+            What `answerBotEmailSend` names. Always there on a `waiting`
+            or `unclear` one.
         thread:
           type: string
+          description: Every send has one from the moment it is asked, a new email its own.
         from:
           $ref: '#/components/schemas/EmailAddress'
+        fromName:
+          type: string
+          description: The name garam writes beside the address.
         to:
           type: array
           items:
-            type: string
+            $ref: '#/components/schemas/EmailRecipient'
         replyTo:
           type: string
-          description: The Reply-To of the email it answers, where it differs from that From.
+          description: >-
+            The Reply-To of the email it answers, where it differs from
+            that From; the first, where there are several. A send with
+            any that differs from the From waits.
         subject:
           type: string
         text:
@@ -25946,6 +26170,9 @@ components:
           type: string
           format: date-time
           description: Of a `waiting` one.
+        again:
+          type: string
+          description: Of an `ended` one that was sent again, the ID of the new send.
     EmailSendPage:
       type: object
       required: [sends]
@@ -25964,7 +26191,7 @@ components:
         id:
           type: string
           format: uuid
-          description: Drawn by the caller.
+          description: Drawn by the caller; the send's `id`.
         from:
           type: string
           description: The ID of one of the bot's addresses.
@@ -25983,11 +26210,18 @@ components:
           maxLength: 1048576
         answers:
           type: string
-          description: The ID of the email it answers.
+          description: >-
+            Places the email in a thread and lifts no wait. It names an
+            email this run was started for or was given; any other is
+            404.
         attachments:
           type: array
           maxItems: 20
-          description: Pages and files of the organization, copied as they are now.
+          description: >-
+            Pages and files of the organization, copied as they are now.
+            Each is `grn:<org>/iam/document/<page>` of this
+            organization, without a locator. A page goes as Markdown, a
+            file as it is.
           items:
             $ref: '#/components/schemas/ResourceLink'
     EmailSendAnswer:
@@ -31363,7 +31597,12 @@ components:
             on the 400 for a reserved name; `email.responsible` and
             `email.reader`, on the 400 for who cannot be one;
             `email.has_responsible`, on the 409 of an operation for email
-            nobody is responsible for; `email.off`, on the 409 where the
+            nobody is responsible for; `email.send_reused` and
+            `email.settings_changed`, on their 409s;
+            `email.registration_ended`, on the 409 where a bot's
+            registration ended; `email.attachment`, on the 400 where an
+            attachment is no page or file of the organization;
+            `email.off`, on the 409 where the
             bot's email is off; `email.too_large`, on the 400 for too many
             addresses or too much; `email.sending_stopped`, on the 409 of
             an organization garam stopped; `email.recipient_returned`,
@@ -36213,6 +36452,9 @@ components:
       type: object
       required: [id, name, bot, standing]
       properties:
+        address:
+          type: string
+          description: Of an email's sender, the From address, whole.
         id:
           type: string
           description: >-
@@ -36274,7 +36516,7 @@ components:
             the one before, is told of a bot's email: who is responsible
             changed, a reader was added, or an email came that could not
             be read. It is no closed list: a screen that does not know a
-            value draws the link alone.
+            value draws the link alone. Such a row has the kind `event`.
     InboxAsk:
       type: object
       required: [text, buttons]
@@ -36371,6 +36613,7 @@ components:
           enum: [answer, comment, mail, page, none]
           x-enum-varnames: [InboxReplyAnswer, InboxReplyComment, InboxReplyMail, InboxReplyPage, InboxReplyNone]
           description: >-
+            `none` on a row of an email.
             What one line sent from the row becomes: an answer to its
             question, a comment on its task, one mail back to who sent its
             mail, a reply on the page by Cowork's own operation, or nothing.
@@ -36492,9 +36735,11 @@ components:
         no task links them. Its `preview` is `read` and its `title` the
         organization's name for every reader; an owner alone opens it.
 
-        `grn:<org>/iam/email-thread/<id>` is a thread of a bot's email,
-        with `#email=<id>` or `#send=<id>` a place in it, and
-        `grn:<org>/iam/email-domain/<id>` an email domain.
+        `grn:<org>/iam/bot/<bot>/email-thread/<id>` is a thread of a
+        bot's email, with `#email=<id>` or `#send=<id>` a place in it,
+        and `grn:<org>/iam/email-domain/<id>` an email domain. Its
+        `preview` is `hidden` for anybody who may not read that email,
+        and the title is then empty.
 
         Outside garam it is an `https` address.
 

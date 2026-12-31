@@ -97,7 +97,7 @@ jobs:
     env:
       SNAPSHOT: ${{ needs.plan.outputs.snapshot }}
       # Emulation is slow, so only what may be published is started by it.
-      EMULATED: ${{ matrix.arch == 'arm64' && (github.event_name == 'schedule' || inputs.publish_snapshot != '') }}
+      EMULATED: ${{ matrix.arch == 'arm64' && (github.event_name == 'schedule' || github.event_name == 'pull_request' || inputs.publish_snapshot != '') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

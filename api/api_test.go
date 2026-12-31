@@ -95,7 +95,7 @@ func TestABotReachesNoOperationThatDecidesItsWork(t *testing.T) {
 	all := operations(t, api.OpenAPI)
 	const people = "      security:\n        - sessionCookie: []\n        - sessionBearer: []\n      summary:"
 	for _, id := range []string{
-		"confirmTask", "updateBotWork", "updateOrgBotWork", "restartBotRun", "stopBotRun", "forgetInstanceBotRuns",
+		"confirmTask", "updateBotWork", "updateOrgBotWork", "restartBotRun", "stopBotRun", "forgetInstanceBotRuns", "forgetRegisteredBotRuns",
 		"beginBotRun", "renewBotRun", "endBotRun", "deleteBotAutomation",
 	} {
 		if op, ok := all[id]; !ok || !strings.Contains(op.text, people) {

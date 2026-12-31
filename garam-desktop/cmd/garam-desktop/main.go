@@ -274,7 +274,7 @@ func main() {
 		},
 	}, closing, handed)
 	daemon := app.NewDaemonUpdate(run, app.ExecRunner{}, local, place.ClockSleep, func() { wails.Event.Emit(app.DaemonChanged) })
-	daemonService := app.NewDaemonService(app.ExecRunner{}, app.UserDaemonFolders(), hub.Registered)
+	daemonService := app.NewDaemonService(app.ExecRunner{}, app.UserDaemonFolders())
 	options := application.Options{
 		Name: "garam",
 		// Wails logs a bound call's arguments at debug, and the Claude

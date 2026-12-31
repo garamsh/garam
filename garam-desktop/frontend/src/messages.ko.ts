@@ -233,32 +233,25 @@ export const ko: Record<Word, string> = {
   "advanced.unlimitedRefused":
     "일부 상한을 걸지 못합니다. 시스템이 받아들이지 않았습니다.",
   "advanced.unlimitedOther": "이 PC에서는 상한을 걸지 못합니다: {reason}",
-  "advanced.developer": "개발자 모드",
-  "advanced.developerOn":
-    "개발자 모드가 켜져 있습니다. 봇의 작업이 샌드박스 없이 실행됩니다.",
-  "advanced.developerOff":
-    "개발자 모드가 꺼져 있습니다. 봇의 작업이 샌드박스 안에서 실행됩니다.",
-  "advanced.developerUnknown":
-    "이 서비스는 개발자 모드가 켜져 있는지 알려 주지 못하는 이전 릴리스입니다.",
-  "advanced.developerTurnOn": "개발자 모드 켜기…",
-  "advanced.developerTurnOff": "개발자 모드 끄기…",
-  "advanced.developerAskOn": "개발자 모드를 켜시겠습니까?",
-  "advanced.developerAskOff": "개발자 모드를 끄시겠습니까?",
-  "advanced.developerWarnOn":
-    "이 PC에서 모든 봇의 작업이 샌드박스 없이 실행됩니다. 각 봇의 하네스는 권한 확인 없이 실행되며 garam-bot 계정이 닿는 모든 파일과 네트워크 주소에 접근할 수 있습니다. 조직에 등록한 봇은 켜 둔 동안 실행되지 않습니다. garam을 개발할 때만 사용하십시오.",
-  "advanced.developerWarnOff":
-    "이 PC에서 모든 봇의 작업이 다시 샌드박스 안에서 실행됩니다.",
-  "advanced.developerRestart":
-    "서비스가 다시 시작되어 샌드박스에서 진행 중인 작업이 멈췄다가 다시 시작됩니다. 이 PC에서 비밀번호를 요청합니다.",
-  "advanced.developerConfirmOn": "켜기",
-  "advanced.developerConfirmOff": "끄기",
-  "advanced.developerCancel": "취소",
-  "advanced.developerWorking": "개발자 모드를 바꾸는 중…",
-  "advanced.developerFailed": "개발자 모드를 바꾸지 못했습니다: {reason}",
-  "advanced.developerStuck":
-    "데몬이 여전히 개발자 모드로 실행 중입니다. /etc/garam-bot/daemon.env 설정 파일이 해당 플래그를 지정하고 있습니다.",
-  "advanced.developerNotRead":
-    "다시 시작한 뒤 데몬이 답하지 않습니다. 잠시 후 다시 읽어 주십시오.",
+  "earlier.title": "개발자 모드가 없어졌습니다",
+  "earlier.ask": "모든 봇이 격리되어 있습니다. 어느 봇을 격리 없이 실행할까요?",
+  "earlier.password": "고른 봇 전체에 암호를 한 번만 묻습니다.",
+  "earlier.act": "격리 끄기",
+  "earlier.keep": "모두 격리해 두기",
+  "earlier.later": "나중에",
+  "earlier.kept":
+    "이전 버전의 garam을 이 PC에 다시 설치하면 남아 있는 개발자 모드 설정을 읽어 모든 봇의 격리를 끕니다.",
+  "earlier.choose": "고르기…",
+  "earlier.working": "바꾸는 중…",
+  "earlier.refused": "암호를 입력하지 않아 아무것도 바뀌지 않았습니다.",
+  "earlier.noPkexec": "이 PC에 pkexec가 없어 아무것도 바꾸지 않았습니다.",
+  "earlier.needsSignIn":
+    "{name}에는 자기 로그인이 먼저 필요합니다. 봇 화면에서 설정하거나 여기서는 빼 주세요.",
+  "earlier.noOwnSignIn":
+    "{name}의 엔진에는 자기 로그인이 없어 격리를 유지합니다.",
+  "earlier.notAllowed": "{name}은(는) 격리 없이 실행할 수 없습니다.",
+  "earlier.busy": "{name}이(가) 일하고 있거나 기다리는 일이 있습니다.",
+  "earlier.failed": "바꾸지 못했습니다. {reason}",
   "permissions.canUpdate": "조직 바꾸기",
   "permissions.canInvite": "사람 초대하기",
   "permissions.canGroup": "그룹 만들기",

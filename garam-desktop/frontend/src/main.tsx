@@ -13,6 +13,7 @@ import { TitleHints } from "@garam/design/ui/title-hints";
 
 import { App } from "./App";
 import { CloseGuard } from "./computer/CloseGuard";
+import { EarlierModeAnnounce } from "./computer/EarlierMode";
 import { LanguageProvider } from "./i18n";
 import { core } from "./core/place";
 import { refuseDrop } from "./refuse-drop";
@@ -44,6 +45,7 @@ createRoot(document.getElementById("root")!).render(
         <App core={core} />
       </VersionChange>
       <CloseGuard core={core} />
+      <EarlierModeAnnounce core={core} />
       <TitleHints />
     </LanguageProvider>
   </StrictMode>,

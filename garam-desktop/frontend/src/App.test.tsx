@@ -29,7 +29,6 @@ import { stubRegisteredBots } from "./testing/stubRegisteredBots";
 import { stubWorkspace } from "./bots/workspaceKind";
 import {
   AdmitOutcome,
-  DeveloperOutcome,
   type Bot,
   type Core,
   Fault,
@@ -135,10 +134,6 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
   }),
   admit: async () => ({ outcome: AdmitOutcome.Admitted, detail: "" }),
   setBotsMemory: async () => {},
-  setDeveloperMode: async () => ({
-    outcome: DeveloperOutcome.DeveloperChanged,
-    detail: "",
-  }),
   onOpenBot: () => () => {},
   onWalk: () => () => {},
   onAccessNotice: () => () => {},

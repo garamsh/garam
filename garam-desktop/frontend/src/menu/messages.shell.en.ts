@@ -230,7 +230,7 @@ export const shellEn = {
   "error.automation.webhook_bot":
     "A bot in an organization cannot be used. Choose another bot.",
   "error.automation.webhook_developer_mode":
-    "No outside request starts a bot while developer mode is on.",
+    "No outside request starts a bot while its isolation is off.",
   "error.automation.webhook_unisolated":
     "A bot without isolation cannot be used. Choose another bot.",
   "error.automation.not_webhook":

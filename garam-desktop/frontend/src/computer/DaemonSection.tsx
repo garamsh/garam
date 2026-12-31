@@ -13,7 +13,7 @@ import { message } from "../lib/message";
 import { type Names, useNames } from "../lib/names";
 import { type Core, type DaemonStatus, ListingState } from "../core/place";
 import { BotsMemory } from "./BotsMemory";
-import { DeveloperMode } from "./DeveloperMode";
+import { EarlierModeRow } from "./EarlierMode";
 import { PlaceStateContext, whyNot } from "./PlaceState";
 
 const START_READS = 6;
@@ -30,7 +30,10 @@ export function DaemonSection({
     | "daemonStatus"
     | "startService"
     | "setBotsMemory"
-    | "setDeveloperMode"
+    | "earlierMode"
+    | "endEarlierMode"
+    | "turnIsolationOffAll"
+    | "listBots"
     | "participants"
   >;
   // Told as a service started here first answers, for what else on the
@@ -134,14 +137,7 @@ export function DaemonSection({
             read={setStatus}
           />
         )}
-        {status?.state === ListingState.ListingRead && (
-          <DeveloperMode
-            known={status.status.developerModeKnown}
-            on={status.status.developerMode}
-            core={core}
-            read={setStatus}
-          />
-        )}
+        <EarlierModeRow core={core} />
       </SettingsGroup>
       {startFailure && (
         <SettingsFailure>

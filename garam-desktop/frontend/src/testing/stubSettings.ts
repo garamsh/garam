@@ -111,10 +111,16 @@ export const stubSettings: Pick<
   | "previewIsolationOff"
   | "turnIsolationOff"
   | "turnIsolationOn"
+  | "turnIsolationOffAll"
+  | "earlierMode"
+  | "endEarlierMode"
 > = {
   previewIsolationOff: async () => ({ outcome: SwitchOutcome.SwitchReady }),
   turnIsolationOff: async () => ({ outcome: SwitchOutcome.Switched }),
   turnIsolationOn: async () => ({ outcome: SwitchOutcome.Switched }),
+  turnIsolationOffAll: async () => ({ outcome: SwitchOutcome.Switched }),
+  earlierMode: async () => false,
+  endEarlierMode: async () => ({ outcome: SwitchOutcome.Switched }),
   changePending: async () => false,
   cancelChange: async () => {},
   engines: async () => catalog,

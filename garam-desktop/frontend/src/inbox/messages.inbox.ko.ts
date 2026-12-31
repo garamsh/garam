@@ -167,7 +167,7 @@ export const inboxKo: Record<keyof typeof inboxEn, string> = {
   "assign.unable.engine": "이 봇의 엔진으로는 아직 할 수 없습니다",
   "assign.unable.signIn": "설정의 AI 계정에서 로그인해야 합니다",
   "assign.unable.unanswered": "계정의 요금제를 확인하지 못했습니다",
-  "assign.unable.developer": "개발자 모드에서는 할 수 없습니다",
+  "assign.unable.developer": "이 PC에 격리를 끈 봇이 있어 할 수 없습니다",
   "assign.unable.older": "이 PC의 garam-bot을 업데이트해야 합니다",
   "assign.unable.other": "지금은 할 수 없습니다",
   "assign.scope": "문서를 읽고 씁니다. 이 봇의 기억은 쓰지 않습니다.",

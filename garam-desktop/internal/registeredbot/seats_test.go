@@ -683,7 +683,7 @@ func TestSync_KeepsASeatWhoseMoveHereLostItsAnswer(t *testing.T) {
 	assert.Equal(t, "b1", repository.all["r1"].Bot)
 }
 
-func TestSandboxRegistered_KeepsEachRegisteredBotSandboxedOrRefuses(t *testing.T) {
+func TestHoldSeats_KeepsEachRegisteredBotSandboxedOrRefuses(t *testing.T) {
 	second := inSeat()
 	second.ID, second.Seat, second.Slug, second.Bot = "r2", "s2", "bot-s2", "b2"
 	unseated := inSeat()
@@ -693,14 +693,14 @@ func TestSandboxRegistered_KeepsEachRegisteredBotSandboxedOrRefuses(t *testing.T
 		sandboxed []string
 		err       error
 	}{
-		"each":             {sandboxed: []string{"b1", "b2", "b3"}},
+		"each":             {sandboxed: []string{"b1", "b2", "b3", "b1", "b2", "b3"}},
 		"a daemon too old": {h: pc{old: true}, err: registeredbot.ErrDaemonOld},
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := c.h
 			service := seats(keeping(inSeat(), second, unseated), &server{}, &h)
 
-			err := service.SandboxRegistered(t.Context())
+			_, err := service.HoldSeats(t.Context())
 
 			assert.ErrorIs(t, err, c.err)
 			assert.ElementsMatch(t, c.sandboxed, h.sandboxed)
@@ -718,13 +718,14 @@ func TestSync_KeepsASeatsBotSandboxedWhereGaramCannotBeRead(t *testing.T) {
 }
 
 // A bot a change is under way for is asked again at the next sync, and
-// the rest of this one goes on. The developer-mode switch is refused.
+// the rest of this one goes on. Holding the seats is refused.
 func TestSync_LeavesABusySeatBotToTheNextSync(t *testing.T) {
 	h := &pc{sandboxErr: registeredbot.ErrBotBusy}
 	service := seats(keeping(inSeat()), &server{seats: []registeredbot.Seat{filled(&thisPC)}}, h)
 
 	require.NoError(t, service.Sync(t.Context()))
-	assert.ErrorIs(t, service.SandboxRegistered(t.Context()), registeredbot.ErrBotBusy)
+	_, err := service.HoldSeats(t.Context())
+	assert.ErrorIs(t, err, registeredbot.ErrBotBusy)
 	assert.NoError(t, service.Remove(t.Context(), "acme", "s1"))
 	assert.Equal(t, []string{"b1", "b1"}, h.sandboxed)
 }

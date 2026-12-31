@@ -10,9 +10,9 @@ import { afterEach, expect, it, vi } from "vitest";
 import { DaemonSection } from "./DaemonSection";
 import {
   type DaemonStatus,
-  DeveloperOutcome,
   ListingState,
   StartOutcome,
+  SwitchOutcome,
 } from "../core/place";
 
 afterEach(cleanup);
@@ -50,10 +50,12 @@ const core = (status: () => Promise<DaemonStatus>) => ({
     detail: "",
   })),
   setBotsMemory: vi.fn(async () => {}),
-  setDeveloperMode: vi.fn(async () => ({
-    outcome: DeveloperOutcome.DeveloperChanged,
-    detail: "",
+  earlierMode: vi.fn(async () => false),
+  endEarlierMode: vi.fn(async () => ({ outcome: SwitchOutcome.Switched })),
+  turnIsolationOffAll: vi.fn(async () => ({
+    outcome: SwitchOutcome.Switched,
   })),
+  listBots: vi.fn(async () => ({}) as never),
 });
 
 it("names the bots that still work on the version before", async () => {

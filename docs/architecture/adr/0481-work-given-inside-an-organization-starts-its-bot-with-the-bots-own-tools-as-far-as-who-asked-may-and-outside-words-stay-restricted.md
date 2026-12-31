@@ -81,8 +81,8 @@ seat or not, or one the organization declared on a cluster.
 3. **The Inbox is the one source and one rule reads it.** No route,
    service or connector starts a bot in a way of its own. A service that
    brings words from outside writes them to the Inbox as outside words.
-   - **A bot's mailbox piles up and starts nothing.** The bot reads it by
-     a tool, as material. What a message starts, it starts by its row of
+   - **A bot's mailbox piles up and starts nothing.** The bot reads it
+     by a tool, as material. What a message starts, it starts by its row of
      the Inbox and this rule.
 
 ### How given work runs
@@ -148,8 +148,13 @@ seat or not, or one the organization declared on a cluster.
       is in its workspace and its memory, and it spends the owner's
       plan or key.
     - A bot without isolation is none of these (ADR-0451 decision 7).
+    - **A bot that runs on a person's subscription is always this
+      case**: another member's work starts it only once its owner turned
+      that on, wherever it runs. On a cluster, a bot whose declaration
+      says it uses a subscription is off at first, and a person who may
+      configure it turns it on.
 12. **On a cluster it is on at first, for whoever may chat with the
-    bot.** `iam:bot.chat` on the bot is asked of who asked, as the work
+    bot**, but for a bot on a subscription (decision 11). `iam:bot.chat` on the bot is asked of who asked, as the work
     is given to the bot, and again at each hand-out. They could start
     the same work by a message, so a task gives them nothing new.
     - A bot is asked for `iam:message.send` to the other, as today, and
@@ -158,6 +163,15 @@ seat or not, or one the organization declared on a cluster.
       itself". It is changed by a person who may configure the bot
       (`iam:bot.configure`), with their session and by no bot, and
       recorded.
+    - **Who may give the bot work is chosen on a screen of the bot**:
+      everybody, or people and teams by name. It is a screen over the
+      rules there are and no list beside them. "By name" is one
+      guardrail on `iam:bot.chat` for this bot that leaves out those
+      chosen, and "everybody" is none. Whoever may write that rule may
+      press it, and ADR-0480 decides who may loosen it. The screen says
+      that it closes the chat to the others too, and shows a rule
+      somebody wrote otherwise as it stands, with its link and not
+      changed here.
     - This replaces ADR-0450 decision 7's last point, that the owner is
       checked in code and no policy is asked.
 
@@ -201,8 +215,8 @@ seat or not, or one the organization declared on a cluster.
     | one person and one bot | | 20 |
     | the same two bots | 10 | 20 for each receiver |
 
-    - The numbers stand in one place of each program's settings. A person
-      changes them for a deployment, and no bot and no tool does.
+    - The numbers stand in one place of each program's settings. A
+      person changes them for a deployment, and no bot and no tool does.
     - What a person does begins a new chain. Depth is counted as
       ADR-0450 decision 18 has it.
     - Outside words keep ADR-0450's depth 3 and 6 an hour.
@@ -254,8 +268,8 @@ seat or not, or one the organization declared on a cluster.
     The rule of a confined bot is bot ADR 0115's, and a cluster that
     cannot see the engine keep to it runs none.
     - Its tools are ADR-0450 decision 10's. One thing may be added to
-      them, by ADR-0482: reading the documents a person picked by hand in
-      the automation that started it. Nothing else is added here.
+      them, by ADR-0482: reading the documents a person picked by hand
+      in the automation that started it. Nothing else is added here.
     - Until then they pile up, and the owner, or for a cluster's bot who
       may configure it, is told once.
     - For a cluster's bot, "the owner's own written words" of ADR-0450
@@ -274,10 +288,11 @@ seat or not, or one the organization declared on a cluster.
 | 6 | garam | the bot's process and the connector take the work and name the run | 1, 3 |
 | 7 | garam-server | automations and waits (13, 14) | 2 |
 | 8 | garam | the PC: rows of an organization's Inbox start its registered bots (11) | 1, 2, 3 |
-| 9 | both | the screens | the drawings |
+| 9 | both | the screens, the one of who may give work (12) among them | the drawings |
 | 10 | both | the restricted task of a registered and of a cluster's bot (19) | 5, 6, 8 |
 
-Given work is turned on for clusters once 2 to 6 are deployed, and
+Given work is turned on for clusters once 2 to 6 are deployed and the
+screen of who may give work is there, before the release, and
 garam-server hands none to a bot's process that does not say it takes
 it. A security review reads 2 to 6 together, and 8 and 10 each by
 itself.

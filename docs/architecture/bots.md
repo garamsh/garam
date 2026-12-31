@@ -405,7 +405,9 @@ How garam-server stores, wakes and judges these is garam-server's
 - A registered bot is started where its owner turned it on at their PC,
   for the senders they chose. A cluster's bot is from the start, for
   whoever may chat with it, until a person who may configure it turns it
-  off.
+  off. A bot on a subscription is off until it is turned on.
+- Who may give a cluster's bot work is chosen on a screen of the bot,
+  which writes a rule on `iam:bot.chat` and keeps no list of its own.
 - A cluster's bot has automations that garam-server keeps, each a chat
   turn of who made it at its time, and waits for a time.
 - An organization has one switch that stops what starts by itself on its

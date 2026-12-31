@@ -29,6 +29,7 @@ import { HubSettings } from "./HubSettings";
 import { JoinOrg } from "../orgs/JoinOrg";
 import { message } from "../lib/message";
 import { useFormat, useT } from "../i18n";
+import { useBotsHere } from "../lib/platform";
 import { InColumn } from "../menu/ListColumn";
 import { InSettings } from "./InSettings";
 import { Look } from "./Look";
@@ -55,14 +56,34 @@ const MINE_SCREENS: SettingsKey[] = [
   "computer",
 ];
 
+// The screens that are all about this PC's bots, and the rows of the
+// others that are: a computer that runs no bot offers neither.
+const OF_BOTS = new Set<SettingsKey>(["ai", "connectors", "automations"]);
+const ROWS_OF_BOTS = new Set<string>([
+  "services",
+  "secrets",
+  "daemon",
+  "developer",
+  "workspace",
+  "stop-switch",
+  "automations",
+  "limits",
+  "groups",
+]);
+
 // Every screen Settings offers with the organization chosen: the
 // person's own, and the organization's products. The rest of an
 // organization's screens are the console's.
-export function settingsScreens(org: Joined | undefined, remote = false) {
+export function settingsScreens(
+  org: Joined | undefined,
+  remote = false,
+  botsHere = true,
+) {
   // Before "computer", where the menu has it.
-  const mine: SettingsKey[] = remote
+  const all: SettingsKey[] = remote
     ? [...MINE_SCREENS.slice(0, -1), "devices", "computer"]
     : MINE_SCREENS;
+  const mine = botsHere ? all : all.filter((one) => !OF_BOTS.has(one));
   return org ? [...mine, "products" as const] : mine;
 }
 
@@ -121,7 +142,8 @@ export function Settings({
   const t = useT();
   const env = useMemo(() => ({ t }), [t]);
   const remote = useRemoteBuilt(core);
-  const screens = settingsScreens(org, remote);
+  const botsHere = useBotsHere();
+  const screens = settingsScreens(org, remote, botsHere);
   // A screen the organization chosen does not offer gives way.
   const shown: SettingsSection =
     asked === "join" || screens.includes(asked) ? asked : "profile";
@@ -136,11 +158,11 @@ export function Settings({
   // Developer mode is a row only where the bot service answers.
   const [developer, setDeveloper] = useState(false);
   useEffect(() => {
-    if (!finding) return;
+    if (!finding || !botsHere) return;
     void core
       .daemonStatus()
       .then((s) => setDeveloper(s.state === ListingState.ListingRead));
-  }, [core, finding]);
+  }, [core, finding, botsHere]);
   // The menu's press on the screen already shown leads back from what
   // was opened on it: the screen is drawn anew, and the automation left
   // open, which is held past that, is closed.
@@ -158,6 +180,7 @@ export function Settings({
   };
   const signedIn = account.signedIn !== false;
   const rows = findRows(t, (one) => {
+    if (!botsHere && ROWS_OF_BOTS.has(one)) return false;
     switch (one) {
       // Only the web offers it.
       case "errands":
@@ -252,6 +275,7 @@ function Page({
   account: Parameters<typeof Settings>[0]["account"];
 }) {
   const t = useT();
+  const botsHere = useBotsHere();
   switch (section) {
     case "profile":
       return <Profile core={core} {...account} />;
@@ -286,9 +310,13 @@ function Page({
       return (
         <SettingsPage title={t(SECTION_WORDS.computer)}>
           <Advanced core={core} />
-          <WorkspaceDefault core={core} />
-          <HubSettings core={core} />
-          <Groups core={core} />
+          {botsHere && (
+            <>
+              <WorkspaceDefault core={core} />
+              <HubSettings core={core} />
+              <Groups core={core} />
+            </>
+          )}
         </SettingsPage>
       );
     default:

@@ -1011,7 +1011,7 @@ test("reads a role that could not be read again on coming back to the window", a
 });
 
 const consoleRow = () =>
-  screen.queryByRole("button", { name: "garam console" });
+  screen.queryByRole("button", { name: "Garam Console" });
 
 test("opens the console's screen for each organization screen the app leaves to it", async () => {
   const openLink = vi.fn();
@@ -1043,7 +1043,7 @@ test("opens the console's screen for each organization screen the app leaves to 
     });
     fireEvent.click(
       within(palette).getByRole("option", {
-        name: new RegExp(`${name}.*garam console`),
+        name: new RegExp(`${name}.*Garam Console`),
       }),
     );
     await waitFor(() =>
@@ -1113,7 +1113,7 @@ test("offers a member who may apply no skills no way to the console", async () =
     target: { value: "Members" },
   });
   expect(
-    within(palette).queryByRole("option", { name: /garam console/ }),
+    within(palette).queryByRole("option", { name: /Garam Console/ }),
   ).toBeNull();
 });
 

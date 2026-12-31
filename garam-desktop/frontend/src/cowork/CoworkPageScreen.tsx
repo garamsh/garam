@@ -48,6 +48,7 @@ import { pageStarts } from "./pageStarts";
 import { usePageSharing } from "./usePageSharing";
 import { type List, useSheetWrites } from "./useSheetWrites";
 import { useT } from "../i18n";
+import { useBotsHere } from "../lib/platform";
 import { message } from "../lib/message";
 
 // One page, drawn by the shared screens (ADR-0370) with the desktop's
@@ -135,6 +136,7 @@ export function PageScreen({
   gone,
   find,
 }: PageScreenProps) {
+  const botsHere = useBotsHere();
   const t = useT();
   const p = usePage(port, id);
   const [failure, setFailure] = useState<string>();
@@ -460,6 +462,7 @@ export function PageScreen({
     setDialog,
     setAsked,
     t,
+    botsHere,
   });
   return (
     <>

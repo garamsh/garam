@@ -48,6 +48,8 @@ export const shellEn = {
   "shell.checking": "Checking…",
   "shell.tryAgain": "Try again",
   "shell.checkingBots": "Checking the bots on this PC",
+  "shell.noBots.notYetMac": "Bots can’t run on this Mac yet.",
+  "shell.noBots.notYetPc": "Bots can’t run on this PC yet.",
   "shell.reading": "Reading",
 
   "toast.undo": "Undo",
@@ -115,6 +117,7 @@ export const shellEn = {
   "signIn.title": "Sign in to garam",
   "signIn.why":
     "Then your organizations show here and you can register your bots with them. Your bots run on this PC and use its CPU and memory while it is on.",
+  "signIn.whyNoBots": "Then your organizations show here.",
   "signIn.failed": "Couldn’t sign in: {reason}",
   "signIn.starting": "Starting…",
   "signIn.signIn": "Sign in",

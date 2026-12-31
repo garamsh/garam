@@ -441,6 +441,9 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "delete.noTrash": "이 PC에서는 휴지통을 쓸 수 없습니다. 영구히 삭제할까요?",
   "delete.permanent": "영구 삭제",
   "left.title": "지운 봇의 폴더",
+  "left.keptTitle": "작업 폴더가 두 개인 봇",
+  "left.keptNote":
+    "마지막에 쓰던 폴더에서 일합니다. 다른 폴더는 이 PC에 그대로 있습니다.",
   "left.toTrash": "휴지통으로 옮기기",
   "left.unread":
     "지운 봇의 폴더를 읽지 못했습니다. garam 봇 서비스를 확인해 주세요.",

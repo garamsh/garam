@@ -156,7 +156,6 @@ class NewList {
       account: pending.account,
       own: device.id,
       entries: list.entries,
-      leavings: const [],
       forked: false,
     ));
     await store.keepPending(null);

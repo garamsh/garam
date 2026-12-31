@@ -530,7 +530,6 @@ abstract final class LinkMeasures {
   );
   static const double lineTop = 6;
   static const line = TextSpec(size: 15.5);
-  static const named = TextSpec(size: 15.5, weight: 600);
   static const double tile = 88;
   static const double tileRadius = 26;
   static const double tileIcon = 40;
@@ -546,7 +545,7 @@ abstract final class NotifyMeasures {
   static const double buttonGap = 12;
 }
 
-/// Allowing a browser by two numbers.
+/// Allowing a PC by two numbers.
 abstract final class NumberMeasures {
   static const int digits = 6;
   static const line = TextSpec(size: 16, height: 1.5);

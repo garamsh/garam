@@ -4,7 +4,7 @@ library;
 
 import 'package:flutter/widgets.dart';
 
-enum DeviceKind { phone, computer, browser }
+enum DeviceKind { phone, computer }
 
 class Device {
   const Device({
@@ -76,8 +76,8 @@ abstract interface class DevicesPort {
   /// show their own. A device of another kind is refused.
   Future<AddStart> add(DeviceKind kind);
 
-  /// Begins to allow a browser by two numbers, for one whose code cannot
-  /// be scanned. It throws [NumbersBlocked] after too many wrong ones.
+  /// Begins to allow a PC by two numbers, for one whose code cannot be
+  /// scanned. It throws [NumbersBlocked] after too many wrong ones.
   Future<AddNumbers> addByNumbers();
 }
 
@@ -139,19 +139,19 @@ abstract interface class AddScan implements AddStart {
   Future<AddAsk> read(String code);
 }
 
-/// An approval in which the person types the number a browser shows, and
-/// then writes on the browser the one this phone answers.
+/// An approval in which the person types the number a new PC shows, and
+/// then writes on that PC the one this phone answers.
 abstract interface class AddNumbers implements AddStart {
   /// How long the approval still lasts.
   Future<Duration> left();
 
   /// Looks whether it still goes on. It throws [AddEnded] or
-  /// [AddTimedOut] where it does not, and what the browser's half failed
+  /// [AddTimedOut] where it does not, and what the new PC's half failed
   /// with where it did.
   Future<void> check();
 
   /// Takes the number the person typed. It answers the number to write on
-  /// the browser and what the browser asks, and throws [WrongNumber] or
+  /// the new PC and what that PC asks, and throws [WrongNumber] or
   /// [NumbersBlocked] where the number is not right.
   Future<({String number, AddAsk ask})> type(String number);
 }

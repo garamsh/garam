@@ -36,9 +36,7 @@ func (d device) listed() ([]Listed, error) {
 	}
 	devices := make([]Listed, 0, len(added))
 	for _, id := range d.list.Devices() {
-		if added[id].Kind != format.KindBrowser {
-			devices = append(devices, added[id])
-		}
+		devices = append(devices, added[id])
 	}
 	return devices, nil
 }

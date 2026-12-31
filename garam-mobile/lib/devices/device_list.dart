@@ -61,7 +61,7 @@ class _DeviceListState extends State<DeviceList> {
   /// The kind that was being added where adding failed.
   var _kind = DeviceKind.computer;
 
-  /// Whether the browser being added is connected by numbers.
+  /// Whether the PC being added is connected by numbers.
   var _byNumbers = false;
 
   void _report(Object error, StackTrace stack, _Failed what) {
@@ -160,12 +160,8 @@ class _DeviceListState extends State<DeviceList> {
             MaterialPageRoute(
               builder: (context) => ScanScreen(
                 scanner: start.scanner,
-                aim: kind == DeviceKind.browser
-                    ? Words.of(context).addAimBrowser
-                    : Words.of(context).addAim,
-                numbers: kind == DeviceKind.browser
-                    ? Words.of(context).addByNumbers
-                    : null,
+                aim: Words.of(context).addAim,
+                numbers: Words.of(context).addByNumbers,
               ),
             ),
           );
@@ -233,7 +229,7 @@ class _DeviceListState extends State<DeviceList> {
       _report(error, stack, _Failed.add);
     } on WrongNumber {
       if (!mounted) return false;
-      // Over at once, so the browser reads it.
+      // Over at once, so the new PC reads it.
       unawaited(begun?.cancel());
       begun = null;
       final words = Words.of(context);
@@ -330,8 +326,6 @@ class _DeviceListState extends State<DeviceList> {
               _Failed.remove => words.removeFailed,
               _Failed.ended => words.addEnded,
               _Failed.add when _byNumbers => words.addFailedNumbers,
-              _Failed.add when _kind == DeviceKind.browser =>
-                words.addFailedBrowser,
               _Failed.add when _kind == DeviceKind.phone =>
                 words.addFailedPhone,
               _Failed.add => words.addFailed,

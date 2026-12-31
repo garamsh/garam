@@ -64,7 +64,7 @@ void main() {
   });
 
   test('each device is listed as the kind it is', () async {
-    await world.added('Chrome, macOS', DeviceKind.browser);
+    await world.added('새 PC', DeviceKind.computer);
     await world.added('새 휴대폰', DeviceKind.phone);
 
     final list = await seen();
@@ -74,11 +74,10 @@ void main() {
       [
         DeviceKind.phone,
         DeviceKind.computer,
-        DeviceKind.browser,
+        DeviceKind.computer,
         DeviceKind.phone,
       ],
     );
-    expect(list[2].hostsBots, isFalse);
   });
 
   test('what was taken is shown where garam is not reached', () async {
@@ -237,7 +236,6 @@ void main() {
       account: kept.account,
       own: kept.own,
       entries: kept.entries,
-      leavings: kept.leavings,
       forked: true,
     );
     expect((await watched()).state, ListState.forked);

@@ -42,7 +42,11 @@ const connector = (name: string) => ({
 
 // A PC that holds every service a role suggests, and a skill of the
 // person's own, so that there is something to give by mistake.
-function pc(names = ["Slack", "HubSpot", "Notion", "Asana", "GitHub"]) {
+function pc(
+  names = ["Slack", "HubSpot", "Notion", "Asana", "GitHub"],
+  { state = "current", kept = [] as object[] } = {},
+) {
+  const addPublic = vi.fn<LibraryCalls["addPublic"]>(async () => {});
   const giveConnector = vi.fn(async (_id: string, _bot: string) => {});
   const createAutomation = vi.fn(async () => ({}) as never);
   const switched = vi.fn(async () => {});
@@ -64,7 +68,19 @@ function pc(names = ["Slack", "HubSpot", "Notion", "Asana", "GitHub"]) {
   const library = {
     skills: async () => [
       { id: "sk", name: "Mail replies", summary: "", allBots: false, bots: [] },
+      ...kept,
     ],
+    // Every skill a role suggests, each named as its id.
+    public: async () => ({
+      state,
+      items: ROLES.flatMap((role) => role.skills).map((id) => ({
+        id,
+        name: { ko: id, en: id },
+        summary: { ko: "", en: "" },
+        seen: `seen-${id}`,
+      })),
+    }),
+    addPublic,
     switch: switched,
   } as unknown as LibraryCalls;
   const core = {
@@ -85,6 +101,7 @@ function pc(names = ["Slack", "HubSpot", "Notion", "Asana", "GitHub"]) {
     createAutomation,
     automationTools,
     switched,
+    addPublic,
   };
 }
 
@@ -121,6 +138,7 @@ for (const role of ROLES) {
     expect(it.createBot.mock.calls[0]![0]).toMatchObject({ internet: null });
     expect(it.giveConnector).not.toHaveBeenCalled();
     expect(it.switched).not.toHaveBeenCalled();
+    expect(it.addPublic).not.toHaveBeenCalled();
     expect(it.createAutomation).not.toHaveBeenCalled();
   });
 }
@@ -150,6 +168,68 @@ test("gives a bot what the person selected and nothing else", async () => {
       },
     },
   ]);
+});
+
+const box = (name: string) => screen.queryByRole("checkbox", { name });
+const kept = (more: object) => ({
+  id: "sk-refund",
+  name: "Refunds",
+  summary: "",
+  kind: "public",
+  source: { id: "support-refund" },
+  allBots: false,
+  bots: [],
+  ...more,
+});
+
+async function support(it: ReturnType<typeof pc>) {
+  await card(it.core);
+  chooseRole(/^Customer support/);
+  await act(async () => {});
+}
+
+test("adds the public skill the person selects, for the new bot alone", async () => {
+  const it = pc();
+  await support(it);
+  expect(box("support-weekly")).not.toBeNull();
+  expect(box("sales-quote")).toBeNull();
+  fireEvent.click(box("support-refund")!);
+  await create();
+
+  expect(it.addPublic.mock.calls).toEqual([
+    [
+      { id: "support-refund", seen: "seen-support-refund" },
+      { allBots: false, bots: ["made"] },
+    ],
+  ]);
+  expect(it.switched).not.toHaveBeenCalled();
+});
+
+test("switches on a public skill the person keeps already, adding no second", async () => {
+  const it = pc(undefined, { kept: [kept({})] });
+  await support(it);
+  expect(box("support-refund")).toBeNull();
+  fireEvent.click(box("Refunds")!);
+  await create();
+
+  expect(it.switched.mock.calls).toEqual([["sk-refund", "made", true]]);
+  expect(it.addPublic).not.toHaveBeenCalled();
+});
+
+test("does not suggest a skill every bot of theirs has", async () => {
+  const it = pc(undefined, { kept: [kept({ allBots: true })] });
+  await support(it);
+
+  expect(box("Refunds")).toBeNull();
+  expect(box("support-refund")).toBeNull();
+  expect(box("support-weekly")).not.toBeNull();
+});
+
+test("suggests no skill from a list nothing can be added from", async () => {
+  const it = pc(undefined, { state: "old" });
+  await support(it);
+
+  expect(box("support-refund")).toBeNull();
 });
 
 test("drops the first automation when another role is chosen, and keeps what was written", async () => {

@@ -142,8 +142,9 @@ type sandboxSpec struct {
 	// trust names the file of trusted roots in its egress proxy's folder to its tools, where it
 	// reaches the PC's egress gateway (trustBundleName).
 	trust bool
-	// unsandboxed is developer mode: no namespace but the user's, the mounts' and the network's, and
-	// folders are its files whole, the system paths not laid out beneath them.
+	// unsandboxed is a run whose Bot's isolation is off: no namespace but the user's, the mounts' and,
+	// for a helper of a version before, the network's, and folders are its files whole, the system paths
+	// not laid out beneath them.
 	unsandboxed bool
 	// hostNetwork has the sandbox share the PC's network, loopback among it: the run of a Bot whose
 	// isolation is off.

@@ -41,7 +41,7 @@ type Place struct {
 	Namespace string     `json:"namespace"`
 	Providers []Provider `json:"providers"`
 	Host      Host       `json:"host"`
-	// DeveloperMode is whether workspaces of the host sandbox run with no sandbox (PLACE-2). It is
+	// DeveloperMode is whether any workspace of the host sandbox runs with no sandbox (PLACE-2). It is
 	// written whatever it is, so a client that reads false from a daemon that serves an earlier
 	// release has to require 0.14.0 first. Since 0.14.0.
 	DeveloperMode bool `json:"developerMode"`

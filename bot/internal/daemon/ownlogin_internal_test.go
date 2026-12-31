@@ -161,7 +161,6 @@ func TestOwnLogin_IsNoLoginOfThePlaces_LOGIN15(t *testing.T) {
 func TestStartOwnLogin_IsRefusedForABotThatTakesNone_LOGIN15(t *testing.T) {
 	cases := map[string]func(t *testing.T, s *service){
 		"a place that turns no Bot's isolation off": func(_ *testing.T, s *service) { s.opts.Unisolates = nil },
-		"developer mode": func(_ *testing.T, s *service) { s.opts.UnsandboxedProvider = "other" },
 		"a confined Bot": func(t *testing.T, s *service) {
 			putBot(t, s, "dee", "", `"harness":"claude-code","confined":true`, "")
 		},

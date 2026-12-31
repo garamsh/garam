@@ -89,7 +89,7 @@ func NewRootCommand() *cobra.Command {
 		// (garam ADR-0395).
 		Version: version,
 	}
-	root.AddCommand(newRunCommand(), newProbeCommand(), newSendCommand(), newStatusCommand(), newWorkspaceCommand(), newDaemonCommand(), newAdmitCommand(), newDeveloperModeCommand(),
+	root.AddCommand(newRunCommand(), newProbeCommand(), newSendCommand(), newStatusCommand(), newWorkspaceCommand(), newDaemonCommand(), newAdmitCommand(),
 		newSystemStateCommand(), newDiskCommand())
 	root.AddCommand(newIsolationCommands()...)
 

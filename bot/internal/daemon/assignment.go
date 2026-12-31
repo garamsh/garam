@@ -378,8 +378,6 @@ func (s *service) availableLocked(bot *declaration.Bot) metav1.Condition {
 	switch {
 	case s.stops[bot.Name] == stopDone:
 		condition.Reason, condition.Message = v1alpha1.ReasonStopped, "stopped through the daemon's local API"
-	case s.lacksSandboxLocked(bot):
-		condition.Reason, condition.Message = v1alpha1.ReasonSandboxRequired, noSandbox
 	case s.hostEnded:
 		condition.Reason, condition.Message = v1alpha1.ReasonStopped, "the host child stopped"
 		if s.hostReason != "" {
@@ -428,31 +426,10 @@ func (s *service) providerOfLocked(bot *declaration.Bot) string {
 	return home.Provider
 }
 
-// lacksSandboxLocked reports whether the Bot requires a sandbox and its provider runs its workspaces with
-// none. s.mu is held.
-func (s *service) lacksSandboxLocked(bot *declaration.Bot) bool {
-	return sandboxRequired(bot) && s.declaredUnsandboxedLocked(bot)
-}
-
-// declaredUnsandboxedLocked reports whether the provider the Bot's workspace is declared at runs it with no
-// sandbox. s.mu is held.
-func (s *service) declaredUnsandboxedLocked(bot *declaration.Bot) bool {
-	return s.opts.UnsandboxedProvider != "" && s.providerOfLocked(bot) == s.opts.UnsandboxedProvider
-}
-
-// unsandboxedLocked is declaredUnsandboxedLocked, and true also while the Bot holds a workspace with no
-// sandbox that it leaves at its next acquire. s.mu is held.
+// unsandboxedLocked reports whether the Bot's workspace runs with no sandbox, and is true also while the
+// Bot holds a run with none that it leaves at its next acquire. s.mu is held.
 func (s *service) unsandboxedLocked(bot *declaration.Bot) bool {
-	if s.declaredUnsandboxedLocked(bot) || s.unisolatedLocked(bot) || s.runsOpenLocked(bot.Name) {
-		return true
-	}
-	for _, ws := range s.workspaces {
-		if s.opts.UnsandboxedProvider != "" && ws.Provider == s.opts.UnsandboxedProvider && ws.For == (v1alpha1.Ref{Kind: v1alpha1.KindBot, Name: bot.Name}) {
-			return true
-		}
-	}
-
-	return false
+	return s.unisolatedLocked(bot) || s.runsOpenLocked(bot.Name)
 }
 
 // refreshLocked writes a Bot's status where its Available condition is no longer what it holds, so a

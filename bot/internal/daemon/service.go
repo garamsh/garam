@@ -551,7 +551,7 @@ func (s *service) start() error {
 	// What an upgrade finds in the classes is kept at once, so that a class gone later takes no Bot's
 	// home with it.
 	dropped = s.holdHomesLocked() || dropped
-	if kept.DeveloperMode != (s.opts.UnsandboxedProvider != "") {
+	if kept.DeveloperMode {
 		s.developerModeChangedLocked()
 		dropped = true
 	}

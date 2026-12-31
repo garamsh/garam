@@ -3,10 +3,8 @@ package egress
 import (
 	"context"
 	"errors"
-	"io"
 	"io/fs"
 	"log/slog"
-	"net"
 	"os"
 	"path/filepath"
 	"time"
@@ -83,57 +81,34 @@ func NewLinux(dir string, folder bridge.Folder, log *slog.Logger) (*Linux, error
 }
 
 // Keep calls up each time a gateway that holds no table answers, as
-// Runner.Keep does, until ctx ends.
+// Runner.Keep does, until ctx ends. One that started again has another
+// epoch.
 func (l *Linux) Keep(ctx context.Context, up func(ctx context.Context, again bool)) {
-	epoch, silent := "", false
+	client, epoch, silent := egressapi.NewClient(l.folder.Egress()), "", false
 	for {
-		// It was there before it is asked, so its end after that is seen.
-		there, err := l.follow(ctx, epoch, func(now string) {
-			again := epoch != ""
-			epoch = now
-			up(ctx, again)
-		})
+		asked, cancel := context.WithTimeout(ctx, callLimit)
+		// Of its own epoch it answers what came after the last there can be.
+		r, err := client.Records(asked, epoch, 1<<62)
+		cancel()
 		if ctx.Err() != nil {
 			return
 		}
 		if err != nil && !silent {
-			l.log.Warn("the egress gateway of garam's Linux does not answer", "error", err)
+			l.log.Warn("the egress gateway of garam's Linux does not answer", "error", called(err))
 		}
-		if there && silent {
+		if err == nil && silent {
 			l.log.Info("the egress gateway of garam's Linux answers again")
 		}
-		silent = !there
+		silent = err != nil
+		if err == nil && r.Epoch != epoch {
+			again := epoch != ""
+			epoch = r.Epoch
+			up(ctx, again)
+		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-time.After(time.Second):
 		}
 	}
-}
-
-// follow calls started where the gateway that answers is of another epoch
-// than epoch, and returns once the connection to it ended: the gateway
-// did, or closed one that asks nothing, which it does in seconds. It
-// answers whether one was there.
-func (l *Linux) follow(ctx context.Context, epoch string, started func(epoch string)) (bool, error) {
-	var d net.Dialer
-	c, err := d.DialContext(ctx, "unix", l.folder.Egress())
-	if err != nil {
-		return false, err
-	}
-	defer func() { _ = c.Close() }()
-	stop := context.AfterFunc(ctx, func() { _ = c.Close() })
-	defer stop()
-	asked, cancel := context.WithTimeout(ctx, callLimit)
-	defer cancel()
-	// Of its own epoch it answers what came after the last there can be.
-	r, err := egressapi.NewClient(l.folder.Egress()).Records(asked, epoch, 1<<62)
-	if err != nil {
-		return false, called(err)
-	}
-	if r.Epoch != epoch {
-		started(r.Epoch)
-	}
-	_, _ = io.Copy(io.Discard, c)
-	return true, nil
 }

@@ -148,8 +148,7 @@ func TestInLinux_FollowsEachStartOfTheGateway(t *testing.T) {
 	}
 	end := sluiceIn(t, linux)
 	assert.False(t, next())
-	// It closes a connection that asks nothing after five seconds.
-	time.Sleep(7 * time.Second)
+	time.Sleep(2500 * time.Millisecond)
 	assert.Empty(t, ups, "the same gateway")
 	end()
 	sluiceIn(t, linux)

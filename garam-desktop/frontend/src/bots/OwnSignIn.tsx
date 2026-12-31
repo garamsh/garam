@@ -1,7 +1,7 @@
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
 import { useBusyHands } from "@garam/design/hooks/use-handed";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import { failedSignIn } from "../auth/accounts";
 import { useT } from "../i18n";
@@ -78,6 +78,20 @@ export function OwnSignIn({
     );
     return () => clearInterval(timer);
   }, [core, following]);
+  // A sign-in left unfinished is ended, so that it leaves no login.
+  const unfinished = useRef(false);
+  unfinished.current =
+    id !== undefined &&
+    session?.state !== "succeeded" &&
+    session?.state !== "failed";
+  useEffect(
+    () => () => {
+      if (unfinished.current) {
+        void core.cancelAccountLogin(CLAUDE).catch(() => {});
+      }
+    },
+    [core],
+  );
   const succeeded = session?.state === "succeeded";
   useEffect(() => {
     if (succeeded) done();

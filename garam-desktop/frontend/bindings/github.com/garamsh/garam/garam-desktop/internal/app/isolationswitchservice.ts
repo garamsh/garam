@@ -17,6 +17,14 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
+ * DropOwnLogin removes the own login of bot under the engine it has now,
+ * for a switch that was given up after its bot signed in.
+ */
+export function DropOwnLogin(bot: string): $CancellablePromise<void> {
+    return $Call.ByID(1103799821, bot);
+}
+
+/**
  * EarlierMode says whether an earlier release's developer mode is still
  * set on this PC, where an earlier release put back would read it.
  */

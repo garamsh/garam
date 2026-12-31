@@ -18,7 +18,16 @@ const OWN = "cluster";
 
 // What a bot of this PC pays its model with: the account, or one of the
 // owner's model keys. Only a choice made here changes it.
-export function KeySetting({ core, bot }: { core: Core; bot: Bot }) {
+export function KeySetting({
+  core,
+  bot,
+  saved,
+}: {
+  core: Core;
+  bot: Bot;
+  // A choice of what the bot pays with was saved.
+  saved?: () => void;
+}) {
   const t = useT();
   const { name } = bot;
   const [declared, setDeclared] = useState<BotSettings>();
@@ -67,6 +76,7 @@ export function KeySetting({ core, bot }: { core: Core; bot: Bot }) {
     try {
       const key = keys.find((each) => each.id === id);
       await setBotKey(core, name, engine, secrets, key);
+      saved?.();
     } catch (error) {
       setFailure(t("key.failed", { reason: message(error, t) }));
     }

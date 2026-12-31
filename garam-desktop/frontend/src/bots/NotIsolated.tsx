@@ -1,7 +1,7 @@
 import { Badge } from "@garam/design/ui/badge";
 import { useCallback } from "react";
 
-import type { Core } from "../core/place";
+import { type Core, ListingState } from "../core/place";
 import { useT } from "../i18n";
 import { useBotsHere } from "../lib/platform";
 import { usePolled } from "../lib/usePolled";
@@ -16,13 +16,15 @@ export function useUnisolated(
 ): ReadonlySet<string> {
   // A computer that runs no bot has no daemon to ask.
   const botsHere = useBotsHere();
-  const read = useCallback(
-    async () =>
-      botsHere
-        ? new Set((await core.daemonStatus()).status?.unisolated ?? [])
-        : NONE,
-    [core, botsHere],
-  );
+  const read = useCallback(async () => {
+    if (!botsHere) return NONE;
+    const listing = await core.daemonStatus();
+    // A daemon that does not answer leaves the marks as they were.
+    if (listing.state !== ListingState.ListingRead) {
+      throw new Error("the daemon did not answer");
+    }
+    return new Set(listing.status.unisolated ?? []);
+  }, [core, botsHere]);
   return usePolled(read, EVERY_MS).data ?? NONE;
 }
 

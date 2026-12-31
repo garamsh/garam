@@ -199,6 +199,7 @@ export const ko: Record<Word, string> = {
   "advanced.checkNow": "지금 확인",
   "advanced.daemon": "garam 봇 서비스",
   "advanced.daemonReading": "garam 봇 서비스를 읽는 중…",
+  "advanced.daemonUnisolated": "격리 안 된 봇: {names}",
   "advanced.daemonBehind":
     "아직 이전 버전으로 일하는 봇: {names}. 새 버전이 문제없이 돌면, 하던 일을 마친 뒤 바뀝니다.",
   "advanced.daemonVersion": "버전 {version}",

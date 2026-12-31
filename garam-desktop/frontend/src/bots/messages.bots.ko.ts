@@ -476,4 +476,21 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "unisolate.onFailed": "격리를 켜지 못했습니다. {reason}",
   "unisolate.loginLeft":
     "격리를 켰습니다. {name}의 자기 로그인은 지우지 못했고, 다음에 격리를 켤 때 지웁니다.",
+  "unisolate.unknown":
+    "이 PC의 서비스가 답하지 않아 격리 상태를 알 수 없습니다.",
+  "unisolate.kept": "끄기 설정이 남아 있음",
+  "unisolate.keptDetail":
+    "격리를 끈 설정이 남아 있습니다. 지금은 효과가 없지만 봇의 엔진이나 작업하는 곳이 바뀌면 다시 꺼질 수 있습니다. 격리를 켜면 설정을 지웁니다.",
+  "unisolate.ownKept": "{name}의 자기 로그인이 이 PC에 있습니다.",
+  "unisolate.onAfter":
+    "격리를 켰습니다. 계정에서도 끊으려면 그 서비스의 계정 설정에서 로그아웃하세요.",
+  "unisolate.previewFailed":
+    "격리를 끌 수 있는지 확인하지 못했습니다. {reason}",
+  "unisolate.instructionsChanged":
+    "그 사이 지침이 바뀌었습니다. 다시 읽고 눌러 주세요.",
+  "unisolate.refusedStopped":
+    "격리는 켜진 상태입니다. 멈춘 일은 다시 시작하지 않습니다.",
+  "unisolate.mayBeOff":
+    "격리를 끄지 못했고 되돌리지도 못했습니다. {name}의 격리가 꺼져 있을 수 있으니 봇 설정에서 확인하고 켜 주세요. {reason}",
+  "unisolate.usesKey": "API 키를 씁니다",
 };

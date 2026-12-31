@@ -474,4 +474,21 @@ export const botsEn = {
   "unisolate.onFailed": "Isolation wasn't turned on. {reason}",
   "unisolate.loginLeft":
     "Isolation is on. {name}'s own sign-in couldn't be removed; it is removed the next time isolation is turned on.",
+  "unisolate.unknown":
+    "This PC's service doesn't answer, so the isolation isn't known.",
+  "unisolate.kept": "Off setting kept",
+  "unisolate.keptDetail":
+    "The setting that turns isolation off is still kept. It takes no effect now, and may again when the bot's engine or place of work changes. Turning isolation on removes it.",
+  "unisolate.ownKept": "{name}'s own sign-in is kept on this PC.",
+  "unisolate.onAfter":
+    "Isolation is on. To cut it at the account too, log out in that service's account settings.",
+  "unisolate.previewFailed":
+    "Couldn't check whether isolation can be turned off. {reason}",
+  "unisolate.instructionsChanged":
+    "The instructions changed meanwhile. Read them and press again.",
+  "unisolate.refusedStopped":
+    "Isolation is on. The stopped work does not start again.",
+  "unisolate.mayBeOff":
+    "Isolation wasn't turned off, and the setting couldn't be taken back. {name} may run without isolation: check its settings and turn isolation on. {reason}",
+  "unisolate.usesKey": "Uses an API key",
 } as const;

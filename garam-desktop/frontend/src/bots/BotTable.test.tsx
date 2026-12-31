@@ -1,3 +1,4 @@
+import { ListingState } from "../core/place";
 import {
   act,
   cleanup,
@@ -200,7 +201,10 @@ test("a row's ⋯ and a right click on it open one menu, which pauses or deletes
 });
 
 test("a bot without isolation is marked in its row", async () => {
-  const daemonStatus = async () => ({ status: { unisolated: ["b"] } });
+  const daemonStatus = async () => ({
+    state: ListingState.ListingRead,
+    status: { unisolated: ["b"] },
+  });
   render(
     <BotTable
       title="Bots"

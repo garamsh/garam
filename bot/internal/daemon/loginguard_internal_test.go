@@ -37,6 +37,9 @@ type loginEngine struct {
 	written  string
 	running  []string
 	asked    int
+	// signedOut are the logins the engine was asked to log out of, and signOutErr what it answers.
+	signedOut  []string
+	signOutErr error
 	askedOf  map[string]int // asked, by account
 	usages   int            // how often it was asked for its usage too
 	renewed  int            // how often it was asked to renew first
@@ -85,6 +88,13 @@ func (e *loginEngine) Confined(string) (err error, looked bool) { //nolint:reviv
 		return nil, false
 	}
 	return e.loose[e.program], true
+}
+
+func (e *loginEngine) SignOut(_ context.Context, harness, account string) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.signedOut = append(e.signedOut, harness+"/"+account)
+	return e.signOutErr
 }
 
 func (e *loginEngine) Takes(context.Context, string) error {

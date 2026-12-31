@@ -40,6 +40,14 @@ func (s *service) unisolatedLocked(bot *declaration.Bot) bool {
 	return held && s.opts.Unisolates(uid)
 }
 
+// keptOffLocked reports whether the choice to turn the Bot's isolation off is kept, whether or not it
+// takes effect. s.mu is held.
+func (s *service) keptOffLocked(bot *declaration.Bot) bool {
+	uid, held := s.botUIDs[bot.Name]
+
+	return held && s.opts.Unisolates != nil && s.opts.Unisolates(uid)
+}
+
 // unisolatableLocked reports whether the Bot would run with no sandbox of its own where its owner turned
 // its isolation off. s.mu is held.
 func (s *service) unisolatableLocked(bot *declaration.Bot) bool {

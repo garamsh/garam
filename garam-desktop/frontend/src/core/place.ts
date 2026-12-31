@@ -174,6 +174,9 @@ const calls = {
   earlierMode: async () => await IsolationSwitchService.EarlierMode(),
   // Ends that mode with every bot left isolated, which asks nothing.
   endEarlierMode: async () => await IsolationSwitchService.On([]),
+  // Removes the own sign-in of a bot whose switch off was given up.
+  dropOwnLogin: async (bot: string) =>
+    await IsolationSwitchService.DropOwnLogin(bot),
   // Sets the limit of all bots' memory together, in bytes; 0 is the
   // PC's own number again.
   setBotsMemory: async (limit: number) =>

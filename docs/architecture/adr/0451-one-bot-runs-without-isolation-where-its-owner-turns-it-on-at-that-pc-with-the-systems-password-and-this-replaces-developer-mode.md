@@ -509,3 +509,8 @@ from the code each touches.
   written of a version that reads the entries and has no way to remove
   them: a bot stays without isolation under it. Every bot's isolation is
   turned on before going back to such a version.
+- 2027-01-01 — decision 16 and the screen's order in decision 21 have the
+  owner shown what other bots changed in this bot, which is wrong: nothing
+  records it yet. The screen shows the instructions as they are, read
+  again just before the password is asked, and what another bot changed
+  is shown once the daemon records it.

@@ -100,6 +100,16 @@ alone, and none of them takes a bot's token. The Inbox row of kind
 routes garam's staff read by are garam-server's and stand in no file
 here.
 
+Decided, not built: the contract has the operations of a bot's email,
+those of an organization's email domains, of a bot's settings, addresses,
+threads and sends, and of what waits for a press, and garam-server serves
+none of them yet
+([ADR-0482](./adr/0482-a-bot-may-have-an-address-on-its-organizations-own-email-domain-what-comes-to-it-is-outside-words-and-what-it-sends-goes-at-once-or-by-a-persons-press.md)).
+No bot's token takes an operation that changes a domain or a setting, or
+that answers a send, and a send takes a bot's credential alone. The
+automation on new email and the documents picked for it are not in the
+file.
+
 The first two are separate processes
 ([ADR-0017](./adr/0017-machine-process.md)), and neither may call the
 other. A watch spans them both — opened on the browser-facing listener,

@@ -266,3 +266,132 @@ func TestAStaffGrantHasAnEnd(t *testing.T) {
 		}
 	}
 }
+
+// statedSecurity is every `security` entry an operation states, and
+// nothing where it takes the document's sessions.
+func statedSecurity(t *testing.T, all map[string]operation, id string) string {
+	t.Helper()
+	op, ok := all[id]
+	if !ok {
+		t.Errorf("openapi.yaml has no operation %s", id)
+	}
+	return strings.Join(regexp.MustCompile(`(?m)^      security:.*\n(?:        .*\n)*`).FindAllString(op.text, -1), "")
+}
+
+// Domains, a bot's email settings and every press are a person's: no
+// bot's token changes one, its own bot's or another's. Only a bot sends
+// (ADR-0482 decisions 4, 5 and 16).
+func TestNoBotsTokenChangesABotsEmail(t *testing.T) {
+	all := operations(t, api.OpenAPI)
+	for _, id := range []string{
+		"listEmailDomains", "connectEmailDomain", "getEmailDomain", "removeEmailDomain", "checkEmailDomain",
+		"askForEmailDomain", "removeEmailReturn", "listEmailAddresses", "forwardEmailAddress",
+		"getEmailAddress", "giveEmailAddress", "confirmEmailAddress", "setBotEmail", "deleteBotEmail",
+		"nameBotEmailResponsible", "listUnownedEmail", "deleteBotEmailThread", "restoreBotEmail",
+		"answerBotEmailSend",
+	} {
+		if got := statedSecurity(t, all, id); got != "" {
+			t.Errorf("%s states its own security %q, want a person's sessions alone", id, got)
+		}
+	}
+	const bot = "      security:\n        - registeredBotCredential: []\n        - botToken: []\n"
+	if got := statedSecurity(t, all, "sendBotEmail"); got != bot {
+		t.Errorf("sendBotEmail takes %q, want a bot's credentials alone", got)
+	}
+}
+
+// A send names the address it goes from by its ID, an email says whether
+// its sender is known, and a send why it waits (ADR-0482 decisions 8, 12
+// and 16).
+func TestEmailSaysWhoSentItAndWhyASendWaits(t *testing.T) {
+	all := components(t)
+	for component, want := range map[string]string{
+		"schemas/EmailSendRequest": "      additionalProperties: false\n",
+		"schemas/Email":            "        senderKnown:\n",
+		"schemas/InboxRow":         "        senderKnown:\n",
+		"schemas/EmailSend":        "            $ref: '#/components/schemas/EmailWaitReason'\n",
+	} {
+		if !strings.Contains(all[component], want) {
+			t.Errorf("%s lacks %q", component, want)
+		}
+	}
+	if !strings.Contains(all["schemas/EmailSendRequest"], "          description: The ID of one of the bot's addresses.\n") {
+		t.Error("a send does not name its address by ID")
+	}
+}
+
+// Every operation of email says here whose it is, so that one added or
+// given to a bot later fails until somebody decides it. A registered
+// bot's credential names no run, so it reads no email (ADR-0482
+// decisions 9 and 16).
+func TestEveryEmailOperationSaysWhoseItIs(t *testing.T) {
+	const (
+		person = ""
+		reads  = "      security:\n        - sessionCookie: []\n        - sessionBearer: []\n        - botToken: []\n"
+		status = "      security:\n        - sessionCookie: []\n        - sessionBearer: []\n" +
+			"        - registeredBotCredential: []\n        - botToken: []\n"
+		bot = "      security:\n        - registeredBotCredential: []\n        - botToken: []\n"
+	)
+	want := map[string]string{
+		"listEmailDomains": person, "connectEmailDomain": person, "getEmailDomain": person,
+		"removeEmailDomain": person, "checkEmailDomain": person, "askForEmailDomain": person,
+		"removeEmailReturn": person, "listEmailAddresses": person, "forwardEmailAddress": person,
+		"getEmailAddress": person, "giveEmailAddress": person, "confirmEmailAddress": person,
+		"setBotEmail": person, "deleteBotEmail": person, "nameBotEmailResponsible": person,
+		"listUnownedEmail": person, "deleteBotEmailThread": person, "restoreBotEmail": person,
+		"answerBotEmailSend":  person,
+		"listBotEmailThreads": reads, "getBotEmailThread": reads, "getBotEmailAttachment": reads,
+		"listBotEmailSends": reads, "getBotEmailSend": reads, "getBotEmailSendAttachment": reads,
+		"getBotEmail":  status,
+		"sendBotEmail": bot,
+	}
+	all := operations(t, api.OpenAPI)
+	for id, op := range all {
+		if !strings.Contains(op.text, "      tags: [email]\n") {
+			continue
+		}
+		whose, ok := want[id]
+		if !ok {
+			t.Errorf("%s is an operation of email that this table does not place", id)
+			continue
+		}
+		if got := statedSecurity(t, all, id); got != whose {
+			t.Errorf("%s takes %q, want %q", id, got, whose)
+		}
+	}
+	for id := range want {
+		if _, ok := all[id]; !ok {
+			t.Errorf("%s is no operation", id)
+		}
+	}
+	if !strings.Contains(all["answerBotEmailSend"].text, "Requires being responsible for the bot's email.") {
+		t.Error("a press no longer says that the responsible person alone makes it")
+	}
+	// Deleting a whole cluster offers no deletion of its bots' email.
+	for id, offers := range map[string]bool{
+		"deleteInstance": false, "deleteInstanceDeclaration": true, "deletePersonalBot": true,
+	} {
+		if strings.Contains(all[id].text, "parameters/deleteBotEmailToo'") != offers {
+			t.Errorf("%s offers to delete email: want %t", id, offers)
+		}
+	}
+}
+
+// A send has these members and no other, so no request says who it is
+// from in words, why it goes or what its mark is, and it waits for these
+// reasons (ADR-0482 decisions 8 and 15).
+func TestASendHasItsMembersAndReasonsAlone(t *testing.T) {
+	all := components(t)
+	members := regexp.MustCompile(`(?m)^        (\w+):`)
+	var got []string
+	for _, m := range members.FindAllStringSubmatch(all["schemas/EmailSendRequest"], -1) {
+		got = append(got, m[1])
+	}
+	if want := "id from to subject text answers attachments"; strings.Join(got, " ") != want {
+		t.Errorf("a send request has %q, want %q", got, want)
+	}
+	reasons := "      enum: [always_ask, not_sender, sender_unknown, reply_to_differs, attachment, read_others]\n"
+	if !strings.Contains(all["schemas/EmailWaitReason"], reasons) {
+		t.Errorf("the reasons a send waits are not %q", reasons)
+	}
+}

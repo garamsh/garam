@@ -10,6 +10,9 @@
 > [ADR-0450](./0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md);
 > and by [ADR-0481](./0481-work-given-inside-an-organization-starts-its-bot-with-the-bots-own-tools-as-far-as-who-asked-may-and-outside-words-stay-restricted.md)
 > (garam-server keeps the automations of a cluster's bot; not built)
+> and by
+> [ADR-0482](./0482-a-bot-may-have-an-address-on-its-organizations-own-email-domain-what-comes-to-it-is-outside-words-and-what-it-sends-goes-at-once-or-by-a-persons-press.md)
+> (new email may start one; not built)
 > Date: 2026-12-15
 
 Drafted for #2950, under the decision of #2465 (section 2 of its

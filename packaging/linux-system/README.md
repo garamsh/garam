@@ -56,6 +56,33 @@ A system that replaces another meets the work and the logins the other left
 | What the PC tells | `/run/garam-pc/pc-addresses` and `/run/garam-pc/pc-memory` |
 | The bridge on macOS | virtio-vsock port 477, held by the system manager ([ADR-0477](../../docs/architecture/adr/0477-on-macos-and-windows-garams-bots-work-in-a-linux-of-garams-own-on-the-pc-which-runs-the-linux-daemon-as-it-is.md)) |
 
+## The signed list
+
+`list.json` says which system a PC is to have, and `list.json.sig` is the packages key's signature over
+it (ADR-0464). Both stand at `garam/linux-system/` on the release storage and are replaced in place; the
+files stand below `garam/linux-system/<snapshot>-<release>/` and are never overwritten.
+
+| Member | What it says |
+|---|---|
+| `form` | 1, the form of this list |
+| `snapshot` | the date of Ubuntu's snapshot the system is of; Settings says a system older than 30 days |
+| `oldest` | the date of the oldest system a PC may still start; one of an earlier date starts no bot |
+| `release` | the release whose units the system holds |
+| `architectures` | for `amd64` and `arm64`, each file with its path, size and SHA-256, and each package by name, version and SHA-256 |
+
+`oldest` is written in the file of that name here, and a change raises it where an older system is not to
+run. A list is published only where its `snapshot` and its `oldest` are not before the published one's.
+
+The weekly run of the `linux-system` workflow builds the newest release's system from the day's snapshot
+and says in its summary where a package differs from the published list's. Whoever signs a release then
+runs, within a week:
+
+```sh
+gh workflow run linux-system.yml --ref v<release> -f publish_snapshot=<snapshot>
+```
+
+The same command publishes the first list of a release.
+
 ## Testing
 
 `test/` boots the macOS system in QEMU with the signed command line, and lays

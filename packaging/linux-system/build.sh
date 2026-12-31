@@ -10,11 +10,12 @@
 #   <out>/lock                  the packages it was made of
 #
 # The same inputs make the same files. It fails, after building, where the packages are not those of lock-<arch>, with
-# <out>/lock left to read. Runs as root on Ubuntu, with mmdebstrap, squashfs-tools, cryptsetup-bin,
-# cpio and zstd.
+# <out>/lock left to read. Given a date of a snapshot, it builds from that one instead and compares no
+# packages: the weekly build and the release build do. Runs as root on Ubuntu, with mmdebstrap,
+# squashfs-tools, cryptsetup-bin, cpio and zstd.
 set -eu
 
-test $# = 1 || { echo "usage: build.sh <out>" >&2; exit 2; }
+test $# = 1 || test $# = 2 || { echo "usage: build.sh <out> [<snapshot>]" >&2; exit 2; }
 test "$(id -u)" = 0 || { echo "build.sh: must run as root" >&2; exit 1; }
 umask 022
 
@@ -29,7 +30,8 @@ trap 'rm -rf "$work"' EXIT
 chmod 755 "$work"
 
 arch=$(dpkg --print-architecture)
-snapshot=$(cat "$here/snapshot")
+snapshot=${2:-$(cat "$here/snapshot")}
+echo "$snapshot" | grep -qxE '[0-9]{8}T[0-9]{6}Z' || { echo "build.sh: $snapshot is no date of a snapshot" >&2; exit 2; }
 export LC_ALL=C.UTF-8 TZ=UTC
 SOURCE_DATE_EPOCH=$(date -u -d "$(echo "$snapshot" | sed -E 's/^(....)(..)(..)T(..)(..)(..)Z$/\1-\2-\3 \4:\5:\6/')" +%s)
 export SOURCE_DATE_EPOCH
@@ -210,7 +212,7 @@ windows
 (cd "$out" && sha256sum macos/* windows/*)
 du -b "$out"/macos/* "$out"/windows/*
 # Last, so that a build whose packages moved still shows what else is wrong with it.
-diff -u "$here/lock-$arch" "$out/lock" || {
+test $# = 2 || diff -u "$here/lock-$arch" "$out/lock" || {
 	echo "build.sh: the packages are not those of lock-$arch" >&2
 	exit 1
 }

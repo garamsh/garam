@@ -1102,6 +1102,29 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "listKeptSecrets", Method: "GET", Path: "/v1/orgs/{org}/kept-secrets",
+		Words: []string{"kept-secrets"}, Verb: "list", Short: "List the secrets that wait for the caller to take. Takes a person's session alone.",
+		Args: []string(nil), FromOrg: true,
+		Columns: []string{"id", "operation", "of.grn", "of.name", "bot.grn", "bot.name", "createdAt", "expiresAt"},
+		Rows:    "secrets",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListKeptSecretsRequest(server, path[0])
+		},
+	},
+	{
+		ID: "takeKeptSecret", Method: "POST", Path: "/v1/orgs/{org}/kept-secrets/{keptSecret}/take",
+		Words: []string{"kept-secrets"}, Verb: "take", Short: "Take a kept secret, once. Takes a person's session alone.",
+		Args: []string{"keptSecret"}, FromOrg: true,
+		Columns: []string{"operation", "operatorKey.privateKeyPem", "operatorKey.clientId", "operatorKey.tokenUrl", "invitation.token", "invitation.orgGrn", "invitation.role", "invitation.expiresAt", "instance.grn", "instance.installationGrn", "instance.name", "instance.description", "instance.kind", "instance.orgGrn", "instance.namesRunsSince", "instance.createdBy", "instance.createdAt", "registrationToken.registrationToken", "registrationToken.expiresAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			p1, err := uuid.Parse(path[1])
+			if err != nil {
+				return nil, err
+			}
+			return sdk.NewTakeKeptSecretRequest(server, path[0], p1)
+		},
+	},
+	{
 		ID: "listOrgExports", Method: "GET", Path: "/v1/orgs/{org}/exports",
 		Words: []string{"exports"}, Verb: "list", Short: "List the downloads of an organization's data, newest first. Requires an owner.",
 		Args: []string(nil), FromOrg: true,

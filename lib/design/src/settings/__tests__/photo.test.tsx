@@ -1,6 +1,14 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import { SettingsProvider } from "../env";
 import { PHOTO_SIDE } from "../photo-crop";
@@ -84,6 +92,32 @@ describe("the picture", () => {
     expect(screen.queryByRole("button", { name: "prefs.photo" })).toBeNull();
     expect(screen.queryByTestId("photo-file")).toBeNull();
   });
+
+  it.each(["wide", "phone"])(
+    "can be taken away where the app takes no new one, on a %s screen",
+    async (screens) => {
+      const was = window.matchMedia;
+      onTestFinished(() => void vi.stubGlobal("matchMedia", was));
+      vi.stubGlobal("matchMedia", () => ({
+        matches: screens === "phone",
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+      const { save: _, ...photo } = port("/photo");
+      show(photo);
+      expect(screen.queryByTestId("photo-file")).toBeNull();
+
+      await userEvent.click(
+        screen.getByRole("button", { name: "prefs.photo" }),
+      );
+      expect(screen.queryByText("prefs.photoChange")).toBeNull();
+      await userEvent.click(screen.getByText("prefs.photoRemove"));
+
+      expect(photo.remove).toHaveBeenCalledOnce();
+      // Nothing is left to press.
+      expect(screen.queryByRole("button", { name: "prefs.photo" })).toBeNull();
+    },
+  );
 
   it("sends only the framed square", async () => {
     const photo = port();

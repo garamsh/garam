@@ -5,13 +5,17 @@
 #
 #   boot.sh pass <build>/macos <test disk>   the daemon answers and the tests pass
 #   boot.sh refused <build>/macos <disk>     a system that was changed does not start
+#   boot.sh locked <build>/macos <logins>    the logins are not opened by GARAM_KEY, and nothing starts
 #
+# GARAM_KEY is the key of the logins, 64 bytes in hexadecimal, and GARAM_LOGINS the file `pass` has them
+# in, which is made where it is not there. GARAM_AGAIN has guest.sh look for what the first start left there.
 # <disk> of `refused` is the system disk to start, and the root hash is that of <build>/macos/cmdline
 # unless GARAM_CMDLINE gives another.
 set -eu
 
-test $# = 3 || { echo "usage: boot.sh pass|refused <macos folder> <test disk | system disk>" >&2; exit 2; }
+test $# = 3 || { echo "usage: boot.sh pass|refused|locked <macos folder> <test disk | system disk | logins>" >&2; exit 2; }
 mode=$1
+here=$(cd "$(dirname "$0")" && pwd)
 system=$(cd "$2" && pwd)
 disk=$(realpath "$3")
 work=$(mktemp -d "${TMPDIR:-/tmp}/garam-boot.XXXXXX")
@@ -24,18 +28,26 @@ aarch64) qemu='qemu-system-aarch64 -machine virt' ;;
 *) echo "boot.sh: no QEMU for $(uname -m)" >&2; exit 1 ;;
 esac
 
+# new_disk <file> <MiB>: as the holder makes one, which says in its last block that it never held data.
+new_disk() {
+	truncate -s "$2M" "$1"
+	printf 'garam-data: making' | dd of="$1" bs=4096 seek=$(($2 * 256 - 1)) conv=notrunc status=none
+}
+
 cmdline=${GARAM_CMDLINE:-$(cat "$system/cmdline")}
 case $mode in
 pass)
 	image=$system/system.img
 	# What the test adds after the command line that is signed: it mounts its disk and runs from it.
 	cmdline="$cmdline systemd.run=\"/bin/sh -c 'mount -o ro /dev/disk/by-id/virtio-garam-test /mnt && exec /mnt/run.sh'\""
+	test -z "${GARAM_AGAIN:-}" || cmdline="$cmdline garam.test=again"
 	cmdline="$cmdline systemd.run_success_action=poweroff systemd.run_failure_action=poweroff"
-	truncate -s 4G "$work/work.img"
-	truncate -s 1G "$work/logins.img"
+	new_disk "$work/work.img" 4096
+	logins=${GARAM_LOGINS:-$work/logins.img}
+	test -e "$logins" || new_disk "$logins" 1024
 	set -- \
 		-drive "if=none,id=work,format=raw,file=$work/work.img" -device virtio-blk-pci,drive=work,serial=garam-work \
-		-drive "if=none,id=logins,format=raw,file=$work/logins.img" -device virtio-blk-pci,drive=logins,serial=garam-logins \
+		-drive "if=none,id=logins,format=raw,file=$logins" -device virtio-blk-pci,drive=logins,serial=garam-logins \
 		-drive "if=none,id=test,format=raw,readonly=on,file=$disk" -device virtio-blk-pci,drive=test,serial=garam-test
 	limit=1500
 	;;
@@ -44,8 +56,25 @@ refused)
 	set --
 	limit=120
 	;;
+locked)
+	image=$system/system.img
+	new_disk "$work/work.img" 1024
+	before=$(sha256sum <"$disk")
+	set -- \
+		-drive "if=none,id=work,format=raw,file=$work/work.img" -device virtio-blk-pci,drive=work,serial=garam-work \
+		-drive "if=none,id=logins,format=raw,file=$disk" -device virtio-blk-pci,drive=logins,serial=garam-logins
+	limit=120
+	;;
 *) echo "boot.sh: no mode $mode" >&2; exit 2 ;;
 esac
+
+# The PC gives the key over vsock once in a start. A system that is refused never asks for it.
+cid=$((3 + $$ % 1000000))
+if [ "$mode" != refused ]; then
+	set -- "$@" -device "vhost-vsock-pci,guest-cid=$cid"
+	python3 -I "$here/key.py" "$cid" "$GARAM_KEY" >"$work/key" 2>&1 &
+	key=$!
+fi
 
 code=0
 # shellcheck disable=SC2086
@@ -59,8 +88,23 @@ timeout "$limit" $qemu -enable-kvm -cpu host -smp "$(nproc)" -m "${GARAM_VM_MEMO
 cat "$log"
 
 test "$code" != 124 || { echo "boot.sh: the machine did not turn off within ${limit}s" >&2; exit 1; }
+if [ "$mode" != refused ]; then
+	wait "$key" || { cat "$work/key" >&2; exit 1; }
+	cat "$work/key"
+	grep -q 'the port is closed' "$work/key"
+	! grep -qi "$GARAM_KEY" "$log"
+fi
 case $mode in
-pass) grep -q '^GARAM-TEST PASS' "$log" ;;
+pass)
+	grep -q 'the Linux says opened' "$work/key"
+	grep -q '^GARAM-TEST PASS' "$log"
+	;;
+locked)
+	grep -q 'the Linux says unreadable' "$work/key"
+	grep -q 'garam: the logins were not opened' "$log"
+	! grep -qE 'systemd\[1\]|Welcome to' "$log"
+	test "$(sha256sum <"$disk")" = "$before" || { echo 'boot.sh: the disk of the logins was written' >&2; exit 1; }
+	;;
 refused)
 	# Refused by what checks it, and nothing of the system started.
 	grep -qE 'garam: the system is not the one signed|device-mapper: verity: .*corrupt|dm-verity device corrupted' "$log"

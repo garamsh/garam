@@ -115,7 +115,7 @@ export function BotWork({
       (new Date(when).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) /
         86_400_000,
     );
-    const time = format.time(at, { hour: "2-digit", minute: "2-digit" });
+    const time = format.time(at, { hour: "numeric", minute: "2-digit" });
     if (days === 0) return `${t("work.today")} ${time}`;
     if (days === 1) return `${t("work.tomorrow")} ${time}`;
     return format.date(at, { month: "short", day: "numeric" });

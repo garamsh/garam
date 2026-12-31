@@ -175,29 +175,43 @@ export function useT() {
   );
 }
 
-// useFormat writes dates and times the way the person's language does,
-// with the clock on 24 hours in every language.
-export function useFormat() {
+// The locale dates and times are written in: the language of the words,
+// in the computer's region.
+export function localeOf(words: Spoken, system: string): string {
+  try {
+    const { region } = new Intl.Locale(system);
+    return region ? `${words}-${region}` : words;
+  } catch {
+    // A computer set to C.UTF-8 gives a name that is no language.
+    return words;
+  }
+}
+
+export function useLocale() {
   const { spoken: words } = useContext(Context);
+  return localeOf(words, window.navigator.language);
+}
+
+// useFormat writes dates and times the way the person's language does,
+// and its region does: the region is the computer's, so American
+// English reads 9:46 AM and British English 9:46.
+export function useFormat() {
+  const locale = useLocale();
   return useMemo(
     () => ({
       date: (
         at: string | number | Date,
         options?: Intl.DateTimeFormatOptions,
-      ) => new Date(at).toLocaleDateString(words, options),
+      ) => new Date(at).toLocaleDateString(locale, options),
       dateTime: (
         at: string | number | Date,
         options?: Intl.DateTimeFormatOptions,
-      ) => new Date(at).toLocaleString(words, { hourCycle: "h23", ...options }),
+      ) => new Date(at).toLocaleString(locale, options),
       time: (
         at: string | number | Date,
         options?: Intl.DateTimeFormatOptions,
-      ) =>
-        new Date(at).toLocaleTimeString(words, {
-          hourCycle: "h23",
-          ...options,
-        }),
+      ) => new Date(at).toLocaleTimeString(locale, options),
     }),
-    [words],
+    [locale],
   );
 }

@@ -165,6 +165,10 @@ type Provider struct {
 	// spawn starts the runner of a workspace on the folder made for it, the program's by default.
 	spawn func(args []string, dir string) (runnerProcess, error)
 
+	// forgetting holds, by workspace name, the lock of what is still to remove of
+	// opencode's.
+	forgetting sync.Map
+
 	// mu guards live and every record's file: a call reads and writes a workspace's record and its
 	// processes while it holds mu, and waits for a process with mu released.
 	mu   sync.Mutex

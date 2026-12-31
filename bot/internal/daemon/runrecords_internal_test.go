@@ -13,12 +13,23 @@ import (
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/agenthome"
+	"github.com/garamsh/garam/bot/internal/bot"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
 type oneBot struct {
 	Service
 	harness string
+	busy    bool
+	// unended are the messages whose task began and has no end.
+	unended []string
 }
+
+func (b *oneBot) TasksBegun(string) []string { return b.unended }
+
+func (b *oneBot) TaskInHand(_ string, begun []string) bool { return b.busy || len(begun) > 0 }
+
+func (b *oneBot) HoldTasks(string) func() { return func() {} }
 
 func (b *oneBot) AccessBot(string) (AccessBot, bool, error) {
 	return AccessBot{UID: "u1", Harness: b.harness, Attachments: []declaration.WorkspaceAttachment{
@@ -77,10 +88,10 @@ func TestRunRecords_NamesTheEngineThatKeepsItsOwnRecords(t *testing.T) {
 	for _, harness := range []string{"codex", "opencode"} {
 		records := NewRunRecords(&oneBot{harness: harness}, []WorkspaceProvider{{Name: "host", Provider: &forgetting{}}})
 
-		kept, err := records.Forget(t.Context(), "ada", Forgotten{Runs: []string{"m1"}})
+		kept, err := records.Forget(t.Context(), "ada", Forgotten{Runs: []string{"m1"}, Began: []string{"m1"}})
 
 		require.NoError(t, err)
-		assert.Equal(t, harness, kept)
+		assert.Equal(t, Kept{By: harness}, kept)
 	}
 }
 
@@ -112,6 +123,134 @@ func TestRunRecords_RemovesNothingWhereTheWorkspaceIsNotSeenToStop(t *testing.T)
 
 	assert.ErrorIs(t, err, ErrNotKept)
 	assert.Empty(t, provider.runs)
+}
+
+// sessions is a forgetting provider that removes opencode's sessions too.
+type sessions struct {
+	forgetting
+	recorded []string
+	fails    error
+	// unready is why nothing can be tried, and nothing is set where nothing is queued.
+	unready error
+	nothing bool
+}
+
+func (s *sessions) QueueSessions(_ context.Context, _ workspace.Name, _ string, _, _ []string) ([]string, error) {
+	s.calls = append(s.calls, "queue")
+	return s.recorded, nil
+}
+
+func (s *sessions) PrepareForget(context.Context, workspace.Name) (bool, error) {
+	return !s.nothing, s.unready
+}
+
+func (s *sessions) ForgetQueued(context.Context, workspace.Name) error {
+	s.calls = append(s.calls, "remove")
+	return s.fails
+}
+
+func (s *sessions) QueuedSessions() (map[workspace.Name]string, error) {
+	return map[workspace.Name]string{"w": "ada"}, nil
+}
+
+func TestRunRecords_RemovesOpenCodesSessionsOnceTheTasksRecordsAreGone(t *testing.T) {
+	all := []string{"queue", "forget", "stop", "get", "remove"}
+	untouched := []string{"queue", "forget"}
+	for name, c := range map[string]struct {
+		bot      oneBot
+		provider sessions
+		calls    []string
+		kept     Kept
+	}{
+		"all recorded":                    {provider: sessions{recorded: []string{"m1"}}, calls: all},
+		"a run whose session is unknown":  {calls: all, kept: Kept{By: "opencode"}},
+		"the Bot has a task in hand":      {bot: oneBot{busy: true}, provider: sessions{recorded: []string{"m1"}}, calls: untouched, kept: Kept{By: "opencode", Retries: true}},
+		"a task no host has reported yet": {bot: oneBot{unended: []string{"m2"}}, provider: sessions{recorded: []string{"m1"}}, calls: untouched, kept: Kept{By: "opencode", Retries: true}},
+		"the removal fails":               {provider: sessions{recorded: []string{"m1"}, fails: errors.New("no")}, calls: all, kept: Kept{By: "opencode", Retries: true}},
+		"there is no sqlite3": {
+			provider: sessions{recorded: []string{"m1"}, unready: hostworkspace.ErrNoSQLite}, calls: untouched,
+			kept: Kept{By: "opencode", Missing: "sqlite3", Retries: true},
+		},
+		"it cannot be done":         {provider: sessions{recorded: []string{"m1"}, unready: errors.New("no")}, calls: untouched, kept: Kept{By: "opencode", Retries: true}},
+		"a session that is nowhere": {provider: sessions{recorded: []string{"m1"}, unready: hostworkspace.ErrBeyond}, calls: untouched, kept: Kept{By: "opencode"}},
+		"nothing is queued":         {provider: sessions{recorded: []string{"m1"}, nothing: true}, calls: untouched},
+	} {
+		t.Run(name, func(t *testing.T) {
+			provider := &c.provider
+			provider.phase = workspace.PhaseStopped
+			c.bot.harness = "opencode"
+			records := NewRunRecords(&c.bot, []WorkspaceProvider{{Name: "host", Provider: provider}})
+
+			kept, err := records.Forget(t.Context(), "ada", Forgotten{Runs: []string{"m1", "retry1.m1"}, Began: []string{"m1"}})
+
+			require.NoError(t, err)
+			assert.Equal(t, c.kept, kept)
+			assert.Equal(t, c.calls, provider.calls)
+		})
+	}
+}
+
+// The runs are those the records name, and one never made leaves no word behind.
+func TestRunRecords_KeepsNothingForARunThatWasNeverMade(t *testing.T) {
+	records := bot.NewMessageRecords(t.TempDir())
+	require.NoError(t, records.Create("m1", time.Now()))
+	require.NoError(t, records.Create("waiting", time.Now()))
+	require.NoError(t, records.Start("m1", time.Now()))
+	var forgotten Forgotten
+	for _, id := range []string{"m1", "waiting"} {
+		record, err := records.Get(id)
+		require.NoError(t, err)
+		forgotten.Runs = append(forgotten.Runs, records.RunsOf(id)...)
+		forgotten.Began = append(forgotten.Began, record.Began()...)
+	}
+	provider := &sessions{forgetting: forgetting{phase: workspace.PhaseStopped}, recorded: []string{"m1"}}
+
+	kept, err := NewRunRecords(&oneBot{harness: "opencode"}, []WorkspaceProvider{{Name: "host", Provider: provider}}).
+		Forget(t.Context(), "ada", forgotten)
+
+	require.NoError(t, err)
+	assert.Empty(t, kept)
+}
+
+func TestRunRecords_RetryWaitsForTheBotsTask(t *testing.T) {
+	for name, c := range map[string]struct {
+		bot     oneBot
+		unready error
+		removes bool
+	}{
+		"a task in hand":                  {bot: oneBot{busy: true}},
+		"a task no host has reported yet": {bot: oneBot{unended: []string{"m2"}}},
+		"it cannot be done":               {unready: errors.New("no")},
+		"nothing in hand":                 {removes: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			provider := &sessions{forgetting: forgetting{phase: workspace.PhaseStopped}, unready: c.unready}
+			records := NewRunRecords(&c.bot, []WorkspaceProvider{{Name: "host", Provider: provider}})
+
+			assert.Equal(t, c.unready != nil, records.Retry(t.Context()) != nil)
+
+			if c.removes {
+				assert.Equal(t, []string{"stop", "get", "remove"}, provider.calls)
+			} else {
+				assert.Empty(t, provider.calls)
+			}
+		})
+	}
+}
+
+// What a run started may go on after it, so a removal waits for its workspace
+// to be seen stopped.
+func TestRunRecords_RemovesNoSessionWhileTheWorkspaceIsNotSeenStopped(t *testing.T) {
+	provider := &sessions{forgetting: forgetting{phase: workspace.PhaseStopping}, recorded: []string{"m1"}}
+	records := NewRunRecords(&oneBot{harness: "opencode"}, []WorkspaceProvider{{Name: "host", Provider: provider}})
+	ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
+	defer cancel()
+
+	kept, err := records.Forget(ctx, "ada", Forgotten{Runs: []string{"m1"}, Began: []string{"m1"}})
+
+	require.NoError(t, err)
+	assert.Equal(t, Kept{By: "opencode", Retries: true}, kept)
+	assert.NotContains(t, provider.calls, "remove")
 }
 
 type stoppedBot struct{ oneBot }

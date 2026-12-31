@@ -1,5 +1,3 @@
-//go:build garam_remote
-
 package main
 
 import (
@@ -18,8 +16,8 @@ import (
 	"github.com/garamsh/garam/lib/session"
 )
 
-// The parts of a build with the switch start, take a change of account
-// and a sign-out, and end with the app. Remote use is off, so neither the
+// The parts start, take a change of account and a sign-out, and end with
+// the app. Nobody is signed in and remote use is off, so neither the
 // keyring nor garam is reached.
 func TestNewRemoteUse_RunsWithTheAppAndAsksNothingWhileOff(t *testing.T) {
 	dir := t.TempDir()
@@ -28,10 +26,16 @@ func TestNewRemoteUse_RunsWithTheAppAndAsksNothingWhileOff(t *testing.T) {
 	t.Cleanup(func() { _ = db.Close() })
 	signedIn := account.New(session.New(account.App, "http://127.0.0.1:1", filepath.Join(dir, "credentials"), nil))
 
-	use := newRemoteUse(remoteGiven{
+	asked := 0
+	given := remoteGiven{
 		db: db, daemon: place.New(nil), signedIn: signedIn, speech: app.NewSpeech(nil, ""),
-		send: func(app.Notification) error { return nil },
-	})
+		send:     func(app.Notification) error { return nil },
+		askAgain: func() { asked++ },
+	}
+	for _, goos := range []string{"windows", "darwin"} {
+		assert.Equal(t, remoteUse{}, newRemoteUse(goos, given), "%s has no way to ask for the password", goos)
+	}
+	use := newRemoteUse("linux", given)
 
 	runs, ok := use.runs.(*remoteRuns)
 	require.True(t, ok)
@@ -39,6 +43,7 @@ func TestNewRemoteUse_RunsWithTheAppAndAsksNothingWhileOff(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	require.NoError(t, runs.ServiceStartup(ctx, application.ServiceOptions{}))
 	use.changed()
+	assert.Equal(t, 1, asked, "the page asks again for who is signed in now")
 	assert.NoError(t, use.left(t.Context()))
 	cancel()
 	require.NoError(t, runs.ServiceShutdown())

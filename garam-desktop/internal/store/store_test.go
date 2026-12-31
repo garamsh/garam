@@ -152,7 +152,7 @@ var mayBeRead = map[string]string{
 		"reads none of",
 	"0108_bot_askers.sql": "its trigger refuses no delete, and drops rows of tables that version reads none of",
 	"0109_remote_no_browser.sql": "it drops tables and columns of remote use, which no released version " +
-		"reads or writes: only a build with the garam_remote tag does, and none is released",
+		"reads or writes: no version released by then had remote use",
 	"0110_pressed_requests.sql": "its trigger refuses no delete, and drops rows of a table that version reads none of",
 	"0111_wait_isolation.sql":   "it sets a column that version neither reads nor writes",
 	"0112_turn_isolation.sql":   "it sets a column that version neither reads nor writes",

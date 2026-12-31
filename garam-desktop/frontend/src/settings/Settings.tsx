@@ -56,7 +56,7 @@ import { Profile } from "../auth/Profile";
 import { Secrets } from "./Secrets";
 import { skillsPort, useSkills, useSkillsEnv } from "../skills/skillsPort";
 import { useRead } from "../lib/useRead";
-import { useRemoteBuilt } from "../lib/useRemoteBuilt";
+import { useRemoteOffered } from "../lib/useRemoteOffered";
 import { WorkspaceDefault } from "../bots/WorkspaceDefault";
 
 // A screen of Settings, or "join": joining or making an organization,
@@ -186,7 +186,7 @@ export function Settings({
   const t = useT();
   const env = useMemo(() => ({ t }), [t]);
   const skills = useSkills(core.skills, account.person?.id, org?.id);
-  const remote = useRemoteBuilt(core);
+  const remote = useRemoteOffered(core.remote);
   const botsHere = useBotsHere();
   const screens = settingsScreens(
     org,

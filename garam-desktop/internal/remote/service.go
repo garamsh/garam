@@ -33,6 +33,10 @@ type Service interface {
 	// AccountChanged ends the connection at once and has Run look again,
 	// after somebody signed out or in as another.
 	AccountChanged()
+	// Offered asks garam whether it offers remote use to who is signed
+	// in, which it does for an account it opened it to. Whatever else it
+	// answers, and no answer, is a no.
+	Offered(ctx context.Context) bool
 	Status(ctx context.Context) (Status, error)
 	// Elsewhere says that the account has a list of devices that this PC
 	// is not in, for a screen to lead to Join before the person is asked
@@ -314,6 +318,18 @@ func (s *service) Status(ctx context.Context) (Status, error) {
 		return Status{}, err
 	}
 	return status, nil
+}
+
+// offeredWait is how long garam has to say that it offers remote use. A
+// screen waits for the answer before it opens.
+const offeredWait = 10 * time.Second
+
+// Offered implements Service.
+func (s *service) Offered(ctx context.Context) bool {
+	ctx, cancel := context.WithTimeout(ctx, offeredWait)
+	defer cancel()
+	_, err := s.relay.Standing(ctx)
+	return err == nil
 }
 
 // Elsewhere implements Service.

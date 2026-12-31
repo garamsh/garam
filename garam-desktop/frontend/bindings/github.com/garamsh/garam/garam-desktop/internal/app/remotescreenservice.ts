@@ -4,7 +4,7 @@
 /**
  * RemoteScreenService is what Settings' Devices screen reads and does.
  * Only a build that has remote use binds it, so that the page offers the
- * screen only where Built answers.
+ * screen only where Offered answers yes.
  * @module
  */
 
@@ -43,13 +43,6 @@ export function Approvable(): $CancellablePromise<boolean> {
  */
 export function Approval(): $CancellablePromise<$models.RemoteApproval | null> {
     return $Call.ByID(1602475272);
-}
-
-/**
- * Built says that this build has remote use.
- */
-export function Built(): $CancellablePromise<boolean> {
-    return $Call.ByID(1237718137);
 }
 
 /**
@@ -116,6 +109,15 @@ export function Join(): $CancellablePromise<$models.RemoteApproval> {
  */
 export function LostFar(): $CancellablePromise<$models.RemoteFarLost[] | null> {
     return $Call.ByID(2368791018);
+}
+
+/**
+ * Offered asks garam whether it offers remote use to who is signed in.
+ * Where it answers anything but yes, and where it does not answer, the
+ * page shows nothing of remote use.
+ */
+export function Offered(): $CancellablePromise<boolean> {
+    return $Call.ByID(1879111926);
 }
 
 /**

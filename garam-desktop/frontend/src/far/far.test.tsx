@@ -185,7 +185,7 @@ test("asks the other PCs as it opens and on the timer, never on a change", async
       return () => {};
     },
   } as unknown as RemoteFarCalls;
-  const remote = { built: async () => true } as never;
+  const remote = { offered: async () => true } as never;
   const Page = () => {
     useFars({ remote, remoteFar });
     return null;
@@ -304,4 +304,30 @@ test("draws a message of a time no date reaches", async () => {
 test("sets apart a name that turns the direction of a text", () => {
   expect(isolated("Haru")).toBe("Haru");
   expect(isolated("\u202eHaru\u2069")).toBe("\u2068Haru\u2069");
+});
+
+test("asks nothing of the other PCs where remote use is not offered", async () => {
+  const show = vi.fn(async () => {});
+  const fars = vi.fn(async () => []);
+  const remoteFar = {
+    show,
+    fars,
+    lost: vi.fn(async () => []),
+    onChange: () => () => {},
+  } as unknown as RemoteFarCalls;
+  const offered = vi.fn(async () => false);
+  const remote = { offered } as never;
+  let held: ReturnType<typeof useFars> | undefined;
+  const Page = () => {
+    held = useFars({ remote, remoteFar });
+    return null;
+  };
+  render(<Page />);
+  await act(async () => {});
+
+  expect(offered).toHaveBeenCalled();
+  expect(show).not.toHaveBeenCalled();
+  expect(fars).not.toHaveBeenCalled();
+  expect(held?.pcs).toEqual([]);
+  expect(held?.calls).toBeUndefined();
 });

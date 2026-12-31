@@ -8,6 +8,7 @@ import {
 
 import type * as app from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import type { RemoteCalls, RemoteFarCalls } from "../core/remote";
+import { useRemoteOffered } from "../lib/useRemoteOffered";
 import { subjectParticle } from "../lib/josa";
 
 // The id of the chat list's row for what was not delivered and has no
@@ -53,22 +54,18 @@ export interface Fars {
   pcs?: readonly app.RemoteFarPC[];
   bots: readonly FarBot[];
   lost: readonly app.RemoteFarLost[];
-  // Whether this build has remote use.
-  built: boolean;
+  // Whether remote use is offered to who is signed in.
+  offered: boolean;
 }
 
 const NONE: readonly app.RemoteFarPC[] = [];
 const NOTHING: readonly app.RemoteFarLost[] = [];
 
-// The other PCs of the owner's and their bots; none in a build without
-// remote use.
+// The other PCs of the owner's and their bots; none where remote use is
+// not offered.
 export function useFars({ remote, remoteFar }: FarPart): Fars {
-  const [built, setBuilt] = useState<boolean>();
+  const offered = useRemoteOffered(remoteFar ? remote : undefined);
   const [pcs, setPCs] = useState<readonly app.RemoteFarPC[]>();
-  useEffect(() => {
-    if (!remote || !remoteFar) return;
-    void remote.built().then(setBuilt, () => setBuilt(false));
-  }, [remote, remoteFar]);
   const [lost, setLost] = useState(NOTHING);
   // Reads what is held, asking nothing of the other PCs.
   const read = useCallback(() => {
@@ -82,7 +79,7 @@ export function useFars({ remote, remoteFar }: FarPart): Fars {
     });
   }, [remoteFar]);
   useEffect(() => {
-    if (!built || !remoteFar) return;
+    if (!offered || !remoteFar) return;
     // Showing asks the other PCs, whose answers are changes; a change
     // only reads, or each answer would ask again.
     const show = () =>
@@ -96,9 +93,13 @@ export function useFars({ remote, remoteFar }: FarPart): Fars {
     return () => {
       clearInterval(timer);
       off();
+      // What was read of them goes with the offer: it may be of an
+      // account that signed out.
+      setPCs(undefined);
+      setLost(NOTHING);
     };
-  }, [built, remoteFar, read]);
-  const held = !remote || !remoteFar || built === false ? NONE : pcs;
+  }, [offered, remoteFar, read]);
+  const held = !remote || !remoteFar || offered === false ? NONE : pcs;
   const bots = useMemo(
     () =>
       (held ?? NONE).flatMap((pc) =>
@@ -108,13 +109,13 @@ export function useFars({ remote, remoteFar }: FarPart): Fars {
   );
   return useMemo(
     () => ({
-      calls: built ? remoteFar : undefined,
+      calls: offered ? remoteFar : undefined,
       pcs: held,
       bots,
       lost,
-      built: !!built,
+      offered: !!offered,
     }),
-    [built, remoteFar, held, bots, lost],
+    [offered, remoteFar, held, bots, lost],
   );
 }
 
@@ -128,5 +129,5 @@ export const FarsContext = createContext<Fars>({
   pcs: NONE,
   bots: [],
   lost: [],
-  built: false,
+  offered: false,
 });

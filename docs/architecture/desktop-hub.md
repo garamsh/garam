@@ -243,18 +243,22 @@ The app around them is [desktop-app.md](./desktop-app.md).
   over the format in `lib/remote/`, with its rows in `sqlite/`, its
   Secret Service code in `keyring/` and garam reached by
   `internal/account/`. `NewRemoteDevices` in `internal/app/` puts it
-  together over the hub. Where remote use is off it asks garam nothing
-  and makes no key.
-  - **One build switch has the app start it,** the Go tag
-    `garam_remote`, which no release is built with:
-    `make package-build` fails where what it built holds anything of it,
-    after it found the same in a build with the tag.
-  - **Settings has a Devices screen,** only where the core answers for
-    it: `RemoteScreenService` in `internal/app/` is bound in a build
-    with the tag alone. It turns remote use on and off, adds a
-    device by a QR code or two numbers, removes one and begins a list
-    anew (`lib/design/src/settings/remote-devices.tsx`). It holds no
-    rule of its own: what may happen is the core's to say.
+  together over the hub. Where remote use is off it makes no key, and
+  asks garam only whether it offers it.
+  - **garam says who sees it.** Every Linux build holds it, and it is
+    offered only to an account for which `GET /v1/me/remote` answers: a
+    refusal, and no answer within 10 seconds, is a no. The page asks as
+    it opens, as who is signed in changes and every 5 minutes, and until
+    a yes shows no Devices screen, nothing of another PC and nothing
+    that leads to one. Under an account that is not offered it, the app
+    asks garam that question and opens no connection. On Windows and
+    macOS nothing of it is started, since the app has no way there to
+    ask for the person's password.
+  - **Settings has a Devices screen,** where it is offered. It turns
+    remote use on and off, adds a device by a QR code or two numbers,
+    removes one and begins a list anew
+    (`lib/design/src/settings/remote-devices.tsx`). It holds no rule of
+    its own: what may happen is the core's to say.
   - **A cancel takes back the step it was asked in,** until what the
     person confirmed is being signed: from then on the cancel is refused
     and the step is carried through. The screen's confirmation names the

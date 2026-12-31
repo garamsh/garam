@@ -143,7 +143,7 @@ func TestRemote_CarriesAnApproval(t *testing.T) {
 	require.NoError(t, err)
 	offer, offerText := signedText(`{"offer":1}`)
 	hash := hashOf(4)
-	open := `{"approval":"` + string(text) + `","way":"numbers","adds":"browser","endsAt":"2027-01-15T08:00:00Z","commitment":"` + hash.String() + `","listedOffer":` + offerText + `}`
+	open := `{"approval":"` + string(text) + `","way":"numbers","adds":"pc","endsAt":"2027-01-15T08:00:00Z","commitment":"` + hash.String() + `","listedOffer":` + offerText + `}`
 	one := "/v1/me/remote/approvals/" + string(text)
 	r, api := newRemote(t, map[string]remoteAnswer{
 		"POST /v1/me/remote/approvals":     {201, open},
@@ -158,7 +158,7 @@ func TestRemote_CarriesAnApproval(t *testing.T) {
 	assert.JSONEq(t, `{"approval":"`+string(text)+`","way":"numbers","adds":"phone"}`, api.sent["POST /v1/me/remote/approvals"])
 	got, err := r.OpenApproval(ctx)
 	require.NoError(t, err)
-	assert.Equal(t, remote.Carried{ID: id, Way: format.WayNumbers, Adds: format.KindBrowser, Commitment: &hash, ListedOffer: &offer}, got)
+	assert.Equal(t, remote.Carried{ID: id, Way: format.WayNumbers, Adds: format.KindPC, Commitment: &hash, ListedOffer: &offer}, got)
 	require.NoError(t, r.GiveHash(ctx, id, remote.PartCommitment, hash))
 	assert.JSONEq(t, `{"value":"`+hash.String()+`"}`, api.sent["PUT "+one+"/parts/commitment"])
 	require.NoError(t, r.GiveOffer(ctx, id, remote.PartNewOffer, offer))

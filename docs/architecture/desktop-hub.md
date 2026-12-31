@@ -245,8 +245,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
   `internal/account/`. `NewRemoteDevices` in `internal/app/` puts it
   together over the hub. Where remote use is off it makes no key, and
   asks garam only whether it offers it.
-  - **garam says who sees it.** Every Linux build holds it, and it is
-    offered only to an account for which `GET /v1/me/remote` answers: a
+  - **garam says who sees it**
+    ([ADR-0488](./adr/0488-a-release-holds-remote-use-garams-answer-says-who-uses-it-and-no-answer-is-a-no.md)).
+    Every Linux build holds it, and it is offered only to an account for which `GET /v1/me/remote` answers: a
     refusal, and no answer within 10 seconds, is a no. The page asks as
     it opens, as who is signed in changes and every 5 minutes, and until
     a yes shows no Devices screen, nothing of another PC and nothing

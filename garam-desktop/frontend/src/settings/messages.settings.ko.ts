@@ -513,7 +513,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "prefs.device": "이 기기",
   "remote.use": "다른 기기에서 쓰기",
   "remote.useDetail":
-    "이 PC가 켜져 있고 garam이 실행 중일 때, 허용한 기기에서 이 PC의 봇과 대화합니다",
+    "이 PC가 켜져 있고 garam이 실행 중일 때, 허용한 기기에서 이 PC의 봇과 대화합니다. Mac과 Windows에서는 켤 수 없습니다",
   "remote.thisPC": "이 PC",
   "remote.addedBy": "{date}에 {by}에서 허용",
   "remote.added": "{date}에 허용",

@@ -3,8 +3,7 @@
 
 /**
  * RemoteScreenService is what Settings' Devices screen reads and does.
- * Only a build that has remote use binds it, so that the page offers the
- * screen only where Offered answers yes.
+ * The page offers the screen only where Offered answers yes.
  * @module
  */
 

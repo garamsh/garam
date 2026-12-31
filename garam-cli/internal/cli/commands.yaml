@@ -40,6 +40,7 @@ exclude:
   downloadOrgExport: only a browser session may call it (ADR-0484)
   allowStaffAccess: only a browser session may call it (ADR-0484)
   changeStaffAccess: only a browser session may call it (ADR-0484)
+  sendBotEmail: only a bot's credential may send a bot's email (ADR-0482)
   getMyRemote: what a device signs into its documents, which only an app with the device's keys does (ADR-0459)
   beginMyRemoteList: signed or sent by a device with keys of its own, which the CLI is not (ADR-0459)
   listMyRemoteEntries: signed entries an app checks before it shows a device (ADR-0459)

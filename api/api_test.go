@@ -266,3 +266,56 @@ func TestAStaffGrantHasAnEnd(t *testing.T) {
 		}
 	}
 }
+
+// statedSecurity is every `security` entry an operation states, and
+// nothing where it takes the document's sessions.
+func statedSecurity(t *testing.T, all map[string]operation, id string) string {
+	t.Helper()
+	op, ok := all[id]
+	if !ok {
+		t.Errorf("openapi.yaml has no operation %s", id)
+	}
+	return strings.Join(regexp.MustCompile(`(?m)^      security:.*\n(?:        .*\n)*`).FindAllString(op.text, -1), "")
+}
+
+// Domains, a bot's email settings and every press are a person's: no
+// bot's token changes one, its own bot's or another's. Only a bot sends
+// (ADR-0482 decisions 4, 5 and 16).
+func TestNoBotsTokenChangesABotsEmail(t *testing.T) {
+	all := operations(t, api.OpenAPI)
+	for _, id := range []string{
+		"listEmailDomains", "connectEmailDomain", "getEmailDomain", "removeEmailDomain", "checkEmailDomain",
+		"askForEmailDomain", "removeEmailReturn", "listEmailAddresses", "forwardEmailAddress",
+		"getEmailAddress", "giveEmailAddress", "confirmEmailAddress", "setBotEmail", "deleteBotEmail",
+		"nameBotEmailResponsible", "listUnownedEmail", "deleteBotEmailThread", "restoreBotEmail",
+		"answerBotEmailSend",
+	} {
+		if got := statedSecurity(t, all, id); got != "" {
+			t.Errorf("%s states its own security %q, want a person's sessions alone", id, got)
+		}
+	}
+	const bot = "      security:\n        - registeredBotCredential: []\n        - botToken: []\n"
+	if got := statedSecurity(t, all, "sendBotEmail"); got != bot {
+		t.Errorf("sendBotEmail takes %q, want a bot's credentials alone", got)
+	}
+}
+
+// A send names the address it goes from by its ID, an email says whether
+// its sender is known, and a send why it waits (ADR-0482 decisions 8, 12
+// and 16).
+func TestEmailSaysWhoSentItAndWhyASendWaits(t *testing.T) {
+	all := components(t)
+	for component, want := range map[string]string{
+		"schemas/EmailSendRequest": "      additionalProperties: false\n",
+		"schemas/Email":            "        senderKnown:\n",
+		"schemas/InboxRow":         "        senderKnown:\n",
+		"schemas/EmailSend":        "            $ref: '#/components/schemas/EmailWaitReason'\n",
+	} {
+		if !strings.Contains(all[component], want) {
+			t.Errorf("%s lacks %q", component, want)
+		}
+	}
+	if !strings.Contains(all["schemas/EmailSendRequest"], "          description: The ID of one of the bot's addresses.\n") {
+		t.Error("a send does not name its address by ID")
+	}
+}

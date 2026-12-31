@@ -42,7 +42,7 @@ function usePermissionsEnv(): PermissionsEnv {
   const locale = useLocale();
   return useMemo(
     () => ({
-      // Dates are written in the app's language, not the computer's.
+      // Dates are written in the app's language, in the computer's region.
       locale,
       t: (word, values) => t(`permissions.${word}` as Word, values),
       // An identifier no word is written for is said as it is.

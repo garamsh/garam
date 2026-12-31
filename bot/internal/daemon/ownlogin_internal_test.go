@@ -161,7 +161,6 @@ func TestOwnLogin_IsNoLoginOfThePlaces_LOGIN15(t *testing.T) {
 func TestStartOwnLogin_IsRefusedForABotThatTakesNone_LOGIN15(t *testing.T) {
 	cases := map[string]func(t *testing.T, s *service){
 		"a place that turns no Bot's isolation off": func(_ *testing.T, s *service) { s.opts.Unisolates = nil },
-		"developer mode": func(_ *testing.T, s *service) { s.opts.UnsandboxedProvider = "other" },
 		"a confined Bot": func(t *testing.T, s *service) {
 			putBot(t, s, "dee", "", `"harness":"claude-code","confined":true`, "")
 		},
@@ -198,6 +197,25 @@ func TestStartOwnLogin_IsRefusedForABotThatTakesNone_LOGIN15(t *testing.T) {
 
 func ownFolder(s *service, account string) string {
 	return filepath.Join(s.opts.StateDir, "logins", hostworkspace.ClaudeHarness, account)
+}
+
+// The engine is asked to log out while the login is still there, and of a Bot's own login alone.
+func TestRemoveAccount_HasTheEngineLogOutOfABotsOwnLogin_LOGIN15(t *testing.T) {
+	for name, fails := range map[string]error{"the engine logs out": nil, "the logout fails": assert.AnError} {
+		t.Run(name, func(t *testing.T) {
+			s, engine, _ := ownPlace(t)
+			require.Equal(t, v1alpha1.SessionSucceeded, signInOwn(t, s, "ada", "good").State)
+			id := ownAccounts(t, s)[0].ID
+			engine.set(func() { engine.signOutErr = fails })
+
+			require.NoError(t, s.RemoveAccount(hostworkspace.ClaudeHarness, id))
+
+			engine.set(func() {
+				assert.Equal(t, []string{hostworkspace.ClaudeHarness + "/" + id}, engine.signedOut)
+			})
+			assert.Empty(t, ownAccounts(t, s))
+		})
+	}
 }
 
 func TestOwnLogin_GoesWhenItsBotIsDeleted_LOGIN15(t *testing.T) {

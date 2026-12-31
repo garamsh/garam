@@ -134,7 +134,7 @@ func (s *Session) BotAPI(ctx context.Context, bot string, scope []string) (*plat
 // of key, the key token is bound to. A 401 calls drop.
 func (s *Session) boundAPI(key *ecdsa.PrivateKey, token string, drop func()) (*platformsdk.ClientWithResponses, error) {
 	client, err := platformsdk.NewClientWithResponses(s.APIBase(),
-		platformsdk.WithHTTPClient(botDoer{next: s.HTTP, drop: drop}),
+		platformsdk.WithHTTPClient(dropDoer{next: s.HTTP, drop: drop}),
 		platformsdk.WithRequestEditorFn(func(_ context.Context, req *http.Request) error {
 			signed, err := resourceProof(key, req.Method, req.URL.String(), token, s.Now())
 			if err != nil {
@@ -180,20 +180,30 @@ func (s *Session) botToken(
 	return held.token, nil
 }
 
-// botDoer sends a bot's request and drops the token it carried where
-// garam does not accept it: the session or the bot was cut, and no
-// other call of the token will do better.
-type botDoer struct {
+// dropDoer sends a request and drops the token it carried where garam
+// does not accept it: the session or the bot was cut, and no other call
+// of the token will do better.
+type dropDoer struct {
 	next *http.Client
 	drop func()
 }
 
-func (d botDoer) Do(req *http.Request) (*http.Response, error) {
+func (d dropDoer) Do(req *http.Request) (*http.Response, error) {
 	resp, err := d.next.Do(req)
 	if err == nil && resp.StatusCode == http.StatusUnauthorized {
 		d.drop()
 	}
 	return resp, err
+}
+
+// Do sends req, which presents bearer, and drops bearer where garam
+// refuses it, as a call of a SignedIn client does. It is for a caller
+// that writes its own requests; one that presents none passes "".
+func (s *Session) Do(req *http.Request, bearer string) (*http.Response, error) {
+	if bearer == "" {
+		return s.HTTP.Do(req)
+	}
+	return dropDoer{next: s.HTTP, drop: func() { s.drop(bearer) }}.Do(req)
 }
 
 // resourceProof is the DPoP proof (RFC 9449 §4) of key for method at

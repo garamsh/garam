@@ -106,9 +106,11 @@ threads and sends, and of what waits for a press, and garam-server serves
 none of them yet
 ([ADR-0482](./adr/0482-a-bot-may-have-an-address-on-its-organizations-own-email-domain-what-comes-to-it-is-outside-words-and-what-it-sends-goes-at-once-or-by-a-persons-press.md)).
 No bot's token takes an operation that changes a domain or a setting, or
-that answers a send, and a send takes a bot's credential alone. The
-automation on new email and the documents picked for it are not in the
-file.
+that answers a send, and a send takes a bot's credential alone. An
+automation on new email is one of a bot's automations, made and changed by
+the responsible person's session alone; its picked pages have operations
+of their own that no bot's token takes; and what a run of the kind
+`email` may call is a closed list on the bot's token.
 
 Decided, not built: the contract has the operations of a bot's
 connectors, those of an organization's connections as a bot's tools, of
@@ -566,6 +568,13 @@ and not in the same place on every surface.
   `iam:bot.register`. Where one of the databases it reads does not
   answer it is refused with 503. The CLI derives `garam access-log list`
   from it.
+- **A secret a bot's operation made waits for a person.**
+  `listKeptSecrets` (`GET /v1/orgs/{org}/kept-secrets`) says what waits
+  for the caller, and `takeKeptSecret` (`POST
+  /v1/orgs/{org}/kept-secrets/{keptSecret}/take`) answers one of them
+  once (garam-server's ADR-0473, decision 8). Both take a person's
+  session alone. The CLI derives `garam kept-secrets list` and
+  `garam kept-secrets take` from them.
 - **A team takes mail at its address**: `sendTeamMail` (`POST
   /v1/orgs/{org}/groups/{group}/mail`). The contact the team names
   receives it, else the nearest team's above, else the owners and

@@ -132,6 +132,12 @@ func (s *ConnectorService) TakeBack(ctx context.Context, id, bot string) error {
 	return s.connectors.TakeBack(ctx, id, bot)
 }
 
+// SetAsks sets whether a bot given a connector asks before a call of it
+// that is no certain read.
+func (s *ConnectorService) SetAsks(ctx context.Context, id, bot string, asks bool) error {
+	return s.connectors.SetAsks(ctx, id, bot, asks)
+}
+
 // keyringAnswer reads a keyring's failure, which the owner acts on, as
 // an answer; any other failure is an error.
 func keyringAnswer(err error) (ConnectorAnswer, error) {

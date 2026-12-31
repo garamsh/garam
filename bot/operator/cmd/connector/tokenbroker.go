@@ -37,6 +37,8 @@ type brokerEnv struct {
 	record string
 	// delegation answers the services the Bots' declarations name.
 	delegation tokenbroker.Delegator
+	// run answers the run a Bot is at.
+	run func(uid string) (string, bool)
 	// ownAudience answers whether a service of the cluster's own accepts an audience.
 	ownAudience func(ctx context.Context, audience string) (bool, error)
 }
@@ -110,6 +112,7 @@ func tokenBroker(o options, w workspaceOptions, env brokerEnv, senders []string)
 		Bot:         brokerBots(env.declarations, env.record),
 		Garam:       tokenbroker.HTTPGaram{BaseURL: env.garamURL, Client: env.garam},
 		Delegation:  env.delegation,
+		Run:         env.run,
 		OwnAudience: env.ownAudience,
 		Log:         env.log,
 	})

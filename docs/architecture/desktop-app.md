@@ -708,6 +708,12 @@ There is one sign-out, which leaves no login on the PC whether or not
 garam was reached
 ([ADR-0479](./adr/0479-a-desktop-has-one-sign-out-which-leaves-no-login-on-the-pc-whether-or-not-garam-was-reached.md)).
 
+garam can end a sign-in from elsewhere. Where it refuses both the
+access token and its refresh, `lib/session` marks the entry ended, and
+the app opens the sign-in screen, which says so. A garam that is not
+reached ends nothing, and the person stays signed in. Nothing kept on
+this PC is deleted for an ended sign-in.
+
 A bound call that panics rejects in the page rather than ending the
 app, and the page puts it in its own words; the core logs the panic.
 
@@ -1194,6 +1200,11 @@ for the PC, and draws no choice while one kind is all there is.
   turned off. The app starts without it and says that bots are not set
   up. The app without bots is built first
   ([ADR-0477](./adr/0477-on-macos-and-windows-garams-bots-work-in-a-linux-of-garams-own-on-the-pc-which-runs-the-linux-daemon-as-it-is.md)).
+  The app is to learn which system to have from one signed list at a
+  fixed address: it takes none numbered below the highest it took, and no
+  new system from a list past its date
+  ([ADR-0487](./adr/0487-the-signed-list-of-garams-linux-is-one-file-replaced-in-place-numbered-and-expiring-with-its-files-licences-and-sources-at-paths-of-its-own.md);
+  `packaging/linux-system/README.md` holds the list's form).
 - **Not built:** "This desktop" is an environment a bot can be made
   with, beside the OS sandbox, which stays the default. It is no
   workspace kind: the engine stays in the host sandbox, and the bot
@@ -1654,6 +1665,20 @@ developer-mode on|off` under a polkit action of its own, which asks
   ([ADR-0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)).
 - The package's updates come from the repositories of ADR-0376.
   AppImage, Flatpak and Snap are not built.
+- **The Mac disk image is signed by hand.**
+  `.github/workflows/desktop-signing.yml` runs on `dev` alone. The job
+  that builds the app is given no secret; the job that holds the
+  Developer ID certificate, from the environment `desktop-signing`,
+  builds nothing, takes only the app whose SHA-256 the build job named,
+  refuses a bundle that holds any file but garam's own, and signs with
+  the hardened runtime and the entitlements of
+  `garam-desktop/packaging/macos/entitlements.plist`, which are none
+  until the app has code that needs one. A last job deletes the unsigned
+  artifacts, and the run keeps nothing unless `keep_locked` is chosen.
+  Then a person opens the locked image and sends it to Apple's notary
+  with `garam-desktop/packaging/notarize`, whose API key never reaches
+  GitHub, while the job waits, staples the ticket and requires that
+  Gatekeeper is on and reads the image and the app as notarized.
 - **Decided, not built:** macOS has a signed and notarized app in a disk
   image, which updates itself, and Windows an MSIX package in the
   Microsoft Store, which updates it. Neither carries the Linux bots work
@@ -1709,6 +1734,9 @@ account's places and bots are is the platform's.
 
 ## Decisions this rests on
 
+- [ADR-0487](./adr/0487-the-signed-list-of-garams-linux-is-one-file-replaced-in-place-numbered-and-expiring-with-its-files-licences-and-sources-at-paths-of-its-own.md)
+  — accepted, the app not built: the one signed list of garam's Linux,
+  numbered and expiring
 - [ADR-0477](./adr/0477-on-macos-and-windows-garams-bots-work-in-a-linux-of-garams-own-on-the-pc-which-runs-the-linux-daemon-as-it-is.md)
   — accepted, not built: the app and its bots on macOS and Windows
 - [ADR-0455](./adr/0455-the-desktop-app-keeps-unsaved-writing-on-a-cowork-page-in-its-core-sealed-with-the-coworks-other-files-and-closes-on-what-it-has-kept.md)

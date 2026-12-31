@@ -29,7 +29,6 @@ import { stubRegisteredBots } from "./testing/stubRegisteredBots";
 import { stubWorkspace } from "./bots/workspaceKind";
 import {
   AdmitOutcome,
-  DeveloperOutcome,
   type Bot,
   type Core,
   Fault,
@@ -135,10 +134,6 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
   }),
   admit: async () => ({ outcome: AdmitOutcome.Admitted, detail: "" }),
   setBotsMemory: async () => {},
-  setDeveloperMode: async () => ({
-    outcome: DeveloperOutcome.DeveloperChanged,
-    detail: "",
-  }),
   onOpenBot: () => () => {},
   onWalk: () => () => {},
   onAccessNotice: () => () => {},
@@ -157,7 +152,7 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
     trashUnavailable: false,
     left: DeleteStep.$zero,
     mounted: false,
-    kept: { keptBy: "", botRemoved: false },
+    kept: { keptBy: "", missing: "", retries: false, botRemoved: false },
   }),
   openBotFolders: async () => {},
   leftFolders: async () => [],
@@ -939,3 +934,29 @@ test("reads the engines again after the daemon's next answer", async () => {
 
   expect(screen.queryByRole("alert")).toBeNull();
 });
+
+test("a sign-in garam ended goes to the sign-in screen, saying so", async () => {
+  let ended = false;
+  render(
+    <App
+      core={{
+        ...coreOf(async () => []),
+        signedIn: async () => !ended,
+        signInEnded: async () => ended,
+      }}
+    />,
+  );
+  await screen.findByRole("button", { name: "Settings" });
+  expect(screen.queryByText("Your sign-in ended. Sign in again.")).toBeNull();
+
+  ended = true;
+
+  expect(
+    await screen.findByText(
+      "Your sign-in ended. Sign in again.",
+      {},
+      { timeout: 7_000 },
+    ),
+  ).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Sign in" })).toBeTruthy();
+}, 10_000);

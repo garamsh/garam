@@ -33,7 +33,12 @@ export const stubHub: HubCore = {
   skillCardText: async () => "",
   conversations: async () => [],
   setChat: async () => {},
-  deleteChat: async () => ({ keptBy: "", botRemoved: false }),
+  deleteChat: async () => ({
+    keptBy: "",
+    missing: "",
+    retries: false,
+    botRemoved: false,
+  }),
   waiting: async () => [],
   conversationBetween: async () => [],
   send: async () => {},

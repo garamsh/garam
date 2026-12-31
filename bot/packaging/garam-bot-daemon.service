@@ -21,8 +21,7 @@ EnvironmentFile=-%E/garam-bot/daemon.env
 # The socket admits this account's uid alone (T-3, T-4): no --socket-group and no --admit-dir.
 # Each Bot's workspace is a unit of its own (garam ADR-0395), so what it needs of the daemon's is beside
 # the daemon's RuntimeDirectory=, which systemd removes at every restart.
-# Developer mode is the file only root writes, through `garam-bot developer-mode` (ADR 0078).
-ExecStart=/usr/bin/garam-bot daemon --declarations-dir=/etc/garam-bot/declarations --bindings-dir=/etc/garam-bot/bindings --developer-mode-file=/etc/garam-bot/developer-mode --state-dir=%S/garam-bot --api-socket=%t/garam-bot/api.sock --sandbox-runner-unit=garam-bot-runner@.service --sandbox-runners-dir=%t/garam-bot-runners --tool-socket-dir=%t/garam-bot-tools --daemon-unit-file=/usr/lib/systemd/user/garam-bot-daemon.service $DAEMON_WORKSPACE_FLAGS $DAEMON_SANDBOX_FLAGS $DAEMON_EXTRA_FLAGS
+ExecStart=/usr/bin/garam-bot daemon --declarations-dir=/etc/garam-bot/declarations --bindings-dir=/etc/garam-bot/bindings --state-dir=%S/garam-bot --api-socket=%t/garam-bot/api.sock --sandbox-runner-unit=garam-bot-runner@.service --sandbox-runners-dir=%t/garam-bot-runners --tool-socket-dir=%t/garam-bot-tools --daemon-unit-file=/usr/lib/systemd/user/garam-bot-daemon.service $DAEMON_WORKSPACE_FLAGS $DAEMON_SANDBOX_FLAGS $DAEMON_EXTRA_FLAGS
 Restart=on-failure
 RestartSec=5
 # The Bots' workspaces go on for two minutes after a stop, for the next daemon to take over; once this unit has

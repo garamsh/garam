@@ -1,6 +1,8 @@
 package daemon
 
 import (
+	"bytes"
+	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -77,7 +79,6 @@ func TestUnisolated_StaysIsolated(t *testing.T) {
 			kept.opts.Unisolates = func(string) bool { return false }
 		},
 		"a place that reads no entry": func(_ *testing.T, kept *service) { kept.opts.Unisolates = nil },
-		"developer mode":              func(_ *testing.T, kept *service) { kept.opts.UnsandboxedProvider = "other" },
 		"a Bot on a login, where no account is kept": func(t *testing.T, kept *service) {
 			bot(t, kept, "", `"harness":"claude-code","auth":"subscription"`)
 		},
@@ -166,6 +167,26 @@ func TestUnisolated_ShowsOnTheBotsEntryAndOnThePlace(t *testing.T) {
 	assert.False(t, entry.Unisolated, "control")
 	assert.True(t, entry.Unisolatable, "before its owner turned it off")
 	assert.False(t, kept.Place().DeveloperMode, "control")
+}
+
+// The choice outlives what it takes effect on, and the entry says so until it is taken back.
+func TestUnisolated_TheEntrySaysTheChoiceIsKeptThoughItNoLongerTakesEffect(t *testing.T) {
+	_, place, _, kept := turnedOff(t)
+	entryOf := func() v1alpha1.Entry {
+		entry, err := kept.Object(v1alpha1.KindBot, "ada")
+		require.NoError(t, err)
+		return entry
+	}
+	require.True(t, entryOf().IsolationOff, "control")
+
+	putBot(t, kept, "ada", "", `"harness":"codex","auth":"apiKey"`, "")
+
+	require.False(t, kept.Unisolated(place.uid), "control: it takes no effect")
+	assert.False(t, entryOf().Unisolatable)
+	assert.True(t, entryOf().IsolationOff)
+
+	kept.opts.Unisolates = func(string) bool { return false }
+	assert.False(t, entryOf().IsolationOff, "taken back")
 }
 
 // opened is a provider with a run of each Bot it names.
@@ -258,39 +279,26 @@ func seen(kept *service) int {
 	return int(kept.seq - before) //nolint:gosec // a few changes
 }
 
-func TestUnisolated_DeveloperModeSaysItOfThePlaceAndOfNoBot_OBJ12(t *testing.T) {
-	_, place, _, kept := turnedOff(t)
-	kept.opts.UnsandboxedProvider = "other"
-	kept.SetOpenRuns([]OpenRuns{opened{place.uid}})
-
-	unisolated, _ := saidOfAda(t, kept)
-
-	assert.False(t, unisolated)
-	assert.True(t, kept.Place().DeveloperMode)
-}
-
-func TestUnisolated_ADeveloperModeThatStartedOrEndedChangesEveryBot_OBJ12(t *testing.T) {
+func TestUnisolated_ADeveloperModeOfAnEarlierReleaseThatEndedChangesEveryBot_OBJ12(t *testing.T) {
 	_, _, _, kept := turnedOff(t)
 	kept.opts.Unisolates = func(string) bool { return false }
 	_, before := saidOfAda(t, kept)
-
-	kept.opts.UnsandboxedProvider = "other"
-	in, err := NewService(kept.opts)
+	// What the earlier release's daemon kept in developer mode.
+	file := filepath.Join(kept.opts.StateDir, stateFile)
+	data, err := os.ReadFile(file)
 	require.NoError(t, err)
-	_, during := saidOfAda(t, in)
-	assert.True(t, during.After(before), "started: %s, before it %s", during, before)
+	require.NoError(t, os.WriteFile(file, bytes.Replace(data, []byte("{"), []byte(`{"developerMode":true,`), 1), 0o600))
 
-	again, err := NewService(kept.opts)
-	require.NoError(t, err)
-	_, still := saidOfAda(t, again)
-	assert.Equal(t, during, still, "a restart in it changes nothing")
-
-	kept.opts.UnsandboxedProvider = ""
 	out, err := NewService(kept.opts)
 	require.NoError(t, err)
 	unisolated, ended := saidOfAda(t, out)
 	assert.False(t, unisolated)
-	assert.True(t, ended.After(during), "ended: %s, in it %s", ended, during)
+	assert.True(t, ended.After(before), "ended: %s, before it %s", ended, before)
+
+	again, err := NewService(kept.opts)
+	require.NoError(t, err)
+	_, still := saidOfAda(t, again)
+	assert.Equal(t, ended, still, "a restart after it changes nothing")
 }
 
 func TestUnisolated_NoRunIsTakenToHaveEndedUntilTheRunsCanBeAsked_OBJ12(t *testing.T) {

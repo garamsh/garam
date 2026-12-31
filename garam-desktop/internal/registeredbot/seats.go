@@ -788,20 +788,6 @@ func (s *service) unpauseHeld(ctx context.Context, before []Registration) error 
 	return failed
 }
 
-// SandboxRegistered implements Service.
-func (s *service) SandboxRegistered(ctx context.Context) error {
-	done, err := s.alone(ctx)
-	if err != nil {
-		return err
-	}
-	defer done()
-	all, err := s.repository.List(ctx)
-	if err != nil {
-		return err
-	}
-	return s.requireSandboxes(ctx, all)
-}
-
 // requireSandboxes has each registered bot of all require a sandbox, and
 // stops at the first that cannot be had to. The turn guards it.
 func (s *service) requireSandboxes(ctx context.Context, all []Registration) error {

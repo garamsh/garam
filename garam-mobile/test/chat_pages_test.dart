@@ -130,6 +130,7 @@ void main() {
         OwnerWords(:final text) => 'me: $text',
         BotReply(:final text) => text,
         StaysOnHost() => 'stays',
+        SendLine() => 'send waits',
         WorkLine(:final state, :final steps) => 'work ${state.name} $steps',
       },
   ];
@@ -156,6 +157,33 @@ void main() {
       expect(texts(), ['me: text of one', 'text of two', 'stays']);
     },
   );
+
+  test('a send that waits is a line under its item until it no longer '
+      'does', () async {
+    await watch();
+    await answer(
+      (id) => page([
+        {
+          ...message('one', 1),
+          'sendWaits': true,
+          'work': {'id': 'w', 'bot': 'b', 'state': 'running', 'steps': 2},
+        },
+        {...message('two', 2), 'sendWaits': false},
+      ], answers: id),
+    );
+
+    expect(texts(), [
+      'text of one',
+      'work running 2',
+      'send waits',
+      'text of two',
+    ]);
+
+    views.heard(page([message('one', 1, change: 11)], change: 11));
+    await pumpEventQueue();
+
+    expect(texts(), ['text of one', 'text of two']);
+  });
 
   test('a change takes an older one\'s place and what is gone goes', () async {
     await watch();

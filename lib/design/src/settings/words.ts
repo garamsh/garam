@@ -60,7 +60,6 @@ export type Word =
   | "prefs.copyFailed"
   | "prefs.updates"
   | "prefs.daemon"
-  | "prefs.developer"
   | "prefs.notifyChats"
   | "prefs.notifyFaults"
   | "prefs.leaveOrganization"

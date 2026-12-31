@@ -66,12 +66,6 @@
 // workspace's Resources, or those of them Config.Chosen answers, lower those ceilings. Without Limits
 // the sandbox bounds no memory or CPU. It bounds no disk in either case.
 //
-// Config.Unsandboxed is developer mode: the workspace sees the host's files as they are, with no
-// Landlock, no capability dropped and no key call refused, and its proxy lets it reach any destination. It keeps a network
-// namespace of its own, so that two workspaces' ports do not meet, and its own folder, /tmp and /run.
-// It enforces no egress rule, so it takes none, and it is not a conforming implementation of
-// interface 3: it exists for development alone.
-//
 // A Sandbox checks that the host builds a workspace's sandbox: it runs true outside any workspace,
 // in a sandbox built by the code that builds a workspace's, with the guest helper's run stage in
 // the serve stage's place, and sends nothing out. The daemon checks with one at its start, so that

@@ -13,7 +13,8 @@ import (
 
 // note is garam's line to the bot on the answer to r. What the bot
 // wrote is quoted as its own words.
-func note(r Row, e effect) string {
+// limit bounds what of a service's answer a call's line carries.
+func note(r Row, e effect, limit int) string {
 	a := r.Answer
 	fact := func(name string) string {
 		for _, f := range r.Facts {
@@ -34,6 +35,9 @@ func note(r Row, e effect) string {
 		}
 		return "They refused the send you were held on, to the one named here, so nothing went:\n" +
 			message.Quote(fact(card.FactName))
+	}
+	if r.Kind == card.KindCall {
+		return callNote(e, r.State == card.StateWithdrawn, limit)
 	}
 	head := "This is their answer to the card you asked with. "
 	asked := "\nYour question, in your own words:\n" + message.Quote(r.Message)

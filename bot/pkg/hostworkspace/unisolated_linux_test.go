@@ -2,6 +2,7 @@ package hostworkspace
 
 import (
 	"maps"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"sync/atomic"
@@ -67,6 +68,12 @@ func TestUnisolated_TheOneBotsWorkspaceRunsOnTheHostAndNoOtherDoes(t *testing.T)
 	assert.NotEqual(t, int32(0), code, "the Bot beside it stays in its sandbox")
 	assert.True(t, runOf(p, "open").made.Unsandboxed)
 	assert.False(t, runOf(p, "other").made.Unsandboxed)
+
+	// A run with no sandbox enforces no egress rule, so it takes none.
+	spec := unisolatedSpec(openBot)
+	spec.Egress = []v1alpha1.EgressRule{{Prefix: netip.MustParsePrefix("192.0.2.0/24"), Protocol: v1alpha1.ProtocolTCP}}
+	_, _, err := p.Create(t.Context(), "rules", spec)
+	assert.ErrorIs(t, err, v1alpha1.ErrUnsupported)
 }
 
 // The run with no sandbox is named the person's HOME and the services of their session, over what its spec
@@ -117,20 +124,6 @@ func TestUnisolated_TheSessionIsReadAtEachStartAndANameThePersonHasNotIsUnset(t 
 	assert.Equal(t, "/run/the-agent", after["SSH_AUTH_SOCK"])
 	assert.Equal(t, cfg.PersonHome, after["GARAM_BOT_PERSON_HOME"])
 	assert.Equal(t, "/of/the/spec", spec.Env["SSH_AUTH_SOCK"], "the spec itself is as it was")
-}
-
-func TestUnisolated_DeveloperModeIsGivenNeitherThePersonsHomeNorSession(t *testing.T) {
-	requireSandbox(t)
-	cfg := testConfig(t)
-	cfg.Unsandboxed = true
-	cfg.PersonHome = t.TempDir()
-	cfg.PersonSession = func() map[string]string { return map[string]string{"SSH_AUTH_SOCK": "/run/the-agent"} }
-	p := newTestProvider(t, cfg)
-
-	env := p.sandbox("w", v1alpha1.Spec{}, p.layout("w", true), p.release()).environment()
-
-	assert.NotContains(t, env, "GARAM_BOT_PERSON_HOME")
-	assert.NotContains(t, env, "SSH_AUTH_SOCK")
 }
 
 func TestUnisolated_AWorkspaceNotMadeSoStaysInItsSandbox(t *testing.T) {

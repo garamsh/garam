@@ -79,6 +79,13 @@ for unit in garam-bot-daemon.service garam-bot-runner@test.service; do
 		case " $told " in *" $variable "*) ;; *) fail "$unit lacks $variable" ;; esac
 	done
 done
+# The user manager lets a unit of its own end in the time that unit has, and is not ended before it.
+manager=$(systemctl show -p TimeoutStopUSec --value user@1000.service)
+for unit in garam-bot-daemon.service garam-bot-runner@test.service; do
+	limit=$(as_garam systemctl --user show -p TimeoutStopUSec --value "$unit")
+	test "$(systemd-analyze timespan "$manager" | sed -n 's/.*μs: //p')" -gt "$(systemd-analyze timespan "$limit" | sed -n 's/.*μs: //p')" ||
+		fail "$unit may take $limit to stop, and its manager $manager: $(systemctl show -p DropInPaths --value user@1000.service)"
+done
 say 'the bridge and the units are as the system says'
 
 # A clock that stood still, as while the PC slept, is set to the machine's own, which goes on.

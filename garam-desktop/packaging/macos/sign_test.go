@@ -59,6 +59,7 @@ func setUp(t *testing.T) *run {
 	for _, name := range []string{"Contents/Info.plist", "Contents/MacOS/garam-desktop", "Contents/Resources/garam.icns"} {
 		r.write(filepath.Join(r.app, name), "x", 0o644)
 	}
+	require.NoError(t, os.CopyFS(filepath.Join(r.app, "Contents", "Resources", "licenses"), os.DirFS(filepath.Join("..", "licenses"))))
 	for name, body := range fakes {
 		r.write(filepath.Join(root, "bin", name), "#!/bin/sh\necho \""+name+" $*\" >>\"$CALLS\"\n"+body+"\n", 0o755)
 	}

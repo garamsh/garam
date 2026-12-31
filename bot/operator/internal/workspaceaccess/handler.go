@@ -39,6 +39,9 @@ func (s *service) Handler() http.Handler {
 	mux.Handle("PUT "+ws+access.FilesSuffix, s.serve("files", s.files))
 	mux.Handle("GET "+ws+access.DialSuffix, s.serve("dial", s.dial))
 	mux.Handle("POST "+ws+access.TokensSuffix, s.serve("session tokens", s.tokens))
+	mux.Handle("PUT "+ws+access.WaysSuffix+"/{way}", s.serve("open a way", s.openWay))
+	mux.Handle("DELETE "+ws+access.WaysSuffix+"/{way}", s.serve("end a way", s.endWay))
+	mux.Handle("DELETE "+ws+access.WaysSuffix, s.serve("end every way", s.endWays))
 	mux.Handle("PUT "+hosting.BotsPath+"{name}"+hosting.AvailabilitySuffix, s.serveHosting("availability", s.report))
 	mux.HandleFunc(hosting.PathPrefix, func(w http.ResponseWriter, _ *http.Request) {
 		s.refuseHosting(w, fmt.Errorf("%w: no such call", errNotFound))

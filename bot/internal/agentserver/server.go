@@ -129,6 +129,8 @@ type session struct {
 	// running is the running task's identifier, and stop ends its run.
 	running string
 	stop    context.CancelFunc
+	// before is closed once the running task's turn has come: nothing is left of what was before it.
+	before chan struct{}
 	// settled is whether the running task has its answer (Settle).
 	settled bool
 	// last is closed when the most recent run has returned, so the session's end waits for it.
@@ -326,6 +328,7 @@ func (a *Server) postTask(w http.ResponseWriter, r *http.Request, id string) {
 	ctx, stop := context.WithCancel(context.Background())
 	s.stop = stop
 	previous := a.gone
+	s.before = previous
 	a.gone, s.last = make(chan struct{}), make(chan struct{})
 	go a.run(ctx, s, task, previous, s.last, a.gone)
 	w.WriteHeader(http.StatusAccepted)
@@ -613,12 +616,14 @@ func (a *Server) wake() {
 }
 
 // ending is whether something is left of the most recent run or forget. The caller holds a.mu.
-func (a *Server) ending() bool {
+func (a *Server) ending() bool { return !closed(a.gone) }
+
+func closed(c <-chan struct{}) bool {
 	select {
-	case <-a.gone:
-		return false
-	default:
+	case <-c:
 		return true
+	default:
+		return false
 	}
 }
 
@@ -626,7 +631,7 @@ func (a *Server) ending() bool {
 func (a *Server) describe(s *session) v1alpha1.Session {
 	state := v1alpha1.SessionIdle
 	switch {
-	case s.running != "":
+	case s.running != "" && closed(s.before):
 		state = v1alpha1.SessionWorking
 	case a.ending():
 		state = v1alpha1.SessionEnding

@@ -460,6 +460,8 @@ How garam-server stores, wakes and judges these is garam-server's
 - What bears the mark of outside content, and what garam cannot tell, is
   no given work. It waits, or starts a restricted task (ADR-0450), and
   work that starts by itself is not given it by any tool.
+- The routes are described and not served yet
+  ([api-surface.md](./api-surface.md) §The surfaces).
 - A registered bot is started where its owner turned it on at their PC,
   for the senders they chose. A cluster's bot is from the start, for
   whoever may chat with it, until a person who may configure it turns it

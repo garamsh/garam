@@ -1214,6 +1214,21 @@ paths:
         other. Of the operations on a task those are `getTask`,
         `listTaskMoves`, `moveTask`, `listTaskQuestions`,
         `listTaskComments` and `commentTask`, on the errand's task.
+
+        **`bot_run`** is a claim the assertion may carry: the ID of the run
+        of an organization's bot the token is for, as `beginBotRun` answered
+        it (ADR-0481 decision 18). The JWT then carries `bot_run` too, for
+        whatever audience, and it is part of its contract: a service that is
+        shown it sends it with its question to the policy service. A run that
+        is not that bot's, not of that session or has ended is
+        `invalid_grant` with the `reason` `bot.run_over`, and no token without
+        the claim is given in its place. An assertion without it is answered a
+        token without it, until the session began a run; from then on one of a
+        bot of an organization is `invalid_grant` with `bot.no_run`. For an
+        `audience` whose service is not registered as sending the run, a run
+        of the kind `given`, `automation` or `wait` is `invalid_target`. An
+        assertion with `bot_run` and a request with `errand` is
+        `invalid_request`: no token has both.
       security: []
       parameters:
         - name: DPoP
@@ -6193,6 +6208,39 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/installations/{installation}/instances/{instance}/bot-runs:
+    delete:
+      operationId: forgetInstanceBotRuns
+      tags: [instance]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+      summary: Let an instance go back to a connector that names no runs. Requires the `admin` role; takes a person's session alone.
+      description: >-
+        From the first assertion an instance's connector signed with the
+        claim `bot_run`, garam refuses one without it with `bot.no_run`
+        (`Instance.namesRunsSince`). This clears that record, for an earlier
+        connector put back in its place, and turns given work, automations
+        and waits of every bot on the instance off. It is recorded, and an
+        instance with no such record is answered 204. Authorized as
+        `iam:instance.update` on the installation.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/installation'
+        - $ref: '#/components/parameters/instance'
+      responses:
+        '204':
+          description: Cleared.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/installations/{installation}/instances/{instance}/registration-token:
     post:
       operationId: reissueInstanceRegistrationToken
@@ -8085,8 +8133,9 @@ paths:
         mailbox from garam.sh (ADR-0251). Authorized as `iam:bot.read` on the
         organization. A bot of the organization mails another as itself,
         authorized as `iam:message.send`, and one that mails itself is
-        refused 400 `message.self`; the mail starts nothing at the
-        bot that receives it (ADR-0389). A bot that may not mail this one,
+        refused 400 `message.self`. The mail starts the bot that
+        receives it as given work does (ADR-0481), unless it says that it is
+        `status` alone. A bot that may not mail this one,
         or may not read it by `iam:bot.read`, is answered 404 as where there
         is none, and 403 only where its token does not carry
         `iam:message.send` (garam-server ADR-0409). A garam of before
@@ -8124,12 +8173,14 @@ paths:
     get:
       operationId: listRegisteredBotMail
       tags: [registration]
-      summary: Read the mail waiting for the registered bot. Presents the bot's credential.
+      summary: Read the mail waiting for the registered bot. Presents the bot's credential or its token.
       description: >-
         The mail members and bots of the organization sent this bot that it
         has not taken, oldest first, at most 100 to a page. What a team
-        answered this bot is among it, with `team`. Only the bot's own credential reads it
-        (ADR-0255): an owner's or an administrator's session does not.
+        answered this bot is among it, with `team`. Only the bot reads it, by
+        its own credential or its token (ADR-0255): an owner's or an
+        administrator's session does not. A cluster's bot reads by its token
+        what bots sent it too, that of `postMessage` among it.
 
 
         With `teamMail`, the mail of teams this bot receives for and nobody
@@ -8150,9 +8201,13 @@ paths:
         - $ref: '#/components/parameters/pageToken'
       security:
         - registeredBotCredential: []
+        - botToken: []
       responses:
         '200':
           description: The waiting mail.
+          headers:
+            Garam-Outside-Left-Out:
+              $ref: '#/components/headers/OutsideLeftOut'
           content:
             application/json:
               schema:
@@ -8160,6 +8215,8 @@ paths:
         '400':
           $ref: '#/components/responses/Error'
         '401':
+          $ref: '#/components/responses/Error'
+        '403':
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
@@ -8191,6 +8248,9 @@ paths:
       responses:
         '200':
           description: The conversations.
+          headers:
+            Garam-Outside-Left-Out:
+              $ref: '#/components/headers/OutsideLeftOut'
           content:
             application/json:
               schema:
@@ -8229,6 +8289,9 @@ paths:
       responses:
         '200':
           description: The messages.
+          headers:
+            Garam-Outside-Left-Out:
+              $ref: '#/components/headers/OutsideLeftOut'
           content:
             application/json:
               schema:
@@ -8361,7 +8424,7 @@ paths:
     post:
       operationId: takeRegisteredBotMail
       tags: [registration]
-      summary: Mark mail the registered bot read as taken. Presents the bot's credential.
+      summary: Mark mail the registered bot read as taken. Presents the bot's credential or its token.
       description: >-
         Taking mail twice changes nothing. Mail of another bot, or a
         reply this bot wrote, is not found. Mail written to a team is held
@@ -8374,10 +8437,13 @@ paths:
         - $ref: '#/components/parameters/registeredBotMailId'
       security:
         - registeredBotCredential: []
+        - botToken: []
       responses:
         '204':
           description: Taken.
         '401':
+          $ref: '#/components/responses/Error'
+        '403':
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
@@ -11665,8 +11731,9 @@ paths:
         trace. A `contact` is named by its ID alone, which garam
         looks up as the calling bot and names itself. One the bot may
         not name is 404, as one that does not exist, and no card is made.
-        `choose` takes `choices` and `contact` takes `contacts`, and a
-        field of the other kind is 400, as is a control character, line
+        `choose` takes `choices`, `contact` takes `contacts` and
+        `automation` takes `automation`, and a
+        field of another kind is 400, as is a control character, line
         breaks and tabs in `message` alone excepted, or a character that
         reorders the text around it.
 
@@ -11843,6 +11910,9 @@ paths:
       responses:
         '200':
           description: The nodes.
+          headers:
+            Garam-Outside-Left-Out:
+              $ref: '#/components/headers/OutsideLeftOut'
           content:
             application/json:
               schema:
@@ -12571,6 +12641,9 @@ paths:
       responses:
         '200':
           description: The nodes found.
+          headers:
+            Garam-Outside-Left-Out:
+              $ref: '#/components/headers/OutsideLeftOut'
           content:
             application/json:
               schema:
@@ -12628,6 +12701,9 @@ paths:
       responses:
         '200':
           description: The nodes that link it.
+          headers:
+            Garam-Outside-Left-Out:
+              $ref: '#/components/headers/OutsideLeftOut'
           content:
             application/json:
               schema:
@@ -12677,6 +12753,9 @@ paths:
       responses:
         '200':
           description: The nodes.
+          headers:
+            Garam-Outside-Left-Out:
+              $ref: '#/components/headers/OutsideLeftOut'
           content:
             application/json:
               schema:
@@ -12859,6 +12938,9 @@ paths:
       responses:
         '200':
           description: The tree.
+          headers:
+            Garam-Outside-Left-Out:
+              $ref: '#/components/headers/OutsideLeftOut'
           content:
             application/json:
               schema:
@@ -13209,6 +13291,9 @@ paths:
       responses:
         '200':
           description: The messages.
+          headers:
+            Garam-Outside-Left-Out:
+              $ref: '#/components/headers/OutsideLeftOut'
           content:
             application/json:
               schema:
@@ -13510,6 +13595,9 @@ paths:
       responses:
         '200':
           description: The conversations.
+          headers:
+            Garam-Outside-Left-Out:
+              $ref: '#/components/headers/OutsideLeftOut'
           content:
             application/json:
               schema:
@@ -14050,6 +14138,9 @@ paths:
       responses:
         '200':
           description: The templates.
+          headers:
+            Garam-Outside-Left-Out:
+              $ref: '#/components/headers/OutsideLeftOut'
           content:
             application/json:
               schema:
@@ -14135,6 +14226,9 @@ paths:
       responses:
         '200':
           description: The pages.
+          headers:
+            Garam-Outside-Left-Out:
+              $ref: '#/components/headers/OutsideLeftOut'
           content:
             application/json:
               schema:
@@ -14656,6 +14750,9 @@ paths:
       responses:
         '200':
           description: The blocks.
+          headers:
+            Garam-Outside-Left-Out:
+              $ref: '#/components/headers/OutsideLeftOut'
           content:
             application/json:
               schema:
@@ -15017,6 +15114,9 @@ paths:
       responses:
         '200':
           description: The pages.
+          headers:
+            Garam-Outside-Left-Out:
+              $ref: '#/components/headers/OutsideLeftOut'
           content:
             application/json:
               schema:
@@ -15145,6 +15245,9 @@ paths:
       responses:
         '200':
           description: The pages.
+          headers:
+            Garam-Outside-Left-Out:
+              $ref: '#/components/headers/OutsideLeftOut'
           content:
             application/json:
               schema:
@@ -15178,6 +15281,9 @@ paths:
       responses:
         '200':
           description: The pages.
+          headers:
+            Garam-Outside-Left-Out:
+              $ref: '#/components/headers/OutsideLeftOut'
           content:
             application/json:
               schema:
@@ -15855,6 +15961,9 @@ paths:
       responses:
         '200':
           description: The tasks.
+          headers:
+            Garam-Outside-Left-Out:
+              $ref: '#/components/headers/OutsideLeftOut'
           content:
             application/json:
               schema:
@@ -15894,6 +16003,9 @@ paths:
       responses:
         '200':
           description: The questions.
+          headers:
+            Garam-Outside-Left-Out:
+              $ref: '#/components/headers/OutsideLeftOut'
           content:
             application/json:
               schema:
@@ -16039,6 +16151,9 @@ paths:
       responses:
         '200':
           description: The task.
+          headers:
+            Garam-Outside-Left-Out:
+              $ref: '#/components/headers/OutsideLeftOut'
           content:
             application/json:
               schema:
@@ -16205,6 +16320,9 @@ paths:
       responses:
         '200':
           description: The tasks.
+          headers:
+            Garam-Outside-Left-Out:
+              $ref: '#/components/headers/OutsideLeftOut'
           content:
             application/json:
               schema:
@@ -16249,6 +16367,9 @@ paths:
       responses:
         '200':
           description: The notices.
+          headers:
+            Garam-Outside-Left-Out:
+              $ref: '#/components/headers/OutsideLeftOut'
           content:
             application/json:
               schema:
@@ -16331,6 +16452,9 @@ paths:
       responses:
         '200':
           description: The pages.
+          headers:
+            Garam-Outside-Left-Out:
+              $ref: '#/components/headers/OutsideLeftOut'
           content:
             application/json:
               schema:
@@ -17188,6 +17312,9 @@ paths:
       responses:
         '200':
           description: The pages.
+          headers:
+            Garam-Outside-Left-Out:
+              $ref: '#/components/headers/OutsideLeftOut'
           content:
             application/json:
               schema:
@@ -17281,6 +17408,9 @@ paths:
       responses:
         '200':
           description: The conversations.
+          headers:
+            Garam-Outside-Left-Out:
+              $ref: '#/components/headers/OutsideLeftOut'
           content:
             application/json:
               schema:
@@ -17657,6 +17787,9 @@ paths:
       responses:
         '200':
           description: The products.
+          headers:
+            Garam-Outside-Left-Out:
+              $ref: '#/components/headers/OutsideLeftOut'
           content:
             application/json:
               schema:
@@ -17994,6 +18127,9 @@ paths:
       responses:
         '200':
           description: The orders.
+          headers:
+            Garam-Outside-Left-Out:
+              $ref: '#/components/headers/OutsideLeftOut'
           content:
             application/json:
               schema:
@@ -18777,6 +18913,9 @@ paths:
       responses:
         '200':
           description: The tasks.
+          headers:
+            Garam-Outside-Left-Out:
+              $ref: '#/components/headers/OutsideLeftOut'
           content:
             application/json:
               schema:
@@ -18845,7 +18984,8 @@ paths:
         past its limits is 400 `task.title`, `task.text`, `task.text_long`
         or `task.due`, and a text that holds a file is 400 `task.text`. No
         earlier wording is kept. An `accountable` outside the organization
-        is 400 `task.org`.
+        is 400 `task.org`. A bot making accountable one not yet in the task
+        needs `iam:message.send` beside it, else 403.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/taskId'
@@ -18904,6 +19044,61 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/tasks/{task}/confirm:
+    post:
+      operationId: confirmTask
+      tags: [task]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+      summary: Confirm a task as it stands, so that its bot may start on it. Requires `iam:task.write`; takes a person's session alone.
+      description: >-
+        A task waits for this where garam cannot say who asked for all of
+        it, or more than 20 did (`Task.start` with the reason `confirm`), and
+        where outside words are in it (`confirm_outside`). Whoever confirms
+        is then who asked, for that version and what they write after it, so
+        the bot does what they may.
+
+        It starts a task that bears the mark too, but for one that a
+        restricted run wrote or changed, which is 403 `bot.outside_words`
+        (ADR-0483 decision 12). The mark stays, and a change of the task
+        takes the confirmation back.
+
+        Only a party of the task may, anyone else in it being 403
+        `task.party`. Whoever confirms must hold `iam:bot.chat` on the bot,
+        else 403 `bot.no_asker` and nothing is confirmed. `version` is the
+        task's as the caller read it, and one changed since is 409
+        `task.changed`. A version the same person confirmed before answers
+        the task as it is; another who confirms it is who asked in their
+        place.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/taskId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskConfirmation'
+      responses:
+        '200':
+          description: The task after it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/tasks/{task}/moves:
     get:
       operationId: listTaskMoves
@@ -18926,6 +19121,9 @@ paths:
       responses:
         '200':
           description: The moves.
+          headers:
+            Garam-Outside-Left-Out:
+              $ref: '#/components/headers/OutsideLeftOut'
           content:
             application/json:
               schema:
@@ -19024,6 +19222,9 @@ paths:
       responses:
         '200':
           description: The questions.
+          headers:
+            Garam-Outside-Left-Out:
+              $ref: '#/components/headers/OutsideLeftOut'
           content:
             application/json:
               schema:
@@ -19162,6 +19363,9 @@ paths:
       responses:
         '200':
           description: The comments.
+          headers:
+            Garam-Outside-Left-Out:
+              $ref: '#/components/headers/OutsideLeftOut'
           content:
             application/json:
               schema:
@@ -19422,7 +19626,8 @@ paths:
         most 20 people and bots of the organization, else 400
         `task.readers`, or `task.org` for one outside it. A reader added
         reads, comments and answers what they are asked, and changes nothing
-        else.
+        else. A bot adding one not yet in the task needs `iam:message.send`
+        beside it, else 403.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/taskId'
@@ -19637,12 +19842,776 @@ paths:
       responses:
         '200':
           description: The tasks.
+          headers:
+            Garam-Outside-Left-Out:
+              $ref: '#/components/headers/OutsideLeftOut'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/TaskList'
         '400':
           $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/registered-bots/{bot}/runs:
+    post:
+      operationId: beginBotRun
+      tags: [bot]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+      summary: Begin a run of the caller's registered bot. Takes a person's session alone.
+      description: >-
+        A run is one piece of work a bot is at (ADR-0481, garam-server
+        ADR-0475). The desktop begins one before it starts the bot, and
+        garam makes its ID, which the desktop then says in the claim
+        `bot_run` of each assertion of that run (`requestIssuerToken`). It
+        is asked for the caller's own bot, any other being 404.
+
+        A run is `owner`, a turn of the caller's own, or it is for the rows
+        of the bot's Inbox that `rows` names, or it goes on in place of
+        `after`, a run of this bot that ended, whose askers, mark, depth and
+        conversation it takes. Exactly one of the three is given, else 400.
+        Of rows garam reads who asked, whether outside words are in it and
+        how deep it is itself, and nothing the desktop says takes any of
+        that back. `outside` can say that outside words are in the run and
+        never that they are not.
+
+        For rows it refuses with 403 `bot.outside_words` where one bears
+        the mark and is no task confirmed at its version (`confirmTask`),
+        `bot.no_asker` where who asked is not known, is more than 20 or may
+        not start the bot, and `bot.too_deep` past depth 10; with 409
+        `bot.started` where the first has started a run or is closed; and
+        with 429, and `Retry-After`, past a limit. A refusal starts
+        nothing, and the row goes on waiting. Of rows with other askers it
+        takes those with the askers of the first, and answers which.
+
+        `after` is for a run that garam ended as `cut_off` because it was
+        not renewed while the desktop still had it, and for no other: one
+        that ended in another way is 409 `bot.run_state`, and so is one that
+        was told to stop, one whose work `restartBotRun` started again, and
+        one that another run went on in place of already. Every check of
+        `rows` but `bot.started` is made again, and the hour of given work
+        is counted from the first of these runs.
+
+        `id` is drawn by the desktop: the same request sent again answers
+        the run it made, with `stop` true where that has ended, and another
+        request with the same `id` is 409 `bot.run_state`. A run not renewed
+        for two minutes is ended as `cut_off`. From a session's first run
+        on, an assertion of that session that names none is refused with
+        `bot.no_run`.
+
+        A garam of before answers 404.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotRunBeginning'
+      responses:
+        '200':
+          description: The run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotRunHeld'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          description: Past a limit of the bot or of who asked; the row waits until `Retry-After`.
+          headers:
+            Retry-After:
+              description: Seconds until the run may begin.
+              schema:
+                type: integer
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/registered-bots/{bot}/runs/{run}/renew:
+    post:
+      operationId: renewBotRun
+      tags: [bot]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+      summary: Say that a run of the caller's registered bot goes on. Takes a person's session alone.
+      description: >-
+        Sent at least once a minute while the run goes on, and before each
+        use of a company's connector or a secret in it, for its answer says
+        whether the run stands. An answer is held for 10 seconds at most,
+        and one that cannot be had is read as `stop`.
+
+        `outside` raises the mark and never lowers it. The desktop gives the
+        bot outside words, and lets it write after them, only once this has
+        answered. A run that ended is 409 `bot.run_over`. A run of another
+        session is 404, one of the caller's own among them: a desktop signed
+        in anew does not go on with a run it had before, which is `cut_off`
+        two minutes after it was last renewed.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+        - $ref: '#/components/parameters/botRun'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotRunRenewal'
+      responses:
+        '200':
+          description: The run as it stands.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotRunHeld'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/registered-bots/{bot}/runs/{run}/end:
+    post:
+      operationId: endBotRun
+      tags: [bot]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+      summary: Say that a run of the caller's registered bot ended. Takes a person's session alone.
+      description: >-
+        From its answer on no token of the run opens anything. `not_begun`
+        says that the bot was never started in it: its rows wait again, and
+        after the third such run they are set aside. `not_chosen` says that
+        the bot's owner did not choose somebody who asked: its rows wait
+        again, and it is no attempt. Every other end leaves them started, and
+        only a person starts that work again. A run that ended before is left
+        as it is and answered 204, and a run of another session is 404.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+        - $ref: '#/components/parameters/botRun'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotRunEnding'
+      responses:
+        '204':
+          description: Ended.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/bots/{bot}/runs:
+    get:
+      operationId: listBotRuns
+      tags: [bot]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+      summary: List what a bot is at and what it did by itself. Requires `iam:bot.chat` or `iam:bot.configure` on the bot.
+      description: >-
+        The runs of the last 90 days, the latest first, at most 100 to a
+        page. Who asked for a run is answered it whatever its state. Who
+        holds `iam:bot.configure` on the bot is answered those of the kinds
+        `given`, `automation` and `wait` likewise. A run of the kind `chat`
+        or `owner` is answered to anybody else only while it is `running`,
+        with no `askers`, no `on` and no `outside`, and so is any run to
+        somebody who may only chat with the bot. `on` is there only where the
+        caller may read what it names. No run has a word of anybody's.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/bot'
+        - name: state
+          in: query
+          description: List the runs in this state alone.
+          schema:
+            $ref: '#/components/schemas/BotRunState'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/pageToken'
+      responses:
+        '200':
+          description: The runs.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotRunList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/bots/{bot}/runs/{run}:
+    get:
+      operationId: getBotRun
+      tags: [bot]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+      summary: Read one run of a bot. Requires `iam:bot.chat` or `iam:bot.configure` on the bot.
+      description: >-
+        Who is answered what is as `listBotRuns` says, and a run the caller
+        would not be listed is 404. `said`, the last words of given work,
+        is answered to who asked for it alone.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/bot'
+        - $ref: '#/components/parameters/botRun'
+      responses:
+        '200':
+          description: The run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotRun'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/bots/{bot}/runs/{run}/stop:
+    post:
+      operationId: stopBotRun
+      tags: [bot]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+      summary: Stop one run of a bot. Is who asked for it, or requires `iam:bot.configure` on the bot.
+      description: >-
+        The run is told to stop and is ended 30 seconds later whatever its
+        place does. `iam:bot.chat` is not asked, so one who lost it can
+        still stop what they asked for. A run that ended is left as it is
+        and answered 204. A caller who may not stop a run they may see is
+        403, and one they may not see is 404.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/bot'
+        - $ref: '#/components/parameters/botRun'
+      responses:
+        '204':
+          description: Told to stop, or ended before.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/bots/{bot}/runs/{run}/restart:
+    post:
+      operationId: restartBotRun
+      tags: [bot]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+      summary: Start work again that was cut off or set aside. Is who asked for it, and requires `iam:bot.chat` on the bot.
+      description: >-
+        Work that began is never started again by itself, since it may have
+        done some of it. This makes its rows wait once more, and the bot
+        starts on them by the rule that starts any other, with the same
+        askers and the same mark. Only a run that is `cut_off` or
+        `set_aside` is started again, any other being 409 `bot.run_state`,
+        and only once: a second request answers 204 and starts nothing.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/bot'
+        - $ref: '#/components/parameters/botRun'
+      responses:
+        '204':
+          description: It waits to start.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/bots/{bot}/work:
+    get:
+      operationId: getBotWork
+      tags: [bot]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+      summary: Read whether given work starts a cluster's bot, and who may give it. Requires `iam:bot.read` on the bot.
+      description: >-
+        Given work is a task, an answer, a comment that calls the bot or
+        another bot's message, by somebody of the bot's own organization
+        (ADR-0481 decision 2). It starts a cluster's bot from the first, but
+        for one that runs on a person's subscription, which that person
+        turns on. A bot that is on a member's PC is 404: its owner sets this
+        there.
+
+        Who may give it work is who may chat with it, by the policies and
+        by no list beside them. `giving` is answered to a caller with
+        `iam:policy.read` alone, and `mayGive` says to everybody whether
+        they themselves may.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/bot'
+      responses:
+        '200':
+          description: How it stands.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotWork'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    patch:
+      operationId: updateBotWork
+      tags: [bot]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+      summary: Turn given work of a cluster's bot on or off, or choose who may give it. Requires `iam:bot.configure` on the bot; takes a person's session alone.
+      description: >-
+        One of `startsItself` and `giving`, else 400. No bot changes either,
+        and each change is recorded in the access log.
+
+        `startsItself` off tells every run of given work, an automation and
+        a wait of the bot to stop, and what comes waits. Chats go on. A bot
+        that runs on a subscription is turned on only by the person who
+        signed in with it, anyone else being 403 `bot.subscription`, and by
+        nobody where garam does not know who that is.
+
+        `giving` writes one guardrail on `iam:bot.chat` for this bot as the
+        caller, or takes it away, and is decided by the policy service as
+        any policy of theirs is. Whoever is not chosen can then not chat
+        with the bot either, an owner or an administrator among them.
+        `revision` is that of the `giving` the caller was shown: one changed
+        since is 409 `bot.work_changed`. A rule somebody wrote in another
+        form is 409 `bot.work_by_hand` and is changed where policies are.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/bot'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotWorkChange'
+      responses:
+        '200':
+          description: How it stands after it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotWork'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/bot-work:
+    get:
+      operationId: getOrgBotWork
+      tags: [bot]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+      summary: Read whether an organization stopped what its clusters' bots start by themselves. Requires the `member` role.
+      parameters:
+        - $ref: '#/components/parameters/org'
+      responses:
+        '200':
+          description: How it stands.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgBotWork'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    put:
+      operationId: updateOrgBotWork
+      tags: [bot]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+      summary: Stop what an organization's clusters' bots start by themselves, or let it go on. Requires `iam:org.edit`; takes a person's session alone.
+      description: >-
+        Stopped, every run of given work, an automation and a wait of a
+        cluster's bot in the organization is told to stop, and what comes
+        waits. Chats go on. Let go on, all that waited on one thing is one
+        start. It is recorded, and saying what already holds changes
+        nothing.
+      parameters:
+        - $ref: '#/components/parameters/org'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrgBotWorkChange'
+      responses:
+        '200':
+          description: How it stands after it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrgBotWork'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/bots/{bot}/automations:
+    get:
+      operationId: listBotAutomations
+      tags: [bot]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - botToken: []
+      summary: List the automations of a cluster's bot. Requires `iam:bot.chat` or `iam:bot.configure` on the bot.
+      description: >-
+        An automation is work a person has a cluster's bot do at a set time
+        (ADR-0481 decision 13). It is its maker's: the caller is answered
+        their own, whole, and with `iam:bot.configure` everybody's, those
+        of others without `instruction` and `allow`. The latest made first,
+        at most 100 to a page. A bot reads those of the person whose turn it
+        is at, by the rule of `createBotAutomation`.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/bot'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/pageToken'
+      responses:
+        '200':
+          description: The automations.
+          headers:
+            Garam-Outside-Left-Out:
+              $ref: '#/components/headers/OutsideLeftOut'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotAutomationList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createBotAutomation
+      tags: [bot]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - botToken: []
+      summary: Make an automation of a cluster's bot. Requires `iam:bot.chat` on the bot.
+      description: >-
+        Each time it is due it becomes one turn of the caller's chat with
+        the bot, answered there. A time that comes while the turn before it
+        still waits adds none. It asks for nobody but its maker, and is
+        turned off where they leave, are suspended or may no longer chat
+        with the bot.
+
+        The caller draws `id`, and the same request sent again answers the
+        automation there is. One person has at most 20 with one bot, one
+        more being 409 `automation.too_many`. A schedule that is not one, or
+        comes round in less than five minutes, is 400
+        `automation.schedule`. A bot on a member's PC is 404: its
+        automations are kept there.
+
+        The bot makes one itself only while it is at a turn a person wrote,
+        with no outside words in it, and it is then that person's. Any
+        other run is 403 `automation.maker`. It is off, `on` from a bot
+        being 400, until that person presses the card that shows it
+        (`askInBotChat`).
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/bot'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotAutomationDraft'
+      responses:
+        '201':
+          description: The automation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotAutomation'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/bots/{bot}/automations/{automation}:
+    get:
+      operationId: getBotAutomation
+      tags: [bot]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - botToken: []
+      summary: Read one automation of a cluster's bot. Requires `iam:bot.chat` or `iam:bot.configure` on the bot.
+      description: >-
+        Who is answered what is as `listBotAutomations` says, and one the
+        caller would not be listed is 404.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/bot'
+        - $ref: '#/components/parameters/botAutomation'
+      responses:
+        '200':
+          description: The automation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotAutomation'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    patch:
+      operationId: updateBotAutomation
+      tags: [bot]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - botToken: []
+      summary: Change an automation of a cluster's bot. Is its maker, who holds `iam:bot.chat` on the bot.
+      description: >-
+        A field left out stays. `version` is the automation's as the caller
+        read it, one changed since being 409 `automation.changed`. A caller
+        with `iam:bot.configure` who is not its maker may set `on` to false
+        and nothing else, any other change being 403 `automation.maker`.
+
+        The bot changes one by the rule of `createBotAutomation`. It cannot
+        send `on`, and what it changed is off until its maker presses the
+        card that shows it.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/bot'
+        - $ref: '#/components/parameters/botAutomation'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotAutomationChange'
+      responses:
+        '200':
+          description: The automation after it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotAutomation'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteBotAutomation
+      tags: [bot]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+      summary: Delete an automation of a cluster's bot. Is its maker, or requires `iam:bot.configure` on the bot; takes a person's session alone.
+      description: >-
+        A turn it has in hand goes on and is stopped as any run is. One
+        already gone is 404.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/bot'
+        - $ref: '#/components/parameters/botAutomation'
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/bots/{bot}/waits:
+    get:
+      operationId: listBotWaits
+      tags: [bot]
+      security:
+        - botToken: []
+      summary: List the waits a cluster's bot made in the conversation it is in. Is that bot.
+      description: >-
+        Those not yet due of the conversation of the run the token names,
+        the soonest first.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/bot'
+        - $ref: '#/components/parameters/pageSize'
+        - $ref: '#/components/parameters/pageToken'
+      responses:
+        '200':
+          description: The waits.
+          headers:
+            Garam-Outside-Left-Out:
+              $ref: '#/components/headers/OutsideLeftOut'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotWaitList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createBotWait
+      tags: [bot]
+      security:
+        - botToken: []
+      summary: Have a cluster's bot start again at a time. Is that bot.
+      description: >-
+        At its time the bot goes on once in the conversation of the run
+        that made it, with who asked in that run, its mark, and one step
+        deeper (ADR-0481 decision 14). It is for a time from a minute to 30
+        days ahead, else 400 `wait.time`. A bot holds 30 at once, one more
+        being 409 `wait.too_many`, and a run at depth 10 makes none, which
+        is 403 `bot.too_deep`. The same `id` sent again answers the wait
+        there is.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/bot'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotWaitDraft'
+      responses:
+        '201':
+          description: The wait.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotWait'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/bots/{bot}/waits/{wait}:
+    delete:
+      operationId: deleteBotWait
+      tags: [bot]
+      security:
+        - botToken: []
+      summary: Take a wait of a cluster's bot back. Is that bot.
+      description: >-
+        One of another conversation, one that came due and one already gone
+        are 404, alike.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/bot'
+        - $ref: '#/components/parameters/botWait'
+      responses:
+        '204':
+          description: Taken back.
         '401':
           $ref: '#/components/responses/Error'
         '403':
@@ -19774,7 +20743,11 @@ paths:
         own right.
 
         The bot reads it and its owner does, and it is not found for anyone
-        else. Mail to a bot is not among these rows: it keeps its own queue.
+        else. Mail and a message to the bot have a row of the kind `mail`,
+        whose `of` is the ID `listRegisteredBotMail` lists it by: that list
+        is where the bot reads and takes it. The rows a bot has not started on,
+        `started=false`, are what may start it, and there is no other list of
+        that (ADR-0481 decision 3).
 
         A page's title, and any other words of it, are answered to a bot's
         token only where it also has `iam:document.read`, and are `hidden`
@@ -19802,11 +20775,21 @@ paths:
             List the rows of this link alone; its locator is not compared.
           schema:
             $ref: '#/components/schemas/ResourceLink'
+        - name: started
+          in: query
+          description: >-
+            List only the rows that started a run, or with false those that
+            did not.
+          schema:
+            type: boolean
         - $ref: '#/components/parameters/pageSize'
         - $ref: '#/components/parameters/pageToken'
       responses:
         '200':
           description: The rows.
+          headers:
+            Garam-Outside-Left-Out:
+              $ref: '#/components/headers/OutsideLeftOut'
           content:
             application/json:
               schema:
@@ -20614,6 +21597,33 @@ components:
       schema:
         type: string
         maxLength: 64
+    botRun:
+      name: run
+      in: path
+      required: true
+      description: A run's ID, as garam made it.
+      x-go-name: BotRunID
+      schema:
+        type: string
+        format: uuid
+    botAutomation:
+      name: automation
+      in: path
+      required: true
+      description: The ID of an automation of a cluster's bot.
+      x-go-name: BotAutomationID
+      schema:
+        type: string
+        format: uuid
+    botWait:
+      name: wait
+      in: path
+      required: true
+      description: The ID of a wait of a cluster's bot.
+      x-go-name: BotWaitID
+      schema:
+        type: string
+        format: uuid
     taskComment:
       name: comment
       in: path
@@ -21035,6 +22045,12 @@ components:
             token request (ADR-0370).
         error_description:
           type: string
+        reason:
+          type: string
+          description: >-
+            Which refusal of a bot's run it is: `bot.run_over` or
+            `bot.no_run` on an `invalid_grant` (garam-server ADR-0475).
+            Absent on every other.
         interval:
           type: integer
           description: With `slow_down`, the seconds to wait between polls from here.
@@ -24593,6 +25609,13 @@ components:
         orgGrn:
           type: string
           description: The organization that owns it.
+        namesRunsSince:
+          type: string
+          format: date-time
+          description: >-
+            Since when its connector says which run of a bot each token is
+            for. Absent where it never did, and its bots are then started by a
+            person's chat alone (garam-server ADR-0475 decision 3).
         createdBy:
           type: string
           description: The member that created the record.
@@ -25197,6 +26220,11 @@ components:
           type: string
           minLength: 1
           maxLength: 65536
+        status:
+          type: boolean
+          description: >-
+            True where a bot only tells how something stands and asks for
+            nothing, so that it starts no bot (ADR-0481 decision 2).
     BotMail:
       type: object
       required: [id, bot, person, direction, body, createdAt, standing]
@@ -25240,6 +26268,11 @@ components:
             holds it, and on any other mail.
         body:
           type: string
+        outside:
+          $ref: '#/components/schemas/OutsideWords'
+        status:
+          type: boolean
+          description: Whether its writer said it is status alone, which starts no bot. Absent, false.
         inReplyTo:
           type: string
         createdAt:
@@ -25332,6 +26365,8 @@ components:
           type: string
           format: date-time
           description: When it was taken. Absent where nobody holds it.
+        outside:
+          $ref: '#/components/schemas/OutsideWords'
         body:
           type: string
         createdAt:
@@ -28084,6 +29119,26 @@ components:
             card that changed; `chat.card_withdrawn`, on the 409 that
             refuses an answer to a card the bot took back. The last
             three carry the card in `card`.
+            Runs of a bot (ADR-0481): `bot.run_over`, on the 403 that
+            refuses a token of a run that ended, and the 409 that refuses
+            renewing one; `bot.no_run`, on the 403 that refuses a token that
+            names no run from a place that names them; `bot.outside_words`,
+            on the 403 that says a thing came from outside and is read in a
+            chat with a person alone; `bot.no_asker`, on the 403 where
+            garam cannot say who asked, or whoever confirms may not chat
+            with the bot; `bot.too_deep`, on the 403 past the
+            depth of a chain; `bot.started`, on the 409 that says a row has
+            started a run; `bot.run_state`, on the 409 that refuses starting
+            a run again, or going on in its place, that was not broken off or
+            was started again before, and beginning another by the same `id`; `bot.subscription`, on the
+            403 that refuses turning a bot on to anyone but whose
+            subscription it runs on; `bot.work_changed` and
+            `bot.work_by_hand`, on the 409s that refuse choosing who may give
+            a bot work. Automations and waits: `automation.schedule` and
+            `wait.time` on 400s, `automation.maker` on the 403 that
+            refuses one that is not its maker's to change or to make, and
+            `automation.changed`, `automation.too_many` and `wait.too_many`
+            on 409s.
             Operator keys: `key_issuance_unconfigured`, on the 409 that
             refuses issuing one where this garam has no token endpoint
             configured.
@@ -28961,7 +30016,14 @@ components:
       properties:
         kind:
           type: string
-          enum: [choose, contact]
+          enum: [choose, contact, automation]
+        automation:
+          type: string
+          format: uuid
+          description: >-
+            Of `automation` alone, where it is required: one the bot made or
+            changed in this turn, which `accept` turns on. `decline` deletes
+            one the bot made in this turn, and leaves one it changed off.
         message:
           type: string
           minLength: 1
@@ -29037,7 +30099,8 @@ components:
         kind:
           type: string
           description: >-
-            `choose`, `contact`, `skill`, `connector` or `send`. It is no
+            `choose`, `contact`, `skill`, `connector`, `send` or
+            `automation`. It is no
             closed list: a screen that does not know a `kind` or a `state`
             shows `message`, says a newer version is needed and draws no
             button.
@@ -29069,6 +30132,13 @@ components:
               type: string
             question:
               type: string
+        automation:
+          type: string
+          format: uuid
+          description: >-
+            Of the kind `automation`, the one it shows, which the person
+            asked reads whole by `getBotAutomation`. One changed since the
+            card was made changes `revision`.
         answer:
           $ref: '#/components/schemas/ChatCardAnswer'
         askedAt:
@@ -30606,6 +31676,10 @@ components:
         at:
           type: string
           format: date-time
+        outside:
+          $ref: '#/components/schemas/OutsideWords'
+        start:
+          $ref: '#/components/schemas/BotStart'
         editedAt:
           type: string
           format: date-time
@@ -31305,6 +32379,8 @@ components:
           format: int64
           minimum: 0
           description: The bytes it keeps, its file included, its versions not.
+        outside:
+          $ref: '#/components/schemas/OutsideWords'
         createdAt:
           type: string
           format: date-time
@@ -31734,6 +32810,8 @@ components:
         yours:
           type: boolean
           description: Whether it is open and the caller may answer it now.
+        outside:
+          $ref: '#/components/schemas/OutsideWords'
         withdrawnAt:
           type: string
           format: date-time
@@ -31759,6 +32837,8 @@ components:
         words:
           type: string
           maxLength: 2000
+        outside:
+          $ref: '#/components/schemas/OutsideWords'
         by:
           $ref: '#/components/schemas/TaskPerson'
         at:
@@ -31816,6 +32896,10 @@ components:
         at:
           type: string
           format: date-time
+        outside:
+          $ref: '#/components/schemas/OutsideWords'
+        start:
+          $ref: '#/components/schemas/BotStart'
         editedAt:
           type: string
           format: date-time
@@ -31972,6 +33056,10 @@ components:
             carries it, and it is kept nowhere.
           items:
             $ref: '#/components/schemas/TaskUnshared'
+        outside:
+          $ref: '#/components/schemas/OutsideWords'
+        start:
+          $ref: '#/components/schemas/BotStart'
         createdAt:
           type: string
           format: date-time
@@ -32294,6 +33382,550 @@ components:
         Whether the caller may have a bot of theirs do the task, and why not.
         Where several hold the first of `not_assignee`, `off` and
         `forbidden` is answered.
+    OutsideWords:
+      type: boolean
+      description: >-
+        Whether outside words are in it: what somebody of another
+        organization or of none wrote, or what garam cannot tell from that
+        (ADR-0481 decision 17). garam sets it and never takes it off, and no
+        request does either. Absent from a garam of before, which a caller
+        reads as true.
+    BotRunKind:
+      type: string
+      enum: [owner, chat, given, automation, wait]
+      x-enum-varnames: [BotRunOwner, BotRunChat, BotRunGiven, BotRunAutomation, BotRunWait]
+      description: >-
+        What started it: a turn of a registered bot's owner, a person's chat
+        turn, given work, an automation or a wait. It is no closed list: a
+        screen that does not know a value shows the run by a general name.
+    BotRunState:
+      type: string
+      enum: [running, done, failed, stopped, cut_off, set_aside]
+      x-enum-varnames: [BotRunRunning, BotRunDone, BotRunFailed, BotRunStopped, BotRunCutOff, BotRunSetAside]
+      description: >-
+        `cut_off` began and was broken off, so some of it may be done.
+        `set_aside` could not be begun in three attempts. Both wait for a
+        person who asked for it (`restartBotRun`). It is no closed list: a
+        screen that does not know a value shows the run as over.
+    BotRun:
+      type: object
+      required: [id, bot, kind, state, startedAt, mayStop, mayRestart]
+      description: One piece of work a bot is or was at (ADR-0481). It holds no word but `said`.
+      properties:
+        id:
+          type: string
+          format: uuid
+        bot:
+          type: string
+          description: The bot's GRN.
+        kind:
+          $ref: '#/components/schemas/BotRunKind'
+        state:
+          $ref: '#/components/schemas/BotRunState'
+        'on':
+          $ref: '#/components/schemas/ResourceLink'
+          description: What it is on; absent where the caller may not read that.
+        askers:
+          type: array
+          maxItems: 20
+          description: >-
+            Who asked for it. Absent for a caller who is none of them, but for
+            one with `iam:bot.configure` on a run of the kind `given`,
+            `automation` or `wait`.
+          items:
+            $ref: '#/components/schemas/TaskPerson'
+        outside:
+          $ref: '#/components/schemas/OutsideWords'
+        startedAt:
+          type: string
+          format: date-time
+          description: When it began, or of one that did not when it was last handed out.
+        endedAt:
+          type: string
+          format: date-time
+          description: Absent while it runs.
+        said:
+          type: string
+          description: What the bot said at the end of given work, as `getBotRun` answers it to who asked.
+        mayStop:
+          type: boolean
+        mayRestart:
+          type: boolean
+    BotRunList:
+      type: object
+      required: [runs]
+      properties:
+        runs:
+          type: array
+          items:
+            $ref: '#/components/schemas/BotRun'
+        nextPageToken:
+          type: string
+          description: Reads the next page; absent at the end.
+    BotRunBeginning:
+      type: object
+      additionalProperties: false
+      required: [id]
+      description: Exactly one of `owner`, `rows` and `after` beside `id`.
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Names this request, not the run, so that the same one sent again makes no second run.
+        owner:
+          type: boolean
+          description: True for a turn of the caller's own.
+        rows:
+          type: array
+          minItems: 1
+          maxItems: 100
+          description: The rows of the bot's Inbox it is for, which are of one thing.
+          items:
+            type: string
+            maxLength: 64
+        after:
+          type: string
+          format: uuid
+          description: The run of this bot that was `cut_off` and that this one goes on in place of, once.
+        outside:
+          type: boolean
+          description: True where the desktop knows of outside words in it.
+    BotRunHeld:
+      type: object
+      required: [run, kind, outside, stop]
+      description: A run as the desktop that has it is told of it.
+      properties:
+        run:
+          type: string
+          format: uuid
+          description: The run's ID, which the claim `bot_run` says. It opens nothing by itself.
+        kind:
+          $ref: '#/components/schemas/BotRunKind'
+          description: >-
+            A desktop that does not know the `kind` starts nothing and ends
+            the run as `not_begun`.
+        rows:
+          type: array
+          maxItems: 100
+          description: >-
+            Which of the rows named it took: those with the same askers as the
+            first. The others go on waiting. Absent for a run of no rows.
+          items:
+            type: string
+        askers:
+          type: array
+          maxItems: 20
+          description: >-
+            Who asked, which the desktop compares with those its owner chose
+            before it starts the bot. Where one is not among them it ends the
+            run as `not_chosen`. Absent for `owner`.
+          items:
+            $ref: '#/components/schemas/TaskPerson'
+        outside:
+          $ref: '#/components/schemas/OutsideWords'
+        conversation:
+          type: string
+          minLength: 16
+          maxLength: 128
+          pattern: '^[A-Za-z0-9_-]+$'
+          description: >-
+            garam's name of the conversation of given work, which the bot goes
+            on in where it has it and else begins. Absent for `owner`.
+        stop:
+          type: boolean
+          description: Whether the run is to be stopped, its ways closed and its processes ended.
+    BotRunRenewal:
+      type: object
+      additionalProperties: false
+      properties:
+        outside:
+          type: boolean
+          description: True once outside words are about to come into the run.
+    BotRunEnding:
+      type: object
+      additionalProperties: false
+      required: [how]
+      properties:
+        how:
+          type: string
+          enum: [done, failed, stopped, cut_off, not_begun, not_chosen]
+          x-enum-varnames: [BotRunEndedDone, BotRunEndedFailed, BotRunEndedStopped, BotRunEndedCutOff, BotRunEndedNotBegun, BotRunEndedNotChosen]
+    BotStart:
+      type: object
+      required: [state]
+      description: >-
+        How it stands with a bot starting on the thing by itself (ADR-0481).
+        Absent where nothing of it waits for a bot or was begun by one.
+      properties:
+        state:
+          type: string
+          enum: [waiting, running, cut_off, set_aside]
+          x-enum-varnames: [BotStartWaiting, BotStartRunning, BotStartCutOff, BotStartSetAside]
+          description: >-
+            It is no closed list: a screen that does not know a value draws
+            nothing of it.
+        reason:
+          type: string
+          description: >-
+            Of `waiting`, the first thing that holds it, answered to who asked
+            alone: `turn` for work before it; `away` for a place that is not
+            there; `org_stopped` and `bot_off` for the two switches;
+            `confirm` for one a party is to confirm (`confirmTask`), which
+            every party is told; `not_allowed` for somebody who asked and may
+            not start the bot; `depth` and `limit` for the limits;
+            `confirm_outside` for a task with outside words that a run with
+            its own tools wrote, which a party who may chat with the bot
+            starts by `confirmTask`; and `outside` for any other thing with
+            outside words, one that a restricted run wrote or changed among
+            them, which the bot reads in a chat alone.
+            It is no closed list: a screen that does not know a value says
+            that it waits.
+        until:
+          type: string
+          format: date-time
+          description: Of `limit`, when it is to start.
+        since:
+          type: string
+          format: date-time
+          description: Since when the state holds.
+        run:
+          type: string
+          format: uuid
+          description: The run, of any state but `waiting`, where the caller may read it.
+    BotWorkGivers:
+      type: object
+      required: [who, revision]
+      description: Who may chat with the bot and so give it work, read from the policies.
+      properties:
+        who:
+          type: string
+          enum: [everyone, chosen, written]
+          x-enum-varnames: [BotWorkGiversEveryone, BotWorkGiversChosen, BotWorkGiversWritten]
+          description: >-
+            `everyone` whom no other policy refuses; `chosen` for `people` and
+            `teams` alone; `written` where a policy somebody wrote decides it,
+            which `policies` names and this screen does not change.
+        people:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskPerson'
+        teams:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContactName'
+        policies:
+          type: array
+          description: The IDs of the other policies that bear on it.
+          items:
+            type: string
+        revision:
+          type: string
+          maxLength: 64
+          description: Changes with what is answered here, and a change names it.
+    BotWork:
+      type: object
+      required: [startsItself, running, mayTurn, mayGive]
+      properties:
+        startsItself:
+          type: boolean
+          description: Whether given work, automations and waits start the bot.
+        changedAt:
+          type: string
+          format: date-time
+          description: Absent where nobody changed it.
+        changedBy:
+          $ref: '#/components/schemas/TaskPerson'
+        running:
+          type: integer
+          minimum: 0
+          description: How many of its runs would be stopped by turning it off now.
+        mayTurn:
+          type: boolean
+          description: Whether the caller may turn it the other way.
+        subscription:
+          type: object
+          description: Present for a bot that runs on a person's subscription.
+          properties:
+            person:
+              $ref: '#/components/schemas/TaskPerson'
+              description: >-
+                Who signed in with it and alone may turn it on; absent where
+                garam does not know, and it is then turned on by nobody until
+                somebody signs in again.
+        mayGive:
+          type: boolean
+          description: Whether the caller may give the bot work.
+        giving:
+          $ref: '#/components/schemas/BotWorkGivers'
+        orgStopped:
+          type: boolean
+          description: Whether the organization stopped every one (`getOrgBotWork`). Absent, false.
+    BotWorkChange:
+      type: object
+      additionalProperties: false
+      description: One of `startsItself` and `giving`.
+      properties:
+        startsItself:
+          type: boolean
+        giving:
+          type: object
+          additionalProperties: false
+          required: [who, revision]
+          properties:
+            who:
+              type: string
+              enum: [everyone, chosen]
+              x-enum-varnames: [BotWorkGiveEveryone, BotWorkGiveChosen]
+            people:
+              type: array
+              maxItems: 100
+              description: The GRNs of members. With `chosen`, at least one here or in `teams`.
+              items:
+                type: string
+                maxLength: 512
+            teams:
+              type: array
+              maxItems: 100
+              description: The GRNs of teams.
+              items:
+                type: string
+                maxLength: 512
+            revision:
+              type: string
+              maxLength: 64
+    OrgBotWork:
+      type: object
+      required: [stopped, running, mayChange]
+      properties:
+        stopped:
+          type: boolean
+          description: Whether nothing starts a cluster's bot of the organization but a person's chat.
+        changedAt:
+          type: string
+          format: date-time
+          description: Absent where nobody changed it.
+        changedBy:
+          $ref: '#/components/schemas/TaskPerson'
+        running:
+          type: integer
+          minimum: 0
+          description: How many runs would be stopped by stopping it now.
+        mayChange:
+          type: boolean
+    OrgBotWorkChange:
+      type: object
+      additionalProperties: false
+      required: [stopped]
+      properties:
+        stopped:
+          type: boolean
+    BotAutomationSchedule:
+      type: object
+      additionalProperties: false
+      required: [every]
+      description: >-
+        When it is due (ADR-0320): every `interval` minutes or hours, or at
+        `at` of `timeZone` each day or on `days` of each week.
+      properties:
+        every:
+          type: string
+          enum: [minutes, hours, day, week]
+          x-enum-varnames: [BotAutomationMinutes, BotAutomationHours, BotAutomationDay, BotAutomationWeek]
+          description: >-
+            It is no closed list: a screen that does not know a value says
+            that a newer version is needed, and changes no schedule.
+        interval:
+          type: integer
+          minimum: 1
+          maximum: 999
+          description: Of `minutes`, at least 5.
+        at:
+          type: string
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+        days:
+          type: array
+          minItems: 1
+          maxItems: 7
+          description: From 0, a Sunday, to 6.
+          items:
+            type: integer
+            minimum: 0
+            maximum: 6
+        timeZone:
+          type: string
+          maxLength: 64
+          description: An IANA name, such as `Asia/Seoul`.
+    BotAutomationAllow:
+      type: object
+      additionalProperties: false
+      required: [tools, outputs]
+      description: What the bot may use in it, as ADR-0320 decision 6 has it. Empty lists allow nothing.
+      properties:
+        tools:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+            maxLength: 128
+        outputs:
+          type: array
+          maxItems: 4
+          items:
+            type: string
+            enum: [chat, mail, document, todo]
+            x-enum-varnames: [BotAutomationChat, BotAutomationMail, BotAutomationDocument, BotAutomationTodo]
+    BotAutomation:
+      type: object
+      required: [id, maker, 'on', version, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        maker:
+          $ref: '#/components/schemas/TaskPerson'
+        schedule:
+          $ref: '#/components/schemas/BotAutomationSchedule'
+          description: >-
+            Absent on one that no time starts. A screen that finds none says
+            that a newer version is needed, and still turns it off and
+            deletes it.
+        'on':
+          type: boolean
+        instruction:
+          type: string
+          maxLength: 8000
+          description: What the bot is told, answered to its maker alone.
+        allow:
+          $ref: '#/components/schemas/BotAutomationAllow'
+        dueAt:
+          type: string
+          format: date-time
+          description: When it is due next; absent while it is off.
+        ranAt:
+          type: string
+          format: date-time
+          description: When it last ran; absent where it has not.
+        offBecause:
+          type: string
+          enum: [maker_left, maker_suspended, maker_may_not, subscription, not_shown]
+          x-enum-varnames: [BotAutomationMakerLeft, BotAutomationMakerSuspended, BotAutomationMakerMayNot, BotAutomationSubscription, BotAutomationNotShown]
+          description: >-
+            Why garam has it off: its maker left, was suspended or may no
+            longer chat with the bot; the bot came to run on a subscription
+            nobody turned on; or the bot made or changed it and its maker has
+            not pressed its card. Absent where a person turned it off. It is
+            no closed list: a screen that does not know a value says that
+            garam turned it off.
+        version:
+          type: integer
+          minimum: 1
+          description: Which a change names.
+        createdAt:
+          type: string
+          format: date-time
+    BotAutomationList:
+      type: object
+      required: [automations]
+      properties:
+        automations:
+          type: array
+          items:
+            $ref: '#/components/schemas/BotAutomation'
+        nextPageToken:
+          type: string
+          description: Reads the next page; absent at the end.
+    BotAutomationDraft:
+      type: object
+      additionalProperties: false
+      required: [id, schedule, instruction, allow]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Drawn by the maker, so that the same request sent again makes no second one.
+        schedule:
+          $ref: '#/components/schemas/BotAutomationSchedule'
+        instruction:
+          type: string
+          minLength: 1
+          maxLength: 8000
+        allow:
+          $ref: '#/components/schemas/BotAutomationAllow'
+        'on':
+          type: boolean
+          description: From a person, absent is true. A bot sends none.
+    BotAutomationChange:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        schedule:
+          $ref: '#/components/schemas/BotAutomationSchedule'
+        instruction:
+          type: string
+          minLength: 1
+          maxLength: 8000
+        allow:
+          $ref: '#/components/schemas/BotAutomationAllow'
+        'on':
+          type: boolean
+    BotWait:
+      type: object
+      required: [id, at, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        at:
+          type: string
+          format: date-time
+        note:
+          type: string
+          maxLength: 200
+          description: The bot's own words of what it waits for.
+        outside:
+          $ref: '#/components/schemas/OutsideWords'
+        createdAt:
+          type: string
+          format: date-time
+    BotWaitList:
+      type: object
+      required: [waits]
+      properties:
+        waits:
+          type: array
+          items:
+            $ref: '#/components/schemas/BotWait'
+        nextPageToken:
+          type: string
+          description: Reads the next page; absent at the end.
+    BotWaitDraft:
+      type: object
+      additionalProperties: false
+      required: [id, at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        at:
+          type: string
+          format: date-time
+        note:
+          type: string
+          maxLength: 200
+          description: On one line.
+    TaskConfirmation:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+          description: The task's `version` as the caller read it.
     InboxRowKind:
       type: string
       enum: [task, question, mail, request, event]
@@ -32460,6 +34092,15 @@ components:
           type: boolean
           description: >-
             Whether the comment it is of was deleted; `line` is then empty.
+        outside:
+          $ref: '#/components/schemas/OutsideWords'
+        started:
+          type: boolean
+          description: >-
+            Of a bot's row, whether it started a run or never will, as one
+            whose task ended or went to somebody else (garam-server ADR-0475
+            decision 8). Absent on a person's. Absent on a bot's row from a
+            garam of before, which a caller reads as true.
         preview:
           $ref: '#/components/schemas/LinkPreviewState'
         read:
@@ -34183,6 +35824,14 @@ components:
       description: Changes with the file's bytes; `If-Range` takes it.
       schema:
         type: string
+    OutsideLeftOut:
+      description: >-
+        Answered to a bot in a run that is given nothing with outside
+        words: how many entries of this page were left out for the mark alone.
+        One the bot, its owner or who asked may not read is not counted.
+      schema:
+        type: integer
+        minimum: 1
     NoStore:
       description: An answer carrying a credential is never cached (RFC 6749 §5.1).
       schema:
@@ -34222,6 +35871,21 @@ components:
         A bot's token of `requestIssuerToken`, bound to a key and presented
         with a proof of it (RFC 9449). At the errand routes that name it, it
         is one whose `errand` is the one in the path.
+
+        A token whose claim `bot_run` names a run is read with that run at
+        every request (garam-server ADR-0475): once the run ended it is 403
+        `bot.run_over`. A token of a bot of an organization that names none is
+        403 `bot.no_run` from a place that named one before. A token with
+        `errand`, and one of a personal bot, names none and is read as
+        before. In a run of the kind `given`,
+        `automation` or `wait` every operation is asked of the owner, the bot
+        and each who asked, and what one of them may not read is left out of a
+        list and 404 by its own name. Such a run is given nothing that bears
+        the mark of outside words: a list says how many it left out in
+        `Garam-Outside-Left-Out`, and a thing asked for by its name is 403
+        `bot.outside_words`. The right to read is asked first: what the
+        owner, the bot or one who asked may not read is 404, marked or not.
+        Where who asked is not known it is 403 `bot.no_asker`.
     registeredBotCredential:
       type: http
       scheme: bearer
@@ -34237,6 +35901,11 @@ components:
         (ADR-0346), and lists and reads the skills the bot is given
         (ADR-0429). The bot is the principal the policy service decides
         there, and a route that does not name it refuses it.
+
+        It names no run. Once the bot's owner began a run of it by
+        `beginBotRun` it is refused at every route with 403 `bot.no_run`.
+        Until then what is written with it bears the mark of outside words
+        (ADR-0481 decision 17).
     sessionCookie:
       type: apiKey
       in: cookie

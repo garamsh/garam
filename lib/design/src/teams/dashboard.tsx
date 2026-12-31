@@ -65,7 +65,7 @@ export function TeamDashboard({
                   <TeamMenu team={team} work={work} ask={ask} />
                 </span>
               </div>
-              <p className="h-4 truncate text-xs text-muted-foreground">
+              <p className="h-4 truncate text-xs leading-4 text-muted-foreground">
                 {team.about}
               </p>
             </div>

@@ -114,7 +114,7 @@ func content(c net.Conn, name string) (list, error) {
 	numberText, sizeText, _ := strings.Cut(line, " ")
 	number, err := strconv.ParseUint(numberText, 10, 64)
 	size, sizeErr := strconv.Atoi(sizeText)
-	if err != nil || sizeErr != nil || size < removed || size > largest(name) {
+	if err != nil || sizeErr != nil || size < removed || size > maxList {
 		return list{}, fmt.Errorf("the bridge takes no list %s of %q", name, line)
 	}
 	l := list{name: name, number: number, remove: size == removed, content: make([]byte, max(size, 0))}
@@ -122,13 +122,6 @@ func content(c net.Conn, name string) (list, error) {
 		return list{}, fmt.Errorf("read a list: %w", err)
 	}
 	return l, nil
-}
-
-func largest(name string) int {
-	if isTold(name) {
-		return maxTold
-	}
-	return maxList
 }
 
 type files struct {

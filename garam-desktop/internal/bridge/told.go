@@ -116,8 +116,8 @@ type Told struct {
 
 // Tell tells the Linux t until ctx or the bridge ends: at once, again
 // before it holds no more, and within a second of a change of the
-// addresses or of the PC's waking. What cannot
-// be read is not told, and what was told of it before ends by itself.
+// addresses or of the PC's waking. What cannot be read is not told, and
+// what was told of it before ends by itself.
 func (b *Bridge) Tell(ctx context.Context, t Told) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -149,15 +149,15 @@ func (b *Bridge) Tell(ctx context.Context, t Told) {
 	<-done
 }
 
-// addressesOf is networks as the Linux takes them: an IPv4 address as one
-// and none with a zone, for which its readers refuse all of them.
+// addressesOf is networks as the Linux takes them: an IPv4 address as one,
+// for whose IPv6 form its readers refuse all of them.
 func addressesOf(networks []netip.Prefix) ([]byte, error) {
 	a := addresses{Networks: make([]string, 0, len(networks))}
 	for _, n := range networks {
 		if !n.IsValid() {
 			return nil, errors.New("a network of the PC's is none")
 		}
-		addr, bits := n.Addr().WithZone(""), n.Bits()
+		addr, bits := n.Addr(), n.Bits()
 		if addr.Is4In6() && bits >= 96 {
 			addr, bits = addr.Unmap(), bits-96
 		}

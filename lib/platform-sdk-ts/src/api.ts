@@ -25559,7 +25559,17 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
-            429: components["responses"]["Error"];
+            /** @description Past the calls a bot may make of a connection in a minute. */
+            429: {
+                headers: {
+                    /** @description Seconds until the bot may call it again. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Error"];
+                };
+            };
             503: components["responses"]["Error"];
         };
     };

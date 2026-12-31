@@ -2054,27 +2054,6 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "setBotConnection", Method: "PUT", Path: "/v1/orgs/{org}/bots/{bot}/connections/{connection}",
-		Words: []string{"bots", "connections"}, Verb: "set", Short: "Give a bot a connection, or set whether it asks first. Requires `iam:bot.configure`.",
-		Args: []string{"bot", "connection"}, FromOrg: true,
-		Fields: []apiField{
-			{Name: "value", In: "body", Kind: "string", Required: false, Help: "Left out, it is `ask` where the connection has a value to choose."},
-		},
-		BodyType: "application/json",
-		Columns:  []string{"connection", "provider", "account", "given", "value", "noValue", "unusable", "attribution.name", "attribution.url", "attribution.mark"},
-		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
-			return sdk.NewSetBotConnectionRequestWithBody(server, path[0], path[1], path[2], contentType, body)
-		},
-	},
-	{
-		ID: "removeBotConnection", Method: "DELETE", Path: "/v1/orgs/{org}/bots/{bot}/connections/{connection}",
-		Words: []string{"bots", "connections"}, Verb: "remove", Short: "Take a connection from a bot. Requires `iam:bot.configure`.",
-		Args: []string{"bot", "connection"}, FromOrg: true,
-		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
-			return sdk.NewRemoveBotConnectionRequest(server, path[0], path[1], path[2])
-		},
-	},
-	{
 		ID: "getBotAnswerer", Method: "GET", Path: "/v1/orgs/{org}/bots/{bot}/answerer",
 		Words: []string{"bots", "answerer"}, Verb: "get", Short: "Read who a bot's asks go to. Requires `iam:bot.configure`.",
 		Args: []string{"bot"}, FromOrg: true,
@@ -2084,40 +2063,12 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
-		ID: "setBotAnswerer", Method: "PUT", Path: "/v1/orgs/{org}/bots/{bot}/answerer",
-		Words: []string{"bots", "answerer"}, Verb: "set", Short: "Name who a bot's asks go to. Requires `iam:bot.configure`.",
-		Args: []string{"bot"}, FromOrg: true,
-		Fields: []apiField{
-			{Name: "answerer", In: "body", Kind: "string", Required: false, Help: "A person's GRN."},
-		},
-		BodyType: "application/json",
-		Columns:  []string{"answerer.id", "answerer.name", "answerer.bot", "settable", "hasEmail"},
-		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
-			return sdk.NewSetBotAnswererRequestWithBody(server, path[0], path[1], contentType, body)
-		},
-	},
-	{
 		ID: "getConnectionCall", Method: "GET", Path: "/v1/orgs/{org}/connection-calls/{call}",
 		Words: []string{"connection-calls"}, Verb: "get", Short: "Read an ask of a call. Requires the `member` role.",
 		Args: []string{"call"}, FromOrg: true,
 		Columns: []string{"id", "org", "bot", "connection", "provider", "tool", "name", "reads", "state", "revision", "askedAt", "endedAt", "waitsFor.id", "waitsFor.name", "waitsFor.bot", "answeredBy.id", "answeredBy.name", "answeredBy.bot", "asked.account", "asked.why", "asked.digest", "reason", "words", "answer", "cut"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetConnectionCallRequest(server, path[0], path[1])
-		},
-	},
-	{
-		ID: "answerConnectionCall", Method: "POST", Path: "/v1/orgs/{org}/connection-calls/{call}/answer",
-		Words: []string{"connection-calls"}, Verb: "answer", Short: "Allow or deny a call that waits, send it again or end it. Requires that the caller answers for the bot.",
-		Args: []string{"call"}, FromOrg: true,
-		Fields: []apiField{
-			{Name: "digest", In: "body", Kind: "string", Required: true, Help: "The `asked.digest` the caller was shown."},
-			{Name: "revision", In: "body", Kind: "integer", Required: true, Help: "The `revision` of the call the caller was shown."},
-			{Name: "press", In: "body", Kind: "string", Required: true, Help: ""},
-		},
-		BodyType: "application/json",
-		Columns:  []string{"id", "org", "bot", "connection", "provider", "tool", "name", "reads", "state", "revision", "askedAt", "endedAt", "waitsFor.id", "waitsFor.name", "waitsFor.bot", "answeredBy.id", "answeredBy.name", "answeredBy.bot", "asked.account", "asked.why", "asked.digest", "reason", "words", "answer", "cut"},
-		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
-			return sdk.NewAnswerConnectionCallRequestWithBody(server, path[0], path[1], contentType, body)
 		},
 	},
 	{

@@ -9664,7 +9664,16 @@ paths:
         '409':
           $ref: '#/components/responses/Error'
         '429':
-          $ref: '#/components/responses/Error'
+          description: Past the calls a bot may make of a connection in a minute.
+          headers:
+            Retry-After:
+              description: Seconds until the bot may call it again.
+              schema:
+                type: integer
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '503':
           $ref: '#/components/responses/Error'
   /v1/orgs/{org}/bots/{bot}/connection-calls/{call}:

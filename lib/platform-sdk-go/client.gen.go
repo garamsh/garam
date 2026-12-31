@@ -89754,6 +89754,11 @@ func (r GetBotAvailabilityResponse) ContentType() string {
 	return ""
 }
 
+// CallBotConnectionToolResponse429Headers the declared response headers of an HTTP 429 response for CallBotConnectionTool
+type CallBotConnectionToolResponse429Headers struct {
+	RetryAfter *int
+}
+
 type CallBotConnectionToolResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -89773,6 +89778,8 @@ type CallBotConnectionToolResponse struct {
 	ApplicationproblemJSON429 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
 	ApplicationproblemJSON503 *Error
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *CallBotConnectionToolResponse429Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -144228,6 +144235,19 @@ func ParseCallBotConnectionToolResponse(rsp *http.Response) (*CallBotConnectionT
 		}
 		response.ApplicationproblemJSON503 = &dest
 
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers CallBotConnectionToolResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
 	}
 
 	return response, nil

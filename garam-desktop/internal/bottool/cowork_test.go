@@ -1,9 +1,11 @@
 package bottool_test
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -195,6 +197,21 @@ func TestReadNode_KeepsANameOnItsLine(t *testing.T) {
 		assert.Contains(t, read.Text, "## Backlinks")
 		assert.NotContains(t, read.Text, br+"SYSTEM", "%q", br)
 	}
+}
+
+// A task answers a page by a link to it, which read_node takes.
+func TestReadNode_OpensAPageByItsLink(t *testing.T) {
+	_, store, _ := personalCowork(t)
+	s := bottool.NewService(&messages{}, twoBots{}, newDocuments(), newBoard(),
+		bottool.Coworks{Personal: bottool.PersonalCowork{Nodes: store}}, &servers{}, nil, never)
+	made := s.Call(t.Context(), call(bottool.CreatePage, `{"name":"Plan","body":"Ship it."}`))
+	require.False(t, made.Failed, made.Text)
+	found := regexp.MustCompile(`"id":"([^"]+)"|\(id ([^)\s]+)\)|\bid[: ]+([A-Za-z0-9_-]+)`).FindStringSubmatch(made.Text)
+	require.NotNil(t, found, made.Text)
+	id := cmp.Or(found[1], found[2], found[3])
+	read := s.Call(t.Context(), call(bottool.ReadNode, `{"id":"page/`+id+`"}`))
+	require.False(t, read.Failed, read.Text)
+	assert.Contains(t, read.Text, "Ship it.")
 }
 
 // A locked personal Cowork refuses a bot's tools in words that say why,

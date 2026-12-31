@@ -494,7 +494,7 @@ func (a coworkAs) linked(id string) bool {
 	}
 	// hubtool refused arguments it cannot read before it asked.
 	_ = json.Unmarshal(a.call.Arguments, &args)
-	return a.call.Name == hubtool.ReadNode && args.ID != id
+	return a.call.Name == hubtool.ReadNode && tasktool.PageOf(args.ID) != id
 }
 
 // keyed is d under the ID its node is to take.
@@ -512,6 +512,8 @@ func (a coworkAs) Children(ctx context.Context, parent string) ([]hubtool.Node, 
 
 // Node implements hubtool.Cowork.
 func (a coworkAs) Node(ctx context.Context, id string) (hubtool.Node, error) {
+	// A task answers a page by a link to it.
+	id = tasktool.PageOf(id)
 	n, err := a.cowork.Node(ctx, a.call.Bot, id)
 	if err == nil && !a.limited && a.linked(id) {
 		shown, err := a.shownPath(ctx, hubNode(n), map[string][]document.Node{})

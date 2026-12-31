@@ -949,6 +949,11 @@ func TestCall_ReachesTheErrandsTaskAndNothingElse(t *testing.T) {
 		assert.Contains(t, page, `"next":"b199"`)
 		assert.Contains(t, page, `"text":"> line\n> > no"`)
 		assert.Contains(t, page, `"children":["u"]`)
+		for _, link := range []string{"grn:acme/iam/document/p", "grn:acme/iam/document/p#block=b001", "page/p"} {
+			linked, err := call("read_page", `{"page":"`+link+`"}`)
+			require.NoError(t, err)
+			assert.Contains(t, linked, `"id":"p"`, "a page is opened by the link a task answers")
+		}
 		page, err = call("read_page", `{"page":"p","after":"b199"}`)
 		require.NoError(t, err)
 		assert.NotContains(t, page, `"next"`)
@@ -973,6 +978,10 @@ func TestCall_ReachesTheErrandsTaskAndNothingElse(t *testing.T) {
 		edited, err := call("edit_page", `{"page":"p","version":3,"changes":[{"line":"b001","was":"line"}]}`)
 		require.NoError(t, err)
 		assert.JSONEq(t, `{"version":4}`, edited)
+		g.set(func() { g.down["write"] = fmt.Errorf("the connection closed: %w", hubtool.ErrUnsure) })
+		_, err = call("create_page", `{"title":"T","body":"B","parent":"p"}`)
+		require.ErrorContains(t, err, "not known whether this was done", "a second page is not made unread")
+		g.set(func() { delete(g.down, "write") })
 
 		_, err = r.Call(t.Context(), "errand-1", "another", "read_task", json.RawMessage(`{"id":"p"}`))
 		require.ErrorContains(t, err, "this run is over", "a message of another run is answered nothing")

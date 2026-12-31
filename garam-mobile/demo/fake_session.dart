@@ -77,6 +77,16 @@ class FakeSession with ChangeNotifier implements WaysPort {
     SignInMethod('email'),
   ];
 
+  /// The changes of the ways that are told of.
+  var changes = <SignInChange>[];
+
+  @override
+  Future<List<SignInChange>> signInChanges() async => [...changes];
+
+  @override
+  Future<void> closeSignInChange(SignInChange change) async =>
+      changes.removeWhere((one) => one.id == change.id);
+
   /// What taking a way off is refused with, one for each time asked.
   final removalRefusals = <MethodRefusal>[];
 
@@ -168,6 +178,11 @@ class FakeSession with ChangeNotifier implements WaysPort {
     return SignInMethods(nickname: account.nickname, ways: methods);
   }
 
+  var profileOpened = 0;
+
+  @override
+  Future<void> openProfile() async => profileOpened++;
+
   @override
   Future<ProvenWay?> proveProvider(SignInWith way) async {
     asked.add('$demoMarker prove ${way.name}');
@@ -192,11 +207,6 @@ class FakeSession with ChangeNotifier implements WaysPort {
       throw const MethodRefused(MethodRefusal.unreachable);
     }
   }
-
-  var profileOpened = 0;
-
-  @override
-  Future<void> openProfile() async => profileOpened++;
 
   @override
   Future<void> removeSignInMethod(String kind) async {

@@ -91,6 +91,7 @@ func NewRootCommand() *cobra.Command {
 	}
 	root.AddCommand(newRunCommand(), newProbeCommand(), newSendCommand(), newStatusCommand(), newWorkspaceCommand(), newDaemonCommand(), newAdmitCommand(), newDeveloperModeCommand(),
 		newSystemStateCommand(), newDiskCommand())
+	root.AddCommand(newIsolationCommands()...)
 
 	return root
 }

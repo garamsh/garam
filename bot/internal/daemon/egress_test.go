@@ -56,6 +56,13 @@ func startWithWorkspace(t *testing.T, network bool) daemon.Service {
 func startWithWorkspaceAnd(t *testing.T, network bool, resolver func(string) ([]netip.Addr, error)) (*fixture, daemon.Service) {
 	t.Helper()
 	f := newFixture(t)
+
+	return f, startFixtureWithWorkspace(t, f, network, resolver)
+}
+
+// startFixtureWithWorkspace is startWithWorkspaceAnd of a fixture made before.
+func startFixtureWithWorkspace(t *testing.T, f *fixture, network bool, resolver func(string) ([]netip.Addr, error)) daemon.Service {
+	t.Helper()
 	f.opts.WorkspaceNetwork = network
 	f.opts.WorkspaceProviders = map[string]map[string]string{"container": {"claude-code": "registry.example/claude-code@sha256:0000"}}
 	f.opts.EgressResolver = resolver
@@ -64,7 +71,7 @@ func startWithWorkspaceAnd(t *testing.T, network bool, resolver func(string) ([]
 		`"metadata":{"name":"standard"},"spec":{"provider":"container","resources":{"cpu":"1","memory":"1Gi","disk":"1Gi"}}}`), daemon.Precondition{})
 	require.NoError(t, err)
 
-	return f, svc
+	return svc
 }
 
 // egressCondition is the Bot's EgressNarrowed condition, and whether it holds one.

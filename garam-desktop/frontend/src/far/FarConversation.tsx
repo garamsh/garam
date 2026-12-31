@@ -122,7 +122,7 @@ export function FarConversation({
     const sentAt = date.toISOString();
     return {
       sentAt,
-      time: format.time(sentAt, { hour: "2-digit", minute: "2-digit" }),
+      time: format.time(sentAt, { hour: "numeric", minute: "2-digit" }),
       title: format.dateTime(sentAt, { dateStyle: "long", timeStyle: "short" }),
       dayKey: date.toDateString(),
       day: format.date(sentAt, { month: "long", day: "numeric" }),

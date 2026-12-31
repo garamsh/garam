@@ -68,6 +68,9 @@ together. It is the only Linux package (ADR-0465). It replaces
   version passed for them, as the name of an empty file. The
   postinstall takes away the names of accounts that are gone and all but
   the last of each person's.
+- `/var/lib/garam/isolation/` says which bots run without isolation
+  (ADR-0451), written by `garam-bot isolation-off`. A removal of the
+  package deletes it, and so does a first install; an upgrade keeps it.
 
 ## What a release says of itself
 

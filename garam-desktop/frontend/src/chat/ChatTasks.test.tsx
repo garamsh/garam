@@ -141,7 +141,7 @@ const makeFromMessage = async () => {
     await screen.findByRole("button", { name: "Message actions" }),
   );
   await userEvent.click(
-    await screen.findByRole("menuitem", { name: "Make a task" }),
+    await screen.findByRole("menuitem", { name: "Create task" }),
   );
 };
 

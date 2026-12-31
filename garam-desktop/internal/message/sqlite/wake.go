@@ -94,14 +94,14 @@ func (r *Repository) Letters(ctx context.Context, bot string) (all []message.Wak
 	return all, rows.Err()
 }
 
-const eventColumns = "id, bot, sender, ref, task, chain, depth, marks, due, watch, about, ended, seen, pressed, quiet"
+const eventColumns = "id, bot, sender, ref, task, chain, depth, marks, due, watch, about, ended, seen, pressed, quiet, isolation"
 
 func scanEvent(rows *sql.Rows) (message.WakeEvent, error) {
 	var e message.WakeEvent
 	var due, seen int64
 	err := rows.Scan(&e.ID, &e.Bot, &e.Sender, &e.Ref, &e.Task,
 		&e.Origin.Chain, &e.Origin.Depth, &e.Origin.Marks, &due,
-		&e.Watch, &e.About, &e.Ended, &seen, &e.Pressed, &e.Quiet)
+		&e.Watch, &e.About, &e.Ended, &seen, &e.Pressed, &e.Quiet, &e.Isolation)
 	if due != 0 {
 		e.Due = time.UnixMilli(due).UTC()
 	}
@@ -132,10 +132,10 @@ func (r *Repository) UnannouncedLetters(ctx context.Context) (all []message.Wake
 // AddWait implements message.Repository.
 func (r *Repository) AddWait(ctx context.Context, e message.WakeEvent) error {
 	if _, err := r.db.ExecContext(ctx,
-		"INSERT INTO wake_events (bot, sender, ref, chain, depth, marks, due, watch, about, note, made) "+
-			"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		"INSERT INTO wake_events (bot, sender, ref, chain, depth, marks, due, watch, about, note, made, isolation) "+
+			"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 		e.Bot, e.Sender, e.Ref, e.Origin.Chain, e.Origin.Depth, e.Origin.Marks, e.Due.UnixMilli(),
-		e.Watch, e.About, e.Note, e.Made.UnixMilli()); err != nil {
+		e.Watch, e.About, e.Note, e.Made.UnixMilli(), e.Isolation); err != nil {
 		return errorx.Wrap(err, "keep the wait")
 	}
 	return nil
@@ -146,6 +146,15 @@ func (r *Repository) Waits(ctx context.Context, bot string) ([]message.Wait, err
 	return r.waits(ctx, "bot = ? AND ", bot)
 }
 
+// KeepWaitUnder implements message.Repository.
+func (r *Repository) KeepWaitUnder(ctx context.Context, bot, id, isolation string) error {
+	if _, err := r.db.ExecContext(ctx,
+		"UPDATE wake_events SET isolation = ? WHERE bot = ? AND ref = ? AND due > 0", isolation, bot, id); err != nil {
+		return errorx.Wrap(err, "keep the wait's isolation")
+	}
+	return nil
+}
+
 // HeldWaits implements message.Repository.
 func (r *Repository) HeldWaits(ctx context.Context) ([]message.Wait, error) {
 	return r.waits(ctx, "")
@@ -154,7 +163,7 @@ func (r *Repository) HeldWaits(ctx context.Context) ([]message.Wait, error) {
 // waits lists the waits not yet announced that where holds for.
 func (r *Repository) waits(ctx context.Context, where string, args ...any) (all []message.Wait, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT ref, bot, due, about, note, made FROM wake_events WHERE "+where+
+		"SELECT ref, bot, due, about, note, made, isolation FROM wake_events WHERE "+where+
 			"due > 0 AND wake = '' ORDER BY due, id", args...)
 	if err != nil {
 		return nil, errorx.Wrap(err, "list the waits")
@@ -163,7 +172,7 @@ func (r *Repository) waits(ctx context.Context, where string, args ...any) (all 
 	for rows.Next() {
 		var w message.Wait
 		var due, made int64
-		if err := rows.Scan(&w.ID, &w.Bot, &due, &w.For, &w.Note, &made); err != nil {
+		if err := rows.Scan(&w.ID, &w.Bot, &due, &w.For, &w.Note, &made, &w.Isolation); err != nil {
 			return nil, errorx.Wrap(err, "list the waits")
 		}
 		w.At = time.UnixMilli(due).UTC()

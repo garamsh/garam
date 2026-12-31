@@ -26,7 +26,7 @@ export function Face({ person, size }: { person: Person; size: FaceSize }) {
   const { t, looks, seed } = useEnv();
   const drawn = person.bot && seed ? seed(person) : person.id;
   const face = person.bot ? (
-    <span className="overflow-hidden rounded-full bg-muted">
+    <span className="flex overflow-hidden rounded-full bg-muted">
       <BotAvatar
         botId={drawn}
         look={
@@ -76,7 +76,7 @@ export function Faces({
   return (
     <span className="flex min-w-0 items-center gap-3">
       {members.slice(0, most).map((id) => (
-        <span key={id} title={work.person(id).name}>
+        <span key={id} className="flex" title={work.person(id).name}>
           <Face person={work.person(id)} size={TEAM_FACE} />
           <span className="sr-only">{work.person(id).name}</span>
         </span>

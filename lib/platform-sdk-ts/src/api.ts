@@ -2393,6 +2393,10 @@ export interface paths {
          * Read an organization's access log, newest first. Requires `iam:audit.read`.
          * @description One list of what was changed in the organization, what the policy service wrote of its rules, what was refused and which of its members' bots had a chat or a mailbox opened by their owner or a personal bot of theirs (garam-server ADR-0473). A read that was permitted is not in it, nor is a message sent (`listSendEvents`), a token issued to a bot (`listCredentialEvents`) or a rule tried without being stored (`listAuditRecords`).
          *
+         *     A download of the organization's data is in it, though it is a read: kind `organization`, event `downloadOrgExport`, a line for each download. Preparing, canceling and deleting one, and allowing, changing and ending what garam's staff read, are lines of kind `organization` by their `operationId`.
+         *
+         *     What garam's staff read is in it, kind `staff`, a line for each thing before it was shown to them; it stays after the grant ended and nobody deletes it. These lines are answered whatever `automatic` is.
+         *
          *     `iam:audit.read` on the organization is decided by the policy service at each page. The lines of kind `opened` also require `iam:bot.register`; without it they are left out and `openedWithheld` is true.
          *
          *     Lines are ordered by `at`, then by the source of the line, then by its identifier within the source, all descending. A name is answered only where the caller may read the thing it names, and `q` finds nothing by a name the caller may not read.
@@ -2405,6 +2409,168 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the downloads of an organization's data, newest first. Requires an owner.
+         * @description Takes any session of an owner, a browser's or not, and no bot's token. A row stays when its file is gone (ADR-0484, garam-server ADR-0479 decision 2). Anybody but an owner is refused 403. Where this garam keeps no files it is 409 `org_export_unconfigured`, and a screen does not show the page.
+         */
+        get: operations["listOrgExports"];
+        put?: never;
+        /**
+         * Prepare a download of an organization's data. Requires an owner in a browser, signed in within ten minutes.
+         * @description Takes a browser's session alone, of an owner whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names: no command line's, desktop's, phone's or other device's session, and no token of a bot, an app or an operator. What decides is the kind of the session and not how it is sent: another kind's token in the cookie is refused 403 too. Who may not do it at all is refused before `sign_in_again` is answered. Anybody but an owner is refused 403, and an older sign-in 403 `sign_in_again` (ADR-0484 decisions 1 and 2).
+         *
+         *     The file holds what the company made together; personal chats, messages and documents, and keys, passwords and tokens, are left out. Every owner and administrator is told in their Inbox, the one who asked among them.
+         *
+         *     One is prepared at a time for an organization: while one is `preparing` this is 409 `org_export_preparing`. At most 3 are begun in 24 hours, past which it is 429 `org_export_limit` with `Retry-After`. Where the deployment's room for them is full it is 409 `org_export_busy`, and may be asked again later. Where this garam keeps no files it is 409 `org_export_unconfigured`.
+         */
+        post: operations["prepareOrgExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/exports/{export}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a download that is ready. Requires an owner.
+         * @description Takes any session of any owner, with no new sign-in, and no bot's token. Its file does not open from then on, and a download under way is cut. The row stays, `deleted`. Deleting one that is deleted already does nothing. One that is `preparing` is canceled instead, and it and every other state is 409 `org_export_state`.
+         */
+        delete: operations["deleteOrgExport"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/exports/{export}/cancellation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a download that is being prepared. Requires an owner.
+         * @description Takes any session of any owner, with no new sign-in, and no bot's token. Canceling one that is canceled already does nothing. One that is `ready` is deleted instead, and it and every other state is 409 `org_export_state`.
+         */
+        post: operations["cancelOrgExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/exports/{export}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download an organization's data. Requires the owner who prepared it, in a browser, signed in within ten minutes.
+         * @description Takes a browser's session alone, of the owner who asked for this download, whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names, and no bot's token is taken. What decides is the kind of the session and not how it is sent: another kind's token in the cookie is refused 403 too. Who may not do it at all is refused before `sign_in_again` is answered. Another owner is refused 403, and an older sign-in 403 `sign_in_again`. `Range` is not taken: every request is answered with the whole file, is a download of its own and asks anew. One that is not `ready` is 409 `org_export_state`.
+         *
+         *     The answer is a ZIP whose `manifest.json` carries the version of its form. It is an attachment that is not to be stored. It is cut short of its length where the download is deleted, or its reader stops being an owner, is suspended or signs out, while it is read. Every owner and administrator is told of each download before its first byte.
+         */
+        get: operations["downloadOrgExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/exports/{export}/passed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what could not be put in a download. Requires an owner.
+         * @description Takes any session of an owner, and no bot's token. It lists the first 1,000 things that could not be put in; `passedCount` of the download counts them all. A title is answered only where the caller may read that thing. A download whose file is gone has none.
+         */
+        get: operations["listOrgExportPassed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/staff-grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what garam's staff were allowed to read, newest first. Requires an owner.
+         * @description Takes any session of an owner, and no bot's token. Grants that ended are listed too. A garam that offers staff no access answers 404 to this and every other route of a grant, as one of before does: a screen then shows neither the page nor any sentence about garam's staff (ADR-0484 decision 6). The routes garam's staff read by are garam-server's and are not described here. An organization that is being deleted answers 404 to each of them too, and not `org.deleting`.
+         */
+        get: operations["listStaffGrants"];
+        put?: never;
+        /**
+         * Allow garam's staff to read what is chosen, for 1, 3 or 7 days. Requires an owner in a browser, signed in within ten minutes.
+         * @description Takes a browser's session alone, of an owner whose person signed in within the last ten minutes. A bearer is refused 403, whatever it names, and no bot's token is taken. What decides is the kind of the session and not how it is sent: another kind's token in the cookie is refused 403 too. Who may not do it at all is refused before `sign_in_again` is answered. Anybody but an owner is refused 403, and an older sign-in 403 `sign_in_again` (ADR-0484 decision 7).
+         *
+         *     At least one team, project or task is named, or it is 400. One the organization has not is 404. Staff read and change nothing; chats, messages, personal documents, email, secrets and the download of the company's data cannot be allowed. Every owner and administrator is told.
+         *
+         *     Each call makes a grant of its own, and several may be active at once: ending one leaves the others. A caller that got no answer reads `listStaffGrants` before it asks again.
+         */
+        post: operations["allowStaffAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/staff-grants/{grant}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change what garam's staff are allowed to read. Requires an owner in a browser, signed in within ten minutes.
+         * @description Takes what `allowStaffAccess` takes, from whom it takes it. The grant named ends and another is made with the whole of the body, its days counted from now; the answer is the new one. A grant that has ended is 409 `staff_grant_over`.
+         */
+        put: operations["changeStaffAccess"];
+        post?: never;
+        /**
+         * End what garam's staff are allowed to read, at once. Requires an owner.
+         * @description Takes any session of any owner, with no new sign-in, and no bot's token. What staff are reading under it is cut. The grant stays listed. Ending one that has ended already does nothing.
+         */
+        delete: operations["endStaffAccess"];
         options?: never;
         head?: never;
         patch?: never;
@@ -10332,11 +10498,156 @@ export interface components {
             now: components["schemas"]["IamPolicyTrialDecision"];
             applied: components["schemas"]["IamPolicyTrialDecision"];
         };
+        /** @description A person of an organization. `name` is absent where none is known, such as after their account was erased. */
+        OrgPerson: {
+            grn: string;
+            name?: string;
+        };
+        /** @description One download of an organization's data (ADR-0484). One that is `preparing` and has no `startedAt` waits for its turn. Its file can be downloaded while `ready`, by who asked for it alone. An organization has one file at most: one that becomes `ready` deletes the one before. */
+        OrgExport: {
+            id: string;
+            state: components["schemas"]["OrgExportState"];
+            requestedBy: components["schemas"]["OrgPerson"];
+            /** Format: date-time */
+            requestedAt: string;
+            /**
+             * Format: date-time
+             * @description When its making began; absent while it waits.
+             */
+            startedAt?: string;
+            /** Format: date-time */
+            readyAt?: string;
+            /** Format: date-time */
+            failedAt?: string;
+            /** Format: date-time */
+            canceledAt?: string;
+            /**
+             * Format: date-time
+             * @description When its file was deleted.
+             */
+            deletedAt?: string;
+            /**
+             * Format: date-time
+             * @description When the file goes by itself, 3 days after `readyAt`; it goes sooner where it is deleted or who asked is no longer an owner or is suspended. Present with `ready`.
+             */
+            expiresAt?: string;
+            /**
+             * Format: int64
+             * @description The length of the file in bytes; absent before it was `ready`.
+             */
+            size?: number;
+            /**
+             * Format: int64
+             * @description How many things could not be put in the file, which `listOrgExportPassed` lists; absent before it was `ready`, and 0 where everything is in it.
+             */
+            passedCount?: number;
+        };
         /**
-         * @description What a line is about. `documents`, `tasks` and `chat` hold refusals alone. `opened` is a bot's chat or mailbox opened by its owner or by a personal bot of theirs.
+         * @description It is no closed list: a screen that does not know a value offers no download and no press.
          * @enum {string}
          */
-        AccessLogKind: "members" | "teams" | "projects" | "rules" | "seats" | "bots" | "opened" | "skills" | "connectors" | "apps" | "clusters" | "products" | "organization" | "mail" | "documents" | "tasks" | "chat";
+        OrgExportState: "preparing" | "ready" | "failed" | "canceled" | "deleted";
+        OrgExportPage: {
+            exports: components["schemas"]["OrgExport"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        /** @description One thing that could not be put in a download. */
+        OrgExportPassed: {
+            /**
+             * @description What it is. It is no closed list: a screen that does not know a value names it generally.
+             * @enum {string}
+             */
+            kind: "document" | "comment" | "file" | "task" | "email";
+            id: string;
+            /** @description What opens it; absent where nothing does. */
+            link?: components["schemas"]["ResourceLink"];
+            /** @description Answered only where the caller may read the thing. */
+            title?: string;
+        };
+        OrgExportPassedPage: {
+            passed: components["schemas"]["OrgExportPassed"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        /**
+         * @description What a team or project opens: `documents`, the documents shared with it; `bots`, the settings, runs and records of the bots that stand in it, with no word of a chat and no task's title. It is no closed list: a screen that does not know a value says that something more is open and names it generally.
+         * @enum {string}
+         */
+        StaffGrantOpens: "documents" | "bots";
+        StaffGrantGroup: {
+            /** @description The team's identifier. */
+            group: string;
+            /** @description What of it is opened; nothing that is not named. */
+            opens: components["schemas"]["StaffGrantOpens"][];
+        };
+        StaffGrantProject: {
+            /** @description The project's identifier. */
+            project: string;
+            /** @description What of it is opened; nothing that is not named. */
+            opens: components["schemas"]["StaffGrantOpens"][];
+        };
+        /** @description What is allowed, why and for how long. What is not named is not opened, and at least one team, project or task is named. No team or project opens a task: each task is named by itself. */
+        StaffGrantRequest: {
+            reason: string;
+            /**
+             * Format: int32
+             * @description The grant ends this many days after it is made.
+             * @enum {integer}
+             */
+            days: 1 | 3 | 7;
+            groups?: components["schemas"]["StaffGrantGroup"][];
+            projects?: components["schemas"]["StaffGrantProject"][];
+            /** @description Tasks by their ID, each of the organization. One the caller may not read may be named, from its link, and no more of it is answered than its ID. */
+            tasks?: string[];
+        };
+        StaffGrantTask: {
+            id: string;
+            /** @description Answered only where the caller may read the task; a screen says it is not shared with them where absent. */
+            title?: string;
+        };
+        /** @description What garam's staff were allowed to read. It always has an end. `groups`, `projects` and `tasks` are what is opened; one that is absent opens nothing of that kind. */
+        StaffGrant: {
+            id: string;
+            /**
+             * @description `active` opens what it names; `ended` opens nothing. It is no closed list: a screen that does not know a value does not say that nothing is open, and offers to end it.
+             * @enum {string}
+             */
+            state: "active" | "ended";
+            allowedBy?: components["schemas"]["OrgPerson"];
+            reason?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /**
+             * Format: date-time
+             * @description When it ends by itself, 1, 3 or 7 days after `startedAt`.
+             */
+            endsAt: string;
+            /**
+             * Format: date-time
+             * @description When it ended, where that was before `endsAt`: an owner ended or changed it, or who allowed it stopped being an active owner.
+             */
+            endedAt?: string;
+            /** @description The owner who ended or changed it; absent where garam ended it. */
+            endedBy?: components["schemas"]["OrgPerson"];
+            groups?: (components["schemas"]["StaffGrantGroup"] & {
+                name?: string;
+            })[];
+            projects?: (components["schemas"]["StaffGrantProject"] & {
+                name?: string;
+            })[];
+            tasks?: components["schemas"]["StaffGrantTask"][];
+        };
+        StaffGrantPage: {
+            grants: components["schemas"]["StaffGrant"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        /**
+         * @description What a line is about. `documents`, `tasks` and `chat` hold refusals alone. `opened` is a bot's chat or mailbox opened by its owner or by a personal bot of theirs. `staff` is what garam's staff read under a grant (ADR-0484 decision 9).
+         * @enum {string}
+         */
+        AccessLogKind: "members" | "teams" | "projects" | "rules" | "seats" | "bots" | "opened" | "skills" | "connectors" | "apps" | "clusters" | "products" | "organization" | "mail" | "documents" | "tasks" | "chat" | "staff";
         /** @enum {string} */
         AccessLogResult: "allowed" | "denied";
         /** @description A person, bot or thing a line names. `name` is the name it has now, or the one the line holds where it is gone. Absent where the caller may not read the thing or no name is known. The same holds of `before`, `after`, `place`, `member` and `undoes`. A thing that is gone is named only where the caller may read every thing of its kind in the organization; `q` finds by the same rule. */
@@ -10344,10 +10655,10 @@ export interface components {
             grn: string;
             name?: string;
         };
-        /** @description Who acted. A `machine` is a cluster, an operator or an app. `unknown` is a change whose actor was not recorded. `garam`, `unknown` and, on an opening, a personal bot of the owner have no `grn`; which personal bot it was is not recorded. `name` follows the rule of `AccessLogName`. */
+        /** @description Who acted. A `machine` is a cluster, an operator or an app. `unknown` is a change whose actor was not recorded. `staff` is one of garam's staff, by the name they went by then. `staff`, `garam`, `unknown` and, on an opening, a personal bot of the owner have no `grn`; which personal bot it was is not recorded. `name` follows the rule of `AccessLogName`, but for `staff`: it is then always there, as the line holds it. */
         AccessLogActor: {
             /** @enum {string} */
-            kind: "person" | "bot" | "machine" | "garam" | "unknown";
+            kind: "person" | "bot" | "machine" | "garam" | "unknown" | "staff";
             grn?: string;
             name?: string;
         };
@@ -10419,9 +10730,9 @@ export interface components {
             /** @description Who asked an organization's bot, where `who` is one. */
             askedBy?: components["schemas"]["AccessLogName"][];
             kind: components["schemas"]["AccessLogKind"];
-            /** @description What was done. Of a change, the `operationId` of the operation that made it. Where no operation is known: `org_created`, `member_added`, `member_removed`, `member_role_changed`, `member_suspended` or `member_resumed`; of a connection, `connected`, `reconnected`, `disconnected`, `allow_list_changed` or `reconnect_needed`; of a skill, `skill_applied`, `skill_changed` or `skill_deleted`; of what a bot reaches, `bot_reach_changed`; of what garam did by itself, `invitation_expired`. Of a line that undid another, the event names what was done, and `undoes` says that it undid. Of a rule's write, `rule.created`, `rule.version-added`, `rule.activated`, `rule.deactivated`, `rule.renamed`, `rule.rolled-back` or `rule.removed`. Of a refusal, the action that was denied, such as `iam:audit.read`. Of an opening, `bot.chat-opened` or `bot.mailbox-opened`. A reader shows an event it does not know by its `kind`. */
+            /** @description What was done. Of a change, the `operationId` of the operation that made it. Where no operation is known: `org_created`, `member_added`, `member_removed`, `member_role_changed`, `member_suspended` or `member_resumed`; of a connection, `connected`, `reconnected`, `disconnected`, `allow_list_changed` or `reconnect_needed`; of a skill, `skill_applied`, `skill_changed` or `skill_deleted`; of what a bot reaches, `bot_reach_changed`; of what garam did by itself, `invitation_expired`. Of a line that undid another, the event names what was done, and `undoes` says that it undid. Of a rule's write, `rule.created`, `rule.version-added`, `rule.activated`, `rule.deactivated`, `rule.renamed`, `rule.rolled-back` or `rule.removed`. Of a refusal, the action that was denied, such as `iam:audit.read`. Of an opening, `bot.chat-opened` or `bot.mailbox-opened`. Of what garam's staff read, `staff.read` for one thing and `staff.listed` for a list, with `item` what was read or listed. A reader shows an event it does not know by its `kind`. */
             event: string;
-            /** @description What the event was done to; of a line about the whole organization, the organization itself. Absent only where the caller may not read the thing or none is known; a reader then shows the `kind`. */
+            /** @description What the event was done to; of a line about the whole organization, the organization itself. Absent only where the caller may not read the thing or none is known; a reader then shows the `kind`. Of a line of kind `staff` it is always there, its `name` only where the caller may read the thing. */
             item?: components["schemas"]["AccessLogName"];
             /** @description Who was put into or taken out of the team or project `item` names. */
             member?: components["schemas"]["AccessLogName"];
@@ -10432,7 +10743,7 @@ export interface components {
             after?: components["schemas"]["AccessLogValues"];
             /**
              * Format: int64
-             * @description How many times a refusal occurred within the hour; absent on other lines.
+             * @description How many times a refusal occurred within the hour, or, of `staff.listed`, how many things the list named; absent on other lines.
              */
             count?: number;
             /**
@@ -12829,7 +13140,7 @@ export interface components {
             instance?: string;
             /** @description errorx kind, e.g. `not_found`, `permission_denied`. */
             kind: string;
-            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in or beginning a new list of remote devices in place of one, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted, and every other operation of it once its erasing has begun; `org.services_busy`, on the 409 that says a service has not erased it yet, so the same request may be sent again. Changing an organization: `org.busy`, on the 409 that any operation changing who is in it or what they may do answers where others went on changing what the operation was decided by; nothing was done, and the same request may be sent again in a moment (garam-server ADR-0473 decision 7). Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Tasks (ADR-0475), by the rules of `lib/task`: `task.move`, `task.to`, `task.note`, `task.no_assignee`, `task.question`, `task.answer`, `task.title`, `task.text`, `task.text_long`, `task.due`, `task.links`, `task.readers`, `task.comment`, `task.mention`, `task.origin` and `task.org` on 400s; `task.party` and `task.comment_author` on 403s; `task.changed`, `task.moved`, `task.id`, `task.answered` and `task.question_withdrawn` on 409s; and `task.comments` on the 429 past the comments a task holds. `task.no_person`, on the 400 that refuses a task no person would be in; `task.errand_off` and `task.errand_forbidden` on 403s, and `task.errand_bot_off` and `task.errand_live` on 409s, from `giveTaskToMyBot`; `cowork.tasks_moving`, on the 503 while an organization's tasks are moved, with the time to ask again. Inbox: `inbox.your_turn`, on the 409 that refuses putting away a row with a question or a request still open. Services: `service.off`, on the 403 that every Cowork operation of an organization answers while Cowork is off, but those the `cowork` tag excepts; `org.tasks_not_moved`, on the 409 that refuses turning a service on or off before the organization's tasks are moved. Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Runs of a bot (ADR-0481): `bot.run_over`, on the 403 that refuses a token of a run that ended, and the 409 that refuses renewing one; `bot.no_run`, on the 403 that refuses a token that names no run from a place that names them; `bot.outside_words`, on the 403 that says a thing came from outside and is read in a chat with a person alone; `bot.no_asker`, on the 403 where garam cannot say who asked, or whoever confirms may not chat with the bot; `bot.too_deep`, on the 403 past the depth of a chain; `bot.started`, on the 409 that says a row has started a run; `bot.run_state`, on the 409 that refuses starting a run again, or going on in its place, that was not broken off or was started again before, and beginning another by the same `id`; `bot.subscription`, on the 403 that refuses turning a bot on to anyone but whose subscription it runs on; `bot.work_changed` and `bot.work_by_hand`, on the 409s that refuse choosing who may give a bot work. Automations and waits: `automation.schedule` and `wait.time` on 400s, `automation.maker` on the 403 that refuses one that is not its maker's to change or to make, and `automation.changed`, `automation.too_many` and `wait.too_many` on 409s. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin. */
+            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in, beginning a new list of remote devices in place of one, preparing or downloading a company's data, or allowing or changing what garam's staff read, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted, and every other operation of it once its erasing has begun; `org.services_busy`, on the 409 that says a service has not erased it yet, so the same request may be sent again. Changing an organization: `org.busy`, on the 409 that any operation changing who is in it or what they may do answers where others went on changing what the operation was decided by; nothing was done, and the same request may be sent again in a moment (garam-server ADR-0473 decision 7). Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Tasks (ADR-0475), by the rules of `lib/task`: `task.move`, `task.to`, `task.note`, `task.no_assignee`, `task.question`, `task.answer`, `task.title`, `task.text`, `task.text_long`, `task.due`, `task.links`, `task.readers`, `task.comment`, `task.mention`, `task.origin` and `task.org` on 400s; `task.party` and `task.comment_author` on 403s; `task.changed`, `task.moved`, `task.id`, `task.answered` and `task.question_withdrawn` on 409s; and `task.comments` on the 429 past the comments a task holds. `task.no_person`, on the 400 that refuses a task no person would be in; `task.errand_off` and `task.errand_forbidden` on 403s, and `task.errand_bot_off` and `task.errand_live` on 409s, from `giveTaskToMyBot`; `cowork.tasks_moving`, on the 503 while an organization's tasks are moved, with the time to ask again. Inbox: `inbox.your_turn`, on the 409 that refuses putting away a row with a question or a request still open. Services: `service.off`, on the 403 that every Cowork operation of an organization answers while Cowork is off, but those the `cowork` tag excepts; `org.tasks_not_moved`, on the 409 that refuses turning a service on or off before the organization's tasks are moved. Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Company data and staff (ADR-0484): `org_export_unconfigured`, on the 409 that says this garam keeps no files to make one of; `org_export_preparing`, on the 409 that says one is being prepared; `org_export_limit`, on the 429 past the 3 begun in 24 hours; `org_export_busy`, on the 409 that says the deployment has no room for another now; `org_export_state`, on the 409 of an operation a download's state does not allow; `staff_grant_over`, on the 409 that refuses changing a grant that has ended. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Runs of a bot (ADR-0481): `bot.run_over`, on the 403 that refuses a token of a run that ended, and the 409 that refuses renewing one; `bot.no_run`, on the 403 that refuses a token that names no run from a place that names them; `bot.outside_words`, on the 403 that says a thing came from outside and is read in a chat with a person alone; `bot.no_asker`, on the 403 where garam cannot say who asked, or whoever confirms may not chat with the bot; `bot.too_deep`, on the 403 past the depth of a chain; `bot.started`, on the 409 that says a row has started a run; `bot.run_state`, on the 409 that refuses starting a run again, or going on in its place, that was not broken off or was started again before, and beginning another by the same `id`; `bot.subscription`, on the 403 that refuses turning a bot on to anyone but whose subscription it runs on; `bot.work_changed` and `bot.work_by_hand`, on the 409s that refuse choosing who may give a bot work. Automations and waits: `automation.schedule` and `wait.time` on 400s, `automation.maker` on the 403 that refuses one that is not its maker's to change or to make, and `automation.changed`, `automation.too_many` and `wait.too_many` on 409s. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin. */
             reason?: string;
             /** @description A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document. */
             path?: string;
@@ -15268,10 +15579,10 @@ export interface components {
             version: number;
         };
         /**
-         * @description `task` is a thing another did in a task of the reader's, `question` a card a bot asked in a chat, `mail` a mail to the person, `request` a thing to allow or refuse, such as a held send, a seat or a connector, and `event` a thing a service told. It is no closed list: a screen that does not know a value draws the link alone and no button.
+         * @description `task` is a thing another did in a task of the reader's, `question` a card a bot asked in a chat, `mail` a mail to the person, `request` a thing to allow or refuse, such as a held send, a seat or a connector, and `event` a thing a service told. `company` is something done with the organization's data or with the access of garam's staff, told to every owner and administrator (ADR-0484). It is no closed list: a screen that does not know a value draws the link alone and no button.
          * @enum {string}
          */
-        InboxRowKind: "task" | "question" | "mail" | "request" | "event";
+        InboxRowKind: "task" | "question" | "mail" | "request" | "event" | "company";
         /**
          * @description What a service tells; `gone` takes an earlier one back.
          * @enum {string}
@@ -15288,13 +15599,13 @@ export interface components {
              */
             standing: "in_org" | "out_of_org" | "unknown";
         };
-        /** @description The move, comment, question, card, mail, request or event a row is of. */
+        /** @description The move, comment, question, card, mail, request, event or company matter a row is of. */
         InboxSubject: {
             /**
              * @description It is no closed list: a screen that does not know a value draws the link alone and no button.
              * @enum {string}
              */
-            type: "move" | "comment" | "question" | "card" | "mail" | "request" | "event";
+            type: "move" | "comment" | "question" | "card" | "mail" | "request" | "event" | "company";
             id: string;
             /**
              * @description Which move, with `type` `move`.
@@ -15304,6 +15615,11 @@ export interface components {
             event?: components["schemas"]["InboxEventKind"];
             /** @description Whether the comment mentions the reader, with `type` `comment`. */
             mentioned?: boolean;
+            /**
+             * @description What was done, with `type` `company`; the row's `from` is who did it, absent where garam did. `export_failed` is told to who asked for the download alone. It is no closed list: a screen that does not know a value says that something was done with the organization's data or access.
+             * @enum {string}
+             */
+            company?: "export_asked" | "export_downloaded" | "export_failed" | "staff_allowed" | "staff_changed" | "staff_ended";
         };
         /** @description The question of a row, while it is open. Its words are material to read. */
         InboxAsk: {
@@ -15394,7 +15710,7 @@ export interface components {
         };
         /**
          * @description What a task, a row or a preview leads to. Inside garam it is the GRN of the thing, with a locator where it is a place in it:
-         *     `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, and takes `#comment=<id>`: `<copy>` is the ID the server gave that copy, not the page's on the owner's PC and no share's, so a page shared again after its copy was deleted has another link and the old one is `hidden`. Only the copy's owner and those it is shared with read it. A copy is of no organization, so this form is on a row without `org` alone, and no task links it. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>` or `#request=<id>` is a chat with a bot, a mail of it or what it asks to be let do; a seat is named by its own GRN likewise.
+         *     `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, and takes `#comment=<id>`: `<copy>` is the ID the server gave that copy, not the page's on the owner's PC and no share's, so a page shared again after its copy was deleted has another link and the old one is `hidden`. Only the copy's owner and those it is shared with read it. A copy is of no organization, so this form is on a row without `org` alone, and no task links it. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>` or `#request=<id>` is a chat with a bot, a mail of it or what it asks to be let do; a seat is named by its own GRN likewise. `grn:<org>/iam/org-export/<id>` is a download of the organization's data and `grn:<org>/iam/staff-grant/<id>` a grant to garam's staff. They are on a row of kind `company` alone, and no task links them. Its `preview` is `read` and its `title` the organization's name for every reader; an owner alone opens it.
          *     Outside garam it is an `https` address.
          *     Two links are the same where they are equal as text. A search by `link` compares without the locator.
          */
@@ -16281,6 +16597,10 @@ export interface components {
         provider: string;
         /** @description A registered bot's mail identifier. */
         registeredBotMailId: string;
+        /** @description The identifier of a download of the organization's data. */
+        orgExport: string;
+        /** @description The identifier of a grant to garam's staff. */
+        staffGrant: string;
         /** @description The identifier of a piece of a team's mail. */
         teamMailId: string;
         /** @description The GRN of the other member or bot, or of the group. */
@@ -20604,7 +20924,7 @@ export interface operations {
                 to?: string;
                 /** @description At least 2 characters of a name. It finds the lines of the people, bots and things so named now, up to 50 of them, and the lines that hold such a name. Where there are more, `qHasMore` says so. */
                 q?: string;
-                /** @description Whether to answer the lines that nobody of the organization caused, such as a cluster's connector asking or garam's own upkeep. They are left out where absent. A line whose actor is not known is always answered. */
+                /** @description Whether to answer the lines that nobody of the organization caused, such as a cluster's connector asking or garam's own upkeep. They are left out where absent. A line whose actor is not known, and a line of kind `staff`, is always answered. */
                 automatic?: boolean;
                 /** @description At most this many lines; 0 or absent mean 50, and anything above 100 means 100. */
                 pageSize?: number;
@@ -20633,6 +20953,311 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             503: components["responses"]["Error"];
+        };
+    };
+    listOrgExports: {
+        parameters: {
+            query?: {
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the downloads. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgExportPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    prepareOrgExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The download that was asked for, `preparing`. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgExport"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    deleteOrgExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The identifier of a download of the organization's data. */
+                export: components["parameters"]["orgExport"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    cancelOrgExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The identifier of a download of the organization's data. */
+                export: components["parameters"]["orgExport"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The download is canceled. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    downloadOrgExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The identifier of a download of the organization's data. */
+                export: components["parameters"]["orgExport"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    /** @description The `size` of the download. An answer that ends short of it is not the whole file. */
+                    "Content-Length"?: number;
+                    "Content-Disposition"?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    listOrgExportPassed: {
+        parameters: {
+            query?: {
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The identifier of a download of the organization's data. */
+                export: components["parameters"]["orgExport"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of what was passed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgExportPassedPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listStaffGrants: {
+        parameters: {
+            query?: {
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the grants. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffGrantPage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    allowStaffAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffGrantRequest"];
+            };
+        };
+        responses: {
+            /** @description The grant. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffGrant"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    changeStaffAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The identifier of a grant to garam's staff. */
+                grant: components["parameters"]["staffGrant"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffGrantRequest"];
+            };
+        };
+        responses: {
+            /** @description The grant that replaces the one named. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffGrant"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    endStaffAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The identifier of a grant to garam's staff. */
+                grant: components["parameters"]["staffGrant"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The grant has ended. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     listApps: {

@@ -28,6 +28,7 @@ import {
   ROLES,
 } from "../port/model";
 import { type Pages, below, grantsOf, narrowedAbove } from "../tree/tree";
+import { ariaKeys } from "../../lib/keys";
 
 function useLabel() {
   const { teams } = useEnv();
@@ -458,7 +459,9 @@ export function ShareDialog({
                   e.run();
                 }}
                 {...(e.key && {
-                  "aria-keyshortcuts": `Control+Alt+${e.key.toUpperCase()}`,
+                  "aria-keyshortcuts": ariaKeys(
+                    `Control+Alt+${e.key.toUpperCase()}`,
+                  ),
                 })}
                 className="flex h-8 items-center self-start rounded px-1.5 text-muted-foreground hover:bg-muted hover:text-foreground touch:h-11"
               >

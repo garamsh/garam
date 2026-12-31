@@ -10,6 +10,7 @@ import Security
 enum PhoneKeys {
   private static let service = "sh.garam.mobile.receiving"
   private static let owners = "sh.garam.mobile.keys-owner"
+  private static let second = "b."
   // A signature waits for the person, so it has a line of its own: the
   // other keys serve while the system asks.
   private static let signing = DispatchQueue(label: "sh.garam.mobile.signing")
@@ -55,33 +56,43 @@ enum PhoneKeys {
   private static func handle(_ method: String, _ arguments: [String: Any]) throws -> Any? {
     func bytes(_ name: String) -> Data { (arguments[name] as! FlutterStandardTypedData).data }
     func number() -> String { String(arguments["number"] as! Int) }
+    let current = try slot()
+    // The place the call is about: the one in use, or the other.
+    let place = arguments["next"] as? Bool == true ? other(current) : current
     switch method {
     case "stateDirectory":
       return try stateDirectory()
     case "begin":
-      try begin()
+      try begin(current)
+    case "beginNext":
+      try begin(other(current))
+    case "adopt":
+      try adopt(arguments["account"] as! String, identity: bytes("identity"))
+    case "discardNext":
+      try remove(other(current))
     case "own":
       try own(arguments["account"] as! String)
     case "owner":
-      return try owner()
+      return try owned()?.first
     case "publicKey":
-      return try publicKey(arguments["key"] as! String)
+      return try publicKey(place, arguments["key"] as! String)
     case "sign":
       return FlutterStandardTypedData(
         bytes: try sign(
-          arguments["key"] as! String, bytes("message"), arguments["reason"] as! String))
+          place + (arguments["key"] as! String), bytes("message"),
+          arguments["reason"] as! String))
     case "makeReceiving":
       // The Enclave holds no X25519 key.
       return false
     case "keepReceiving":
-      try keep(number(), public: bytes("public"), private: bytes("private"))
+      try keep(place, number(), public: bytes("public"), private: bytes("private"))
     case "receiving":
-      return try read(number(), kSecReturnAttributes).map {
+      return try read(place, number(), kSecReturnAttributes).map {
         let point = ($0 as! [String: Any])[kSecAttrGeneric as String] as! Data
         return ["public": FlutterStandardTypedData(bytes: point), "held": false] as [String: Any]
       }
     case "receivingPrivate":
-      guard let found = try read(number(), kSecReturnData) else {
+      guard let found = try read(current, number(), kSecReturnData) else {
         throw Refused(code: "gone", message: "no receiving key")
       }
       let key = found as! Data
@@ -90,38 +101,76 @@ enum PhoneKeys {
       }
       return FlutterStandardTypedData(bytes: key)
     case "removeReceiving":
-      try delete(receiving(number()))
+      try delete(receiving(current, number()))
     case "destroy":
       // The owner goes first: what a failure leaves behind is nobody's.
       try delete([kSecClass: kSecClassGenericPassword, kSecAttrService: owners])
-      try delete(query("identity"))
-      try delete(query("approval"))
-      try delete([kSecClass: kSecClassGenericPassword, kSecAttrService: service])
+      try remove("")
+      try remove(second)
     default:
       return FlutterMethodNotImplemented
     }
     return nil
   }
 
+  // There are two places for the keys, so that those of a new list are
+  // made beside those in use. The owner's item names, on its second line,
+  // the place in use where that is not the first.
+  private static func other(_ slot: String) -> String { slot.isEmpty ? second : "" }
+
   private static func own(_ account: String) throws {
-    try check(
-      SecItemAdd(
-        [
-          kSecClass: kSecClassGenericPassword,
-          kSecAttrService: owners,
-          kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
-          kSecValueData: Data(account.utf8),
-        ] as CFDictionary, nil))
+    let named: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: owners]
+    let data = Data(account.utf8)
+    // One update, so that the owner is never left out.
+    let status = SecItemUpdate(named as CFDictionary, [kSecValueData: data] as CFDictionary)
+    if status != errSecItemNotFound { return try check(status) }
+    var item = named
+    item[kSecAttrAccessible] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+    item[kSecValueData] = data
+    try check(SecItemAdd(item as CFDictionary, nil))
   }
 
-  private static func owner() throws -> String? {
+  private static func owned() throws -> [String]? {
     var found: CFTypeRef?
     let status = SecItemCopyMatching(
       [kSecClass: kSecClassGenericPassword, kSecAttrService: owners, kSecReturnData: true]
         as CFDictionary, &found)
     if status == errSecItemNotFound { return nil }
     try check(status)
-    return String(data: found as! Data, encoding: .utf8)
+    return String(data: found as! Data, encoding: .utf8)?.components(separatedBy: "\n")
+  }
+
+  private static func slot() throws -> String {
+    let lines = try owned() ?? []
+    return lines.count > 1 ? lines[1] : ""
+  }
+
+  // One write moves the owner to the other place, and only then are the
+  // old keys removed. A second ask finds the new ones in use.
+  private static func adopt(_ account: String, identity: Data) throws {
+    let current = try slot()
+    if try publicKey(current, "identity")?.data == identity {
+      return try remove(other(current))
+    }
+    let next = other(current)
+    guard try publicKey(next, "identity")?.data == identity,
+      try publicKey(next, "approval") != nil
+    else {
+      throw Refused(code: "gone", message: "no keys of the new list")
+    }
+    try own(next.isEmpty ? account : "\(account)\n\(next)")
+    try remove(current)
+  }
+
+  // The keys of one place.
+  private static func remove(_ slot: String) throws {
+    try delete(query("\(slot)identity"))
+    try delete(query("\(slot)approval"))
+    try delete([kSecClass: kSecClassGenericPassword, kSecAttrService: services(slot)])
+  }
+
+  private static func services(_ slot: String) -> String {
+    slot.isEmpty ? service : "\(service).\(slot)"
   }
 
   private static func query(_ name: String) -> [CFString: Any] {
@@ -132,18 +181,19 @@ enum PhoneKeys {
     ]
   }
 
-  private static func begin() throws {
+  private static func begin(_ slot: String) throws {
     #if !targetEnvironment(simulator)
       guard LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) else {
         throw Refused(code: "no-lock", message: "the phone has no passcode")
       }
-      try make("identity", kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly, .privateKeyUsage)
       try make(
-        "approval", kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly,
+        "\(slot)identity", kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly, .privateKeyUsage)
+      try make(
+        "\(slot)approval", kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly,
         [.privateKeyUsage, .userPresence])
     #else
-      try make("identity", kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly, [])
-      try make("approval", kSecAttrAccessibleWhenUnlockedThisDeviceOnly, [])
+      try make("\(slot)identity", kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly, [])
+      try make("\(slot)approval", kSecAttrAccessibleWhenUnlockedThisDeviceOnly, [])
     #endif
   }
 
@@ -182,8 +232,10 @@ enum PhoneKeys {
     return (found as! SecKey)
   }
 
-  private static func publicKey(_ name: String) throws -> FlutterStandardTypedData? {
-    guard let key = try find(name) else { return nil }
+  private static func publicKey(
+    _ slot: String, _ name: String
+  ) throws -> FlutterStandardTypedData? {
+    guard let key = try find(slot + name) else { return nil }
     var error: Unmanaged<CFError>?
     guard
       let point = SecKeyCopyExternalRepresentation(SecKeyCopyPublicKey(key)!, &error)
@@ -218,16 +270,18 @@ enum PhoneKeys {
     return signature as Data
   }
 
-  private static func receiving(_ number: String) -> [CFString: Any] {
+  private static func receiving(_ slot: String, _ number: String) -> [CFString: Any] {
     [
       kSecClass: kSecClassGenericPassword,
-      kSecAttrService: service,
+      kSecAttrService: services(slot),
       kSecAttrAccount: number,
     ]
   }
 
-  private static func keep(_ number: String, public: Data, private: Data) throws {
-    var item = receiving(number)
+  private static func keep(
+    _ slot: String, _ number: String, public: Data, private: Data
+  ) throws {
+    var item = receiving(slot, number)
     item[kSecAttrAccessible] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
     item[kSecAttrGeneric] = `public`
     item[kSecValueData] = `private`
@@ -238,8 +292,8 @@ enum PhoneKeys {
     try check(status)
   }
 
-  private static func read(_ number: String, _ what: CFString) throws -> Any? {
-    var wanted = receiving(number)
+  private static func read(_ slot: String, _ number: String, _ what: CFString) throws -> Any? {
+    var wanted = receiving(slot, number)
     wanted[what] = true
     var found: CFTypeRef?
     let status = SecItemCopyMatching(wanted as CFDictionary, &found)

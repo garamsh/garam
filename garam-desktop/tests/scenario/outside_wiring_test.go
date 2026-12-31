@@ -25,8 +25,10 @@ func (noErrands) List(context.Context) ([]errand.Errand, error) { return nil, ni
 func (noErrands) Bots(context.Context) ([]errand.OwnBot, error) { return nil, nil }
 
 func TestOutsideRequest_TheAppsHubKeepsItFromTheOwnersBot(t *testing.T) {
+	unisolated := false
 	s := beginWith(t, func(p *app.HubParts) {
 		p.Errands = noErrands{}
+		p.Seats = developing{SeatPlace: p.Daemon, on: &unisolated}
 	})
 	ctx := t.Context()
 	// The place keeps no login for codex, so it runs on a key.
@@ -68,6 +70,11 @@ func TestOutsideRequest_TheAppsHubKeepsItFromTheOwnersBot(t *testing.T) {
 	s.serve(t)
 	named := s.call(t, task.bot, "name_work", map[string]string{"name": "Pushed commits"})
 	assert.False(t, named.IsError, "a call it may make is made as its owner's bot: %s", text(t, named))
+	// Its owner's bot runs without isolation by now.
+	unisolated = true
+	withheld := s.call(t, task.bot, "name_work", map[string]string{"name": "Pushed commits"})
+	assert.True(t, withheld.IsError, "%s", text(t, withheld))
+	unisolated = false
 	// The automation allows mail no longer, and the Bot's list still
 	// holds it.
 	draft.Spec.Allow = automation.Allow{}

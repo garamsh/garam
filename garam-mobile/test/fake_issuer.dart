@@ -221,7 +221,13 @@ class FakeIssuer {
         response.statusCode = HttpStatus.forbidden;
         response.write(jsonEncode({'reason': 'account_closing'}));
       } else {
-        response.write(jsonEncode({'grn': who, 'nickname': '샘'}));
+        response.write(
+          jsonEncode({
+            'grn': who,
+            'nickname': '샘',
+            if (signInChanges.isNotEmpty) 'signInChanges': signInChanges,
+          }),
+        );
       }
     } else if (got.path == '/api/v1/me/sign-ins' && got.method == 'POST') {
       final (status, reason) = addition;
@@ -234,6 +240,11 @@ class FakeIssuer {
       final (status, reason) = removal;
       response.statusCode = status;
       if (reason != null) response.write(jsonEncode({'reason': reason}));
+    } else if (got.path == '/api/v1/me/sessions') {
+      response.statusCode = sessions.$1;
+      response.write(jsonEncode(sessions.$2));
+    } else if (got.path.startsWith('/api/v1/me/sessions/')) {
+      response.statusCode = sessionEnd;
     } else if (got.path == '/api/v1/me/deletion') {
       if (deletionDropped) {
         final socket = await response.detachSocket(writeHeaders: false);
@@ -304,6 +315,10 @@ class FakeIssuer {
     ),
   };
 
+  /// What listing the signed-in devices, and signing one out, answer.
+  (int, Object) sessions = (HttpStatus.ok, const <Object>[]);
+  int sessionEnd = HttpStatus.noContent;
+
   /// What listing the account's ways, and taking one off, answer.
   (int, Object) ways = (
     HttpStatus.ok,
@@ -315,6 +330,9 @@ class FakeIssuer {
     },
   );
   (int, String?) removal = (HttpStatus.noContent, null);
+
+  /// The changes of the ways `/v1/me` tells of.
+  var signInChanges = <Map<String, Object?>>[];
 
   /// What adding a way is answered with.
   (int, String?) addition = (HttpStatus.created, null);

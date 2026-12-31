@@ -103,6 +103,7 @@ import { useStored } from "./lib/stored";
 import { usePlaces } from "./menu/places";
 
 import { useFormat, useT } from "./i18n";
+import { useBotsHere } from "./lib/platform";
 import { useSession } from "./auth/useSession";
 import { useOrganizations } from "./orgs/useOrganizations";
 import { useBotList } from "./bots/useBotList";
@@ -166,6 +167,7 @@ function Toasts({ children }: { children: ReactNode }) {
 function Screens({ core }: { core: Core }) {
   const t = useT();
   const remote = useRemoteBuilt(core);
+  const botsHere = useBotsHere();
   const fars = useContext(FarsContext);
   const format = useFormat();
   const due = useDue();
@@ -322,6 +324,16 @@ function Screens({ core }: { core: Core }) {
   // its own screen says why.
   useEffect(() => {
     if (view !== undefined || hub === undefined) return;
+    // Where no bot runs there is none to make: the chats with the bots
+    // of another PC or an organization, else the person's own documents.
+    if (!botsHere) {
+      if (!fars.pcs) return;
+      if (fars.pcs.length || looks.size) {
+        setAt(org?.id);
+        setView("chat");
+      } else setView("documents");
+      return;
+    }
     if (!state.read) {
       // A PC whose service is off and whose hub knows no bot has not
       // made one yet: its first screen starts the service itself
@@ -338,7 +350,7 @@ function Screens({ core }: { core: Core }) {
     }
     // Unread participants leave no telling that there is no bot.
     else setView(hub ? "first" : "bots");
-  }, [view, state.read, state.blocked, hub, looks, org, fars.pcs]);
+  }, [view, state.read, state.blocked, hub, looks, org, fars.pcs, botsHere]);
 
   // Back and Forward, which walk the screens shown. What a click or the
   // search had opened goes, as it does on leaving for another screen.
@@ -671,6 +683,7 @@ function Screens({ core }: { core: Core }) {
       role?.org === orgId ? role : undefined,
       undefined,
       remote,
+      botsHere,
     ).map((to): Command => ({
       key: `settings:${to}`,
       label: t(SECTION_WORDS[to]),
@@ -916,24 +929,30 @@ function Screens({ core }: { core: Core }) {
                         </>
                       }
                       newChat={
-                        <Button
-                          variant="ghost"
-                          size="icon-xs"
-                          className="text-muted-foreground"
-                          aria-label={t("chat.new")}
-                          title={t("chat.new")}
-                          aria-haspopup="dialog"
-                          onClick={() => {
-                            const ask = () => {
-                              setFolded(false);
-                              setFinding(true);
-                            };
-                            if (shown === "chat") ask();
-                            else go("chat", ask);
-                          }}
-                        >
-                          <PlusIcon aria-hidden className="size-4" />
-                        </Button>
+                        // Where no bot runs, "+" stands only where there
+                        // is one of elsewhere to chat with.
+                        (botsHere ||
+                          fars.bots.length > 0 ||
+                          looks.size > 0) && (
+                          <Button
+                            variant="ghost"
+                            size="icon-xs"
+                            className="text-muted-foreground"
+                            aria-label={t("chat.new")}
+                            title={t("chat.new")}
+                            aria-haspopup="dialog"
+                            onClick={() => {
+                              const ask = () => {
+                                setFolded(false);
+                                setFinding(true);
+                              };
+                              if (shown === "chat") ask();
+                              else go("chat", ask);
+                            }}
+                          >
+                            <PlusIcon aria-hidden className="size-4" />
+                          </Button>
+                        )
                       }
                       action={
                         active === "documents" ? (
@@ -974,7 +993,8 @@ function Screens({ core }: { core: Core }) {
                           </>
                         ) : (
                           active === "teams" &&
-                          teamsPart === "bots" && (
+                          teamsPart === "bots" &&
+                          botsHere && (
                             <Button
                               variant="ghost"
                               size="icon-xs"

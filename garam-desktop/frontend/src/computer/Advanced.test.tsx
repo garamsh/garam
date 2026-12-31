@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { Advanced } from "./Advanced";
+import { PlatformContext } from "../lib/platform";
 import { stubCore } from "../testing/stubCore";
 import { ListingState } from "../core/place";
 import { PackageReason } from "../core/hub";
@@ -539,3 +540,20 @@ it("reads the folders of deleted bots again once a service started here answers"
 
   await waitFor(() => expect(screen.queryByText(unread)).toBeNull());
 });
+
+it.each(["darwin", "windows"])(
+  "shows only the version that runs on %s",
+  async (os) => {
+    const c = core(async () => update({ latest: "", available: false }));
+    render(
+      <PlatformContext.Provider
+        value={{ os, botsHere: false, noBots: "notYet" }}
+      >
+        {withCheck(c, <Advanced core={c} />)}
+      </PlatformContext.Provider>,
+    );
+    expect(await screen.findByText("Version 0.1.0")).toBeTruthy();
+    expect(screen.queryByRole("switch", { name: /garam\.sh/ })).toBeNull();
+    expect(screen.queryByText(/newest version/)).toBeNull();
+  },
+);

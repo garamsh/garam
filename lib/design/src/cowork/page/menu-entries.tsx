@@ -8,6 +8,7 @@ import {
   DropdownMenuShortcut,
 } from "../../ui/dropdown-menu";
 import type { MenuEntry } from "./more";
+import { ariaKeys } from "../../lib/keys";
 
 // The lines of a page's menu, wherever it opens: the ⋯ of the open page,
 // of a row of the tree and of a row of a list. What destroys stands
@@ -25,7 +26,7 @@ export function MenuEntries({
   return entries.map((e, at) => {
     const Icon = e.icon;
     const keys = e.key && {
-      "aria-keyshortcuts": `Control+Alt+${e.key.toUpperCase()}`,
+      "aria-keyshortcuts": ariaKeys(`Control+Alt+${e.key.toUpperCase()}`),
     };
     const words = (
       <>

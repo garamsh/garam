@@ -30,6 +30,7 @@ export type Word =
   | "work.running"
   | "work.seconds"
   | "work.stepCount"
+  | "work.stepCountOne"
   | "work.stepsOf"
   | "work.stopped"
   | "work.stopping"

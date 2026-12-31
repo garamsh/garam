@@ -1,3 +1,7 @@
+//go:build linux
+
+// These tests run sluice in a network of its own, which Linux has.
+
 package egress_test
 
 import (
@@ -175,14 +179,6 @@ func TestSluice_ReachesTheOwnersNetworkOnlyWhereTheOwnerNamedIt(t *testing.T) {
 	}
 	assert.True(t, reaches("moved.model.example"))
 	assert.False(t, reaches("model.example"))
-}
-
-func addresses(texts ...string) []netip.Addr {
-	all := make([]netip.Addr, 0, len(texts))
-	for _, a := range texts {
-		all = append(all, netip.MustParseAddr(a))
-	}
-	return all
 }
 
 // connect asks bot's proxy socket for a way to site, and answers the

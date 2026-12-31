@@ -11,7 +11,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -38,7 +37,6 @@ type envelopeVectors struct {
 	// Keys are the private receiving keys, by device and number.
 	Keys    map[string]map[int64]remote.Bytes `json:"keys"`
 	Entries []remote.Signed                   `json:"entries"`
-	Leaving remote.Signed                     `json:"leaving"`
 	Cases   []envelopeCase                    `json:"cases"`
 	// Ended are heads whose ciphertext garam deleted.
 	Ended []envelopeCase `json:"ended"`
@@ -50,7 +48,7 @@ const day = 24 * 60 * minute
 // document in the device's entry has none under it for suite.
 func (f envelopeVectors) private(t *testing.T, of remote.Hash, number, suite int64) *ecdh.PrivateKey {
 	t.Helper()
-	l, err := remote.ReadList(f.Account, f.Entries, nil)
+	l, err := remote.ReadList(f.Account, f.Entries)
 	require.NoError(t, err)
 	device, ok := l.Device(of)
 	require.True(t, ok)
@@ -122,11 +120,10 @@ func body(size int, word string) []byte {
 
 func TestOpen_Vectors(t *testing.T) {
 	c := newCast(t, 8)
-	l := listed(t, c.pc, c.laptop, c.phone, c.browser)
+	l := listed(t, c.pc, c.laptop, c.phone, c.tablet)
 	otherPhone := newActor(t, remote.KindPhone, remote.RoleViewer, "Second phone", []int64{1})
 	future := newActor(t, remote.KindPhone, remote.RoleViewer, "Newer phone", []int64{1, 9})
 	gone := newActor(t, remote.KindPhone, remote.RoleViewer, "Removed phone", []int64{1})
-	left := newActor(t, remote.KindBrowser, remote.RoleViewer, "Left browser", []int64{2})
 	take := func(entry remote.Signed, err error) {
 		require.NoError(t, err)
 		require.NoError(t, l.Take(entry))
@@ -135,13 +132,9 @@ func TestOpen_Vectors(t *testing.T) {
 	take(l.SignAddUnchecked(future.device, now, c.pc.id(), c.pc.approval))
 	take(l.SignAddUnchecked(gone.device, now, c.pc.id(), c.pc.approval))
 	take(l.SignRemove(gone.id(), now, c.pc.id(), c.pc.approval))
-	take(l.SignAddUnchecked(left.device, now, c.pc.id(), c.pc.approval))
-	entry, _ := l.Newest()
-	leaving, err := remote.Leaving{Account: account, Device: left.id(), Entry: entry}.Sign(left.identity)
-	require.NoError(t, err)
 
-	made := envelopeVectors{Account: account, Entries: l.Entries(), Leaving: leaving, Keys: map[string]map[int64]remote.Bytes{}}
-	for _, one := range []actor{c.pc, c.laptop, c.phone, c.browser, otherPhone, future} {
+	made := envelopeVectors{Account: account, Entries: l.Entries(), Keys: map[string]map[int64]remote.Bytes{}}
+	for _, one := range []actor{c.pc, c.laptop, c.phone, c.tablet, otherPhone, future} {
 		own := map[int64]remote.Bytes{}
 		for _, key := range one.device.Suites {
 			own[one.number(key)] = one.private(one.number(key)).Bytes()
@@ -169,9 +162,9 @@ func TestOpen_Vectors(t *testing.T) {
 	good := seal(live, ask, c.phone, c.pc)
 	add("a phone asks", c.pc, good, ask, "")
 	add("a phone writes", c.pc, seal(kept, write, c.phone, c.pc), write, "")
-	byBrowser := head(c.browser, c.pc, l, remote.ClassLive)
-	byBrowser.Suite, byBrowser.Key = 2, c.pc.number(2)
-	add("a browser asks, by suite 2", c.pc, seal(byBrowser, ask, c.browser, c.pc), ask, "")
+	bySecond := head(c.tablet, c.pc, l, remote.ClassLive)
+	bySecond.Suite, bySecond.Key = 2, c.pc.number(2)
+	add("a tablet asks, by suite 2", c.pc, seal(bySecond, ask, c.tablet, c.pc), ask, "")
 	asked := remote.NewRandomID()
 	no, err := remote.NewWord(remote.SayRefused, &asked, remote.RefusedData{Reason: remote.ReasonUnknown})
 	require.NoError(t, err)
@@ -179,18 +172,18 @@ func TestOpen_Vectors(t *testing.T) {
 	require.NoError(t, err)
 	refusal := string(noBytes)
 	add("a host answers a phone", c.phone, seal(head(c.pc, c.phone, l, remote.ClassLive), refusal, c.pc, c.phone), refusal, "")
-	add("a host answers a browser, by suite 2", c.browser, seal(head(c.pc, c.browser, l, remote.ClassLive), refusal, c.pc, c.browser), refusal, "")
-	otherCurve := byBrowser
+	add("a host answers a tablet, by suite 2", c.tablet, seal(head(c.pc, c.tablet, l, remote.ClassLive), refusal, c.pc, c.tablet), refusal, "")
+	otherCurve := bySecond
 	otherCurve.Key = c.pc.number(1)
-	add("by suite 2 to the key number of suite 1", c.pc, seal(otherCurve, ask, c.browser, c.pc), ask, "key")
-	offCurve := seal(byBrowser, ask, c.browser, c.pc)
+	add("by suite 2 to the key number of suite 1", c.pc, seal(otherCurve, ask, c.tablet, c.pc), ask, "key")
+	offCurve := seal(bySecond, ask, c.tablet, c.pc)
 	sent, err := remote.ReadHead(offCurve)
 	require.NoError(t, err)
 	was, err := remote.Bytes(sent.Enc).MarshalText()
 	require.NoError(t, err)
 	wrong, err := remote.Bytes(append([]byte{4}, make([]byte, 64)...)).MarshalText()
 	require.NoError(t, err)
-	add("by suite 2 with an enc that is not on the curve", c.pc, rehead(t, offCurve, c.browser, string(was), string(wrong)), ask, "open")
+	add("by suite 2 with an enc that is not on the curve", c.pc, rehead(t, offCurve, c.tablet, string(was), string(wrong)), ask, "open")
 	letter := say(t, remote.SayLetter, remote.LetterData{Bot: "b1", Name: "Ada", To: "b2", Text: "Hello"})
 	add("a letter between two computers", c.laptop, seal(head(c.pc, c.laptop, l, remote.ClassKept), letter, c.pc, c.laptop), letter, "")
 	erase := say(t, remote.SayErase, remote.EraseData{Items: []remote.ItemRef{{Kind: "chat", ID: "c1"}}})
@@ -235,9 +228,6 @@ func TestOpen_Vectors(t *testing.T) {
 	stranger := newActor(t, remote.KindPhone, remote.RoleViewer, "Stranger", []int64{1})
 	add("from a device that is not listed", c.pc, seal(head(stranger, c.pc, l, remote.ClassLive), ask, stranger, c.pc), "", "sender")
 	add("from a device that was removed", c.pc, seal(head(gone, c.pc, l, remote.ClassLive), ask, gone, c.pc), "", "sender")
-	byLeft := head(left, c.pc, l, remote.ClassLive)
-	byLeft.Suite = 2
-	add("from a browser that left", c.pc, seal(byLeft, ask, left, c.pc), "", "sender")
 	add("between two phones", otherPhone, seal(head(c.phone, otherPhone, l, remote.ClassLive), ask, c.phone, otherPhone), "", "role")
 	forged := good
 	forged.Signature = signRaw(t, "envelope", good.Head, c.laptop.identity).Signature
@@ -395,7 +385,6 @@ func TestOpen_Vectors(t *testing.T) {
 	ended("a head in another form", "form", c.pc, signedBy(badForm, c.phone), over)
 	ended("a head for another device", "recipient", c.laptop, keptOne, over)
 	ended("a head from a device that is not listed", "sender", c.pc, seal(head(stranger, c.pc, l, remote.ClassKept), write, stranger, c.pc), over)
-	ended("a head from a browser that left", "sender", c.pc, seal(change(byLeft, func(h *remote.Head) { h.Class, h.Until = remote.ClassKept, kept.Until }), write, left, c.pc), over)
 	ended("a head between two phones", "role", otherPhone, seal(head(c.phone, otherPhone, l, remote.ClassKept), write, c.phone, otherPhone), over)
 	ended("a head that another device signed", "signature", c.pc, signedBy(keptOne, c.laptop), over)
 	ended("a head that names an unknown entry", "list_unknown", c.pc, keptOf(func(h *remote.Head) { h.List = stranger.id() }), over)
@@ -403,7 +392,7 @@ func TestOpen_Vectors(t *testing.T) {
 	file := vectors(t, "envelopes.json", made)
 	for _, tc := range file.Ended {
 		t.Run("ended/"+tc.Name, func(t *testing.T) {
-			l, err := remote.ReadList(file.Account, file.Entries, []remote.Signed{file.Leaving})
+			l, err := remote.ReadList(file.Account, file.Entries)
 			require.NoError(t, err)
 			numbers := remote.ReadNumbers(remote.Marks{Known: 1}, nil)
 			r := remote.Recipient{
@@ -422,7 +411,7 @@ func TestOpen_Vectors(t *testing.T) {
 	}
 	for _, tc := range file.Cases {
 		t.Run(tc.Name, func(t *testing.T) {
-			l, err := remote.ReadList(file.Account, file.Entries, []remote.Signed{file.Leaving})
+			l, err := remote.ReadList(file.Account, file.Entries)
 			require.NoError(t, err)
 			opened := false
 			r := remote.Recipient{
@@ -568,11 +557,11 @@ func TestOpen_TheTableOfWords(t *testing.T) {
 			rules[word[1]] = rule{strings.TrimSpace(cells[2]), strings.TrimSpace(cells[3])}
 		}
 	}
-	require.Len(t, rules, 32)
+	require.Len(t, rules, 31)
 
 	c := newCast(t, 12)
 	guest := newActor(t, remote.KindPC, remote.RoleViewer, "Viewer", []int64{1})
-	l := listed(t, c.pc, c.laptop, c.phone, c.browser, guest)
+	l := listed(t, c.pc, c.laptop, c.phone, c.tablet, guest)
 	texts := map[string]string{}
 	for _, one := range written(t) {
 		texts[one.Name] = one.Word
@@ -583,10 +572,10 @@ func TestOpen_TheTableOfWords(t *testing.T) {
 	}{
 		{c.phone, c.laptop, "viewer to host"},
 		{guest, c.laptop, "viewer to host"},
-		{c.browser, c.laptop, "viewer to host, browser to host"},
+		{c.tablet, c.laptop, "viewer to host"},
 		{c.laptop, c.phone, "host to viewer"},
 		{c.laptop, guest, "host to viewer"},
-		{c.laptop, c.browser, "host to viewer"},
+		{c.laptop, c.tablet, "host to viewer"},
 		{c.pc, c.laptop, "viewer to host, PC to PC"},
 		{c.laptop, c.pc, "host to viewer, PC to PC"},
 	} {
@@ -605,12 +594,6 @@ func TestOpen_TheTableOfWords(t *testing.T) {
 			}
 		}
 	}
-}
-
-func TestBrowserVoid(t *testing.T) {
-	last := time.UnixMilli(now)
-	require.False(t, remote.BrowserVoid(now, last.Add(30*24*time.Hour-time.Millisecond).UnixMilli()))
-	require.True(t, remote.BrowserVoid(now, last.Add(30*24*time.Hour).UnixMilli()))
 }
 
 // sayTo seals text from one device to another and answers what the
@@ -645,10 +628,10 @@ func rehead(t *testing.T, e remote.Envelope, by actor, oldNew ...string) remote.
 // no key for it.
 func TestOpen_AKeyOfAnotherCurveIsNone(t *testing.T) {
 	c := newCast(t, 8)
-	l := listed(t, c.pc, c.browser)
-	h := head(c.browser, c.pc, l, remote.ClassLive)
+	l := listed(t, c.pc, c.tablet)
+	h := head(c.tablet, c.pc, l, remote.ClassLive)
 	h.Suite, h.Key = remote.SuiteAES, c.pc.number(remote.SuiteAES)
-	e, err := remote.Seal(h, []byte("{}"), c.pc.p256.PublicKey().Bytes(), c.browser.identity)
+	e, err := remote.Seal(h, []byte("{}"), c.pc.p256.PublicKey().Bytes(), c.tablet.identity)
 	require.NoError(t, err)
 	_, err = remote.Recipient{
 		Account: account, Self: c.pc.id(), List: l,

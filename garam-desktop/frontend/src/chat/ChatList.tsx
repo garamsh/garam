@@ -271,7 +271,7 @@ export function ChatList({
         )}
         works={{
           say,
-          time: (at) => format.time(at, { hour: "2-digit", minute: "2-digit" }),
+          time: (at) => format.time(at, { hour: "numeric", minute: "2-digit" }),
           open: openWork && ((chat, id) => openWork(own(chat), id)),
           label: (name, count, open) =>
             t(open ? "bots.worksFold" : "bots.works", { name, count }),
@@ -324,6 +324,8 @@ export function ChatList({
           save: t("chat.save"),
           deleteTitle: (name) => t("chat.deleteTitle", { name }),
           deleteTitleMany: (count) => t("chat.deleteTitleMany", { count }),
+          deletedTitle: t("chat.deletedTitle"),
+          deletedTitleMany: (count) => t("chat.deletedTitleMany", { count }),
           deleting: t("chat.deleting"),
           ok: t("chat.ok"),
           orgFilter: t("inbox.orgFilter"),

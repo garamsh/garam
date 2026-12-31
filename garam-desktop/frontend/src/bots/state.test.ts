@@ -73,12 +73,12 @@ const korean = (
 ) => translate("ko", word, values);
 const at = (time: string) =>
   clock(time, (when, options) =>
-    new Date(when).toLocaleTimeString("ko", { hourCycle: "h23", ...options }),
+    new Date(when).toLocaleTimeString("ko", options),
   );
 
-test("the sentences of a state are Korean and name the time on 24 hours", () => {
+test("the sentences of a state are Korean and name the time", () => {
   const { sentence } = stateOf(available("Stopped"), korean, at);
-  expect(sentence).toMatch(/^\d\d:\d\d부터$/);
+  expect(sentence).toMatch(/^오[전후] \d{1,2}:\d\d부터$/);
   expect(stateOf(available("NoWorkspace"), korean, at).sentence).toBe(
     "작업 공간이 없습니다",
   );
@@ -93,9 +93,9 @@ test("a Bot stopped for a full disk says so", () => {
   );
 });
 
-test("a time after noon reads on 24 hours in Korean", () => {
+test("a time after noon reads as Korean tells it", () => {
   const evening = new Date(2030, 0, 1, 15, 4).toISOString();
-  expect(at(evening)).toBe("15:04");
+  expect(at(evening)).toBe("오후 3:04");
 });
 
 test("a queued Bot says where it waits in its cluster's queue or at its limit", () => {

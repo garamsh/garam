@@ -142,6 +142,19 @@ describe("an ended work", () => {
   });
 });
 
+describe("a work of one step", () => {
+  test("is counted in the word for one", () => {
+    render(
+      <WorkLine
+        work={work({ state: "done", endedAt: ago(0) })}
+        total={1}
+        say={say}
+      />,
+    );
+    expect(screen.getByText("work.stepCountOne 1")).toBeVisible();
+  });
+});
+
 describe("what cannot be pressed or still waits", () => {
   test("has no arrow on a line that opens nothing", () => {
     const { container } = render(

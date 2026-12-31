@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:garam_mobile/auth/session_port.dart';
 import 'package:garam_mobile/deletion/deletion_port.dart';
+import 'package:garam_mobile/sign_ins/sessions_port.dart';
 import 'package:garam_mobile/sign_ins/ways_port.dart';
 
 import 'fake_host.dart';
@@ -71,11 +72,64 @@ class FakeSession with ChangeNotifier implements WaysPort {
   /// The password the last mailed code was used with.
   String? used;
 
+  /// The devices the account is signed in on.
+  var devicesSignedIn = [
+    SignedInDevice(id: 'here', createdAt: DateTime(2026, 12, 1), current: true),
+    SignedInDevice(
+      id: 'linux',
+      name: '리눅스 앱',
+      createdAt: DateTime(2026, 11, 2),
+      usedAt: DateTime(2026, 12, 28, 9),
+    ),
+    SignedInDevice(
+      id: 'chrome',
+      name: '윈도우의 크롬',
+      createdAt: DateTime(2026, 11, 3),
+      usedAt: DateTime(2026, 12, 27, 9),
+    ),
+    SignedInDevice(
+      id: 'mac',
+      name: '맥 앱',
+      createdAt: DateTime(2026, 11, 4),
+      usedAt: DateTime(2026, 12, 26, 9),
+    ),
+    SignedInDevice(id: 'web', browser: true, createdAt: DateTime(2026, 12, 3)),
+  ];
+
+  /// Set, the devices are not read, or the one named is not signed out.
+  bool devicesUnread = false;
+  var devicesKept = <String>{};
+
+  @override
+  Future<List<SignedInDevice>> signedInDevices() async {
+    if (devicesUnread) throw const SessionsFailed();
+    return devicesSignedIn;
+  }
+
+  @override
+  Future<void> signOutDevice(String id) async {
+    if (devicesKept.contains(id)) throw const SessionsFailed();
+    devicesSignedIn = [
+      for (final device in devicesSignedIn)
+        if (device.id != id) device,
+    ];
+  }
+
   /// The account's ways to sign in.
   var methods = const [
     SignInMethod('google', current: true),
     SignInMethod('email'),
   ];
+
+  /// The changes of the ways that are told of.
+  var changes = <SignInChange>[];
+
+  @override
+  Future<List<SignInChange>> signInChanges() async => [...changes];
+
+  @override
+  Future<void> closeSignInChange(SignInChange change) async =>
+      changes.removeWhere((one) => one.id == change.id);
 
   /// What taking a way off is refused with, one for each time asked.
   final removalRefusals = <MethodRefusal>[];
@@ -168,6 +222,11 @@ class FakeSession with ChangeNotifier implements WaysPort {
     return SignInMethods(nickname: account.nickname, ways: methods);
   }
 
+  var profileOpened = 0;
+
+  @override
+  Future<void> openProfile() async => profileOpened++;
+
   @override
   Future<ProvenWay?> proveProvider(SignInWith way) async {
     asked.add('$demoMarker prove ${way.name}');
@@ -192,11 +251,6 @@ class FakeSession with ChangeNotifier implements WaysPort {
       throw const MethodRefused(MethodRefusal.unreachable);
     }
   }
-
-  var profileOpened = 0;
-
-  @override
-  Future<void> openProfile() async => profileOpened++;
 
   @override
   Future<void> removeSignInMethod(String kind) async {

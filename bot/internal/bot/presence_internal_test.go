@@ -54,7 +54,7 @@ func reported(t *testing.T, d time.Duration, working func(time.Duration) bool, a
 	root := filepath.Join(t.TempDir(), "garam.crt")
 	require.NoError(t, os.WriteFile(root, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: garam.Certificate().Raw}), 0o600))
 	identity = &steadyIdentity{none: func() bool { return len(tokenFrom) > 0 && passed < tokenFrom[0] }}
-	mailbox, err := NewMailbox(MailboxConfig{
+	controller, err := NewControllerClient(ControllerConfig{
 		URL: garam.URL, Origin: "https://garam.test", RootFile: root, Address: "grn:acme/iam/bot/scout", Identity: identity,
 	})
 	require.NoError(t, err)
@@ -63,9 +63,9 @@ func reported(t *testing.T, d time.Duration, working func(time.Duration) bool, a
 	defer cancel()
 	start := time.Unix(1000, 0)
 	(&presence{
-		mailbox: mailbox,
-		working: func() bool { return working(passed) },
-		now:     func() time.Time { return start.Add(passed) },
+		controller: controller,
+		working:    func() bool { return working(passed) },
+		now:        func() time.Time { return start.Add(passed) },
 		sleep: func(_ context.Context, wait time.Duration) error {
 			if passed += wait; passed > d {
 				cancel()

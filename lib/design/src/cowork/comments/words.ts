@@ -8,6 +8,7 @@ export type CommentWord =
   | "comment.reply"
   | "comment.send"
   | "comment.count"
+  | "comment.countOne"
   | "comment.all"
   | "comment.none"
   | "comment.unread"

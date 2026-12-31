@@ -48,6 +48,7 @@ import { KeyringNotice } from "./computer/KeyringNotice";
 import { Cowork } from "./cowork/Cowork";
 import { type CoworkOpening } from "./cowork/coworkKept";
 import { VIEW_KEYS, VIEWS } from "@garam/design/cowork/editor/keys";
+import { keys } from "@garam/design/lib/keys";
 import type { ViewType } from "@garam/design/cowork/port/model";
 import { Chat } from "./chat/Chat";
 import type { OfferViews } from "./cowork/CoworkPageScreen";
@@ -70,6 +71,7 @@ import { useDue } from "./cowork/CoworkItem";
 import { FirstBot } from "./bots/FirstBot";
 import { FarsContext, useFars } from "./far/useFars";
 import { NewBotCard } from "./bots/NewBotCard";
+import { failedParts } from "./bots/madeParts";
 import { type Core, ListingState, type OpenedChat } from "./core/place";
 import { PlaceStateContext } from "./computer/PlaceState";
 import { DaemonAnsweredContext } from "./lib/useDaemonRead";
@@ -103,6 +105,7 @@ import { useStored } from "./lib/stored";
 import { usePlaces } from "./menu/places";
 
 import { useFormat, useT } from "./i18n";
+import { useBotsHere } from "./lib/platform";
 import { useSession } from "./auth/useSession";
 import { useOrganizations } from "./orgs/useOrganizations";
 import { useBotList } from "./bots/useBotList";
@@ -166,6 +169,7 @@ function Toasts({ children }: { children: ReactNode }) {
 function Screens({ core }: { core: Core }) {
   const t = useT();
   const remote = useRemoteBuilt(core);
+  const botsHere = useBotsHere();
   const fars = useContext(FarsContext);
   const format = useFormat();
   const due = useDue();
@@ -322,6 +326,16 @@ function Screens({ core }: { core: Core }) {
   // its own screen says why.
   useEffect(() => {
     if (view !== undefined || hub === undefined) return;
+    // Where no bot runs there is none to make: the chats with the bots
+    // of another PC or an organization, else the person's own documents.
+    if (!botsHere) {
+      if (!fars.pcs) return;
+      if (fars.pcs.length || looks.size) {
+        setAt(org?.id);
+        setView("chat");
+      } else setView("documents");
+      return;
+    }
     if (!state.read) {
       // A PC whose service is off and whose hub knows no bot has not
       // made one yet: its first screen starts the service itself
@@ -338,7 +352,7 @@ function Screens({ core }: { core: Core }) {
     }
     // Unread participants leave no telling that there is no bot.
     else setView(hub ? "first" : "bots");
-  }, [view, state.read, state.blocked, hub, looks, org, fars.pcs]);
+  }, [view, state.read, state.blocked, hub, looks, org, fars.pcs, botsHere]);
 
   // Back and Forward, which walk the screens shown. What a click or the
   // search had opened goes, as it does on leaving for another screen.
@@ -429,7 +443,10 @@ function Screens({ core }: { core: Core }) {
   const created = (bot: Participant) => {
     setHub((all) => [...(all ?? []), bot]);
     retry();
-    chatWith(bot.id);
+    // A bot that was not given all it was to is shown on its own screen,
+    // which says so (A-6).
+    if (failedParts(bot.id).length === 0) return chatWith(bot.id);
+    go("bots", () => setOpen(bot.id));
   };
   const showSection = (to: SettingsSection) => {
     // The screen already shown keeps what is being written on it.
@@ -601,7 +618,7 @@ function Screens({ core }: { core: Core }) {
             month: "short",
             day: "numeric",
             weekday: "short",
-            hour: "2-digit",
+            hour: "numeric",
             minute: "2-digit",
           })
         : undefined,
@@ -632,7 +649,7 @@ function Screens({ core }: { core: Core }) {
       label: t("commands.viewAs", { view: t(`cowork.ui.view.${view}`) }),
       group: "view",
       icon: <ZapIcon />,
-      keys: VIEW_KEYS[i],
+      keys: keys(VIEW_KEYS[i]!),
       run: () => showView?.(view),
     })),
     ...(inCowork ? (coworkCommands ?? []) : []).map((one): Command => ({
@@ -671,6 +688,7 @@ function Screens({ core }: { core: Core }) {
       role?.org === orgId ? role : undefined,
       undefined,
       remote,
+      botsHere,
     ).map((to): Command => ({
       key: `settings:${to}`,
       label: t(SECTION_WORDS[to]),
@@ -777,6 +795,7 @@ function Screens({ core }: { core: Core }) {
                       shown === "chat") &&
                     !signingIn
                   }
+                  full={shown === "new" && !signingIn}
                   // A screen of another organization than the menu's
                   // keeps its list beside itself.
                   nests={
@@ -916,24 +935,30 @@ function Screens({ core }: { core: Core }) {
                         </>
                       }
                       newChat={
-                        <Button
-                          variant="ghost"
-                          size="icon-xs"
-                          className="text-muted-foreground"
-                          aria-label={t("chat.new")}
-                          title={t("chat.new")}
-                          aria-haspopup="dialog"
-                          onClick={() => {
-                            const ask = () => {
-                              setFolded(false);
-                              setFinding(true);
-                            };
-                            if (shown === "chat") ask();
-                            else go("chat", ask);
-                          }}
-                        >
-                          <PlusIcon aria-hidden className="size-4" />
-                        </Button>
+                        // Where no bot runs, "+" stands only where there
+                        // is one of elsewhere to chat with.
+                        (botsHere ||
+                          fars.bots.length > 0 ||
+                          looks.size > 0) && (
+                          <Button
+                            variant="ghost"
+                            size="icon-xs"
+                            className="text-muted-foreground"
+                            aria-label={t("chat.new")}
+                            title={t("chat.new")}
+                            aria-haspopup="dialog"
+                            onClick={() => {
+                              const ask = () => {
+                                setFolded(false);
+                                setFinding(true);
+                              };
+                              if (shown === "chat") ask();
+                              else go("chat", ask);
+                            }}
+                          >
+                            <PlusIcon aria-hidden className="size-4" />
+                          </Button>
+                        )
                       }
                       action={
                         active === "documents" ? (
@@ -974,7 +999,8 @@ function Screens({ core }: { core: Core }) {
                           </>
                         ) : (
                           active === "teams" &&
-                          teamsPart === "bots" && (
+                          teamsPart === "bots" &&
+                          botsHere && (
                             <Button
                               variant="ghost"
                               size="icon-xs"

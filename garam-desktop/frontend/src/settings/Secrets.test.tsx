@@ -570,11 +570,7 @@ test("changes a model key's models and limit and keeps its value", async () => {
     within(card).getByText(
       `3000 tokens per day, counted anew at ${clock(
         dayLimitEnds(),
-        (at, options) =>
-          new Date(at).toLocaleTimeString("en-US", {
-            hourCycle: "h23",
-            ...options,
-          }),
+        (at, options) => new Date(at).toLocaleTimeString("en-US", options),
       )}`,
     ),
   ).toBeTruthy();

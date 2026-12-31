@@ -47,16 +47,34 @@
   "working": "Working",
   "tasksTitle": "Tasks",
   "tasksOpen": "Open {count}",
-  "@tasksOpen": {"placeholders": {"count": {"type": "int"}}},
+  "@tasksOpen": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "tasksDone": "Done {count}",
-  "@tasksDone": {"placeholders": {"count": {"type": "int"}}},
+  "@tasksDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "tasksNone": "No tasks",
   "stageDelivered": "Delivered",
   "stageDoing": "In progress",
   "stageWaiting": "Waiting",
   "stageDone": "Done",
   "workSteps": "{count, plural, one{1 step} other{{count} steps}}",
-  "@workSteps": {"placeholders": {"count": {"type": "int"}}},
+  "@workSteps": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "workWorking": "Working",
   "workWaiting": "Waiting",
   "workStopping": "Stopping",
@@ -68,7 +86,13 @@
   "workLog": "Work log",
   "stepOutputCut": "The rest of the output is on the PC.",
   "stepExit": "Exit code {code}",
-  "@stepExit": {"placeholders": {"code": {"type": "int"}}},
+  "@stepExit": {
+    "placeholders": {
+      "code": {
+        "type": "int"
+      }
+    }
+  },
   "answerOnPc": "Answer it on your PC",
   "answerWhenOn": "You can answer once the PC is on",
   "answerSending": "Sending",
@@ -179,6 +203,14 @@
   "unreachable": "garam cannot be reached now. Try again in a while.",
   "account": "Account",
   "signOut": "Sign out",
+  "wayAdded": "{name} sign-in was connected on {date}. If this was not you, check your sign-in methods.",
+  "@wayAdded": {"placeholders": {"name": {"type": "String"}, "date": {"type": "DateTime", "format": "MMMMd"}}},
+  "wayRemoved": "{name} sign-in was disconnected on {date}. If this was not you, check your sign-in methods.",
+  "@wayRemoved": {"placeholders": {"name": {"type": "String"}, "date": {"type": "DateTime", "format": "MMMMd"}}},
+  "wayAddedOther": "A sign-in method was connected on {date}. If this was not you, check your sign-in methods.",
+  "@wayAddedOther": {"placeholders": {"date": {"type": "DateTime", "format": "MMMMd"}}},
+  "wayRemovedOther": "A sign-in method was disconnected on {date}. If this was not you, check your sign-in methods.",
+  "@wayRemovedOther": {"placeholders": {"date": {"type": "DateTime", "format": "MMMMd"}}},
   "signInMethods": "Sign-in methods",
   "methodsAccount": "Account: {name}",
   "@methodsAccount": {
@@ -301,15 +333,33 @@
   "madeWith": "It was made with {provider}. Sign in to it to add a password.",
   "madeWithAppleElsewhere": "It was made with Apple. Sign in with Apple on an iPhone or the web to add a password.",
   "createSeparate": "Create a new account",
-  "@madeWith": {"placeholders": {"provider": {"type": "String"}}},
+  "@madeWith": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
   "deleteAccount": "Delete account",
   "deleteSignInAgain": "Sign in again, and you are asked once more before anything is deleted.",
   "deletionAccount": "Account: {name}",
-  "@deletionAccount": {"placeholders": {"name": {"type": "String"}}},
+  "@deletionAccount": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "deletionLine": "You are signed out everywhere now, and your account is erased for good in 7 days.",
   "deletionKeep": "To keep the account, sign in again within 7 days and choose “Keep account”.",
   "deletionServices": "{count, plural, =1{1 service you connected is disconnected now.} other{{count} services you connected are disconnected now.}}",
-  "@deletionServices": {"placeholders": {"count": {"type": "int"}}},
+  "@deletionServices": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "deletionStays": "What you wrote for an organization stays without your name. The names and instructions of your bots there stay too.",
   "deletionPages": "An owner will be able to see the organization’s pages that only you could.",
   "deletionPc": "Bots and documents on your PC stay. Delete them in the app on the PC.",
@@ -317,17 +367,36 @@
   "deletionFirst": "Hand over or delete these first:",
   "handOver": "Hand over",
   "handOverOrg": "Hand over {org}",
-  "@handOverOrg": {"placeholders": {"org": {"type": "String"}}},
+  "@handOverOrg": {
+    "placeholders": {
+      "org": {
+        "type": "String"
+      }
+    }
+  },
   "deleteOrg": "Delete",
   "deleteOrgNamed": "Delete {org}",
-  "@deleteOrgNamed": {"placeholders": {"org": {"type": "String"}}},
+  "@deleteOrgNamed": {
+    "placeholders": {
+      "org": {
+        "type": "String"
+      }
+    }
+  },
   "deletionUnsure": "We could not tell whether the deletion was requested. Sign in again to see.",
   "deletionNotNow": "Your account cannot be deleted right now.",
   "accountUnread": "Your account could not be checked.",
   "accountNotNow": "Your account cannot be checked right now.",
   "deletionOff": "Account deletion is not available yet.",
   "erasedOn": "This account will be erased on {day}.",
-  "@erasedOn": {"placeholders": {"day": {"type": "DateTime", "format": "yMMMMd"}}},
+  "@erasedOn": {
+    "placeholders": {
+      "day": {
+        "type": "DateTime",
+        "format": "yMMMMd"
+      }
+    }
+  },
   "erasing": "This account is being deleted.",
   "notErasedYet": "Not erased yet because of:",
   "keepFirst": "Keep the account, hand these over or delete them, then ask again.",
@@ -343,22 +412,65 @@
   "scanFailed": "The camera cannot be opened",
   "scanSettings": "Open Settings",
   "signAddReason": "Add a device: {name}",
-  "@signAddReason": {"placeholders": {"name": {"type": "String"}}},
+  "@signAddReason": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "signRemoveReason": "Remove a device: {name}",
-  "@signRemoveReason": {"placeholders": {"name": {"type": "String"}}},
+  "@signRemoveReason": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "signStartOverReason": "Start a new list of devices",
   "sendReasonAllow": "Confirm it is you to allow the send to {recipient}",
-  "@sendReasonAllow": {"placeholders": {"recipient": {"type": "String"}}},
+  "@sendReasonAllow": {
+    "placeholders": {
+      "recipient": {
+        "type": "String"
+      }
+    }
+  },
   "sendReasonReject": "Confirm it is you to refuse the send to {recipient}",
-  "@sendReasonReject": {"placeholders": {"recipient": {"type": "String"}}},
+  "@sendReasonReject": {
+    "placeholders": {
+      "recipient": {
+        "type": "String"
+      }
+    }
+  },
   "linkScan": "Scan QR code",
   "linkAim": "Point at your PC's or phone's QR code",
   "linkAsk": "Connect to {pc}?",
-  "@linkAsk": {"placeholders": {"pc": {"type": "String"}, "joiner": {"type": "String"}}},
+  "@linkAsk": {
+    "placeholders": {
+      "pc": {
+        "type": "String"
+      },
+      "joiner": {
+        "type": "String"
+      }
+    }
+  },
   "linkAllowOnPc": "Allow it on the PC too.",
   "linkConnect": "Connect",
   "linkErasesOther": "Another account's connection left on this phone is removed.",
   "linked": "Connected to {pc}",
-  "@linked": {"placeholders": {"pc": {"type": "String"}, "joiner": {"type": "String"}}},
+  "@linked": {
+    "placeholders": {
+      "pc": {
+        "type": "String"
+      },
+      "joiner": {
+        "type": "String"
+      }
+    }
+  },
   "linkBegin": "Start",
   "linkFailed": "Could not connect. Show a new QR code on your other device.",
   "close": "Close",
@@ -367,22 +479,64 @@
   "botPc": "PC with your bots",
   "botPcConnected": "PC with your bots, connected",
   "linkedWhen": "Connected {when}",
-  "@linkedWhen": {"placeholders": {"when": {"type": "String"}}},
+  "@linkedWhen": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
   "removeDevice": "Remove",
   "removeNamed": "Remove {name}",
-  "@removeNamed": {"placeholders": {"name": {"type": "String"}}},
+  "@removeNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "addDevice": "Add a device",
   "removeAsk": "Remove {name}?",
-  "@removeAsk": {"placeholders": {"name": {"type": "String"}, "joiner": {"type": "String"}}},
+  "@removeAsk": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "joiner": {
+        "type": "String"
+      }
+    }
+  },
   "removeMeans": "It gets no more chats and cannot talk to your bots. Chats it already has may stay on it.",
   "removed": "Removed",
   "removeFailed": "Could not remove it. Try again.",
   "unconfirmed": "{pc} has not confirmed yet",
-  "@unconfirmed": {"placeholders": {"pc": {"type": "String"}, "joiner": {"type": "String"}}},
+  "@unconfirmed": {
+    "placeholders": {
+      "pc": {
+        "type": "String"
+      },
+      "joiner": {
+        "type": "String"
+      }
+    }
+  },
   "unconfirmedThen": "To block it now, turn off \"Use from other devices\" on {pc}.",
-  "@unconfirmedThen": {"placeholders": {"pc": {"type": "String"}}},
+  "@unconfirmedThen": {
+    "placeholders": {
+      "pc": {
+        "type": "String"
+      }
+    }
+  },
   "unconfirmedMany": "{count} PCs have not confirmed yet",
-  "@unconfirmedMany": {"placeholders": {"count": {"type": "int"}}},
+  "@unconfirmedMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "unconfirmedThenMany": "To block it now, turn off \"Use from other devices\" on each of them.",
   "listBehind": "This list is not the latest.",
   "listForked": "This phone's list and garam's have parted, so no device can be added or removed.",
@@ -392,13 +546,31 @@
   "addViewerPc": "A PC that only chats",
   "addAim": "Aim at the new PC's QR code",
   "addAsk": "Allow {pc}?",
-  "@addAsk": {"placeholders": {"pc": {"type": "String"}, "joiner": {"type": "String"}}},
+  "@addAsk": {
+    "placeholders": {
+      "pc": {
+        "type": "String"
+      },
+      "joiner": {
+        "type": "String"
+      }
+    }
+  },
   "addGives": "It can read every chat with the bots on your PC and talk to them.",
   "addGivesHost": "You can talk to this PC's bots from this phone.",
   "addUnasked": "Cancel if you did not start this.",
   "allowPc": "Allow",
   "added": "Allowed {pc}",
-  "@added": {"placeholders": {"pc": {"type": "String"}, "joiner": {"type": "String"}}},
+  "@added": {
+    "placeholders": {
+      "pc": {
+        "type": "String"
+      },
+      "joiner": {
+        "type": "String"
+      }
+    }
+  },
   "addedThen": "Now choose Connect on the new PC.",
   "confirmed": "OK",
   "addFailed": "Could not allow it. Show the QR code on the new PC again.",
@@ -406,16 +578,7 @@
   "addWhat": "What do you add?",
   "kindPc": "PC",
   "kindPcWhen": "To use the garam app on a new PC",
-  "kindBrowser": "Browser",
-  "kindBrowserWhen": "To chat on the web without the garam app",
-  "addAimBrowser": "Point at the QR code in the browser",
-  "addAskBrowser": "Allow this\nbrowser?",
   "addViewerPhone": "A phone for chats only",
-  "addViewerBrowser": "A browser for chats only",
-  "addGivesBrowser": "It can chat with the bots of PCs that have \"Use on the web\" on.",
-  "addedBrowser": "The browser is allowed",
-  "addedBrowserThen": "To chat with a PC's bots, turn on \"Use on the web\"\nin that PC's garam settings.",
-  "addFailedBrowser": "Could not allow it. Show the QR code in the browser again.",
   "moreBelow": "There is more below",
   "sendUnknown": "It is not known whether it was sent. Check on your PC",
   "sendOnPc": "See it on your PC to send it",
@@ -437,28 +600,52 @@
   "showHow": "Sign in to the garam app on the new phone,\ntap \"Scan QR code\", then \"Connect\".",
   "showCode": "The QR code for the new phone",
   "leftMinutes": "{minutes} min {seconds} s left",
-  "@leftMinutes": {"placeholders": {"minutes": {"type": "int"}, "seconds": {"type": "int"}}},
+  "@leftMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "leftSeconds": "{seconds} s left",
-  "@leftSeconds": {"placeholders": {"seconds": {"type": "int"}}},
+  "@leftSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "lateTitle": "Two minutes passed,\nso we stopped",
   "lateThen": "Start again for a new QR code.",
   "startAgain": "Start again",
   "addedThenPhone": "The new phone connects shortly.",
-  "addFailedNumbers": "Could not add it. Start again from the beginning in the browser.",
+  "addFailedNumbers": "Could not add it. Start again from the beginning on the new PC.",
   "addEnded": "That request had ended, so nothing was allowed.",
   "addFailedPhone": "Could not allow it. Show a new QR code.",
   "linkAskPhone": "Connect to {name}?",
-  "@linkAskPhone": {"placeholders": {"name": {"type": "String"}, "joiner": {"type": "String"}}},
+  "@linkAskPhone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "joiner": {
+        "type": "String"
+      }
+    }
+  },
   "linkAllowOnPhone": "Allow it on your other phone too.",
   "addByNumbers": "Connect with numbers",
-  "numTitle": "Type the number\nthe browser shows",
-  "numLine": "It shows once you sign in to garam there.",
-  "numShowTitle": "Type this number\nin the browser",
-  "numShowNext": "Type it in the browser,\nthen press \"Next\".",
+  "numTitle": "Type the number\nthe new PC shows",
+  "numLine": "It shows once you choose \"Connect\" there.",
+  "numShowTitle": "Type this number\non the new PC",
+  "numShowNext": "Type it on the new PC,\nthen press \"Next\".",
   "next": "Next",
   "numWrongTitle": "The number differs,\nso connecting stopped",
-  "numWrongThen": "Start again on this phone and\nthe browser, with new numbers.",
-  "numLateThen": "Start again on this phone\nand the browser.",
+  "numWrongThen": "Start again on this phone and\nthe new PC, with new numbers.",
+  "numLateThen": "Start again on this phone\nand the new PC.",
   "numBlockedTitle": "Five wrong numbers",
   "numBlockedThen": "You can try again in an hour.",
   "forgotPassword": "Forgot your password?",
@@ -471,7 +658,13 @@
   "mailOff": "This server sends no mail.",
   "signsOthersOut": "All other devices will be signed out.",
   "madeWithElsewhere": "This account was made with {provider}. Sign in with {provider} on a device that offers it, or on the web, to add a password.",
-  "@madeWithElsewhere": {"placeholders": {"provider": {"type": "String"}}},
+  "@madeWithElsewhere": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
   "notifications": "Notifications",
   "notificationsSays": "Tells you when a message arrives",
   "notificationsBlocked": "Turned off in your phone's settings",
@@ -481,20 +674,83 @@
   "notifyAskSays": "We'll tell you when a new message arrives.\nNotifications never show what was said.",
   "notifyDecline": "Don't allow",
   "notifyAccept": "Allow",
+  "startOverNone": "I have none of my devices",
+  "startOverTitle": "Start a new list\nof devices?",
+  "startOverEasier": "If you still have one of your devices, allowing this phone from it is easier.",
+  "startOverPcs": "Every PC and other device has to be connected again",
+  "startOverChats": "Your chats stay on your PCs",
+  "startOverWaiting": "Messages waiting for a PC to turn on are deleted",
+  "startOverDo": "Start over",
+  "startOverFailed": "The new list was not made. Try again.",
+  "startOverDone": "The new list is made",
+  "startOverThen": "On the PC, in Settings, Devices, press \"Connect to a new list\"\nand scan the QR code it shows.",
+  "otherList": "The account's list of devices\nis not this phone's.",
+  "relink": "Link again",
+  "startOverLost": "Sign out a lost device",
+  "startOverNewPc": "On a PC you connect for the first time, turn on remote use.",
+  "startOverAllow": "Get allowed by that device",
+  "startOverMoved": "Another device started a new list meanwhile. Allow this phone from that device.",
+  "startOverCheck": "Check again",
+  "startOverUnknown": "It is not yet known whether the list was made. Check the connection, then check again.",
+  "startOverNoLock": "Turn on a screen lock in the phone's settings, then try again.",
+  "startOverFinal": "This cannot be undone.",
+  "later": "Later",
   "connect": "Connect",
   "connectNamed": "Connect {way}",
-  "@connectNamed": {"placeholders": {"way": {"type": "String"}}},
+  "@connectNamed": {
+    "placeholders": {
+      "way": {
+        "type": "String"
+      }
+    }
+  },
   "connected": "{way} sign-in was connected.",
-  "@connected": {"placeholders": {"way": {"type": "String"}}},
+  "@connected": {
+    "placeholders": {
+      "way": {
+        "type": "String"
+      }
+    }
+  },
   "connectNot": "This cannot be connected",
   "connectElsewhere": "Another account uses this {way} account. Accounts cannot be merged.",
-  "@connectElsewhere": {"placeholders": {"way": {"type": "String"}}},
+  "@connectElsewhere": {
+    "placeholders": {
+      "way": {
+        "type": "String"
+      }
+    }
+  },
   "connectAsk": "Connect {way} sign-in to the account {account}?",
-  "@connectAsk": {"placeholders": {"account": {"type": "String"}, "way": {"type": "String"}}},
+  "@connectAsk": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      },
+      "way": {
+        "type": "String"
+      }
+    }
+  },
   "connectWhose": "This is the {way} account of {name}. You can sign in with {way} from now on.",
-  "@connectWhose": {"placeholders": {"name": {"type": "String"}, "way": {"type": "String"}}},
+  "@connectWhose": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "way": {
+        "type": "String"
+      }
+    }
+  },
   "connectThen": "You can sign in with {way} from now on.",
-  "@connectThen": {"placeholders": {"way": {"type": "String"}}},
+  "@connectThen": {
+    "placeholders": {
+      "way": {
+        "type": "String"
+      }
+    }
+  },
   "connectDecline": "Don't connect",
   "connectEmail": "Connect email",
   "connecting": "Connecting…",
@@ -504,5 +760,63 @@
   "emailAlready": "An email is already connected. The address you typed was not added.",
   "emailFirstPassword": "Email sign-in is connected. Its password may be the first one you typed.",
   "changePasswordWeb": "Change the password on garam.sh",
-  "offersUnread": "The ways you can connect weren't read."
+  "offersUnread": "The ways you can connect weren't read.",
+  "approvalLost": "This phone's approval key is gone. Turning the screen lock off removes it.",
+  "startOverWaits": "A new list is not confirmed yet",
+  "giveUp": "Give up",
+  "sessions": "Signed-in devices",
+  "iphoneApp": "iPhone app",
+  "androidApp": "Android app",
+  "otherDevices": "Other devices",
+  "browser": "Browser",
+  "anApp": "App",
+  "usedToday": "Used today",
+  "usedYesterday": "Used yesterday",
+  "usedOn": "Used {date}",
+  "@usedOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "signedInOn": "Signed in {date}",
+  "@signedInOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "signOutNamed": "Sign out {name}",
+  "@signOutNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "signOutDeviceAsk": "Sign out of\n{name}?",
+  "@signOutDeviceAsk": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "signOutDeviceMeans": "Using garam on that device takes signing in again.",
+  "signOutOthers": "Sign out all other devices",
+  "signOutOthersAsk": "Sign out of\nall other devices?",
+  "signOutOthersMeans": "Every device but this phone has to sign in again.",
+  "signedOutOf": "Signed out of {name}.",
+  "@signedOutOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "signOutDeviceFailed": "Could not sign out. Try again.",
+  "sessionsUnread": "Could not read\nthe signed-in devices",
+  "sessionsUnreadWhy": "Check your internet connection."
 }

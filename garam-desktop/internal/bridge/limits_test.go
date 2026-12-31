@@ -3,6 +3,7 @@ package bridge
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"net"
@@ -20,7 +21,10 @@ import (
 // hostile joins a bridge of the PC to a side that speaks yamux by itself.
 func hostile(t *testing.T, targets map[string]Target) (*Bridge, *yamux.Session, net.Conn) {
 	t.Helper()
-	l, err := net.Listen("unix", filepath.Join(t.TempDir(), "s"))
+	dir, err := os.MkdirTemp("", "b") // a path with room for a socket on every system
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	l, err := net.Listen("unix", filepath.Join(dir, "s"))
 	require.NoError(t, err)
 	defer func() { _ = l.Close() }()
 	pc, err := net.Dial("unix", l.Addr().String())
@@ -185,6 +189,53 @@ func TestSettle_BoundsTheFirstWords(t *testing.T) {
 		began := time.Now()
 		_, err := readName(here)
 		require.ErrorIs(t, err, os.ErrDeadlineExceeded)
+		assert.Equal(t, settle, time.Since(began))
+	})
+}
+
+// failsOnce is a listener whose first connection cannot be taken.
+type failsOnce struct {
+	net.Listener
+	failed bool
+}
+
+func (l *failsOnce) Accept() (net.Conn, error) {
+	if !l.failed {
+		l.failed = true
+		return nil, errors.New("too many open files")
+	}
+	return l.Listener.Accept()
+}
+
+func TestOffer_GoesOnAfterAConnectionItCouldNotTake(t *testing.T) {
+	defer func(was func(net.Conn) (int, error)) { peerUID = was }(peerUID)
+	peerUID = func(net.Conn) (int, error) { return os.Geteuid(), nil }
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	came, over := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(over)
+		offer(t.Context(), &failsOnce{Listener: l}, func(context.Context, net.Conn) error { close(came); return nil }, slog.New(slog.DiscardHandler))
+	}()
+	c, err := net.Dial("tcp", l.Addr().String())
+	require.NoError(t, err)
+	defer func() { _ = c.Close() }()
+	for _, done := range []chan struct{}{came, over} {
+		select {
+		case <-done:
+		case <-time.After(10 * time.Second):
+			t.Fatal("it did not go on, or did not end")
+		}
+		_ = l.Close()
+	}
+}
+
+func TestPass_WaitsForNoAppThatSaysNothing(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		here, there := net.Pipe()
+		defer func() { _, _ = here.Close(), there.Close() }()
+		began := time.Now()
+		require.ErrorIs(t, (&Bridge{}).pass(t.Context(), here), os.ErrDeadlineExceeded)
 		assert.Equal(t, settle, time.Since(began))
 	})
 }

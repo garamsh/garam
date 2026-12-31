@@ -14,7 +14,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garamsh/garam/bot/api/egresssocket"
 	"github.com/garamsh/garam/garam-desktop/internal/bridge"
 )
 
@@ -40,45 +39,61 @@ func asks(t *testing.T, socket, word string) string {
 	return string(said)
 }
 
-// An app that finds the holder's folder reaches the Linux's ends by it.
-func TestOffer_GivesTheAppTheLinuxsEnds(t *testing.T) {
-	f, told, gateway := folder(t), t.TempDir(), t.TempDir()
-	pc, linux := pipes(t)
-	b, _ := join(t, pc, linux, f.Targets(), map[string]bridge.Target{
-		bridge.Daemon: bridge.Socket(upper(t)), bridge.Egress: bridge.Socket(upper(t)), bridge.Lists: bridge.Files(told, gateway),
+// offers has b offer the Linux's ends in f until it ends, and waits until
+// they are there.
+func offers(t *testing.T, b *bridge.Bridge, f bridge.Folder) (over <-chan error) {
+	t.Helper()
+	ended, done := make(chan error, 1), make(chan struct{})
+	go func() {
+		defer close(done)
+		ended <- b.Offer(context.Background(), f)
+	}()
+	t.Cleanup(func() {
+		_ = b.Close()
+		<-done
 	})
-	ctx, stop := context.WithCancel(t.Context())
-	over := make(chan error, 1)
-	go func() { over <- b.Offer(ctx, f) }()
-	hosts := egresssocket.ID("ada") + ".hosts"
-	require.Eventually(t, func() bool { return f.Put(t.Context(), hosts, []byte("one")) == nil }, 5*time.Second, 10*time.Millisecond)
-	require.Eventually(t, func() bool { return len(names(t, string(f))) == 3 }, 5*time.Second, 10*time.Millisecond)
+	for _, socket := range []string{f.Daemon(), f.Egress(), filepath.Join(string(f), bridge.Lists)} {
+		require.Eventually(t, func() bool { _, err := os.Stat(socket); return err == nil }, 5*time.Second, 10*time.Millisecond)
+	}
+	return ended
+}
+
+// An app that finds the holder's folder reaches the Linux's ends by it,
+// and no one else's program does.
+func TestOffer_GivesTheAppTheLinuxsEnds(t *testing.T) {
+	f := folder(t)
+	pc, linux := pipes(t)
+	b, _ := join(t, pc, linux, f.Targets(), map[string]bridge.Target{bridge.Daemon: bridge.Socket(upper(t)), bridge.Egress: bridge.Socket(upper(t))})
+	over := offers(t, b, f)
 	assert.Equal(t, "ONE", asks(t, f.Daemon(), "one"))
 	assert.Equal(t, "TWO", asks(t, f.Egress(), "two"))
+	assert.Len(t, names(t, string(f)), 3, "nothing is left beside them")
 	for _, name := range names(t, string(f)) {
 		info, err := os.Stat(filepath.Join(string(f), name))
 		require.NoError(t, err)
 		assert.Equal(t, os.FileMode(0o600), info.Mode().Perm(), name)
 	}
-
-	// Each app says its lists anew, and the last one said is there.
-	require.NoError(t, f.Put(t.Context(), hosts, []byte("two")))
-	got, err := os.ReadFile(filepath.Join(gateway, hosts))
-	require.NoError(t, err)
-	assert.Equal(t, "two", string(got))
-	require.NoError(t, f.Remove(t.Context(), hosts))
-	assert.Empty(t, names(t, gateway))
-	for _, name := range []string{bridge.PCAddresses, bridge.PCMemory, "control"} {
-		require.ErrorIs(t, f.Put(t.Context(), name, []byte(`{"networks":[]}`)), bridge.ErrRefused, name)
-		require.ErrorIs(t, f.Remove(t.Context(), name), bridge.ErrRefused, name)
-	}
-	assert.Empty(t, names(t, told), "the holder alone tells of the PC")
-
-	stop()
-	require.NoError(t, <-over)
-	_, err = net.Dial("unix", f.Daemon())
+	require.NoError(t, b.Close())
+	require.NoError(t, take(t, over, "the end of what is offered"))
+	_, err := net.Dial("unix", f.Daemon())
 	require.Error(t, err)
-	require.Error(t, f.Put(t.Context(), hosts, nil))
+	require.Error(t, f.Put(t.Context(), "models-listed", nil))
+}
+
+func TestOffer_AnswersNoOtherPersonsProgram(t *testing.T) {
+	t.Cleanup(bridge.SetPeerUID(os.Geteuid() + 1))
+	f := folder(t)
+	pc, linux := pipes(t)
+	b, _ := join(t, pc, linux, nil, map[string]bridge.Target{bridge.Daemon: bridge.Socket(upper(t))})
+	offers(t, b, f)
+	c, err := net.Dial("unix", f.Daemon())
+	require.NoError(t, err)
+	defer func() { _ = c.Close() }()
+	require.NoError(t, c.SetDeadline(time.Now().Add(5*time.Second)))
+	_, _ = io.WriteString(c, "one\n")
+	said, err := io.ReadAll(c)
+	require.NotErrorIs(t, err, os.ErrDeadlineExceeded)
+	assert.Empty(t, said)
 }
 
 func TestOffer_IsInAFolderOfThePersonsAlone(t *testing.T) {
@@ -88,6 +103,14 @@ func TestOffer_IsInAFolderOfThePersonsAlone(t *testing.T) {
 	b, _ := join(t, pc, linux, nil, nil)
 	require.ErrorContains(t, b.Offer(t.Context(), f), "open to other accounts")
 	assert.Empty(t, names(t, string(f)))
+
+	// Nor is a socket there taken for the app's or the holder's.
+	require.NoError(t, os.Symlink(upper(t), f.TokenBroker()))
+	require.NoError(t, os.Symlink(upper(t), filepath.Join(string(f), bridge.Lists)))
+	require.ErrorContains(t, f.Put(t.Context(), "models-listed", nil), "open to other accounts")
+	near, far := net.Pipe()
+	defer func() { _, _ = near.Close(), far.Close() }()
+	require.ErrorContains(t, f.Targets()[bridge.TokenBroker](t.Context(), near), "open to other accounts")
 }
 
 // The gateway's question for a token waits for an app that is replaced.
@@ -110,4 +133,17 @@ func TestTargets_HaveTheTokenBrokerAloneAndWaitForTheApp(t *testing.T) {
 	said, err := io.ReadAll(c)
 	require.NoError(t, err)
 	assert.Equal(t, "A TOKEN", string(said))
+}
+
+// A bridge that ends does not wait for an app that is not there.
+func TestTargets_EndWithTheStream(t *testing.T) {
+	f := folder(t)
+	pc, linux := pipes(t)
+	b, fromLinux := join(t, pc, linux, f.Targets(), nil)
+	c, err := fromLinux.Dial(t.Context(), bridge.TokenBroker)
+	require.NoError(t, err)
+	defer func() { _ = c.Close() }()
+	closed := make(chan error, 1)
+	go func() { closed <- b.Close() }()
+	require.NoError(t, take(t, closed, "the end of the bridge"))
 }

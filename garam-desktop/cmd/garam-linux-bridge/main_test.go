@@ -75,8 +75,8 @@ func TestBridge_OverAProgramsStandardInputAndOutput(t *testing.T) {
 	go func() {
 		defer close(told)
 		b.Tell(telling, bridge.Told{
-			Addresses: func() ([]netip.Prefix, error) { return []netip.Prefix{netip.MustParsePrefix("192.0.2.7/24")}, nil },
-			Memory:    func() (bridge.Memory, error) { return bridge.Memory{Total: 8 << 30, Available: 1 << 30}, nil },
+			Addresses: func(context.Context) ([]netip.Prefix, error) { return []netip.Prefix{netip.MustParsePrefix("192.0.2.7/24")}, nil },
+			Memory:    func(context.Context) (bridge.Memory, error) { return bridge.Memory{Total: 8 << 30, Available: 1 << 30}, nil },
 		})
 	}()
 	for _, name := range []string{bridge.PCAddresses, bridge.PCMemory} {

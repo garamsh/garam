@@ -413,7 +413,7 @@ func (w waiting) cards(ctx context.Context, _ map[string]string, to heldSends) (
 	}
 	var all []remote.Waiting
 	for _, c := range cards {
-		if c.RefKind == cardask.RefQuestion || c.Unread && c.RefKind != "" {
+		if c.Kind == card.KindCall || c.RefKind == cardask.RefQuestion || c.Unread && c.RefKind != "" {
 			continue
 		}
 		of, known := to[c.RefKind][c.Ref]
@@ -467,7 +467,8 @@ func (w waiting) cardsOf(ctx context.Context, bot string) ([]remote.Waiting, err
 	}
 	var all []remote.Waiting
 	for _, c := range cards {
-		if c.RefKind == "" {
+		// A call is answered on this PC alone, and shown nowhere else.
+		if c.RefKind == "" && c.Kind != card.KindCall {
 			all = append(all, waitingCard(c, tells{}))
 		}
 	}

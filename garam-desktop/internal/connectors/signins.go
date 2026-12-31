@@ -95,6 +95,12 @@ func (s *service) signedIn(ctx context.Context, p Provider, tokens Tokens) (Conn
 		if c.Provider != p.Key {
 			continue
 		}
+		// Before the tokens, so that no call asked before reaches the
+		// account they are of.
+		c.Connected = rand.Text()
+		if err := s.repository.Connected(ctx, c.ID, c.Connected); err != nil {
+			return Connector{}, err
+		}
 		if err := s.keep(ctx, c, tokens); err != nil {
 			return Connector{}, err
 		}

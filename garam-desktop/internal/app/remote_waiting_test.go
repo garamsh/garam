@@ -158,6 +158,20 @@ func TestRemoteHub_ListsACardOnceAndWhereTheInboxDoes(t *testing.T) {
 	}, all["card:send"])
 }
 
+func TestRemoteHub_TellsNoDeviceOfACall(t *testing.T) {
+	h := newRemoteHub(t)
+	h.WithWaiting(app.Waits{
+		Cards: waitingCards{asked("call", "mira", card.KindCall, "", false)},
+		Inbox: waitingInbox{}, Messages: allHeld{},
+	})
+
+	inChat, err := h.Cards(t.Context(), "mira")
+
+	require.NoError(t, err)
+	assert.Empty(t, inChat)
+	assert.Empty(t, byKey(t, h))
+}
+
 func TestRemoteHub_TellsWhomWhatWaitsIsTo(t *testing.T) {
 	h := newRemoteHub(t)
 	tasks := []bottool.HeldTask{

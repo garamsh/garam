@@ -79,7 +79,14 @@ func TestTakeOver_ARunThatIsEndingCountsAsItsRunnerOrItsRecordSays(t *testing.T)
 				_ = runner.Process.Kill()
 				_ = runner.Wait()
 			})
-			require.Eventually(t, func() bool { _, err := os.Stat(socket); return err == nil }, 10*time.Second, time.Millisecond)
+			// The socket's file is there before its listener takes a connection, so one is made.
+			require.Eventually(t, func() bool {
+				conn, err := net.Dial("unix", socket)
+				if err != nil {
+					return false
+				}
+				return conn.Close() == nil
+			}, 10*time.Second, time.Millisecond)
 
 			require.NotNil(t, p.takeOver("one"))
 

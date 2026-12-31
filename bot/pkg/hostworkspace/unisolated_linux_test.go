@@ -271,13 +271,20 @@ func TestIsolate_EndsARunWithNoSandboxWhateverItsRecordHolds(t *testing.T) {
 			opening(&cfg)
 			p := newTestProvider(t, cfg)
 			running(t, p, "open", unisolatedSpec(openBot))
-			processes := sandboxProcesses(t, runOf(p, "open"))
+			run := runOf(p, "open")
+			processes := sandboxProcesses(t, run)
 			require.True(t, p.RunsOpen(openBot), "control")
 			change(t, p)
 
 			_ = p.Isolate(func(string) bool { return false })
 
 			require.Eventually(t, func() bool { return left(processes) == 0 }, leaseGrace, 10*time.Millisecond)
+			// The run counts as open until it is noted as ended, which follows its processes.
+			select {
+			case <-run.done:
+			case <-time.After(leaseGrace):
+				t.Fatal("the run was not noted as ended")
+			}
 			assert.False(t, p.RunsOpen(openBot))
 		})
 	}

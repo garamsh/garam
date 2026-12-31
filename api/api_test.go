@@ -537,6 +537,16 @@ func TestARunOfEmailCallsItsListAloneAndNoBotPicksItsPages(t *testing.T) {
 			t.Errorf("%s has pages, which a bot's token would reach", name)
 		}
 	}
+	// The two operations a bot's token does take refuse this kind in words.
+	spec := strings.Join(strings.Fields(string(api.OpenAPI)), " ")
+	for _, refusal := range []string{
+		"a bot's token, at any turn, and a person who is not responsible for the bot's email are 403 `automation.maker`",
+		"One on new email is changed by its maker's session alone, while they are responsible for the bot's email: a bot's token is 403 `automation.maker`.",
+	} {
+		if !strings.Contains(spec, refusal) {
+			t.Errorf("the contract no longer says %q", refusal)
+		}
+	}
 	scheme := strings.Join(strings.Fields(all["securitySchemes/botToken"]), " ")
 	_, list, _ := strings.Cut(scheme, "A run of the kind `email` may call these operations and no other")
 	list, _, ok := strings.Cut(list, "(ADR-0482")

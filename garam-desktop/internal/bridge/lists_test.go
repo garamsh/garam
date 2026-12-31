@@ -49,8 +49,10 @@ func TestFiles_TakesNoOtherNameAndNoLargerList(t *testing.T) {
 		require.Error(t, b.Remove(t.Context(), name), name)
 	}
 	require.Error(t, b.Put(t.Context(), id+".hosts", make([]byte, 1<<17+1)))
+	require.Error(t, b.Put(t.Context(), bridge.PCAddresses, make([]byte, 1<<16+1)))
 	assert.Empty(t, names(t, gateway))
 	assert.Empty(t, names(t, told))
+	require.NoError(t, b.Put(t.Context(), bridge.PCAddresses, make([]byte, 1<<16)), "the control")
 	require.NoError(t, b.Put(t.Context(), id+".hosts", []byte("x")), "the control")
 }
 

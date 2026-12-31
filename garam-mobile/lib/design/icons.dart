@@ -23,6 +23,7 @@ enum LineIcon {
   phone,
   plus,
   chevronForward,
+  globe,
   bell,
   mail,
   key,
@@ -219,6 +220,15 @@ class _LinePainter extends CustomPainter {
           ..moveTo(4, 7.5)
           ..lineTo(12, 13.5)
           ..lineTo(20, 7.5);
+      case LineIcon.globe:
+        path
+          ..addOval(Rect.fromCircle(center: const Offset(12, 12), radius: 9))
+          ..moveTo(3, 12)
+          ..lineTo(21, 12)
+          ..moveTo(12, 3)
+          ..cubicTo(15, 6, 15, 18, 12, 21)
+          ..moveTo(12, 3)
+          ..cubicTo(9, 6, 9, 18, 12, 21);
       case LineIcon.bell:
         path
           ..moveTo(6, 16.5)

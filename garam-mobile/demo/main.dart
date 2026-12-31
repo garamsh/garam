@@ -5,6 +5,7 @@ import 'package:garam_mobile/app/garam_app.dart';
 import 'package:garam_mobile/app/tab_shell.dart';
 import 'package:garam_mobile/host/unlinked_host.dart';
 
+import 'fake_cowork.dart';
 import 'fake_host.dart';
 import 'fake_link.dart';
 import 'fake_lock.dart';
@@ -16,6 +17,7 @@ const _link = bool.fromEnvironment('GARAM_LINK');
 
 void main() => runApp(
   GaramApp(
+    cowork: FakeCowork(),
     host: _link ? const UnlinkedHost() : FakeHost(),
     lock: FakeLock(on: false),
     session: FakeSession(),

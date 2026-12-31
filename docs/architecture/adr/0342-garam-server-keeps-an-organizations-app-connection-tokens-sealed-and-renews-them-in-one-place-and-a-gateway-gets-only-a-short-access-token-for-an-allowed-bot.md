@@ -1,6 +1,9 @@
 # ADR 0342: garam-server keeps an organization's app connection tokens sealed and renews them in one place, and a gateway gets only a short access token for an allowed bot
 
-> Status: accepted
+> Status: accepted; decisions 6 and 7 amended by
+> [ADR-0483](./0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)
+> (the list says which bots may be given a connection, and one with tools
+> hands no token to a gateway; not built)
 > Date: 2026-12-18
 
 Drafted for #3120, on the owner's decision of 2026-12-18 in #2991

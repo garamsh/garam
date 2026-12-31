@@ -599,7 +599,9 @@ func TestIsolationSwitch_DoesNotAskAgainOfARefusedWindow(t *testing.T) {
 // closedWindow is a window the person closed.
 type closedWindow struct{}
 
-func (closedWindow) Run(context.Context, string, ...string) ([]byte, error) { return nil, exitCode(126) }
+func (closedWindow) Run(context.Context, string, ...string) ([]byte, error) {
+	return nil, exitCode(126)
+}
 
 func TestIsolationSwitch_OnSaysSoWhileTheDaemonStillKeepsTheChoice(t *testing.T) {
 	pc, service := aSwitch()

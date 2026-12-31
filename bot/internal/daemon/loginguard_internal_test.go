@@ -33,26 +33,26 @@ type loginEngine struct {
 	consoles []string // the accounts whose login file is a Console account's
 	stopErr  error
 	// unnamed has the provider name no owner, as this error, of the login file whose digest is written.
-	unnamed  error
-	written  string
-	running  []string
-	asked    int
+	unnamed error
+	written string
+	running []string
+	asked   int
 	// signedOut are the logins the engine was asked to log out of, and signOutErr what it answers.
 	signedOut  []string
 	signOutErr error
-	askedOf  map[string]int // asked, by account
-	usages   int            // how often it was asked for its usage too
-	renewed  int            // how often it was asked to renew first
-	refusals int            // how many answers more are that it takes no login
-	stopped  int
-	onAsk    func() // run while the engine is asked
-	onWait   func() // run where a question waits for the account, with no lock held
-	signIns  []*fakeSignIn
-	noSignIn error
-	placing  chan struct{} // fakeSignIn's
-	left     []string      // the accounts of the sign-ins that were killed
-	unfit    error         // why it takes no login folder
-	onTakes  func()        // run once it is read whether it takes one, with no lock held
+	askedOf    map[string]int // asked, by account
+	usages     int            // how often it was asked for its usage too
+	renewed    int            // how often it was asked to renew first
+	refusals   int            // how many answers more are that it takes no login
+	stopped    int
+	onAsk      func() // run while the engine is asked
+	onWait     func() // run where a question waits for the account, with no lock held
+	signIns    []*fakeSignIn
+	noSignIn   error
+	placing    chan struct{} // fakeSignIn's
+	left       []string      // the accounts of the sign-ins that were killed
+	unfit      error         // why it takes no login folder
+	onTakes    func()        // run once it is read whether it takes one, with no lock held
 
 	program int           // the one installed now, which an update adds to
 	loose   map[int]error // by program, why it keeps no Bot confined

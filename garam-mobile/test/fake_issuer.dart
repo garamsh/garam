@@ -73,7 +73,10 @@ class MemoryVault implements TokenVault {
   Future<void> reset() async => kept = null;
 
   @override
-  Future<void> clear() async => kept = null;
+  Future<void> clear() async {
+    if (uncleared-- > 0) throw Exception('broken');
+    kept = null;
+  }
 
   String? known;
 
@@ -88,6 +91,32 @@ class MemoryVault implements TokenVault {
 
   @override
   Future<void> forgetKnown() async => known = null;
+
+  var leaving = false;
+  var usable = true;
+
+  /// How many deletions of the session fail before one works.
+  int uncleared = 0;
+
+  @override
+  Future<bool> readLeaving() async {
+    if (!usable) throw readFault;
+    return leaving;
+  }
+
+  var unmarkable = false;
+
+  @override
+  Future<void> writeLeaving() async {
+    if (unmarkable) throw Exception('broken');
+    leaving = true;
+  }
+
+  @override
+  Future<void> forgetLeaving() async => leaving = false;
+
+  @override
+  Future<bool> readable() async => usable;
 }
 
 /// What one request to the fake issuer said.
@@ -192,8 +221,19 @@ class FakeIssuer {
         response.statusCode = HttpStatus.forbidden;
         response.write(jsonEncode({'reason': 'account_closing'}));
       } else {
-        response.write(jsonEncode({'grn': who}));
+        response.write(jsonEncode({'grn': who, 'nickname': '샘'}));
       }
+    } else if (got.path == '/api/v1/me/sign-ins' && got.method == 'POST') {
+      final (status, reason) = addition;
+      response.statusCode = status;
+      if (reason != null) response.write(jsonEncode({'reason': reason}));
+    } else if (got.path == '/api/v1/me/sign-ins') {
+      response.statusCode = ways.$1;
+      response.write(jsonEncode(ways.$2));
+    } else if (got.path.startsWith('/api/v1/me/sign-ins/')) {
+      final (status, reason) = removal;
+      response.statusCode = status;
+      if (reason != null) response.write(jsonEncode({'reason': reason}));
     } else if (got.path == '/api/v1/me/deletion') {
       if (deletionDropped) {
         final socket = await response.detachSocket(writeHeaders: false);
@@ -263,6 +303,21 @@ class FakeIssuer {
       },
     ),
   };
+
+  /// What listing the account's ways, and taking one off, answer.
+  (int, Object) ways = (
+    HttpStatus.ok,
+    {
+      'ways': [
+        {'kind': 'google', 'current': true},
+        {'kind': 'email', 'current': false},
+      ],
+    },
+  );
+  (int, String?) removal = (HttpStatus.noContent, null);
+
+  /// What adding a way is answered with.
+  (int, String?) addition = (HttpStatus.created, null);
 
   /// Whether a deletion's request gets its connection cut and no answer.
   bool deletionDropped = false;

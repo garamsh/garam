@@ -91,7 +91,7 @@ func (l *browserLauncher) runners(sandbox *hostworkspace.Sandbox) *hostworkspace
 		return nil
 	}
 	if limits := l.cfg.sandbox.limits; limits != nil {
-		start = limitedStart(start, limits.holdBrowser, l.cfg.options.Logger)
+		start = limitedStart(start, limits.holdBrowser, l.cfg.sandbox.limitsRequired, l.cfg.options.Logger)
 	}
 	of, _ := l.runs()
 	return &hostworkspace.BrowserRunners{Sandbox: sandbox, Dir: l.cfg.sandbox.runnersDir, Start: start, Version: of}

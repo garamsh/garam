@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../design/notice.dart';
+import '../devices/sheet.dart';
 import '../host/host_port.dart';
 import '../l10n/app_localizations.dart';
 import 'chat_header.dart';
 import 'composer.dart';
 import 'conversation.dart';
+import 'steps_sheet.dart';
 
 /// One chat: whom it is with, what was said, and where to write.
 class ChatScreen extends StatefulWidget {
@@ -58,6 +60,14 @@ class _ChatScreenState extends State<ChatScreen> {
                           onOlder: () => widget.host.loadOlder(widget.chatId),
                           onRest: (id) =>
                               widget.host.loadRest(widget.chatId, id),
+                          onSteps: (work) => showSheet<void>(
+                            context,
+                            (_) => StepsSheet(
+                              host: widget.host,
+                              chatId: widget.chatId,
+                              workId: work,
+                            ),
+                          ),
                         ),
                 ),
                 if (chat != null && chat.pcLost)

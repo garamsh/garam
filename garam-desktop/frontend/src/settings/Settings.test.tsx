@@ -28,6 +28,7 @@ test("goes to the stop switch's line where another screen leads", async () => {
           signIn: () => {},
           signOut: () => {},
           rename: async () => {},
+          openAccount: async () => {},
         }}
         sought="stop-switch"
         reached={reached}

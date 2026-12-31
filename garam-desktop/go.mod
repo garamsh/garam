@@ -17,11 +17,13 @@ require (
 	github.com/garamsh/garam/lib/skilltext v0.0.0-00010101000000-000000000000
 	github.com/garamsh/garam/lib/task v0.0.0-00010101000000-000000000000
 	github.com/garamsh/garam/lib/versions v0.0.0-00010101000000-000000000000
-	github.com/garamsh/sluice/egressapi v0.1.0-dev.11
-	github.com/garamsh/sluice/sealed v0.1.0-dev.11
-	github.com/garamsh/sluice/tokenapi v0.1.0-dev.11
+	github.com/garamsh/sluice/egressapi v0.1.0-dev.13
+	github.com/garamsh/sluice/sealed v0.1.0-dev.13
+	github.com/garamsh/sluice/tokenapi v0.1.0-dev.13
 	github.com/godbus/dbus/v5 v5.2.4
 	github.com/google/uuid v1.6.0
+	github.com/hashicorp/yamux v0.1.2
+	github.com/mdlayher/vsock v1.4.0
 	github.com/microcosm-cc/bluemonday v1.0.27
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/oapi-codegen/runtime v1.10.0
@@ -47,13 +49,13 @@ require (
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/cloudevents/sdk-go/v2 v2.16.2 // indirect
 	github.com/cloudflare/circl v1.6.3 // indirect
-	github.com/coder/websocket v1.8.14 // indirect
+	github.com/coder/websocket v1.8.15 // indirect
 	github.com/danieljoos/wincred v1.2.3 // indirect
 	github.com/dlclark/regexp2/v2 v2.11.0 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/ebitengine/purego v0.11.1 // indirect
 	github.com/fxamacker/cbor/v2 v2.9.1 // indirect
-	github.com/garamsh/sluice v0.1.0-dev.11 // indirect
+	github.com/garamsh/sluice v0.1.0-dev.13 // indirect
 	github.com/go-jose/go-jose/v4 v4.1.9 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
@@ -80,6 +82,7 @@ require (
 	github.com/json-iterator/go v1.1.12 // indirect
 	github.com/klauspost/compress v1.20.3 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
+	github.com/mdlayher/socket v0.8.0 // indirect
 	github.com/miekg/dns v1.1.74 // indirect
 	github.com/modern-go/concurrent v0.0.0-20180306012644-bacd9c7ef1dd // indirect
 	github.com/modern-go/reflect2 v1.0.3-0.20250322232337-35a7c28c31ee // indirect

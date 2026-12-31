@@ -56,6 +56,18 @@ void main() {
       if (got.path == '/api/v1/auth/logout') got.headers.value('authorization'),
   ];
 
+  test('a deletion taken empties the phone that cannot mark it', () async {
+    final phone = await signedIn();
+    issuer.deletion['PUT'] = (200, {'dueAt': '2027-02-01T00:00:00Z'});
+    vault.unmarkable = true;
+
+    await phone.requestDeletion();
+
+    expect(vault.kept, isNull);
+    expect(forgot, 1);
+    expect(phone.signedIn, isFalse);
+  });
+
   test('a server that does not say takes no request', () async {
     issuer.deletion['GET'] = (
       HttpStatus.ok,

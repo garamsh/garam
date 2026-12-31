@@ -9,7 +9,7 @@ include ../tooling/make/go.mk
 # The app is packaged by the root's `make package`, in the `garam`
 # package (ADR-0465); `package-build` here makes its programs.
 
-.PHONY: check-release ci system-deps format lint vet-cross vet-remote test build gen check-gen package-deps package-build
+.PHONY: check-release ci system-deps format lint vet-cross vet-remote test check-os build gen check-gen package-deps package-build
 
 ci: system-deps format lint test build check-gen
 
@@ -71,8 +71,8 @@ vet-remote:
 # each (#2659). Neither real build needs purego, but a darwin build
 # links Wails' web view through cgo, which a Linux runner cannot
 # cross-compile, so that vet runs as purego, the build gen uses. It
-# therefore cannot see the cgo files macOS builds: those are checked
-# on a Mac (verify-on-pc).
+# therefore cannot see the cgo files macOS builds: check-os builds those
+# on a Mac.
 vet-cross:
 	$(call go-vet-cross,windows)
 	$(call go-vet-cross,darwin,-tags purego)
@@ -85,6 +85,13 @@ test:
 	@go test -count=1 ./internal/participant/
 	@go test -count=1 ./internal/remote/pkexec/
 	go test -tags $(REMOTE_TAG) ./cmd/garam-desktop
+
+# What macOS and Windows do of their own is tested, built and started on
+# one of them, which CI's desktop-macos and desktop-windows jobs do by the
+# script itself, a Windows runner having no make.
+check-os:
+	@$(MAKE) --no-print-directory -C frontend build
+	@cd $(REPO_ROOT) && tooling/ci/desktop-os.sh
 
 # The page is built first: the core embeds frontend/dist.
 build:

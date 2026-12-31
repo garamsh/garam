@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../auth/lock_port.dart';
-import '../deletion/deletion_port.dart';
 import '../chat/chat_list_screen.dart';
 import '../chat/chat_screen.dart';
 import '../cowork/cowork_screen.dart';
@@ -20,7 +19,10 @@ import '../l10n/app_localizations.dart';
 import '../notices/notices_port.dart';
 import '../notices/notify_ask_screen.dart';
 import '../settings/settings_screen.dart';
+import '../tasks/task_list_screen.dart';
+import '../tasks/tasks_port.dart';
 import 'bottom_menu.dart';
+import '../sign_ins/ways_port.dart';
 
 enum AppTab { home, chat, cowork }
 
@@ -38,14 +40,16 @@ class TabShell extends StatefulWidget {
     this.link,
     this.devices,
     this.notices,
+    this.tasks,
   });
 
   final HostPort host;
   final LockPort lock;
-  final DeletionPort session;
+  final WaysPort session;
   final LinkPort? link;
   final DevicesPort? devices;
   final NoticesPort? notices;
+  final TasksPort? tasks;
   final AppTab startTab;
   final DateTime Function() now;
 
@@ -151,6 +155,9 @@ class _TabShellState extends State<TabShell> {
   void _openSend(String cardId) =>
       _push(SendScreen(host: widget.host, cardId: cardId, now: widget.now));
 
+  void _openTasks(TasksPort tasks) =>
+      _push(TaskListScreen(tasks: tasks, now: widget.now));
+
   void _openSettings() => _push(
     SettingsScreen(
       lock: widget.lock,
@@ -203,6 +210,10 @@ class _TabShellState extends State<TabShell> {
                       onOpenChat: _open,
                       onOpenSend: _openSend,
                       onOpenSettings: _openSettings,
+                      onOpenTasks: switch (widget.tasks) {
+                        final tasks? => () => _openTasks(tasks),
+                        null => null,
+                      },
                     ),
                     ChatListScreen(
                       chats: chats,

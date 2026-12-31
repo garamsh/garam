@@ -68,6 +68,7 @@ jobs:
       ci: ${{ steps.affected.outputs.ci }}
       package: ${{ steps.affected.outputs.package }}
       mobile: ${{ steps.affected.outputs.mobile }}
+      desktop: ${{ steps.affected.outputs.desktop }}
       full: ${{ steps.affected.outputs.full }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -138,11 +139,19 @@ jobs:
       # network of its own in a user namespace, which Ubuntu 24.04 refuses
       # an unconfined process by default.
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # garam-desktop's test of the gateway's unit starts one with the
+      # person's user manager, which this account has only once it lingers.
+      # GARAM_DESKTOP_REQUIRE_UNITS below has it fail rather than skip.
+      - run: |
+          sudo loginctl enable-linger "$USER"
+          sudo systemctl start "user@$(id -u).service"
+          echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >>"$GITHUB_ENV"
       # An ordinary pull request takes a Go test's result from the cache
       # dev saved; one that runs the slow checks, and dev, run every test.
       - env:
           MODULES: ${{ matrix.modules }}
           GO_TEST_COUNT: ${{ needs.changes.outputs.full == 'true' && '-count=1' || '' }}
+          GARAM_DESKTOP_REQUIRE_UNITS: "1"
         run: make ci MODULES="$MODULES"
 
   # Builds the packages and installs them, as a check, where the slow checks
@@ -197,6 +206,12 @@ jobs:
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version-file: garam-mobile/pubspec.yaml
+      # What Gradle downloads, restored from what dev saved, and a mark
+      # to count against what this job downloads besides.
+      - uses: ./.github/actions/restore-cache
+        with:
+          name: gradle-mobile
+      - run: touch "$RUNNER_TEMP/gradle-restored"
       - run: make -C garam-mobile shots
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -224,6 +239,8 @@ jobs:
           api-level: 33
           arch: x86_64
           script: make -C garam-mobile check-keys-android
+      - if: ${{ !cancelled() }}
+        run: tooling/ci/gradle-fetched.sh "$RUNNER_TEMP/gradle-restored"
 
   # The unsigned build for a phone, pictures of the app on made-up data in
   # an iPhone simulator, and what the app seals with, run there.
@@ -245,6 +262,81 @@ jobs:
           name: mobile-simulator
           path: garam-mobile/build/simulator
 
+  # The desktop app on the systems a Linux runner does not reach: it is
+  # built, what each does of its own is tested, and it is started and
+  # pictured (tooling/ci/desktop-os.sh). The page is built once, here,
+  # for both. Windows runs on every pull request that reaches the app;
+  # macOS, whose runners the phone app shares, is a slow check. What is
+  # uploaded is the page and a picture, never a build.
+  desktop-page:
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          package-json-file: package.json
+          install: false
+          node-version-file: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: make -C garam-desktop/frontend install build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-page
+          path: garam-desktop/frontend/dist
+          retention-days: 1
+
+  desktop-windows:
+    needs: [changes, desktop-page]
+    if: needs.changes.outputs.desktop == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: tooling/go.mod
+          cache: false
+      - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          name: desktop-page
+          path: garam-desktop/frontend/dist
+      - shell: bash
+        run: tooling/ci/desktop-os.sh
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-windows-screen
+          path: garam-desktop/packaging/out/first-screen.png
+          retention-days: 1
+
+  desktop-macos:
+    needs: [changes, desktop-page]
+    if: needs.changes.outputs.full == 'true' && needs.changes.outputs.desktop == 'true'
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: tooling/go.mod
+          cache: false
+      - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          name: desktop-page
+          path: garam-desktop/frontend/dist
+      - run: tooling/ci/desktop-os.sh
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-macos-screen
+          path: garam-desktop/packaging/out/first-screen.png
+          retention-days: 1
+
   # The one check branch protection needs (#1661). It fails when a job
   # above failed or was cancelled, and when one was skipped although
   # `changes` selected it; a job is skipped rightly only when its list
@@ -258,10 +350,10 @@ jobs:
   ci-ok:
     name: ${{ github.event.pull_request.draft && 'draft, not checked (ci-ok)' || 'ci-ok' }}
     if: ${{ !cancelled() && !github.event.pull_request.draft }}
-    needs: [changes, ci, packages, mobile-android, mobile-ios]
+    needs: [changes, ci, packages, mobile-android, mobile-ios, desktop-page, desktop-windows, desktop-macos]
     runs-on: ubuntu-24.04
     steps:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
-          allowed-skips: ${{ (needs.changes.outputs.full == 'false' || needs.changes.outputs.mobile == 'false') && 'mobile-android,mobile-ios,' || '' }}${{ needs.changes.outputs.ci == '[]' && 'ci,' || '' }}${{ (needs.changes.outputs.full == 'false' || needs.changes.outputs.package == 'false') && 'packages' || '' }}
+          allowed-skips: ${{ (needs.changes.outputs.full == 'false' || needs.changes.outputs.mobile == 'false') && 'mobile-android,mobile-ios,' || '' }}${{ needs.changes.outputs.ci == '[]' && 'ci,' || '' }}${{ (needs.changes.outputs.full == 'false' || needs.changes.outputs.package == 'false') && 'packages,' || '' }}${{ needs.changes.outputs.desktop == 'false' && 'desktop-page,desktop-windows,' || '' }}${{ (needs.changes.outputs.full == 'false' || needs.changes.outputs.desktop == 'false') && 'desktop-macos' || '' }}
           jobs: ${{ toJSON(needs) }}

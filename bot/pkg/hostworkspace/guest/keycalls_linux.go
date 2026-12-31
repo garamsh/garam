@@ -5,50 +5,76 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"slices"
 
 	"golang.org/x/net/bpf"
 	"golang.org/x/sys/unix"
 )
 
-// keyCalls are add_key, request_key and keyctl, which have numbers in a row in that order, as each
-// architecture an amd64 or arm64 kernel runs programs of counts them. first is add_key's.
-var keyCalls = []struct{ arch, first uint32 }{
-	{unix.AUDIT_ARCH_X86_64, 248},
-	{unix.AUDIT_ARCH_I386, 286},
-	{unix.AUDIT_ARCH_AARCH64, 217},
-	{unix.AUDIT_ARCH_ARM, 309},
+// abis are each architecture an amd64 or arm64 kernel runs programs of, with the numbers it counts some calls
+// by. addKey is add_key's, which request_key and keyctl follow. socketcall is i386's, zero where there is none.
+var abis = []struct{ arch, addKey, socket, socketcall uint32 }{
+	{arch: unix.AUDIT_ARCH_X86_64, addKey: 248, socket: 41},
+	{arch: unix.AUDIT_ARCH_I386, addKey: 286, socket: 359, socketcall: 102},
+	{arch: unix.AUDIT_ARCH_AARCH64, addKey: 217, socket: 198},
+	{arch: unix.AUDIT_ARCH_ARM, addKey: 309, socket: 281},
 }
+
+// ioUringCall is io_uring_setup, which io_uring_enter and io_uring_register follow, with the same numbers on
+// each of those architectures.
+const ioUringCall = unix.SYS_IO_URING_SETUP
 
 // x32Call is the bit that marks a system call of the x32 ABI, whose architecture is x86-64's.
 const x32Call = 0x40000000
 
-// Where the kernel puts a call's number and architecture in what it gives a filter (struct seccomp_data).
+// Where the kernel puts a call's number, architecture and first argument's low half, on a little-endian
+// machine, in what it gives a filter (struct seccomp_data).
 const (
-	callNumber = 0
-	callArch   = 4
+	callNumber   = 0
+	callArch     = 4
+	callArgument = 16
 )
 
-// withoutKeyCalls is the seccomp filter that answers a workspace's calls to the kernel's key service with
-// EPERM, whichever ABI they are made through, and lets every other call pass. A call of an architecture it
-// does not know is refused.
-func withoutKeyCalls() ([]bpf.RawInstruction, error) {
+// refusedCalls is the seccomp filter of a workspace, the same through every ABI: it refuses io_uring and, unless
+// openKeyCalls, the kernel's key service with EPERM, and a vsock with EAFNOSUPPORT, and lets every other call
+// pass. It refuses every i386 socketcall with EPERM. A call of an architecture it does not know is refused.
+func refusedCalls(openKeyCalls bool) ([]bpf.RawInstruction, error) {
 	refuse := bpf.RetConstant{Val: unix.SECCOMP_RET_ERRNO | uint32(unix.EPERM)}
+	noFamily := bpf.RetConstant{Val: unix.SECCOMP_RET_ERRNO | uint32(unix.EAFNOSUPPORT)}
+	allow := bpf.RetConstant{Val: unix.SECCOMP_RET_ALLOW}
+	argument := bpf.LoadAbsolute{Off: callArgument, Size: 4}
 	var program []bpf.Instruction
-	for _, calls := range keyCalls {
-		number := []bpf.Instruction{bpf.LoadAbsolute{Off: callNumber, Size: 4}}
-		if calls.arch == unix.AUDIT_ARCH_X86_64 {
-			number = append(number, bpf.ALUOpConstant{Op: bpf.ALUOpAnd, Val: ^uint32(x32Call)})
+	for _, abi := range abis {
+		block := []bpf.Instruction{bpf.LoadAbsolute{Off: callNumber, Size: 4}}
+		if abi.arch == unix.AUDIT_ARCH_X86_64 {
+			block = append(block, bpf.ALUOpConstant{Op: bpf.ALUOpAnd, Val: ^uint32(x32Call)})
 		}
-		block := slices.Concat(number, []bpf.Instruction{
-			bpf.JumpIf{Cond: bpf.JumpLessThan, Val: calls.first, SkipTrue: 2},
-			bpf.JumpIf{Cond: bpf.JumpGreaterThan, Val: calls.first + 2, SkipTrue: 1},
-			refuse,
-			bpf.RetConstant{Val: unix.SECCOMP_RET_ALLOW},
-		})
+		firsts := []uint32{ioUringCall}
+		if !openKeyCalls {
+			firsts = append(firsts, abi.addKey)
+		}
+		for _, first := range firsts {
+			block = append(block,
+				bpf.JumpIf{Cond: bpf.JumpLessThan, Val: first, SkipTrue: 2},
+				bpf.JumpIf{Cond: bpf.JumpGreaterThan, Val: first + 2, SkipTrue: 1},
+				refuse,
+			)
+		}
+		if abi.socketcall != 0 {
+			block = append(block,
+				bpf.JumpIf{Cond: bpf.JumpNotEqual, Val: abi.socketcall, SkipTrue: 1},
+				refuse,
+			)
+		}
+		block = append(block,
+			bpf.JumpIf{Cond: bpf.JumpNotEqual, Val: abi.socket, SkipTrue: 3},
+			argument,
+			bpf.JumpIf{Cond: bpf.JumpNotEqual, Val: unix.AF_VSOCK, SkipTrue: 1},
+			noFamily,
+			allow,
+		)
 		program = append(program,
 			bpf.LoadAbsolute{Off: callArch, Size: 4},
-			bpf.JumpIf{Cond: bpf.JumpNotEqual, Val: calls.arch, SkipTrue: uint8(len(block))}, //nolint:gosec // a block is a few instructions
+			bpf.JumpIf{Cond: bpf.JumpNotEqual, Val: abi.arch, SkipTrue: uint8(len(block))}, //nolint:gosec // a block is a few instructions
 		)
 		program = append(program, block...)
 	}
@@ -56,10 +82,10 @@ func withoutKeyCalls() ([]bpf.RawInstruction, error) {
 	return bpf.Assemble(append(program, refuse))
 }
 
-// keyCallFilter is a file in memory of the filter as bubblewrap's --seccomp reads it, which the program the
+// callFilter is a file in memory of the filter as bubblewrap's --seccomp reads it, which the program the
 // helper replaces itself with inherits.
-func keyCallFilter() (int, error) {
-	filter, err := withoutKeyCalls()
+func callFilter(openKeyCalls bool) (int, error) {
+	filter, err := refusedCalls(openKeyCalls)
 	if err != nil {
 		return 0, err
 	}

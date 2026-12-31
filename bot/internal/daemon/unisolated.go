@@ -3,6 +3,7 @@ package daemon
 import (
 	"maps"
 	"slices"
+	"time"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	declaration "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
@@ -86,40 +87,123 @@ func (s *service) Unisolated(uid string) bool {
 	return false
 }
 
-// anyUnisolatedLocked reports whether some Bot of the place runs with no sandbox of its own. s.mu is held.
+// saidIsolation is what the daemon last said of a Bot's isolation, kept so that a restart says the same.
+type saidIsolation struct {
+	Unisolated bool      `json:"unisolated"`
+	Changed    time.Time `json:"changed"`
+}
+
+// saysUnisolatedLocked is what a Bot's entry says of its isolation, and when that last changed, zero
+// where it never did (OBJ-12). It says unisolated while the owner's choice has the Bot so or a run of
+// its may go on with no sandbox, so what a client holds back from such a Bot is held until that run has
+// ended. A daemon in developer mode says it of no Bot: the place says it of all. s.mu is held.
+func (s *service) saysUnisolatedLocked(bot *declaration.Bot) (bool, time.Time) {
+	now := s.opts.UnsandboxedProvider == "" && (s.unisolatedLocked(bot) || s.runsOpenLocked(bot.Name))
+	// Until the runs can be asked about, none is taken to have ended.
+	if !s.runsKnownLocked() {
+		now = now || s.said[bot.Name].Unisolated
+	}
+
+	return now, s.sayLocked(bot.Name, now)
+}
+
+// sayLocked notes that the Bot is said to be unisolated or not, keeps when that changed, and answers when
+// it last did. s.mu is held.
+func (s *service) sayLocked(name string, unisolated bool) time.Time {
+	said := s.said[name]
+	if unisolated != said.Unisolated {
+		s.changeSaidLocked(name, unisolated)
+		// What is not written now is written again at the next look at the Bots' isolation.
+		if err := s.saveLocked(); err != nil {
+			s.log.Warn("when a Bot's isolation changed was not kept", "bot", name, "error", err)
+		}
+	}
+
+	return s.said[name].Changed
+}
+
+// changeSaidLocked moves what is said of the Bot to unisolated, at a time later than the one before even
+// where the clock was set back. s.mu is held.
+func (s *service) changeSaidLocked(name string, unisolated bool) {
+	at := s.opts.Now().UTC()
+	if before := s.said[name].Changed; !at.After(before) {
+		at = before.Add(time.Nanosecond)
+	}
+	s.said[name] = saidIsolation{Unisolated: unisolated, Changed: at}
+	s.saidUnkept = true
+}
+
+// developerModeChangedLocked counts a start of developer mode, and its end, as a change of every Bot's
+// isolation: what a client held for a Bot before may no longer be held back from it. s.mu is held.
+func (s *service) developerModeChangedLocked() {
+	for name := range s.botUIDs {
+		s.changeSaidLocked(name, false)
+	}
+}
+
+// anyUnisolatedLocked reports whether some Bot of the place says it runs with no sandbox, or a run of
+// anyone's may go on with none, a Bot's the place holds no more among them. s.mu is held.
 func (s *service) anyUnisolatedLocked() bool {
+	if s.anyRunOpenLocked() {
+		return true
+	}
+
 	return slices.ContainsFunc(slices.Collect(maps.Keys(s.botUIDs)), func(name string) bool {
 		bot, ok := s.botLocked(name)
 
-		return ok && s.unisolatedLocked(bot)
+		if !ok {
+			return false
+		}
+		open, _ := s.saysUnisolatedLocked(bot)
+
+		return open
 	})
 }
 
-// watchIsolationLocked reports a change of each Bot whose isolation was turned off or on since it was last
-// looked at, which nothing but its entry says, and of the place with it. s.mu is held.
+// watchIsolationLocked reports a change of each Bot whose entry says another isolation, or another time of
+// its last change, than when it was last looked at, which nothing else does, and of the place with it.
+// s.mu is held.
 func (s *service) watchIsolationLocked() {
-	open := map[string]bool{}
+	seen := map[string]saidIsolation{}
 	for name := range s.botUIDs {
-		if bot, ok := s.botLocked(name); ok && s.unisolatedLocked(bot) {
-			open[name] = true
+		if bot, ok := s.botLocked(name); ok {
+			s.saysUnisolatedLocked(bot)
+			if said, held := s.said[name]; held {
+				seen[name] = said
+			}
 		}
 	}
-	if maps.Equal(open, s.unisolated) {
+	if s.saidUnkept {
+		if err := s.saveLocked(); err != nil {
+			s.log.Debug("when a Bot's isolation changed is not kept yet", "error", err)
+		}
+	}
+	open := s.anyUnisolatedLocked()
+	same := maps.EqualFunc(seen, s.seenIsolation, func(a, b saidIsolation) bool {
+		return a.Unisolated == b.Unisolated && a.Changed.Equal(b.Changed)
+	})
+	if same && open == s.seenOpen {
 		return
 	}
 	for name := range s.botUIDs {
-		if open[name] != s.unisolated[name] {
+		if !seen[name].Changed.Equal(s.seenIsolation[name].Changed) {
 			s.changed(v1alpha1.ChangeObject, v1alpha1.KindBot+"/"+name)
 		}
 	}
-	s.unisolated = open
+	s.seenIsolation, s.seenOpen = seen, open
 	s.changed(v1alpha1.ChangePlace, v1alpha1.ChangePlace)
 }
 
-// OpenRuns is a provider that knows whether a run of a Bot's goes on with no sandbox.
+// OpenRuns is a provider that knows whether a run goes on with no sandbox, or may for all it knows.
 type OpenRuns interface {
+	// RunsOpen is asked of a run of the Bot of identity uid.
 	RunsOpen(uid string) bool
+	// AnyRunsOpen is asked of a run of anyone's.
+	AnyRunsOpen() bool
 }
+
+// runsKnownLocked reports whether the runs that go on can be asked about. s.mu is held.
+func (s *service) runsKnownLocked() bool { return !s.opts.OpenRunsNamedLater || s.openRunsNamed }
 
 // runsOpenLocked reports whether a run of the Bot's goes on with no sandbox, which it does for a moment
 // after its isolation is turned on again. s.mu is held.
@@ -129,9 +213,16 @@ func (s *service) runsOpenLocked(name string) bool {
 	return held && slices.ContainsFunc(s.openRuns, func(p OpenRuns) bool { return p.RunsOpen(uid) })
 }
 
+// anyRunOpenLocked reports whether a run of anyone's goes on with no sandbox, in a daemon that runs some
+// in one. s.mu is held.
+func (s *service) anyRunOpenLocked() bool {
+	return s.opts.UnsandboxedProvider == "" && slices.ContainsFunc(s.openRuns, OpenRuns.AnyRunsOpen)
+}
+
 // SetOpenRuns names the providers asked whether a run goes on with no sandbox.
 func (s *service) SetOpenRuns(providers []OpenRuns) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.openRuns = slices.Clone(providers)
+	s.openRunsNamed = true
 }

@@ -13,8 +13,6 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "shell.screenFailed": "이 화면을 표시할 수 없습니다.",
   "shell.screenAgain": "다시 열기",
   "shell.signOutFailed": "아직 로그인되어 있습니다. 다시 로그아웃해 주세요.",
-  "shell.disconnectFailed":
-    "이 기기가 아직 연결되어 있습니다. 인터넷 연결을 확인하고 다시 끊어 주세요.",
   "notice.details": "자세히",
   "shell.accessNotice":
     "내 봇이 {organization}에 등록된 봇의 받은 편지함을 열었습니다. 해당 조직에서 이 기록을 볼 수 있습니다.",
@@ -207,6 +205,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "이 PC에는 Secret Service 키링이 없습니다. 비밀 값은 키링이 있어야 보관됩니다.",
   "error.secret.keyring_locked": "Secret Service 키링이 잠겨 있습니다.",
   "error.secret.keyring_refused": "Secret Service 키링이 거부했습니다.",
+  "error.secret.unreadable":
+    "저장해 둔 값을 읽을 수 없습니다. 다시 로그인하세요.",
   "error.secret.site":
     "사이트는 호스트 이름이나 주소, 또는 *.와 도메인이며 443이 아니면 :포트를 붙입니다. 최대 64개입니다.",
   "error.connector.no_keyring":
@@ -250,6 +250,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.cowork.locked": "Cowork를 쓰려면 이 PC의 키링 잠금을 풀어야 합니다.",
   "error.cowork.key_lost":
     "키링에 열쇠가 없어 Cowork가 봉인된 채로 남아 있습니다.",
+  "error.cowork.key_unreadable":
+    "저장해 둔 열쇠를 읽을 수 없어 Cowork가 봉인된 채로 남아 있습니다. 이 PC에 다시 로그인한 뒤 garam을 다시 여세요.",
   "error.cowork.name":
     "이름은 한 줄에 1~{max}자이며 빗금을 담지 않고 점으로 시작하지 않습니다.",
   "error.cowork.type":

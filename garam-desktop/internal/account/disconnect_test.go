@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestDisconnect_EmptiesTheKeychainOfTheKeyAndTheSession(t *testing.T) {
+func TestSignOut_EmptiesTheKeychainOfTheKeyAndTheSession(t *testing.T) {
 	server := httptest.NewServer(newFake())
 	t.Cleanup(server.Close)
 	getenv, _ := sessionEnvironment(t, server.URL)
@@ -17,7 +17,7 @@ func TestDisconnect_EmptiesTheKeychainOfTheKeyAndTheSession(t *testing.T) {
 	signIn(t, client, server)
 	require.Len(t, keyring.values, 1, "the key and the session are in the keychain before")
 
-	revoked, err := client.Disconnect(t.Context())
+	revoked, err := client.SignOut(t.Context())
 
 	require.NoError(t, err)
 	assert.True(t, revoked)
@@ -25,7 +25,7 @@ func TestDisconnect_EmptiesTheKeychainOfTheKeyAndTheSession(t *testing.T) {
 	assert.False(t, client.SignedIn(t.Context()))
 }
 
-func TestDisconnect_EmptiesTheKeychainWhereGaramCannotBeReached(t *testing.T) {
+func TestSignOut_EmptiesTheKeychainWhereGaramCannotBeReached(t *testing.T) {
 	server := httptest.NewServer(newFake())
 	getenv, _ := sessionEnvironment(t, server.URL)
 	keyring := newRing(true)
@@ -34,7 +34,7 @@ func TestDisconnect_EmptiesTheKeychainWhereGaramCannotBeReached(t *testing.T) {
 	require.Len(t, keyring.values, 1)
 	server.Close()
 
-	revoked, err := client.Disconnect(t.Context())
+	revoked, err := client.SignOut(t.Context())
 
 	assert.Error(t, err, "the person is told garam was not asked")
 	assert.False(t, revoked)

@@ -235,6 +235,8 @@ reach the site, and then a package `main.go` calls
 - **`garam-desktop/`**: `garam-desktop/cmd/garam-desktop/main.go`.
   `cmd/release-facts` beside it prints what a release says of the app
   and is no part of one.
+  `cmd/garam-linux-bridge` is the end of the app's bridge in a Linux of
+  garam's own on a PC (ADR-0477), which nothing ships yet.
 - **`garam-launch/`**: `garam-launch/cmd/garam-launch/main.go`.
 - **`garam-mobile/`**: `garam-mobile/lib/main.dart`.
 - **`bot/`**: each binary under `bot/cmd/`, and the operator's under

@@ -47,6 +47,8 @@ final texts = <(String, double, int, int)>[
 // down to the composer. The drawing's work line, panel, plus and model
 // name are not built.
 const chatIos = <Drawn>[
+  ('work', 16, 412.1, null, 26),
+  ('work time', 94.6, null, null, null),
   ('header', 0, 47, 500, 64),
   ('back', 4, 56.5, 44, 44),
   ('face', 48, 56.5, 44, 44),
@@ -61,6 +63,8 @@ const chatIos = <Drawn>[
 ];
 
 const chatAndroid = <Drawn>[
+  ('work', 16, 422.1, null, 26),
+  ('work time', 94.6, null, null, null),
   ('header', 0, 40, 500, 64),
   ('back', 4, 49.5, 44, 44),
   ('face', 48, 49.5, 44, 44),
@@ -258,6 +262,68 @@ final resetTexts = <(String, double, int, int)>[
   ('email', 16.5, 600, _foreground),
   ('sent', 16, 400, _foreground),
   ('hint', 14, 400, _muted),
+];
+
+// The end of the settings (b-settings-end), scrolled as far as it goes,
+// the licences (b-licenses) and one licence (b-license).
+const aboutIos = <Drawn>[
+  ('section', 0, 605, 500, 41),
+  ('terms row', 0, 646, 500, 52),
+  ('name', 16, 659.6, null, 24.8),
+  ('chevron', 464, 662, 20, 20),
+  ('licences row', 0, 750, 500, 52),
+  ('version name', 16, 815.6, null, 24.8),
+  ('version', 452.6, 816, 31.4, 24),
+];
+
+const aboutAndroid = <Drawn>[
+  ('section', 0, 615, 500, 41),
+  ('terms row', 0, 656, 500, 52),
+  ('name', 16, 669.6, null, 24.8),
+  ('chevron', 464, 672, 20, 20),
+  ('licences row', 0, 760, 500, 52),
+  ('version name', 16, 825.6, null, 24.8),
+  ('version', 452.6, 826, 31.4, 24),
+];
+
+const licencesIos = <Drawn>[
+  ('title', 48, 64.8, null, 28.5),
+  ('first row', 0, 115, 500, 52),
+  ('name', 16, 128.6, null, 24.8),
+  ('chevron', 464, 131, 20, 20),
+];
+
+const licencesAndroid = <Drawn>[
+  ('title', 48, 57.8, null, 28.5),
+  ('first row', 0, 108, 500, 52),
+  ('name', 16, 121.6, null, 24.8),
+  ('chevron', 464, 124, 20, 20),
+];
+
+const licenceIos = <Drawn>[
+  ('title', 48, 64.8, null, 28.5),
+  ('first paragraph', 16, 119, 468, 23),
+];
+
+const licenceAndroid = <Drawn>[
+  ('title', 48, 57.8, null, 28.5),
+  ('first paragraph', 16, 112, 468, 23),
+];
+
+final aboutTexts = <(String, double, int, int)>[
+  ('name', 16.5, 500, _foreground),
+  ('version name', 16.5, 500, _foreground),
+  ('version', 16, 400, _muted),
+];
+
+final licencesTexts = <(String, double, int, int)>[
+  ('title', 19, 650, _foreground),
+  ('name', 16.5, 500, _foreground),
+];
+
+final licenceTexts = <(String, double, int, int)>[
+  ('title', 19, 650, _foreground),
+  ('first paragraph', 15, 400, _foreground),
 ];
 
 // Signing in with a password, a wrong one said (b-login-password-wrong).
@@ -1286,4 +1352,175 @@ const noticeBlockedAndroid = <Drawn>[
 final noticeRowTexts = <(String, double, int, int)>[
   ('name', 16.5, 600, _foreground),
   ('note', 14.5, 400, _muted),
+];
+
+// The same rows on an iPhone (b-settings-ios, b-settings-notify-blocked-ios).
+const noticeRowIos = <Drawn>[
+  ('section', 0, 412, 500, 41),
+  ('row', 0, 453, 500, 68),
+  ('name', 16, 463.8, null, 24.8),
+  ('note', 16, 488.5, null, 21.8),
+  ('switch', 434, 472, 50, 30),
+  ('lock row', 0, 521, 500, 68),
+];
+
+const noticeBlockedIos = <Drawn>[
+  ('row', 0, 453, 500, 68),
+  ('name', 16, 463.8, null, 24.8),
+  ('note', 16, 488.5, null, 21.8),
+  ('open', 396.6, 465, 87.4, 44),
+];
+
+// The account's ways to sign in (b-ways), the sheet that asks before
+// one goes (b-ways-remove) and the one way left (b-ways-one). The
+// button's words are longer than the drawing's, so its width is free.
+const waysIos = <Drawn>[
+  ('back', 4, 57, 44, 44),
+  ('account', 0, 111, 500, 41),
+  ('name', 54, 173.6, null, 24.8),
+  ('button', null, 164, null, 44),
+  ('second name', 54, 241.6, null, 24.8),
+];
+
+const waysAndroid = <Drawn>[
+  ('back', 4, 50, 44, 44),
+  ('account', 0, 104, 500, 41),
+  ('name', 54, 166.6, null, 24.8),
+  ('button', null, 157, null, 44),
+  ('second name', 54, 234.6, null, 24.8),
+];
+
+final waysTexts = <(String, double, int, int)>[
+  ('name', 16.5, 600, _foreground),
+];
+
+const waysRemoveIos = <Drawn>[
+  ('title', 20, 719.7, 460, 31.1),
+  ('line', 20, 756.8, 460, 23.3),
+  ('cancel', 20, 804, 225, 54),
+  ('remove', 255, 804, 225, 54),
+];
+
+const waysRemoveAndroid = <Drawn>[
+  ('title', 20, 729.7, 460, 31.1),
+  ('line', 20, 766.8, 460, 23.3),
+  ('cancel', 20, 814, 225, 54),
+  ('remove', 255, 814, 225, 54),
+];
+
+final waysRemoveTexts = <(String, double, int, int)>[
+  ('title', 23, 650, _foreground),
+  ('line', 15.5, 400, _muted),
+];
+
+// The task list (phone-tasks of the inbox drawings), drawn for the
+// iPhone alone.
+const tasksIos = <Drawn>[
+  ('header', 0, 47, 500, 64),
+  ('back', 4, 57, 44, 44),
+  ('title', 48, 64.8, null, 28.5),
+  ('segments', 16, 115, 468, 44),
+  ('chosen', 19, 115, 231, 44),
+  ('first row', 0, 167, 500, 68),
+  ('second row', 0, 235, 500, 68),
+  ('face', 16, 177, 48, 48),
+  ('name', 78, 177.1, null, 24.8),
+  ('time', 448.8, 179.8, 35.2, 19.5),
+  ('who', 78, 202.1, null, 21.8),
+  ('stage', 444.4, 202.5, 39.6, 21),
+];
+
+final taskTexts = <(String, double, int, int)>[
+  ('title', 19, 650, _foreground),
+  ('chosen', 15, 600, _foreground),
+  ('name', 16.5, 600, _foreground),
+  ('time', 13, 400, _muted),
+  ('who', 14.5, 400, _muted),
+  ('stage', 14, 600, _foreground),
+];
+
+// Connecting a way (b-ways-ask, -email, -email-code, -elsewhere,
+// -added). Its words say connect where the drawings say add.
+
+const connectAskIos = <Drawn>[
+  ('title', 24, 119, 452, 35.1),
+  ('line', 24, 160.1, 452, 24),
+  ('connect', 24, 212.1, 452, 54),
+  ('decline', 24, 276.1, 452, 54),
+];
+
+const connectAskAndroid = <Drawn>[
+  ('title', 24, 112, 452, 35.1),
+  ('line', 24, 153.1, 452, 24),
+  ('connect', 24, 205.1, 452, 54),
+  ('decline', 24, 269.1, 452, 54),
+];
+
+const connectEmailIos = <Drawn>[
+  ('title', 24, 119, 452, 35.1),
+  ('label', 24, 178.1, null, 22.5),
+  ('send', 24, 290.6, 452, 54),
+];
+
+const connectEmailAndroid = <Drawn>[
+  ('title', 24, 112, 452, 35.1),
+  ('label', 24, 171.1, null, 22.5),
+  ('send', 24, 283.6, 452, 54),
+];
+
+const connectCodeIos = <Drawn>[
+  ('title', 24, 119, 452, 35.1),
+  ('address', 24, 168.1, null, 24.8),
+  ('sent', 24, 192.9, null, 24),
+  ('code label', 24, 240.9, null, 22.5),
+  ('password label', 24, 349.4, null, 22.5),
+  ('connect', 24, 490.9, 452, 54),
+];
+
+const connectCodeAndroid = <Drawn>[
+  ('title', 24, 112, 452, 35.1),
+  ('address', 24, 161.1, null, 24.8),
+  ('sent', 24, 185.9, null, 24),
+  ('code label', 24, 233.9, null, 22.5),
+  ('password label', 24, 342.4, null, 22.5),
+  ('connect', 24, 483.9, 452, 54),
+];
+
+const connectElsewhereIos = <Drawn>[
+  ('title', 20, 719.7, 460, 31.1),
+  ('line', 20, 756.8, 460, 23.3),
+  ('ok', 20, 804, 460, 54),
+];
+
+const connectElsewhereAndroid = <Drawn>[
+  ('title', 20, 729.7, 460, 31.1),
+  ('line', 20, 766.8, 460, 23.3),
+  ('ok', 20, 814, 460, 54),
+];
+
+const connectAddedIos = <Drawn>[
+  ('name', 54, 173.6, null, 24.8),
+  ('second name', 54, 241.6, null, 24.8),
+  ('note', 0, 356, 500, 41.8),
+];
+
+const connectAddedAndroid = <Drawn>[
+  ('name', 54, 166.6, null, 24.8),
+  ('second name', 54, 234.6, null, 24.8),
+  ('note', 0, 281, 500, 41.8),
+];
+
+final connectAskTexts = <(String, double, int, int)>[
+  ('title', 27, 700, _foreground),
+  ('line', 16, 400, _muted),
+];
+
+final connectEmailTexts = <(String, double, int, int)>[
+  ('title', 27, 700, _foreground),
+  ('label', 15, 600, _foreground),
+];
+
+final connectCodeTexts = <(String, double, int, int)>[
+  ('address', 16.5, 600, _foreground),
+  ('sent', 16, 400, _foreground),
 ];

@@ -5,6 +5,7 @@ import (
 	"crypto/ecdh"
 	"crypto/rand"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
@@ -100,7 +101,25 @@ func TestFindBeside_TakesThePackagesProgramBeforeOneBesideTheApp(t *testing.T) {
 // after the lifetime the variable holds.
 const fakeGatewayEnv = "EGRESS_FAKE_GATEWAY_LIFETIME"
 
+// KeeperProgramEnv and KeeperDirEnv make the test binary act as a keeper of the program and the
+// generation's folder they name, as a unit starts one.
+const (
+	KeeperProgramEnv = "EGRESS_TEST_KEEPER_PROGRAM"
+	KeeperDirEnv     = "EGRESS_TEST_KEEPER_DIR"
+)
+
 func TestMain(m *testing.M) {
+	if program := os.Getenv(KeeperProgramEnv); program != "" {
+		keeper, err := NewKeeper(program, os.Getenv(KeeperDirEnv), slog.New(slog.NewTextHandler(os.Stderr, nil)))
+		if err == nil {
+			err = keeper.Run(context.Background())
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
+		}
+		os.Exit(0)
+	}
 	if lifetime := os.Getenv(fakeGatewayEnv); lifetime != "" {
 		d, _ := time.ParseDuration(lifetime)
 		var control string

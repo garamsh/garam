@@ -10,10 +10,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
-	"github.com/garamsh/garam/lib/session"
 	"github.com/garamsh/garam/lib/session/issuertest"
 )
 
@@ -80,9 +78,7 @@ func botClient(t *testing.T, handle func(w http.ResponseWriter, r *http.Request,
 	g := &botGaram{issuer: issuertest.New(), handle: handle}
 	srv := httptest.NewServer(g)
 	t.Cleanup(srv.Close)
-	path, err := account.SessionPath(t.TempDir())
-	require.NoError(t, err)
-	c := account.New(session.New(account.App, srv.URL, path, srv.Client()))
+	c := account.New(newSession(t, srv.URL, srv.Client()))
 	signIn(t, c, srv)
 	return c, g
 }

@@ -4,7 +4,7 @@ name: restore cache
 description: Restore one of the pipeline's caches.
 inputs:
   name:
-    description: go-root or go-bot.
+    description: go-root, go-bot or gradle-mobile.
     required: true
   lookup-only:
     description: >-

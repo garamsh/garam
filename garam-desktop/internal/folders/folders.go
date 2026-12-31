@@ -1,0 +1,111 @@
+// Package folders is the one place that says where the app keeps what is
+// on this PC, on each system (ADR-0477). Linux follows the XDG base
+// directory specification; macOS and Windows have folders of their own,
+// and no XDG variable is read on either. What the app has written stays
+// where it was put, so a change of a path here moves a person's data.
+//
+// Tests, and a person who must, move everything by the variable the
+// system itself reads: HOME on Linux and macOS, LocalAppData on
+// Windows, and on Linux each XDG variable.
+package folders
+
+import (
+	"errors"
+	"path/filepath"
+	"runtime"
+
+	"github.com/garamsh/garam/lib/session"
+)
+
+// Env reads the environment and finds the home folder, which a caller
+// takes from the process or a test states.
+type Env struct {
+	Getenv func(string) string
+	Home   func() (string, error)
+}
+
+// app is the folder under a data folder that is the desktop app's.
+var app = filepath.Join("garam", "desktop")
+
+// Data is the folder of the hub's database, Cowork and what lies beside
+// them.
+func Data(env Env) (string, error) { return data(runtime.GOOS, env) }
+
+// Credentials is the path of the sign-in's credentials file, which the
+// session's library names and no release writes: the keyring holds the
+// session.
+func Credentials(env Env) (string, error) { return credentials(runtime.GOOS, env) }
+
+// SessionLock is the file two instances of the app lock around a refresh
+// of the session they share in the keyring.
+func SessionLock(env Env) (string, error) { return sessionLock(runtime.GOOS, env) }
+
+func data(goos string, env Env) (string, error) {
+	switch goos {
+	case "darwin":
+		return under(env.Home, "Library", "Application Support", app)
+	case "windows":
+		return under(localAppData(env), app)
+	}
+	if base := env.Getenv("XDG_DATA_HOME"); filepath.IsAbs(base) {
+		return filepath.Join(base, app), nil
+	}
+	return under(env.Home, ".local", "share", app)
+}
+
+func credentials(goos string, env Env) (string, error) {
+	switch goos {
+	case "darwin":
+		return under(env.Home, "Library", "Application Support", "garam", "config", "credentials")
+	case "windows":
+		return under(localAppData(env), "garam", "config", "credentials")
+	}
+	config := env.Getenv("XDG_CONFIG_HOME")
+	if config == "" {
+		home, err := env.Home()
+		if err != nil {
+			return "", err
+		}
+		config = filepath.Join(home, ".config")
+	}
+	return session.Path(config, "desktop")
+}
+
+func sessionLock(goos string, env Env) (string, error) {
+	const name = "garam-desktop-session.lock"
+	switch goos {
+	case "darwin":
+		return under(env.Home, "Library", "Caches", "garam", "run", name)
+	case "windows":
+		return under(localAppData(env), "garam", "run", name)
+	}
+	// $XDG_RUNTIME_DIR is the person's and cleared at logout.
+	if run := env.Getenv("XDG_RUNTIME_DIR"); filepath.IsAbs(run) {
+		return filepath.Join(run, name), nil
+	}
+	file, err := credentials(goos, env)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(filepath.Dir(file), "session.lock"), nil
+}
+
+// localAppData is %LOCALAPPDATA%, which the account alone reads.
+func localAppData(env Env) func() (string, error) {
+	return func() (string, error) {
+		dir := env.Getenv("LocalAppData")
+		if !filepath.IsAbs(dir) {
+			return "", errors.New("%LocalAppData% names no folder")
+		}
+		return dir, nil
+	}
+}
+
+// under is elem under the folder base answers.
+func under(base func() (string, error), elem ...string) (string, error) {
+	dir, err := base()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(append([]string{dir}, elem...)...), nil
+}

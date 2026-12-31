@@ -55,12 +55,13 @@ void main() {
     status = 204;
   });
 
-  PhonePush push(_System system) => PhonePush(
+  PhonePush push(_System system, {String platform = 'android'}) => PhonePush(
     relay: Relay((method, path, [body]) async {
       calls.add('$method $path ${body ?? ''}'.trim());
       return (status, <String, Object?>{});
     }),
     system: system,
+    platform: platform,
     chosen: () async => kept,
     keep: (choice) async => kept = choice,
     language: () => 'ko',
@@ -74,6 +75,13 @@ void main() {
     expect(phone.due, isFalse);
     expect(system.did, isEmpty);
     expect(calls, isEmpty);
+  });
+
+  test('an iPhone’s token is told as one', () async {
+    final phone = push(_System(), platform: 'ios');
+    await phone.linked(own);
+    await phone.turn(true);
+    expect(calls, [given.replaceFirst('android', 'ios')]);
   });
 
   for (final asks in [true, false]) {

@@ -1,6 +1,7 @@
 package page_test
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/document/page"
 	"github.com/garamsh/garam/garam-desktop/internal/document/page/pagetest"
+	"github.com/garamsh/garam/garam-desktop/internal/secret"
 )
 
 const pageID = "0b0a5b1e-0000-4000-8000-000000000001"
@@ -189,4 +191,30 @@ func TestVault_AFaultStopsAWriteAndLeavesTheFileAsItWas(t *testing.T) {
 	got, err := v.Get(pageID)
 	require.NoError(t, err)
 	assert.Equal(t, "before", got.Title)
+}
+
+// unreadable keeps values it cannot open, as Windows does with one locked
+// before the account's password was reset.
+type unreadable struct{ *pagetest.Keyring }
+
+func (unreadable) Get(context.Context, string) (secret.Value, error) {
+	return "", secret.ErrUnreadable
+}
+
+func TestVault_AKeyThatCannotBeReadIsNotWrittenOverNorCalledLocked(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "cowork")
+	ring := &pagetest.Keyring{}
+	_, err := page.Open(t.Context(), root, ring)
+	require.NoError(t, err)
+	key, err := ring.Get(t.Context(), page.KeyRef)
+	require.NoError(t, err)
+
+	v, err := page.Open(t.Context(), root, unreadable{ring})
+
+	require.NoError(t, err)
+	assert.ErrorIs(t, v.Locked(), page.ErrKeyUnreadable)
+	assert.NotErrorIs(t, v.Locked(), page.ErrLocked)
+	kept, err := ring.Get(t.Context(), page.KeyRef)
+	require.NoError(t, err)
+	assert.Equal(t, key, kept)
 }

@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/garamsh/garam/bot/internal/pcaddress"
 )
 
 // browserRunnerPrefix starts the name of a browser's runner, which no workspace's does (Config.runnerID).
@@ -79,7 +81,7 @@ func (r BrowserRunners) start(ctx context.Context, name string, spec BrowserSpec
 	egress := filepath.Join(dir, runnerEgressName)
 	b.launch = runnerBrowser{
 		Argv: r.Sandbox.bubblewrap.args(r.Sandbox.browserSandbox(spec, egress, argv)), Egress: hostText(egress),
-		Hosts: spec.Hosts, Label: label, Version: r.Version,
+		Hosts: spec.Hosts, PCTold: pcaddress.FromEnvironment().Set(), Label: label, Version: r.Version,
 	}
 	if err = runner.ask(ctx, http.MethodPost, runnerBrowserPath, nil, b.launch, nil); err == nil {
 		err = b.attach(ctx)

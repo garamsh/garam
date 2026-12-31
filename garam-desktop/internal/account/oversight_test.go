@@ -66,7 +66,7 @@ func TestOversight_ReadsAndDecidesWhatTheOrganizationHolds(t *testing.T) {
 		}
 		return false
 	}
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 	ctx := t.Context()
 
 	registrations, err := c.OrgRegistrations(ctx, "acme")
@@ -109,7 +109,7 @@ func TestOversight_ReadsAndDecidesWhatTheOrganizationHolds(t *testing.T) {
 func TestOversight_AnswersTheOrganizationsRefusal(t *testing.T) {
 	f := newFake()
 	f.refuse = http.StatusForbidden
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 
 	_, err := c.Invitations(t.Context(), "acme")
 	require.Error(t, err)
@@ -118,7 +118,7 @@ func TestOversight_AnswersTheOrganizationsRefusal(t *testing.T) {
 }
 
 func TestRevoke_RefusesAnIdentifierThatIsNoInvitation(t *testing.T) {
-	c, _ := signedIn(t, newFake())
+	c := signedIn(t, newFake())
 
 	assert.Error(t, c.Revoke(t.Context(), "acme", "not-a-uuid"))
 }
@@ -126,7 +126,7 @@ func TestRevoke_RefusesAnIdentifierThatIsNoInvitation(t *testing.T) {
 func TestOrgRegistrations_AnswersNoneWhereTheRouteIsGone(t *testing.T) {
 	f := newFake()
 	f.refuse = http.StatusGone
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 
 	all, err := c.OrgRegistrations(t.Context(), "acme")
 

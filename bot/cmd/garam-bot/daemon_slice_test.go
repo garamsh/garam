@@ -15,7 +15,7 @@ import (
 // keeping are the limits of a 32 GiB PC that keeps the owner's number in file.
 func (m fakeManager) keeping(t *testing.T, file string) *pcLimits {
 	t.Helper()
-	limits, err := limitsOf(t.Context(), limitsStart, testRunners, m.cgroups, 32*testGiB, 12, limitSettings{file: file}, slog.New(slog.DiscardHandler))
+	limits, err := limitsOf(t.Context(), limitsStart, testRunners, m.cgroups, testPC, limitSettings{file: file}, slog.New(slog.DiscardHandler))
 	require.NoError(t, err)
 
 	return limits
@@ -145,7 +145,7 @@ func TestLimitsOf_UnderANamedSliceSetsTheBotsOwnAndNothingOfThat(t *testing.T) {
 	m := newFakeManager(t)
 	writeTree(t, m.dir, map[string]string{"slice": "work-garambots.slice\n"})
 
-	limits, err := limitsOf(t.Context(), limitsStart, testRunners, m.cgroups, 32*testGiB, 12,
+	limits, err := limitsOf(t.Context(), limitsStart, testRunners, m.cgroups, testPC,
 		limitSettings{slice: "work.slice", runtime: t.TempDir()}, slog.New(slog.DiscardHandler))
 
 	require.NoError(t, err)

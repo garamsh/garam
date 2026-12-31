@@ -27,7 +27,8 @@ export interface ChatLine {
   time: string;
   // The time in full, shown under a pointer.
   title?: string;
-  // Messages of one dayKey share one day line, which reads day.
+  // Messages of one dayKey share one day line, which reads day; an empty
+  // day draws none.
   dayKey: string;
   day: string;
   // Whether that day is today, for the reader.
@@ -135,11 +136,13 @@ export function ChatTranscript({
               aria-current={line.current || undefined}
               className="flex flex-col gap-4"
             >
-              {dated && (at === 0 || lines[at - 1].dayKey !== line.dayKey) && (
-                <p className="text-center text-caption text-muted-foreground">
-                  {line.day}
-                </p>
-              )}
+              {dated &&
+                line.day &&
+                (at === 0 || lines[at - 1].dayKey !== line.dayKey) && (
+                  <p className="text-center text-caption text-muted-foreground">
+                    {line.day}
+                  </p>
+                )}
               {line.note ? (
                 <div className="flex flex-col items-center gap-1">
                   {line.above}

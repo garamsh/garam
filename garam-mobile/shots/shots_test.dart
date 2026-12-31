@@ -9,9 +9,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:garam_mobile/devices/page_tile.dart';
 import 'package:garam_mobile/notices/notices_port.dart';
 import 'package:garam_mobile/notices/notify_ask_screen.dart';
+import 'package:garam_mobile/chat/conversation.dart';
 import 'package:garam_mobile/app/garam_app.dart';
 import 'package:garam_mobile/app/tab_shell.dart';
 import 'package:garam_mobile/auth/lock_port.dart';
@@ -38,6 +40,7 @@ import 'package:garam_mobile/auth/age_screen.dart';
 import 'package:garam_mobile/auth/apple_button.dart';
 import 'package:garam_mobile/auth/session_port.dart';
 import 'package:garam_mobile/deletion/deletion_port.dart';
+import 'package:garam_mobile/sign_ins/ways_port.dart';
 import 'package:garam_mobile/design/wide_button.dart';
 import 'package:garam_mobile/design/back_arrow.dart';
 import 'package:garam_mobile/design/measures.dart';
@@ -58,6 +61,7 @@ import 'package:garam_mobile/design/screen_header.dart';
 import 'package:garam_mobile/design/type.dart';
 import 'package:garam_mobile/host/host_port.dart';
 import 'package:garam_mobile/host/unlinked_host.dart';
+import 'package:garam_mobile/tasks/tasks_port.dart';
 
 import '../demo/fake_host.dart';
 import '../demo/fake_devices.dart';
@@ -65,6 +69,7 @@ import '../demo/fake_link.dart';
 import '../demo/fake_lock.dart';
 import '../demo/fake_notices.dart';
 import '../demo/fake_session.dart';
+import '../demo/fake_tasks.dart';
 import 'drawing.dart' as drawing;
 
 const _screen = Key('screen');
@@ -106,10 +111,11 @@ Future<void> _show(
   double textScale = 1,
   HostPort? host,
   LockPort? lock,
-  DeletionPort? session,
+  WaysPort? session,
   LinkPort? link,
   DevicesPort? devices,
   NoticesPort? notices,
+  TasksPort? tasks,
 }) async {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = (size ?? phone.size) * 2;
@@ -128,6 +134,7 @@ Future<void> _show(
         link: link,
         devices: devices,
         notices: notices,
+        tasks: tasks,
         startTab: tab,
         themeMode: theme,
         locale: const Locale('ko'),
@@ -136,12 +143,73 @@ Future<void> _show(
     ),
   );
   await tester.pump(const Duration(milliseconds: 300));
+  await _loadImages(tester);
+}
+
+Future<void> _loadImages(WidgetTester tester) async {
   await tester.runAsync(() async {
     for (final element in find.byType(Image).evaluate().toList()) {
       await precacheImage((element.widget as Image).image, element);
     }
   });
   await tester.pump();
+}
+
+/// The task list, reached from the working line of the home tab.
+Future<void> _showTasks(
+  WidgetTester tester,
+  Phone phone, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  await _show(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    tab: AppTab.home,
+    tasks: FakeTasks(),
+  );
+  // Below the fold where the text is large.
+  await tester.scrollUntilVisible(
+    find.text('하는 일'),
+    100,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.ensureVisible(find.text('하는 일'));
+  await tester.pump();
+  await tester.tap(find.text('하는 일'));
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+}
+
+Map<String, Finder> _taskParts() {
+  Finder row(String title) => find
+      .ancestor(of: find.text(title), matching: find.byType(MergeSemantics))
+      .first;
+  final first = row('결제 재시도 간격 정하기');
+  Finder inFirst(Finder finder) => _within(first, finder);
+  final chosen = find.text('열린 태스크 9');
+  return {
+    'header': find
+        .ancestor(of: find.byType(BackArrow), matching: find.byType(Container))
+        .first,
+    'back': find.byType(BackArrow),
+    'title': find.text('태스크'),
+    'segments': find
+        .ancestor(of: chosen, matching: find.byType(DecoratedBox))
+        .at(1),
+    'chosen': find.ancestor(of: chosen, matching: find.byType(Container)).first,
+    'first row': first,
+    'second row': row('신제품 소개 글 확인'),
+    'face': inFirst(find.byType(BotAvatar)),
+    'name': inFirst(find.text('결제 재시도 간격 정하기')),
+    'time': inFirst(find.text('14:31')),
+    'who': inFirst(find.text('진')),
+    'stage': inFirst(find.text('내 차례')),
+  };
 }
 
 Future<void> _save(WidgetTester tester, String name) async {
@@ -154,6 +222,174 @@ Future<void> _save(WidgetTester tester, String name) async {
     File('${_out.path}/$name.png').writeAsBytesSync(png!.buffer.asUint8List());
   });
 }
+
+/// The ways an account signs in, from the settings; with [remove] the
+/// question before one goes, and with [one] a single way.
+Future<void> _showWays(
+  WidgetTester tester,
+  Phone phone, {
+  bool remove = false,
+  bool one = false,
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  final session = FakeSession()
+    ..methods = [
+      const SignInMethod('google', current: true),
+      if (!one) const SignInMethod('apple'),
+      if (!one) const SignInMethod('email'),
+    ];
+  await _show(
+    tester,
+    phone,
+    tab: AppTab.home,
+    session: session,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+  );
+  Future<void> press(Finder found) async {
+    await tester.ensureVisible(found);
+    await tester.tap(found);
+    await tester.pumpAndSettle();
+  }
+
+  await press(find.byTooltip('설정'));
+  await press(find.text('로그인 방법'));
+  if (remove) await press(find.text('연결 해제').first);
+  await _loadMarks(tester);
+}
+
+/// The steps of connecting a way, stopped at [state]. An iPhone connects
+/// Apple and an Android phone Google, as drawn.
+Future<void> _showConnect(
+  WidgetTester tester,
+  Phone phone,
+  String state, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  final apple = phone.platform == TargetPlatform.iOS;
+  final elsewhere = state == 'elsewhere';
+  final asked = state == 'ask';
+  final session =
+      FakeSession(
+          ways: apple ? {...SignInWith.values} : {SignInWith.google},
+          email: true,
+        )
+        ..methods = [
+          if (elsewhere || (asked && !apple))
+            const SignInMethod('email', current: true)
+          else
+            const SignInMethod('google', current: true),
+        ];
+  if (elsewhere) session.addRefusals.add(MethodRefusal.elsewhere);
+  await _show(
+    tester,
+    phone,
+    tab: AppTab.home,
+    session: session,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+  );
+  Future<void> press(Finder found) async {
+    await tester.ensureVisible(found);
+    await tester.tap(found);
+    await tester.pumpAndSettle();
+  }
+
+  await press(find.byTooltip('설정'));
+  await press(find.text('로그인 방법'));
+  if (asked || elsewhere) {
+    final way = elsewhere || !apple ? 'Google' : 'Apple';
+    await press(find.bySemanticsLabel('$way 연결'));
+    if (elsewhere) await press(find.text('연결'));
+  } else {
+    await press(find.bySemanticsLabel('이메일 연결'));
+    await tester.enterText(find.byType(TextField), 'sam@example.com');
+    if (state != 'email') {
+      await press(find.text('코드 보내기'));
+      await tester.enterText(find.byType(TextField).first, '48291306');
+      await tester.enterText(find.byType(TextField).last, 'a' * 16);
+      await tester.pump();
+    }
+    if (state == 'added') await press(find.text('이메일 연결'));
+  }
+  await _loadMarks(tester);
+}
+
+Map<String, Finder> _connectAskParts() => {
+  'title': find.textContaining('연결할까요'),
+  'line': find.textContaining('다음부터'),
+  'connect': _wideButton('연결'),
+  'decline': _wideButton('연결하지 않기'),
+};
+
+Map<String, Finder> _connectEmailParts() => {
+  'title': find.text('이메일 연결'),
+  'label': find.text('이메일'),
+  'send': _wideButton('코드 보내기'),
+};
+
+Map<String, Finder> _connectCodeParts() => {
+  'title': find.text('이메일 확인'),
+  'address': find.text('sam@example.com'),
+  'sent': find.textContaining('코드를 보냈습니다'),
+  'code label': find.text('코드'),
+  'password label': find.text('새 비밀번호'),
+  'connect': _wideButton('이메일 연결'),
+};
+
+Map<String, Finder> _connectElsewhereParts() => {
+  'title': find.textContaining('연결할 수 없'),
+  'line': find.textContaining('합칠'),
+  'ok': _wideButton('확인'),
+};
+
+Map<String, Finder> _connectAddedParts() => {
+  'name': find.text('Google'),
+  'second name': find.text('이메일'),
+  'note': find
+      .ancestor(
+        of: find.textContaining('연결했습니다'),
+        matching: find.byType(Padding),
+      )
+      .first,
+};
+
+/// The provider's mark is a picture, decoded outside the test's clock.
+Future<void> _loadMarks(WidgetTester tester) async {
+  for (final image in find.byType(Image).evaluate().toList()) {
+    await tester.runAsync(
+      () => precacheImage((image.widget as Image).image, image),
+    );
+  }
+  await tester.pumpAndSettle();
+}
+
+Map<String, Finder> _waysParts() => {
+  'back': find.byType(BackArrow).last,
+  'account': find
+      .ancestor(of: find.text('계정: 샘'), matching: find.byType(Padding))
+      .first,
+  'name': find.text('Google'),
+  'button': find
+      .ancestor(of: find.text('연결 해제').first, matching: find.byType(InkWell))
+      .first,
+  'second name': find.text('Apple'),
+};
+
+Map<String, Finder> _waysRemoveParts() => {
+  'title': find.textContaining('해제할까요'),
+  'line': find.textContaining('로그아웃됩니다'),
+  'cancel': _wideButton('취소'),
+  'remove': find
+      .ancestor(of: find.text('연결 해제').last, matching: find.byType(Ink))
+      .first,
+};
 
 Finder _within(Finder of, Finder matching) =>
     find.descendant(of: of, matching: matching).first;
@@ -489,6 +725,111 @@ Map<String, Finder> _resetElsewhereParts() => {
     'provider': find.byType(AppleButton),
   if (find.text('로그인으로 돌아가기').evaluate().isNotEmpty)
     'back link': _linkOf('로그인으로 돌아가기'),
+};
+
+/// The licences the pictures list, the one opened being the drawing's.
+Stream<LicenseEntry> _licenceSamples() async* {
+  for (final name in [
+    'async',
+    'characters',
+    'clock',
+    'collection',
+    'ffi',
+    'file',
+    'flutter',
+    'flutter_markdown_plus',
+    'flutter_secure_storage',
+    'google_sign_in',
+    'http',
+    'intl',
+  ]) {
+    yield LicenseEntryWithLineBreaks([name], 'Sample.');
+  }
+  yield const LicenseEntryWithLineBreaks([
+    'crypto',
+  ], 'Copyright 2015, the Dart project authors.\n\nSample.');
+}
+
+/// The end of the settings (0), the licences (1) or one licence (2).
+Future<void> _showAbout(
+  WidgetTester tester,
+  Phone phone,
+  int screen, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  // Both are a test's run, though not under test/.
+  // ignore: invalid_use_of_visible_for_testing_member
+  PackageInfo.setMockInitialValues(
+    appName: 'garam',
+    packageName: 'sh.garam.mobile',
+    version: '0.1.0',
+    buildNumber: '1',
+    buildSignature: '',
+  );
+  // ignore: invalid_use_of_visible_for_testing_member
+  LicenseRegistry.reset();
+  LicenseRegistry.addLicense(_licenceSamples);
+  await _showSettings(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+  );
+  final list = find
+      .descendant(
+        of: find.byType(SettingsScreen),
+        matching: find.byType(Scrollable),
+      )
+      .first;
+  final position = tester.state<ScrollableState>(list).position;
+  // A lazy list learns its end as it is scrolled to.
+  for (var i = 0; i < 3; i++) {
+    position.jumpTo(position.maxScrollExtent);
+    await tester.pump();
+  }
+  if (screen == 0) return;
+  await tester.tap(find.text('오픈소스 라이선스'));
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+  if (screen == 1) return;
+  await tester.scrollUntilVisible(
+    find.text('crypto'),
+    -100,
+    scrollable: find.byType(Scrollable).last,
+  );
+  await tester.tap(find.text('crypto'));
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+}
+
+Finder _rowOf(String text) =>
+    find.ancestor(of: find.text(text), matching: find.byType(InkWell)).first;
+
+Map<String, Finder> _aboutParts() => {
+  'section': find
+      .ancestor(of: find.text('정보'), matching: find.byType(Padding))
+      .first,
+  'terms row': _rowOf('이용약관'),
+  'name': find.text('이용약관'),
+  'chevron': _within(_rowOf('이용약관'), find.byType(Line)),
+  'licences row': _rowOf('오픈소스 라이선스'),
+  'version name': find.text('버전'),
+  'version': find.text('0.1.0'),
+};
+
+Map<String, Finder> _licencesParts() => {
+  'title': find.text('오픈소스 라이선스').last,
+  'first row': _rowOf('async'),
+  'name': find.text('async'),
+  'chevron': _within(_rowOf('async'), find.byType(Line)),
+};
+
+Map<String, Finder> _licenceParts() => {
+  'title': find.text('crypto').last,
+  'first paragraph': find.text('Copyright 2015, the Dart project authors.'),
 };
 
 /// The password screen of the drawing: a wrong password just refused.
@@ -959,6 +1300,10 @@ Map<String, Finder> _chatParts() {
       .first;
   return {
     'header': header,
+    'work': find
+        .ancestor(of: find.text('작업 4개'), matching: find.byType(Row))
+        .first,
+    'work time': find.text('1분 20초'),
     'back': _within(header, find.byType(InkResponse)),
     'face': _within(header, find.byType(BotAvatar)),
     'name': _within(header, find.text('진')),
@@ -1188,6 +1533,14 @@ Future<void> _showDevices(
   if (state == 'removed' || state == 'remove') {
     await _press(tester, find.text('빼기').last);
     if (state == 'removed') await _press(tester, find.text('빼기').last);
+    // Pressing brought the button into view; the drawing is of the top.
+    if (textScale == 1) {
+      tester
+          .state<ScrollableState>(find.byType(Scrollable).last)
+          .position
+          .jumpTo(0);
+      await tester.pumpAndSettle();
+    }
   }
   if (state.startsWith('add')) {
     await _press(tester, find.text('기기 더하기'));
@@ -1472,6 +1825,26 @@ void main() {
         }
       }
     }
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    for (final theme in [ThemeMode.light, ThemeMode.dark]) {
+      for (final (size, scale) in [('', 1.0), ('-largest', _iphone.largest)]) {
+        for (final state in Notices.values) {
+          await _showDevices(
+            tester,
+            _iphone,
+            'settings',
+            theme: theme,
+            textScale: scale,
+            notices: FakeNotices(state: state),
+          );
+          expect(tester.takeException(), isNull);
+          await _save(
+            tester,
+            'ios-settings-notify-${state.name}-${theme.name}$size',
+          );
+        }
+      }
+    }
     debugDefaultTargetPlatformOverride = null;
   });
 
@@ -1521,6 +1894,11 @@ void main() {
           }
         }
         for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
+          await _showTasks(tester, phone, theme: theme, textScale: scale);
+          expect(tester.takeException(), isNull);
+          await _save(tester, '${phone.name}-tasks-${theme.name}$size');
+        }
+        for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
           await _showSend(tester, phone, theme: theme, textScale: scale);
           expect(tester.takeException(), isNull);
           await _save(tester, '${phone.name}-send-${theme.name}$size');
@@ -1529,6 +1907,14 @@ void main() {
           await _showSettings(tester, phone, theme: theme, textScale: scale);
           expect(tester.takeException(), isNull);
           await _save(tester, '${phone.name}-settings-${theme.name}$size');
+          for (final (at, name) in [
+            (0, 'settings-end'),
+            (1, 'licences'),
+            (2, 'licence'),
+          ]) {
+            await _showAbout(tester, phone, at, theme: theme, textScale: scale);
+            await _save(tester, '${phone.name}-$name-${theme.name}$size');
+          }
           for (final (state, lock) in [
             ('locked', FakeLock(passes: false)),
             ('no-screen-lock', FakeLock(screenLock: false)),
@@ -1675,6 +2061,44 @@ void main() {
         await _showChat(tester, phone, theme: theme, textScale: phone.largest);
         expect(tester.takeException(), isNull);
         await _save(tester, '${phone.name}-talk-${theme.name}-largest');
+        for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
+          await _show(
+            tester,
+            phone,
+            theme: theme,
+            textScale: scale,
+            host: FakeHost(),
+          );
+          // The running mark never stops, so nothing here settles.
+          for (final finder in [
+            find.byType(ChatRow).first,
+            find.text('작업 4개'),
+            find.text('결제 기록 읽기'),
+          ]) {
+            // Larger text leaves the work's line above what is built.
+            if (finder.evaluate().isEmpty) {
+              await tester.dragUntilVisible(
+                finder,
+                find
+                    .descendant(
+                      of: find.byType(Conversation),
+                      matching: find.byType(Scrollable),
+                    )
+                    .first,
+                const Offset(0, 120),
+              );
+            }
+            await tester.ensureVisible(finder);
+            await tester.pump();
+            await tester.tap(finder);
+            await tester.pump();
+            await tester.pump(const Duration(seconds: 1));
+          }
+          expect(tester.takeException(), isNull);
+          await _loadImages(tester);
+          await _save(tester, '${phone.name}-steps-${theme.name}$size');
+          await tester.pumpWidget(const SizedBox());
+        }
         await _showKept(tester, phone, theme: theme);
         await _save(tester, '${phone.name}-kept-${theme.name}');
         await _showKept(tester, phone, theme: theme, textScale: phone.largest);
@@ -1758,6 +2182,52 @@ void main() {
     });
   }
 
+  for (final phone in [_iphone, _android]) {
+    testWidgets('ways screens: ${phone.name}', (tester) async {
+      debugDefaultTargetPlatformOverride = phone.platform;
+      for (final theme in [ThemeMode.light, ThemeMode.dark]) {
+        for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
+          for (final (state, remove, one) in [
+            ('ways', false, false),
+            ('ways-remove', true, false),
+            ('ways-one', false, true),
+          ]) {
+            await _showWays(
+              tester,
+              phone,
+              remove: remove,
+              one: one,
+              theme: theme,
+              textScale: scale,
+            );
+            expect(tester.takeException(), isNull, reason: '$state $size');
+            await _save(tester, '${phone.name}-$state-${theme.name}$size');
+          }
+          for (final state in [
+            'ask',
+            'email',
+            'email-code',
+            'added',
+            'elsewhere',
+          ]) {
+            await _showConnect(
+              tester,
+              phone,
+              state,
+              theme: theme,
+              textScale: scale,
+            );
+            expect(tester.takeException(), isNull, reason: '$state $size');
+            await _save(tester, '${phone.name}-ways-$state-${theme.name}$size');
+          }
+        }
+      }
+      debugDefaultTargetPlatformOverride = null;
+      tester.view.reset();
+      tester.platformDispatcher.clearAllTestValues();
+    });
+  }
+
   testWidgets('the screens measure as drawn', (tester) async {
     // Apple's button is the system's own view and is not drawn here.
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -1772,8 +2242,11 @@ void main() {
       List<(Phone, List<drawing.Drawn>)> drawings,
       List<(String, double, int, int)> texts,
       Future<void> Function(Phone) show,
-      Map<String, Finder> Function() partsOf,
-    ) async {
+      Map<String, Finder> Function() partsOf, {
+      // The part heights are read from, where the screen above it is not
+      // the drawing's.
+      String? from,
+    }) async {
       table.addAll([
         '',
         '| $screen | part | drawing x y w h | app x y w h | off |',
@@ -1783,8 +2256,13 @@ void main() {
         debugDefaultTargetPlatformOverride = phone.platform;
         await show(phone);
         final parts = partsOf();
-        for (final (part, x, y, w, h) in drawn) {
-          final rect = tester.getRect(parts[part]!);
+        final drawnTop = from == null
+            ? 0.0
+            : drawn.firstWhere((row) => row.$1 == from).$3!;
+        final appTop = from == null ? 0.0 : tester.getRect(parts[from]!).top;
+        for (final (part, x, absoluteY, w, h) in drawn) {
+          final y = absoluteY == null ? null : absoluteY - drawnTop;
+          final rect = tester.getRect(parts[part]!).translate(0, -appTop);
           final expected = [x, y, w, h];
           final actual = [rect.left, rect.top, rect.width, rect.height];
           var off = 0.0;
@@ -1832,6 +2310,13 @@ void main() {
     }
 
     const framed = Size(500, 900);
+    await measure(
+      'task list',
+      [(_iphone, drawing.tasksIos)],
+      drawing.taskTexts,
+      (phone) => _showTasks(tester, phone, size: framed),
+      _taskParts,
+    );
     await measure(
       'chat list',
       [(_iphone, drawing.ios), (_android, drawing.android)],
@@ -2097,6 +2582,38 @@ void main() {
       (phone) => _showSettings(tester, phone, size: framed),
       _settingsParts,
     );
+    for (final (screen, at, drawings, texts, parts) in [
+      (
+        'about',
+        0,
+        [(_iphone, drawing.aboutIos), (_android, drawing.aboutAndroid)],
+        drawing.aboutTexts,
+        _aboutParts,
+      ),
+      (
+        'licences',
+        1,
+        [(_iphone, drawing.licencesIos), (_android, drawing.licencesAndroid)],
+        drawing.licencesTexts,
+        _licencesParts,
+      ),
+      (
+        'licence',
+        2,
+        [(_iphone, drawing.licenceIos), (_android, drawing.licenceAndroid)],
+        drawing.licenceTexts,
+        _licenceParts,
+      ),
+    ]) {
+      await measure(
+        screen,
+        drawings,
+        texts,
+        (phone) => _showAbout(tester, phone, at, size: framed),
+        parts,
+        from: at == 0 ? 'section' : null,
+      );
+    }
     await measure(
       'notify ask',
       [(_android, drawing.notifyAskAndroid)],
@@ -2104,10 +2621,11 @@ void main() {
       (phone) => _showNotifyAsk(tester, phone, size: framed),
       _notifyAskParts,
     );
-    for (final (screen, state, drawn, texts, parts) in [
+    for (final (screen, state, ios, android, texts, parts) in [
       (
         'notification row',
         Notices.on,
+        drawing.noticeRowIos,
         drawing.noticeRowAndroid,
         drawing.noticeRowTexts,
         _noticeRowParts,
@@ -2115,6 +2633,7 @@ void main() {
       (
         'notification blocked',
         Notices.blocked,
+        drawing.noticeBlockedIos,
         drawing.noticeBlockedAndroid,
         drawing.noticeRowTexts,
         _noticeBlockedParts,
@@ -2122,7 +2641,7 @@ void main() {
     ]) {
       await measure(
         screen,
-        [(_android, drawn)],
+        [(_iphone, ios), (_android, android)],
         texts,
         (phone) => _showDevices(
           tester,
@@ -2321,6 +2840,75 @@ void main() {
         drawings,
         texts,
         (phone) => _showDevices(tester, phone, state, size: framed),
+        parts,
+      );
+    }
+    await measure(
+      'ways',
+      [(_iphone, drawing.waysIos), (_android, drawing.waysAndroid)],
+      drawing.waysTexts,
+      (phone) => _showWays(tester, phone, size: framed),
+      _waysParts,
+    );
+    await measure(
+      'ways remove',
+      [(_iphone, drawing.waysRemoveIos), (_android, drawing.waysRemoveAndroid)],
+      drawing.waysRemoveTexts,
+      (phone) => _showWays(tester, phone, remove: true, size: framed),
+      _waysRemoveParts,
+    );
+    for (final (state, drawings, texts, parts) in [
+      (
+        'ask',
+        [
+          (_iphone, drawing.connectAskIos),
+          (_android, drawing.connectAskAndroid),
+        ],
+        drawing.connectAskTexts,
+        _connectAskParts,
+      ),
+      (
+        'email',
+        [
+          (_iphone, drawing.connectEmailIos),
+          (_android, drawing.connectEmailAndroid),
+        ],
+        drawing.connectEmailTexts,
+        _connectEmailParts,
+      ),
+      (
+        'email-code',
+        [
+          (_iphone, drawing.connectCodeIos),
+          (_android, drawing.connectCodeAndroid),
+        ],
+        drawing.connectCodeTexts,
+        _connectCodeParts,
+      ),
+      (
+        'elsewhere',
+        [
+          (_iphone, drawing.connectElsewhereIos),
+          (_android, drawing.connectElsewhereAndroid),
+        ],
+        drawing.waysRemoveTexts,
+        _connectElsewhereParts,
+      ),
+      (
+        'added',
+        [
+          (_iphone, drawing.connectAddedIos),
+          (_android, drawing.connectAddedAndroid),
+        ],
+        drawing.waysTexts,
+        _connectAddedParts,
+      ),
+    ]) {
+      await measure(
+        'ways $state',
+        drawings,
+        texts,
+        (phone) => _showConnect(tester, phone, state, size: framed),
         parts,
       );
     }

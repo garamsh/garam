@@ -1,6 +1,6 @@
 # ADR 0099: A desktop bot's engine runs unmodified on the PC's own login, with the whole process in an OS sandbox
 
-> Status: accepted; built on Linux (garam#3005), not built on macOS (garam#3008); decisions 1 and 3 changed by [ADR 0109](./0109-an-engine-account-has-one-login-folder-on-the-pc-and-each-bot-an-engine-folder-of-its-own.md) in what the login folder is, once a daemon turns it on
+> Status: accepted; built on Linux (garam#3005), not built on macOS and Windows (garam#3008); decisions 1 and 3 changed by [ADR 0109](./0109-an-engine-account-has-one-login-folder-on-the-pc-and-each-bot-an-engine-folder-of-its-own.md) in what the login folder is, once a daemon turns it on
 > Date: 2026-12-16
 
 Decided by sauce on 2026-12-16 for garam#2481. It narrows garam ADR-0220 (the host sandbox as the default place) to what the sandbox must hold, and replaced ADR 0064, removed with its code by garam#3005.
@@ -13,13 +13,13 @@ Decided by sauce on 2026-12-16 for garam#2481. It narrows garam ADR-0220 (the ho
 ## Decision
 
 1. **The engine is the one installed for the person, unmodified, on the PC's own login.** garam copies, reads and renews no login.
-2. **The whole engine process is in the OS sandbox, and every engine is wrapped the same way**: bubblewrap and Landlock on Linux, Seatbelt on macOS. garam wraps it itself, with `pkg/hostworkspace`. What differs by engine is one profile in code: its login folder, the paths in it that are not written, and the hosts it must reach.
+2. **The whole engine process is in the OS sandbox, and every engine is wrapped the same way**: bubblewrap and Landlock. On macOS and Windows the daemon runs in a Linux of garam's own on the PC, so the same sandbox holds it ([garam ADR-0477](../../../../docs/architecture/adr/0477-on-macos-and-windows-garams-bots-work-in-a-linux-of-garams-own-on-the-pc-which-runs-the-linux-daemon-as-it-is.md)). garam wraps it itself, with `pkg/hostworkspace`. What differs by engine is one profile in code: its login folder, the paths in it that are not written, and the hosts it must reach.
 3. **Writes go to the work folder and the engine's login folder alone.** Configuration an engine or a tool would run later is not written and cannot be created: the settings, instructions, skills, plugins and hooks in the login folder, and `.claude/`, `.mcp.json`, `.codex/`, `opencode.json`, `.opencode/`, `.agents/`, `.git/hooks/`, `.git/config` and `.git/commondir` in the work folder. Otherwise the person's own next run in that folder would execute it outside the sandbox. This holds for those entries of that folder and for nothing else the Bot writes.
 4. **The rest of the home, agent sockets, D-Bus and the display are not visible.** Neither are another bot's gateway sockets, the gateway's control socket, or its key and state folders: every bot of a PC runs as the same user, so a socket's mode does not separate them. An engine whose login is in the OS keyring (Antigravity) uses an API key until its login is settled (garam#2635).
 5. **Egress leaves through one gateway.** An engine's own sign-in and model hosts are tunnelled unopened, so a subscription's traffic is never read or changed. A secret the person granted is put in by the gateway (garam#2993).
 6. **MCP servers are given the same way everywhere**, on the desktop and on a cluster.
 7. **A cluster is different on purpose**: an organization's bot runs with its engine inside a microVM, on an API key the gateway puts in (garam#2992, garam#2994).
-8. **The first release covers Linux alone; macOS is held (garam#3008)** until a login in the keychain is shown to work inside Seatbelt on a Mac. Native Windows is out, and WSL2 is not claimed until it is checked. A microVM on the desktop is for the release after (garam#3007).
+8. **Built on Linux; macOS and Windows follow by garam ADR-0477 (garam#3008).** The engine there is the Linux one, on a login the person makes in that Linux: the keychain and a login of the PC's own engine are not read. A person's own WSL distribution is not a place garam sets up. A microVM on the desktop is for the release after (garam#3007).
 
 ## Built (Linux, garam#3005)
 
@@ -78,6 +78,7 @@ Decided by sauce on 2026-12-16 for garam#2481. It narrows garam ADR-0220 (the ho
 
 - **The engine outside, its built-in tools off and a workspace MCP server in their place.** It is a different agent from the one the person uses, and one switch an engine drops opens the PC.
 - **A tmpfs over the login folder with each entry bound back.** It makes nothing on the host, but a file the engine makes at the top of the folder, such as the lock Claude Code takes while it renews its login, would land in the tmpfs, so the person's own run and the Bot's would no longer see each other's lock and could renew the same login at once.
+- **Seatbelt on macOS and AppContainer on Windows.** Measured on 2026-12-28 (garam ADR-0477): Seatbelt holds no bot's memory or CPU as a whole, and git does not start in an AppContainer.
 - **mvmd as the wrapper of the desktop sandbox.** What to open is each engine's and the adapters know it; with no microVM on the desktop in the first release most of its Sandbox API would be unsupported there. The workspace provider interface (ADR 0034) already gives the daemon one API over both.
 
 ## Signs the decision was wrong

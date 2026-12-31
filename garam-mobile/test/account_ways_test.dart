@@ -1,0 +1,169 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:garam_mobile/auth/account.dart';
+import 'package:garam_mobile/auth/session_port.dart';
+import 'package:garam_mobile/auth/token_vault.dart';
+import 'package:garam_mobile/sign_ins/ways_port.dart';
+
+import 'fake_issuer.dart';
+
+Matcher refused(MethodRefusal why) =>
+    throwsA(isA<MethodRefused>().having((e) => e.why, 'why', why));
+
+void main() {
+  late FakeIssuer issuer;
+  final now = DateTime.utc(2027);
+
+  setUp(() async => issuer = await FakeIssuer.start());
+  tearDown(() => issuer.stop());
+
+  Future<Account> signedIn() async {
+    final phone = Account(
+      endpoint: issuer.origin,
+      vault: MemoryVault()
+        ..kept = Tokens(
+          access: 'access-0',
+          accessEnds: now.add(const Duration(hours: 1)),
+          refresh: 'refresh-0',
+        ),
+      key: FakeKey(),
+      identity: FakeIdentity(),
+      now: () => now,
+      patience: const Duration(milliseconds: 300),
+    );
+    await phone.open(firstRun: false);
+    return phone;
+  }
+
+  test('the ways are read with whose they are', () async {
+    final read = await (await signedIn()).signInMethods();
+
+    expect(read.nickname, '샘');
+    expect(
+      [for (final way in read.ways) (way.kind, way.current)],
+      [('google', true), ('email', false)],
+    );
+  });
+
+  test('ways garam does not say are not read as none', () async {
+    issuer.ways = (HttpStatus.internalServerError, <String, Object>{});
+
+    await expectLater(
+      (await signedIn()).signInMethods(),
+      refused(MethodRefusal.unreachable),
+    );
+  });
+
+  test('the way taken off is the one named', () async {
+    await (await signedIn()).removeSignInMethod('email');
+
+    final asked = issuer.received.last;
+    expect((asked.method, asked.path), ('DELETE', '/api/v1/me/sign-ins/email'));
+  });
+
+  test('a way already gone is no refusal', () async {
+    issuer.removal = (HttpStatus.notFound, null);
+
+    await (await signedIn()).removeSignInMethod('email');
+  });
+
+  for (final (status, reason, why) in const [
+    (403, 'sign_in_again', MethodRefusal.signInAgain),
+    (403, 'sign_in_other_way', MethodRefusal.otherWay),
+    (403, 'way_added_recently', MethodRefusal.addedRecently),
+    (403, 'another', MethodRefusal.unreachable),
+    (409, 'last_way', MethodRefusal.last),
+    (429, null, MethodRefusal.tooMany),
+    (500, null, MethodRefusal.unreachable),
+  ]) {
+    test('$status $reason keeps the way as ${why.name}', () async {
+      issuer.removal = (status, reason);
+
+      await expectLater(
+        (await signedIn()).removeSignInMethod('email'),
+        refused(why),
+      );
+    });
+  }
+
+  test('a way a provider proved is added with its token', () async {
+    final proven = await (await signedIn()).proveProvider(SignInWith.apple);
+    await proven!.add();
+
+    final asked = issuer.received.last;
+    expect((asked.method, asked.path), ('POST', '/api/v1/me/sign-ins'));
+    expect(asked.json, {
+      'apple': {'idToken': 'id-token'},
+    });
+  });
+
+  test('an address is added with the flow its code was mailed for', () async {
+    final mailed = await (await signedIn()).mailWayCode('sam@example.com');
+    await mailed.add('12345678', password: 'long enough for it');
+
+    expect(issuer.received.last.json, {
+      'email': {
+        'email': 'sam@example.com',
+        'flow': 'flow-1',
+        'code': '12345678',
+        'password': 'long enough for it',
+      },
+    });
+  });
+
+  for (final (status, reason, why) in const [
+    (400, null, MethodRefusal.notTaken),
+    (401, 'code_rejected', MethodRefusal.codeRejected),
+    (401, 'id_token_rejected', MethodRefusal.proof),
+    (403, 'sign_in_again', MethodRefusal.signInAgain),
+    (409, 'way_elsewhere', MethodRefusal.elsewhere),
+    (409, 'way_exists', MethodRefusal.exists),
+    (429, null, MethodRefusal.tooMany),
+    (500, null, MethodRefusal.unreachable),
+  ]) {
+    test('adding answered $status $reason is ${why.name}', () async {
+      issuer.addition = (status, reason);
+      final proven = await (await signedIn()).proveProvider(SignInWith.google);
+
+      await expectLater(proven!.add(), refused(why));
+    });
+  }
+
+  for (final (reason, sent) in const [
+    ('code_rejected', 1),
+    ('id_token_rejected', 1),
+    // The session's token ran out: it is renewed and sent once more.
+    (null, 2),
+  ]) {
+    test('a 401 of reason $reason is sent $sent times', () async {
+      issuer.addition = (HttpStatus.unauthorized, reason);
+      final proven = await (await signedIn()).proveProvider(SignInWith.google);
+
+      await expectLater(proven!.add(), throwsA(isA<MethodRefused>()));
+
+      expect(
+        issuer.received.where(
+          (got) => got.path == '/api/v1/me/sign-ins' && got.method == 'POST',
+        ),
+        hasLength(sent),
+      );
+    });
+  }
+
+  for (final (status, reason, why) in const [
+    (400, '', MethodRefusal.notAddress),
+    (409, 'mail_suppressed', MethodRefusal.mailSuppressed),
+    (429, '', MethodRefusal.tooMany),
+    (500, '', MethodRefusal.unreachable),
+  ]) {
+    test('mailing a code answered $status $reason is ${why.name}', () async {
+      issuer.codeRefused = (status, reason);
+
+      await expectLater(
+        (await signedIn()).mailWayCode('sam@example.com'),
+        refused(why),
+      );
+    });
+  }
+}

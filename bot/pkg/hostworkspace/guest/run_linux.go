@@ -33,10 +33,12 @@ func run(args []string) error {
 	if err := checkNoLinks(cfg.noLinks); err != nil {
 		return fmt.Errorf("run: %w", err)
 	}
-	if cfg.landlock {
-		if err := confine(cfg.writable, cfg.egress, cfg.socketDirs); err != nil {
-			return fmt.Errorf("run: confine: %w", err)
+	if cfg.confined {
+		if err := restarted(); err != nil {
+			return fmt.Errorf("run: %w", err)
 		}
+	} else if cfg.landlock {
+		return fmt.Errorf("run: %w", confineAndRestart(cfg, args))
 	}
 	if cfg.umask != "" {
 		mask, err := strconv.ParseUint(cfg.umask, 8, 16)

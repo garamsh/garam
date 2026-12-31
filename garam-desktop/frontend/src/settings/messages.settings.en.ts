@@ -251,6 +251,8 @@ export const settingsEn = {
   "automations.when.minutes": "Every {count} min",
   "automations.when.hours": "Every {count} h",
   "automations.when.weekly": "{days} {at}",
+  "automations.when.weekdays": "Weekdays {at}",
+  "automations.when.weekends": "Weekends {at}",
   "automations.when.daily": "Daily {at}",
   "automations.whenCi": "When CI of {repository} #{number} finishes",
   "automations.whenPull": "When {repository} #{number} is merged or closed",
@@ -636,7 +638,6 @@ export const settingsEn = {
   "prefs.photoZoom": "Size",
   "prefs.photoZoomIn": "Larger",
   "prefs.photoZoomOut": "Smaller",
-  "prefs.disconnectShort": "Disconnect",
   "prefs.copyFailed": "Couldn’t copy",
   "prefs.updates": "Updates",
   "prefs.daemon": "garam bot service",
@@ -669,9 +670,6 @@ export const settingsEn = {
   "prefs.deleteOrgLine": "Every member, bot and document goes with it",
   "prefs.deleteOrgRow": "Delete {name}",
   "prefs.deleteOrgShort": "Delete",
-  "prefs.disconnect": "Disconnect this device",
-  "prefs.disconnectAsk":
-    "Deletes the session and the device key from the keychain.",
   "prefs.errands": "Give my bot organization tasks",
   "prefs.errandsHint":
     "Members can give their own bots the organization’s tasks",

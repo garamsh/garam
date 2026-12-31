@@ -22,7 +22,8 @@
 # an isolation boundary or the pipeline itself, and the change passes
 # the slow checks it reaches before it merges (ci.md §What runs before
 # and after a merge). `package` and `mobile` say which of them it
-# reaches.
+# reaches. `desktop` says whether it reaches the desktop app, which is
+# then built and started on Windows, and on macOS where `full` is true.
 #
 # AFFECTED_JOBS names the modules with a job of their own, a job's apart
 # by a comma and its modules by a space; the others share one, setting a
@@ -31,7 +32,7 @@
 # AFFECTED_OUTPUT, when set, names a file the answer is appended to in
 # the form GitHub Actions reads from $GITHUB_OUTPUT: `ci=`, a JSON list
 # of jobs, each the modules of one job apart by a space, and `package=`,
-# `mobile=` and `full=`, each true or false.
+# `mobile=`, `desktop=` and `full=`, each true or false.
 
 set -eu
 
@@ -115,6 +116,20 @@ reaches_mobile() {
 	return 0
 }
 
+# What the desktop app is built from on any system: its module, lib/'s
+# and the daemon's shapes, and, as for the phone app, what nothing here
+# classifies.
+reaches_desktop() {
+	root_file "$1" && return 0
+	case $1 in
+	docs/* | skills/* | *.md) return 1 ;;
+	garam-desktop/* | lib/* | bot/api/*) return 0 ;;
+	bot/*) return 1 ;;
+	esac
+	in_module "$1" && return 1
+	return 0
+}
+
 # What no package is built from or checked by. A `*` of `case` matches
 # across folders.
 reaches_no_package() {
@@ -173,9 +188,9 @@ sensitive() {
 }
 
 full=${AFFECTED_EVERY:-${AFFECTED_FULL:-}}
-run='' package='' mobile=''
+run='' package='' mobile='' desktop=''
 if test -n "${AFFECTED_EVERY:-}"; then
-	run=$AFFECTED_EVERY package=$AFFECTED_EVERY mobile=$AFFECTED_EVERY
+	run=$AFFECTED_EVERY package=$AFFECTED_EVERY mobile=$AFFECTED_EVERY desktop=$AFFECTED_EVERY
 else
 	mergebase="$(git merge-base "$base" HEAD)" || fail "git found no merge base of $base and HEAD"
 	files="$(git diff --name-only --no-renames "$mergebase" --)"
@@ -186,6 +201,7 @@ else
 		if test -z "$run" && ! reaches_no_module "$f"; then run="changed ($f)"; fi
 		if test -z "$package" && ! reaches_no_package "$f"; then package="changed ($f)"; fi
 		if test -z "$mobile" && reaches_mobile "$f"; then mobile="changed ($f)"; fi
+		if test -z "$desktop" && reaches_desktop "$f"; then desktop="changed ($f)"; fi
 	done
 fi
 
@@ -233,8 +249,10 @@ flag package "$package"
 packaged=$said
 flag mobile "$mobile"
 phone=$said
+flag desktop "$desktop"
+desk=$said
 
 if test -n "${AFFECTED_OUTPUT:-}"; then
-	printf 'ci=[%s]\npackage=%s\nmobile=%s\nfull=%s\n' "${ci#,}" "$packaged" "$phone" "$whole" >> "$AFFECTED_OUTPUT"
+	printf 'ci=[%s]\npackage=%s\nmobile=%s\ndesktop=%s\nfull=%s\n' "${ci#,}" "$packaged" "$phone" "$desk" "$whole" >> "$AFFECTED_OUTPUT"
 	echo "affected: ci=[${ci#,}] written to $AFFECTED_OUTPUT"
 fi

@@ -310,7 +310,11 @@ workflows that build and test them (ADR-0334).
   `.github/workflows/cache.yml` runs on a push to `dev` and saves the Go
   caches that `ci.yml` and `bot-ci.yml` restore, and fills the one
   `ci.yml` restores from an empty runner, so it holds what one build of
-  `dev` leaves. No pnpm store is cached: restoring it took as long as
+  `dev` leaves. It also saves what Gradle downloads for the phone app's
+  Android builds, which `mobile-android` restores and the signing
+  workflow does not. Where a server still refuses such a download with
+  429 or 403, the build waits and runs again, and no other failure does
+  (`tooling/ci/retry-refused.sh`). No pnpm store is cached: restoring it took as long as
   installing without it. `tooling/ci/cache-key.sh` names their folders
   and keys. The split between the two runs is
   [ADR-0460](./adr/0460-a-pull-request-runs-the-fast-checks-and-the-run-on-dev-takes-the-whole-set.md).
@@ -429,6 +433,9 @@ Responsibility documents:
 - [mobile-app.md](./mobile-app.md) — the app for iPhone and Android in
   `garam-mobile/`: how it is built, checked and kept free of made-up
   data; built in part
+- [mobile-cryptography.md](./mobile-cryptography.md) — every use of
+  cryptography in the app for iPhone and Android: what for, which scheme
+  and key, whose implementation
 
 ADRs:
 
@@ -1863,7 +1870,7 @@ ADRs:
   override it, and an unsandboxed host only in developer mode; amends
   bot ADRs 0034, 0039, 0055 and 0056 and ADR-0219; decision 2
   superseded in its container choice by 0351, decision 4 by 0451;
-  accepted, not yet built
+  macOS and Windows answered by 0477; accepted, not yet built
 - [0221](./adr/0221-a-documents-html-is-kept-to-an-allowlist-in-the-core-and-shown-in-a-frame-sandboxed-of-everything.md)
   — a document's `md` is rendered and its HTML kept to an allowlist in
   the desktop core (goldmark, bluemonday: no script, handler, sheet,
@@ -3279,7 +3286,8 @@ ADRs:
   and only bots the owner chose may ask it; no bot in an organization
   runs so, and no seat's bot beside one unless its organization allowed
   that PC; developer mode goes; supersedes 0220 decision 4, amends 0351,
-  0393, 0394 and 0450; superseded in part by 0457; accepted, not built
+  0393, 0394 and 0450; superseded in part by 0457, and by 0477 on
+  macOS and Windows; accepted, not built
 - [0452](./adr/0452-a-sandboxed-bot-has-logins-of-its-own-and-reaches-a-private-network-by-passages-garam-holds-outside-the-sandbox.md)
   — a sandboxed bot has logins of its own, never a copy of the owner's,
   and reaches a private network by passages: one name in the sandbox and
@@ -3403,6 +3411,13 @@ ADRs:
   supersedes; no browser talks with a PC's bots; supersedes 0123, 0272,
   0308, 0370, 0417, 0427 and 0457 in part, and not 0393 (its Errata);
   accepted, not built
+- [0477](./adr/0477-on-macos-and-windows-garams-bots-work-in-a-linux-of-garams-own-on-the-pc-which-runs-the-linux-daemon-as-it-is.md)
+  — on macOS and Windows the bots work in a Linux of garam's own, a
+  virtual machine or a WSL 2 distribution, which runs the Linux daemon
+  and sandbox as they are; it has no folder, screen or login of the PC;
+  the app and the daemon speak over one bridge of named sockets; the
+  app without bots ships first; answers 0220's macOS and Windows,
+  supersedes 0451 there; accepted, not built
 - [0478](./adr/0478-a-bot-reads-its-organizations-people-roles-and-teams-only-in-a-turn-its-owner-typed-at-that-pc-and-a-change-takes-the-owners-press.md)
   — a registered bot of a PC, where its owner turned it on, is given its
   organization's people, roles and teams, a few rows at a time, only in
@@ -3411,6 +3426,10 @@ ADRs:
   bot, recorded and said in the chat; a change to people or teams is
   proposed from a closed list and pressed; a cluster's bot, a task and a
   command line come later; superseded by 0480, never built
+- [0479](./adr/0479-a-desktop-has-one-sign-out-which-leaves-no-login-on-the-pc-whether-or-not-garam-was-reached.md)
+  — the desktop has one sign-out, which deletes the login on the PC
+  whether or not garam was reached and says which; supersedes 0373 in
+  part
 - [0480](./adr/0480-a-bot-manages-its-organization-as-a-person-does-by-permission-alone-and-never-past-what-it-and-its-owner-hold.md)
   — a bot does what the console does wherever it and its owner are
   permitted, without asking, on a PC and on a cluster, whose bots have

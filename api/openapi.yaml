@@ -8130,7 +8130,9 @@ paths:
         has not taken, oldest first, at most 100 to a page. What a team
         answered this bot is among it, with `team`, and so are the messages
         posted to a bot on a cluster (`postMessage`), whose `standing` says
-        where their writer is. Only the bot's own credential reads it
+        where their writer is. No other bot has such messages listed.
+        What is not taken is listed again, so each is delivered at least
+        once: a client takes it once the bot has its text. Only the bot's own credential reads it
         (ADR-0255): an owner's or an administrator's session does not.
         Listing starts nothing.
 

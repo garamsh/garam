@@ -36,7 +36,8 @@ type Platform interface {
 	Mail(ctx context.Context, org, slug string) ([]Mail, error)
 	// Take takes the mail so that it is not listed again.
 	Take(ctx context.Context, org, slug, mail string) error
-	// Reply answers the mail.
+	// Reply answers the mail. A *ReplyRefused is garam's answer that it
+	// takes none, now or later.
 	Reply(ctx context.Context, org, slug, mail, body string) error
 	// Present tells the organization that the bot is here, as status,
 	// online or away.

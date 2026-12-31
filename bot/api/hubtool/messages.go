@@ -113,7 +113,7 @@ func inbox(ctx context.Context, p Place, arguments json.RawMessage) (Answer, err
 	if err := tasktool.Decode(arguments, &a); err != nil {
 		return Answer{}, err
 	}
-	all, err := p.Messages.Inbox(ctx)
+	all, more, err := p.Messages.Inbox(ctx)
 	if err != nil {
 		return Answer{}, err
 	}
@@ -126,9 +126,10 @@ func inbox(ctx context.Context, p Place, arguments json.RawMessage) (Answer, err
 	}
 	return structured(struct {
 		Mail []mailFact `json:"mail"`
+		More bool       `json:"moreMail,omitempty"`
 		inboxTeams
 		inboxNotices
-	}{listed, teamsOf(ctx, p.Messages, a.UnreadOnly), noticesOf(ctx, p.Comments, a.UnreadOnly)})
+	}{listed, more, teamsOf(ctx, p.Messages, a.UnreadOnly), noticesOf(ctx, p.Comments, a.UnreadOnly)})
 }
 
 // inboxTeams is what an inbox answers of the teams the bot receives for.
@@ -167,7 +168,7 @@ func readMail(ctx context.Context, messages Messages, arguments json.RawMessage)
 	if err := tasktool.Decode(arguments, &a); err != nil {
 		return Answer{}, err
 	}
-	all, err := messages.Inbox(ctx)
+	all, _, err := messages.Inbox(ctx)
 	if err != nil {
 		return Answer{}, err
 	}

@@ -26,6 +26,10 @@ Under garam ADR-0481 decision 3: the Inbox is the one source of what starts a bo
 
 ## Consequences
 
+- **A message is delivered at least once.** garam deletes a message's text as it is taken, and an answer can be lost between the connector and the bot. So the connector answers with the text first and takes the message at the bot's next tool call, which shows that the bot goes on: any call but `list_inbox`, and but one that reads the same message again. A call that answers the message is not held up by it. Without a next call the message stays listed and is read again. A bot may so read one twice, and never misses one.
+- A bot reads its messages by garam's tools, which reach a workspace through the place's tool proxy. On a cluster without it, `toolProxy.enabled=false`, a bot reads none, and garam deletes them after 30 days.
+- A controller binding must serve the chat (`POST /bots/{source}/chat`). A bot of one that serves a mailbox alone is given nothing, and its status says `messageSourceUnavailable`.
+- At the upgrade, a message a bot was at work on may be read and done a second time. After a rollback to a release that polls the mailbox, the messages that wait there start tasks (`bot/operator/README.md` §Upgrading).
 - A message to a bot on a cluster is read when the bot next works and looks. Until garam's rule is built, a bot that is to act at once is asked in its chat or given a task and told of it there.
 - The process verifies no message signature: it is handed no message. garam goes on signing what its mailbox hands out.
 - An A2A message garam takes for a bot waits in its mailbox like any other, and is answered once the bot works on it.

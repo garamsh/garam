@@ -87,6 +87,7 @@ func (s *Service) CallControllerTool(
 	if err != nil {
 		return daemon.ToolAnswer{}, err
 	}
+	tasks.takeRead(ctx, name, arguments)
 	var got hubtool.Answer
 	if tasktool.Is(name) {
 		got.Text, err = tasktool.Call(ctx, tasks, name, arguments)

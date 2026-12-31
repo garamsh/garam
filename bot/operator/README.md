@@ -185,6 +185,10 @@ Empty them the same way after you restore the release namespace from a backup, t
 
 **A bot that stays refused with `invalid_key` after its container restarted** runs on a node whose clock was set back or whose container state was lost, so the connector cannot tell its new container from an earlier one. Delete the bot's Pod: the one made in its place is pinned anew.
 
+**From the first release of bot ADR 0148, a message to a bot starts no task:** the bot reads it by garam's tools. Set `toolProxy.enabled=true` before that upgrade, since those tools reach a bot through the tool proxy, and have garam's server at a release that lists a bot's messages to it. A message a bot is at work on during the upgrade may stay in its mailbox and be done a second time.
+
+**A rollback to a release before that one starts the waiting messages.** Its bots poll their mailboxes, and each message a bot has not taken, of up to 30 days, starts a task, the oldest first. Before you roll back, have each bot read its messages, or remove the bots that must not do that work.
+
 **The upgrade to the first release that reports a bot's availability (bot ADR 0143) starts every running bot again once.** A bot with no garam identity loses the messages it has not read, which are in an `emptyDir` of its Pod.
 
 **After a rollback to a release before that one, remove the bots' `Available` conditions,** which stay at their last value since nothing writes them any more. Run it again where a patch is refused as a conflict. It needs `jq`:

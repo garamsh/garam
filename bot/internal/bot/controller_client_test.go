@@ -47,8 +47,6 @@ type garam struct {
 	mu sync.Mutex
 	// redirected are the Authorization headers of the requests a redirect brought to /elsewhere.
 	redirected []string
-	// mailbox is each request that reached the bot's mailbox.
-	mailbox []string
 	// chat is the bot's chat, as pollBotChat and replyBotChat serve it.
 	chat chatFake
 }
@@ -60,14 +58,6 @@ func startGaram(t *testing.T) *garam {
 	t.Helper()
 	g := &garam{t: t}
 	mux := http.NewServeMux()
-	mailbox := func(w http.ResponseWriter, r *http.Request) {
-		g.mu.Lock()
-		g.mailbox = append(g.mailbox, r.Method+" "+r.URL.Path)
-		g.mu.Unlock()
-		w.WriteHeader(http.StatusNoContent)
-	}
-	mux.HandleFunc("/bots/{bot}/mailbox", mailbox)
-	mux.HandleFunc("/bots/{bot}/mailbox/", mailbox)
 	mux.HandleFunc("POST /bots/{bot}/chat", g.chatPoll)
 	mux.HandleFunc("POST /bots/{bot}/chat/turns/{turn}/reply", g.chatReply)
 	mux.HandleFunc("GET /bots/{bot}/chat/forgets", g.chatForgets)

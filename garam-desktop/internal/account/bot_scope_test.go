@@ -3,6 +3,8 @@ package account_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -15,6 +17,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
+	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	"github.com/garamsh/garam/lib/errorx"
 )
 
@@ -103,6 +106,32 @@ func TestRegisteredBots_CarriesTheMailWithATokenForMessageSend(t *testing.T) {
 		assert.Equal(t, []string{"iam:message.send"}, c.Scope, c.Route)
 	}
 	assert.Len(t, garam.issuer.Exchanges, 1)
+}
+
+// TestRegisteredBots_TellsAReplyRefusedForGoodFromOneToSendAgain holds
+// that garam's own no to a reply is a ReplyRefused, and that what may
+// pass is none: an outage, a limit or a server without the route.
+func TestRegisteredBots_TellsAReplyRefusedForGoodFromOneToSendAgain(t *testing.T) {
+	const detail = `{"detail":"it takes no answer"}`
+	for status, c := range map[int]struct {
+		body  string
+		final bool
+	}{
+		http.StatusForbidden: {detail, true}, http.StatusNotFound: {detail, true}, http.StatusConflict: {detail, true},
+		http.StatusUnauthorized: {detail, false}, http.StatusTooManyRequests: {detail, false},
+		http.StatusServiceUnavailable: {detail, false}, http.StatusBadGateway: {"", false},
+	} {
+		client, _ := botClient(t, func(w http.ResponseWriter, _ *http.Request, _ string) {
+			w.WriteHeader(status)
+			_, _ = io.WriteString(w, c.body)
+		})
+
+		err := account.RegisteredBots{Client: client}.Reply(t.Context(), "acme", "keeper", "m1", "done")
+
+		require.Error(t, err)
+		_, final := errors.AsType[*registeredbot.ReplyRefused](err)
+		assert.Equal(t, c.final, final, status)
+	}
 }
 
 // refusingItems answers the item routes the way garam does for a bot

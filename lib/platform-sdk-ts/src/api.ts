@@ -3636,7 +3636,7 @@ export interface paths {
         };
         /**
          * Read the mail waiting for the registered bot. Presents the bot's credential.
-         * @description The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100 to a page. What a team answered this bot is among it, with `team`, and so are the messages posted to a bot on a cluster (`postMessage`), whose `standing` says where their writer is. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not. Listing starts nothing.
+         * @description The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100 to a page. What a team answered this bot is among it, with `team`, and so are the messages posted to a bot on a cluster (`postMessage`), whose `standing` says where their writer is. No other bot has such messages listed. What is not taken is listed again, so each is delivered at least once: a client takes it once the bot has its text. Only the bot's own credential reads it (ADR-0255): an owner's or an administrator's session does not. Listing starts nothing.
          *
          *     With `teamMail`, the mail of teams this bot receives for and nobody has answered stands among it too, with `team` and, where somebody took it, `heldAt` and `holder`. It stays listed until it is answered, and one another holds is not this bot's to take, so a client asks for it only where it can pass such a piece by.
          */

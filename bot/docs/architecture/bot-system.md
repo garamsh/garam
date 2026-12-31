@@ -77,8 +77,9 @@ Whether a bot can take a message now, and why not, the same at every place and w
 - **garam decides a silent place by its own clock** (interface 4 REP-11). A place past its `contactInterval` plus 60 seconds from `lastContactAt`, 300 seconds where it sends none, is `Unknown` `PlaceUnreachable`. A report older than 360 seconds is `ReportStale`, and a bot the report omits is `NotReported`. A place's `observedAt` and `lastTransitionTime` are shown and never compared.
 - **Readers.** People of the bot's organization, and its bots and agents as the organization's policy allows, read it in garam's API and watch it by a long poll that answers on a change. Each change of `status` or `reason` is one event.
 - **Messages to an unavailable bot wait** in its mailbox, or in its inbox without a garam identity:
-  - **Bounds.** The mailbox keeps its 65536 characters a body, 30 days and 3 attempts. garam adds a bound on one bot's pending messages, past which a post is refused 429. No process polls it, so no attempt is spent.
+  - **Bounds.** The mailbox keeps its 65536 characters a body, 30 days and 3 attempts. It holds 1000 messages at most, and garam refuses a post past them with 429. No process polls it, so no attempt is spent.
   - **Order.** Oldest stored first.
+  - **At least once.** The connector answers the bot with a message's text and takes the message at the bot's next tool call but `list_inbox`, and one that reads the same message again. A bot whose answer was lost finds it listed still, and one that ends after reading may read it twice (ADR 0148).
   - **The sender** reads `pending`, beside the recipient's availability.
 - **Without garam** the same condition shows in `kubectl get bot` and in the daemon's local API. `garam-bot status` prints the file's `availability`, `garam-bot probe --available` serves any other manager, and the inbox is the queue.
 

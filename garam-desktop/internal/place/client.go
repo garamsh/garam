@@ -20,6 +20,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
@@ -110,6 +111,9 @@ const afterCurrentSince = "0.2.0"
 // Sleep waits d and returns the context's error when ctx ends first.
 type Sleep func(ctx context.Context, d time.Duration) error
 
+// errNoDaemon is the dial of a Client that has no daemon to reach.
+var errNoDaemon = errors.New("this computer runs no daemon")
+
 // Client reads and drives the daemon at the socket T-2 names. It
 // keeps no connection between calls, and no state but the order of the
 // changes it makes to one Bot.
@@ -131,6 +135,21 @@ func New(sleep Sleep) *Client {
 		sleep = ClockSleep
 	}
 	return &Client{sleep: sleep}
+}
+
+// noDaemon is set in a process whose PC runs no bot.
+var noDaemon atomic.Bool
+
+// SetNoDaemon has every call of the process find no daemon without
+// looking for one, where none is so: the PC runs no bot.
+func SetNoDaemon(none bool) { noDaemon.Store(none) }
+
+// dial connects to the daemon's socket at path.
+func dial(ctx context.Context, path string) (net.Conn, error) {
+	if noDaemon.Load() {
+		return nil, errNoDaemon
+	}
+	return (&net.Dialer{}).DialContext(ctx, "unix", path)
 }
 
 // GuardStarts has every later Start ask may first, which refuses by its
@@ -173,7 +192,7 @@ func sendBody(ctx context.Context, method, path string, query url.Values, header
 	transport := &http.Transport{
 		DisableKeepAlives: true,
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			return (&net.Dialer{}).DialContext(ctx, "unix", socket)
+			return dial(ctx, socket)
 		},
 	}
 	defer transport.CloseIdleConnections()

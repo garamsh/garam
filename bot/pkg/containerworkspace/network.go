@@ -3,7 +3,6 @@ package containerworkspace
 import (
 	"context"
 	"fmt"
-	"net"
 	"net/netip"
 	"slices"
 	"strconv"
@@ -15,6 +14,7 @@ import (
 
 	"github.com/garamsh/garam/bot/api/publicaddr"
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/pcaddress"
 )
 
 // holderBinary is the file helper's path in its own image.
@@ -38,30 +38,26 @@ func refusedRanges() []string {
 // resolver, which is often a private address, and so refused.
 var resolvers = []netip.Addr{netip.MustParseAddr("1.1.1.1"), netip.MustParseAddr("8.8.8.8")}
 
-// refused is what a holder's filter is given: the ranges, and each IPv4 address of this host, which
-// a public address of its own is in none of them. The daemon and its engine are on one host.
-func refused(host []net.Addr) []string {
+// refused is what a holder's filter is given: the ranges, and the network of each IPv4 address of this
+// host, here. The daemon and its engine are on one host.
+func refused(here []netip.Prefix) []string {
 	prefixes := refusedRanges()
-	for _, address := range host {
-		ipnet, ok := address.(*net.IPNet)
-		if !ok {
-			continue
-		}
-		if v4 := ipnet.IP.To4(); v4 != nil && !v4.IsLoopback() {
-			prefixes = append(prefixes, v4.String()+"/32")
+	for _, address := range here {
+		if address.Addr().Is4() && !address.Addr().IsLoopback() {
+			prefixes = append(prefixes, pcaddress.NetworkOf(address).String())
 		}
 	}
 
 	return prefixes
 }
 
-func refusedHere() ([]string, error) {
-	addresses, err := net.InterfaceAddrs()
+func (p *Provider) refusedHere() ([]string, error) {
+	here, err := p.here()
 	if err != nil {
-		return nil, fmt.Errorf("list the host's addresses: %w", err)
+		return nil, err
 	}
 
-	return refused(addresses), nil
+	return refused(here), nil
 }
 
 // checkEgress refuses a rule the place's public rule does not allow. The provider narrows a
@@ -69,7 +65,7 @@ func refusedHere() ([]string, error) {
 // refused rather than dropped or run wider (NET-1). The daemon computes the intersection the place
 // allows and writes only that, so this is a backstop against another caller.
 func (p *Provider) checkEgress(egress []v1alpha1.EgressRule) error {
-	refused, err := refusedHere()
+	refused, err := p.refusedHere()
 	if err != nil {
 		return err
 	}
@@ -142,13 +138,13 @@ func (p *Provider) holderFor(args []string) (*container.Config, *container.HostC
 }
 
 // filterArgs is the policy a holder's guard installs and the block probe repeats. With no egress
-// rule, the place's rule refuses the private, link-local, host and IPv6 ranges. With rules, the
+// rule, the place's rule refuses the private and link-local ranges, the host's networks and IPv6. With rules, the
 // workspace is permitted each rule's prefix over its protocol and ports — every port where the rule
 // names none — and a DNS query to the resolvers on port 53 alone, and refused everything else
 // (NET-1).
 func (p *Provider) filterArgs(egress []v1alpha1.EgressRule) ([]string, error) {
 	if len(egress) == 0 {
-		prefixes, err := refusedHere()
+		prefixes, err := p.refusedHere()
 		if err != nil {
 			return nil, err
 		}
@@ -232,7 +228,8 @@ func (p *Provider) startHolder(ctx context.Context, name v1alpha1.Name, args []s
 }
 
 // restoreNetwork readies the holder of a workspace about to be started. A workspace left running
-// while its holder was not holds a namespace nothing is connected to, and is stopped first.
+// while its holder was not holds a namespace nothing is connected to, and is stopped first. One with a
+// rule for an address that is in a network of the PC's by now is refused, as a new one is.
 func (p *Provider) restoreNetwork(ctx context.Context, name v1alpha1.Name, c container.InspectResponse) error {
 	res, err := p.engine.ContainerInspect(ctx, p.holderName(name), client.ContainerInspectOptions{})
 	if err != nil {
@@ -245,6 +242,9 @@ func (p *Provider) restoreNetwork(ctx context.Context, name v1alpha1.Name, c con
 	}
 	spec, err := specOf(c)
 	if err != nil {
+		return err
+	}
+	if err := p.checkEgress(spec.Egress); err != nil {
 		return err
 	}
 	args, err := p.filterArgs(spec.Egress)

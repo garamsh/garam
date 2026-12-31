@@ -32,6 +32,25 @@ func (s *service) identifyLocked(name string, bot *declaration.Bot) (string, err
 // unisolatedLocked reports whether the Bot's workspace runs with no sandbox of its own (garam ADR-0451):
 // its owner turned its isolation off, and it is none of what runs isolated whatever is asked. s.mu is held.
 func (s *service) unisolatedLocked(bot *declaration.Bot) bool {
+	if !s.unisolatableLocked(bot) {
+		return false
+	}
+	uid, held := s.botUIDs[bot.Name]
+
+	return held && s.opts.Unisolates(uid)
+}
+
+// keptOffLocked reports whether the choice to turn the Bot's isolation off is kept, whether or not it
+// takes effect. s.mu is held.
+func (s *service) keptOffLocked(bot *declaration.Bot) bool {
+	uid, held := s.botUIDs[bot.Name]
+
+	return held && s.opts.Unisolates != nil && s.opts.Unisolates(uid)
+}
+
+// unisolatableLocked reports whether the Bot would run with no sandbox of its own where its owner turned
+// its isolation off. s.mu is held.
+func (s *service) unisolatableLocked(bot *declaration.Bot) bool {
 	if s.opts.Unisolates == nil || s.opts.UnsandboxedProvider != "" {
 		return false
 	}
@@ -45,9 +64,8 @@ func (s *service) unisolatedLocked(bot *declaration.Bot) bool {
 	if bot.Spec.Agent.Auth != declaration.AuthAPIKey && !s.accountEngine(bot.Spec.Agent.Harness) {
 		return false
 	}
-	uid, held := s.botUIDs[bot.Name]
 
-	return held && s.opts.Unisolates(uid)
+	return true
 }
 
 // ownLoginLocked reports whether the Bot runs on its own login and on no account of the place, and the

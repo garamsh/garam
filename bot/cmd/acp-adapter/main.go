@@ -20,6 +20,7 @@ import (
 
 	"github.com/garamsh/garam/bot/internal/acpadapter"
 	"github.com/garamsh/garam/bot/internal/agentserver"
+	"github.com/garamsh/garam/bot/internal/runleft"
 )
 
 func main() {
@@ -37,12 +38,16 @@ func run(ctx context.Context, args []string, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	// Before any other process starts, so that what one detaches stays this one's to end.
+	if err := runleft.Adopt(); err != nil {
+		return fmt.Errorf("be the parent of what the harness detaches: %w", err)
+	}
 	socket := agentserver.TakeSocket()
 	probe, cancel := context.WithTimeout(ctx, 30*time.Second)
 	version := acpadapter.Version(probe, profile)
 	cancel()
 	srv := &http.Server{
-		Handler:           acpadapter.New(acpadapter.Config{Profile: profile, Version: version, Log: log}),
+		Handler:           acpadapter.New(acpadapter.Config{Profile: profile, Version: version, EndAll: runleft.EndAll(), Log: log}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	listener, err := agentserver.Listen(ctx, socket)

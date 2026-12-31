@@ -352,7 +352,8 @@ func (s *accessServer) remakeHeld(ctx context.Context, t target, spec *workspace
 	egress := !sameEgress(held.Spec.Egress, spec.Egress)
 	sockets := len(spec.SocketDirs) > 0 && !slices.Equal(held.Spec.SocketDirs, spec.SocketDirs)
 	if !egress && !sockets {
-		spec.SocketDirs = held.Spec.SocketDirs
+		// In the order it has them, which the provider's comparison counts.
+		spec.SocketDirs, spec.Egress = held.Spec.SocketDirs, held.Spec.Egress
 		return false, nil
 	}
 	return true, nil
@@ -373,9 +374,14 @@ func dataConflict(ctx context.Context, provider workspace.Provider, name workspa
 	return providerError(err)
 }
 
-// sameEgress reports whether two rule lists are the same, as SameSpec compares them.
+// sameEgress reports whether two rule lists let the same through: a name server gives the addresses of a host
+// in any order.
 func sameEgress(a, b []workspace.EgressRule) bool {
-	return slices.EqualFunc(a, b, func(x, y workspace.EgressRule) bool {
+	sorted := func(rules []workspace.EgressRule) []workspace.EgressRule {
+		return slices.SortedFunc(slices.Values(rules), func(x, y workspace.EgressRule) int { return x.Prefix.Compare(y.Prefix) })
+	}
+
+	return slices.EqualFunc(sorted(a), sorted(b), func(x, y workspace.EgressRule) bool {
 		return x.Prefix == y.Prefix && x.Protocol == y.Protocol && slices.Equal(x.Ports, y.Ports)
 	})
 }

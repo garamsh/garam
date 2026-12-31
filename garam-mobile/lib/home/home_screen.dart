@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../devices/list_differs.dart';
 import '../design/icons.dart';
 import '../design/measures.dart';
 import '../design/notice.dart';
@@ -22,6 +23,7 @@ class HomeScreen extends StatelessWidget {
     required this.scroll,
     required this.onOpenChat,
     required this.onOpenSend,
+    this.onLink,
     required this.onOpenSettings,
     this.onOpenTasks,
   });
@@ -33,6 +35,9 @@ class HomeScreen extends StatelessWidget {
   final ScrollController scroll;
   final void Function(String chatId) onOpenChat;
   final void Function(String cardId) onOpenSend;
+
+  /// Null where this build links no PC.
+  final VoidCallback? onLink;
   final VoidCallback onOpenSettings;
 
   /// Null where this build has no tasks.
@@ -63,6 +68,10 @@ class HomeScreen extends StatelessWidget {
           child: switch (home) {
             null => const SizedBox.shrink(),
             NoHomeHost() => Notice(words.noHost),
+            OtherListHome() => Align(
+              alignment: Alignment.topCenter,
+              child: ListDiffers(onRelink: onLink),
+            ),
             HostHome() => _list(context, home),
           },
         ),

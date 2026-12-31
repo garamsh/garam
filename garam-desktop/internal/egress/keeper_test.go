@@ -1,3 +1,8 @@
+//go:build linux
+
+// A Keeper runs on a Linux PC alone, and reads /proc for the connections
+// of its gateway.
+
 package egress_test
 
 import (
@@ -414,9 +419,6 @@ func TestSet_WhereTheGatewayDoesNotRunLeavesASpentKeyToNone(t *testing.T) {
 	p.refuses(bots[0], ann)
 }
 
-// tomorrow is when a day ends whose tokens are used up.
-var tomorrow = time.Now().UTC().Truncate(24 * time.Hour).Add(24 * time.Hour)
-
 // What an app before this one paused stays with the gateway that has it,
 // though the keyring that has the value is locked now.
 func TestLeave_LeavesAKeyThatIsPausedUntilTheDayEnds(t *testing.T) {
@@ -706,12 +708,18 @@ func TestKeeper_HoldsAQuestionForATokenUntilAnAppAnswers(t *testing.T) {
 	broker, err := net.Listen("unix", one.TokenBroker())
 	require.NoError(t, err)
 	defer func() { _ = broker.Close() }()
-	got, err := broker.Accept()
-	require.NoError(t, err)
-	question := make([]byte, len("which token?"))
-	_, err = io.ReadFull(got, question)
-	require.NoError(t, err)
-	assert.Equal(t, "which token?", string(question))
+	require.NoError(t, broker.(*net.UnixListener).SetDeadline(time.Now().Add(soon)))
+	var got net.Conn
+	for question := make([]byte, len("which token?")); string(question) != "which token?"; {
+		if got != nil {
+			_ = got.Close() // the gateway's own, which it keeps open
+		}
+		got, err = broker.Accept()
+		require.NoError(t, err)
+		require.NoError(t, got.SetReadDeadline(time.Now().Add(soon)))
+		_, err = io.ReadFull(got, question)
+		require.NoError(t, err)
+	}
 	_, err = io.WriteString(got, "this one")
 	require.NoError(t, err)
 	require.NoError(t, got.Close())

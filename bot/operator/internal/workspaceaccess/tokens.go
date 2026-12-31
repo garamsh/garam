@@ -1,7 +1,6 @@
 package workspaceaccess
 
 import (
-	"context"
 	"fmt"
 	"maps"
 	"net/http"
@@ -75,7 +74,10 @@ func (s *service) tokens(w http.ResponseWriter, r *http.Request, c caller) error
 		}
 		maps.Copy(answer.Tools, issued)
 	}
-	if err := controllerTokens(ctx, c, t.place.Controllers, tools, answer.Tools); err != nil {
+	err = controllerTokens(tools, answer.Tools, func(tool string) (access.Token, error) {
+		return t.place.Controllers.ControllerToken(ctx, c.bot, c.declared.UID, tool)
+	})
+	if err != nil {
 		return err
 	}
 	life := int64(maxTokenLife / time.Second)
@@ -94,15 +96,13 @@ func (s *service) tokens(w http.ResponseWriter, r *http.Request, c caller) error
 	return nil
 }
 
-// controllerTokens adds to into the token of each controller-mode tool of tools.
-func controllerTokens(
-	ctx context.Context, c caller, issuer ControllerIssuer, tools []PlaceTool, into map[string]access.Token,
-) error {
+// controllerTokens adds to into the token issue makes of each controller-mode tool of tools.
+func controllerTokens(tools []PlaceTool, into map[string]access.Token, issue func(tool string) (access.Token, error)) error {
 	for _, tool := range tools {
 		if !tool.Controller {
 			continue
 		}
-		token, err := issuer.ControllerToken(ctx, c.bot, c.declared.UID, tool.Name)
+		token, err := issue(tool.Name)
 		if err != nil {
 			return fmt.Errorf("issue the controller-mode tool's token: %w", err)
 		}

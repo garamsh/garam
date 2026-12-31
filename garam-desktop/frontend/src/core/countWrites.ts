@@ -69,6 +69,7 @@ export function countWrites<T extends object>(
 // The core's reads, and what goes on for as long as the page is open or
 // is the change itself. A read is asked again by the next window.
 export const NOT_WRITES: Uncounted<Calls> = {
+  platform: true,
   signedIn: true,
   keyringLocked: true,
   me: true,
@@ -126,17 +127,9 @@ export const NOT_WRITES: Uncounted<Calls> = {
   stayOnVersion: true,
   changeVersion: true,
   takeHanded: true,
-  policies: true,
   checkPermissions: true,
-  rule: true,
-  ruleNames: true,
-  ruleHistory: true,
-  checkRule: true,
-  tryRule: true,
   computers: true,
   orgRegistration: true,
-  botAccess: true,
-  auditRecords: true,
   orgInvitations: true,
   storeProducts: true,
   storeProduct: true,
@@ -158,7 +151,6 @@ export const NOT_WRITES: Uncounted<Calls> = {
   orgSeatRights: true,
   organizations: true,
   organizationRole: true,
-  orgProfile: true,
   members: true,
   botUsage: true,
   coworkSpace: {
@@ -229,6 +221,7 @@ export const NOT_WRITES: Uncounted<Calls> = {
   botMixed: true,
   listBots: true,
   daemonStatus: true,
+  previewIsolationOff: true,
   accessTrouble: true,
   takeLink: true,
   checkDelete: true,

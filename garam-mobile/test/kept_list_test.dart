@@ -48,6 +48,12 @@ class _Store implements ListStore {
   KeptList? kept;
   var written = 0;
 
+  Pending? beginning;
+  @override
+  Future<Pending?> pending() async => beginning;
+  @override
+  Future<void> keepPending(Pending? pending) async => beginning = pending;
+
   @override
   Future<KeptList?> read() async => kept;
 
@@ -104,9 +110,6 @@ class _Garam {
   final asked = <String>[];
   Object? claimed;
 
-  /// The browsers' leavings garam hands out with its devices.
-  List<Signed> leavings = [];
-
   /// Waited on before an answer of where the list stands.
   Future<void>? gate;
 
@@ -135,16 +138,6 @@ class _Garam {
     if (method == 'PUT') {
       claimed = body;
       return (204, <String, Object?>{});
-    }
-    if (uri.path == '/v1/me/remote/devices') {
-      return (
-        200,
-        <String, Object?>{
-          'devices': [
-            for (final leaving in leavings) {'leaving': leaving.json},
-          ],
-        },
-      );
     }
     final after = int.parse(uri.queryParameters['after']!);
     final at = int.parse(uri.queryParameters['pageToken'] ?? '$after');
@@ -184,8 +177,31 @@ void main() {
     account: _account,
     own: own ?? _own,
     entries: _entries.sublist(0, entries),
-    leavings: const [],
     forked: false,
+  );
+
+  test(
+    'a follow settles a new list first, and goes on where that fails',
+    () async {
+      keep(_entries.length);
+      var settled = 0;
+      final follower = ListFollower(
+        relay: Relay(garam.call),
+        store: store,
+        identity: (_) async => identity,
+        destroyKeys: (account) async => destroyed.add(account),
+        forgetPeers: () async => peersForgotten++,
+        settle: () async {
+          expect(garam.asked, isEmpty);
+          settled++;
+          throw const FormatException('not heard');
+        },
+      );
+
+      expect(await follower.follow(), isNotNull);
+      expect(settled, 1);
+      expect(garam.asked, isNotEmpty);
+    },
   );
 
   test('a phone in no list asks garam nothing', () async {
@@ -353,7 +369,6 @@ void main() {
         account: account,
         own: Hash.read(_document(entries.first)['signer']),
         entries: entries,
-        leavings: const [],
         forked: false,
       );
       garam
@@ -393,35 +408,6 @@ void main() {
     final claim = Signed.of(garam.claimed).document;
     final signed = identity.signed.last;
     expect(signed.sublist(signed.length - claim.length), claim);
-  });
-
-  test('a browser that left is kept as such', () async {
-    final leaving = jsonDecode(
-      File('../specs/remote-devices/vectors/leaving.json').readAsStringSync(),
-    ) as Map<String, Object?>;
-    final entries = _signed(leaving['entries']);
-    final one = (leaving['cases']! as List<Object?>)
-        .cast<Map<String, Object?>>()
-        .firstWhere((one) => one['refused'] == null);
-    final account = leaving['account']! as String;
-    store.kept = (
-      account: account,
-      own: Hash.read(_document(entries.first)['signer']),
-      entries: entries,
-      leavings: const [],
-      forked: false,
-    );
-    garam
-      ..account = account
-      ..listId = DeviceList.read(account, entries).id.text
-      ..entries = entries
-      ..leavings = [Signed.of(one['leaving'])];
-
-    await follower().follow();
-
-    expect(store.kept!.leavings, hasLength(1));
-    final again = await follower().follow();
-    expect(again!.list.hasLeft(Hash.read(one['device'])), isTrue);
   });
 
   test('pages without end stop at a hundred', () async {
@@ -481,7 +467,25 @@ void main() {
       }),
     );
 
-    await forgetList(SecureListStore(), () async {});
+    final kept = await Directory.systemTemp.createTemp('pending');
+    addTearDown(() => kept.delete(recursive: true));
+    final store = SecureListStore(
+      directory: () async => Directory('${kept.path}/peers'),
+    );
+    await store.keepPending((
+      account: 'mine',
+      entry: Signed(Uint8List.fromList([1]), Uint8List.fromList([2])),
+      replaces: Hash.random(),
+    ));
+    final waiting = (await store.pending())!;
+    expect(waiting.account, 'mine');
+    expect(waiting.entry.document, [1]);
+    expect(waiting.replaces, isNotNull);
+
+    await forgetList(store, () async {});
+
+    // The record of a new list goes with the list.
+    expect(await store.pending(), isNull);
 
     expect((await SecureTriesStore().read()).json, {
       'wrong': [1, 2],

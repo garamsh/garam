@@ -409,6 +409,8 @@ export function DeleteChatDialog({
 }: {
   words: {
     title: string;
+    // What the question's title becomes once all of it went.
+    deleted: string;
     line: string;
     action: string;
     working: string;
@@ -425,7 +427,9 @@ export function DeleteChatDialog({
   return (
     <AlertDialog open onOpenChange={(open) => !open && !working && close()}>
       <AlertDialogContent>
-        <AlertDialogTitle>{words.title}</AlertDialogTitle>
+        <AlertDialogTitle>
+          {note ? words.deleted : words.title}
+        </AlertDialogTitle>
         <AlertDialogDescription>{note ?? words.line}</AlertDialogDescription>
         {came?.failure && came.note && <p className="text-sm">{came.note}</p>}
         {came?.failure && (

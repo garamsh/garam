@@ -6,11 +6,13 @@ import {
   DaemonService,
   EngineService,
   EngineAccountService,
+  IsolationSwitchService,
   LoginService,
   MemoryService,
   ParticipantService,
   LinkService,
   PlaceService,
+  PlatformService,
   RegisteredBotService,
   ScreenService,
 } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
@@ -32,6 +34,7 @@ import type { AccountSwitching, Clouds } from "../auth/accounts";
 import { countWrites, NOT_WRITES } from "./countWrites";
 
 export {
+  SwitchOutcome,
   AdmitOutcome,
   DeveloperOutcome,
   ListingState,
@@ -161,6 +164,18 @@ const calls = {
   // mode or no longer, and restarts it.
   setDeveloperMode: async (on: boolean) =>
     await DaemonService.SetDeveloperMode(on),
+  // What holds turning bot's isolation off, with nothing done.
+  previewIsolationOff: async (bot: string) =>
+    await IsolationSwitchService.Preview(bot),
+  // Turns it off behind the system's password window; stop is the
+  // owner's word that a task in hand may be stopped.
+  turnIsolationOff: async (bot: string, stop: boolean) =>
+    await IsolationSwitchService.Off([bot], stop),
+  turnIsolationOn: async (bot: string) =>
+    await IsolationSwitchService.On([bot]),
+  // Removes the own sign-in of a bot whose switch off was given up.
+  dropOwnLogin: async (bot: string) =>
+    await IsolationSwitchService.DropOwnLogin(bot),
   // Sets the limit of all bots' memory together, in bytes; 0 is the
   // PC's own number again.
   setBotsMemory: async (limit: number) =>
@@ -355,6 +370,9 @@ const calls = {
   // cluster sandbox), over the harness's one session.
   cancelBotLogin: async (bot: string) => await LoginService.CancelBot(bot),
   startBotLogin: async (bot: string) => await LoginService.StartBot(bot),
+  // Signs in the login that is bot's alone, which it runs on without
+  // isolation; the code goes through answerAccountLogin.
+  startOwnLogin: async (bot: string) => await LoginService.StartOwn(bot),
   // The sign-ins of an engine's accounts: a further account ("new") or
   // an account signed in again (its id), over the harness's one session.
   accountLogin: async (harness: string) =>
@@ -405,12 +423,17 @@ const calls = {
     await EngineAccountService.OpenLeftRecords(harness),
   // Opens a link in the system's browser, never in the app's window.
   openLink: (url: string) => void Browser.OpenURL(url),
+  // What this computer runs.
+  platform: async () => await PlatformService.Platform(),
 };
 
 export type Calls = typeof calls;
 export const core = countWrites(calls, NOT_WRITES);
 
-export type Core = Omit<typeof calls, "accountSwitching" | "clouds"> & {
+export type Core = Omit<
+  typeof calls,
+  "accountSwitching" | "clouds" | "platform"
+> & {
   // Absent where the app moves no bot between accounts.
   accountSwitching?: AccountSwitching;
   clouds?: Clouds;

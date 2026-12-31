@@ -17,6 +17,7 @@ import { EngineInstall } from "../auth/EngineInstall";
 import type { CoworkCore } from "../core/coworkCore";
 import { LooksContext } from "../components/HubAvatar";
 import { useT } from "../i18n";
+import { useBotsHere, useNoBotsLine } from "../lib/platform";
 import { parseBotLook } from "@garam/design/lib/bot-look";
 import { FarConversation } from "../far/FarConversation";
 import { FarLost } from "../far/FarLost";
@@ -29,6 +30,7 @@ import {
   isFar,
   LOST,
 } from "../far/useFars";
+import { useUnisolated } from "../bots/NotIsolated";
 import { ChatList } from "./ChatList";
 import { ChatPanel, type PanelView } from "./ChatPanel";
 import { declaredAI, useAIWords } from "../bots/botAI";
@@ -143,7 +145,9 @@ export function Chat({
   // Opens Settings at the devices of remote use.
   openDevices?: () => void;
 }) {
+  const unisolated = useUnisolated(core);
   const t = useT();
+  const noBots = useNoBotsLine();
   // Absent until the core answers.
   const [all, setAll] = useState<Participant[]>();
   const [failure, setFailure] = useState<string>();
@@ -183,7 +187,13 @@ export function Chat({
   const [asks, setAsks] = useState(0);
 
   const words = useAIWords(core);
-  const listing = usePolled(core.listBots);
+  // Where no bot runs the daemon is not asked.
+  const botsHere = useBotsHere();
+  const listBots = useCallback(
+    async () => (botsHere ? await core.listBots() : undefined),
+    [core, botsHere],
+  );
+  const listing = usePolled(listBots);
 
   const read = useCallback(() => {
     setFailure(undefined);
@@ -435,6 +445,7 @@ export function Chat({
           key={open.id}
           core={core}
           other={asShown(open)}
+          unisolated={unisolated.has(open.id)}
           gone={goneBots.has(open.id)}
           shown={shown}
           // Unknown where the place did not answer.
@@ -601,11 +612,11 @@ export function Chat({
                 values={{ ga: ga(off.Name) }}
               />
             ) : (
-              t("chat.noneTitle")
+              (noBots ?? t("chat.noneTitle"))
             )
           }
           about={off && t("far.offLine")}
-          action={{ label: t("chat.newBot"), run: newBot }}
+          action={noBots ? undefined : { label: t("chat.newBot"), run: newBot }}
           aside={
             openDevices ? { label: t("far.use"), run: openDevices } : undefined
           }
@@ -617,6 +628,7 @@ export function Chat({
   return (
     <>
       <ChatList
+        unisolated={unisolated}
         chats={chats}
         archived={archived}
         everyone={[...(bots ?? []), ...chats, ...archived]

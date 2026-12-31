@@ -526,7 +526,7 @@ test("folds what a bot did for a message above its answer", async () => {
     />,
   );
 
-  const line = await screen.findByText("Worked 1 min 5 s");
+  const line = await screen.findByText("Worked 1 min 5 sec");
   const list = within(line.closest("details")!).getByRole("list", {
     name: "Activity",
     hidden: true,
@@ -2070,7 +2070,7 @@ const taskSpaceOf = async (create: ReturnType<typeof vi.fn>) => {
     await screen.findByRole("button", { name: "Message actions" }),
   );
   await userEvent.click(
-    await screen.findByRole("menuitem", { name: "Make a task" }),
+    await screen.findByRole("menuitem", { name: "Create task" }),
   );
   // The task's window, whose Send is not the composer's.
   const window = await screen.findByRole("dialog");

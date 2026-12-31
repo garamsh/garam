@@ -33,6 +33,10 @@ type told struct {
 	task   string   // the one that runs
 	again  int      // how often a task it holds was given again as it holds it
 	events []agent.Event
+	// left has the task wait for what a run before left, and looks counts the reads that said so.
+	left    bool
+	looks   int
+	stopped []string
 }
 
 func (a *told) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -46,7 +50,7 @@ func (a *told) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimPrefix(r.URL.Path, agent.PathPrefix)
 	switch {
 	case path == "info":
-		_ = json.NewEncoder(w).Encode(agent.Info{Harness: agentfake.Harness, SpecRelease: agent.SpecRelease})
+		_ = json.NewEncoder(w).Encode(agent.Info{Harness: agentfake.Harness, SpecRelease: agent.SpecRelease, SeesLeft: true})
 	case r.Method == http.MethodPut:
 		var spec json.RawMessage
 		_ = json.NewDecoder(r.Body).Decode(&spec)
@@ -85,6 +89,11 @@ func (a *told) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		w.WriteHeader(http.StatusAccepted)
 		_, _ = w.Write([]byte("{}"))
+	case strings.HasSuffix(path, "/stop"):
+		a.stopped = append(a.stopped, a.task)
+		a.task = ""
+		w.WriteHeader(http.StatusAccepted)
+		_, _ = w.Write([]byte("{}"))
 	case strings.HasSuffix(path, "/events"):
 		after, _ := strconv.Atoi(r.URL.Query().Get("after"))
 		if r.URL.Query().Get("wait") != "0" && len(a.events) <= after {
@@ -101,6 +110,10 @@ func (a *told) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		state := agent.SessionIdle
 		if a.task != "" {
 			state = agent.SessionWorking
+		}
+		if a.left {
+			state = agent.SessionEnding
+			a.looks++
 		}
 		_ = json.NewEncoder(w).Encode(agent.Session{State: state, Task: a.task})
 	}
@@ -165,6 +178,7 @@ type handover struct {
 	source bot.MessageSource
 	// suggestions takes what the harness suggests, where a driver is given one.
 	suggestions func(ctx context.Context, message, text string) error
+	stops       *bot.Stops
 	stop        func()
 }
 
@@ -205,7 +219,7 @@ func (h *handover) start(decl *v1alpha1.Bot, drain *bot.Drain) *bot.Driver {
 	}
 	driver, err := bot.NewDriver(bot.DriverConfig{
 		Bot: decl, Place: h.place, Messages: source, Records: h.records,
-		Environments: h, Tasks: h.tasks, Suggestions: h.suggestions, Drain: drain, RetryWait: time.Minute, LoginFolders: true, Sleep: waits.sleep,
+		Environments: h, Tasks: h.tasks, Suggestions: h.suggestions, Stops: h.stops, Drain: drain, RetryWait: time.Minute, LoginFolders: true, Sleep: waits.sleep,
 		Logger: slog.New(slog.DiscardHandler),
 	})
 	require.NoError(h, err)
@@ -281,6 +295,48 @@ func TestDriver_AnAnswerGoesOnWithTheNextDriverWholeAndEndsOnce(t *testing.T) {
 			h.adapter.mu.Lock()
 			defer h.adapter.mu.Unlock()
 			assert.Contains(t, h.adapter.spec, c.next.Spec.Persona.Instructions, "the next message runs under what the bot is now")
+		})
+	}
+}
+
+// A task given while something of a run before is left waits at the adapter. The next driver gives it no
+// way before it runs, and a stop of it reaches it there.
+func TestDriver_ATaskThatWaitsForWhatIsLeftIsTheNextDriversToo(t *testing.T) {
+	for name, stop := range map[string]bool{"it runs in the end": false, "it is stopped": true} {
+		t.Run(name, func(t *testing.T) {
+			h := newHandover(t, "m1")
+			h.stops = &bot.Stops{}
+			h.start(driverBot(agentfake.Harness), nil)
+			h.eventually(func() bool { return len(h.adapter.ran()) == 1 }, "the task is given")
+			h.stop()
+			waits := func(left bool) {
+				h.adapter.mu.Lock()
+				defer h.adapter.mu.Unlock()
+				h.adapter.left, h.adapter.looks = left, 0
+			}
+			waits(true)
+			h.start(driverBot(agentfake.Harness), nil)
+			h.eventually(func() bool {
+				h.adapter.mu.Lock()
+				defer h.adapter.mu.Unlock()
+				return h.adapter.looks > 2
+			}, "the next driver looks")
+			require.Len(t, h.place.ran(), 1, "a run was begun while something was left")
+
+			if stop {
+				h.stops.Set([]string{"m1"})
+				h.eventually(h.done("m1"), "the message ends")
+				assert.Equal(t, agent.OutcomeStopped, h.record("m1").Outcome)
+				h.adapter.mu.Lock()
+				defer h.adapter.mu.Unlock()
+				assert.Equal(t, []string{"m1"}, h.adapter.stopped)
+				return
+			}
+			waits(false)
+			h.eventually(func() bool { return len(h.place.ran()) == 2 }, "the run is begun")
+			h.adapter.end(agent.OutcomeCompleted)
+			h.eventually(h.done("m1"), "the task ends")
+			assert.Equal(t, []string{"m1"}, h.adapter.ran())
 		})
 	}
 }
@@ -603,38 +659,31 @@ func TestDriver_TheMessageInHandRunsOnceWhereGaramGivesAnotherFirst(t *testing.T
 	other := driverBot(agentfake.Harness)
 	other.Spec.Persona.Instructions = "Keep them long."
 	for spec, next := range map[string]*v1alpha1.Bot{"the same session": driverBot(agentfake.Harness), "a session of another spec": other} {
-		for of, second := range map[string]bool{"one source": false, "two sources": true} {
-			t.Run(spec+", "+of, func(t *testing.T) {
-				h, chat, mail := newHandover(t), newTurns(), newTurns()
-				h.source = chat
-				if second {
-					h.source = bot.NewBeside(mail, chat, nil, nil)
-				} else {
-					mail = chat
-				}
-				chat.send("in-hand")
-				h.start(driverBot(agentfake.Harness), nil)
-				h.eventually(h.adapter.runs1("in-hand"), "the task begins")
-				h.adapter.say("one")
-				h.stop()
+		t.Run(spec, func(t *testing.T) {
+			h, chat := newHandover(t), newTurns()
+			h.source = chat
+			chat.send("in-hand")
+			h.start(driverBot(agentfake.Harness), nil)
+			h.eventually(h.adapter.runs1("in-hand"), "the task begins")
+			h.adapter.say("one")
+			h.stop()
 
-				mail.send("another")
-				h.start(next, nil)
-				h.eventually(func() bool { return len(h.tasks.all()) == 2 }, "the other is taken")
-				h.adapter.say("two")
-				h.adapter.add(agent.Event{Type: agent.EventToolCall, Call: &agent.ToolCall{ID: "c", Name: "Write"}})
-				h.adapter.end(agent.OutcomeFailed)
-				h.eventually(h.adapter.runs1("another"), "the other begins once the task in hand has ended")
-				h.adapter.say("theirs")
-				h.adapter.end(agent.OutcomeCompleted)
-				chat.send("in-hand")
-				h.eventually(func() bool { return chat.answer("in-hand") != "" }, "its message comes again")
+			chat.send("another")
+			h.start(next, nil)
+			h.eventually(func() bool { return len(h.tasks.all()) == 2 }, "the other is taken")
+			h.adapter.say("two")
+			h.adapter.add(agent.Event{Type: agent.EventToolCall, Call: &agent.ToolCall{ID: "c", Name: "Write"}})
+			h.adapter.end(agent.OutcomeFailed)
+			h.eventually(h.adapter.runs1("another"), "the other begins once the task in hand has ended")
+			h.adapter.say("theirs")
+			h.adapter.end(agent.OutcomeCompleted)
+			chat.send("in-hand")
+			h.eventually(func() bool { return chat.answer("in-hand") != "" }, "its message comes again")
 
-				assert.Equal(t, "failed: one\n\ntwo", chat.answer("in-hand"))
-				assert.Equal(t, "completed: theirs", mail.answer("another"))
-				assert.Equal(t, []string{"in-hand", "another"}, h.adapter.ran(), "neither runs twice")
-			})
-		}
+			assert.Equal(t, "failed: one\n\ntwo", chat.answer("in-hand"))
+			assert.Equal(t, "completed: theirs", chat.answer("another"))
+			assert.Equal(t, []string{"in-hand", "another"}, h.adapter.ran(), "neither runs twice")
+		})
 	}
 }
 

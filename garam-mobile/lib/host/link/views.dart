@@ -77,6 +77,9 @@ class HostViews {
   /// Set once it is known which PCs there are, none included. Until then
   /// no list is told, so that nothing takes an unread one for an empty one.
   var _known = false;
+
+  /// Set, there is none because the account began another list.
+  var _otherList = false;
   Timer? _timer;
 
   /// The chats that were opened, kept so that one opened again asks only
@@ -116,7 +119,8 @@ class HostViews {
   }
 
   /// The phone is connected to no PC it could show.
-  void none() {
+  void none({bool otherList = false}) {
+    _otherList = otherList;
     _known = true;
     clear();
   }
@@ -668,7 +672,9 @@ class HostViews {
   }
 
   Home _home() {
-    if (_hosts.isEmpty) return const NoHomeHost();
+    if (_hosts.isEmpty) {
+      return _otherList ? const OtherListHome() : const NoHomeHost();
+    }
     return HostHome(
       pcs: [
         for (final MapEntry(key: id, value: host) in _hosts.entries)

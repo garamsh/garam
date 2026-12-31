@@ -29,8 +29,8 @@ const (
 	Daemon = "daemon"
 	// Egress is the control socket of the gateway's keeper.
 	Egress = "egress"
-	// Lists takes the gateway's lists and the PC's addresses, each a
-	// whole file (Files).
+	// Lists takes the gateway's lists and what the PC tells of itself,
+	// each a whole file (Files).
 	Lists = "lists"
 	// TokenBroker is the app's token broker, the one name that the Linux
 	// opens and the PC joins.
@@ -70,11 +70,15 @@ var ErrNoBridge = errors.New("the other side is no bridge")
 // ErrRefused is a name the other side does not join.
 var ErrRefused = errors.New("the other side of the bridge joins no such name")
 
+// ErrNotTaken is a list the other side knows and does not take: what it
+// says is wrong, or a later one of its name came before it.
+var ErrNotTaken = errors.New("the other side of the bridge does not take the list")
+
 // ErrVersion is another side that speaks another version of the bridge.
 var ErrVersion = errors.New("the other side of the bridge is of another version")
 
 // Target takes a connection the other side opened by a name. It owns
-// conn until it returns.
+// conn until it returns, and ctx ends with the stream.
 type Target func(ctx context.Context, conn net.Conn) error
 
 // Side is which end of the stream a Bridge is.
@@ -95,6 +99,10 @@ type Bridge struct {
 	slots   chan struct{}
 	// said numbers the lists this side puts and removes (Files).
 	said atomic.Uint64
+	// telling guards paused and resumed, which the next Resume closes.
+	telling sync.Mutex
+	paused  bool
+	resumed chan struct{}
 }
 
 // Join says hello over stream and answers the other side's connections
@@ -120,7 +128,7 @@ func Join(ctx context.Context, stream io.ReadWriteCloser, side Side, targets map
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("join the bridge: %w", err), stream.Close())
 	}
-	b := &Bridge{session: session, targets: targets, log: log, slots: make(chan struct{}, maxOpen)}
+	b := &Bridge{session: session, targets: targets, log: log, slots: make(chan struct{}, maxOpen), resumed: make(chan struct{})}
 	stop := context.AfterFunc(ctx, func() { _ = session.Close() })
 	b.serving.Go(func() {
 		defer stop()
@@ -222,13 +230,16 @@ func (b *Bridge) open(ctx context.Context) (*conn, error) {
 	}
 }
 
-// The answers to a name.
+// The answers to a name and to a list.
 const (
-	joined  = '+'
-	refused = '-'
+	joined   = '+'
+	refused  = '-'
+	notTaken = '!'
 )
 
 func (b *Bridge) accept(ctx context.Context) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	// Nobody would answer a stream that goes on after this.
 	defer func() { _ = b.session.Close() }()
 	for {

@@ -27,6 +27,13 @@ enum LineIcon {
   bell,
   mail,
   key,
+  person,
+  document,
+  folder,
+  paperclip,
+  image,
+  chevronDown,
+  bulb,
 }
 
 class Line extends StatelessWidget {
@@ -184,6 +191,12 @@ class _LinePainter extends CustomPainter {
           ..lineTo(16, 21)
           ..moveTo(12, 17)
           ..lineTo(12, 21);
+      case LineIcon.person:
+        path
+          ..addOval(Rect.fromCircle(center: const Offset(12, 8), radius: 3.7))
+          ..moveTo(4.5, 20)
+          ..cubicTo(5.1, 16, 8.1, 14, 12, 14)
+          ..cubicTo(15.9, 14, 18.9, 16, 19.5, 20);
       case LineIcon.phone:
         path
           ..addRRect(RRect.fromLTRBR(6, 2, 18, 22, const Radius.circular(3)))
@@ -238,6 +251,89 @@ class _LinePainter extends CustomPainter {
           ..moveTo(5, 12.5)
           ..lineTo(9.5, 17)
           ..lineTo(19, 7.5);
+      case LineIcon.document:
+        path
+          ..moveTo(15, 2)
+          ..lineTo(6, 2)
+          ..arcToPoint(const Offset(4, 4), radius: edge, clockwise: false)
+          ..lineTo(4, 20)
+          ..arcToPoint(const Offset(6, 22), radius: edge, clockwise: false)
+          ..lineTo(18, 22)
+          ..arcToPoint(const Offset(20, 20), radius: edge, clockwise: false)
+          ..lineTo(20, 7)
+          ..close()
+          ..moveTo(14, 2)
+          ..lineTo(14, 6)
+          ..arcToPoint(const Offset(16, 8), radius: edge, clockwise: false)
+          ..lineTo(20, 8)
+          ..moveTo(10, 9)
+          ..lineTo(8, 9)
+          ..moveTo(16, 13)
+          ..lineTo(8, 13)
+          ..moveTo(16, 17)
+          ..lineTo(8, 17);
+      case LineIcon.folder:
+        path
+          ..moveTo(3.5, 7)
+          ..arcToPoint(const Offset(5.5, 5), radius: edge)
+          ..lineTo(9.5, 5)
+          ..lineTo(11.5, 7.5)
+          ..lineTo(18.5, 7.5)
+          ..arcToPoint(const Offset(20.5, 9.5), radius: edge)
+          ..lineTo(20.5, 17)
+          ..arcToPoint(const Offset(18.5, 19), radius: edge)
+          ..lineTo(5.5, 19)
+          ..arcToPoint(const Offset(3.5, 17), radius: edge)
+          ..close();
+      case LineIcon.paperclip:
+        path
+          ..moveTo(20, 11.5)
+          ..lineTo(11.7, 19.8)
+          ..arcToPoint(
+            const Offset(4.6, 12.7),
+            radius: const Radius.circular(5),
+          )
+          ..lineTo(13.2, 4.1)
+          ..arcToPoint(
+            const Offset(17.9, 8.8),
+            radius: const Radius.circular(3.3),
+          )
+          ..lineTo(9.4, 17.3)
+          ..arcToPoint(
+            const Offset(7.1, 15),
+            radius: const Radius.circular(1.6),
+          )
+          ..lineTo(14.8, 7.3);
+      case LineIcon.image:
+        path
+          ..addRRect(RRect.fromLTRBR(3, 5, 21, 19, const Radius.circular(2.5)))
+          ..addOval(Rect.fromCircle(center: const Offset(8.5, 10), radius: 1.5))
+          ..moveTo(4, 18)
+          ..lineTo(10, 13)
+          ..lineTo(13.5, 16)
+          ..lineTo(16.5, 13.5)
+          ..lineTo(20.5, 17);
+      case LineIcon.chevronDown:
+        path
+          ..moveTo(7, 10)
+          ..lineTo(12, 15)
+          ..lineTo(17, 10);
+      case LineIcon.bulb:
+        path
+          ..moveTo(9, 18)
+          ..lineTo(15, 18)
+          ..moveTo(10, 21)
+          ..lineTo(14, 21)
+          ..moveTo(8.5, 14.5)
+          ..arcToPoint(
+            const Offset(15.5, 14.5),
+            radius: const Radius.circular(5.5),
+            largeArc: true,
+          )
+          ..cubicTo(14.9, 15, 14.6, 15.5, 14.5, 16)
+          ..lineTo(9.5, 16)
+          ..cubicTo(9.4, 15.5, 9.1, 15, 8.5, 14.5)
+          ..close();
     }
     canvas.drawPath(path, line);
   }

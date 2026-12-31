@@ -61,7 +61,7 @@ Each test is a subtest of the implementation's test, named `<requirement>/<case>
 | LIMIT-2 | `LIMIT-2/an issuer past its limit is answered 429` |
 | SEC-1, SEC-2 | `SEC-1/no answer of the proxy's own carries a credential, a token or a subject`. `CALL-3/a call is forwarded …` and `FED-1/a federated tool's subject is exchanged …`: no tool's server is sent the tool token or the subject, and each is sent its own tool's credential alone |
 | SEC-4 | `SEC-4/a server or token URL whose name resolves to a loopback address the place does not allow is answered 502 and sent nothing`, with the place's allowed servers as its control |
-| CTRL-1 | `CTRL-1/the place issues a token of a controller-mode entry it holds, and none of another` |
+| CTRL-1 | `CTRL-1/the place issues a token of a controller-mode entry it holds, and none of another`. That a token of a way is refused from the way's end on is `pkg/toolproxy`'s `ways_test.go`'s |
 | CTRL-2 | `CTRL-2/an entry's socket serves its root alone`, `CTRL-2/a call without the token of its entry is refused, as CALL-2 refuses it` |
 | CTRL-3 | `CTRL-3/the surface answers initialize and lists exactly the client's tools`, `CTRL-3/a call reaches the client as the token's bot, and its answer reaches the harness`, `CTRL-3/a call of a tool absent from the list is an unknown tool, and reaches no client`. A call no client takes is the daemon's, held by its own tests |
 | VER-1 | `SpecRelease` in this package, read by review |

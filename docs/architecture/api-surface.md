@@ -72,11 +72,53 @@ one to an organization and give a member the applied text for a personal
 bot
 ([ADR-0431](./adr/0431-a-skill-reaches-a-bot-through-hub-a-persons-own-are-kept-on-their-pc-and-a-public-one-is-text-pinned-to-the-version-a-person-added.md)).
 
+**Decided, not built:** the runs of an organization's bot, which is
+started by the work given to it. `api/openapi.yaml` describes the
+routes, under the tag `bot`: a run a PC begins, renews and ends for a
+registered bot, the runs a person reads, stops and starts again, who may
+give a bot work, its automations and its waits. `api/machine.yaml` says
+how a cluster's place takes a turn of given work by `pollBotChat`, and
+that a bot's delegated token names its run. garam-server serves none of
+it yet
+([ADR-0481](./adr/0481-work-given-inside-an-organization-starts-its-bot-with-the-bots-own-tools-as-far-as-who-asked-may-and-outside-words-stay-restricted.md)).
+
 **Decided, not built:** the cards a bot asks a person with in a chat.
 `api/openapi.yaml` describes the routes, under the tag `chat`, for a
 cluster bot to ask by and for the person asked to read and answer by,
 and garam-server serves none of them yet
 ([ADR-0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)).
+
+**Decided, not built:** the download of a company's data and the access
+of garam's staff. `api/openapi.yaml` describes an owner's routes to
+prepare, list, download, cancel and delete a download, and to allow,
+change, list and end what garam's staff read, and garam-server serves
+none of them yet
+([ADR-0484](./adr/0484-an-owner-downloads-what-the-company-made-together-after-signing-in-again-and-garams-staff-read-only-what-a-company-allowed-for-a-few-days.md)).
+Preparing, downloading, allowing and changing take a browser's session
+alone, and none of them takes a bot's token. The Inbox row of kind
+`company` that tells owners and administrators is in the file too. The
+routes garam's staff read by are garam-server's and stand in no file
+here.
+
+Decided, not built: the contract has the operations of a bot's email,
+those of an organization's email domains, of a bot's settings, addresses,
+threads and sends, and of what waits for a press, and garam-server serves
+none of them yet
+([ADR-0482](./adr/0482-a-bot-may-have-an-address-on-its-organizations-own-email-domain-what-comes-to-it-is-outside-words-and-what-it-sends-goes-at-once-or-by-a-persons-press.md)).
+No bot's token takes an operation that changes a domain or a setting, or
+that answers a send, and a send takes a bot's credential alone. An
+automation on new email is one of a bot's automations, made and changed by
+the responsible person's session alone; its picked pages have operations
+of their own that no bot's token takes; and what a run of the kind
+`email` may call is a closed list on the bot's token.
+
+Decided, not built: the contract has the operations of a bot's
+connectors, those of an organization's connections as a bot's tools, of
+the value of each, of who a bot's asks go to, and of a call that waits
+and its press, and garam-server serves none of them yet
+([ADR-0483](./adr/0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)).
+A call takes a bot's token alone, and no bot's token takes an operation
+that sets a value or presses an ask.
 
 The first two are separate processes
 ([ADR-0017](./adr/0017-machine-process.md)), and neither may call the

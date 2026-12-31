@@ -534,6 +534,43 @@ export enum IsolationState {
 };
 
 /**
+ * IsolationSwitch is the answer of a switch.
+ */
+export interface IsolationSwitch {
+    "outcome": SwitchOutcome;
+
+    /**
+     * Bot is the one the outcome is about, where it is about one.
+     */
+    "bot"?: string;
+
+    /**
+     * Detail is what failed, where Outcome is failed.
+     */
+    "detail"?: string;
+
+    /**
+     * LoginLeft are the bots isolated again whose own login could not be
+     * removed. Turning them on again removes it.
+     */
+    "loginLeft"?: string[] | null;
+
+    /**
+     * Stops are the names of the seats' bots that run now, which a
+     * switch off stops. Preview alone says them.
+     */
+    "stops"?: string[] | null;
+
+    /**
+     * APIKey says the bot runs on a key and so signs in with none of its
+     * own, and KeptOff that the choice to turn its isolation off is kept.
+     * Preview alone says them.
+     */
+    "apiKey"?: boolean;
+    "keptOff"?: boolean;
+}
+
+/**
  * LeftAnswer is what moving what is left of a bot came to.
  */
 export interface LeftAnswer {
@@ -830,6 +867,23 @@ export interface NewerSkill {
 }
 
 /**
+ * NoBots says why this PC runs no bot of its own.
+ */
+export enum NoBots {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The reasons a PC runs no bot.
+     *
+     * NoBotsNotYet is a system the app does not run bots on yet.
+     */
+    NoBotsNotYet = "notYet",
+};
+
+/**
  * Offer is what the owner gives to register a bot: its name and the
  * SOUL text, and nothing else of it.
  */
@@ -998,6 +1052,27 @@ export interface PersonalBotTrouble {
      * Undeleted are the deleted bots whose record garam still holds.
      */
     "undeleted": string[] | null;
+}
+
+/**
+ * Platform is what the page is told of the system it runs on, so that it
+ * guesses neither from the browser.
+ */
+export interface Platform {
+    /**
+     * OS is "linux", "darwin" or "windows".
+     */
+    "os": string;
+
+    /**
+     * BotsHere says whether this PC runs bots of its own.
+     */
+    "botsHere": boolean;
+
+    /**
+     * NoBots is why it runs none, and empty where it does.
+     */
+    "noBots": NoBots;
 }
 
 /**
@@ -1384,6 +1459,39 @@ export interface RemoteStatus {
 }
 
 /**
+ * RequestBarrier is why a request from outside cannot start an
+ * automation of a bot. The page words each one, so that a reason added
+ * here does not build until it has its words.
+ */
+export enum RequestBarrier {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The reasons this PC's core and its daemon give. The daemon may give
+     * one not listed, which the page says no more of.
+     */
+    BarrierSignedOut = "signedOut",
+    BarrierOrganization = "organization",
+    BarrierSubscription = "subscription",
+    BarrierUnisolated = "unisolated",
+    BarrierDeveloperMode = "developerMode",
+    BarrierChecking = "checking",
+    BarrierDaemonOlder = "daemonOlder",
+    BarrierPaused = "paused",
+    BarrierWorkspace = "workspace",
+    BarrierKeyGiven = "keyGiven",
+    BarrierKeyLimit = "keyLimit",
+    BarrierEngineUnanswered = "engineUnanswered",
+    BarrierEngineNotConfined = "engineNotConfined",
+    BarrierEngineManaged = "engineManaged",
+    BarrierPlanNotPersonal = "planNotPersonal",
+    BarrierSignInNeeded = "signInNeeded",
+};
+
+/**
  * ScreenActivity is a screen target the owner must be shown at all
  * times, wherever the app is: one a bot is operating, one the owner
  * holds, or one a watch is open on (garam ADR 0366).
@@ -1641,6 +1749,59 @@ export interface StopSwitchState {
      */
     "on": boolean;
 }
+
+/**
+ * SwitchOutcome says what turning bots' isolation off, or on, came to.
+ */
+export enum SwitchOutcome {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The outcomes of a switch.
+     */
+    Switched = "switched",
+
+    /**
+     * SwitchNotAllowed is a bot that may not run without isolation
+     * (ADR-0451 decision 7).
+     */
+    SwitchNotAllowed = "notAllowed",
+
+    /**
+     * SwitchNeedsSignIn is a bot with no login of its own and no key.
+     */
+    SwitchNeedsSignIn = "needsSignIn",
+
+    /**
+     * SwitchReady is a bot nothing but the password holds.
+     */
+    SwitchReady = "ready",
+
+    /**
+     * SwitchBusy is a bot with a task in hand that was not to be stopped.
+     */
+    SwitchBusy = "busy",
+
+    /**
+     * SwitchNoPkexec is a PC without pkexec, so nothing was asked.
+     */
+    SwitchNoPkexec = "noPkexec",
+
+    /**
+     * SwitchRefused is a password not given or not accepted.
+     */
+    SwitchRefused = "refused",
+    SwitchFailed = "failed",
+
+    /**
+     * SwitchMayBeOff is a switch off that failed and could not be taken
+     * back, so the bot may run without isolation.
+     */
+    SwitchMayBeOff = "mayBeOff",
+};
 
 /**
  * TaskInbox is the tasks that name the person, of every space, in the

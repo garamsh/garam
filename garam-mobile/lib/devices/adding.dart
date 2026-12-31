@@ -8,7 +8,6 @@ import 'package:flutter/widgets.dart';
 import 'package:garam_remote/garam_remote.dart';
 
 import 'devices_port.dart';
-import 'joining.dart';
 import 'kept_list.dart';
 import 'phone_keys.dart';
 import 'relay.dart';
@@ -94,7 +93,6 @@ class Adding {
   }) async {
     final adds = switch (kind) {
       DeviceKind.computer => Kind.pc,
-      DeviceKind.browser => Kind.browser,
       DeviceKind.phone => throw ArgumentError.value(kind, 'kind'),
     };
     final (:listed, :account, :list) = await _listed(adds);
@@ -125,9 +123,9 @@ class Adding {
     return show;
   }
 
-  /// Begins to allow a browser by two numbers.
+  /// Begins to allow a PC by two numbers.
   Future<AddNumbers> numbers() async {
-    final (:listed, :account, :list) = await _listed(Kind.browser);
+    final (:listed, :account, :list) = await _listed(Kind.pc);
     final ListedNumbers first;
     try {
       first = listed.beginNumbers(await now(), await _wrongOnes());
@@ -136,11 +134,7 @@ class Adding {
       rethrow;
     }
     final began = await now();
-    await relay.beginApproval(
-      first.approvalId.text,
-      Kind.browser,
-      way: Way.numbers,
-    );
+    await relay.beginApproval(first.approvalId.text, Kind.pc, way: Way.numbers);
     return _Numbers(this, first, began, account, list);
   }
 
@@ -220,7 +214,7 @@ abstract class _Approval {
       try {
         return await ask();
       } on Exception catch (error) {
-        if (!mayPass(error)) rethrow;
+        if (!relayMayPass(error)) rethrow;
         debugPrint('not answered: ${error.runtimeType}');
       }
       await _rest();
@@ -259,7 +253,7 @@ abstract class _Approval {
     try {
       open = await _adding.relay.approval();
     } on Exception catch (error) {
-      if (!mayPass(error)) rethrow;
+      if (!relayMayPass(error)) rethrow;
       return;
     }
     _mine(open);
@@ -388,7 +382,7 @@ class _Show extends _Approval implements AddShow {
 class _Numbers extends _Approval implements AddNumbers {
   _Numbers(Adding adding, this._first, Moment began, String account, Hash list)
     : super(adding, began, account, list) {
-    // The browser's half is carried while the person reads its number.
+    // The new PC's half is carried while the person reads its number.
     _exchanged = _exchange();
     unawaited(
       _exchanged.then<void>((_) {}, onError: (Object error) => _failed = error),
@@ -425,7 +419,7 @@ class _Numbers extends _Approval implements AddNumbers {
   @override
   Future<({String number, AddAsk ask})> type(String number) async {
     final typing = await _exchanged;
-    // Not taken where the browser ended the approval meanwhile.
+    // Not taken where the new PC ended the approval meanwhile.
     await _now();
     final tries = await _adding._wrongOnes();
     final now = await _adding.now();
@@ -450,7 +444,6 @@ class _Ask implements AddAsk {
   @override
   DeviceKind get kind => switch (_newcomer.device.kind) {
     Kind.phone => DeviceKind.phone,
-    Kind.browser => DeviceKind.browser,
     _ => DeviceKind.computer,
   };
 

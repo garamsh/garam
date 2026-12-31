@@ -28,6 +28,7 @@ var writersInto = map[string]string{
 	"internal/automation/convert.go WriteFile":                                "makes a mark, which stays empty",
 	"internal/app/documents_moved.go WriteFile":                               "makes a mark, which stays empty",
 	"internal/document/page/lock.go OpenFile":                                 "opens a lock, which stays empty",
+	"internal/bridge/off.go OpenFile":                                         "opens a lock, which stays empty",
 	"internal/document/disk/adopt.go WriteFile":                               "makes a mark, which stays empty",
 	"internal/app/personal_bot.go WriteFile":                                  "writes a file beside the one it then replaces",
 	"internal/app/cowork_files.go OpenFile":                                   "makes a file the person saves outside the folder, and only a new one",

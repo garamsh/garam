@@ -677,6 +677,25 @@ func comesBack(address string) bool {
 	return err == nil && page.Scheme == "https" && page.Host == codexPageHost && page.Query().Get("redirect_uri") == codexRedirect
 }
 
+// SignOut runs the engine's own logout on the account's login folder, where it has one.
+func (e *Engines) SignOut(ctx context.Context, harness, account string) error {
+	var args []string
+	switch harness {
+	case hostworkspace.ClaudeHarness:
+		args = []string{"auth", "logout"}
+	case hostworkspace.CodexHarness:
+		args = []string{"logout"}
+	default:
+		return nil
+	}
+	code, err := e.Provider.RunEngine(ctx, hostworkspace.EngineCommand{Harness: harness, Account: account, Args: args})
+	if err == nil && code != 0 {
+		err = fmt.Errorf("the logout ended with %d", code)
+	}
+
+	return err
+}
+
 // signIn runs one sign-in of the engine, returned to by way of back where that is not nil, which it
 // closes. A run returned to that way whose address does not come back there ends nothing: hooks.Ended
 // is not called for it, so that another sign-in can take its place.

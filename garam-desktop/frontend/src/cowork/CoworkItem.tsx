@@ -86,11 +86,11 @@ export function useScheduleTime() {
       weekday: "short",
       month: "short",
       day: "numeric",
-      hour: "2-digit",
+      hour: "numeric",
       minute: "2-digit",
     });
     return s.end
-      ? `${start} – ${format.time(s.end, { hour: "2-digit", minute: "2-digit" })}`
+      ? `${start} – ${format.time(s.end, { hour: "numeric", minute: "2-digit" })}`
       : start;
   };
 }

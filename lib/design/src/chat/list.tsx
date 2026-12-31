@@ -33,6 +33,8 @@ export interface ListedChat {
   id: string;
   // What the row calls it.
   name: string;
+  // What the app marks the name with.
+  mark?: ReactNode;
   // The face, 28 across, with how the other stands.
   face: ReactNode;
   // When a message was last said, as the app writes a time.
@@ -83,6 +85,9 @@ export interface ChatListWords {
   save: string;
   deleteTitle: (name: string) => string;
   deleteTitleMany: (count: number) => string;
+  // Said over what stayed, once the chats asked for are gone.
+  deletedTitle: string;
+  deletedTitleMany: (count: number) => string;
   deleting: string;
   ok: string;
   // The organizations' choice: what it is called, every one, and short.
@@ -336,6 +341,7 @@ export function ChatList<C extends ListedChat>({
                             <span className="min-w-0 flex-1 truncate font-[550] text-foreground">
                               {chat.name}
                             </span>
+                            {chat.mark}
                             {chat.favorite && !archive && (
                               <>
                                 <StarIcon
@@ -528,6 +534,10 @@ export function ChatList<C extends ListedChat>({
               removing.length === 1
                 ? words.deleteTitle(removing[0].name)
                 : words.deleteTitleMany(removing.length),
+            deleted:
+              removing.length === 1
+                ? words.deletedTitle
+                : words.deletedTitleMany(removing.length),
             line: port.removeLine(removing),
             action: words.remove,
             working: words.deleting,

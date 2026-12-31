@@ -13,6 +13,7 @@ import { useRef } from "react";
 
 import type { ChatManage } from "./chatManage";
 import { ChatWhose, type Whose } from "./ChatWhose";
+import { NotIsolated } from "../bots/NotIsolated";
 import { useFavorites } from "../components/favorites";
 import { useStars } from "../components/stars";
 import type { HubWork, Participant } from "../core/hub";
@@ -61,7 +62,10 @@ export function ChatList({
   chooseFar,
   lost = 0,
   chooseLost,
+  unisolated,
 }: {
+  // The bots of this PC that run without isolation.
+  unisolated?: ReadonlySet<string>;
   // Those with a chat, in the order shown.
   chats: Participant[];
   // The archived chats, in the order shown.
@@ -124,6 +128,7 @@ export function ChatList({
       one,
       id: one.id,
       name: one.name,
+      mark: unisolated?.has(one.id) && <NotIsolated />,
       face: (
         <StatusFace
           kind="bot"
@@ -271,7 +276,7 @@ export function ChatList({
         )}
         works={{
           say,
-          time: (at) => format.time(at, { hour: "2-digit", minute: "2-digit" }),
+          time: (at) => format.time(at, { hour: "numeric", minute: "2-digit" }),
           open: openWork && ((chat, id) => openWork(own(chat), id)),
           label: (name, count, open) =>
             t(open ? "bots.worksFold" : "bots.works", { name, count }),
@@ -324,6 +329,8 @@ export function ChatList({
           save: t("chat.save"),
           deleteTitle: (name) => t("chat.deleteTitle", { name }),
           deleteTitleMany: (count) => t("chat.deleteTitleMany", { count }),
+          deletedTitle: t("chat.deletedTitle"),
+          deletedTitleMany: (count) => t("chat.deletedTitleMany", { count }),
           deleting: t("chat.deleting"),
           ok: t("chat.ok"),
           orgFilter: t("inbox.orgFilter"),

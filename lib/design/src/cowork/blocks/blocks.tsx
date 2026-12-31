@@ -42,6 +42,7 @@ import {
 } from "../editor/columns";
 import { composing } from "../editor/composing";
 import { FormatBubble } from "../editor/format-bubble";
+import { tableAt } from "../editor/table";
 import { useReferences } from "../editor/reference-menu";
 import {
   SlashMenu,
@@ -66,7 +67,7 @@ import { useDrafts } from "../task/use-drafts";
 import { useOpened } from "../task/use-opened";
 import { usePageTasks } from "../task/use-page-tasks";
 import { AuthorMark, BlockLine } from "./block-line";
-import { CONTINUES, SHORTCUTS, TEXTUAL } from "./kinds";
+import { CARET, CONTINUES, SHORTCUTS, TEXTUAL } from "./kinds";
 import { RowHandles } from "./row-handles";
 import { useDrag } from "./use-drag";
 import { pastedLines, usePick } from "./use-pick";
@@ -744,6 +745,16 @@ export function Blocks({
     }
   };
 
+  // Where the caret goes coming to a line from below: a table's last
+  // cell, and else the line.
+  const lineEnd = (b: Block) => {
+    const line = refs.current.get(b.id)!;
+    const cells = line.closest("table")?.querySelectorAll("[role=textbox]");
+    return b.type === "table" && cells
+      ? (cells[cells.length - 1] as HTMLElement)
+      : line;
+  };
+
   const onKey = (b: Block, index: number, e: KeyboardEvent<HTMLDivElement>) => {
     if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     const el = e.currentTarget;
@@ -827,6 +838,13 @@ export function Blocks({
         focus(prev.id, "end");
         return;
       }
+      // A table with words in it is not deleted from the line under it:
+      // the caret goes into its last cell, and an empty line leaves.
+      if (prev.type === "table" && prev.rows?.flat().some((c) => plain(c))) {
+        if (b.text === "") set(blocks.filter((x) => x.id !== b.id));
+        placeCaret(lineEnd(prev), "end");
+        return;
+      }
       if (!TEXTUAL.includes(prev.type)) {
         set(blocks.filter((x) => x.id !== prev.id));
         focus(b.id, "start");
@@ -846,10 +864,10 @@ export function Blocks({
       const prev = blocks
         .slice(0, index)
         .reverse()
-        .find((x) => TEXTUAL.includes(x.type));
+        .find((x) => CARET.includes(x.type));
       if (prev) {
         e.preventDefault();
-        placeCaret(refs.current.get(prev.id)!, "end");
+        placeCaret(lineEnd(prev), "end");
       } else if (seen[0] === b) {
         e.preventDefault();
         actions.focusTitle();
@@ -861,9 +879,7 @@ export function Blocks({
       collapsed() &&
       caretOffset(el) === textLength(el)
     ) {
-      const next = blocks
-        .slice(index + 1)
-        .find((x) => TEXTUAL.includes(x.type));
+      const next = blocks.slice(index + 1).find((x) => CARET.includes(x.type));
       if (next) {
         e.preventDefault();
         placeCaret(refs.current.get(next.id)!, "start");
@@ -895,11 +911,27 @@ export function Blocks({
   };
 
   const pasteLines = (index: number, lines: string[]) => {
-    const made = lines.map((l) =>
-      block("p", viewer, l.replace(/&/g, "&amp;").replace(/</g, "&lt;")),
-    );
+    const made: Block[] = [];
+    for (let i = 0; i < lines.length; i++) {
+      const table = tableAt(lines, i);
+      if (table) {
+        const { rows, align } = table;
+        made.push(block("table", viewer, "", { rows, align }));
+        i += table.length - 1;
+      } else
+        made.push(
+          block(
+            "p",
+            viewer,
+            lines[i].replace(/&/g, "&amp;").replace(/</g, "&lt;"),
+          ),
+        );
+    }
+    // A table pasted on an empty line takes its place.
+    const on = blocks[index];
+    const takes = made[0]?.type === "table" && on.type === "p" && !on.text;
     const next = [...blocks];
-    next.splice(index + 1, 0, ...made);
+    next.splice(takes ? index : index + 1, takes ? 1 : 0, ...made);
     set(next);
     if (made.length) focus(made[made.length - 1].id, "end");
   };
@@ -1085,7 +1117,7 @@ export function Blocks({
                           j < cell.col
                             ? c
                             : j === cell.col
-                              ? c.slice(0, cell.chars)
+                              ? escapeHtml(plain(c).slice(0, cell.chars))
                               : "",
                         ),
                   ),

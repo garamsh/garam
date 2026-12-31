@@ -13,6 +13,9 @@ export const TEXTUAL: BlockType[] = [
   "note",
 ];
 
+// The lines the arrows bring the caret to.
+export const CARET: BlockType[] = [...TEXTUAL, "table"];
+
 // The markdown a line may start with, and the block it turns into.
 export const SHORTCUTS: [RegExp, BlockType][] = [
   [/^###\s/, "h3"],

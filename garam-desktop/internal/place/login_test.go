@@ -341,3 +341,32 @@ func TestRunsKeyModels_OfAnOlderDaemonIsUnsupported(t *testing.T) {
 		})
 	}
 }
+
+func TestLogin_StartsASessionThatSignsInABotsOwnLogin(t *testing.T) {
+	for release, want := range map[string][]string{
+		"0.58.0": {`{"account":"own","ofBot":"mira"}`},
+		"0.57.0": nil,
+	} {
+		var sent []string
+		serveHandler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			if r.Method != http.MethodPost {
+				_, _ = w.Write([]byte(`{"versions":[{"version":"v1alpha1","specRelease":"` + release + `"}]}`))
+				return
+			}
+			body, _ := io.ReadAll(r.Body)
+			sent = append(sent, string(body))
+			w.WriteHeader(http.StatusCreated)
+			_, _ = w.Write([]byte(`{"harness":"claude-code","state":"missing"}`))
+		}))
+
+		_, err := place.New(nil).StartOwnLogin(t.Context(), place.ClaudeCode, "mira")
+
+		if want == nil {
+			require.ErrorIs(t, err, place.ErrUnsupported, release)
+		} else {
+			require.NoError(t, err, release)
+		}
+		assert.Equal(t, want, sent, release)
+	}
+}

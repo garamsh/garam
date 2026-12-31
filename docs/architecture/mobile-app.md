@@ -7,10 +7,9 @@ is for and what a viewer may do are in
 **Built in part, and released to nobody.** The app opens, shows its
 bottom menu of Home, Chat and Cowork, draws what waits for the owner,
 the list of chats and one chat, takes answers and words written there,
-and has the app lock. It makes an account, signs a person in with
-Google, Apple or a password, and out again. It links to no PC, and says
-so on each screen. A build with remote use has no Cowork in its menu
-until Cowork is read there.
+and has the app lock. It reads the organization's Cowork. It makes an
+account, signs a person in with Google, Apple or a password, and out
+again. It links to no PC, and says so on Home and Chat.
 
 ## Current decisions
 
@@ -135,6 +134,18 @@ until Cowork is read there.
   over or deleting an organization opens the web.
 - **A reply is drawn from its Markdown and fetches nothing.** A picture
   it names shows its description.
+- **Cowork is read from garam as the person signed in** (`lib/cowork/`),
+  through one port, `CoworkPort`, and no PC takes part. Every build has
+  it, and it only reads. The organization is the first by name of the
+  person's; the phone has no way to choose another. It is asked for when
+  its tab is shown.
+- **Nothing of Cowork is kept on the phone.** What was read is held by
+  the screens alone and dropped as the app locks, as the session ends and
+  as the account changes. No title or words go into a log or an error.
+- **A page's words are outside words.** They are read line by line as
+  the desktop's editor reads them, no HTML is drawn and no address is
+  fetched. A link is opened only when pressed, after its whole address is
+  shown, and only an `http` or `https` address or a page of garam.
 - **A chat says how far the owner's words got** (ADR-0447 §5) until the
   PC has them.
 - **A work is one line under the words that asked for it**: its state,
@@ -159,30 +170,28 @@ until Cowork is read there.
   nothing opens.
 - **Android libraries are pinned by version**, with no file of their
   hashes.
-- **Decided, not built: no browser is a device**
-  ([ADR-0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)),
-  so what the two points below do for a browser goes.
-- **The settings list the account's devices and allow a new PC or a
-  browser**: each device but this phone can be taken away once the person
-  says so. The person first chooses a phone, a PC or a browser, which the
-  phone's offer and the approval at garam name, and a code of another
-  kind of device is refused. For a PC or a browser this phone reads the
-  new device's code; for a phone it shows one, with the time it has left,
-  and the new phone reads it. Either way it says what the device is and
-  what it will get, and signs only after the phone's own check; there is
-  no way back while that runs. While it asks, the phone keeps looking
-  at garam, and an approval that is over there closes the question; it
-  looks again before the check and before it gives the entry. A code
-  whose time is over, or that was read, is shown no longer. All of it goes through one port, `DevicesPort`, which
-  only a build with remote use has an implementation of (`PhoneDevices`).
-- **A browser can also be allowed by numbers**, where the camera cannot
-  read its code: the person types the number the browser shows, then types
-  into the browser the number this phone shows, and says so on the phone,
-  which nothing else tells it. The question and the phone's own check
-  follow as for a code. A wrong number ends the approval, and so does
-  leaving. The phone counts the wrong ones beside the kept list, where
-  signing out does not clear the count; the fifth within an hour ends
-  numbers for an hour. An approval the browser ends allows nothing.
+- **The settings list the account's devices and allow a new phone or PC**:
+  each device but this phone can be taken away once the person says so.
+  The person first chooses a phone or a PC, which the phone's offer and
+  the approval at garam name, and a code of another kind of device is
+  refused. For a PC this phone reads the new PC's code; for a phone it
+  shows one, with the time it has left, and the new phone reads it. Either
+  way it says what the device is and what it will get, and signs only
+  after the phone's own check; there is no way back while that runs. While
+  it asks, the phone keeps looking at garam, and an approval that is over
+  there closes the question; it looks again before the check and before it
+  gives the entry. A code whose time is over, or that was read, is shown
+  no longer. All of it goes through one port, `DevicesPort`, which only a
+  build with remote use has an implementation of (`PhoneDevices`).
+- **A PC can also be allowed by numbers**, where the camera cannot read
+  its code, may not be used or does not open: the person types the number
+  the new PC shows, then types into that PC the number this phone shows,
+  and says so on the phone, which nothing else tells it. The question and
+  the phone's own check follow as for a code. A wrong number ends the
+  approval, and so does leaving. The phone counts the wrong ones beside
+  the kept list, where signing out does not clear the count; the fifth
+  within an hour ends numbers for an hour. An approval the new PC ends
+  allows nothing.
 - **The device list is read off the kept list.** Names, kinds and when
   each was added come from its entries, and from garam only which are
   connected. The list says where it is behind garam's, and where the two
@@ -197,7 +206,7 @@ until Cowork is read there.
   garam answered or not. Where the list cannot be read the screen says so
   and can look again.
 - **The phone trusts the list it took itself** (`lib/devices/`,
-  `specs/remote-devices` §5): entries and browsers' leavings are kept in
+  `specs/remote-devices` §5): entries are kept in
   the Keychain or the Keystore's storage, and only ones that go on from
   them by the rules are added. Where garam's list parted from the kept one
   the phone claims nothing from then on. Another account's list or one
@@ -218,6 +227,41 @@ until Cowork is read there.
   it. Its keys are the system's, and the approval is timed by the
   phone's clock that counts its sleep (`lib/devices/phone_joining.dart`).
   No screen reaches it yet.
+- **A person with none of their devices left starts a new list** from the
+  screen that asks for a PC's code (`lib/devices/new_list.dart`). Nothing
+  this phone has is replaced until garam holds the new list: its keys are
+  made beside the ones in use, and its first entry is kept, in a file
+  written to the disk, until it is known whether garam took it. The list
+  is begun only over the one the person was asked about, and the system
+  asks for them outside the list's turn. A refusal or a turn back
+  destroys the new keys alone. An entry whose new keys are gone is
+  dropped and never sent, and a drop forgets the entry before the keys.
+  An answer that is lost is settled by reading which list garam holds,
+  before the list is next followed. The entry is given up only where
+  garam is heard to hold another list, and is sent again only where the
+  person asks, which begins no other list. The screen says that one waits,
+  and lets it be given up while garam still has the old one. An
+  unfinished one of another account is said to go, and goes, before new
+  keys are made. Where an account has a list, the person signs in once
+  more first. A phone already in the list is led to adding a PC instead,
+  unless the system gave up its approval key, and then it may begin anew.
+- **The linking screen opens by itself only where garam answered** and
+  this phone is in no list, or signs nothing. A list on garam that is not
+  this phone's is said, with a press that leads to joining it, on the
+  home, over the chat list, where a chat's words are written and in the
+  settings' devices, which then show this phone alone
+  (`lib/devices/list_differs.dart`, `specs/remote-devices` §5.8).
+- **The devices signed in are listed in the settings**
+  (`lib/sign_ins/sessions_screen.dart`), this phone first and with no way
+  to sign it out there, since that is the settings' own. Each other one
+  is signed out after the person is asked, one at a time or all of them,
+  and one that is not signed out stays with a line that says so. The end
+  of starting over leads there too, for a lost device.
+- **A change of the ways to sign in is told over every tab**
+  (`lib/sign_ins/change_notice.dart`, garam ADR-0462 decision 16), the
+  newest first, from what `GET /v1/me` names. It is read as the app
+  opens, on return to it and after the list of ways. A close keeps the
+  change's identifier on the phone.
 - **Remote use is in a build only by its switch**
   (`lib/devices/remote_build.dart`, `--dart-define=GARAM_REMOTE=true`),
   which no release has: the built release is searched for what only
@@ -244,7 +288,7 @@ until Cowork is read there.
   `garam-mobile/remote/`, which draws, stores and connects nothing
   ([ADR-0461](./adr/0461-the-phone-app-signs-and-seals-with-boringssl-through-one-file-and-writes-only-the-order-that-hpke-gives.md)).
   BoringSSL does the computing and one file calls it. It has what a
-  viewer does by `specs/remote-devices/`: the list and the leavings, key
+  viewer does by `specs/remote-devices/`: the list, key
   documents, both approvals, envelopes, their numbers, and the words.
   What garam or a host alone does is in `lib/remote`. Its tests read the
   specification's vectors in their place, open what `lib/remote` sealed,

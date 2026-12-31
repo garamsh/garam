@@ -101,8 +101,11 @@ export const shortWeekday = (format: Format, day: number) =>
 function scheduleShort(
   t: Say,
   format: Format,
-  { every, interval, at, days }: Schedule,
+  { every, interval, at: kept, days }: Schedule,
 ): string {
+  // The schedule keeps its time of day as "18:00".
+  const [hour, minute] = (kept ?? "").split(":").map(Number);
+  const at = kept ? clock(format, new Date(2024, 0, 1, hour, minute)) : "";
   switch (every) {
     case Every.EveryMinutes:
       return t("automations.when.minutes", { count: interval });
@@ -116,7 +119,7 @@ function scheduleShort(
 }
 
 const clock = (format: Format, at: Date) =>
-  format.time(at, { hour: "2-digit", minute: "2-digit", hour12: false });
+  format.time(at, { hour: "numeric", minute: "2-digit" });
 
 const day = (format: Format, at: Date) =>
   format.date(at, { month: "long", day: "numeric" });

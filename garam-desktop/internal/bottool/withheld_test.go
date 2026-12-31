@@ -11,6 +11,7 @@ import (
 	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
+	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/lib/cowork"
@@ -30,14 +31,30 @@ func (n *noSandbox) of(context.Context, string) (bool, error) {
 
 const waits = "waits for your owner"
 
-func given(t *testing.T, tasks *document.TaskService, who, to, title string) document.Task {
+func given(t *testing.T, tasks *observed, who, to, title string) shown {
 	t.Helper()
 	task, err := tasks.Give(t.Context(), who, document.TaskDraft{Title: title, Assignee: to})
 	require.NoError(t, err)
 	return task
 }
 
-func moved(t *testing.T, tasks *document.TaskService, who, id string, d document.TaskMoveDraft) document.Task {
+// pageOf makes a page of the personal Cowork.
+func pageOf(t *testing.T, store *disk.Store, name string) document.Node {
+	t.Helper()
+	n, err := store.CreateNode(t.Context(), participant.OwnerID, document.NodeDraft{Name: name, Type: document.NodePage})
+	require.NoError(t, err)
+	return n
+}
+
+// givenAt gives the task copied from the page at.
+func givenAt(t *testing.T, tasks *observed, at, who, to, title string) shown {
+	t.Helper()
+	task, err := tasks.giveAt(t.Context(), at, who, document.TaskDraft{Title: title, Assignee: to})
+	require.NoError(t, err)
+	return task
+}
+
+func moved(t *testing.T, tasks *observed, who, id string, d document.TaskMoveDraft) shown {
 	t.Helper()
 	d.Over = lastOf(t, tasks, id)
 	task, err := tasks.Move(t.Context(), who, id, d)
@@ -45,7 +62,7 @@ func moved(t *testing.T, tasks *document.TaskService, who, id string, d document
 	return task
 }
 
-func lastOf(t *testing.T, tasks *document.TaskService, id string) string {
+func lastOf(t *testing.T, tasks *observed, id string) string {
 	t.Helper()
 	history, err := tasks.History(t.Context(), id)
 	require.NoError(t, err)
@@ -99,13 +116,20 @@ func TestCall_ABotWithNoSandboxAskingAgainIsNotReadOutTheTask(t *testing.T) {
 // wait, in a list, a read of the task and a read of its page.
 func TestCall_ABotWithNoSandboxIsNotReadOutOthersWordsOnItsOwnersTask(t *testing.T) {
 	d := &noSandbox{on: true}
-	s, tasks, _, _ := tasksOfMira(t, bottool.WithUnisolated(d.of))
-	owners := given(t, tasks, participant.OwnerID, "noor", "the books")
+	s, tasks, store, _ := tasksOfMira(t, bottool.WithUnisolated(d.of))
+	page := pageOf(t, store, "the books")
+	owners := givenAt(t, tasks, page.ID, participant.OwnerID, "noor", "the books")
 	moved(t, tasks, "noor", owners.Page, document.TaskMoveDraft{
 		Move: cowork.MoveAsk, To: participant.OwnerID,
 		Ask: &document.TaskQuestionDraft{Text: "noor's question?"},
 	})
 	moved(t, tasks, participant.OwnerID, owners.Page, document.TaskMoveDraft{Move: cowork.MoveAssign, To: "mira"})
+	// The page the task was copied from holds where the question was.
+	asked, err := tasks.Questions(t.Context(), participant.OwnerID, owners.Page)
+	require.NoError(t, err)
+	body := "[](question:" + asked[0].ID + ")"
+	_, err = store.ChangeNode(t.Context(), participant.OwnerID, page.ID, document.NodeChange{Version: page.Version, Body: &body})
+	require.NoError(t, err)
 
 	reads := map[string]string{
 		tasktool.ListTasks: `{}`,
@@ -134,6 +158,11 @@ func (notedTasks) As(string, string) tasktool.Tasks { return lastNoted{} }
 
 type lastNoted struct{ tasktool.Tasks }
 
+func (notedTasks) Any(ctx context.Context, _ string) (tasktool.Detail, bool, error) {
+	page, err := lastNoted{}.Read(ctx, "t9")
+	return page, true, err
+}
+
 func notedTask() tasktool.Task {
 	owner := tasktool.Person{ID: participant.OwnerID}
 	return tasktool.Task{
@@ -146,9 +175,9 @@ func (lastNoted) List(context.Context, bool) (tasktool.List, error) {
 	return tasktool.List{Tasks: []tasktool.Task{notedTask()}}, nil
 }
 
-func (lastNoted) Read(context.Context, string) (tasktool.Page, error) {
+func (lastNoted) Read(context.Context, string) (tasktool.Detail, error) {
 	owner := tasktool.Person{ID: participant.OwnerID}
-	return tasktool.Page{Task: notedTask(), Moves: []tasktool.Move{
+	return tasktool.Detail{Task: notedTask(), Moves: []tasktool.Move{
 		{Move: tasktool.MoveAssign, By: owner, To: &tasktool.Person{ID: "mira"}}, notedTask().Last,
 	}}, nil
 }
@@ -259,8 +288,13 @@ func (anothers) As(string, string) tasktool.Tasks { return anothersPage{} }
 
 type anothersPage struct{ tasktool.Tasks }
 
-func (anothersPage) Read(context.Context, string) (tasktool.Page, error) {
-	return tasktool.Page{Task: tasktool.Task{ID: "t9", RequestedBy: tasktool.Person{ID: "noor"}}}, nil
+func (anothers) Any(ctx context.Context, _ string) (tasktool.Detail, bool, error) {
+	page, err := anothersPage{}.Read(ctx, "t9")
+	return page, true, err
+}
+
+func (anothersPage) Read(context.Context, string) (tasktool.Detail, error) {
+	return tasktool.Detail{Task: tasktool.Task{ID: "t9", RequestedBy: tasktool.Person{ID: "noor"}}}, nil
 }
 
 // TestCall_ABotWithNoSandboxIsNotReadOutTheCommentsOfAnothersTask holds

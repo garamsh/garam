@@ -136,6 +136,41 @@ func getTask(ctx context.Context, api *platformsdk.ClientWithResponses, org, id 
 	return *resp.JSON200, nil
 }
 
+// taskPage reads an errand's task, with the page it is kept on as its
+// text.
+func taskPage(
+	ctx context.Context, api *platformsdk.ClientWithResponses, org, id string,
+) (tasktool.Detail, platformsdk.CoworkTask, error) {
+	t, err := getTask(ctx, api, org, id)
+	if err != nil {
+		return tasktool.Detail{}, t, err
+	}
+	page, err := api.GetCoworkPageWithResponse(ctx, org, id)
+	if err != nil {
+		return tasktool.Detail{}, t, errorx.Wrap(err, "read the task's page", errorx.KindUnavailable)
+	}
+	if page.JSON200 == nil {
+		return tasktool.Detail{}, t, taskRefusal(page.HTTPResponse, page.Body)
+	}
+	moves, err := taskMoves(ctx, api, org, id, movesRead)
+	if err != nil {
+		return tasktool.Detail{}, t, err
+	}
+	questions, err := taskQuestions(ctx, api, org, id)
+	if err != nil {
+		return tasktool.Detail{}, t, err
+	}
+	out := tasktool.Detail{
+		Task: orgTask(t), Text: text(page.JSON200.Body), Questions: questions, More: moves.NextPageToken != nil,
+	}
+	for _, m := range moves.Moves {
+		out.Moves = append(out.Moves, orgMove(m))
+	}
+	// The platform answers the latest first.
+	slices.Reverse(out.Moves)
+	return out, t, nil
+}
+
 func moveTask(
 	ctx context.Context, api *platformsdk.ClientWithResponses, org, id string, d tasktool.MoveDraft,
 ) (tasktool.Task, error) {

@@ -2,12 +2,10 @@ package bottool
 
 import (
 	"context"
-	"errors"
 	"slices"
 
 	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
-	"github.com/garamsh/garam/lib/cowork"
 	"github.com/garamsh/garam/lib/errorx"
 )
 

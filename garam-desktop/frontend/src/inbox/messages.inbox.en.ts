@@ -131,6 +131,7 @@ export const inboxEn = {
   "heldComment.new": "{bot} wants to mention {to} in a comment",
   "heldComment.reply": "{bot} wants to mention {to} in a reply",
   "heldComment.onPage": "On the whole page",
+  "heldComment.onTask": "On a task",
   "heldComment.to": "Replying in the conversation {name} began: “{body}”",
   "heldComment.toDeleted":
     "Replying in a conversation whose first comment was deleted",
@@ -139,6 +140,8 @@ export const inboxEn = {
     "The conversation it replies in isn’t shown, so it can’t be approved yet.",
   "heldComment.unknown":
     "It isn’t known whether this was made, or its page can’t be read now. Look in Cowork before you delete it.",
+  "heldComment.unknownTask":
+    "It isn’t known whether this was made, or its task can’t be read now. Look at the task before you delete it.",
   "heldComment.leftNote":
     "Someone it mentions is no longer in the organization.",
   "heldComment.unnamedNote":

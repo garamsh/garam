@@ -281,14 +281,14 @@ func (r errandRun) HandBack(ctx context.Context, h errand.HandBack) error {
 }
 
 // Task implements errand.Cowork.
-func (r errandRun) Task(ctx context.Context) (tasktool.Page, *errand.Asked, error) {
+func (r errandRun) Task(ctx context.Context) (tasktool.Detail, *errand.Asked, error) {
 	api, err := r.as(ctx, actionDocumentRead)
 	if err != nil {
-		return tasktool.Page{}, nil, err
+		return tasktool.Detail{}, nil, err
 	}
 	p, t, err := taskPage(ctx, api, r.errand.Org, r.errand.Page)
 	if err != nil {
-		return tasktool.Page{}, nil, err
+		return tasktool.Detail{}, nil, err
 	}
 	// What the bot before asked is that errand's.
 	if t.Errand == nil || t.Errand.Id != r.errand.ID || t.Errand.Question == nil {

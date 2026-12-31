@@ -23,34 +23,34 @@ func TestAsks_ATaskIsAnothersByWhoAskedAndWhoHandedItOn(t *testing.T) {
 	// A change of values hands the task on where it names an assignee.
 	reassign := func(by tasktool.Person) tasktool.Move { return tasktool.Move{Move: "change", By: by, To: &noor} }
 	for name, one := range map[string]struct {
-		page  tasktool.Page
+		page  tasktool.Detail
 		given bool
 	}{
-		"the owner's":               {tasktool.Page{Moves: []tasktool.Move{assign(owners), note}}, true},
-		"its own":                   {tasktool.Page{Moves: []tasktool.Move{assign(noor)}}, true},
-		"given in the owner's name": {tasktool.Page{Moves: []tasktool.Move{assign(mira)}}, false},
-		"the owner handed it on":    {tasktool.Page{Moves: []tasktool.Move{assign(mira), assign(owners)}}, true},
-		"never handed on":           {tasktool.Page{}, true},
-		"passed after the owner":    {tasktool.Page{Moves: []tasktool.Move{assign(owners), assign(mira), assign(noor)}}, false},
-		"passed on by another":      {tasktool.Page{Moves: []tasktool.Move{assign(mira), assign(noor)}}, false},
-		"the earlier are unread":    {tasktool.Page{More: true, Moves: []tasktool.Move{assign(noor)}}, false},
-		"the owner's, more unread":  {tasktool.Page{More: true, Moves: []tasktool.Move{assign(owners), assign(noor)}}, true},
-		"the owner reassigned it":   {tasktool.Page{Moves: []tasktool.Move{assign(mira), reassign(owners)}}, true},
-		"a bot reassigned it":       {tasktool.Page{Moves: []tasktool.Move{assign(owners), reassign(mira)}}, false},
-		"a bot changed its values":  {tasktool.Page{Moves: []tasktool.Move{assign(owners), {Move: "change", By: mira}}}, true},
-		"the hand-over is unread":   {tasktool.Page{More: true, Moves: []tasktool.Move{note}}, false},
+		"the owner's":               {tasktool.Detail{Moves: []tasktool.Move{assign(owners), note}}, true},
+		"its own":                   {tasktool.Detail{Moves: []tasktool.Move{assign(noor)}}, true},
+		"given in the owner's name": {tasktool.Detail{Moves: []tasktool.Move{assign(mira)}}, false},
+		"the owner handed it on":    {tasktool.Detail{Moves: []tasktool.Move{assign(mira), assign(owners)}}, true},
+		"never handed on":           {tasktool.Detail{}, true},
+		"passed after the owner":    {tasktool.Detail{Moves: []tasktool.Move{assign(owners), assign(mira), assign(noor)}}, false},
+		"passed on by another":      {tasktool.Detail{Moves: []tasktool.Move{assign(mira), assign(noor)}}, false},
+		"the earlier are unread":    {tasktool.Detail{More: true, Moves: []tasktool.Move{assign(noor)}}, false},
+		"the owner's, more unread":  {tasktool.Detail{More: true, Moves: []tasktool.Move{assign(owners), assign(noor)}}, true},
+		"the owner reassigned it":   {tasktool.Detail{Moves: []tasktool.Move{assign(mira), reassign(owners)}}, true},
+		"a bot reassigned it":       {tasktool.Detail{Moves: []tasktool.Move{assign(owners), reassign(mira)}}, false},
+		"a bot changed its values":  {tasktool.Detail{Moves: []tasktool.Move{assign(owners), {Move: "change", By: mira}}}, true},
+		"the hand-over is unread":   {tasktool.Detail{More: true, Moves: []tasktool.Move{note}}, false},
 	} {
 		one.page.Task.RequestedBy = owners
 		assert.Equal(t, one.given, asks(Call{Bot: "noor"}, nil, one.page), name)
 	}
-	assert.False(t, asks(Call{Bot: "noor"}, nil, tasktool.Page{Task: tasktool.Task{RequestedBy: mira}}))
+	assert.False(t, asks(Call{Bot: "noor"}, nil, tasktool.Detail{Task: tasktool.Task{RequestedBy: mira}}))
 }
 
 // TestAskedPage_AGivenTaskHoldsNoWordsOfAnothers holds that of a task it
 // is given, such a bot reads no note, question or answer of another bot.
 func TestAskedPage_AGivenTaskHoldsNoWordsOfAnothers(t *testing.T) {
 	answer := tasktool.Answer{By: mira, Label: "a label of mira's", Words: "words of mira's"}
-	p := askedPage(Call{Bot: "noor"}, nil, tasktool.Page{
+	p := askedPage(Call{Bot: "noor"}, nil, tasktool.Detail{
 		Task:  tasktool.Task{Title: "Ship", Last: tasktool.Move{By: mira, Note: "last of mira's"}},
 		Moves: []tasktool.Move{{By: mira, Note: "a note of mira's"}, {By: owners, Note: "the owner's note"}},
 		Questions: []tasktool.Question{
@@ -77,8 +77,8 @@ func TestAskedPage_AGivenTaskHoldsNoWordsOfAnothers(t *testing.T) {
 func TestAsks_AStartedTaskIsReadOfThoseWhoStartedIt(t *testing.T) {
 	kit := tasktool.Person{ID: "kit", Bot: true}
 	call := Call{Bot: "noor"}
-	page := func() tasktool.Page {
-		return tasktool.Page{
+	page := func() tasktool.Detail {
+		return tasktool.Detail{
 			Task:  tasktool.Task{RequestedBy: mira, Last: tasktool.Move{By: kit, Note: "kit's last"}},
 			Moves: []tasktool.Move{{Move: tasktool.MoveAssign, By: mira, Note: "mira's note"}, {By: kit, Note: "kit's note"}},
 			Questions: []tasktool.Question{

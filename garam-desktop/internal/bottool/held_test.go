@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -19,6 +20,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/document/page/pagetest"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/personaltask"
 	"github.com/garamsh/garam/lib/errorx"
 )
 
@@ -40,17 +42,17 @@ func (f *fullDisk) KeepHeldTasks(ctx context.Context, data []byte) error {
 
 // approvals are the held tasks kept in store as a start of the app
 // reads them, over the personal tasks, or org's where there is one.
-func approvals(store bottool.HeldStore, tasks *document.TaskService, nodes *disk.Store, org *orgTasks, sent *messages) *bottool.HeldTasks {
+func approvals(store bottool.HeldStore, tasks *observed, nodes *disk.Store, org *orgTasks, sent *messages) *bottool.HeldTasks {
 	if org != nil {
 		return bottool.NewHeldTasks(store, bottool.Coworks{OrganizationTasks: org}, always, sent.allow, time.Now)
 	}
 	personal := bottool.PersonalCowork{Nodes: nodes}
 	return bottool.NewHeldTasks(store, bottool.Coworks{
-		Personal: personal, PersonalTasks: bottool.PersonalTasks{Service: tasks, Cowork: personal},
+		Personal: personal, PersonalTasks: bottool.PersonalTasks{Store: tasks.Store, People: anyone{}, Cowork: personal},
 	}, func(context.Context, string) (bool, error) { return false, nil }, sent.allow, time.Now)
 }
 
-func titlesOf(t *testing.T, tasks *document.TaskService, who string) []string {
+func titlesOf(t *testing.T, tasks *observed, who string) []string {
 	t.Helper()
 	all, err := tasks.Tasks(t.Context(), who)
 	require.NoError(t, err)
@@ -75,7 +77,7 @@ func closedIn(t *testing.T, store *disk.Store) {
 // of a page that is there shows its body, and that nobody is given a
 // page the bot changed after it was held.
 func TestHeldTasks_OfAPageGiveWhatTheOwnerWasShown(t *testing.T) {
-	s, tasks, store, sent := tasksOfMira(t)
+	s, tasks, _, sent := tasksOfMira(t)
 	ctx := t.Context()
 	sent.hold = true
 	id, over := answered(t, s.Call(ctx, call(tasktool.GiveTask, `{"to":"me","title":"Mine","body":"Harmless body"}`)))
@@ -85,8 +87,7 @@ func TestHeldTasks_OfAPageGiveWhatTheOwnerWasShown(t *testing.T) {
 	require.Len(t, held, 1)
 	assert.Equal(t, []string{"Mine", "Harmless body"}, []string{held[0].Title, held[0].Body})
 
-	edited := s.Call(ctx, call(bottool.EditNode, `{"id":"`+id+`","body":"Pay the bill"}`))
-	require.False(t, edited.Failed, edited.Text)
+	tasks.rewrite(t, id, func(kept *personaltask.Task) { kept.Text = "Pay the bill" })
 	require.ErrorIs(t, sent.held.Approve(ctx, held[0].ID, true), bottool.ErrHeldMoved)
 	assert.Empty(t, titlesOf(t, tasks, "noor"))
 	assert.Empty(t, heldTasks(t, sent))
@@ -95,9 +96,9 @@ func TestHeldTasks_OfAPageGiveWhatTheOwnerWasShown(t *testing.T) {
 	assertHeld(t, s.Call(ctx, give))
 	require.NoError(t, sent.held.Approve(ctx, heldTasks(t, sent)[0].ID, false))
 	assert.Equal(t, []string{"Mine"}, titlesOf(t, tasks, "noor"), "the control: the page as it was shown is given")
-	n, err := store.Node(ctx, id)
+	kept, err := tasks.Get(ctx, id)
 	require.NoError(t, err)
-	assert.Equal(t, "Pay the bill", n.Body)
+	assert.Equal(t, "Pay the bill", kept.Text)
 }
 
 // TestHeldTasks_OfThePersonalCoworkAreDoneOnceHoweverAnApprovalEnds
@@ -242,26 +243,33 @@ func TestHeldTasks_AreRunningWhileTheyAreDone(t *testing.T) {
 }
 
 // TestHeldTasks_GoWithAPageDeletedForGood holds that deleting a page
-// for good drops what waits on it, on what it holds and to go under it,
-// and nothing else.
+// for good drops what waits on the task copied from it, and what an
+// earlier version held to go under it, and nothing else.
 func TestHeldTasks_GoWithAPageDeletedForGood(t *testing.T) {
-	s, _, store, sent := tasksOfMira(t)
+	s, tasks, store, sent := tasksOfMira(t)
 	ctx := t.Context()
 	sent.hold = true
 	drawer, err := store.CreateNode(ctx, participant.OwnerID, document.NodeDraft{Name: "Top", Type: document.NodeDrawer})
 	require.NoError(t, err)
-	mine := func(title, parent string) (id, over string) {
-		return answered(t, s.Call(ctx, call(tasktool.GiveTask, `{"to":"me","title":"`+title+`","parent":"`+parent+`"}`)))
-	}
-	under, underOver := mine("Under", drawer.ID)
-	page, pageOver := mine("Page", "")
-	other, otherOver := mine("Other", "")
+	page, err := store.CreateNode(ctx, participant.OwnerID, document.NodeDraft{Name: "Page", Type: document.NodePage})
+	require.NoError(t, err)
+	copied, err := tasks.giveAt(ctx, page.ID, "mira", document.TaskDraft{Title: "Page"})
+	require.NoError(t, err)
+	other, otherOver := answered(t, s.Call(ctx, call(tasktool.GiveTask, `{"to":"me","title":"Other"}`)))
 	for _, arguments := range []string{
-		on(under, underOver, `,"to":"noor"`), on(page, pageOver, `,"to":"noor"`), on(other, otherOver, `,"to":"noor"`),
-		`{"to":"noor","title":"New","parent":"` + drawer.ID + `"}`, `{"to":"noor","title":"Elsewhere"}`,
+		on(copied.Page, copied.Last.ID, `,"to":"noor"`), on(other, otherOver, `,"to":"noor"`),
+		`{"to":"noor","title":"New"}`, `{"to":"noor","title":"Elsewhere"}`,
 	} {
 		assertHeld(t, s.Call(ctx, call(tasktool.GiveTask, arguments)))
 	}
+	// An earlier version held a new task with the page to go under.
+	data, err := store.HeldTasks(ctx)
+	require.NoError(t, err)
+	under := bytes.Index(data, []byte(`"title":"New"`))
+	require.Positive(t, under)
+	at := under + bytes.Index(data[under:], []byte(`"parent":""`))
+	data = slices.Concat(data[:at], []byte(`"parent":"`+drawer.ID+`"`), data[at+len(`"parent":""`):])
+	require.NoError(t, store.KeepHeldTasks(ctx, data))
 	titles := func() []string {
 		out := []string{}
 		for _, one := range heldTasks(t, sent) {
@@ -269,15 +277,15 @@ func TestHeldTasks_GoWithAPageDeletedForGood(t *testing.T) {
 		}
 		return out
 	}
-	for _, id := range []string{drawer.ID, page} {
+	for _, id := range []string{drawer.ID, page.ID} {
 		_, err = store.TrashNode(ctx, participant.OwnerID, id)
 		require.NoError(t, err)
 	}
-	assert.Len(t, titles(), 5, "what is in the trash may come back")
+	assert.Len(t, titles(), 4, "what is in the trash may come back")
 
 	// The screens' delete for good and the tree's both take them along.
-	require.NoError(t, store.PurgePage(ctx, page))
-	assert.Equal(t, []string{"Under", "Other", "New", "Elsewhere"}, titles())
+	require.NoError(t, store.PurgePage(ctx, page.ID))
+	assert.Equal(t, []string{"Other", "New", "Elsewhere"}, titles())
 	require.NoError(t, store.PurgeNode(ctx, drawer.ID))
 	assert.Equal(t, []string{"Other", "Elsewhere"}, titles())
 }
@@ -304,7 +312,7 @@ func TestHeldTasks_SentAndNotKeptAsAllowedSayJustThat(t *testing.T) {
 // TestHeldTasks_CalledForAgainWaitOnce holds that the same task waits
 // once, and that one that differs in anything it says waits beside it.
 func TestHeldTasks_CalledForAgainWaitOnce(t *testing.T) {
-	s, _, _, sent := tasksOfMira(t)
+	s, tasks, _, sent := tasksOfMira(t)
 	ctx := t.Context()
 	sent.hold = true
 	give := func(bot, arguments string) {
@@ -337,8 +345,7 @@ func TestHeldTasks_CalledForAgainWaitOnce(t *testing.T) {
 	give("mira", onPage)
 	assert.Len(t, heldTasks(t, sent), 9)
 	for _, body := range []string{"Two", "One"} {
-		edited := s.Call(ctx, call(bottool.EditNode, `{"id":"`+id+`","body":"`+body+`"}`))
-		require.False(t, edited.Failed, edited.Text)
+		tasks.rewrite(t, id, func(kept *personaltask.Task) { kept.Text = body })
 	}
 	give("mira", onPage)
 	assert.Len(t, heldTasks(t, sent), 10, "the page is at another version, though it says the same")

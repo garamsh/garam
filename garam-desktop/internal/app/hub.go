@@ -49,8 +49,8 @@ import (
 	participantdaemon "github.com/garamsh/garam/garam-desktop/internal/participant/daemon"
 	participantsqlite "github.com/garamsh/garam/garam-desktop/internal/participant/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
-	"github.com/garamsh/garam/garam-desktop/internal/personaltask"
 	permissionsqlite "github.com/garamsh/garam/garam-desktop/internal/permission/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/personaltask"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	registeredbotsqlite "github.com/garamsh/garam/garam-desktop/internal/registeredbot/sqlite"
@@ -507,9 +507,11 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		held.OnDone(messages.Happened)
 		toolOptions = append(toolOptions, bottool.WithHeldTasks(held))
 	}
+	// Its zero value answers no question, where no task is kept.
+	cardTasks, _ := coworks.PersonalTasks.(bottool.PersonalTasks)
 	cards := cardask.NewService(cardRepository, messages, permissions, cardWorld{
 		participants: participants, messages: kept, restricted: restricted, contacts: contactsOf(platform2, registered),
-		connectors: connected, held: held, tasks: tasks, skills: offers,
+		connectors: connected, held: held, tasks: cardTasks, skills: offers,
 		organization: func(ctx context.Context, bot string) (string, error) {
 			id, _, ok, err := registered.Standing(ctx, bot)
 			switch {

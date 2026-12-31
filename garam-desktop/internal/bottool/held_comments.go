@@ -24,7 +24,7 @@ type HeldComment struct {
 	// OnTask says Page is a task's ID and the comment is one on it.
 	OnTask bool   `json:"onTask,omitempty"`
 	Page   string `json:"page"`
-	Title        string `json:"title"`
+	Title  string `json:"title"`
 	// Thread is the conversation it replies in, empty for a new one, and
 	// Quote the words of the page a new one is on, empty for the page as
 	// a whole. Before and After are what stood right beside Quote when

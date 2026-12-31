@@ -191,6 +191,18 @@ type checkedTasks struct {
 	call    Call
 }
 
+// personalAsk is a tool's question as a held call keeps it.
+func personalAsk(a *tasktool.Ask) *document.TaskQuestionDraft {
+	if a == nil {
+		return nil
+	}
+	out := &document.TaskQuestionDraft{Text: a.Text}
+	for _, b := range a.Buttons {
+		out.Buttons = append(out.Buttons, document.TaskButton{Label: b.Label, Kind: cowork.ButtonKind(b.Kind), Note: b.Note})
+	}
+	return out
+}
+
 // Give implements tasktool.Tasks.
 func (t checkedTasks) Give(ctx context.Context, d tasktool.Draft) (tasktool.Task, error) {
 	question := personalAsk(d.Ask)

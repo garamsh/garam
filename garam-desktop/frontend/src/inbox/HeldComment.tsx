@@ -68,7 +68,9 @@ export function HeldCommentRequest({
           ? t("heldTask.alwaysOrganization")
           : t("heldTask.alwaysRecipient", { to })
       }
-      unknownNote={t("heldComment.unknown")}
+      unknownNote={t(
+        held.onTask ? "heldComment.unknownTask" : "heldComment.unknown",
+      )}
       covers={t("heldComment.alwaysCovers")}
       failed={{
         approve: "heldComment.approveFailed",
@@ -86,7 +88,7 @@ export function HeldCommentRequest({
         <Quote words={held.quote} before={held.before} after={held.after} />
       ) : (
         <p className="text-sm text-muted-foreground">
-          {t("heldComment.onPage")}
+          {t(held.onTask ? "heldComment.onTask" : "heldComment.onPage")}
         </p>
       )}
     </HeldRequest>

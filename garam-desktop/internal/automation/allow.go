@@ -22,6 +22,7 @@ var Outputs = map[string][]string{
 	"todo": {
 		bottool.ScheduleMeeting, tasktool.ListTasks, tasktool.ReadTask, tasktool.GiveTask, tasktool.TakeTask,
 		tasktool.UpdateTask, tasktool.AskAboutTask, tasktool.AnswerTask, tasktool.ReturnTask, tasktool.FinishTask,
+		tasktool.CommentOnTask,
 	},
 }
 

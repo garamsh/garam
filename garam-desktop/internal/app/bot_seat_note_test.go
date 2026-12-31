@@ -23,7 +23,7 @@ func TestCall_ASeatsBotIsToldATaskOrCommentIsARequestToActOnOnlyAsItsOwnerSaid(t
 		cowork := bottool.PersonalCowork{Nodes: o.home}
 		comments := app.NewBotComments(o.home, o.home, tasks, o.folk)
 		comments.Through(o.comments)
-		mine := bottool.PersonalTasks{Service: tasks, Cowork: cowork}
+		mine := bottool.PersonalTasks{Store: o.home.TaskRecords(), People: o.folk, Cowork: cowork}
 		o.tools = bottool.NewService(o.post, o.folk, nil, nil, bottool.Coworks{
 			Personal: cowork, PersonalTasks: mine, PersonalComments: comments,
 			Organization: cowork, OrganizationTasks: mine, OrganizationComments: comments,

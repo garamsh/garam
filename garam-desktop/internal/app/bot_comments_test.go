@@ -109,7 +109,7 @@ func (o *office) keep(store bottool.HeldStore, own app.OwnComments) {
 	comments := app.NewBotComments(o.home, own, tasks, o.folk)
 	comments.Through(o.comments)
 	coworks := bottool.Coworks{
-		Personal: cowork, PersonalTasks: bottool.PersonalTasks{Service: tasks, Cowork: cowork}, PersonalComments: comments,
+		Personal: cowork, PersonalTasks: bottool.PersonalTasks{Store: o.home.TaskRecords(), People: o.folk, Cowork: cowork}, PersonalComments: comments,
 	}
 	registered := func(_ context.Context, bot string) (bool, error) { return bot == "reg", nil }
 	o.held = bottool.NewHeldTasks(store, coworks, registered, func(_ context.Context, bot, to string) error {

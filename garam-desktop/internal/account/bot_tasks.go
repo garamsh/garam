@@ -126,7 +126,15 @@ func lost(err error) error {
 // unwritten is why the platform's answer to a write says nothing was
 // written: a refusal. Any other answer leaves it open.
 func unwritten(resp *http.Response, body []byte) error {
-	err := taskRefusal(resp, body)
+	return unsureUnlessRefused(resp, taskRefusal(resp, body))
+}
+
+// unwrittenTask is unwritten of a task route.
+func unwrittenTask(resp *http.Response, body []byte) error {
+	return unsureUnlessRefused(resp, taskRouteRefused(resp, body))
+}
+
+func unsureUnlessRefused(resp *http.Response, err error) error {
 	if resp.StatusCode >= http.StatusBadRequest && resp.StatusCode < http.StatusInternalServerError {
 		return err
 	}
@@ -208,6 +216,21 @@ func taskRefused(err error) error {
 
 // taskRefusal is why the platform refused a call on a task.
 func taskRefusal(resp *http.Response, body []byte) error { return taskRefused(refusal(resp, body)) }
+
+// taskRouteRefused is why garam refused a call on a task route, where
+// one it has no words for is told as garam's own.
+func taskRouteRefused(resp *http.Response, body []byte) error {
+	err := refusal(resp, body)
+	told := taskRefused(err)
+	var r refused
+	if !errors.As(err, &r) || errors.Is(told, tasktool.ErrMoved) || errandRefusals[r.code] != nil {
+		return told
+	}
+	if _, ok := hubtool.Worded(r.code); ok {
+		return told
+	}
+	return errorx.New(r.Kind(), hubtool.Quoted("garam", r.status, r.detail))
+}
 
 // as is BotBoard.as, a refused token told as any refusal of a task is.
 func (b BotTasks) as(ctx context.Context, bot string, scope ...string) (*platformsdk.ClientWithResponses, registeredbot.Acting, error) {
@@ -292,7 +315,7 @@ func questionsOf(ctx context.Context, api *platformsdk.ClientWithResponses, org,
 		return nil, errorx.Wrap(err, "read the task's questions", errorx.KindUnavailable)
 	}
 	if resp.JSON200 == nil {
-		return nil, taskRefusal(resp.HTTPResponse, resp.Body)
+		return nil, taskRouteRefused(resp.HTTPResponse, resp.Body)
 	}
 	out := make([]tasktool.Question, 0, len(resp.JSON200.Questions))
 	for _, q := range resp.JSON200.Questions {
@@ -307,7 +330,7 @@ func fetchTask(ctx context.Context, api *platformsdk.ClientWithResponses, org, i
 		return platformsdk.Task{}, errorx.Wrap(err, "read the task", errorx.KindUnavailable)
 	}
 	if resp.JSON200 == nil {
-		return platformsdk.Task{}, taskRefusal(resp.HTTPResponse, resp.Body)
+		return platformsdk.Task{}, taskRouteRefused(resp.HTTPResponse, resp.Body)
 	}
 	return *resp.JSON200, nil
 }
@@ -347,7 +370,7 @@ func (b botTasks) List(ctx context.Context, done bool) (tasktool.List, error) {
 		return tasktool.List{}, errorx.Wrap(err, "list the bot's tasks", errorx.KindUnavailable)
 	}
 	if resp.JSON200 == nil {
-		return tasktool.List{}, taskRefusal(resp.HTTPResponse, resp.Body)
+		return tasktool.List{}, taskRouteRefused(resp.HTTPResponse, resp.Body)
 	}
 	out := tasktool.List{More: resp.JSON200.NextPageToken != nil}
 	for _, t := range resp.JSON200.Tasks {
@@ -375,7 +398,7 @@ func (b botTasks) Read(ctx context.Context, id string) (tasktool.Detail, error) 
 		return tasktool.Detail{}, errorx.Wrap(err, "read what happened to the task", errorx.KindUnavailable)
 	}
 	if moves.JSON200 == nil {
-		return tasktool.Detail{}, taskRefusal(moves.HTTPResponse, moves.Body)
+		return tasktool.Detail{}, taskRouteRefused(moves.HTTPResponse, moves.Body)
 	}
 	out := tasktool.Detail{
 		Task: taskOf(t), Text: text(t.Text), Unreadable: t.Unreadable != nil && *t.Unreadable,
@@ -410,7 +433,7 @@ func commentsOf(
 			return nil, false, errorx.Wrap(err, "read the task's comments", errorx.KindUnavailable)
 		}
 		if resp.JSON200 == nil {
-			return nil, false, taskRefusal(resp.HTTPResponse, resp.Body)
+			return nil, false, taskRouteRefused(resp.HTTPResponse, resp.Body)
 		}
 		for _, c := range resp.JSON200.Comments {
 			out = append(out, tasktool.Comment{
@@ -482,7 +505,7 @@ func (b botTasks) Give(ctx context.Context, d tasktool.Draft) (tasktool.Task, er
 		return tasktool.Task{}, lost(errorx.Wrap(err, "give the task", errorx.KindUnavailable))
 	}
 	if resp.JSON201 == nil {
-		return tasktool.Task{}, unwritten(resp.HTTPResponse, resp.Body)
+		return tasktool.Task{}, unwrittenTask(resp.HTTPResponse, resp.Body)
 	}
 	return taskOf(*resp.JSON201), nil
 }
@@ -532,7 +555,7 @@ func (b botTasks) Move(ctx context.Context, id string, d tasktool.MoveDraft) (ta
 		return tasktool.Task{}, lost(errorx.Wrap(err, "move the task", errorx.KindUnavailable))
 	}
 	if resp.JSON200 == nil {
-		return tasktool.Task{}, unwritten(resp.HTTPResponse, resp.Body)
+		return tasktool.Task{}, unwrittenTask(resp.HTTPResponse, resp.Body)
 	}
 	return taskOf(*resp.JSON200), nil
 }
@@ -559,7 +582,7 @@ func (b botTasks) Answer(ctx context.Context, id, question string, d tasktool.An
 		return tasktool.Task{}, lost(errorx.Wrap(err, "answer the question", errorx.KindUnavailable))
 	}
 	if resp.JSON200 == nil {
-		return tasktool.Task{}, unwritten(resp.HTTPResponse, resp.Body)
+		return tasktool.Task{}, unwrittenTask(resp.HTTPResponse, resp.Body)
 	}
 	return taskOf(*resp.JSON200), nil
 }
@@ -603,9 +626,13 @@ func (b botTasks) Comment(ctx context.Context, id, body string) (tasktool.Task, 
 		return tasktool.Task{}, lost(errorx.Wrap(err, "comment on the task", errorx.KindUnavailable))
 	}
 	if resp.JSON201 == nil {
-		return tasktool.Task{}, unwritten(resp.HTTPResponse, resp.Body)
+		return tasktool.Task{}, unwrittenTask(resp.HTTPResponse, resp.Body)
 	}
-	t, err := fetchTask(ctx, api, a.Organization, id)
+	var t platformsdk.Task
+	api, a, err = b.as(ctx, b.bot, actionTaskRead)
+	if err == nil {
+		t, err = fetchTask(ctx, api, a.Organization, id)
+	}
 	if err != nil {
 		return tasktool.Task{}, errorx.Wrap(err, "the comment was kept, but the task could not be read after it", errorx.KindUnavailable)
 	}

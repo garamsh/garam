@@ -282,7 +282,8 @@ nothing here changes them.
     - On a PC it is the automation of ADR-0320, and on a cluster that of
       ADR-0481 decision 13. There it comes due as a restricted task and
       never as a chat turn of who made it.
-    - Who asked is who made it, and who changed what it says since.
+    - Who asked is who made it. One that a bot made or changed is off
+      until that person presses its card.
     - **Each thread is a piece of work of its own**, and two senders are
       never in one. Several emails of one thread that waited are one
       start.
@@ -304,8 +305,8 @@ nothing here changes them.
     - **A person picks them with their session.** No bot's token and no
       tool sets, adds to or answers the choice. One a bot made has
       none until a person picks.
-    - Each read asks who picked it, who changed the automation, and the
-      bot. What one of them may not read is answered as not there.
+    - Each read asks who picked it, who made the automation and the bot.
+      What one of them may not read is answered as not there.
     - **The screen says what picking means**: whoever writes to this
       address can be told what is in them.
     - It is for an automation on new email alone. Another service that

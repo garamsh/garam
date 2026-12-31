@@ -1634,7 +1634,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "listRegisteredBotMail", Method: "GET", Path: "/v1/orgs/{org}/registered-bots/{bot}/mail",
-		Words: []string{"registered-bots", "mail"}, Verb: "list", Short: "Read the mail waiting for the registered bot. Presents the bot's credential.",
+		Words: []string{"registered-bots", "mail"}, Verb: "list", Short: "Read the mail waiting for the registered bot. Presents the bot's credential or its token.",
 		Args: []string{"bot"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "teamMail", In: "query", Kind: "boolean", Required: false, Help: "Lists the mail of teams this bot receives for too."},
@@ -1729,7 +1729,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "takeRegisteredBotMail", Method: "POST", Path: "/v1/orgs/{org}/registered-bots/{bot}/mail/{mail}/taking",
-		Words: []string{"registered-bots", "mail", "taking"}, Verb: "take", Short: "Mark mail the registered bot read as taken. Presents the bot's credential.",
+		Words: []string{"registered-bots", "mail", "taking"}, Verb: "take", Short: "Mark mail the registered bot read as taken. Presents the bot's credential or its token.",
 		Args: []string{"bot", "mail"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewTakeRegisteredBotMailRequest(server, path[0], path[1], path[2])
@@ -5160,11 +5160,11 @@ var apiOperations = []apiOperation{
 			{Name: "id", In: "body", Kind: "string", Required: true, Help: "Names this request, not the run, so that the same one sent again makes no second run."},
 			{Name: "owner", In: "body", Kind: "boolean", Required: false, Help: "True for a turn of the caller's own."},
 			{Name: "rows", In: "body", Kind: "strings", Required: false, Help: "The rows of the bot's Inbox it is for, which are of one thing."},
-			{Name: "after", In: "body", Kind: "string", Required: false, Help: "The run of this bot that ended and that this one goes on in place of."},
+			{Name: "after", In: "body", Kind: "string", Required: false, Help: "The run of this bot that was `cut_off` and that this one goes on in place of, once."},
 			{Name: "outside", In: "body", Kind: "boolean", Required: false, Help: "True where the desktop knows of outside words in it."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"run", "outside", "conversation", "stop"},
+		Columns:  []string{"run", "kind", "outside", "conversation", "stop"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewBeginBotRunRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -5177,7 +5177,7 @@ var apiOperations = []apiOperation{
 			{Name: "outside", In: "body", Kind: "boolean", Required: false, Help: "True once outside words are about to come into the run."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"run", "outside", "conversation", "stop"},
+		Columns:  []string{"run", "kind", "outside", "conversation", "stop"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			p2, err := uuid.Parse(path[2])
 			if err != nil {

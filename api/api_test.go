@@ -107,57 +107,109 @@ func TestABotReachesNoOperationThatDecidesItsWork(t *testing.T) {
 	}
 }
 
+// withoutOutsideWords are the lists that may hold no outside words, each
+// with why every word of it is garam's or the organization's own.
+var withoutOutsideWords = map[string]string{
+	"listOrgServices": "garam's own names of its services",
+	"listBotSkills":   "what an administrator of the organization gave its bots to follow",
+}
+
 // A run that starts by itself is told how many entries a list left out
 // for the mark of outside words (garam-server ADR-0475 decision 5), so
-// every paged list a bot's token reaches says so.
+// every list a bot reaches says so, whichever credential it reads it by.
 func TestEveryListABotReadsSaysWhatItLeftOut(t *testing.T) {
-	lists := 0
-	for id, op := range operations(t, api.OpenAPI) {
-		if op.method != "get" || !strings.Contains(op.text, "- botToken: []\n") ||
-			!strings.Contains(op.text, "parameters/pageToken'") {
+	bots := regexp.MustCompile(`- (botToken|registeredBotCredential): \[\]\n`)
+	named := regexp.MustCompile(`^(list|search)|Tree$`)
+	all, lists := operations(t, api.OpenAPI), 0
+	for id, op := range all {
+		if op.method != "get" || !bots.MatchString(op.text) ||
+			!named.MatchString(id) && !strings.Contains(op.text, "parameters/pageToken'") {
 			continue
 		}
 		lists++
-		if !strings.Contains(op.text, "headers/OutsideLeftOut'") {
-			t.Errorf("%s takes a bot's token and does not say what it left out", id)
+		says := strings.Contains(op.text, "headers/OutsideLeftOut'")
+		if why := withoutOutsideWords[id]; says == (why != "") {
+			t.Errorf("%s says what it left out: %t; the reason that it need not: %q", id, says, why)
 		}
 	}
 	if lists == 0 {
-		t.Error("control: no list takes a bot's token")
+		t.Error("control: a bot reaches no list")
 	}
+	for id := range withoutOutsideWords {
+		if _, ok := all[id]; !ok {
+			t.Errorf("%s is no operation", id)
+		}
+	}
+}
+
+// reference is one use of a component, and marked a member or a parameter
+// named for outside words, at any depth and written on one line or more.
+var (
+	reference = regexp.MustCompile(`#/components/(\w+)/([\w.-]+)`)
+	marked    = regexp.MustCompile(`(?m)(^\s*|[{,]\s*)['"]?outside['"]?:|\bname:\s*['"]?outside['"]?\s*($|[,}])`)
+)
+
+// components answers every component of openapi.yaml as "kind/name", with
+// its lines.
+func components(t *testing.T) map[string]string {
+	t.Helper()
+	_, text, ok := strings.Cut(string(api.OpenAPI), "\ncomponents:\n")
+	if !ok {
+		t.Fatal("openapi.yaml has no components")
+	}
+	found, kind, name := map[string]string{}, "", ""
+	starts := regexp.MustCompile(`^( {2}| {4})([\w.-]+):`)
+	for line := range strings.Lines(text) {
+		if at := starts.FindStringSubmatch(line); at != nil {
+			if len(at[1]) == 2 {
+				kind, name = at[2], ""
+				continue
+			}
+			name = at[2]
+		}
+		if name != "" {
+			found[kind+"/"+name] += line
+		}
+	}
+	return found
+}
+
+// namesTheMark reports whether text, or a component it uses however many
+// steps away, names outside words.
+func namesTheMark(text string, all map[string]string, seen map[string]bool) bool {
+	if marked.MatchString(text) {
+		return true
+	}
+	for _, use := range reference.FindAllStringSubmatch(text, -1) {
+		if key := use[1] + "/" + use[2]; !seen[key] {
+			seen[key] = true
+			if namesTheMark(all[key], all, seen) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // garam alone sets the mark of outside words (ADR-0481 decision 17).
 // Two requests may raise it, both a desktop's for its owner's bot, and no
-// other body names it.
+// other names it: neither in its body, inline or by a schema of any
+// depth, nor as a parameter.
 func TestNoRequestLowersTheMarkOfOutsideWords(t *testing.T) {
-	_, text, ok := strings.Cut(string(api.OpenAPI), "\n  schemas:\n")
-	if !ok {
-		t.Fatal("openapi.yaml has no schemas")
-	}
-	schemas := map[string]string{}
-	starts := regexp.MustCompile(`(?m)^    (\w+):\n`).FindAllStringSubmatchIndex(text, -1)
-	for i, at := range starts {
-		end := len(text)
-		if i+1 < len(starts) {
-			end = starts[i+1][0]
-		}
-		schemas[text[at[2]:at[3]]] = text[at[0]:end]
-	}
-	bodies := regexp.MustCompile(`(?s)requestBody:.*?schemas/(\w+)'`)
+	all := components(t)
 	raising := map[string]bool{}
 	for id, op := range operations(t, api.OpenAPI) {
 		request, _, _ := strings.Cut(op.text, "\n      responses:\n")
-		body := bodies.FindStringSubmatch(request)
-		if body == nil || !strings.Contains(schemas[body[1]], "\n        outside:\n") {
-			continue
+		// What the operation says of itself is prose.
+		_, request, _ = strings.Cut(request, "\n      summary:")
+		if namesTheMark(request, all, map[string]bool{}) {
+			raising[id] = true
 		}
-		raising[id] = true
 	}
 	if want := map[string]bool{"beginBotRun": true, "renewBotRun": true}; !maps.Equal(raising, want) {
-		t.Errorf("the operations whose body names outside words are %v, want %v", raising, want)
+		t.Errorf("the operations whose request names outside words are %v, want %v", raising, want)
 	}
-	if !strings.Contains(schemas["Task"], "\n        outside:\n") {
+	if !marked.MatchString(all["schemas/Task"]) {
 		t.Error("control: a task does not say whether outside words are in it")
 	}
 }

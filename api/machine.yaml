@@ -277,7 +277,11 @@ paths:
         and it lives at most an hour and no longer than the subject
         token. A bot exchanges at most 30 a minute, and 429 with
         `Retry-After` past it. It answers 503 where the issuer is not
-        configured.
+        configured. From an instance's first assertion with the claim
+        `bot_run` on, this exchange is `invalid_request` with the `reason`
+        `bot.no_run` for every bot on it, since its token names no run. A
+        `garam_bt_` token of that instance then opens the routes of the
+        bot's process alone, those named under the delegated exchange below.
 
         **A delegated token exchange** (RFC 8693, garam-server ADR-0362) is
         told from the two above by its `actor_token_type`,
@@ -304,9 +308,19 @@ paths:
         claim on, one without it is `invalid_request` with `bot.no_run`, but
         for one that asks garam's own audience for `iam:message.send` alone.
         That is the token of the bot's process, which polls before it has a
-        run: it opens the routes by which the process polls, reports and
-        replies, and is 403 `bot.no_run` at every other. For
-        an `audience` whose service is not registered as sending the run with
+        run. It opens `pollBotChat`, `beginBotChatTurn`, `reportBotChatWork`,
+        `watchBotChatTurn`, `replyBotChat`, `listBotChatForgets`,
+        `ackBotChatForget`, `pollBotMailbox`, `ackBotMailbox` and
+        `reportBotPresence`, and is 403 `bot.no_run` at every other route of
+        either listener, `postMessage` and `askInBotChat` among them. The
+        connector asks for it for the key of the bot's process alone, never
+        for the egress gateway or for anything a workspace asks, and refuses
+        a request of a run's way that it cannot tie to a run. What such a
+        request writes takes the run, the mark and who asked from the turn it
+        names, and one of a turn whose `kind` is not `chat` needs its
+        `claim_id`.
+
+        For an `audience` whose service is not registered as sending the run with
         its question, a run of the kind `given`, `automation` or `wait` is
         `invalid_target`.
 
@@ -1225,6 +1239,10 @@ paths:
         A bot that is to take no further message acknowledges its
         last one with `ackBotMailbox` instead of polling.
 
+        A process of an instance that names runs gives a run no word of
+        what this hands out: the bot reads it by its tool, which marks the
+        run where outside words are in it (garam-server ADR-0475).
+
         A cursor whose message was handed out again since is answered
         409 `failed_precondition`, nothing is acknowledged and nothing
         is claimed; the caller polls again with no cursor. A cursor
@@ -1434,16 +1452,16 @@ paths:
           in: query
           required: false
           description: >-
-            The kinds the process takes beside a person's turn, each once. A
-            garam of before does not read it, and one it does not know is
-            400.
+            The kinds the process takes beside a person's turn: `given`,
+            `automation` and `wait`. A garam of before does not read it, and
+            one it does not know is passed over: no turn of that kind is
+            handed out.
           schema:
             type: array
-            maxItems: 3
+            maxItems: 16
             items:
               type: string
-              enum: [given, automation, wait]
-              x-enum-varnames: [BotChatTakesGiven, BotChatTakesAutomation, BotChatTakesWait]
+              maxLength: 32
       responses:
         '200':
           description: The oldest chat turn not yet acknowledged.
@@ -3126,7 +3144,8 @@ components:
             key garam withdrew on a record it still holds, which no
             retry of the same client repairs; every other
             `invalid_client` carries none. A delegated token exchange sets
-            `bot.run_over` and `bot.no_run` on an `invalid_request`. Branch on it only on that
+            `bot.run_over` and `bot.no_run` on an `invalid_request`, and a
+            service token exchange `bot.no_run`. Branch on it only on that
             route; a new reason is a new contract value.
     BotAccessToken:
       type: object
@@ -3183,6 +3202,11 @@ components:
             arithmetic, and 256 KiB is the figure that arithmetic runs
             on: size a buffer or a row estimate against it, not against
             the character count.
+        status:
+          type: boolean
+          description: >-
+            True for a message that tells how something stands and asks for
+            nothing: it starts no bot (ADR-0481). Absent, false.
     OutboxSubmission:
       type: object
       description: >-
@@ -3242,6 +3266,14 @@ components:
           format: date-time
         standing:
           $ref: '#/components/schemas/MessageStanding'
+        outside:
+          type: boolean
+          description: >-
+            Whether outside words are in it (ADR-0481 decision 17). garam
+            sets it. Absent, it is read as true.
+        status:
+          type: boolean
+          description: Whether its sender said that it asks for nothing. Absent, false.
         traceparent:
           type: string
           pattern: '^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$'
@@ -3513,7 +3545,8 @@ components:
           type: boolean
           description: >-
             Whether the run began with the mark of outside words, which what
-            it writes then bears. Absent, false on a `chat` turn.
+            it writes then bears. Absent, false on a `chat` turn. Absent on a
+            turn of any other kind, it is read as true.
         'on':
           type: string
           maxLength: 512

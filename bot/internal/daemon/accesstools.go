@@ -161,7 +161,9 @@ func (t *toolSockets) serve(c caller, ws workspace.Name, entries []string) ([]ac
 		if err := t.add(set, entry, func() (*toolServer, error) { return t.listen(g, set, entry) }); err != nil {
 			return nil, err
 		}
-		tools = append(tools, access.Tool{Name: entry, Socket: path.Join(ToolSocketDir, entry)})
+		// What the owner's client serves is reached by a run's way (WAY-1). The screen's socket admits
+		// no token, so it is not.
+		tools = append(tools, access.Tool{Name: entry, Socket: path.Join(ToolSocketDir, entry), Way: true})
 	}
 	if screens {
 		if err := t.add(set, ScreenEntry, func() (*toolServer, error) { return t.listenScreen(set, c.place) }); err != nil {
@@ -205,6 +207,21 @@ func (t *toolSockets) issue(ctx context.Context, c caller, entry string) (access
 		return access.Token{}, err
 	}
 	token, life, err := g.Issue(ctx, toolproxy.Bot{Namespace: c.place.Place().Namespace, Name: c.name, UID: c.bot.UID}, entry)
+	if err != nil {
+		return access.Token{}, err
+	}
+	return access.Token{Token: token, ExpiresIn: int64(life / time.Second)}, nil
+}
+
+// issueOf is issue of a token of the caller's way, which it opens where it is not open (interface 7's
+// WAY-1).
+func (t *toolSockets) issueOf(ctx context.Context, c caller, entry, way string) (access.Token, error) {
+	g, err := t.controller(c.place)
+	if err != nil {
+		return access.Token{}, err
+	}
+	bot := toolproxy.Bot{Namespace: c.place.Place().Namespace, Name: c.name, UID: c.bot.UID}
+	token, life, err := g.IssueOf(ctx, bot, entry, way)
 	if err != nil {
 		return access.Token{}, err
 	}

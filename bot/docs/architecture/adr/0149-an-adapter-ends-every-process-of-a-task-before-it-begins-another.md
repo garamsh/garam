@@ -37,4 +37,4 @@
 - A run costs the bot's process one call to open its way, one write and one call to end it. While the connector cannot be reached no run begins that has such a tool, as none began without its session's tokens.
 - An end that cannot be delivered is tried again until it is, and before the next run. Until then the way's tokens stand, ten minutes at most past the last answer.
 - A connector that starts again leaves a run in hand without its tools until its way's tokens are written anew, as it did the session's.
-- `garam-bot daemon` marks no tool as reached by a way, and its runs' tools at a PC are as before.
+- `garam-bot daemon` marks the tools its owner's client serves `way` (ADR 0146).

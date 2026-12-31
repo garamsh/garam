@@ -308,6 +308,10 @@ func NewAccessServer(opts AccessOptions) (AccessServer, error) {
 	mux.Handle("PUT "+ws+access.FilesSuffix, s.serve("files", s.files))
 	mux.Handle("GET "+ws+access.DialSuffix, s.serve("dial", s.dial))
 	mux.Handle("POST "+ws+access.TokensSuffix, s.serve("session tokens", s.tokens))
+	oneWay := ws + access.WaysSuffix + "/{way}"
+	mux.Handle("PUT "+oneWay, s.serve("open a way", s.openWay))
+	mux.Handle("DELETE "+oneWay, s.serve("end a way", s.endWay))
+	mux.Handle("DELETE "+ws+access.WaysSuffix, s.serve("end every way", s.endWays))
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		answerRefusal(w, refuse(http.StatusNotFound, access.CodeNotFound, "no such call"))
 	})

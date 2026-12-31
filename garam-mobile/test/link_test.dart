@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:garam_mobile/app/garam_app.dart';
 import 'package:garam_mobile/design/back_arrow.dart';
+import 'package:garam_mobile/app/garam_app.dart';
 import 'package:garam_mobile/devices/link_port.dart';
 import 'package:garam_mobile/devices/pc_words.dart';
 import 'package:garam_mobile/devices/phone_keys.dart';
@@ -108,7 +108,7 @@ void main() {
     final link = FakeLink();
     await open(tester, link, host: _Says(Stream.value(const OtherListHome())));
 
-    expect(find.textContaining('기기 목록이 이 휴대폰의 것과'), findsOneWidget);
+    expect(find.textContaining('이 휴대폰의 것과 다릅니다'), findsOneWidget);
     expect(find.text(_title), findsNothing);
   });
 
@@ -272,6 +272,19 @@ void main() {
 
     expect(devices.asked, isNotEmpty);
     expect(find.text(_title), findsNothing);
+  });
+
+  testWidgets('a lost device is signed out from there', (tester) async {
+    await open(tester, unlisted(), devices: FakeDevices());
+
+    await press(tester, none);
+    await press(tester, '새로 시작');
+    await press(tester, '잃어버린 기기에서 로그아웃');
+    expect(find.text('로그인한 기기'), findsOneWidget);
+    await tester.tap(find.byType(BackArrow).last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('새 목록을 만들었습니다'), findsOneWidget);
   });
 
   testWidgets('a PC may be added later', (tester) async {

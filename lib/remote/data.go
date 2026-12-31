@@ -36,10 +36,7 @@ const (
 	ReasonTooLate      Reason = "too_late"
 	ReasonValue        Reason = "value"
 	ReasonApproval     Reason = "approval"
-	ReasonLimit        Reason = "limit"
 	ReasonUnavailable  Reason = "unavailable"
-	ReasonWebOff       Reason = "web_off"
-	ReasonReleased     Reason = "released"
 	ReasonClock        Reason = "clock"
 	ReasonUnknownWord  Reason = "unknown_word"
 	ReasonWord         Reason = "word"
@@ -323,7 +320,6 @@ type (
 	// NewsData is what a notice tells of.
 	NewsData struct {
 		About   string        `json:"about"`
-		Device  *Hash         `json:"device,omitempty"`
 		Bot     string        `json:"bot,omitempty"`
 		Name    string        `json:"name,omitempty"`
 		Chat    string        `json:"chat,omitempty"`
@@ -401,7 +397,6 @@ type (
 	EraseData struct {
 		Items       Array[ItemRef] `json:"items"`
 		All         bool           `json:"all,omitempty"`
-		Keys        bool           `json:"keys,omitempty"`
 		Undelivered []RandomID     `json:"undelivered,omitempty"`
 	}
 	// LetterData is a message for the inbox of a bot of another PC.
@@ -499,10 +494,6 @@ func (d CardAnswerData) goesTogether() bool {
 }
 
 func (d ChatGetData) goesTogether() bool { return d.After == nil || d.Before == nil }
-
-func (d SendAnswerData) goesTogether() bool {
-	return (d.Approval.AuthenticatorData == nil) == (d.Approval.ClientDataJSON == nil)
-}
 
 func (d ReceiptData) goesTogether() bool { return d.Outcome != OutcomeRefused || d.Reason != "" }
 

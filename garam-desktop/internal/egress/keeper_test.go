@@ -1,3 +1,8 @@
+//go:build linux
+
+// A Keeper runs on a Linux PC alone, and reads /proc for the connections
+// of its gateway.
+
 package egress_test
 
 import (
@@ -413,9 +418,6 @@ func TestSet_WhereTheGatewayDoesNotRunLeavesASpentKeyToNone(t *testing.T) {
 	require.Error(t, err)
 	p.refuses(bots[0], ann)
 }
-
-// tomorrow is when a day ends whose tokens are used up.
-var tomorrow = time.Now().UTC().Truncate(24 * time.Hour).Add(24 * time.Hour)
 
 // What an app before this one paused stays with the gateway that has it,
 // though the keyring that has the value is locked now.

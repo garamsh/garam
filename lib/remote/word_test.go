@@ -29,7 +29,7 @@ func said(t *testing.T) []struct {
 	data any
 } {
 	c := newCast(t, 15)
-	hash, id := c.browser.id(), remote.NewRandomID()
+	hash, id := c.tablet.id(), remote.NewRandomID()
 	entry := remote.WaitingEntry{
 		ID: "k1", Kind: "send", Bot: "b1", Chat: "c1", Space: &remote.Space{Kind: remote.SpaceOrganization, Name: "Acme"}, Sender: &remote.Sender{Name: "Grace"}, Title: "Reply", Text: "May I send this?", TextBytes: 90,
 		Buttons: []remote.Button{{Const: "allow_once", Title: "Send", Note: "once"}},
@@ -63,14 +63,9 @@ func said(t *testing.T) []struct {
 		{remote.SayWorkStop, remote.WorkStopData{Work: "m1"}},
 		{remote.SaySendOpen, remote.SendOpenData{Card: "k1"}},
 		{remote.SaySendAnswer, remote.SendAnswerData{Card: "k1", Digest: "0f1e", Button: remote.ButtonAllowOnce, Value: hash, Approval: remote.Approved{Signature: key.Signature}}},
-		{remote.SaySendAnswer, remote.SendAnswerData{
-			Card: "k1", Digest: "0f1e", Button: remote.ButtonRejectOnce, Value: hash,
-			Approval: remote.Approved{AuthenticatorData: []byte("a"), ClientDataJSON: []byte("{}"), Signature: key.Signature},
-		}},
-		{remote.SayOpened, nil},
 		{remote.SayReceipt, remote.ReceiptData{Outcome: remote.OutcomeReceived, Chat: "c1", Message: "m1"}},
 		{remote.SayReceipt, remote.ReceiptData{Outcome: remote.OutcomeRefused, Reason: remote.ReasonChanged, Entry: &entry}},
-		{remote.SayNews, remote.NewsData{About: "browser", Device: &hash, Bot: "b1", Name: "Ada", Chat: "c1", Message: "m1", Entry: &entry, Text: "Sent", At: now}},
+		{remote.SayNews, remote.NewsData{About: "question", Bot: "b1", Name: "Ada", Chat: "c1", Message: "m1", Entry: &entry, Text: "Sent", At: now}},
 		{remote.SayListConfirmed, remote.ListConfirmedData{Entry: hash}},
 		{remote.SayTakenBack, nil},
 		{remote.SayView, remote.ViewData{
@@ -93,7 +88,7 @@ func said(t *testing.T) []struct {
 		{remote.SaySendResult, remote.SendResultData{Entry: entry}},
 		{remote.SayRefused, remote.RefusedData{Reason: remote.ReasonAnswerOnHost}},
 		{remote.SayErase, remote.EraseData{Items: []remote.ItemRef{{Kind: "chat", ID: "c1"}}, Undelivered: []remote.RandomID{id}}},
-		{remote.SayErase, remote.EraseData{All: true, Keys: true}},
+		{remote.SayErase, remote.EraseData{All: true}},
 		{remote.SayLetter, remote.LetterData{Bot: "b1", Name: "Ada", To: "b2", Text: "Hello", Outside: true}},
 		{remote.SayNames, remote.NamesData{Revision: 2, Bots: []remote.NamedBot{{ID: "b2", Name: "Bob", Line: "Keeps the notes"}}}},
 		{remote.SayNames, remote.NamesData{Revision: 3}},
@@ -196,7 +191,6 @@ func TestWord_Vectors(t *testing.T) {
 	data("an organization with an empty name", "send.value", answer, space(`{"kind":"organization","name":""}`))
 	data("the owner's own space with a name", "send.value", answer, space(`{"kind":"personal","name":"Acme"}`))
 	data("a space that is a text", "send.value", answer, space(`"Acme"`))
-	data("half of a passkey's approval", "send.answer", "", `,"data":{"card":"k1","digest":"d","button":"allow_once","value":"`+strings.Repeat("A", 43)+`","approval":{"clientDataJSON":"e30","signature":"AAAA"}}`)
 	nested := func(levels int) string {
 		// The word is the first of them.
 		return `{"word":"ack",` + id + `,"received":0,"oldest":1,"new":` + strings.Repeat("[", levels-1) + strings.Repeat("]", levels-1) + `}`
@@ -207,12 +201,12 @@ func TestWord_Vectors(t *testing.T) {
 	refused("cut", `{"word":"ack",`+id, "word")
 
 	c := newCast(t, 16)
-	l := listed(t, c.pc, c.laptop, c.phone, c.browser)
+	l := listed(t, c.pc, c.laptop, c.phone, c.tablet)
 	for _, tc := range vectors(t, "words.json", made) {
 		t.Run(tc.Name, func(t *testing.T) {
 			// The one pair that may say this word in this class.
 			var got remote.Word
-			for _, pair := range [][2]actor{{c.browser, c.pc}, {c.pc, c.browser}, {c.pc, c.laptop}} {
+			for _, pair := range [][2]actor{{c.phone, c.pc}, {c.pc, c.phone}, {c.pc, c.laptop}} {
 				for _, class := range []remote.Class{remote.ClassKept, remote.ClassLive, remote.ClassLatest} {
 					word, err := sayTo(t, l, pair[0], pair[1], class, tc.Word)
 					if err == nil {

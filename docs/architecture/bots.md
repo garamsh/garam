@@ -362,7 +362,8 @@ How garam-server stores, wakes and judges these is garam-server's
   registered bot of a PC has, all from `bot/api/hubtool`
   ([ADR-0389](./adr/0389-a-bot-on-a-cluster-sends-reads-and-writes-by-the-hub-tools-a-registered-bot-of-a-pc-has-from-one-package-of-bot-api.md)).
   Mail to a bot goes by the registered bots' mail, or its seat's, and
-  starts nothing. Mail to a team goes to its address, and the bot is
+  starts nothing. It is delivered at least once: the connector takes what
+  a bot read at the bot's next call (bot ADR 0148). Mail to a team goes to its address, and the bot is
   told where somebody outside that team may read it. `list_inbox` shows
   beside the bot's own mail what waits for a team it receives for, and
   who holds it; reading it takes nothing, and `send_mail` with `replyTo`
@@ -460,6 +461,8 @@ How garam-server stores, wakes and judges these is garam-server's
 - What bears the mark of outside content, and what garam cannot tell, is
   no given work. It waits, or starts a restricted task (ADR-0450), and
   work that starts by itself is not given it by any tool.
+- The routes are described and not served yet
+  ([api-surface.md](./api-surface.md) §The surfaces).
 - A registered bot is started where its owner turned it on at their PC,
   for the senders they chose. A cluster's bot is from the start, for
   whoever may chat with it, until a person who may configure it turns it

@@ -27,7 +27,6 @@ const (
 	PurposeCommitment Purpose = "approval-commit"
 	PurposeQRCode     Purpose = "approval-qr"
 	PurposeNumbers    Purpose = "approval-numbers"
-	PurposeLeaving    Purpose = "leaving"
 	PurposeSession    Purpose = "session"
 	PurposeEnvelope   Purpose = "envelope"
 	PurposeSeal       Purpose = "seal"

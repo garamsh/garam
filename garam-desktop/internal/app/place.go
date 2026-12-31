@@ -16,6 +16,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
+	"github.com/garamsh/garam/garam-desktop/internal/stopped"
 
 	"github.com/garamsh/garam/lib/errorx"
 )
@@ -32,7 +33,9 @@ type PlaceService struct {
 	// pauses is told of a bot paused or started here, and spent answers
 	// the bots with no tokens of their model key left for the day.
 	pauses Pauses
-	spent  func(ctx context.Context) (map[string]bool, error)
+	// stops keeps the bots the app is to start again of itself.
+	stops stopped.Repository
+	spent func(ctx context.Context) (map[string]bool, error)
 	// seats is nil where no bot fills a seat.
 	seats   SeatBots
 	secrets botSecrets
@@ -52,6 +55,12 @@ type PlaceOption func(*PlaceService)
 
 // WithPauses tells pauses of the bots paused and started here.
 func WithPauses(pauses Pauses) PlaceOption { return func(s *PlaceService) { s.pauses = pauses } }
+
+// WithStops drops a bot its owner starts or stops from those kept to be
+// started again.
+func WithStops(stops stopped.Repository) PlaceOption {
+	return func(s *PlaceService) { s.stops = stops }
+}
 
 // WithSpent has the list say which bots have no tokens of their model
 // key left for the day.
@@ -234,8 +243,11 @@ func (s *PlaceService) Stop(ctx context.Context, name string, mode place.StopMod
 	if mode != place.StopNow && errors.Is(err, place.ErrUnsupported) {
 		return StopAnswer{AfterCurrentUnsupported: true}, nil
 	}
-	if err == nil && s.pauses != nil {
-		s.pauses.Paused(name)
+	if err == nil {
+		s.ownersWord(ctx, name)
+		if s.pauses != nil {
+			s.pauses.Paused(name)
+		}
 	}
 	return StopAnswer{}, err
 }
@@ -253,6 +265,7 @@ func (s *PlaceService) Start(ctx context.Context, name string) (StartAnswer, err
 	if err != nil {
 		return StartAnswer{}, err
 	}
+	s.ownersWord(ctx, name)
 	if s.pauses != nil {
 		s.pauses.Touch()
 	}
@@ -266,8 +279,20 @@ func (s *PlaceService) Start(ctx context.Context, name string) (StartAnswer, err
 	return StartAnswer{}, nil
 }
 
+// ownersWord drops a bot its owner started or stopped from those the app
+// would start again of itself.
+func (s *PlaceService) ownersWord(ctx context.Context, name string) {
+	if s.stops == nil {
+		return
+	}
+	if err := s.stops.Forget(context.WithoutCancel(ctx), name); err != nil {
+		slog.WarnContext(ctx, "a bot the app stopped is still kept to be started", "bot", name, "error", err)
+	}
+}
+
 // Restart stops the Bot name at once and starts it again.
 func (s *PlaceService) Restart(ctx context.Context, name string) error {
+	s.ownersWord(ctx, name)
 	return s.client.Restart(ctx, name)
 }
 

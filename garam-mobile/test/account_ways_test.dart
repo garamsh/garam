@@ -7,6 +7,7 @@ import 'package:garam_mobile/auth/account.dart';
 import 'package:garam_mobile/auth/session_port.dart';
 import 'package:garam_mobile/auth/token_vault.dart';
 import 'package:garam_mobile/sign_ins/closed_changes.dart';
+import 'package:garam_mobile/sign_ins/sessions_port.dart';
 import 'package:garam_mobile/sign_ins/ways_port.dart';
 
 import 'fake_issuer.dart';
@@ -42,6 +43,72 @@ void main() {
     await phone.open(firstRun: false);
     return phone;
   }
+
+  test('the signed-in devices are read from a list', () async {
+    issuer.sessions = (
+      HttpStatus.ok,
+      [
+        {
+          'id': 'a',
+          'kind': 'app',
+          'name': '맥 앱',
+          'createdAt': '2026-12-01T00:00:00Z',
+          'lastUsedAt': '2026-12-02T00:00:00Z',
+          'current': true,
+        },
+        {
+          'id': 'b',
+          'kind': 'browser',
+          'createdAt': '2026-12-03T00:00:00Z',
+          'current': false,
+        },
+      ],
+    );
+
+    final read = await (await signedIn()).signedInDevices();
+
+    expect(
+      [for (final it in read) (it.id, it.browser, it.name, it.current)],
+      [('a', false, '맥 앱', true), ('b', true, '', false)],
+    );
+    expect(read.first.usedAt, DateTime.utc(2026, 12, 2));
+    expect(read.last.usedAt, isNull);
+  });
+
+  test('devices garam does not say are not read as none', () async {
+    final phone = await signedIn();
+    for (final answer in <(int, Object)>[
+      (HttpStatus.internalServerError, const <Object>[]),
+      (HttpStatus.ok, const <String, Object>{}),
+      (
+        HttpStatus.ok,
+        [
+          {'id': 'a'},
+        ],
+      ),
+    ]) {
+      issuer.sessions = answer;
+
+      await expectLater(
+        phone.signedInDevices(),
+        throwsA(isA<SessionsFailed>()),
+      );
+    }
+  });
+
+  test('a device is signed out by its id, one already out too', () async {
+    final phone = await signedIn();
+
+    await phone.signOutDevice('b');
+    final asked = issuer.received.last;
+    expect((asked.method, asked.path), ('DELETE', '/api/v1/me/sessions/b'));
+
+    issuer.sessionEnd = HttpStatus.notFound;
+    await phone.signOutDevice('b');
+
+    issuer.sessionEnd = HttpStatus.internalServerError;
+    await expectLater(phone.signOutDevice('b'), throwsA(isA<SessionsFailed>()));
+  });
 
   test('the ways are read with whose they are', () async {
     final read = await (await signedIn()).signInMethods();

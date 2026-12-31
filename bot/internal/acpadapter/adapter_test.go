@@ -1007,6 +1007,19 @@ func TestAdapter_EndsWhatATaskLeftRunningAndKeepsTheAgentsOwn(t *testing.T) {
 	assertEnds(t, filepath.Join(dir, "kept"))
 }
 
+// Under a home a task's agent ends with it, and everything the agent holds.
+func TestAdapter_EndsATasksAgentWithItUnderAHome(t *testing.T) {
+	r := newRigIn(t, fakeProfile(), t.TempDir())
+	r.spec.WorkingDir, r.spec.Instructions, r.spec.Home = "", "", &v1alpha1.Home{Soul: "I am Mira."}
+	r.start("s", r.spec)
+	dir := t.TempDir()
+
+	r.run("s", "one", askStays+dir)
+
+	assertEnds(t, filepath.Join(dir, "detached"))
+	assertEnds(t, filepath.Join(dir, "kept"))
+}
+
 // assertEnds fails unless the process whose id file holds ends.
 func assertEnds(t *testing.T, file string) {
 	t.Helper()

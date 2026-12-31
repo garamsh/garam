@@ -181,17 +181,52 @@ func (t *taskTools) Unread(ctx context.Context, bot workspaceaccess.Bot, uid str
 func (t *taskTools) ControllerToken(
 	ctx context.Context, bot workspaceaccess.Bot, uid, tool string,
 ) (access.Token, error) {
+	return t.issue(ctx, bot, uid, func(ctx context.Context, bot toolproxy.Bot) (string, time.Duration, error) {
+		return t.controller.Issue(ctx, bot, tool)
+	})
+}
+
+// WayToken implements workspaceaccess.ControllerIssuer.
+func (t *taskTools) WayToken(
+	ctx context.Context, bot workspaceaccess.Bot, uid, tool, way string,
+) (access.Token, error) {
+	return t.issue(ctx, bot, uid, func(ctx context.Context, bot toolproxy.Bot) (string, time.Duration, error) {
+		return t.controller.IssueOf(ctx, bot, tool, way)
+	})
+}
+
+// issue answers the token sign makes for bot.
+func (t *taskTools) issue(
+	ctx context.Context, bot workspaceaccess.Bot, uid string,
+	sign func(context.Context, toolproxy.Bot) (string, time.Duration, error),
+) (access.Token, error) {
 	if t.controller == nil {
 		return access.Token{}, errors.New("the place serves no controller-mode tool")
 	}
-	token, life, err := t.controller.Issue(ctx, toolproxy.Bot{Namespace: bot.Namespace, Name: bot.Name, UID: uid}, tool)
-	if errors.Is(err, errBotPending) {
+	token, life, err := sign(ctx, toolproxy.Bot{Namespace: bot.Namespace, Name: bot.Name, UID: uid})
+	switch {
+	case errors.Is(err, errBotPending):
 		return access.Token{}, fmt.Errorf("%w: %w", workspaceaccess.ErrToolsNotKnown, err)
-	}
-	if err != nil {
+	case errors.Is(err, toolproxy.ErrTooManyWays):
+		return access.Token{}, workspaceaccess.RetryError{Err: err, Wait: time.Minute}
+	case err != nil:
 		return access.Token{}, err
 	}
 	return access.Token{Token: token, ExpiresIn: int64(life / time.Second)}, nil
+}
+
+// EndWay implements workspaceaccess.ControllerIssuer.
+func (t *taskTools) EndWay(uid, way string) {
+	if t.controller != nil {
+		t.controller.EndWay(uid, way)
+	}
+}
+
+// EndWays implements workspaceaccess.ControllerIssuer.
+func (t *taskTools) EndWays(uid string) {
+	if t.controller != nil {
+		t.controller.EndWays(uid)
+	}
 }
 
 // newTaskTools returns the task tools, unbound, and has env's places answer them where address serves them.

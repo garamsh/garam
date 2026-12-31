@@ -49,6 +49,60 @@ func TestEngines_ForgetLeavesNoWordOfASession(t *testing.T) {
 	}
 }
 
+// opencode 1's database, removed with opencode 2 as after an update, and a
+// session forked from the removed one, which holds a copy of its words: neither
+// may be answered as removed while a word is left.
+func TestEngines_ForgetAnswersNoRemovalWhileAWordIsLeft(t *testing.T) {
+	first, second := os.Getenv("OPENCODE_1"), os.Getenv("OPENCODE_2")
+	if first == "" || second == "" {
+		t.Skip("OPENCODE_1 and OPENCODE_2 name opencode's programs; `make test-acp-engines` installs them")
+	}
+	for name, c := range map[string]struct {
+		program, removeWith string
+		fork, nowhere       bool
+	}{
+		"1 removed by 2": {program: first, removeWith: second},
+		"a fork of 1":    {program: first, removeWith: first, fork: true},
+		"a fork of 2":    {program: second, removeWith: second, fork: true},
+		// Another database may have it, or a removal before the record of it.
+		"a session no database holds": {program: first, removeWith: first, nowhere: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), 8*time.Minute)
+			defer cancel()
+			server := httptest.NewServer(&toolModel{})
+			t.Cleanup(server.Close)
+			p, l := engineStore(t, c.program, server.URL, c.removeWith)
+			session := acpTurn(ctx, t, p, l, false, c.program, "gone", "", "PROMPT"+goneWord, nil)
+			if c.fork {
+				forked := acpTurn(ctx, t, p, l, false, c.program, "gone", "fork:"+session, "go on", nil)
+				require.NotEqual(t, session, forked)
+			}
+			require.NoError(t, agenthome.KeepRunSession(l.data, "gone", session))
+			if c.nowhere {
+				require.NoError(t, agenthome.KeepRunSession(l.data, "gone", "ses_nowhere"))
+			}
+			_, err := p.QueueSessions(ctx, "w", "a", []string{"gone"}, nil)
+			require.NoError(t, err)
+
+			err = p.ForgetQueued(ctx, "w")
+
+			left := holding(t, goneWord, l.data, l.engine)
+			t.Logf("answered %v with %d files holding the word", err, len(left))
+			if err == nil {
+				assert.Empty(t, left, "answered as removed")
+			}
+			if c.fork {
+				assert.NotEmpty(t, left, "the fork holds a copy")
+				assert.Error(t, err)
+			}
+			if c.nowhere {
+				assert.ErrorIs(t, err, errUnfound)
+			}
+		})
+	}
+}
+
 const (
 	goneWord  = "zqxgoneword"
 	childWord = "zqxchildword"
@@ -65,28 +119,8 @@ func forgetWithEngine(t *testing.T, program string, inEngineFolder, background b
 	server := httptest.NewServer(stub)
 	t.Cleanup(server.Close)
 
-	helper, err := os.Executable()
-	require.NoError(t, err)
-	root := shortDir(t)
-	p := newTestProvider(t, Config{
-		StateDir: filepath.Join(root, "state"), Place: "p", RuntimeDir: filepath.Join(root, "run"),
-		RunnersDir: filepath.Join(root, "runners"), Helper: helper,
-		HelperArgs: []string{"sandbox-guest"}, RunnerArgs: []string{"workspace-runner"},
-		Entrypoint: []string{"/bin/true"}, ReadOnly: []string{filepath.Dir(program)},
-		Engines: map[string]Engine{openCodeHarness: {Entrypoint: []string{"/bin/true"}, Command: []string{program}}},
-	})
+	p, l := engineStore(t, program, server.URL, program)
 	const name = "w"
-	l := p.layout(name, false)
-	for _, run := range []string{"gone", "kept", "cut"} {
-		require.NoError(t, os.MkdirAll(filepath.Join(l.data, "tasks", run), 0o700))
-	}
-	config := fmt.Sprintf(`{"provider":{"stub":{"npm":"@ai-sdk/openai-compatible",
-		"options":{"baseURL":%q,"apiKey":"k"},"models":{"m":{"name":"m"}}}},
-		"model":"stub/m","small_model":"stub/m"}`, server.URL+"/v1")
-	write(t, filepath.Join(l.data, ".home/.config/opencode/opencode.json"), config)
-	require.NoError(t, os.MkdirAll(filepath.Join(l.data, ".home/.local/share/opencode"), 0o700))
-	require.NoError(t, os.MkdirAll(l.engine, 0o700))
-
 	acp := func(run, session, prompt string) string {
 		return acpTurn(ctx, t, p, l, inEngineFolder, program, run, session, prompt, nil)
 	}
@@ -117,7 +151,7 @@ func forgetWithEngine(t *testing.T, program string, inEngineFolder, background b
 
 	recorded, err := p.QueueSessions(ctx, name, "a", []string{"gone", "cut"}, nil)
 	require.NoError(t, err)
-	require.Equal(t, []string{"gone", "cut"}, recorded)
+	require.ElementsMatch(t, []string{"gone", "cut"}, recorded)
 	// The task's own folder is ForgetRuns's to remove.
 	require.NoError(t, p.ForgetRuns(ctx, name, []string{"gone", "cut"}, nil))
 	require.NoError(t, p.ForgetQueued(ctx, name))
@@ -132,6 +166,34 @@ func forgetWithEngine(t *testing.T, program string, inEngineFolder, background b
 	assert.Empty(t, waiting)
 
 	acp("kept", kept, "go on")
+}
+
+// engineStore is a workspace w where program runs against the stand-in at url,
+// and whose removals are done by remover.
+func engineStore(t *testing.T, program, url, remover string) (*Provider, layout) {
+	t.Helper()
+	helper, err := os.Executable()
+	require.NoError(t, err)
+	root := shortDir(t)
+	p := newTestProvider(t, Config{
+		StateDir: filepath.Join(root, "state"), Place: "p", RuntimeDir: filepath.Join(root, "run"),
+		RunnersDir: filepath.Join(root, "runners"), Helper: helper,
+		HelperArgs: []string{"sandbox-guest"}, RunnerArgs: []string{"workspace-runner"},
+		Entrypoint: []string{"/bin/true"}, ReadOnly: []string{filepath.Dir(remover)},
+		Engines: map[string]Engine{openCodeHarness: {Entrypoint: []string{"/bin/true"}, Command: []string{remover}}},
+	})
+	l := p.layout("w", false)
+	for _, run := range []string{"gone", "kept", "cut"} {
+		require.NoError(t, os.MkdirAll(filepath.Join(l.data, "tasks", run), 0o700))
+	}
+	config := fmt.Sprintf(`{"provider":{"stub":{"npm":"@ai-sdk/openai-compatible",
+		"options":{"baseURL":%q,"apiKey":"k"},"models":{"m":{"name":"m"}}}},
+		"model":"stub/m","small_model":"stub/m"}`, url+"/v1")
+	write(t, filepath.Join(l.data, ".home/.config/opencode/opencode.json"), config)
+	require.NoError(t, os.MkdirAll(filepath.Join(l.data, ".home/.local/share/opencode"), 0o700))
+	require.NoError(t, os.MkdirAll(l.engine, 0o700))
+
+	return p, l
 }
 
 // acpTurn runs one turn of opencode's in a sandbox that reaches the stand-in,
@@ -227,6 +289,9 @@ func acpTurn(ctx context.Context, t *testing.T, p *Provider, l layout, inEngineF
 	call("initialize", map[string]any{"protocolVersion": 1, "clientCapabilities": map[string]any{}})
 	if session == "" {
 		session, _ = call("session/new", map[string]any{"cwd": cwd, "mcpServers": []any{}})["sessionId"].(string)
+		require.NotEmpty(t, session)
+	} else if from, ok := strings.CutPrefix(session, "fork:"); ok {
+		session, _ = call("session/fork", map[string]any{"sessionId": from, "cwd": cwd, "mcpServers": []any{}})["sessionId"].(string)
 		require.NotEmpty(t, session)
 	} else {
 		call("session/load", map[string]any{"sessionId": session, "cwd": cwd, "mcpServers": []any{}})

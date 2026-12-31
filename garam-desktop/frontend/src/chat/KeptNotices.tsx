@@ -9,6 +9,8 @@ export interface Kept {
   keptBy?: string;
   // The program this PC lacks to remove that record.
   missing?: string;
+  // This PC goes on trying to remove that record.
+  retries?: boolean;
   // A bot of the chat is gone, so what its engine recorded may be there.
   botRemoved?: boolean;
 }
@@ -16,12 +18,14 @@ export interface Kept {
 // The line that says what stayed, none where nothing did.
 export function useKeptNote() {
   const t = useT();
-  return ({ keptBy, missing, botRemoved }: Kept) =>
+  return ({ keptBy, missing, retries, botRemoved }: Kept) =>
     [
       keptBy &&
         (missing
           ? t("chat.deleteKeptMissing", { engine: keptBy, program: missing })
-          : t("chat.deleteKept", { engine: keptBy })),
+          : t(retries ? "chat.deleteKeptRetried" : "chat.deleteKept", {
+              engine: keptBy,
+            })),
       botRemoved && t("chat.deleteKeptRemoved"),
     ]
       .filter(Boolean)

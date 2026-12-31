@@ -127,6 +127,9 @@ type Entry struct {
 	// Unisolatable is a Bot's alone (OBJ-12): whether its workspaces would run with no sandbox where the
 	// computer's person turned its isolation off. Since 0.60.0.
 	Unisolatable bool `json:"unisolatable,omitempty"`
+	// IsolationOff is a Bot's alone (OBJ-12): whether the choice to turn its isolation off is kept,
+	// whether or not it takes effect. Since 0.61.0.
+	IsolationOff bool `json:"isolationOff,omitempty"`
 	// IsolationChangedAt is a Bot's alone (OBJ-12): when Unisolated last changed, absent where it never
 	// was true. Since 0.59.0.
 	IsolationChangedAt *time.Time `json:"isolationChangedAt,omitempty"`
@@ -549,8 +552,11 @@ type MessageForgotten struct {
 	// KeptBy is that engine's harness.
 	KeptBy string `json:"keptBy"`
 	// Missing names the program this place needs to remove the record and has
-	// not, empty where that is not why it stays. Since 0.61.0.
+	// not, empty where that is not why it stays. Since 0.62.0.
 	Missing string `json:"missing,omitempty"`
+	// Retries is true where the place goes on trying to remove the record. Since
+	// 0.62.0.
+	Retries bool `json:"retries,omitempty"`
 }
 
 // Tool is one MCP tool a Bot's controller-mode entry offers (TOOLS-1).

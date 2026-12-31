@@ -227,6 +227,7 @@ func (c *Client) ForgetMessages(ctx context.Context, bot string, ids []string) (
 			kept = v1alpha1.MessageForgotten{
 				KeptBy:  forgotten.KeptBy,
 				Missing: cmp.Or(forgotten.Missing, kept.Missing),
+				Retries: forgotten.Retries || kept.Retries,
 			}
 		default:
 			return kept, a.failure(http.MethodPost, path)

@@ -7,6 +7,6 @@ import (
 	"errors"
 )
 
-func (p *Provider) openCode(context.Context, layout, openCodeStore) (openCode, error) {
+func (p *Provider) openCode(context.Context, layout, openCodeStore, string) (openCode, error) {
 	return openCode{}, errors.New("this system runs no sandbox")
 }

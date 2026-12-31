@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
@@ -29,48 +31,85 @@ import (
 const (
 	openCodeHarness  = "opencode"
 	openCodeDatabase = "opencode.db"
-	// queueFile is beside the workspace's folders, where no sandbox reaches.
-	queueFile = "forget.json"
-	// maxExport bounds what is read of one session's export.
-	maxExport = 64 << 20
-	// maxSessions bounds the sessions followed from the ones queued.
-	maxSessions = 200
-	// maxRemaining bounds the sessions read to tell whose an output file is.
-	maxRemaining = 2000
-	// forgetTimeout bounds one command of opencode's or SQLite's.
+	// queueFile and temporaryFolder are beside the workspace's folders, where no
+	// sandbox reaches unless it is bound.
+	queueFile       = "forget.json"
+	temporaryFolder = "forget-tmp"
+	// maxPrinted bounds what is kept of what one command printed.
+	maxPrinted = 1 << 20
+	// maxCompound is below the selects SQLite joins in one statement.
+	maxCompound = 400
+	// forgetTimeout bounds one command of opencode's or SQLite's, and
+	// forgetLimit the removal of one workspace.
 	forgetTimeout = 2 * time.Minute
+	forgetLimit   = 10 * time.Minute
+	// A failed removal is tried again after retryFirst, then twice as long each
+	// time, to retryLongest.
+	retryFirst   = 5 * time.Minute
+	retryLongest = 24 * time.Hour
+	// exitNoProgram is what a sandbox exits with where the program is not there.
+	exitNoProgram = 127
 )
 
 // ErrNoSQLite is a removal that needs the sqlite3 program where there is none.
-// Nothing stays queued for it.
+// It stays queued, and is done once the program is there.
 var ErrNoSQLite = errors.New("this computer has no sqlite3, which clearing opencode's database needs")
 
 var (
-	// An export is a text the Bot can write, so no path is taken from it: only
-	// names of the two shapes opencode gives its output files.
-	outputName   = regexp.MustCompile(`tool_[A-Za-z0-9]+|sh_[A-Za-z0-9]+\.out`)
-	sessionName  = regexp.MustCompile(`ses_[A-Za-z0-9]+`)
-	outputFile   = regexp.MustCompile(`^(?:tool_[A-Za-z0-9]+|sh_[A-Za-z0-9]+\.out)$`)
-	sessionID    = regexp.MustCompile(`^ses_[A-Za-z0-9]+$`)
-	majorVersion = regexp.MustCompile(`(\d+)\.\d+\.\d+`)
+	// A row is a text the Bot can write, so no path is taken from it: only names
+	// of the two shapes opencode gives its output files.
+	outputName    = regexp.MustCompile(`tool_[A-Za-z0-9]+|sh_[A-Za-z0-9]+\.out`)
+	sessionName   = regexp.MustCompile(`ses_[A-Za-z0-9]+`)
+	outputFile    = regexp.MustCompile(`^(?:tool_[A-Za-z0-9]+|sh_[A-Za-z0-9]+\.out)$`)
+	sessionID     = regexp.MustCompile(`^ses_[A-Za-z0-9]+$`)
+	otherDatabase = regexp.MustCompile(`^opencode-.+\.db$`)
+	columnPair    = regexp.MustCompile(`^([A-Za-z0-9_]+) ([A-Za-z0-9_]+)$`)
+	forkTitle     = regexp.MustCompile(`\(fork #\d+\)`)
+	majorVersion  = regexp.MustCompile(`(\d+)\.\d+\.\d+`)
 )
 
-// SessionQueue is what is still to remove of a workspace's opencode sessions.
+// SessionQueue is what is kept on the host of a workspace's opencode
+// sessions: what is still to remove, and which tasks' sessions were queued.
 type SessionQueue struct {
 	// Bot is whose workspace it is, so that a removal waits for its task.
 	Bot string `json:"bot"`
 	// Sessions are those the home recorded for what was forgotten.
-	Sessions []string `json:"sessions"`
+	Sessions []string `json:"sessions,omitempty"`
 	// Workdirs are the folders those ran in, whose snapshots go too.
-	Workdirs []string `json:"workdirs"`
-	// Files are the output files the sessions name, read before they are
-	// removed, since afterwards nothing names them.
-	Files []string `json:"files,omitempty"`
+	Workdirs []string `json:"workdirs,omitempty"`
+	// Recorded are the tasks whose sessions were ever queued. Their records are
+	// removed with them, so a forgetting asked for again learns it here.
+	Recorded []string `json:"recorded,omitempty"`
+	// Seen are the sessions found in a database before anything removed them,
+	// which tells one removed by an attempt cut short from one never found.
+	Seen []string `json:"seen,omitempty"`
+	// Settled is set where all that can be done was done and Sessions are in no
+	// database, so nothing is tried until more is queued.
+	Settled bool `json:"settled,omitempty"`
+	// Lost is set where some of what was asked for may be left and nothing more
+	// can be done: what was queued could not be read, or a fork may hold a copy.
+	Lost bool `json:"lost,omitempty"`
+	// Failures counts the attempts that failed, and NotBefore is when the next
+	// one is due.
+	Failures  int       `json:"failures,omitempty"`
+	NotBefore time.Time `json:"notBefore,omitzero"`
 }
+
+// ErrBeyond marks a removal that no further attempt completes.
+var ErrBeyond = errors.New("no further attempt removes it")
+
+var (
+	errNoDatabase = errors.New("opencode's database is not where it is looked for")
+	errUnfound    = fmt.Errorf("a session of what was deleted is in no database of opencode's: %w", ErrBeyond)
+	errLost       = fmt.Errorf("some of what was to be removed may be left: %w", ErrBeyond)
+	// These two stay however often a removal is tried.
+	errForked    = fmt.Errorf("a forked session may hold a copy: %w", errLost)
+	errStillHeld = fmt.Errorf("opencode's database still holds a session its delete did not reach: %w", errLost)
+)
 
 // QueueSessions records, before the tasks' records are removed, which of
 // opencode's sessions are to be removed for them, and answers the tasks of
-// runs whose session the workspace recorded. conversations are the names the
+// runs whose session was ever recorded. conversations are the names the
 // conversations were given.
 func (p *Provider) QueueSessions(ctx context.Context, name v1alpha1.Name, bot string, runs, conversations []string) ([]string, error) {
 	if _, err := v1alpha1.ParseName(string(name)); err != nil {
@@ -78,39 +117,44 @@ func (p *Provider) QueueSessions(ctx context.Context, name v1alpha1.Name, bot st
 	}
 	data := p.layout(name, false).data
 	var recorded, sessions, workdirs []string
+	// A record is a file the Bot can write, and what it names is given to a
+	// command, so only a name of opencode's shape is taken.
+	named := func(ids ...string) []string {
+		return slices.DeleteFunc(ids, func(id string) bool { return !sessionID.MatchString(id) })
+	}
 	for _, run := range runs {
 		if !runID.MatchString(run) {
 			return nil, fmt.Errorf("%q is no task's identifier", run)
 		}
-		if id := agenthome.RunSession(data, run); id != "" {
-			recorded, sessions = append(recorded, run), append(sessions, id)
+		if ids := named(agenthome.RunSessions(data, run)...); len(ids) > 0 {
+			recorded, sessions = append(recorded, run), append(sessions, ids...)
 		}
 		workdirs = append(workdirs, path.Join(v1alpha1.DataPath, "tasks", run))
 	}
 	for _, conversation := range conversations {
 		kept := agenthome.NewConversation(data, conversation)
-		if id := kept.Session(); id != "" {
-			sessions = append(sessions, id)
-		}
+		sessions = append(sessions, named(kept.Session())...)
 		workdirs = append(workdirs, path.Join(v1alpha1.DataPath, conversationsFolder, kept.Folder()))
 	}
-	if len(sessions) == 0 {
-		return recorded, nil
-	}
-	p.forgetting.Lock()
-	defer p.forgetting.Unlock()
+	defer p.lockForgetting(name)()
 	queue, err := p.readQueue(name)
 	if err != nil {
 		return nil, err
 	}
+	all := union(queue.Recorded, recorded)
+	if len(sessions) == 0 {
+		return all, nil
+	}
 	queue.Bot = bot
 	queue.Sessions = union(queue.Sessions, sessions)
 	queue.Workdirs = union(queue.Workdirs, workdirs)
+	queue.Recorded = all
+	queue.Settled, queue.Failures, queue.NotBefore = false, 0, time.Time{}
 
-	return recorded, p.writeQueue(name, queue)
+	return all, p.writeQueue(name, queue)
 }
 
-// QueuedSessions are the workspaces that have sessions still to remove, each
+// QueuedSessions are the workspaces whose removal is due to be tried again, each
 // with its Bot.
 func (p *Provider) QueuedSessions() (map[v1alpha1.Name]string, error) {
 	found, err := filepath.Glob(p.cfg.dir("*") + string(filepath.Separator) + queueFile)
@@ -118,20 +162,55 @@ func (p *Provider) QueuedSessions() (map[v1alpha1.Name]string, error) {
 		return nil, err
 	}
 	queued := map[v1alpha1.Name]string{}
+	var failed []error
 	for _, at := range found {
 		name := v1alpha1.Name(filepath.Base(filepath.Dir(at)))
-		p.forgetting.Lock()
+		unlock := p.lockForgetting(name)
 		queue, err := p.readQueue(name)
-		p.forgetting.Unlock()
-		if err != nil {
-			return nil, err
-		}
-		if len(queue.Sessions) > 0 {
+		unlock()
+		switch {
+		case err != nil:
+			// One that cannot be read holds up no other.
+			failed = append(failed, err)
+		case len(queue.Sessions) > 0 && !queue.Settled && !time.Now().Before(queue.NotBefore):
 			queued[name] = queue.Bot
 		}
 	}
 
-	return queued, nil
+	return queued, errors.Join(failed...)
+}
+
+// PrepareForget reports whether there is something queued of the workspace that
+// a removal can try, and an error where something is queued and it cannot. It
+// touches nothing of opencode's, so it comes before the workspace is stopped:
+// what cannot be done stops no workspace.
+func (p *Provider) PrepareForget(ctx context.Context, name v1alpha1.Name) (bool, error) {
+	if _, err := v1alpha1.ParseName(string(name)); err != nil {
+		return false, err
+	}
+	defer p.lockForgetting(name)()
+	queue, err := p.readQueue(name)
+	switch {
+	case err != nil:
+		return false, err
+	case len(queue.Sessions) == 0 && queue.Lost:
+		return false, errLost
+	case len(queue.Sessions) == 0:
+		return false, nil
+	case queue.Settled:
+		return false, errUnfound
+	}
+	ctx, cancel := context.WithTimeout(ctx, forgetTimeout)
+	defer cancel()
+	err = p.eachStore(ctx, name, func(engine openCode) error {
+		_, err := engine.ready(ctx)
+		return err
+	})
+	if err != nil {
+		return false, p.putOff(ctx, name, &queue, err)
+	}
+
+	return true, nil
 }
 
 // ForgetQueued removes the sessions queued for the workspace, with every word
@@ -142,36 +221,108 @@ func (p *Provider) ForgetQueued(ctx context.Context, name v1alpha1.Name) error {
 	if _, err := v1alpha1.ParseName(string(name)); err != nil {
 		return err
 	}
-	p.forgetting.Lock()
-	defer p.forgetting.Unlock()
+	defer p.lockForgetting(name)()
 	queue, err := p.readQueue(name)
-	if err != nil || len(queue.Sessions) == 0 {
+	if err != nil {
 		return err
 	}
+	var beyond error
+	if len(queue.Sessions) > 0 {
+		limited, cancel := context.WithTimeout(ctx, forgetLimit)
+		defer cancel()
+		save := func() error { return p.writeQueue(name, queue) }
+		err := p.eachStore(limited, name, func(engine openCode) error { return engine.forget(limited, &queue, save) })
+		// What no attempt can reach ends the attempts.
+		beyond = err
+		if err != nil && !errors.Is(err, errLost) {
+			return p.putOff(ctx, name, &queue, err)
+		}
+		queue.Lost = queue.Lost || beyond != nil
+		// Where a session was in no database it is not known to be gone.
+		if unfound := slices.DeleteFunc(slices.Clone(queue.Sessions), func(id string) bool {
+			return slices.Contains(queue.Seen, id)
+		}); len(unfound) > 0 {
+			queue.Sessions, queue.Settled = unfound, true
+			return errors.Join(errUnfound, p.writeQueue(name, queue))
+		}
+		queue = SessionQueue{Bot: queue.Bot, Recorded: queue.Recorded, Lost: queue.Lost}
+		if err := p.writeQueue(name, queue); err != nil {
+			return err
+		}
+	}
+	if queue.Lost {
+		return errors.Join(errLost, beyond)
+	}
+
+	return nil
+}
+
+// eachStore runs do on opencode over each folder of the workspace that holds a
+// database, and fails where none does.
+func (p *Provider) eachStore(ctx context.Context, name v1alpha1.Name, do func(openCode) error) error {
 	l := p.layout(name, false)
 	stores, err := openCodeStores(l)
 	if err != nil {
 		return err
 	}
+	if len(stores) == 0 {
+		return errNoDatabase
+	}
+	// SQLite rewrites the database through a temporary copy, which goes to the
+	// disk the workspace is on and not to memory.
+	temporary := filepath.Join(p.cfg.dir(name), temporaryFolder)
+	if err := os.MkdirAll(temporary, 0o700); err != nil {
+		return err
+	}
+	defer func() { _ = os.RemoveAll(temporary) }()
+	var beyond error
 	for _, store := range stores {
-		engine, err := p.openCode(ctx, l, store)
+		engine, err := p.openCode(ctx, l, store, temporary)
 		if err != nil {
 			return err
 		}
-		err = engine.forget(ctx, &queue, func() error { return p.writeQueue(name, queue) })
-		if errors.Is(err, ErrNoSQLite) {
-			return errors.Join(err, p.dropQueue(name))
-		}
-		if err != nil {
+		switch err := do(engine); {
+		case errors.Is(err, errLost):
+			beyond = err
+		case err != nil:
 			return err
 		}
 	}
 
-	return p.dropQueue(name)
+	return beyond
 }
 
+// putOff puts the next attempt further off with each one that failed, and
+// returns cause. An attempt its caller gave up on is not counted.
+func (p *Provider) putOff(ctx context.Context, name v1alpha1.Name, queue *SessionQueue, cause error) error {
+	if ctx.Err() != nil {
+		return cause
+	}
+	queue.Failures++
+	wait := retryLongest
+	if queue.Failures < 10 {
+		wait = min(retryFirst<<(queue.Failures-1), retryLongest)
+	}
+	queue.NotBefore = time.Now().Add(wait)
+
+	return errors.Join(cause, p.writeQueue(name, *queue))
+}
+
+// lockForgetting holds what is queued of the workspace, one workspace's removal
+// holding up no other's, and answers its release.
+func (p *Provider) lockForgetting(name v1alpha1.Name) func() {
+	held, _ := p.forgetting.LoadOrStore(name, &sync.Mutex{})
+	lock := held.(*sync.Mutex) //nolint:forcetypeassert // only this stores in it
+	lock.Lock()
+
+	return lock.Unlock
+}
+
+// readQueue answers what is queued. A file that cannot be understood is put
+// aside, and the queue that takes its place says that some of it may be left.
 func (p *Provider) readQueue(name v1alpha1.Name) (SessionQueue, error) {
-	raw, err := os.ReadFile(filepath.Join(p.cfg.dir(name), queueFile))
+	at := filepath.Join(p.cfg.dir(name), queueFile)
+	raw, err := os.ReadFile(at)
 	if errors.Is(err, fs.ErrNotExist) {
 		return SessionQueue{}, nil
 	}
@@ -180,35 +331,46 @@ func (p *Provider) readQueue(name v1alpha1.Name) (SessionQueue, error) {
 	}
 	var queue SessionQueue
 	if err := json.Unmarshal(raw, &queue); err != nil {
-		return SessionQueue{}, fmt.Errorf("read what is to be removed of %s: %w", name, err)
+		slog.Warn("what was to be removed of opencode's could not be read and is put aside", "workspace", name, "error", err)
+		if err := os.Rename(at, at+".broken"); err != nil {
+			return SessionQueue{}, err
+		}
+		queue = SessionQueue{Lost: true}
+
+		return queue, p.writeQueue(name, queue)
 	}
 
 	return queue, nil
 }
 
+// writeQueue replaces the queue's file with one that is on the disk whole.
 func (p *Provider) writeQueue(name v1alpha1.Name, queue SessionQueue) error {
 	raw, err := json.Marshal(queue)
 	if err != nil {
 		return err
 	}
-	at := filepath.Join(p.cfg.dir(name), queueFile)
-	if err := os.MkdirAll(filepath.Dir(at), 0o700); err != nil {
+	dir := p.cfg.dir(name)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	if err := os.WriteFile(at+".next", raw, 0o600); err != nil {
+	at := filepath.Join(dir, queueFile)
+	next, err := os.OpenFile(at+".next", os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = next.Write(raw)
+	if err := errors.Join(err, next.Sync(), next.Close()); err != nil {
+		return err
+	}
+	if err := os.Rename(at+".next", at); err != nil {
+		return err
+	}
+	folder, err := os.Open(dir)
+	if err != nil {
 		return err
 	}
 
-	return os.Rename(at+".next", at)
-}
-
-func (p *Provider) dropQueue(name v1alpha1.Name) error {
-	err := os.Remove(filepath.Join(p.cfg.dir(name), queueFile))
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-
-	return err
+	return errors.Join(folder.Sync(), folder.Close())
 }
 
 func union(a, b []string) []string {
@@ -241,6 +403,16 @@ func openCodeStores(l layout) ([]openCodeStore, error) {
 		err := inRoot(store.root, func(root *os.Root) error {
 			if err := realFolder(root, store.under); err != nil {
 				return err
+			}
+			// A database of another name would be passed over in silence.
+			entries, err := fs.ReadDir(root.FS(), store.under)
+			if err != nil {
+				return err
+			}
+			for _, entry := range entries {
+				if otherDatabase.MatchString(entry.Name()) {
+					return fmt.Errorf("opencode keeps a database named %s, which is not read", entry.Name())
+				}
 			}
 			info, err := root.Lstat(path.Join(store.under, openCodeDatabase))
 			if errors.Is(err, fs.ErrNotExist) {
@@ -287,8 +459,9 @@ func realFolder(root *os.Root, dir string) error {
 // openCode is opencode as it is run on one store.
 type openCode struct {
 	store openCodeStore
-	// run runs argv in the sandbox and answers its exit code and what it printed.
-	run func(ctx context.Context, argv []string) (int, []byte, error)
+	// run runs argv in the sandbox, writing what it prints to out, and answers
+	// its exit code and what it reported.
+	run func(ctx context.Context, argv []string, out io.Writer) (int, []byte, error)
 	// program is the command opencode starts by.
 	program []string
 	// database is the database's path as the sandbox shows it.
@@ -298,27 +471,28 @@ type openCode struct {
 // forget removes the queue's sessions from the store. save keeps the queue as
 // it grows, so that a removal cut short goes on where it stopped.
 func (o openCode) forget(ctx context.Context, queue *SessionQueue, save func() error) error {
-	major, err := o.version(ctx)
+	major, err := o.ready(ctx)
 	if err != nil {
+		return err
+	}
+	columns, err := o.columns(ctx, major)
+	if err != nil {
+		return err
+	}
+	present, err := o.sessions(ctx, major, columns, queue.Sessions)
+	if err != nil {
+		return err
+	}
+	queue.Seen = union(queue.Seen, present)
+	if err := save(); err != nil {
 		return err
 	}
 	// Since 2.0 a command would otherwise start a background server.
 	var alone []string
 	if major >= 2 {
 		alone = []string{"--standalone"}
-		if code, _, err := o.run(ctx, []string{"sqlite3", "-version"}); err != nil || code != 0 {
-			return errors.Join(ErrNoSQLite, err)
-		}
 	}
-	files, err := o.named(ctx, major, alone, queue.Sessions)
-	if err != nil {
-		return err
-	}
-	queue.Files = union(queue.Files, files)
-	if err := save(); err != nil {
-		return err
-	}
-	for _, session := range queue.Sessions {
+	for _, session := range present {
 		argv := slices.Concat(o.program, []string{"session", "delete"}, alone, []string{session})
 		if _, err := o.must(ctx, argv); err != nil && !errors.Is(err, errNoSession) {
 			return fmt.Errorf("remove a session: %w", err)
@@ -327,11 +501,48 @@ func (o openCode) forget(ctx context.Context, queue *SessionQueue, save func() e
 	if err := o.clear(ctx, major); err != nil {
 		return fmt.Errorf("clear the database of what was removed: %w", err)
 	}
+	// The first command of a newer version rewrites the tables of an older one.
+	if columns, err = o.columns(ctx, major); err != nil {
+		return err
+	}
+	// What a version keeps in tables its delete does not reach, as those of an
+	// earlier version, is still there.
+	left, err := o.sessions(ctx, major, columns, queue.Sessions)
+	if err != nil {
+		return err
+	}
+	if err := o.removeFiles(ctx, major, columns, queue); err != nil {
+		return err
+	}
+	if len(left) > 0 {
+		return errStillHeld
+	}
 
-	return o.removeFiles(ctx, major, alone, queue)
+	return o.forks(ctx, major, columns)
 }
 
-func (o openCode) version(ctx context.Context) (int, error) {
+// forks reports errForked where a session is a fork that nothing links to the
+// one it copied, which only its title says, as opencode 1 writes it.
+func (o openCode) forks(ctx context.Context, major int, columns []column) error {
+	titles := slices.DeleteFunc(slices.Clone(columns), func(c column) bool {
+		return c.name != "title" || !strings.HasPrefix(c.table, "session")
+	})
+	if len(titles) == 0 {
+		return nil
+	}
+	found, err := o.read(ctx, major, titles, forkTitle)
+	if err != nil {
+		return err
+	}
+	if len(found) > 0 {
+		return errForked
+	}
+
+	return nil
+}
+
+// ready answers opencode's major version, or why nothing can be removed here.
+func (o openCode) ready(ctx context.Context) (int, error) {
 	out, err := o.must(ctx, append(slices.Clone(o.program), "--version"))
 	if err != nil {
 		return 0, fmt.Errorf("ask opencode its version: %w", err)
@@ -340,60 +551,130 @@ func (o openCode) version(ctx context.Context) (int, error) {
 	if found == nil {
 		return 0, fmt.Errorf("opencode names no version: %q", out)
 	}
+	major, err := strconv.Atoi(string(found[1]))
+	if err != nil || major < 2 {
+		return major, err
+	}
+	code, _, err := o.run(ctx, look("sqlite3"), io.Discard)
+	switch {
+	case err != nil:
+		return 0, fmt.Errorf("look for sqlite3: %w", err)
+	case code == exitNoProgram:
+		return 0, ErrNoSQLite
+	case code != 0:
+		return 0, fmt.Errorf("sqlite3 exited %d", code)
+	}
 
-	return strconv.Atoi(string(found[1]))
+	return major, nil
+}
+
+// look asks program for its version, and exits exitNoProgram where it is not
+// there: the sandbox alone does not tell that from a failure.
+func look(program string) []string {
+	const script = `command -v "$1" >/dev/null || exit 127; exec "$1" -version`
+
+	return []string{"/bin/sh", "-c", script, "sh", program}
 }
 
 var errNoSession = errors.New("opencode has no such session")
 
-// must runs argv, which is to exit with zero.
+// must runs argv, which is to exit with zero, and answers what it printed.
 func (o openCode) must(ctx context.Context, argv []string) ([]byte, error) {
-	code, out, err := o.run(ctx, argv)
-	switch {
-	case err != nil:
-		return nil, err
-	case code != 0 && bytes.Contains(out, []byte("Session not found")):
-		return nil, errNoSession
-	case code != 0:
-		return nil, fmt.Errorf("%s exited %d", argv[0], code)
+	var out limited
+	err := o.mustTo(ctx, argv, &out)
+	if out.over {
+		return nil, errors.New("a command printed more than is read")
 	}
 
-	return out, nil
+	return out.buf.Bytes(), err
 }
 
-// named is the output files that the sessions, and those they started, name.
-func (o openCode) named(ctx context.Context, major int, alone, sessions []string) ([]string, error) {
-	var files []string
-	seen := map[string]bool{}
-	for next := slices.Clone(sessions); len(next) > 0; {
-		session := next[0]
-		next = next[1:]
-		if seen[session] {
-			continue
-		}
-		if seen[session] = true; len(seen) > maxSessions {
-			return nil, fmt.Errorf("the sessions name more than %d sessions", maxSessions)
-		}
-		command := []string{"export"}
-		if major >= 2 {
-			command = []string{"session", "export"}
-		}
-		out, err := o.must(ctx, slices.Concat(o.program, command, alone, []string{session}))
-		if errors.Is(err, errNoSession) {
-			continue
-		}
-		if err != nil {
-			return nil, fmt.Errorf("read a session before removing it: %w", err)
-		}
-		for _, name := range outputName.FindAll(out, -1) {
-			files = union(files, []string{string(name)})
-		}
-		for _, other := range sessionName.FindAll(out, -1) {
-			next = append(next, string(other))
-		}
+// mustTo is must with what argv printed written to out.
+func (o openCode) mustTo(ctx context.Context, argv []string, out io.Writer) error {
+	code, reported, err := o.run(ctx, argv, out)
+	switch {
+	case err != nil:
+		return err
+	case code != 0 && bytes.Contains(reported, []byte("Session not found")):
+		return errNoSession
+	case code != 0:
+		return fmt.Errorf("%s exited %d", argv[0], code)
 	}
 
-	return files, nil
+	return nil
+}
+
+// query runs one statement on the database and writes its rows to out.
+func (o openCode) query(ctx context.Context, major int, statement string, out io.Writer) error {
+	if major >= 2 {
+		// -init keeps any .sqliterc unread.
+		return o.mustTo(ctx, []string{"sqlite3", "-batch", "-bail", "-init", "/dev/null", o.database, statement}, out)
+	}
+
+	// opencode prints the column's name before the rows.
+	return o.mustTo(ctx, slices.Concat(o.program, []string{"db", statement, "--format", "tsv"}), &headless{out: out})
+}
+
+// column is one column of a table of the database.
+type column struct{ table, name string }
+
+// columns are every column of every table, so that what a version of opencode
+// adds is read too.
+func (o openCode) columns(ctx context.Context, major int) ([]column, error) {
+	var out limited
+	err := o.query(ctx, major,
+		"SELECT m.name || ' ' || p.name AS pair FROM sqlite_master m, pragma_table_info(m.name) p WHERE m.type = 'table'", &out)
+	if err != nil {
+		return nil, fmt.Errorf("list the database's tables: %w", err)
+	}
+	var columns []column
+	for _, line := range strings.Split(strings.TrimSpace(out.buf.String()), "\n") {
+		found := columnPair.FindStringSubmatch(strings.TrimRight(line, "\r"))
+		if found == nil {
+			return nil, fmt.Errorf("the database names a column %q", line)
+		}
+		columns = append(columns, column{table: found[1], name: found[2]})
+	}
+
+	return columns, nil
+}
+
+// read scans the values of the columns for what pattern matches.
+func (o openCode) read(ctx context.Context, major int, columns []column, pattern *regexp.Regexp) (map[string]bool, error) {
+	if len(columns) == 0 {
+		return nil, errors.New("the database holds nothing that names a session")
+	}
+	found := &scanner{pattern: pattern, found: map[string]bool{}}
+	for part := range slices.Chunk(columns, maxCompound) {
+		selects := make([]string, len(part))
+		for i, c := range part {
+			selects[i] = fmt.Sprintf(`SELECT CAST("%s" AS TEXT) AS value FROM "%s"`, c.name, c.table)
+		}
+		if err := o.query(ctx, major, strings.Join(selects, " UNION ALL "), found); err != nil {
+			return nil, fmt.Errorf("read the database: %w", err)
+		}
+		_, _ = found.Write([]byte("\n"))
+	}
+
+	return found.found, nil
+}
+
+// sessionColumns are those that say which session a row is of or comes from, as
+// a fork of opencode 2 says.
+var sessionColumns = []string{"id", "session_id", "aggregate_id", "fork_session_id"}
+
+// sessions are those of want that the database holds: named by a column that
+// says which session a row is of.
+func (o openCode) sessions(ctx context.Context, major int, columns []column, want []string) ([]string, error) {
+	of := slices.DeleteFunc(slices.Clone(columns), func(c column) bool {
+		return !slices.Contains(sessionColumns, c.name)
+	})
+	found, err := o.read(ctx, major, of, sessionName)
+	if err != nil {
+		return nil, err
+	}
+
+	return slices.DeleteFunc(slices.Clone(want), func(id string) bool { return !found[id] }), nil
 }
 
 // clear rewrites the database without its free space, where the words of a
@@ -403,7 +684,6 @@ func (o openCode) clear(ctx context.Context, major int) error {
 	var out []byte
 	var err error
 	if major >= 2 {
-		// -init keeps any .sqliterc unread.
 		out, err = o.must(ctx, []string{
 			"sqlite3", "-batch", "-bail", "-init", "/dev/null", o.database,
 			"PRAGMA busy_timeout=10000", vacuum, checkpoint,
@@ -424,79 +704,6 @@ func (o openCode) clear(ctx context.Context, major int) error {
 	}
 
 	return nil
-}
-
-// mentioned is the output files the database and its log name anywhere, read as
-// bytes: a name it finds belongs to a session that remains.
-func (o openCode) mentioned(ctx context.Context) (map[string]bool, error) {
-	argv := []string{"grep", "-a", "-h", "-o", "-E", "-e", outputName.String(), "--", o.database}
-	err := inRoot(o.store.root, func(root *os.Root) error {
-		info, err := root.Lstat(path.Join(o.store.under, openCodeDatabase+"-wal"))
-		if err == nil && info.Mode().IsRegular() {
-			argv = append(argv, o.database+"-wal")
-		}
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil
-		}
-
-		return err
-	})
-	if err != nil {
-		return nil, err
-	}
-	code, out, err := o.run(ctx, argv)
-	switch {
-	case err != nil:
-		return nil, err
-	case code > 1:
-		return nil, fmt.Errorf("grep exited %d", code)
-	}
-	names := map[string]bool{}
-	for _, name := range strings.Fields(string(out)) {
-		names[name] = true
-	}
-
-	return names, nil
-}
-
-// remaining is the output files that the sessions still in the database name,
-// those a session started included, each read by opencode itself. It fails
-// where one of them cannot be read.
-func (o openCode) remaining(ctx context.Context, major int, alone []string) (map[string]bool, error) {
-	list := slices.Concat(o.program, []string{"db", "SELECT id FROM session", "--format", "tsv"})
-	command := []string{"export"}
-	if major >= 2 {
-		list = []string{"sqlite3", "-batch", "-bail", "-init", "/dev/null", o.database, "SELECT id FROM session_v2"}
-		command = []string{"session", "export"}
-	}
-	out, err := o.must(ctx, list)
-	if err != nil {
-		return nil, fmt.Errorf("list the sessions that remain: %w", err)
-	}
-	var sessions []string
-	for _, line := range strings.Fields(string(out)) {
-		switch {
-		case sessionID.MatchString(line):
-			sessions = append(sessions, line)
-		case line != "id":
-			return nil, fmt.Errorf("opencode lists %q as a session", line)
-		}
-	}
-	if len(sessions) > maxRemaining {
-		return nil, fmt.Errorf("more than %d sessions remain", maxRemaining)
-	}
-	names := map[string]bool{}
-	for _, session := range sessions {
-		out, err := o.must(ctx, slices.Concat(o.program, command, alone, []string{session}))
-		if err != nil {
-			return nil, fmt.Errorf("read a session that remains: %w", err)
-		}
-		for _, name := range outputName.FindAll(out, -1) {
-			names[string(name)] = true
-		}
-	}
-
-	return names, nil
 }
 
 // outputs are the output files of the store by name: what has such a name right
@@ -541,35 +748,26 @@ func (o openCode) outputs() (map[string][]string, error) {
 // database: their output files, the snapshots of their folders, and its logs,
 // which are one for all sessions. No worktree is under any of these.
 //
-// A session cut short leaves output files that nothing names. A file no
-// remaining session names goes too, but only once every one of them was read:
-// where one cannot be, the named files go and the rest is answered as kept.
-func (o openCode) removeFiles(ctx context.Context, major int, alone []string, queue *SessionQueue) error {
+// An output file goes where no row that remains names it: that is so of the
+// removed sessions' files and of those a session cut short left unnamed. Where
+// the rows cannot be read, no output file goes.
+func (o openCode) removeFiles(ctx context.Context, major int, columns []column, queue *SessionQueue) error {
 	files, err := o.outputs()
 	if err != nil {
 		return err
 	}
-	mentioned, err := o.mentioned(ctx)
-	if err != nil {
-		return err
-	}
-	var gone, unnamed []string
-	for name := range files {
-		switch {
-		case mentioned[name]:
-		case slices.Contains(queue.Files, name):
-			gone = append(gone, name)
-		default:
-			unnamed = append(unnamed, name)
-		}
-	}
+	var gone []string
 	var unread error
-	if len(unnamed) > 0 {
-		named, err := o.remaining(ctx, major, alone)
+	if len(files) > 0 {
+		named, err := o.read(ctx, major, columns, outputName)
 		if err != nil {
-			unread = fmt.Errorf("files that nothing may name are left: %w", err)
+			unread = fmt.Errorf("output files are left: %w", err)
 		} else {
-			gone = append(gone, slices.DeleteFunc(unnamed, func(name string) bool { return named[name] })...)
+			for name := range files {
+				if !named[name] {
+					gone = append(gone, name)
+				}
+			}
 		}
 	}
 
@@ -671,10 +869,54 @@ type limited struct {
 }
 
 func (w *limited) Write(p []byte) (int, error) {
-	if w.buf.Len()+len(p) > maxExport {
+	if w.buf.Len()+len(p) > maxPrinted {
 		w.over = true
 		return 0, io.ErrShortBuffer
 	}
 
 	return w.buf.Write(p)
+}
+
+// scanner keeps what pattern matches in what is written to it, however long
+// that is. A match cut by the end of a write is whole in the next, which begins
+// with the end of the one before.
+type scanner struct {
+	pattern *regexp.Regexp
+	tail    []byte
+	found   map[string]bool
+}
+
+// longestName is longer than any name scanned for.
+const longestName = 256
+
+func (s *scanner) Write(p []byte) (int, error) {
+	all := append(s.tail, p...)
+	for _, match := range s.pattern.FindAll(all, -1) {
+		s.found[string(match)] = true
+	}
+	s.tail = bytes.Clone(all[max(0, len(all)-longestName):])
+
+	return len(p), nil
+}
+
+// headless drops the first line written to it.
+type headless struct {
+	out  io.Writer
+	past bool
+}
+
+func (h *headless) Write(p []byte) (int, error) {
+	rest := p
+	if !h.past {
+		end := bytes.IndexByte(p, '\n')
+		if end < 0 {
+			return len(p), nil
+		}
+		h.past, rest = true, p[end+1:]
+	}
+	if _, err := h.out.Write(rest); err != nil {
+		return 0, err
+	}
+
+	return len(p), nil
 }

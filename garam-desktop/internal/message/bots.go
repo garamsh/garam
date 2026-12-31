@@ -28,6 +28,8 @@ type Kept struct {
 	// Missing names the program the PC lacks to remove it, empty where
 	// that is not why it stays.
 	Missing string
+	// Retries says that the daemon goes on trying to remove it.
+	Retries bool
 }
 
 // Bots is the bots' tasks at the daemon.

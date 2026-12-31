@@ -558,7 +558,7 @@ func (h *handler) forgetMessages(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if kept.By != "" {
-		answer(w, http.StatusOK, v1alpha1.MessageForgotten{KeptBy: kept.By, Missing: kept.Missing})
+		answer(w, http.StatusOK, v1alpha1.MessageForgotten{KeptBy: kept.By, Missing: kept.Missing, Retries: kept.Retries})
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

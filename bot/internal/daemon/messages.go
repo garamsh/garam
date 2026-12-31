@@ -326,6 +326,9 @@ type Forgotten struct {
 	// Runs are the identifiers the messages' tasks may have run under, none where the Bot was given none
 	// of them.
 	Runs []string
+	// Began are the runs that were made of the messages and of the other turns of Conversations, each of which
+	// a harness may hold words of.
+	Began []string
 	// Conversations are the conversations the messages are turns of. A harness's record of one is one for
 	// all its turns, so it goes whole (MSG-16).
 	Conversations []string
@@ -385,6 +388,9 @@ func (s *service) EndForgottenMessages(name string, ids []string) (forgotten For
 			return Forgotten{}, err
 		}
 		forgotten.MayRun = forgotten.MayRun || mayRun || a.message() == turn.ID
+		if !slices.Contains(ids, turn.ID) {
+			forgotten.Began = append(forgotten.Began, turn.Began()...)
+		}
 	}
 	if forgotten.MayRun && a.busy() && !inHand {
 		return Forgotten{}, fmt.Errorf("%w: %s works on another task, so a task that may run still cannot be ended yet", ErrNotKept, name)
@@ -396,6 +402,7 @@ func (s *service) EndForgottenMessages(name string, ids []string) (forgotten For
 		}
 		delete(s.suggestions[name], record.ID)
 		forgotten.Runs = append(forgotten.Runs, records.RunsOf(record.ID)...)
+		forgotten.Began = append(forgotten.Began, record.Began()...)
 		if record.Outcome == "" {
 			if err := records.Finish(record.ID, agent.OutcomeStopped, "", s.clock()); err != nil {
 				return Forgotten{}, fmt.Errorf("%w: %v", ErrNotKept, err)

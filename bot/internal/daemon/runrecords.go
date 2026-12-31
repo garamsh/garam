@@ -30,11 +30,14 @@ type RunForgetter interface {
 // before ForgetRuns, which removes what says which sessions they were.
 type SessionForgetter interface {
 	// QueueSessions queues the sessions recorded for the tasks and the
-	// conversations, and answers the tasks whose session was recorded.
+	// conversations, and answers the tasks whose session was ever recorded.
 	QueueSessions(ctx context.Context, name workspace.Name, bot string, runs, conversations []string) ([]string, error)
+	// PrepareForget reports whether something queued can be tried, and why not
+	// where something is queued and cannot.
+	PrepareForget(ctx context.Context, name workspace.Name) (bool, error)
 	// ForgetQueued removes what is queued, and answers nil where nothing is left.
 	ForgetQueued(ctx context.Context, name workspace.Name) error
-	// QueuedSessions are the workspaces with something queued, each with its Bot.
+	// QueuedSessions are the workspaces due to be tried again, each with its Bot.
 	QueuedSessions() (map[workspace.Name]string, error)
 }
 
@@ -45,6 +48,8 @@ type Kept struct {
 	// Missing names the program the place lacks to remove it, empty where that
 	// is not why.
 	Missing string
+	// Retries says that the daemon goes on trying to remove it.
+	Retries bool
 }
 
 // RunRecords removes what a Bot's workspaces keep of its tasks (MSG-13).
@@ -53,7 +58,7 @@ type RunRecords interface {
 	// still. Where a task of it may run still it first stops the
 	// workspaces, and removes nothing where it cannot see them stopped.
 	Forget(ctx context.Context, bot string, forgotten Forgotten) (Kept, error)
-	// Retry removes the sessions still queued, of each Bot that has no task in hand.
+	// Retry removes the sessions that are due, of each Bot that has no task in hand.
 	Retry(ctx context.Context) error
 }
 
@@ -100,7 +105,7 @@ func (r *runRecords) Forget(ctx context.Context, bot string, forgotten Forgotten
 			if !opencode || !ok {
 				continue
 			}
-			runs, err := sessions.QueueSessions(ctx, name, bot, forgotten.Runs, forgotten.Conversations)
+			runs, err := sessions.QueueSessions(ctx, name, bot, union(forgotten.Runs, forgotten.Began), forgotten.Conversations)
 			if err != nil {
 				return Kept{}, fmt.Errorf("%w: %v", ErrNotKept, err)
 			}
@@ -121,31 +126,55 @@ func (r *runRecords) Forget(ctx context.Context, bot string, forgotten Forgotten
 	if !opencode {
 		return Kept{By: info.Harness}, nil
 	}
-	// opencode removes its own, and only for the tasks whose session is known.
+	// opencode removes its own, and only for the tasks whose session is known. A message no task began
+	// for has none.
 	kept := Kept{}
-	if len(queued) == 0 || slices.ContainsFunc(forgotten.Runs, func(run string) bool { return !recorded[run] }) {
+	// What has no record of its session is never tried.
+	beyond := slices.ContainsFunc(forgotten.Began, func(run string) bool { return !recorded[run] })
+	if beyond {
 		kept.By = info.Harness
 	}
 	for _, q := range queued {
-		// A task in hand writes the database, so it waits for Retry.
-		if r.svc.Busy(bot) {
-			kept.By = info.Harness
-			break
-		}
-		if err := forgetSessions(ctx, q); err != nil {
+		if err := r.removeSessions(ctx, bot, q); err != nil {
 			slog.WarnContext(ctx, "opencode's sessions were not removed", "bot", bot, "error", err)
 			kept.By = info.Harness
+			beyond = beyond || errors.Is(err, hostworkspace.ErrBeyond)
 			if errors.Is(err, hostworkspace.ErrNoSQLite) {
 				kept.Missing = "sqlite3"
 			}
 		}
 	}
+	kept.Retries = kept.By != "" && !beyond
 	return kept, nil
+}
+
+func union(a, b []string) []string {
+	all := slices.Concat(a, b)
+	slices.Sort(all)
+	return slices.Compact(all)
+}
+
+var errTaskInHand = errors.New("the bot has a task in hand")
+
+// removeSessions removes what is queued of a workspace, where it can be and no task of the Bot is in hand.
+// The caller holds the Bot's tasks.
+func (r *runRecords) removeSessions(ctx context.Context, bot string, q queuedWorkspace) error {
+	pending, err := q.sessions.PrepareForget(ctx, q.name)
+	if err != nil || !pending {
+		return err
+	}
+	// A task writes the database, so it waits for Retry. After a restart of the daemon one goes on that no
+	// host has reported yet: its record says that it began, and the workspace that it works.
+	replacing, ok := replacerOf(q.provider, q.name)
+	if ok && inHand(ctx, replacing, r.svc, q.name, bot) || r.svc.TaskInHand(bot, r.svc.TasksBegun(bot)) {
+		return errTaskInHand
+	}
+	return forgetSessions(ctx, q)
 }
 
 // forgetSessions removes what is queued of a workspace once nothing runs in
 // it: opencode may go on with a session, and with its commands, after the task
-// that started it ended. The caller holds the Bot's tasks.
+// that started it ended.
 func forgetSessions(ctx context.Context, q queuedWorkspace) error {
 	if err := halt(ctx, q.provider, q.name); err != nil {
 		return fmt.Errorf("the workspace could not be seen to stop: %w", err)
@@ -169,14 +198,13 @@ func (r *runRecords) Retry(ctx context.Context) error {
 			}
 			queued, err := sessions.QueuedSessions()
 			if err != nil {
-				return err
+				failed = append(failed, err)
 			}
 			for name, bot := range queued {
 				release := r.svc.HoldTasks(bot)
-				if !r.svc.Busy(bot) {
-					if err := forgetSessions(ctx, queuedWorkspace{provider, sessions, name}); err != nil {
-						failed = append(failed, fmt.Errorf("%s: %w", bot, err))
-					}
+				err := r.removeSessions(ctx, bot, queuedWorkspace{provider, sessions, name})
+				if err != nil && !errors.Is(err, errTaskInHand) {
+					failed = append(failed, fmt.Errorf("%s: %w", bot, err))
 				}
 				release()
 			}

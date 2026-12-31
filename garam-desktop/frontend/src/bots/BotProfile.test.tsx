@@ -213,7 +213,7 @@ function deleted(
     trashUnavailable: false,
     left: DeleteStep.$zero,
     mounted: false,
-    kept: { keptBy: "", missing: "", botRemoved: false },
+    kept: { keptBy: "", missing: "", retries: false, botRemoved: false },
     ...changes,
   };
 }
@@ -847,7 +847,9 @@ test("keeps the chat of a deleted bot where unticked", async () => {
 test("says where the engine keeps a record of the chat deleted with the bot", async () => {
   const core = fake(busy);
   core.deleteBot.mockResolvedValueOnce(
-    deleted({ kept: { keptBy: "codex", missing: "", botRemoved: false } }),
+    deleted({
+      kept: { keptBy: "codex", missing: "", retries: false, botRemoved: false },
+    }),
   );
   await openBot(core);
   await choose("Delete…");
@@ -862,7 +864,7 @@ test("says what is left where a delete fails part way, and what stayed once done
     deleted({
       deleted: false,
       left: DeleteStep.StepBot,
-      kept: { keptBy: "codex", missing: "", botRemoved: false },
+      kept: { keptBy: "codex", missing: "", retries: false, botRemoved: false },
     }),
   );
   await openBot(core);

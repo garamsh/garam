@@ -193,6 +193,7 @@ test("asks once before a chat is deleted, and takes it off the list", async () =
   const deleteChat = vi.fn(async () => ({
     keptBy: "",
     missing: "",
+    retries: false,
     botRemoved: false,
   }));
   show({ deleteChat }, [chatWith("ada"), chatWith("bo")]);
@@ -214,7 +215,12 @@ test("says what did not go and goes on with it when asked again", async () => {
   const deleteChat = vi
     .fn()
     .mockRejectedValueOnce(new Error("The service is not running."))
-    .mockResolvedValue({ keptBy: "", missing: "", botRemoved: false });
+    .mockResolvedValue({
+      keptBy: "",
+      missing: "",
+      retries: false,
+      botRemoved: false,
+    });
   show({ deleteChat }, [chatWith("ada")]);
 
   await menuOf("Ada", "Delete");
@@ -235,6 +241,7 @@ test("says where an engine keeps its record of a deleted chat", async () => {
       deleteChat: async () => ({
         keptBy: "codex",
         missing: "",
+        retries: false,
         botRemoved: false,
       }),
     },
@@ -259,6 +266,7 @@ test("names the program this PC lacks to remove an engine's record", async () =>
       deleteChat: async () => ({
         keptBy: "opencode",
         missing: "sqlite3",
+        retries: true,
         botRemoved: false,
       }),
     },
@@ -274,9 +282,38 @@ test("names the program this PC lacks to remove an engine's record", async () =>
   ).toBeDefined();
 });
 
+test("says this PC tries again to remove an engine's record", async () => {
+  show(
+    {
+      deleteChat: async () => ({
+        keptBy: "opencode",
+        missing: "",
+        retries: true,
+        botRemoved: false,
+      }),
+    },
+    [chatWith("ada")],
+  );
+
+  await menuOf("Ada", "Delete");
+  const dialog = screen.getByRole("alertdialog");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+  expect(
+    await within(dialog).findByText(/tries to remove it again/),
+  ).toBeDefined();
+});
+
 test("says a removed bot's engine may keep a record of the chat", async () => {
   show(
-    { deleteChat: async () => ({ keptBy: "", missing: "", botRemoved: true }) },
+    {
+      deleteChat: async () => ({
+        keptBy: "",
+        missing: "",
+        retries: false,
+        botRemoved: true,
+      }),
+    },
     [chatWith("ada")],
   );
 
@@ -292,9 +329,19 @@ test("says a removed bot's engine may keep a record of the chat", async () => {
 test("keeps saying an engine's record stays while some chats did not go", async () => {
   const deleteChat = vi
     .fn()
-    .mockResolvedValueOnce({ keptBy: "codex", missing: "", botRemoved: false })
+    .mockResolvedValueOnce({
+      keptBy: "codex",
+      missing: "",
+      retries: false,
+      botRemoved: false,
+    })
     .mockRejectedValueOnce(new Error("the daemon does not answer"))
-    .mockResolvedValue({ keptBy: "", missing: "", botRemoved: false });
+    .mockResolvedValue({
+      keptBy: "",
+      missing: "",
+      retries: false,
+      botRemoved: false,
+    });
   show({ deleteChat }, [chatWith("ada"), chatWith("bo")]);
 
   await menuOf("Ada", "Select");

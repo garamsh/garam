@@ -105,12 +105,14 @@ export function useChatManage({
       let failure: string | undefined;
       let keptBy: string | undefined;
       let missing: string | undefined;
+      let retries = false;
       let botRemoved = false;
       for (const one of ones) {
         try {
           const answer = await core.deleteChat(one.id);
           keptBy = answer.keptBy || keptBy;
           missing = answer.missing || missing;
+          retries ||= answer.retries;
           botRemoved ||= answer.botRemoved;
           done.set(one.id, chats.get(one.id)?.lastId ?? "");
           if (starred("chat", one.id))
@@ -123,7 +125,7 @@ export function useChatManage({
       setDeleted((was) => new Map([...was, ...done]));
       closed([...done.keys()]);
       changed();
-      return { failure, left, keptBy, missing, botRemoved };
+      return { failure, left, keptBy, missing, retries, botRemoved };
     },
   };
   return { shown, deleted: gone, manage };

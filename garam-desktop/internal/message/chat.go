@@ -42,6 +42,8 @@ type Deletion struct {
 	// Missing names the program this PC lacks to remove that record, empty
 	// where that is not why it stays.
 	Missing string `json:"missing"`
+	// Retries says that the PC goes on trying to remove that record.
+	Retries bool `json:"retries"`
 	// BotRemoved says a bot of the conversation is gone from the PC's
 	// daemon, so what its engine recorded may still be there.
 	BotRemoved bool `json:"botRemoved"`
@@ -133,6 +135,7 @@ func (s *service) forget(ctx context.Context, ids []string, given map[string][]s
 		if kept.By != "" {
 			deleted.KeptBy = kept.By
 			deleted.Missing = cmp.Or(kept.Missing, deleted.Missing)
+			deleted.Retries = deleted.Retries || kept.Retries
 		}
 	}
 	return nil

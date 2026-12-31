@@ -19661,38 +19661,51 @@ paths:
         - botToken: []
       summary: Make a task and give it to someone. Requires `iam:task.write`.
       description: >-
-        Makes a task of the organization, a record of garam's and no page
-        (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the
-        caller and `assignee` whoever they name, themselves where they name
-        nobody. The caller draws `id`: the same request sent again by the
-        one who made the task makes no second one, so a lost answer is
-        asked for again. It answers the task there is where the caller is
-        in it, and otherwise the task's first version, holding what the
-        request said and nothing written since. Any other use of an `id`
-        that a task has or had, or that a page of the organization has, is
-        409 `task.id`, in the same words whichever it is and whether or not
-        the caller is in that task: another request by the same maker is
-        refused too, at whatever version the task is.
+        Makes a task of the organization, a record of garam's and no
+        page (ADR-0475 decision 3): its status is `planned`,
+        `requestedBy` is the caller and `assignee` whoever they name,
+        themselves where they name nobody. The caller draws `id`: the
+        same request sent again by the one who made the task makes no
+        second one, so a lost answer is asked for again. It answers the
+        task there is where the caller is in it, and otherwise the
+        task's first version, holding what the request said and nothing
+        written since. Any other use of an `id` that a task has or had,
+        or that a page of the organization has, is 409 `task.id`, in the
+        same words whichever it is and whether or not the caller is in
+        that task: another request by the same maker is refused too, at
+        whatever version the task is.
+
 
         `ask` sends a question with it, which the assignee answers. The
-        caller cannot ask themselves, which is 400 `task.to`. A link or an
-        `origin` the caller may not read is 404. An `assignee` or
+        caller cannot ask themselves, which is 400 `task.to`. A link or
+        an `origin` the caller may not read is 404. An `assignee` or
         `accountable` outside the organization is 400 `task.org`. The
-        answer's `unshared` names the linked pages the assignee cannot read;
-        the task is given all the same. A bot that gives work to, asks or
-        mentions somebody the task does not name, or names them
+        answer's `unshared` names the linked pages the assignee cannot
+        read; the task is given all the same. A bot that gives work to,
+        asks or mentions somebody the task does not name, or names them
         `accountable`, needs `iam:message.send` beside it. A bot with
-        `forOwner` set is not in the task it gives, so its `ask` is refused
-        with 400 `task.question`: a bot that needs the answer makes the task
-        in its own name. A bot its organization runs asks for the one person of
-        its turns, and where nobody in the task would be a person it is 400
-        `task.no_person`. A bot past its hourly bound is 429.
+        `forOwner` set is not in the task it gives, so its `ask` is
+        refused with 400 `task.question`: a bot that needs the answer
+        makes the task in its own name. A bot its organization runs asks
+        for the one person of its turns, and where nobody in the task
+        would be a person it is 400 `task.no_person`. A bot past its
+        hourly bound is 429.
 
-        An organization whose tasks are not moved yet answers 404 to every
-        operation on a task, and one being moved 503 `cowork.tasks_moving`.
 
-        A link is checked with the service that keeps it: 403 `service.off`
-        where the organization has it off, and 503 where it does not answer.
+        An organization whose tasks are not moved yet answers 404 to
+        every operation on a task, and one being moved 503
+        `cowork.tasks_moving`.
+
+
+        A link is checked with the service that keeps it: 403
+        `service.off` where the organization has it off, and 503 where
+        it does not answer.
+
+
+        A run of the kind `email` gives a task to the person responsible
+        for the bot's email or to a bot of the organization, and only
+        where its automation lets it; else 403 `bot.run_restricted`. The
+        task bears the mark.
       parameters:
         - $ref: '#/components/parameters/org'
       requestBody:
@@ -20782,6 +20795,13 @@ paths:
         `byPerson` with `rows` or `after` is 400. A run of `rows` is
         judged by who asked, as garam reads it, and a run of `after` or
         of rows of `call` keeps what the run before it had.
+
+
+        Rows of email are of one thread and begin a run of the kind
+        `email` (ADR-0482 decisions 20 and 21), for the person
+        responsible for the bot's email, anybody else being 403
+        `automation.maker`. `pages` names those they picked in that
+        automation; it goes with such rows alone, else 400.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/registeredBotSlug'
@@ -21244,24 +21264,38 @@ paths:
         - botToken: []
       summary: Make an automation of a cluster's bot. Requires `iam:bot.chat` on the bot.
       description: >-
-        Each time it is due it becomes one turn of the caller's chat with
-        the bot, answered there. A time that comes while the turn before it
-        still waits adds none. It asks for nobody but its maker, and is
-        turned off where they leave, are suspended or may no longer chat
-        with the bot.
+        Each time it is due it becomes one turn of the caller's chat
+        with the bot, answered there. A time that comes while the turn
+        before it still waits adds none. It asks for nobody but its
+        maker, and is turned off where they leave, are suspended or may
+        no longer chat with the bot.
 
-        The caller draws `id`, and the same request sent again answers the
-        automation there is. One person has at most 20 with one bot, one
-        more being 409 `automation.too_many`. A schedule that is not one, or
-        comes round in less than five minutes, is 400
+
+        The caller draws `id`, and the same request sent again answers
+        the automation there is. One person has at most 20 with one bot,
+        one more being 409 `automation.too_many`. A schedule that is not
+        one, or comes round in less than five minutes, is 400
         `automation.schedule`. A bot on a member's PC is 404: its
         automations are kept there.
 
-        The bot makes one itself only while it is at a turn a person wrote,
-        with no outside words in it, and it is then that person's. Any
-        other run is 403 `automation.maker`. It is off, `on` from a bot
-        being 400, until that person presses the card that shows it
-        (`askInBotChat`).
+
+        The bot makes one itself only while it is at a turn a person
+        wrote, with no outside words in it, and it is then that
+        person's. Any other run is 403 `automation.maker`. It is off,
+        `on` from a bot being 400, until that person presses the card
+        that shows it (`askInBotChat`).
+
+
+        One on new email (ADR-0482 decision 20) has `email` and no
+        `schedule`, both or neither being 400 `automation.trigger`. It
+        is the responsible person's: a bot's token, at any turn, and a
+        person who is not responsible for the bot's email are 403
+        `automation.maker`, and no card shows one. A bot whose email is
+        off is 409 `automation.email_off`, an address that is not the
+        bot's 404, and while another of the bot's on new email is on,
+        one more that is on is 409 `automation.email_on`. Of `allow`,
+        `outputs` without `todo` takes away the giving of tasks, and
+        nothing in it adds to what a run of the kind `email` may call.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/bot'
@@ -21330,14 +21364,23 @@ paths:
         - botToken: []
       summary: Change an automation of a cluster's bot. Is its maker, who holds `iam:bot.chat` on the bot.
       description: >-
-        A field left out stays. `version` is the automation's as the caller
-        read it, one changed since being 409 `automation.changed`. A caller
-        with `iam:bot.configure` who is not its maker may set `on` to false
-        and nothing else, any other change being 403 `automation.maker`.
+        A field left out stays. `version` is the automation's as the
+        caller read it, one changed since being 409
+        `automation.changed`. A caller with `iam:bot.configure` who is
+        not its maker may set `on` to false and nothing else, any other
+        change being 403 `automation.maker`.
 
-        The bot changes one by the rule of `createBotAutomation`. It cannot
-        send `on`, and what it changed is off until its maker presses the
-        card that shows it.
+
+        The bot changes one by the rule of `createBotAutomation`. It
+        cannot send `on`, and what it changed is off until its maker
+        presses the card that shows it.
+
+
+        One on new email is changed by its maker's session alone, while
+        they are responsible for the bot's email: a bot's token is 403
+        `automation.maker`. `schedule` on one, or `email` on one that
+        has a schedule, is 400 `automation.trigger`, and turning one on
+        while another is on is 409 `automation.email_on`.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/bot'
@@ -21384,6 +21427,145 @@ paths:
       responses:
         '204':
           description: Deleted.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/bots/{bot}/automations/{automation}/pages:
+    get:
+      operationId: getBotAutomationPages
+      tags: [email]
+      summary: List the pages picked for an automation on new email. Is its maker.
+      description: >-
+        Takes a person's session and no bot's token (ADR-0482 decision
+        22). The titles of the pages the responsible person picked, and
+        no word of them. Anybody else is 404, as is an automation that
+        is not on new email.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/bot'
+        - $ref: '#/components/parameters/botAutomation'
+      responses:
+        '200':
+          description: The pages.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotAutomationPages'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+    put:
+      operationId: setBotAutomationPages
+      tags: [email]
+      summary: Pick the pages an automation on new email may answer from. Is its maker, who is responsible for the bot's email.
+      description: >-
+        Takes a person's session and no bot's token: no bot and no tool
+        sets, adds to or answers the choice (ADR-0482 decision 22). The
+        request is the whole of it, 20 pages at most, each by itself and
+        not what is under it or linked. A page that is not of the
+        organization, or that the caller may not read, is 404. With
+        none, the automation answers nobody and only gives a task.
+        Whoever writes to the address can be told what is in them, which
+        a screen says first.
+
+
+        `version` is the automation's, one changed since being 409
+        `automation.changed`. A caller who is no longer responsible is
+        403 `automation.maker`.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/bot'
+        - $ref: '#/components/parameters/botAutomation'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotAutomationPagesChange'
+      responses:
+        '200':
+          description: The pages as they now are.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotAutomationPages'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/bots/{bot}/email-pages:
+    get:
+      operationId: listBotEmailRunPages
+      tags: [email]
+      summary: List the titles of the pages picked for this run. Is that bot.
+      security:
+        - botToken: []
+      description: >-
+        Takes a bot's token that names a run of the kind `email`, and no
+        person's session; a token that names none is 403 `bot.no_run`, a
+        run of another kind 403 `bot.run_restricted`, and another bot's
+        path 404. The titles of those picked pages that the one who
+        picked them and the bot may both read, at most 20.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/bot'
+      responses:
+        '200':
+          description: The pages.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotEmailRunPageList'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/bots/{bot}/email-pages/{page}:
+    get:
+      operationId: getBotEmailRunPage
+      tags: [email]
+      summary: Read a page picked for this run. Is that bot.
+      security:
+        - botToken: []
+      description: >-
+        Admits the callers `listBotEmailRunPages` admits. Each read asks
+        who picked the page and the bot (ADR-0482 decision 22). A page
+        that was not picked, or that one of them may not read, is 404.
+        It answers that page alone: not what is under it, what it links
+        or a file in it.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/bot'
+        - $ref: '#/components/parameters/coworkPage'
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotEmailRunPage'
         '401':
           $ref: '#/components/responses/Error'
         '403':
@@ -22079,6 +22261,10 @@ paths:
         `email.registration_ended`: `nameBotEmailResponsible` names who
         reads it. A personal bot that is not registered has no email,
         and is 404.
+
+
+        Another responsible person, and email turned off, turn off the
+        bot's automation on new email.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/bot'
@@ -22144,6 +22330,9 @@ paths:
         was erased (ADR-0482 decision 24). Where somebody is responsible
         it is 409 `email.has_responsible`, and `setBotEmail` changes
         them. `{bot}` here also finds a bot that is gone.
+
+
+        It turns off the bot's automation on new email.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/bot'
@@ -22486,6 +22675,10 @@ paths:
         `email.recipient_self`. Past a limit of the bot, the
         organization or the deployment it is 429 `email.send_limit` with
         `Retry-After`, and nothing is queued.
+
+
+        A run of the kind `email` answers its own thread alone, and with
+        no page picked for it sends nothing: 403 `bot.run_restricted`.
       security:
         - registeredBotCredential: []
         - botToken: []
@@ -32223,6 +32416,9 @@ components:
             409 where a call's card is answered as a chat's;
             `bot.answerer`, on the 400 where the named one cannot answer
             for the bot.
+            Automations on new email: `automation.trigger`, on a 400;
+            `automation.email_off` and `automation.email_on`, on their
+            409s.
             Automations and waits: `automation.schedule` and
             `wait.time` on 400s, `automation.maker` on the 403 that
             refuses one that is not its maker's to change or to make, and
@@ -35937,6 +36133,13 @@ components:
           description: >-
             The title of the page above, in a `recent` or `files` list alone,
             and only where the caller may read that page.
+        answersOutsideEmail:
+          type: boolean
+          description: >-
+            Whether the page is among those a bot answers outside email
+            from, so that what is written here can be told to outsiders;
+            told to who may change the page. Absent means it is not
+            (ADR-0482 decision 22).
     CoworkPageList:
       type: object
       required: [pages]
@@ -36942,11 +37145,11 @@ components:
         reads as true.
     BotRunKind:
       type: string
-      enum: [owner, chat, given, automation, wait]
-      x-enum-varnames: [BotRunOwner, BotRunChat, BotRunGiven, BotRunAutomation, BotRunWait]
+      enum: [owner, chat, given, automation, wait, email]
+      x-enum-varnames: [BotRunOwner, BotRunChat, BotRunGiven, BotRunAutomation, BotRunWait, BotRunEmail]
       description: >-
         What started it: a turn of a registered bot's owner, a person's chat
-        turn, given work, an automation or a wait. It is no closed list: a
+        turn, given work, an automation, a wait or a thread of email. It is no closed list: a
         screen that does not know a value shows the run by a general name.
     BotRunState:
       type: string
@@ -37058,6 +37261,16 @@ components:
             woke send none. Absent means no, and then only a connection
             that is `personOnly` is refused; it widens no other right.
             The desktop says it and garam cannot check it.
+        pages:
+          type: array
+          maxItems: 20
+          description: >-
+            Of rows of email alone: the IDs of the pages the owner
+            picked by hand for this automation. Absent or empty, the run
+            answers nobody and only gives a task.
+          items:
+            type: string
+            maxLength: 64
     BotRunHeld:
       type: object
       required: [run, kind, outside, stop]
@@ -37349,6 +37562,77 @@ components:
             type: string
             enum: [chat, mail, document, todo]
             x-enum-varnames: [BotAutomationChat, BotAutomationMail, BotAutomationDocument, BotAutomationTodo]
+    BotAutomationEmail:
+      type: object
+      additionalProperties: false
+      required: [address]
+      description: >-
+        The trigger "new email": each thread that email of the address
+        waits in starts one run of the kind `email` (ADR-0482 decisions
+        20 and 21).
+      properties:
+        address:
+          type: string
+          description: >-
+            The ID of one of the bot's addresses.
+    BotAutomationPage:
+      type: object
+      required: [page]
+      properties:
+        page:
+          type: string
+          description: >-
+            The page's ID.
+        title:
+          type: string
+          description: >-
+            Absent where the reader may no longer read the page.
+    BotAutomationPages:
+      type: object
+      required: [pages]
+      properties:
+        pages:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/BotAutomationPage'
+    BotAutomationPagesChange:
+      type: object
+      additionalProperties: false
+      required: [version, pages]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        pages:
+          type: array
+          maxItems: 20
+          description: >-
+            The pages' IDs.
+          items:
+            type: string
+            maxLength: 64
+    BotEmailRunPageList:
+      type: object
+      required: [pages]
+      properties:
+        pages:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/BotAutomationPage'
+    BotEmailRunPage:
+      type: object
+      required: [page, title, markdown]
+      properties:
+        page:
+          type: string
+        title:
+          type: string
+        markdown:
+          type: string
+          description: >-
+            The page as Markdown.
     BotAutomation:
       type: object
       required: [id, maker, 'on', version, createdAt]
@@ -37382,13 +37666,14 @@ components:
           description: When it last ran; absent where it has not.
         offBecause:
           type: string
-          enum: [maker_left, maker_suspended, maker_may_not, subscription, not_shown]
-          x-enum-varnames: [BotAutomationMakerLeft, BotAutomationMakerSuspended, BotAutomationMakerMayNot, BotAutomationSubscription, BotAutomationNotShown]
+          enum: [maker_left, maker_suspended, maker_may_not, subscription, not_shown, not_responsible, email_off]
+          x-enum-varnames: [BotAutomationMakerLeft, BotAutomationMakerSuspended, BotAutomationMakerMayNot, BotAutomationSubscription, BotAutomationNotShown, BotAutomationNotResponsible, BotAutomationEmailOff]
           description: >-
             Why garam has it off: its maker left, was suspended or may no
             longer chat with the bot; the bot came to run on a subscription
             nobody turned on; or the bot made or changed it and its maker has
-            not pressed its card. Absent where a person turned it off. It is
+            not pressed its card; of one on new email, another became responsible for
+            the bot's email, or the email was turned off. Absent where a person turned it off. It is
             no closed list: a screen that does not know a value says that
             garam turned it off.
         version:
@@ -37398,6 +37683,12 @@ components:
         createdAt:
           type: string
           format: date-time
+        email:
+          $ref: '#/components/schemas/BotAutomationEmail'
+          description: >-
+            Of an automation on new email, which has no `schedule` and
+            no `dueAt`; absent on any other. Its pages are read by
+            `getBotAutomationPages`.
     BotAutomationList:
       type: object
       required: [automations]
@@ -37412,7 +37703,8 @@ components:
     BotAutomationDraft:
       type: object
       additionalProperties: false
-      required: [id, schedule, instruction, allow]
+      required: [id, instruction, allow]
+      description: Exactly one of `schedule` and `email`.
       properties:
         id:
           type: string
@@ -37429,6 +37721,11 @@ components:
         'on':
           type: boolean
           description: From a person, absent is true. A bot sends none.
+        email:
+          $ref: '#/components/schemas/BotAutomationEmail'
+          description: >-
+            In place of `schedule`, from the responsible person's
+            session alone.
     BotAutomationChange:
       type: object
       additionalProperties: false
@@ -37447,6 +37744,11 @@ components:
           $ref: '#/components/schemas/BotAutomationAllow'
         'on':
           type: boolean
+        email:
+          $ref: '#/components/schemas/BotAutomationEmail'
+          description: >-
+            The address of an automation on new email, changed. It does
+            not turn one kind of trigger into another.
     BotWait:
       type: object
       required: [id, at, createdAt]
@@ -39546,6 +39848,14 @@ components:
         first: what the owner, the bot or one who asked may not read is
         404, marked or not. Where who asked is not known it is 403
         `bot.no_asker`.
+
+
+        A run of the kind `email` may call these operations and no
+        other, any other being 403 `bot.run_restricted`, one added later
+        among them: `getBotEmailThread`, `getBotEmailAttachment`,
+        `sendBotEmail`, `createTask`, `listBotEmailRunPages` and
+        `getBotEmailRunPage` (ADR-0482 decisions 21 and 22). Each of
+        them is for its own thread and its own picked pages.
     registeredBotCredential:
       type: http
       scheme: bearer

@@ -240,6 +240,11 @@ until Cowork is read there.
   this phone is in no list, or signs nothing. A list on garam that is not
   this phone's is said in a line on the home, which the person presses
   (`specs/remote-devices` §5.8).
+- **A change of the ways to sign in is told over every tab**
+  (`lib/sign_ins/change_notice.dart`, garam ADR-0462 decision 16), the
+  newest first, from what `GET /v1/me` names. It is read as the app
+  opens, on return to it and after the list of ways. A close keeps the
+  change's identifier on the phone.
 - **Remote use is in a build only by its switch**
   (`lib/devices/remote_build.dart`, `--dart-define=GARAM_REMOTE=true`),
   which no release has: the built release is searched for what only

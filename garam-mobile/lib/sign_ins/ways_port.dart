@@ -74,6 +74,24 @@ class MethodRefused implements Exception {
   String toString() => 'way refused: ${why.name}';
 }
 
+/// A way to sign in added to the account or taken off it.
+class SignInChange {
+  const SignInChange({
+    required this.id,
+    required this.kind,
+    required this.added,
+    required this.at,
+  });
+
+  /// What it is closed by.
+  final String id;
+
+  /// The name garam knows the way by.
+  final String kind;
+  final bool added;
+  final DateTime at;
+}
+
 /// What a provider answered about the person, for a way not added yet.
 /// What proves it is held here alone and goes with this object.
 abstract interface class ProvenWay {
@@ -111,7 +129,15 @@ abstract interface class WaysPort implements DeletionPort {
   /// A way already gone is no refusal. Throws [MethodRefused].
   Future<void> removeSignInMethod(String kind);
 
-  /// Opens the person's profile on the web, where a password is changed
-  /// and the devices signed in are listed, each to be signed out.
+  /// The changes of the ways garam still tells of that were not closed on
+  /// this phone, the newest first (garam ADR-0462 decision 16). Throws
+  /// [MethodRefused].
+  Future<List<SignInChange>> signInChanges();
+
+  /// Keeps [change] from being told again on this phone.
+  Future<void> closeSignInChange(SignInChange change);
+
+  /// Opens the person's profile on the web, where a password is
+  /// changed.
   Future<void> openProfile();
 }

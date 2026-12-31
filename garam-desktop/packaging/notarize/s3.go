@@ -30,8 +30,24 @@ func s3URL(bucket, object string) (string, error) {
 	if !bucketName.MatchString(bucket) || object == "" {
 		return "", fmt.Errorf("apple named no place to upload to")
 	}
-	u := url.URL{Scheme: "https", Host: bucket + ".s3." + region + ".amazonaws.com", Path: "/" + object}
+	u := url.URL{Scheme: "https", Host: bucket + ".s3." + region + ".amazonaws.com", Path: "/" + object, RawPath: "/" + escapeKey(object)}
 	return u.String(), nil
+}
+
+// escapeKey writes an object's name as Signature Version 4 signs it: S3
+// encodes every byte but these, more than Go's URL does, and refuses a
+// signature made over the path written any other way.
+func escapeKey(object string) string {
+	var out strings.Builder
+	for _, b := range []byte(object) {
+		switch {
+		case 'a' <= b && b <= 'z', 'A' <= b && b <= 'Z', '0' <= b && b <= '9', strings.IndexByte("-._~/", b) >= 0:
+			out.WriteByte(b)
+		default:
+			fmt.Fprintf(&out, "%%%02X", b)
+		}
+	}
+	return out.String()
 }
 
 // put sends the image to S3 in one request, which S3 takes up to 5 GB.

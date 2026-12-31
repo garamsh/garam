@@ -23,13 +23,31 @@ until xcrun stapler staple "$dmg"; do
 done
 xcrun stapler validate "$dmg" || fail "the stapled ticket does not validate"
 codesign --verify --strict --verbose=2 "$dmg" || fail "the disk image's signature does not verify"
-spctl -a -vv -t open --context context:primary-signature "$dmg" ||
-	fail "Gatekeeper refuses the disk image"
+# A Gatekeeper that is off accepts anything.
+spctl --status 2>&1 | grep -q -x 'assessments enabled' ||
+	fail "Gatekeeper is off on this Mac: it would accept anything"
 
-mount=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/mount.XXXXXX")
-trap 'hdiutil detach "$mount" >/dev/null 2>&1 || true; rmdir "$mount" 2>/dev/null || true' EXIT
+work=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/staple.XXXXXX")
+mount=$work/mount
+mkdir "$mount"
+trap 'hdiutil detach "$mount" >/dev/null 2>&1 || true; rmdir "$mount" 2>/dev/null || true; rm -f "$work/assessment"; rmdir "$work" 2>/dev/null || true' EXIT
+
+# assess asks Gatekeeper and requires that it accepts a notarized file.
+# spctl names the certificate's holder, so what it says goes to a file and
+# the source's line alone to the log.
+assess() {
+	what=$1
+	shift
+	status=0
+	spctl -a -vv "$@" >"$work/assessment" 2>&1 || status=$?
+	grep '^source=' "$work/assessment" || true
+	test "$status" -eq 0 || fail "Gatekeeper refuses $what"
+	grep -q -x 'source=Notarized Developer ID' "$work/assessment" ||
+		fail "Gatekeeper does not read $what as notarized"
+}
+assess "the disk image" -t open --context context:primary-signature "$dmg"
 hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$dmg" >/dev/null
 only_garam "$mount/garam.app"
 codesign --verify --strict --verbose=2 "$mount/garam.app" || fail "the app's signature does not verify"
-spctl -a -vv -t exec "$mount/garam.app" || fail "Gatekeeper refuses the app"
+assess "the app" -t exec "$mount/garam.app"
 echo "staple: stapled, and Gatekeeper accepts the disk image and the app"

@@ -16,6 +16,7 @@ import (
 	"math/big"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -72,6 +73,31 @@ type apple struct {
 	answers  []string
 	uploaded []byte
 	refuse   bool
+	// unanswered is how many asks for the status fail first.
+	unanswered int
+}
+
+// signedByS3 is the signature S3 would compute for the request it got: it
+// encodes the object's name itself and signs that path.
+func signedByS3(t *testing.T, r *http.Request) string {
+	t.Helper()
+	parts := strings.Split(r.URL.Path, "/")
+	for i, part := range parts {
+		parts[i] = strings.ReplaceAll(url.QueryEscape(part), "+", "%20")
+	}
+	again, err := http.NewRequest(r.Method, "http://"+r.Host+strings.Join(parts, "/"), nil)
+	require.NoError(t, err)
+	_, list, _ := strings.Cut(r.Header.Get("Authorization"), "SignedHeaders=")
+	list, _, _ = strings.Cut(list, ",")
+	for name := range strings.SplitSeq(list, ";") {
+		if name != "host" {
+			again.Header.Set(name, r.Header.Get(name))
+		}
+	}
+	now, err := time.Parse("20060102T150405Z", r.Header.Get("x-amz-date"))
+	require.NoError(t, err)
+	sign(again, r.Header.Get("x-amz-content-sha256"), credentials{accessKey: "AK", secretKey: "SK"}, region, now)
+	return again.Header.Get("Authorization")
 }
 
 func start(t *testing.T, a *apple) (*notary, *bytes.Buffer, string, []byte) {
@@ -90,8 +116,13 @@ func start(t *testing.T, a *apple) (*notary, *bytes.Buffer, string, []byte) {
 			assert.Equal(t, "garam.dmg", asked.SubmissionName)
 			sum := sha256.Sum256([]byte("the image"))
 			assert.Equal(t, hex.EncodeToString(sum[:]), asked.Sha256)
-			_, _ = io.WriteString(w, `{"data":{"id":"abc","attributes":{"awsAccessKeyId":"AK","awsSecretAccessKey":"SK","awsSessionToken":"ST","bucket":"b","object":"o"}}}`)
-		case "PUT /s3/o":
+			_, _ = io.WriteString(w, `{"data":{"id":"abc","attributes":{"awsAccessKeyId":"AK","awsSecretAccessKey":"SK","awsSessionToken":"ST","bucket":"bkt","object":"prod/AROAX:1111-22"}}}`)
+		case "PUT /prod/AROAX:1111-22":
+			if r.Header.Get("Authorization") != signedByS3(t, r) {
+				w.WriteHeader(http.StatusForbidden)
+				_, _ = io.WriteString(w, `<Error><Code>SignatureDoesNotMatch</Code></Error>`)
+				return
+			}
 			assert.True(t, strings.HasPrefix(r.Header.Get("Authorization"), "AWS4-HMAC-SHA256 Credential=AK/20270101/us-west-2/s3/aws4_request,"))
 			assert.Equal(t, "ST", r.Header.Get("x-amz-security-token"))
 			if a.refuse {
@@ -101,6 +132,11 @@ func start(t *testing.T, a *apple) (*notary, *bytes.Buffer, string, []byte) {
 			}
 			a.uploaded, _ = io.ReadAll(r.Body)
 		case "GET /v2/submissions/abc":
+			if a.unanswered > 0 {
+				a.unanswered--
+				w.WriteHeader(http.StatusBadGateway)
+				return
+			}
 			_, _ = io.WriteString(w, `{"data":{"attributes":{"status":"`+a.answers[0]+`"}}}`)
 			a.answers = a.answers[1:]
 		case "GET /v2/submissions/abc/logs":
@@ -119,8 +155,17 @@ func start(t *testing.T, a *apple) (*notary, *bytes.Buffer, string, []byte) {
 	require.NoError(t, os.WriteFile(dmg, []byte("the image"), 0o600))
 	out := &bytes.Buffer{}
 	return &notary{
-		api:    server.URL + "/v2",
-		upload: func(_, object string) (string, error) { return server.URL + "/s3/" + object, nil },
+		api: server.URL + "/v2",
+		upload: func(bucket, object string) (string, error) {
+			address, err := s3URL(bucket, object)
+			if err != nil {
+				return "", err
+			}
+			to, err := url.Parse(address)
+			require.NoError(t, err)
+			to.Scheme, to.Host = "http", strings.TrimPrefix(server.URL, "http://")
+			return to.String(), nil
+		},
 		client: server.Client(),
 		signer: signer,
 		now:    func() time.Time { return now },
@@ -139,6 +184,32 @@ func TestNotarize_UploadsWaitsAndPrintsTheLog(t *testing.T) {
 	assert.Contains(t, out.String(), "Accepted")
 	assert.NotContains(t, out.String(), "eyJ", "a token")
 	assert.NotContains(t, out.String(), strings.Split(string(keyData), "\n")[1], "the key")
+}
+
+func TestNotarize_AsksAgainWhereAStatusAskFails(t *testing.T) {
+	n, out, dmg, _ := start(t, &apple{answers: []string{"Accepted"}, unanswered: statusTries - 1})
+
+	require.NoError(t, n.notarize(context.Background(), dmg))
+
+	assert.Contains(t, out.String(), "Accepted")
+}
+
+func TestNotarize_WaitsAgainForASubmissionByItsID(t *testing.T) {
+	a := &apple{answers: []string{"Accepted"}, unanswered: statusTries}
+	n, out, _, _ := start(t, a)
+
+	require.ErrorContains(t, n.await(context.Background(), "abc"), "-id abc")
+	require.NoError(t, n.await(context.Background(), "abc"))
+
+	assert.Contains(t, out.String(), "Accepted")
+	assert.Nil(t, a.uploaded)
+}
+
+func TestRun_TakesAnImageOrASubmissionAndNotBoth(t *testing.T) {
+	for _, c := range [][2]string{{"", ""}, {"garam.dmg", "abc"}} {
+		err := run(context.Background(), io.Discard, c[0], c[1], "key.p8", "KEYID", "ISSUER")
+		assert.ErrorContains(t, err, "one of -dmg and -id", c)
+	}
 }
 
 func TestNotarize_FailsWhereAppleDoesNotAccept(t *testing.T) {
@@ -173,6 +244,9 @@ func TestS3URL_SendsCredentialsToNoOtherHost(t *testing.T) {
 	address, err := s3URL("notary-submissions-prod", "a b/key")
 	require.NoError(t, err)
 	assert.Equal(t, "https://notary-submissions-prod.s3.us-west-2.amazonaws.com/a%20b/key", address)
+	address, err = s3URL("notary-submissions-prod", "prod/AROAX:1111")
+	require.NoError(t, err)
+	assert.Equal(t, "https://notary-submissions-prod.s3.us-west-2.amazonaws.com/prod/AROAX%3A1111", address)
 
 	for _, bucket := range []string{"evil.example/", "a.b", "x@evil.example", ""} {
 		_, err := s3URL(bucket, "key")

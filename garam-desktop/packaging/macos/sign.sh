@@ -17,7 +17,7 @@ app=$1
 dmg=$2
 
 for name in GARAM_MAC_SIGNING_P12_BASE64 GARAM_MAC_SIGNING_P12_PASSWORD \
-	GARAM_MAC_SIGNING_CERT_SHA256; do
+	GARAM_MAC_SIGNING_FINGERPRINT; do
 	eval "test -n \"\${$name:-}\"" || fail "missing $name"
 done
 only_garam "$app"
@@ -52,6 +52,7 @@ identity=$(printf '%s\n' "$line" | awk '{print $2}')
 name=$(printf '%s\n' "$line" | sed 's/^[^"]*"\(.*\)".*/\1/')
 holder=${name#*: }
 team=${holder##*(}
+mask "$identity"
 mask "$name"
 mask "${holder% (*}"
 mask "${team%)}"
@@ -67,6 +68,9 @@ sign --entitlements "$here/entitlements.plist" "$app"
 
 codesign --verify --strict --verbose=2 "$app" || fail "the signature does not verify"
 codesign -d --entitlements - --xml "$app" >"$work/signed.plist"
+# An empty set of entitlements can be read back as nothing at all.
+test -s "$work/signed.plist" ||
+	echo '<plist version="1.0"><dict/></plist>' >"$work/signed.plist"
 plutil -convert xml1 -o "$work/signed.xml" "$work/signed.plist"
 plutil -convert xml1 -o "$work/wanted.xml" "$here/entitlements.plist"
 cmp -s "$work/signed.xml" "$work/wanted.xml" ||
@@ -75,8 +79,8 @@ cmp -s "$work/signed.xml" "$work/wanted.xml" ||
 codesign -d --extract-certificates="$work/certificate" "$app"
 print() { printf '%s' "$1" | tr -d ': \n' | tr 'A-F' 'a-f'; }
 signed=$(openssl dgst -sha256 -r "$work/certificate0")
-test "$(print "${signed%% *}")" = "$(print "$GARAM_MAC_SIGNING_CERT_SHA256")" ||
-	fail "the app is signed by another certificate than GARAM_MAC_SIGNING_CERT_SHA256 names"
+test "$(print "${signed%% *}")" = "$(print "$GARAM_MAC_SIGNING_FINGERPRINT")" ||
+	fail "the app is signed by another certificate than GARAM_MAC_SIGNING_FINGERPRINT names"
 only_garam "$app"
 
 mkdir "$work/image"

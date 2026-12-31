@@ -42,9 +42,18 @@ type submission struct {
 }
 
 func (n *notary) notarize(ctx context.Context, dmg string) error {
-	image, err := os.ReadFile(dmg)
+	id, err := n.submit(ctx, dmg)
 	if err != nil {
 		return err
+	}
+	return n.await(ctx, id)
+}
+
+// submit opens a submission for the image and uploads it.
+func (n *notary) submit(ctx context.Context, dmg string) (string, error) {
+	image, err := os.ReadFile(dmg)
+	if err != nil {
+		return "", err
 	}
 	sum := sha256.Sum256(image)
 	digest := hex.EncodeToString(sum[:])
@@ -52,10 +61,10 @@ func (n *notary) notarize(ctx context.Context, dmg string) error {
 	var started submission
 	body, err := json.Marshal(map[string]string{"sha256": digest, "submissionName": filepath.Base(dmg)})
 	if err != nil {
-		return err
+		return "", err
 	}
 	if err := n.call(ctx, http.MethodPost, "/submissions", body, &started); err != nil {
-		return err
+		return "", err
 	}
 	id := started.Data.ID
 	_, _ = fmt.Fprintf(n.out, "submission %s, of a file of SHA-256 %s\n", id, digest)
@@ -63,13 +72,19 @@ func (n *notary) notarize(ctx context.Context, dmg string) error {
 	to := started.Data.Attributes
 	address, err := n.upload(to.Bucket, to.Object)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if err := n.put(ctx, address, image, digest, credentials{to.AccessKey, to.SecretKey, to.SessionToken}); err != nil {
-		return err
+		return "", err
 	}
-	_, _ = fmt.Fprintln(n.out, "uploaded; waiting for Apple")
+	_, _ = fmt.Fprintln(n.out, "uploaded")
+	return id, nil
+}
 
+// await waits for Apple's answer to a submission, which it keeps under
+// its ID whether or not anyone is waiting.
+func (n *notary) await(ctx context.Context, id string) error {
+	_, _ = fmt.Fprintln(n.out, "waiting for Apple")
 	status, err := n.wait(ctx, id)
 	if err != nil {
 		return err
@@ -85,18 +100,27 @@ func (n *notary) notarize(ctx context.Context, dmg string) error {
 	return nil
 }
 
+// statusTries is how many asks in a row may fail before the wait ends.
+const statusTries = 5
+
 func (n *notary) wait(ctx context.Context, id string) (string, error) {
+	failed := 0
 	for {
 		var asked submission
-		if err := n.call(ctx, http.MethodGet, "/submissions/"+url.PathEscape(id), nil, &asked); err != nil {
-			return "", err
-		}
-		if status := asked.Data.Attributes.Status; status != "In Progress" {
+		err := n.call(ctx, http.MethodGet, "/submissions/"+url.PathEscape(id), nil, &asked)
+		if err != nil {
+			failed++
+			if failed == statusTries {
+				return "", fmt.Errorf("submission %s: %w; wait for it again with -id %s", id, err, id)
+			}
+		} else if status := asked.Data.Attributes.Status; status != "In Progress" {
 			return status, nil
+		} else {
+			failed = 0
 		}
 		select {
 		case <-ctx.Done():
-			return "", fmt.Errorf("submission %s is still in progress: %w", id, ctx.Err())
+			return "", fmt.Errorf("submission %s is still in progress: %w; wait for it again with -id %s", id, ctx.Err(), id)
 		case <-time.After(n.pause):
 		}
 	}

@@ -27,7 +27,8 @@ esac`,
 *"--entitlements - --xml"*) cat "${SIGNED_ENTITLEMENTS}" ;;
 *--verify*) exit "${VERIFY_STATUS:-0}" ;;
 esac`,
-	"plutil":  `cp "$5" "$4"`,
+	// Plists without a key are written alike, as plutil writes them.
+	"plutil": `if grep -q "<key>" "$5"; then cp "$5" "$4"; else echo empty >"$4"; fi`,
 	"uuidgen": `echo 00000000`,
 	"hdiutil": `case $1 in
 create) for a; do d=$a; done; echo image >"$d" ;;
@@ -37,7 +38,12 @@ esac`,
 	"xcrun": `case "$*" in
 "stapler staple "*) n=$(cat "$TRIES" 2>/dev/null || echo 0); echo $((n+1)) >"$TRIES"; test "$n" -ge "${NO_TICKET:-0}" ;;
 esac`,
-	"spctl": `exit "${SPCTL_STATUS:-0}"`,
+	"spctl": `case $1 in
+--status) echo "${ASSESSMENTS:-assessments enabled}" ;;
+*) echo "source=${SOURCE:-Notarized Developer ID}" >&2
+	echo "origin=Developer ID Application: Example Holder (TEAM123456)" >&2
+	exit "${SPCTL_STATUS:-0}" ;;
+esac`,
 }
 
 type run struct {
@@ -64,7 +70,7 @@ func setUp(t *testing.T) *run {
 		"RUNNER_TEMP": filepath.Join(root, "temp"), "SIGNED_ENTITLEMENTS": entitlements,
 		"TRIES": filepath.Join(root, "tries"), "MOUNTED": r.app, "GARAM_STAPLE_PAUSE": "0",
 		"GARAM_MAC_SIGNING_P12_BASE64": "eA==", "GARAM_MAC_SIGNING_P12_PASSWORD": "pw",
-		"GARAM_MAC_SIGNING_CERT_SHA256": certificate,
+		"GARAM_MAC_SIGNING_FINGERPRINT": certificate,
 	}
 	return r
 }
@@ -119,8 +125,20 @@ func TestSign_SignsInsideOutAndLeavesNoKey(t *testing.T) {
 	assert.Equal(t, []string{"garam.app/Contents/MacOS/garam-desktop", "garam.app", "garam.dmg"}, signed)
 	assert.Contains(t, out, "::add-mask::Developer ID Application: Example Holder (TEAM123456)")
 	assert.Contains(t, out, "::add-mask::TEAM123456\n")
+	assert.Contains(t, out, "::add-mask::ABCDEF\n")
 	assert.Contains(t, r.called(), "security delete-keychain")
 	assert.Empty(t, r.left())
+}
+
+func TestSign_ReadsNoEntitlementsAsAnEmptySet(t *testing.T) {
+	r := setUp(t)
+	none := filepath.Join(r.root, "none")
+	r.write(none, "", 0o644)
+	r.env["SIGNED_ENTITLEMENTS"] = none
+
+	out, err := r.sign()
+
+	require.NoError(t, err, out)
 }
 
 func TestSign_Refuses(t *testing.T) {
@@ -136,10 +154,10 @@ func TestSign_Refuses(t *testing.T) {
 		"a signature that does not verify": {func(r *run) { r.env["VERIFY_STATUS"] = "1" }, "does not verify"},
 		"another entitlement": {func(r *run) {
 			other := filepath.Join(r.root, "other.plist")
-			r.write(other, "<plist/>", 0o644)
+			r.write(other, "<plist><key>com.apple.security.get-task-allow</key></plist>", 0o644)
 			r.env["SIGNED_ENTITLEMENTS"] = other
 		}, "entitlements are not"},
-		"another certificate": {func(r *run) { r.env["GARAM_MAC_SIGNING_CERT_SHA256"] = "00" }, "another certificate"},
+		"another certificate": {func(r *run) { r.env["GARAM_MAC_SIGNING_FINGERPRINT"] = "00" }, "another certificate"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			r := setUp(t)
@@ -165,6 +183,7 @@ func TestStaple_WaitsForTheTicketAndAsksGatekeeper(t *testing.T) {
 	assert.Equal(t, 3, strings.Count(r.called(), "xcrun stapler staple"))
 	assert.Contains(t, r.called(), "xcrun stapler validate")
 	assert.Equal(t, 2, strings.Count(r.called(), "spctl -a"))
+	assert.NotContains(t, out, "Example Holder")
 	assert.Empty(t, r.left())
 }
 
@@ -175,6 +194,8 @@ func TestStaple_Refuses(t *testing.T) {
 	}{
 		"no ticket in time":    {map[string]string{"NO_TICKET": "9", "GARAM_STAPLE_TRIES": "2"}, "not notarized in time"},
 		"what Gatekeeper does": {map[string]string{"SPCTL_STATUS": "3"}, "Gatekeeper refuses"},
+		"a Gatekeeper that is off": {map[string]string{"ASSESSMENTS": "assessments disabled"}, "Gatekeeper is off"},
+		"what is not notarized":    {map[string]string{"SOURCE": "Developer ID"}, "as notarized"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			r := setUp(t)
@@ -186,6 +207,20 @@ func TestStaple_Refuses(t *testing.T) {
 
 			require.Error(t, err, out)
 			assert.Contains(t, out, c.says)
+			assert.NotContains(t, out, "Example Holder")
+			assert.Empty(t, r.left())
 		})
+	}
+}
+
+func TestBuild_RefusesAVersionThatCarriesMoreThanNumbers(t *testing.T) {
+	for _, version := range []string{"1.0.0\n-X main.x=y", "1.0.0 -s", "v1.0.0"} {
+		command := exec.Command("sh", "../../../tooling/ci/desktop-os.sh")
+		command.Env = append(os.Environ(), "VERSION="+version)
+
+		out, err := command.CombinedOutput()
+
+		require.Error(t, err, version)
+		assert.Contains(t, string(out), "VERSION holds more than digits and dots", version)
 	}
 }

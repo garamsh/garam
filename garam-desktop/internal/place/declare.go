@@ -134,6 +134,10 @@ type Described struct {
 	confinedReason string
 }
 
+// ErrSwitchUnstated is Isolation's answer for a bot that runs without
+// isolation at a daemon that does not say since when.
+var ErrSwitchUnstated = errors.New("the daemon does not say when the isolation was switched")
+
 // Isolation says how name's isolation stands (OBJ-12): the same answer
 // only while the Bot is the same one and was not switched, and empty
 // where it never was, or the daemon holds no such Bot.
@@ -158,6 +162,10 @@ func (c *Client) Isolation(ctx context.Context, name string) (string, error) {
 		return "", fmt.Errorf("read the Bot: %w", err)
 	}
 	if entry.IsolationChangedAt == nil {
+		// A daemon that does not say when cannot be read as never.
+		if entry.Unisolated {
+			return "", ErrSwitchUnstated
+		}
 		return "", nil
 	}
 	return entry.Identity + "/" + entry.IsolationChangedAt.UTC().Format(time.RFC3339Nano), nil

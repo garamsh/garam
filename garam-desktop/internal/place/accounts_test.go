@@ -187,6 +187,7 @@ func TestIsolation_SaysWhichBotAndSwitchItIs(t *testing.T) {
 	daemon := reference.New(reference.Options{Admitted: []int{os.Getuid()}, Owners: []int{os.Getuid()}})
 	next := daemon.Handler()
 	entries := map[string]string{
+		"open":     `{"identity":"one","unisolated":true,"object":{"kind":"Bot","metadata":{"name":"open"}}}`,
 		"never":    `{"identity":"one","object":{"kind":"Bot","metadata":{"name":"never"}}}`,
 		"switched": `{"identity":"one","isolationChangedAt":"2026-01-02T03:04:05.5Z","object":{"kind":"Bot","metadata":{"name":"switched"}}}`,
 	}
@@ -206,4 +207,6 @@ func TestIsolation_SaysWhichBotAndSwitchItIs(t *testing.T) {
 		require.NoError(t, err, name)
 		assert.Equal(t, want, got, name)
 	}
+	_, err := client.Isolation(t.Context(), "open")
+	require.ErrorIs(t, err, place.ErrSwitchUnstated, "not read as never switched")
 }

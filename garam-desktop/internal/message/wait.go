@@ -76,6 +76,10 @@ type Wait struct {
 
 // AddWait implements Service.
 func (s *service) AddWait(ctx context.Context, bot, task string, when When) (Wait, error) {
+	// Read before the lock, which no message waits on a daemon for. A
+	// switch after this leaves the wait with the answer of before, and so
+	// drops it.
+	isolation, unread := s.isolationOf(ctx, bot)
 	s.deciding.Lock()
 	defer s.deciding.Unlock()
 
@@ -112,8 +116,7 @@ func (s *service) AddWait(ctx context.Context, bot, task string, when When) (Wai
 		return Wait{}, errorx.New(errorx.KindInvalidArgument,
 			fmt.Sprintf("you hold %d waits, the most at once: cancel one first", WaitsHeld))
 	}
-	isolation, err := s.isolationOf(ctx, bot)
-	if err != nil {
+	if unread != nil {
 		return Wait{}, errorx.New(errorx.KindUnavailable, "garam could not read how you run: try again")
 	}
 	note := oneLine(when.Note)

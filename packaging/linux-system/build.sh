@@ -62,7 +62,7 @@ if [ -s "$work/unrecorded" ]; then
 	exit 1
 fi
 # What both systems are.
-cp -a --no-preserve=ownership "$here/files/common/." "$root/"
+cp -a --no-preserve=ownership "$here/files/both/." "$root/"
 install -d "$root/etc/garam-bot/declarations" "$root/etc/garam-bot/bindings" "$root/etc/garam-bot/admit.d"
 install -m 644 "$repo/bot/packaging/daemon.env" "$root/etc/garam-bot/daemon.env"
 install -m 644 "$repo/bot/packaging/workspaceclass.yaml" "$root/etc/garam-bot/declarations/workspaceclass-standard.yaml"

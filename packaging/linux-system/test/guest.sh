@@ -20,12 +20,21 @@ mount -t overlay overlay -o "lowerdir=$test_disk/bin:/usr/bin" /usr/bin || fail 
 # What the PC will tell (ADR-0477 decisions 24, 25 and 32), told again while the test runs.
 tell() {
 	while :; do
-		now=$(cut -d . -f 1 /proc/uptime)
-		printf '{"until":%s,"networks":["192.168.0.4/24"]}\n' $((now + 25)) >/run/garam-pc/.addresses
-		printf '{"until":%s,"total":17179869184,"available":8589934592}\n' $((now + 25)) >/run/garam-pc/.memory
-		chown garam:garam /run/garam-pc/.addresses /run/garam-pc/.memory
-		mv /run/garam-pc/.addresses /run/garam-pc/pc-addresses
-		mv /run/garam-pc/.memory /run/garam-pc/pc-memory
+		python3 -I - <<'END'
+import json, os, shutil, time
+
+# "until" is an uptime 25 s from now, and "wall" the wall clock's reading then.
+until = time.clock_gettime(time.CLOCK_BOOTTIME) + 25
+for name, said in (
+    ("pc-addresses", {"networks": ["192.168.0.4/24"]}),
+    ("pc-memory", {"total": 17179869184, "available": 8589934592}),
+):
+    path = "/run/garam-pc/" + name
+    with open(path + ".new", "w") as file:
+        json.dump({"until": until, "wall": time.time() + 25, **said}, file)
+    shutil.chown(path + ".new", "garam", "garam")
+    os.replace(path + ".new", path)
+END
 		sleep 5
 	done
 }
@@ -38,6 +47,7 @@ until curl -s -o /dev/null --max-time 2 --unix-socket /run/user/$uid/garam-bot/a
 	tries=$((tries + 1))
 	if [ "$tries" -ge 90 ]; then
 		as_garam systemctl --user status --no-pager garam-bot-daemon.service
+		journalctl -b --no-pager -n 40 _SYSTEMD_USER_UNIT=garam-bot-daemon.service
 		fail 'the daemon does not answer'
 	fi
 	sleep 1

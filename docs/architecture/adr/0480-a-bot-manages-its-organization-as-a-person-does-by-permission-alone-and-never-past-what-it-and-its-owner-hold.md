@@ -9,6 +9,10 @@
 > (decisions 1, 3, 4 and 6, for what manages an organization) and
 > [ADR-0429](./0429-an-organizations-skill-is-a-cowork-page-whose-text-reaches-its-bots-only-as-an-administrator-applied-it-and-a-seats-bot-only-as-its-owner-accepted-it.md)
 > (decisions 3 and 5, that no bot applies or switches a skill);
+> decision 5 amended by
+> [ADR-0484](./0484-an-owner-downloads-what-the-company-made-together-after-signing-in-again-and-garams-staff-read-only-what-a-company-allowed-for-a-few-days.md)
+> (downloading the company's data and letting garam's staff read are the
+> owner's own acts);
 > garam-server's part is its ADR-0473; decision 17 reaches further, for
 > what starts by itself, by
 > [ADR-0481](./0481-work-given-inside-an-organization-starts-its-bot-with-the-bots-own-tools-as-far-as-who-asked-may-and-outside-words-stay-restricted.md)

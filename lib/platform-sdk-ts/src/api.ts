@@ -15975,6 +15975,8 @@ export interface components {
             /** @description The organization's slug, for a node. */
             org?: string;
             orgName?: string;
+            /** @description The page's ID, for a node, which the share already reads. Nothing above the page is named. */
+            node?: string;
             /** @description The copy's owner, or who shared the node. */
             owner: string;
             ownerName: string;

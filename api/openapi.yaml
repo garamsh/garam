@@ -35854,6 +35854,11 @@ components:
           description: The organization's slug, for a node.
         orgName:
           type: string
+        node:
+          type: string
+          description: >-
+            The page's ID, for a node, which the share already reads.
+            Nothing above the page is named.
         owner:
           type: string
           description: The copy's owner, or who shared the node.

@@ -16,6 +16,7 @@ export function Shell({
   held,
   banner,
   wide,
+  full,
   bleed,
   children,
 }: {
@@ -28,6 +29,8 @@ export function Shell({
   banner?: React.ReactNode;
   // A screen with a list of its own beside it takes more room.
   wide?: boolean;
+  // A form that takes the whole width.
+  full?: boolean;
   // A screen that fills the room itself, as the chats do, with a
   // header and a composer of its own.
   bleed?: boolean;
@@ -63,7 +66,10 @@ export function Shell({
               "flex flex-col",
               bleed
                 ? "min-h-0 flex-1"
-                : cn("mx-auto w-full gap-4", wide ? "max-w-4xl" : "max-w-2xl"),
+                : cn(
+                    "mx-auto w-full gap-4",
+                    !full && (wide ? "max-w-4xl" : "max-w-2xl"),
+                  ),
             )}
           >
             <ListSlot.Provider value={nests ? slot : null}>

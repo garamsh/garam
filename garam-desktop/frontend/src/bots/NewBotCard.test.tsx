@@ -14,6 +14,7 @@ import { LanguageProvider } from "../i18n";
 import { NewBotCard } from "./NewBotCard";
 import { type Core, ListingState, LoginState } from "../core/place";
 import { PlaceStateContext } from "../computer/PlaceState";
+import { chooseRole } from "../testing/chooseRole";
 import { stubCore } from "../testing/stubCore";
 import { catalog } from "../testing/stubSettings";
 import type { WorkspaceKind } from "./workspaceKind";
@@ -64,17 +65,15 @@ test("words the worker model in Korean where the account speaks it", async () =>
   expect(
     await screen.findByRole("heading", { level: 1, name: "새 봇" }),
   ).toBeDefined();
-  for (const label of [
-    "이름",
-    "무엇을 위한 봇입니까?",
-    "더 알려 줄 내용이 있습니까? (선택)",
-  ]) {
+  chooseRole();
+  for (const label of ["이름", "지침"]) {
     expect(screen.getByLabelText(label)).toBeDefined();
   }
-  expect(screen.getByRole("button", { name: "봇 만들기" })).toBeDefined();
+  expect(screen.getByRole("button", { name: "만들기" })).toBeDefined();
   expect(screen.getByRole("button", { name: "취소" })).toBeDefined();
 
   fireEvent.click(screen.getByRole("button", { name: "추가 설정" }));
+  expect(screen.getByLabelText("무엇을 위한 봇입니까?")).toBeDefined();
 
   const model = await screen.findByRole("combobox", { name: "모델" });
   expect(model.textContent).toContain("Claude Code 기본값");
@@ -102,6 +101,7 @@ function codexCard(core: Core, language = "en") {
       />
     </LanguageProvider>,
   );
+  chooseRole();
 }
 
 const codexOnly = async () => catalog.filter((each) => each.id === "codex");
@@ -163,7 +163,7 @@ test("asks for the model of an opencode bot, which runs on a model key alone, be
   ).toBeDefined();
   expect(screen.queryByText(/opencode auth login/)).toBeNull();
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Loa" } });
-  fireEvent.change(screen.getByLabelText("What is it for?"), {
+  fireEvent.change(screen.getByLabelText("Instructions"), {
     target: { value: "Plans my week" },
   });
   const create = screen.getByRole<HTMLButtonElement>("button", {
@@ -201,7 +201,7 @@ test("makes an opencode bot on a free model, whose tasks run on none that needs 
   );
   await screen.findByText(/opencode runs on a model key/);
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Loa" } });
-  fireEvent.change(screen.getByLabelText("What is it for?"), {
+  fireEvent.change(screen.getByLabelText("Instructions"), {
     target: { value: "Plans my week" },
   });
   const choose = (field: string, model: RegExp) => {
@@ -262,6 +262,7 @@ function card(core: Core, place?: ListingState, cancel?: () => void) {
       />
     </PlaceStateContext.Provider>,
   );
+  chooseRole();
 }
 
 test("says beside a Create that is off why it is off", async () => {
@@ -278,14 +279,12 @@ test("says beside a Create that is off why it is off", async () => {
   const create = await screen.findByRole("button", { name: "Create bot" });
 
   expect(create.hasAttribute("disabled")).toBe(true);
-  expect(
-    screen.getByText("Give it a name and say what it is for."),
-  ).toBeDefined();
+  expect(screen.getByText("Give it a name and instructions.")).toBeDefined();
 
   fireEvent.change(screen.getByLabelText("Name"), {
     target: { value: "Ada" },
   });
-  fireEvent.change(screen.getByLabelText("What is it for?"), {
+  fireEvent.change(screen.getByLabelText("Instructions"), {
     target: { value: "Keeps my week" },
   });
 
@@ -310,7 +309,7 @@ test("says nothing beside a Create that is on", async () => {
   fireEvent.change(await screen.findByLabelText("Name"), {
     target: { value: "Ada" },
   });
-  fireEvent.change(screen.getByLabelText("What is it for?"), {
+  fireEvent.change(screen.getByLabelText("Instructions"), {
     target: { value: "Keeps my week" },
   });
 
@@ -392,7 +391,7 @@ test("makes no bot on a PC with no engine, until one is installed", async () => 
   fireEvent.change(screen.getByLabelText("Name"), {
     target: { value: "Loa" },
   });
-  fireEvent.change(screen.getByLabelText("What is it for?"), {
+  fireEvent.change(screen.getByLabelText("Instructions"), {
     target: { value: "Plans my week" },
   });
   const create = screen.getByRole<HTMLButtonElement>("button", {
@@ -432,7 +431,7 @@ const workKey: Secret = {
 
 const written = () => {
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Loa" } });
-  fireEvent.change(screen.getByLabelText("What is it for?"), {
+  fireEvent.change(screen.getByLabelText("Instructions"), {
     target: { value: "Plans my week" },
   });
   return screen.getByRole<HTMLButtonElement>("button", { name: "Create bot" });
@@ -458,6 +457,7 @@ test("makes a bot on a chosen key with no sign-in, and gives it the key", async 
       openAccounts={openAccounts}
     />,
   );
+  chooseRole();
   const picker = await screen.findByRole("combobox", { name: "Model key" });
   const create = written();
   await waitFor(() => expect(create.disabled).toBe(true));
@@ -497,6 +497,7 @@ test("makes a bot on the one model its key allows, with none to pick", async () 
       openAccounts={openAccounts}
     />,
   );
+  chooseRole();
   const picker = await screen.findByRole("combobox", { name: "Model key" });
   const create = written();
 
@@ -539,6 +540,7 @@ const unkeyedCard = async (kept: boolean) => {
       openAccounts={openAccounts}
     />,
   );
+  chooseRole();
   const picker = await screen.findByRole("combobox", { name: "Model key" });
   const create = written();
   fireEvent.change(picker, { target: { value: "work" } });
@@ -564,7 +566,7 @@ test("locks all but the key once the bot is made", async () => {
   const locked = (element: HTMLElement) => element.matches(":disabled");
 
   expect(locked(screen.getByLabelText("Name"))).toBe(true);
-  expect(locked(screen.getByLabelText("What is it for?"))).toBe(true);
+  expect(locked(screen.getByLabelText("Instructions"))).toBe(true);
   expect(locked(screen.getByRole("combobox", { name: "Model" }))).toBe(true);
   expect(locked(card.picker)).toBe(false);
   // A key that does not allow the model the bot has is not offered.
@@ -586,6 +588,7 @@ test("leads someone signed out with no key to where one is made", async () => {
       />
     </ConnectorsOpener.Provider>,
   );
+  chooseRole();
 
   fireEvent.click(
     await screen.findByRole("button", { name: "Add a model key" }),

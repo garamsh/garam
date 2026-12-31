@@ -1647,3 +1647,48 @@ final sessionsTexts = <(String, double, int, int)>[
   ('name', 16.5, 600, _foreground),
   ('note', 14.5, 400, _muted),
 ];
+
+// The account's list is another (b-differ): on the chat list, where a
+// chat's words are written and in the settings.
+
+const differChatsIos = <Drawn>[
+  ('box', 16, 111, 468, 69),
+  ('words', 32, 123, null, 45),
+  ('button', 384.6, 123.5, 87.4, 44),
+];
+
+const differChatsAndroid = <Drawn>[
+  ('box', 16, 104, 468, 69),
+  ('words', 32, 116, null, 45),
+  ('button', 384.6, 116.5, 87.4, 44),
+];
+
+const differChatIos = <Drawn>[
+  ('box', 12, 787, 476, 69),
+  ('words', 28, 799, null, 45),
+  ('button', 388.6, 799.5, 87.4, 44),
+];
+
+const differChatAndroid = <Drawn>[
+  ('box', 12, 797, 476, 69),
+  ('words', 28, 809, null, 45),
+  ('button', 388.6, 809.5, 87.4, 44),
+];
+
+const differSettingsIos = <Drawn>[
+  ('section', 0, 111, 500, 41),
+  ('box', 16, 156, 468, 69),
+  ('button', 384.6, 168.5, 87.4, 44),
+  ('this row', 0, 235, 500, 68),
+];
+
+const differSettingsAndroid = <Drawn>[
+  ('section', 0, 104, 500, 41),
+  ('box', 16, 149, 468, 69),
+  ('button', 384.6, 161.5, 87.4, 44),
+  ('this row', 0, 228, 500, 68),
+];
+
+final differTexts = <(String, double, int, int)>[
+  ('words', 15.5, 600, _foreground),
+];

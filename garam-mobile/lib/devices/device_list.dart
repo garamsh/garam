@@ -16,6 +16,7 @@ import 'add_show_screen.dart';
 import 'add_stop_screen.dart';
 import 'device_icon.dart';
 import 'devices_port.dart';
+import 'list_differs.dart';
 import 'number_entry_screen.dart';
 import 'number_show_screen.dart';
 import 'pc_words.dart';
@@ -30,10 +31,14 @@ class DeviceList extends StatefulWidget {
     required this.port,
     required this.now,
     this.adds,
+    this.onRelink,
   });
 
   final DevicesPort port;
   final DateTime Function() now;
+
+  /// Joins the account's list, where this phone is in another.
+  final VoidCallback? onRelink;
 
   /// The kind whose adding begins as the list is first shown.
   final DeviceKind? adds;
@@ -305,6 +310,8 @@ class _DeviceListState extends State<DeviceList> {
               ),
             ),
           ),
+          if (snapshot.data?.state == ListState.other)
+            ListDiffers(onRelink: widget.onRelink),
           if (snapshot.data?.state == ListState.behind)
             note(words.listBehind, palette.mutedForeground),
           if (snapshot.data?.state == ListState.forked)
@@ -313,9 +320,10 @@ class _DeviceListState extends State<DeviceList> {
             _DeviceRow(
               device,
               now: widget.now,
-              onRemove: snapshot.data?.state == ListState.forked
-                  ? null
-                  : () => _remove(device),
+              onRemove: switch (snapshot.data?.state) {
+                ListState.forked || ListState.other => null,
+                _ => () => _remove(device),
+              },
             ),
           if (_failed case final failed?)
             note(switch (failed) {
@@ -341,7 +349,8 @@ class _DeviceListState extends State<DeviceList> {
               ),
             ),
           ],
-          if (snapshot.data?.state != ListState.forked)
+          if (snapshot.data?.state
+              case ListState.latest || ListState.behind || null)
             Semantics(
               container: true,
               button: true,

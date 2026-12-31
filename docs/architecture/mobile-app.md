@@ -238,8 +238,10 @@ until Cowork is read there.
   unless the system gave up its approval key, and then it may begin anew.
 - **The linking screen opens by itself only where garam answered** and
   this phone is in no list, or signs nothing. A list on garam that is not
-  this phone's is said in a line on the home, which the person presses
-  (`specs/remote-devices` §5.8).
+  this phone's is said, with a press that leads to joining it, on the
+  home, over the chat list, where a chat's words are written and in the
+  settings' devices, which then show this phone alone
+  (`lib/devices/list_differs.dart`, `specs/remote-devices` §5.8).
 - **The devices signed in are listed in the settings**
   (`lib/sign_ins/sessions_screen.dart`), this phone first and with no way
   to sign it out there, since that is the settings' own. Each other one

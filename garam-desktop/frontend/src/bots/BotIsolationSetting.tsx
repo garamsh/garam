@@ -196,6 +196,7 @@ export function BotIsolationSetting({
                 <p>{t("unisolate.onStops")}</p>
                 <p>{t("unisolate.onDevices")}</p>
                 <p>{t("unisolate.onKeeps", { name: called })}</p>
+                <p>{t("unisolate.onSignIns")}</p>
               </div>
             </AlertDialogDescription>
             <div className="flex justify-end gap-2">

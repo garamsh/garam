@@ -51,8 +51,11 @@ export function taskPort(
       deletes: task.deletes,
     };
   };
+  // Whom the share question of a task names, by ID.
+  const named = new Map<string, string>();
   const unshared = (task: worktask.Task): Unshared[] => {
     read.set(task.id, { over: task.last.id, version: task.version });
+    if (task.unshared?.length) named.set(task.id, task.assignee.id);
     return (task.unshared ?? []).map((page) => ({
       link: page.link,
       title: page.title,
@@ -191,6 +194,7 @@ export function taskPort(
           ),
         ),
       ),
-    share: (task, link) => call(calls.share(org, task, link)),
+    share: (task, link) =>
+      call(calls.share(org, task, link, named.get(task) ?? "")),
   };
 }

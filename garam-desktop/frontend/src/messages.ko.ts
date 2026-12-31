@@ -338,6 +338,8 @@ export const ko: Record<Word, string> = {
   "groups.leadShort": "그룹은 리더를 통해 움직입니다.",
   ...settingsKo,
   "error.app.unanswered": "제때 답이 없습니다",
+  "error.task.assignee_changed":
+    "담당자가 바뀌어 아무것도 공유하지 않았습니다.",
   "error.skill.changed": "본 뒤에 글이 바뀌었습니다. 다시 확인하세요.",
   "error.skill.tooMany": "스킬을 더 보관할 수 없습니다.",
   "error.skill.botFull": "봇에게 스킬을 더 줄 수 없습니다.",

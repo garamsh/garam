@@ -79,10 +79,11 @@ export function Move(space: string, id: string, d: worktask$0.MoveDraft): $Cance
 }
 
 /**
- * Share lets a task's assignee edit one page the task links.
+ * Share lets a task's assignee, the one shown to the person, edit one
+ * page the task links.
  */
-export function Share(org: string, id: string, link: string): $CancellablePromise<void> {
-    return $Call.ByID(4165176084, org, id, link);
+export function Share(org: string, id: string, link: string, assignee: string): $CancellablePromise<void> {
+    return $Call.ByID(4165176084, org, id, link, assignee);
 }
 
 /**

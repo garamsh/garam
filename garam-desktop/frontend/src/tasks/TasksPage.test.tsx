@@ -11,6 +11,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import type * as worktask from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/worktask";
 import type { CoworkCore } from "../core/coworkCore";
 import type { WorkTaskCalls } from "../core/workTasks";
+import type { TaskDetail } from "@garam/design/task-pages/model";
 import { taskPort } from "./taskPort";
 import { TasksPage } from "./TasksPage";
 
@@ -168,11 +169,13 @@ test("shares one page alone when the person says so", async () => {
   const made = calls();
   const port = taskPort("acme", "Acme", made, async () => []);
 
+  await port.give!({ id: "a" } as TaskDetail, "bot-1");
   await port.share!("a", "grn:acme/iam/document/d");
 
   expect(made.share).toHaveBeenCalledWith(
     "acme",
     "a",
     "grn:acme/iam/document/d",
+    jin.id,
   );
 });

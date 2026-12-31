@@ -26,6 +26,9 @@ const own = "pc:"
 // Own says whether this PC made the row id.
 func Own(id string) bool { return strings.HasPrefix(id, own) }
 
+// MailID is the ID of the row of this PC's mail id.
+func MailID(id string) string { return own + "mail:" + id }
+
 // OfTask says whether the row id is one of a personal task's.
 func OfTask(id string) bool { _, ok := taskOf(id); return ok }
 

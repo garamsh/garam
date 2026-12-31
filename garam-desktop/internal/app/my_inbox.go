@@ -72,6 +72,11 @@ func (s *MyInboxService) ownRows(ctx context.Context) (own ownRead) {
 		own.failed = errors.Join(own.failed, err)
 	}
 	own.rows, own.unread = append(own.rows, waiting...), unread
+	mail, err := s.mailRows(ctx, s.now().AddDate(-inboxKept, 0, 0))
+	if err != nil {
+		own.failed = errors.Join(own.failed, err)
+	}
+	own.rows = append(own.rows, mail...)
 	if own.locked != nil && len(own.rows) == 0 {
 		return own
 	}
@@ -81,9 +86,13 @@ func (s *MyInboxService) ownRows(ctx context.Context) (own ownRead) {
 		return own
 	}
 	for i := range own.rows {
-		m := marks[own.rows[i].ID]
+		m, marked := marks[own.rows[i].ID]
+		// What the mail says of being read holds until the reader marks.
+		if marked {
+			own.rows[i].Read = m.Read
+		}
 		// One that has ended is put away, whatever was marked before.
-		own.rows[i].Read, own.rows[i].Done = m.Read || own.rows[i].Done, m.Done || own.rows[i].Done
+		own.rows[i].Read, own.rows[i].Done = own.rows[i].Read || own.rows[i].Done, m.Done || own.rows[i].Done
 		if !m.Later.IsZero() {
 			own.rows[i].Later = &m.Later
 		}
@@ -244,6 +253,8 @@ func (s *MyInboxService) markOwn(ctx context.Context, ids []string, m inbox.Mark
 		return mine.locked
 	}
 	rows := mine.rows
+	// A mail already read stays read where only another mark is set.
+	read, mails := map[string]inbox.Mark{}, []string{}
 	for _, id := range ids {
 		i := slices.IndexFunc(rows, func(r inbox.Row) bool { return r.ID == id })
 		if i < 0 {
@@ -251,6 +262,20 @@ func (s *MyInboxService) markOwn(ctx context.Context, ids []string, m inbox.Mark
 		}
 		if m.Done != nil && *m.Done && (rows[i].Ask != nil || waits(rows[i])) {
 			return inbox.ErrYourTurn
+		}
+		if rows[i].Kind == "mail" {
+			read[id] = inbox.Mark{Read: rows[i].Read}
+			mails = append(mails, rows[i].Of.ID)
+		}
+	}
+	if err := s.marks.Start(ctx, read); err != nil {
+		return err
+	}
+	if m.Read != nil && *m.Read {
+		for _, id := range mails {
+			if err := s.waiting.Asked.MarkRead(ctx, id); err != nil {
+				return err
+			}
 		}
 	}
 	return s.marks.Set(ctx, ids, change)

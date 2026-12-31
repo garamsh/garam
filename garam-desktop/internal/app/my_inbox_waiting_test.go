@@ -16,6 +16,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/inbox"
 	inboxsqlite "github.com/garamsh/garam/garam-desktop/internal/inbox/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/siteaddress"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
 	"github.com/garamsh/garam/lib/card"
@@ -29,6 +30,15 @@ type ownerAsked struct {
 	tasks    []bottool.HeldTask
 	cards    []cardask.Card
 	tasksErr error
+	mails    []message.Mail
+	read     []string
+}
+
+func (o *ownerAsked) Exchanged(context.Context, string) ([]message.Mail, error) { return o.mails, nil }
+
+func (o *ownerAsked) MarkRead(_ context.Context, id string) error {
+	o.read = append(o.read, id)
+	return nil
 }
 
 func (o *ownerAsked) HeldMessages(context.Context) ([]message.Message, error) { return o.messages, nil }
@@ -178,4 +188,37 @@ func TestMyInboxService_WhatWaitsHereIsListedAndMarkedBeforeTheTasksMove(t *test
 	err := s.Mark(t.Context(), inbox.Marks{IDs: []string{"pc:task:t1:m1"}, Read: yes()})
 	code, _, _ := errorx.CodeOf(err)
 	assert.Equal(t, "cowork.tasks_moving", code)
+}
+
+func TestMyInboxService_AMailToTheOwnerIsARowThatKeepsItsReadMark(t *testing.T) {
+	now := time.Date(2027, 1, 1, 9, 0, 0, 0, time.UTC)
+	mail := func(id, from, to string, at time.Time, read bool) message.Mail {
+		return message.Mail{Message: message.Message{ID: id, Sender: from, Recipient: to, Body: "hello\nmore", SentAt: at}, Read: read}
+	}
+	asked := &ownerAsked{mails: []message.Mail{
+		mail("new", "rex", participant.OwnerID, now, false),
+		mail("seen", "rex", participant.OwnerID, now, true),
+		mail("sent", participant.OwnerID, "rex", now, true),
+		mail("old", "rex", participant.OwnerID, now.AddDate(-2, 0, 0), true),
+	}}
+	s := inboxOfWaiting(t, asked, nil, func() time.Time { return now })
+
+	list := inboxList(t, s, false)
+
+	require.ElementsMatch(t, []string{"pc:mail:new", "pc:mail:seen"}, rowIDs(list.Rows))
+	assert.Equal(t, 1, list.Unread)
+	assert.Zero(t, list.Yours)
+	for _, r := range list.Rows {
+		assert.Equal(t, "hello", r.Line)
+		assert.Equal(t, "mail", r.Reply)
+	}
+
+	require.NoError(t, s.Mark(t.Context(), inbox.Marks{IDs: []string{"pc:mail:seen"}, Done: yes()}))
+	done := inboxList(t, s, true)
+	require.Len(t, done.Rows, 1)
+	assert.True(t, done.Rows[0].Read, "putting it away does not make it unread")
+	assert.Empty(t, asked.read)
+
+	require.NoError(t, s.Mark(t.Context(), inbox.Marks{IDs: []string{"pc:mail:new"}, Read: yes()}))
+	assert.Equal(t, []string{"new"}, asked.read)
 }

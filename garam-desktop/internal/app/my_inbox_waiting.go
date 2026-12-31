@@ -10,6 +10,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/inbox"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/siteaddress"
 )
 
@@ -22,6 +23,9 @@ type OwnerAsked interface {
 	GrantRequests(ctx context.Context) ([]message.Request, error)
 	OwnerAsks(ctx context.Context) ([]message.Ask, error)
 	OpenCards(ctx context.Context) ([]cardask.Card, error)
+	// Exchanged and MarkRead are the mail of the bots on this PC.
+	Exchanged(ctx context.Context, participant string) ([]message.Mail, error)
+	MarkRead(ctx context.Context, id string) error
 }
 
 // SiteNames are the names the bots' secrets go to inside a network.
@@ -108,6 +112,35 @@ func (s *MyInboxService) waitingRows(ctx context.Context) ([]inbox.Row, bool, er
 		rows = append(rows, row)
 	}
 	return rows, len(failed) > 0, nil
+}
+
+// mailRows are the mail sent to the owner since the time given, and any
+// older one still unread.
+func (s *MyInboxService) mailRows(ctx context.Context, since time.Time) ([]inbox.Row, error) {
+	if s.waiting == nil {
+		return nil, nil
+	}
+	mails, err := s.waiting.Asked.Exchanged(ctx, participant.OwnerID)
+	if err != nil {
+		return nil, err
+	}
+	var rows []inbox.Row
+	for _, m := range mails {
+		if m.Recipient != participant.OwnerID || (m.Read && m.SentAt.Before(since)) {
+			continue
+		}
+		id := inbox.MailID(m.ID)
+		from := s.waiting.sender(ctx, m.Sender)
+		if m.Standing != "" {
+			from.Standing = string(m.Standing)
+		}
+		rows = append(rows, inbox.Row{
+			ID: id, At: m.SentAt, Kind: "mail", Link: id, Of: inbox.Subject{Type: "mail", ID: m.ID},
+			From: from, Line: inbox.FirstLine(m.Body), Turn: inbox.TurnNone, Reply: "mail",
+			Preview: "read", Read: m.Read,
+		})
+	}
+	return rows, nil
 }
 
 func botOf(row inbox.Row) string {

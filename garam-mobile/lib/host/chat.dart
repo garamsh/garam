@@ -150,6 +150,7 @@ final class WorkStep {
     this.output,
     this.outputCut = false,
     this.exitCode,
+    this.lasted,
   });
 
   final String id;
@@ -164,6 +165,11 @@ final class WorkStep {
   /// Whether the PC has more of [output].
   final bool outputCut;
   final int? exitCode;
+
+  /// How long it took, null until it ended.
+  final Duration? lasted;
 }
 
-enum StepStatus { running, done, failed, cancelled, unknown }
+/// How a step stands. A state this app does not know is read as
+/// [running].
+enum StepStatus { running, done, failed, cancelled }

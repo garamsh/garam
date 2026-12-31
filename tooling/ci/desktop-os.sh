@@ -1,12 +1,16 @@
 #!/bin/sh
 # desktop-os checks the desktop app on the system it runs on, macOS or
 # Windows: what each system does of its own is tested there, the app is
-# built, and it is started and pictured. A Linux runner reaches none of
-# this (ci.md §One entry point per task).
+# built, it is started and pictured, and it is packaged: a disk image on
+# macOS, an MSIX package on Windows, neither signed for anyone to
+# install. A Linux runner reaches none of this (ci.md §One entry point
+# per task).
 #
 # Usage: tooling/ci/desktop-os.sh, from the repository root, with the
 # page already built in garam-desktop/frontend/dist. The picture of the
-# first screen is left at garam-desktop/packaging/out/first-screen.png.
+# first screen is left at garam-desktop/packaging/out/first-screen.png,
+# and the package beside it. VERSION is the release's, x.y.z, where one
+# is built.
 #
 # On macOS it keeps and forgets values in the Keychain of whoever runs
 # it, and starts the app for them, so it is a runner's to run.
@@ -29,6 +33,11 @@ esac
 cd garam-desktop
 out=packaging/out
 mkdir -p "$out"
+version=${VERSION:-0.0.1}
+stamp=${VERSION:+-X github.com/garamsh/garam/garam-desktop/internal/app.Version=$VERSION}
+# Go links a .syso file beside the command into the build its name
+# names, which is how the Windows executable takes its icon.
+go run ./packaging/icons -svg packaging/garam-desktop.svg -out "$out/icons" -syso cmd/garam-desktop/rsrc_windows_amd64.syso
 
 # The Keychain waits on a person for as long as they take, so a prompt
 # ends as a failure and not as a job that hangs. A Windows runner writes
@@ -40,11 +49,22 @@ go test -count=1 -timeout 6m $packages
 go test -count=1 -timeout 3m -run '^TestCoworkFiles' ./internal/app/
 
 if test "$os" = windows; then
-	CGO_ENABLED=0 go build -tags production -trimpath -buildvcs=false -ldflags='-w -s -H windowsgui' \
+	GOARCH=amd64 CGO_ENABLED=0 go build -tags production -trimpath -buildvcs=false -ldflags="-w -s -H windowsgui $stamp" \
 		-o "$out/garam-desktop.exe" ./cmd/garam-desktop
 	echo "desktop-os: built $out/garam-desktop.exe"
 	powershell -NoProfile -ExecutionPolicy Bypass -File ../tooling/ci/desktop-smoke.ps1 \
 		-Exe "$out/garam-desktop.exe" -Shot "$out/first-screen.png"
+	package=$out/msix
+	rm -rf "$package"
+	mkdir -p "$package/Assets"
+	cp "$out/garam-desktop.exe" "$package/"
+	cp "$out/icons/"*.png "$package/Assets/"
+	sed "s/@VERSION@/$version/" packaging/windows/AppxManifest.xml >"$package/AppxManifest.xml"
+	# The newest makeappx of the Windows SDKs installed here. Its flags
+	# start with a slash, which this shell would read as a path.
+	makeappx=$(ls -d "/c/Program Files (x86)/Windows Kits/10/bin/"*/x64/makeappx.exe | sort -V | tail -1)
+	MSYS_NO_PATHCONV=1 "$makeappx" pack /o /d "$(cygpath -w "$package")" /p "$(cygpath -w "$out/garam.msix")"
+	echo "desktop-os: packaged $out/garam.msix"
 	exit
 fi
 
@@ -53,8 +73,10 @@ fi
 app=$out/garam.app
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS"
-go build -tags production -trimpath -buildvcs=false -ldflags='-w -s' -o "$app/Contents/MacOS/garam-desktop" ./cmd/garam-desktop
-printf '%s' '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>sh.garam.desktop</string><key>CFBundleName</key><string>garam</string><key>CFBundleExecutable</key><string>garam-desktop</string><key>CFBundlePackageType</key><string>APPL</string><key>NSHighResolutionCapable</key><true/></dict></plist>' >"$app/Contents/Info.plist"
+GOARCH=arm64 go build -tags production -trimpath -buildvcs=false -ldflags="-w -s $stamp" -o "$app/Contents/MacOS/garam-desktop" ./cmd/garam-desktop
+mkdir -p "$app/Contents/Resources"
+cp "$out/icons/garam.icns" "$app/Contents/Resources/"
+sed "s/@VERSION@/$version/g" packaging/macos/Info.plist >"$app/Contents/Info.plist"
 codesign -s - -f "$app"
 echo "desktop-os: built $app"
 log=$PWD/$out/app.log
@@ -66,4 +88,11 @@ if ! pgrep -x garam-desktop >/dev/null; then
 fi
 screencapture -x "$out/first-screen.png"
 pkill -x garam-desktop
+image=$out/image
+rm -rf "$image"
+mkdir -p "$image"
+cp -R "$app" "$image/"
+ln -s /Applications "$image/Applications"
+hdiutil create -volname garam -srcfolder "$image" -ov -format UDZO "$out/garam.dmg"
+echo "desktop-os: packaged garam-desktop/$out/garam.dmg"
 echo "desktop-os: the app ran for 20 seconds, pictured at garam-desktop/$out/first-screen.png"

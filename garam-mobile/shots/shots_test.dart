@@ -10,6 +10,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:garam_mobile/design/small_button.dart';
 import 'package:garam_mobile/devices/page_tile.dart';
 import 'package:garam_mobile/notices/notices_port.dart';
 import 'package:garam_mobile/notices/notify_ask_screen.dart';
@@ -224,6 +225,76 @@ Future<void> _save(WidgetTester tester, String name) async {
     File('${_out.path}/$name.png').writeAsBytesSync(png!.buffer.asUint8List());
   });
 }
+
+/// The account's list is another: the chat list, a chat or the settings.
+Future<void> _showDiffer(
+  WidgetTester tester,
+  Phone phone,
+  String state, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  await _show(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    tab: state == 'settings' ? AppTab.home : AppTab.chat,
+    host: state == 'chat' ? _OtherWithChats() : const _Other(),
+    link: FakeLink(),
+    devices: FakeDevices()..state = ListState.other,
+  );
+  if (state == 'chat') await tester.tap(find.byType(ChatRow).first);
+  if (state == 'settings') {
+    await tester.tap(find.text('홈'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('설정'));
+  }
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+  await _loadImages(tester);
+}
+
+class _Other extends UnlinkedHost {
+  const _Other();
+
+  @override
+  Stream<Home> watchHome() => Stream.value(const OtherListHome());
+}
+
+class _OtherWithChats extends FakeHost {
+  @override
+  Stream<Home> watchHome() => Stream.value(const OtherListHome());
+}
+
+Map<String, Finder> _differParts() {
+  final box = find
+      .ancestor(
+        of: find.textContaining('것과 다릅니다').hitTestable(),
+        matching: find.byType(DecoratedBox),
+      )
+      .first;
+  return {
+    'box': box,
+    'words': find.textContaining('것과 다릅니다').hitTestable(),
+    'button': _within(
+      find.widgetWithText(SmallButton, '다시 연결').hitTestable(),
+      find.byType(Container),
+    ),
+  };
+}
+
+Map<String, Finder> _differSettingsParts() => {
+  'section': find
+      .ancestor(of: find.text('기기'), matching: find.byType(Padding))
+      .first,
+  ..._differParts(),
+  'this row': find
+      .ancestor(of: find.text('샘의 iPhone'), matching: find.byType(Container))
+      .first,
+};
 
 /// The signed-in devices, from the settings, stopped at [state].
 Future<void> _showSessions(
@@ -2433,6 +2504,33 @@ void main() {
   }
 
   for (final phone in [_iphone, _android]) {
+    testWidgets('another list: ${phone.name}', (tester) async {
+      debugDefaultTargetPlatformOverride = phone.platform;
+      for (final theme in [ThemeMode.light, ThemeMode.dark]) {
+        for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
+          for (final state in ['chats', 'chat', 'settings']) {
+            await _showDiffer(
+              tester,
+              phone,
+              state,
+              theme: theme,
+              textScale: scale,
+            );
+            expect(tester.takeException(), isNull, reason: '$state $size');
+            await _save(
+              tester,
+              '${phone.name}-differ-$state-${theme.name}$size',
+            );
+          }
+        }
+      }
+      debugDefaultTargetPlatformOverride = null;
+      tester.view.reset();
+      tester.platformDispatcher.clearAllTestValues();
+    });
+  }
+
+  for (final phone in [_iphone, _android]) {
     testWidgets('signed-in devices: ${phone.name}', (tester) async {
       debugDefaultTargetPlatformOverride = phone.platform;
       for (final theme in [ThemeMode.light, ThemeMode.dark]) {
@@ -3182,6 +3280,40 @@ void main() {
         drawings,
         texts,
         (phone) => _showSessions(tester, phone, state: state, size: framed),
+        parts,
+      );
+    }
+    for (final (state, drawings, parts) in [
+      (
+        'chats',
+        [
+          (_iphone, drawing.differChatsIos),
+          (_android, drawing.differChatsAndroid),
+        ],
+        _differParts,
+      ),
+      (
+        'chat',
+        [
+          (_iphone, drawing.differChatIos),
+          (_android, drawing.differChatAndroid),
+        ],
+        _differParts,
+      ),
+      (
+        'settings',
+        [
+          (_iphone, drawing.differSettingsIos),
+          (_android, drawing.differSettingsAndroid),
+        ],
+        _differSettingsParts,
+      ),
+    ]) {
+      await measure(
+        'differ $state',
+        drawings,
+        drawing.differTexts,
+        (phone) => _showDiffer(tester, phone, state, size: framed),
         parts,
       );
     }

@@ -90,11 +90,16 @@ void main() {
     expect(list.last.connected, isFalse);
   });
 
-  for (final standing in [
-    Standing.otherAccount,
-    Standing.otherList,
-    Standing.off,
-  ]) {
+  test('beside another list this phone alone is shown', () async {
+    world.standing = Standing.otherList;
+
+    final devices = await watched();
+
+    expect(devices.state, ListState.other);
+    expect(devices.devices.single.isThis, isTrue);
+  });
+
+  for (final standing in [Standing.otherAccount, Standing.off]) {
     test('a list that stands ${standing.name} shows nothing', () async {
       world.standing = standing;
 

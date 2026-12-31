@@ -108,7 +108,7 @@ void main() {
     final link = FakeLink();
     await open(tester, link, host: _Says(Stream.value(const OtherListHome())));
 
-    expect(find.textContaining('기기 목록이 이 휴대폰의 것과'), findsOneWidget);
+    expect(find.textContaining('이 휴대폰의 것과 다릅니다'), findsOneWidget);
     expect(find.text(_title), findsNothing);
   });
 

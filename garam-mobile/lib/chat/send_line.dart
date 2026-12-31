@@ -6,55 +6,98 @@ import '../design/theme.dart';
 import '../home/hidden_marks.dart';
 import '../l10n/app_localizations.dart';
 
-/// Where a send asked under the words above waits, on one line in the
-/// look of a work's: a press leads to allowing it.
+/// A send asked under the words above that waits to be allowed, asked
+/// as Home asks it: a press leads to allowing it.
 class SendLineView extends StatelessWidget {
-  const SendLineView({super.key, required this.pc, required this.onOpen});
+  const SendLineView({
+    super.key,
+    required this.pc,
+    required this.onOpen,
+    required this.gapAbove,
+  });
 
-  /// The PC to allow it on, named where this phone cannot.
+  /// The PC to answer on, named where this phone cannot.
   final String pc;
 
   /// Null where this phone cannot allow it.
   final VoidCallback? onOpen;
 
+  /// The room over it, which is no part of what is pressed.
+  final double gapAbove;
+
   @override
   Widget build(BuildContext context) {
     final words = Words.of(context);
-    final muted = paletteOf(context).mutedForeground;
+    final palette = paletteOf(context);
+    final asked = words.sendQuestion;
     // The name is set apart, so that it turns nothing but itself.
-    final said = onOpen == null
-        ? words.allowSendOn('\u2068${seen(pc)}\u2069')
-        : words.sendWaits;
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Semantics(
-        container: true,
-        button: onOpen != null,
-        onTap: onOpen,
-        excludeSemantics: true,
-        label: said,
-        child: InkWell(
+    final where = onOpen == null
+        ? words.answerOn('\u2068${seen(pc)}\u2069')
+        : null;
+    // The height of the first line, on which the mark is centred.
+    final first =
+        MediaQuery.textScalerOf(context).scale(SendLineMeasures.text.size) *
+        SendLineMeasures.text.height;
+    return Padding(
+      padding: EdgeInsets.only(top: gapAbove, bottom: ConversationMeasures.gap),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Semantics(
+          container: true,
+          button: onOpen != null,
           onTap: onOpen,
-          child: Padding(
-            padding: const EdgeInsets.only(
-              top: ConversationMeasures.gap,
-              bottom: WorkMeasures.reachBelow,
-            ),
+          excludeSemantics: true,
+          label: [asked, ?where].join(', '),
+          child: InkWell(
+            onTap: onOpen,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: WorkMeasures.height),
+              constraints: const BoxConstraints(
+                minHeight: SendLineMeasures.height,
+              ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
-                spacing: WorkMeasures.gap,
+                crossAxisAlignment: where == null
+                    ? CrossAxisAlignment.center
+                    : CrossAxisAlignment.start,
+                spacing: SendLineMeasures.gap,
                 children: [
-                  Line(LineIcon.clock, size: WorkMeasures.icon, color: muted),
+                  SizedBox(
+                    height: where == null ? SendLineMeasures.icon : first,
+                    child: Center(
+                      widthFactor: 1,
+                      child: Line(
+                        LineIcon.question,
+                        size: SendLineMeasures.icon,
+                        color: palette.warn,
+                      ),
+                    ),
+                  ),
                   Flexible(
-                    child: Text(said, style: WorkMeasures.text.style(muted)),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          asked,
+                          style: SendLineMeasures.text.style(
+                            palette.foreground,
+                          ),
+                        ),
+                        if (where != null)
+                          Text(
+                            where,
+                            style: SendLineMeasures.under.style(
+                              palette.mutedForeground,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                   if (onOpen != null)
                     Line(
                       LineIcon.chevronForward,
-                      size: WorkMeasures.chevron,
-                      color: muted,
+                      size: SendLineMeasures.chevron,
+                      color: palette.mutedForeground,
                     ),
                 ],
               ),

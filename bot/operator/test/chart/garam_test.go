@@ -116,16 +116,16 @@ func TestChart_RefusesGaramHalfOnAndAProxyWithGaramOff(t *testing.T) {
 	}
 }
 
-// mailboxValues render garam's controller binding, garam's mailbox.
+// machineValues render garam's controller binding.
 // The URL is not the origin, as behind a proxy, and garam's root is under a key other than the default.
-var mailboxValues = []string{
+var machineValues = []string{
 	"--set=connector.garamMachine.url=https://garam-machine.proxy-side.example:8443",
 	"--set=connector.garamMachine.origin=https://machine.garam.example",
 	"--set=connector.garamRoot.key=root.pem",
 }
 
-// mailboxProxyValues render garam's controller binding through a proxy.
-var mailboxProxyValues = append(slices.Clone(mailboxValues),
+// machineProxyValues render garam's controller binding through a proxy.
+var machineProxyValues = append(slices.Clone(machineValues),
 	"--set=proxy.url=http://proxy.example:3128", "--set=proxy.cidr=10.9.0.0/24")
 
 // controllerValues render a controller binding of the place's own, example, its trust under the
@@ -186,10 +186,10 @@ func TestChart_GivesTheManagerTheControllerBindingsGaramsAmongThem(t *testing.T)
 		want []map[string]any
 	}{
 		"no binding":         {nil, nil},
-		"garam's, direct":    {valueSets["mailbox"], []map[string]any{garam}},
-		"garam's, proxied":   {valueSets["mailbox proxy"], []map[string]any{proxied}},
+		"garam's, direct":    {valueSets["garam machine"], []map[string]any{garam}},
+		"garam's, proxied":   {valueSets["garam machine proxy"], []map[string]any{proxied}},
 		"the place's own":    {valueSets["controllers"], []map[string]any{example}},
-		"both, garam's last": {append(slices.Clone(mailboxValues), controllerValues...), []map[string]any{example, garam}},
+		"both, garam's last": {append(slices.Clone(machineValues), controllerValues...), []map[string]any{example, garam}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			objects := render(t, test.set...)
@@ -238,7 +238,7 @@ func TestChart_RefusesABindingWithoutTheConnectorMisnamedOrHalfDefined(t *testin
 		"named by no DNS label": {binding(`{"name":"Example",` + whole + `}`), "not a DNS label other than cluster"},
 		"named twice": {binding(`{"name":"example",` + whole + `},{"name":"example",` + whole + `}`),
 			"named twice"},
-		"named garam beside garam's": {append(binding(`{"name":"garam",`+whole+`}`), mailboxValues...),
+		"named garam beside garam's": {append(binding(`{"name":"garam",`+whole+`}`), machineValues...),
 			"named twice, or is garam's"},
 		"no message source": {binding(`{"name":"example","messageOrigin":"https://m.example","trust":{"configMap":"t"}}`),
 			"needs messageSourceUrl"},
@@ -253,25 +253,25 @@ func TestChart_RefusesABindingWithoutTheConnectorMisnamedOrHalfDefined(t *testin
 	}
 }
 
-func TestChart_RefusesTheMailboxHalfSetOrWithoutGaramOrTheConnector(t *testing.T) {
-	if _, err := template(t, mailboxValues...); err != nil {
-		t.Fatalf("control: the mailbox renders: %v", err)
+func TestChart_RefusesGaramMachineHalfSetOrWithoutGaramOrTheConnector(t *testing.T) {
+	if _, err := template(t, machineValues...); err != nil {
+		t.Fatalf("control: the binding renders: %v", err)
 	}
 	for name, test := range map[string]struct {
 		set  []string
 		want string
 	}{
-		"a URL without an origin": {mailboxValues[:1], "set together, or neither is"},
-		"an origin without a URL": {mailboxValues[1:2], "set together, or neither is"},
-		"an origin with a trailing slash": {append(slices.Clone(mailboxValues),
+		"a URL without an origin": {machineValues[:1], "set together, or neither is"},
+		"an origin without a URL": {machineValues[1:2], "set together, or neither is"},
+		"an origin with a trailing slash": {append(slices.Clone(machineValues),
 			"--set=connector.garamMachine.origin=https://machine.garam.example/"), "with no path or trailing slash"},
-		"an origin with an uppercase host": {append(slices.Clone(mailboxValues),
+		"an origin with an uppercase host": {append(slices.Clone(machineValues),
 			"--set=connector.garamMachine.origin=https://Machine.garam.example"), "with no path or trailing slash"},
-		"a proxy with a credential": {append(slices.Clone(mailboxValues),
+		"a proxy with a credential": {append(slices.Clone(machineValues),
 			"--set=proxy.url=http://user:pass@proxy.example:3128", "--set=proxy.cidr=10.9.0.0/24"),
 			"proxy.url carries a credential"},
-		caseGaramOff: {append(slices.Clone(mailboxValues), garamOffValues...), "where garam is off"},
-		caseConnectorOff: {append(slices.Clone(mailboxValues), connectorOffFlag),
+		caseGaramOff: {append(slices.Clone(machineValues), garamOffValues...), "where garam is off"},
+		caseConnectorOff: {append(slices.Clone(machineValues), connectorOffFlag),
 			"where the connector is off"},
 	} {
 		t.Run(name, func(t *testing.T) {

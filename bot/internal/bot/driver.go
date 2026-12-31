@@ -78,7 +78,7 @@ type DriverConfig struct {
 	// Credentials answers the credentials the host holds now, which no step of a task may show. Nil,
 	// none is held.
 	Credentials func() []string
-	// Drain stops the driver taking messages while it is set. Nil, it never is. A Mailbox's last
+	// Drain stops the driver taking messages while it is set. Nil, it never is. A ChatSource's last
 	// message done is not yet acknowledged while it is set (see Drain).
 	Drain *Drain
 	// UserLogin has the session's harness use the user's own login in place of the model gateway

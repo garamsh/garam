@@ -18,7 +18,7 @@ const (
 	headerBot        = "Garam-Bot"
 	headerNonce      = "DPoP-Nonce"
 	headerRetryAfter = "Retry-After"
-	// scopeMessage is the one scope the process's token asks for: the action of garam's mailbox, chat,
+	// scopeMessage is the one scope the process's token asks for: the action of garam's chat,
 	// room and presence routes (garam-server ADR 0374 decision 8).
 	scopeMessage = "iam:message.send"
 )

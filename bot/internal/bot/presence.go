@@ -29,13 +29,13 @@ const (
 )
 
 // presence tells garam whether the bot of a controller binding is at work (reportBotPresence), with the
-// token its mailbox is polled with. It sends the state alone: no word of the task, and no page.
+// token its chat is polled with. It sends the state alone: no word of the task, and no page.
 type presence struct {
-	mailbox *Mailbox
-	working func() bool
-	now     func() time.Time
-	sleep   func(ctx context.Context, d time.Duration) error
-	logger  *slog.Logger
+	controller *ControllerClient
+	working    func() bool
+	now        func() time.Time
+	sleep      func(ctx context.Context, d time.Duration) error
+	logger     *slog.Logger
 }
 
 // run reports until ctx ends: a change once presenceGap has passed, and every presenceEvery. A report
@@ -82,7 +82,7 @@ func (p *presence) run(ctx context.Context) {
 
 // report sends state once, and answers garam's status where it answered.
 func (p *presence) report(ctx context.Context, state string) (int, error) {
-	got, err := p.mailbox.cfg.request(ctx, p.mailbox.httpClient, http.MethodPut, "/presence", "",
+	got, err := p.controller.request(ctx, http.MethodPut, "/presence", "",
 		[]byte(`{"status":"`+state+`"}`))
 	if err != nil {
 		return 0, fmt.Errorf("report presence: %w", err)

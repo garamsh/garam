@@ -290,7 +290,7 @@ metadata: {name: garam-connector-runtime-class}
 
 // valueSets are the renders every invariant is checked on: the full values, the connector off, a
 // proxy, metrics on, the bots' workspaces, with the agent-sandbox
-// place too, garam off, garam's mailbox, directly and through a proxy, a controller binding of the
+// place too, garam off, garam's binding, directly and through a proxy, a controller binding of the
 // place's own, and the tool proxy.
 var valueSets = map[string][]string{
 	"full":          nil,
@@ -304,8 +304,8 @@ var valueSets = map[string][]string{
 	"agent-sandbox workspaces": sandboxWorkspaceValues,
 	caseGaramOff:               garamOffValues,
 	"garam off workspaces":     append(slices.Clone(garamOffValues), workspaceValues...),
-	"mailbox":                  mailboxValues,
-	"mailbox proxy":            mailboxProxyValues,
+	"garam machine":            machineValues,
+	"garam machine proxy":      machineProxyValues,
 	"controllers":              controllerValues,
 	"tool proxy":               proxyValues,
 }

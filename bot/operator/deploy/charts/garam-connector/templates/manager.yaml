@@ -10,7 +10,7 @@ metadata:
     {{- include "garam-connector.labels" . | nindent 4 }}
 ---
 {{- if ne $controllers "[]" }}
-# The place's controller bindings, garam's among them where its mailbox is on, which the manager gives
+# The place's controller bindings, garam's among them where garamMachine is set, which the manager gives
 # each Bot of one (operator ADR 0113).
 apiVersion: v1
 kind: ConfigMap

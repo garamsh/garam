@@ -161,7 +161,7 @@ func main() {
 			"The serving certificate names it.")
 	flag.StringVar(&o.garamAudience, "garam-audience", "",
 		"Garam's issuer identifier (GARAM_IDENTITY_ISSUER), the audience of the token a bot's process presents to "+
-			"garam's mailbox. Required where garam is on.")
+			"garam. Required where garam is on.")
 	flag.StringVar(&o.botTokenAudience, "bot-token-audience", bottoken.DefaultAudience,
 		"The audience a Bot's projected ServiceAccount token names for the bot token server.")
 	flag.StringVar(&o.toolRelayAddress, "tool-relay-address", "",

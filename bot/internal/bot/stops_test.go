@@ -59,7 +59,7 @@ func TestDriver_StopsTheTaskOfAMessageStoppedWhileItRuns(t *testing.T) {
 }
 
 func TestDriver_SaysNothingForTheBotWhereAStoppedTurnSaidNothing(t *testing.T) {
-	g := startGaram(t, time.Now)
+	g := startGaram(t)
 	out := &logs{}
 	source := chatBot(t, g, out)
 	p := startAdapter(t)

@@ -68,7 +68,7 @@ type Options struct {
 	// stops a workspace.
 	LoginFolders bool
 	// ControllerBindingFile holds the controller binding a Bot of a binding is given (runtime.md §The
-	// controller binding): its messages come from the mailbox of the binding's message source, under
+	// controller binding): its messages are the chat turns of the binding's message source, under
 	// the binding's origin and trust, addressed to the Bot's source (interface 1's OWN-2). It needs
 	// CredentialFile, the bot's controller token, and excludes InboxDir.
 	ControllerBindingFile string
@@ -176,7 +176,7 @@ func (s *service) runBot(ctx context.Context, bot *v1alpha1.Bot) error {
 	if err != nil {
 		return err
 	}
-	messages, mailbox, err := s.messages(bot, binding, token)
+	messages, controller, err := s.messages(bot, binding, token)
 	if err != nil {
 		return err
 	}
@@ -235,18 +235,18 @@ func (s *service) runBot(ctx context.Context, bot *v1alpha1.Bot) error {
 		if driver, err = NewDriver(config); err != nil {
 			return err
 		}
-		if source, ok := messages.(forgets); ok {
+		if source, ok := messages.(*ChatSource); ok {
 			source.Forgets(driver.ForgetConversation)
 		}
 		background(driver.Run)
 	}
-	if mailbox != nil {
+	if controller != nil {
 		wait := o.Sleep
 		if wait == nil {
 			wait = sleep
 		}
 		working := func() bool { return driver != nil && driver.Status().State == agent.SessionWorking }
-		p := &presence{mailbox: mailbox, working: working, now: o.Now, sleep: wait, logger: o.Logger}
+		p := &presence{controller: controller, working: working, now: o.Now, sleep: wait, logger: o.Logger}
 		background(p.run)
 	}
 	var availability Availability
@@ -384,10 +384,10 @@ func (s *service) placeClients(bot *v1alpha1.Bot, binding *messageBinding) (*Tok
 	return token, space, nil
 }
 
-// messages is the bot's message source: the mailbox of its controller binding with its chat beside it
-// where it is given one, the inbox where that is, and none otherwise. It answers the mailbox too, nil where
-// the source has none.
-func (s *service) messages(bot *v1alpha1.Bot, binding *messageBinding, token *TokenSource) (MessageSource, *Mailbox, error) {
+// messages is the bot's message source: the chat of its controller binding where it is given one, the
+// inbox where that is, and none otherwise. It answers the client of that controller too, nil where there is
+// none.
+func (s *service) messages(bot *v1alpha1.Bot, binding *messageBinding, token *TokenSource) (MessageSource, *ControllerClient, error) {
 	o := s.options
 	switch {
 	case binding == nil && o.InboxDir != "":
@@ -405,18 +405,17 @@ func (s *service) messages(bot *v1alpha1.Bot, binding *messageBinding, token *To
 	}
 	source, controlled := management.Source()
 	if !controlled || source.Controller != binding.Name {
-		// A Bot its binding does not name would poll a mailbox its controller holds for another.
+		// A Bot its binding does not name would poll what its controller holds for another.
 		return nil, nil, fmt.Errorf("%w: the Bot is not of the controller binding %s, so it has no source there", ErrBotInvalid, binding.Name)
 	}
-	mailbox, err := NewMailbox(MailboxConfig{
+	controller, err := NewControllerClient(ControllerConfig{
 		URL: binding.MessageSourceURL, Origin: binding.MessageOrigin, RootFile: binding.TrustFile,
-		Address: source.Record, Identity: token, Now: o.Now, Logger: o.Logger,
+		Address: source.Record, Identity: token, Logger: o.Logger,
 	})
 	if err != nil {
 		return nil, nil, err
 	}
-	// The chat turns people give the Bot are polled beside its mailbox, on the same binding (ADR 0105).
-	return NewBeside(mailbox, NewChatSource(mailbox), o.Sleep, o.Logger), mailbox, nil
+	return NewChatSource(controller), controller, nil
 }
 
 // The controller binding's configurations that fail the start.

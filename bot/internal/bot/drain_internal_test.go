@@ -88,63 +88,35 @@ func TestDrain_TakesTheMessageInHandThatAnotherProcessHeldAMomentAgo(t *testing.
 	lease := func(ids ...string) *leasing {
 		return &leasing{messages: ids, theirs: map[string]time.Time{"in-hand": time.Now().Add(30 * time.Second)}, given: map[string]int{}}
 	}
-	for name, sources := range map[string]func() (of MessageSource, another *leasing){
-		"one source": func() (MessageSource, *leasing) {
-			one := lease("in-hand", "another")
-			return one, one
-		},
-		"both of the first of two": func() (MessageSource, *leasing) {
-			one := lease("in-hand", "another")
-			return NewBeside(one, lease(), nil, nil), one
-		},
-		"both of the second of two": func() (MessageSource, *leasing) {
-			one := lease("in-hand", "another")
-			return NewBeside(lease(), one, nil, nil), one
-		},
-		"one of each": func() (MessageSource, *leasing) {
-			first := lease("another")
-			return NewBeside(first, lease("in-hand"), nil, nil), first
-		},
-	} {
-		t.Run(name, func(t *testing.T) {
-			synctest.Test(t, func(t *testing.T) {
-				d := &Drain{}
-				d.Resume("in-hand")
-				d.Set(true)
-				source, another := sources()
-				began := time.Now()
-				m, err := d.next(t.Context(), source, func(string) { t.Error("it is given up") })
-				assert.NoError(t, err)
-				assert.Equal(t, "in-hand", m.ID)
-				assert.Less(t, time.Since(began), time.Minute)
-				assert.Equal(t, 1, another.given["another"])
-			})
-		})
-	}
+	synctest.Test(t, func(t *testing.T) {
+		d, source := &Drain{}, lease("in-hand", "another")
+		d.Resume("in-hand")
+		d.Set(true)
+		began := time.Now()
+		m, err := d.next(t.Context(), source, func(string) { t.Error("it is given up") })
+		assert.NoError(t, err)
+		assert.Equal(t, "in-hand", m.ID)
+		assert.Less(t, time.Since(began), time.Minute)
+		assert.Equal(t, 1, source.given["another"])
+	})
 	t.Run("it does not come", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			for name, both := range map[string]bool{"one source": false, "two": true} {
-				d, another := &Drain{}, lease("another")
-				d.Resume("in-hand")
-				d.Set(true)
-				var source MessageSource = another
-				if both {
-					source = NewBeside(another, lease(), nil, nil)
-				}
-				unheld := make(chan string, 2)
-				taken := make(chan string, 1)
-				go func() {
-					m, _ := d.next(t.Context(), source, func(message string) { unheld <- message })
-					taken <- m.ID
-				}()
-				time.Sleep(resumeWait + time.Second)
-				synctest.Wait()
-				assert.Equal(t, "in-hand", <-unheld, name)
-				assert.Equal(t, 2, another.given["another"], "one of the three times is left")
-				d.Set(false)
-				assert.Equal(t, "another", <-taken, name)
-				assert.Equal(t, 2, another.given["another"], "it was kept")
-			}
+			d, source := &Drain{}, lease("another")
+			d.Resume("in-hand")
+			d.Set(true)
+			unheld := make(chan string, 2)
+			taken := make(chan string, 1)
+			go func() {
+				m, _ := d.next(t.Context(), source, func(message string) { unheld <- message })
+				taken <- m.ID
+			}()
+			time.Sleep(resumeWait + time.Second)
+			synctest.Wait()
+			assert.Equal(t, "in-hand", <-unheld)
+			assert.Equal(t, 2, source.given["another"], "one of the three times is left")
+			d.Set(false)
+			assert.Equal(t, "another", <-taken)
+			assert.Equal(t, 2, source.given["another"], "it was kept")
 		})
 	})
 }

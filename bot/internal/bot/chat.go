@@ -1,12 +1,10 @@
 package bot
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -74,7 +72,7 @@ type Answerer interface {
 }
 
 // ChatSource is the MessageSource of the chat turns garam hands a bot of a controller binding
-// (pollBotChat, garam-server ADR-0360), polled beside its Mailbox and on the same configuration, and
+// (pollBotChat, garam-server ADR-0360), which is all that starts a task of such a bot, and
 // the Answerer that posts each turn's answer into its conversation (replyBotChat). A poll names the
 // cursor of the last turn done, which acknowledges it; a turn handed out and not acknowledged is
 // handed out again, so its task identifier is derived from the turn's identifier.
@@ -84,8 +82,7 @@ type Answerer interface {
 // turn of a conversation so named (ADR 0110). It runs while the bot waits for a message, so between
 // tasks.
 type ChatSource struct {
-	cfg    MailboxConfig
-	client func() (*http.Client, error)
+	controller *ControllerClient
 
 	mu     sync.Mutex
 	cursor string
@@ -114,9 +111,9 @@ type heldTurn struct {
 	suggestion string
 }
 
-// NewChatSource returns the ChatSource polling beside mailbox, on its configuration and its client.
-func NewChatSource(mailbox *Mailbox) *ChatSource {
-	return &ChatSource{cfg: mailbox.cfg, client: mailbox.httpClient, held: map[string]heldTurn{}, forgotten: map[string]bool{}}
+// NewChatSource returns the ChatSource polling through controller.
+func NewChatSource(controller *ControllerClient) *ChatSource {
+	return &ChatSource{controller: controller, held: map[string]heldTurn{}, forgotten: map[string]bool{}}
 }
 
 // Forgets sets what has the Bot's workspace forget a conversation, as Driver.ForgetConversation does.
@@ -185,9 +182,7 @@ func (c *ChatSource) forgetOne(ctx context.Context, name string) {
 }
 
 func (c *ChatSource) warn(what string, err error) {
-	if c.cfg.Logger != nil {
-		c.cfg.Logger.Warn(what, "error", err)
-	}
+	c.controller.cfg.Logger.Warn(what, "error", err)
 }
 
 // fresh reports whether m is still to be run: it asks what was deleted since m was handed out, and a
@@ -394,12 +389,12 @@ func (c *ChatSource) Done(_ context.Context, m Message, _ agent.Outcome) error {
 // call makes one request of the bot's chat at route under its address, with the bot's token, and answers
 // garam's status and body.
 func (c *ChatSource) call(ctx context.Context, method, route, query string, payload []byte) (int, []byte, error) {
-	got, err := c.cfg.request(ctx, c.client, method, route, query, payload)
+	got, err := c.controller.request(ctx, method, route, query, payload)
 	if err != nil {
 		return 0, nil, fmt.Errorf("reach the chat: %w", err)
 	}
 	if got.status == http.StatusUnauthorized {
-		c.cfg.Identity.Refused(got.token)
+		c.controller.cfg.Identity.Refused(got.token)
 	}
 	if got.status == http.StatusTooManyRequests {
 		if seconds, err := strconv.Atoi(got.header.Get(headerRetryAfter)); err == nil && seconds > 0 {
@@ -407,63 +402,6 @@ func (c *ChatSource) call(ctx context.Context, method, route, query string, payl
 		}
 	}
 	return got.status, got.body, nil
-}
-
-// garamAnswer is garam's answer to a request, and the token the request carried.
-type garamAnswer struct {
-	token  string
-	status int
-	header http.Header
-	body   []byte
-}
-
-// errNoControllerToken is a request made before the first token, or after one expired or was refused.
-var errNoControllerToken = errors.New("the bot holds no controller token")
-
-// request makes one request of the bot at route under its address, with the bot's token and a proof of
-// it. Its error names no URL, so no cursor.
-func (cfg MailboxConfig) request(ctx context.Context, clientOf func() (*http.Client, error), method, route, query string, payload []byte) (garamAnswer, error) {
-	token := cfg.Identity.Token()
-	if token == "" {
-		return garamAnswer{}, errNoControllerToken
-	}
-	client, err := clientOf()
-	if err != nil {
-		return garamAnswer{}, err
-	}
-	// The address is one segment, as the mailbox's is.
-	path := "/bots/" + url.PathEscape(cfg.Address) + route
-	proof, err := cfg.Identity.Proof(method, cfg.Origin+path, token)
-	if err != nil {
-		return garamAnswer{}, err
-	}
-	var reader io.Reader
-	if payload != nil {
-		reader = bytes.NewReader(payload)
-	}
-	request, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(cfg.URL, "/")+path+query, reader)
-	if err != nil {
-		return garamAnswer{}, err
-	}
-	request.Header.Set("Authorization", "DPoP "+token)
-	request.Header.Set(headerProof, proof)
-	if payload != nil {
-		request.Header.Set("Content-Type", "application/json")
-	}
-	response, err := client.Do(request)
-	if err != nil {
-		var failed *url.Error
-		if errors.As(err, &failed) {
-			err = failed.Err
-		}
-		return garamAnswer{}, err
-	}
-	defer func() { _ = response.Body.Close() }()
-	body, err := io.ReadAll(io.LimitReader(response.Body, maxDelivery))
-	if err != nil {
-		return garamAnswer{}, fmt.Errorf("read the answer: %w", err)
-	}
-	return garamAnswer{token: token, status: response.StatusCode, header: response.Header, body: body}, nil
 }
 
 // chatRefusal is garam's refusal of a chat call, which names the status and the code and nothing of the

@@ -41,7 +41,7 @@ type Config struct {
 	Certificates Certificates
 	// Delegation makes the delegation exchange with garam for a bot's process, bound to the key of its
 	// proof, and GaramAudience is the audience of the token it asks for: garam's issuer identifier, which
-	// its mailbox route takes. Delegation nil, garam is off: no Bot holds a garam identity, so every call is
+	// its routes take. Delegation nil, garam is off: no Bot holds a garam identity, so every call is
 	// answered 403 unknown_bot before its credential is read (ADR 0099 decision 3).
 	Delegation    Delegator
 	GaramAudience string

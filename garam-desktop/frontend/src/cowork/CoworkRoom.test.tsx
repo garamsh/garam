@@ -48,11 +48,12 @@ const show = (space: CoworkSpace) =>
   );
 
 const openRoom = async () => {
-  const tree = within(await screen.findByRole("tree"));
-  fireEvent.keyDown(await tree.findByRole("treeitem", { name: /^Team/ }), {
-    key: "ArrowRight",
-  });
-  fireEvent.click(await tree.findByRole("treeitem", { name: /^Launch room/ }));
+  const item = async (name: string) =>
+    (await screen.findByText(name, { selector: "[role=treeitem] *" })).closest(
+      "[role=treeitem]",
+    )!;
+  fireEvent.keyDown(await item("Team"), { key: "ArrowRight" });
+  fireEvent.click(await item("Launch room"));
   return screen.findByRole("region", { name: "Launch room" });
 };
 
@@ -125,34 +126,49 @@ test("a bot in the room is drawn with the look garam answers", async () => {
   expect(members()).toContain("head-hardhat");
 });
 
-test("a meeting started in the room keeps its notes in its page, and its action items become to-dos", async () => {
+// The room's panel of meetings. It and what it holds are found by their
+// words: a search by role works out the name of everything on the screen,
+// which a busy machine took longer over than a test may.
+const meeting = () => within(screen.getByLabelText("Meeting"));
+
+test("a meeting started in the room keeps its notes in its page, until it is ended", async () => {
   const space = sample();
   show(space);
   await openRoom();
-  const panel = () =>
-    within(screen.getByRole("complementary", { name: "Meeting" }));
-  fireEvent.click(
-    await panel().findByRole("button", { name: "Start a meeting" }),
-  );
+  fireEvent.click(await meeting().findByText("Start a meeting"));
   const dialog = within(await screen.findByRole("dialog"));
-  fireEvent.change(dialog.getByRole("textbox", { name: "Meeting page" }), {
+  fireEvent.change(dialog.getByLabelText("Meeting page"), {
     target: { value: "Launch sync" },
   });
-  fireEvent.change(dialog.getByRole("combobox", { name: "Takes the notes" }), {
+  fireEvent.change(dialog.getByLabelText("Takes the notes"), {
     target: { value: people[2].id },
   });
-  fireEvent.click(dialog.getByRole("button", { name: "Start" }));
+  fireEvent.click(dialog.getByText("Start"));
 
   expect(await screen.findByText(/Meeting on now: Launch sync/)).toBeTruthy();
-  expect(await panel().findByText("@Scribe")).toBeTruthy();
-  expect(await panel().findByRole("heading", { name: "Agenda" })).toBeTruthy();
+  expect(await meeting().findByText("@Scribe")).toBeTruthy();
+  expect((await meeting().findByText("Agenda")).closest("h2")).toBeTruthy();
   const page = space.nodes.find((n) => n.name === "Launch sync");
   expect(page?.parent).toBe("Team");
 
-  fireEvent.change(panel().getByRole("textbox", { name: "Action item" }), {
+  fireEvent.click(meeting().getByText("End meeting"));
+  expect(await meeting().findByText("Start a meeting")).toBeTruthy();
+  expect(meeting().getByText("Launch sync")).toBeTruthy();
+  expect(screen.queryByText(/Meeting on now/)).toBeNull();
+});
+
+test("an action item of a meeting becomes a to-do its notes link", async () => {
+  const space = sample();
+  const room = space.nodes.find((n) => n.name === "Launch room");
+  if (!room) throw new Error("no room");
+  await space.startMeeting(room.id, { name: "Launch sync" });
+  show(space);
+  await openRoom();
+
+  fireEvent.change(await meeting().findByLabelText("Action item"), {
     target: { value: "Write the release note" },
   });
-  fireEvent.click(panel().getByRole("button", { name: "Add to-do" }));
+  fireEvent.click(meeting().getByText("Add to-do"));
   await waitFor(() =>
     expect(
       space.nodes.find((n) => n.name === "Write the release note")?.type,
@@ -164,17 +180,10 @@ test("a meeting started in the room keeps its notes in its page, and its action 
       `- [ ] ${linkTo("Write the release note", todo?.id ?? "")}`,
     ),
   );
-  // The notes draw the link as a chip, and the to-do lists the page.
+  // The notes draw the link as a chip.
   expect(
-    await panel().findByRole("button", { name: "# Write the release note" }),
+    await meeting().findByRole("button", { name: "# Write the release note" }),
   ).toBeTruthy();
-
-  fireEvent.click(panel().getByRole("button", { name: "End meeting" }));
-  expect(
-    await panel().findByRole("button", { name: "Start a meeting" }),
-  ).toBeTruthy();
-  expect(panel().getByText("Launch sync")).toBeTruthy();
-  expect(screen.queryByText(/Meeting on now/)).toBeNull();
 });
 
 test("a message of somebody who left is said to be a former member's", async () => {

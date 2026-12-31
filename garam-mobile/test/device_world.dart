@@ -26,9 +26,7 @@ Device _device(
   String name, [
   Role? role,
 ]) => Device(
-  approvalKey: kind == Kind.browser
-      ? null
-      : ApprovalKey.p256(approval.publicKey),
+  approvalKey: ApprovalKey.p256(approval.publicKey),
   identityKey: identity.publicKey,
   keyDocument: keys,
   kind: kind,
@@ -128,6 +126,12 @@ class WorldStore implements ListStore {
   KeptList? kept;
   String? named;
 
+  Pending? beginning;
+  @override
+  Future<Pending?> pending() async => beginning;
+  @override
+  Future<void> keepPending(Pending? pending) async => beginning = pending;
+
   @override
   Future<KeptList?> read() async => kept;
   @override
@@ -169,39 +173,34 @@ class World {
   /// The way the open approval says it goes.
   String? openWay;
 
-  /// The browser that connects by numbers, its commitment, and the number
+  /// The new PC that connects by numbers, its commitment, and the number
   /// it shows once it has the phone's offer.
-  NewNumbers? browser;
+  NewNumbers? newPc;
   Hash? commitment;
-  Signed? browserOffer;
-  NewTyping? browserTyping;
-  String? browserShows;
+  Signed? newPcOffer;
+  NewTyping? newPcTyping;
+  String? newPcShows;
 
-  /// The browser begins its half of the open approval.
-  Future<void> browses() async {
+  /// The new PC begins its half of the open approval.
+  Future<void> newPcBegins() async {
     final identity = SoftwareKey();
-    final device = await madeDevice(
-      identity,
-      SoftwareKey(),
-      Kind.browser,
-      'Chrome',
-    );
+    final device = await madeDevice(identity, SoftwareKey(), Kind.pc, '새 PC');
     final begun = await AsNew(
       account: account,
       device: device,
       identity: identity,
     ).beginNumbers(RandomId.read(open!), moment(), Tries());
-    browser = begun.next;
+    newPc = begun.next;
     commitment = begun.commitment;
   }
 
-  void _browserAnswers() {
+  void _newPcAnswers() {
     final given = parts['listed-offer'] as Map<String, Object?>?;
-    if (browser == null || browserShows != null || given == null) return;
-    final answer = browser!.offer(Signed.of(given['document']), moment());
-    browserOffer = answer.own;
-    browserShows = answer.first;
-    browserTyping = answer.next;
+    if (newPc == null || newPcShows != null || given == null) return;
+    final answer = newPc!.offer(Signed.of(given['document']), moment());
+    newPcOffer = answer.own;
+    newPcShows = answer.first;
+    newPcTyping = answer.next;
   }
 
   /// Whether the list can be followed.
@@ -257,7 +256,6 @@ class World {
         account: list.account,
         own: self.id,
         entries: list.entries,
-        leavings: const [],
         forked: false,
       )
       ..named = list.account;
@@ -303,14 +301,14 @@ class World {
       return (201, <String, Object?>{});
     }
     if (method == 'GET' && path == '/v1/me/remote/approvals') {
-      _browserAnswers();
+      _newPcAnswers();
       return (
         200,
         <String, Object?>{
           'approval': open,
           if (shown != null && late-- <= 0) 'newOffer': shown!.json,
           'commitment': ?commitment?.text,
-          'newOffer': ?(browserOffer?.json ?? scannedOffer),
+          'newOffer': ?(newPcOffer?.json ?? scannedOffer),
           'proof': ?scannedProof,
         },
       );
@@ -380,7 +378,7 @@ class World {
       final scan = await begin(made);
       final code = await show(name, null, switch (made) {
         DeviceKind.computer => Kind.pc,
-        _ => Kind.browser,
+        _ => Kind.pc,
       });
       ask = await scan.read(code);
     }

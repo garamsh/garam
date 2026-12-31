@@ -40,9 +40,18 @@ func pipes(t *testing.T) (pc, linux io.ReadWriteCloser) {
 	return twoPipes{fromLinux, toLinux}, twoPipes{in, out}
 }
 
+// short is a folder whose path has room for a socket on every system.
+func short(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "b")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	return dir
+}
+
 func sockets(t *testing.T) (pc, linux io.ReadWriteCloser) {
 	t.Helper()
-	l, err := net.Listen("unix", filepath.Join(t.TempDir(), "s"))
+	l, err := net.Listen("unix", filepath.Join(short(t), "s"))
 	require.NoError(t, err)
 	defer func() { _ = l.Close() }()
 	pc, err = net.Dial("unix", l.Addr().String())
@@ -76,7 +85,7 @@ func join(t *testing.T, pc, linux io.ReadWriteCloser, onPC, onLinux map[string]b
 // capitals and ends.
 func upper(t *testing.T) string {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "s")
+	path := filepath.Join(short(t), "s")
 	l, err := net.Listen("unix", path)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = l.Close() })
@@ -156,8 +165,14 @@ func TestJoin_RefusesAnotherVersion(t *testing.T) {
 // and what it says is kept.
 func TestJoin_KeepsWhatASideThatIsNoBridgeSays(t *testing.T) {
 	for _, said := range []string{"no", "There is no distribution with the supplied name.\n"} {
-		pc, linux := sockets(t)
-		go func() { _, _ = io.WriteString(linux, said); _ = linux.Close() }()
+		// On Windows a socket's end is not always told, and no bridge goes
+		// over one there.
+		pc, linux := net.Pipe()
+		go func() {
+			_, _ = io.WriteString(linux, said)
+			_, _ = linux.Read(make([]byte, 64))
+			_ = linux.Close()
+		}()
 		_, err := bridge.Join(t.Context(), pc, bridge.PC, nil, quiet)
 		require.ErrorIs(t, err, bridge.ErrNoBridge)
 		require.NotErrorIs(t, err, bridge.ErrVersion)
@@ -276,4 +291,15 @@ func TestDial_EndsWithItsContext(t *testing.T) {
 	_, err = b.Dial(ctx, bridge.Daemon)
 	require.Error(t, err)
 	assert.Less(t, time.Since(began), 5*time.Second)
+}
+
+func names(t *testing.T, dir string) []string {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	require.NoError(t, err)
+	var all []string
+	for _, e := range entries {
+		all = append(all, e.Name())
+	}
+	return all
 }

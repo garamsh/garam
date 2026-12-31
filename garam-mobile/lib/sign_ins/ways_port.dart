@@ -1,5 +1,6 @@
 import '../auth/session_port.dart';
 import '../deletion/deletion_port.dart';
+import 'sessions_port.dart';
 
 /// One way the account signs in.
 class SignInMethod {
@@ -74,6 +75,24 @@ class MethodRefused implements Exception {
   String toString() => 'way refused: ${why.name}';
 }
 
+/// A way to sign in added to the account or taken off it.
+class SignInChange {
+  const SignInChange({
+    required this.id,
+    required this.kind,
+    required this.added,
+    required this.at,
+  });
+
+  /// What it is closed by.
+  final String id;
+
+  /// The name garam knows the way by.
+  final String kind;
+  final bool added;
+  final DateTime at;
+}
+
 /// What a provider answered about the person, for a way not added yet.
 /// What proves it is held here alone and goes with this object.
 abstract interface class ProvenWay {
@@ -96,7 +115,7 @@ abstract interface class MailedWay {
 
 /// The ways to sign in of the person signed in. Signing in again, which a
 /// change may take, is [DeletionPort]'s.
-abstract interface class WaysPort implements DeletionPort {
+abstract interface class WaysPort implements DeletionPort, SessionsPort {
   /// Throws [MethodRefused].
   Future<SignInMethods> signInMethods();
 
@@ -110,6 +129,14 @@ abstract interface class WaysPort implements DeletionPort {
   /// Takes the way of [kind] off, which signs out whoever signed in by it.
   /// A way already gone is no refusal. Throws [MethodRefused].
   Future<void> removeSignInMethod(String kind);
+
+  /// The changes of the ways garam still tells of that were not closed on
+  /// this phone, the newest first (garam ADR-0462 decision 16). Throws
+  /// [MethodRefused].
+  Future<List<SignInChange>> signInChanges();
+
+  /// Keeps [change] from being told again on this phone.
+  Future<void> closeSignInChange(SignInChange change);
 
   /// Opens the person's profile on the web, where a password is
   /// changed.

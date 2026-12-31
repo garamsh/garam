@@ -25,6 +25,7 @@ import {
   StartOutcome,
 } from "../core/place";
 import { toMenu } from "../testing/shellTesting";
+import { chooseRole } from "../testing/chooseRole";
 import { stubCore } from "../testing/stubCore";
 import { catalog } from "../testing/stubSettings";
 
@@ -97,6 +98,11 @@ async function card() {
   toMenu("My bots");
   fireEvent.click(await screen.findByRole("button", { name: "New bot" }));
   await heading("New bot");
+}
+// The card with a role chosen, which shows its fields.
+async function roleCard() {
+  await card();
+  chooseRole();
 }
 const layers = (within_: Element) =>
   [...within_.querySelectorAll("img")].map((img) =>
@@ -326,14 +332,14 @@ test("lets the first bot's workspace sign-in wait until later", async () => {
 
 test("asks for a name and what it is for before it creates", async () => {
   render(<App core={pc().core} />);
-  await card();
+  await roleCard();
   const create = () =>
     screen.getByRole<HTMLButtonElement>("button", { name: "Create bot" });
   expect(create().disabled).toBe(true);
 
   fill("Name", "Loa");
   expect(create().disabled).toBe(true);
-  fill("What is it for?", "Plans my week");
+  fill("Instructions", "Plans my week");
 
   expect(create().disabled).toBe(false);
 });
@@ -341,7 +347,7 @@ test("asks for a name and what it is for before it creates", async () => {
 test("sends the sites and the file choice of More settings", async () => {
   const { core, createBot } = pc();
   render(<App core={core} />);
-  await card();
+  await roleCard();
   expect(screen.queryByLabelText("Other sites it may reach")).toBeNull();
 
   click("More settings");
@@ -352,7 +358,7 @@ test("sends the sites and the file choice of More settings", async () => {
     }),
   );
   fill("Name", "Loa");
-  fill("What is it for?", "Plans my week");
+  fill("Instructions", "Plans my week");
   click("Create bot");
 
   await screen.findByLabelText("Message to Loa");
@@ -365,7 +371,7 @@ test("sends the sites and the file choice of More settings", async () => {
 test("offers the engines this PC holds and sends the one picked", async () => {
   const { core, createBot } = pc();
   render(<App core={core} />);
-  await card();
+  await roleCard();
 
   click("More settings");
   const select = screen.getByLabelText<HTMLSelectElement>("Engine");
@@ -374,7 +380,7 @@ test("offers the engines this PC holds and sends the one picked", async () => {
   ).toEqual(["Claude Code", "Codex"]);
   fireEvent.change(select, { target: { value: "codex" } });
   fill("Name", "Loa");
-  fill("What is it for?", "Plans my week");
+  fill("Instructions", "Plans my week");
   click("Create bot");
 
   await screen.findByLabelText("Message to Loa");
@@ -387,11 +393,11 @@ const held = (...ids: string[]) =>
 test("makes the bot on the one engine this PC holds, with no Claude sign-in", async () => {
   const { core, createBot } = pc({ engines: async () => held("codex") });
   render(<App core={core} />);
-  await card();
+  await roleCard();
 
   await waitFor(() => expect(screen.queryByText("Claude login")).toBeNull());
   fill("Name", "Loa");
-  fill("What is it for?", "Plans my week");
+  fill("Instructions", "Plans my week");
   click("Create bot");
 
   await screen.findByLabelText("Message to Loa");
@@ -403,7 +409,7 @@ test("shows and sends the first engine this PC holds where Claude Code is not on
     engines: async () => held("codex", "opencode"),
   });
   render(<App core={core} />);
-  await card();
+  await roleCard();
 
   click("More settings");
   const select = await screen.findByLabelText<HTMLSelectElement>("Engine");
@@ -412,7 +418,7 @@ test("shows and sends the first engine this PC holds where Claude Code is not on
   ).toEqual(["Codex", "opencode"]);
   expect(select.value).toBe("codex");
   fill("Name", "Loa");
-  fill("What is it for?", "Plans my week");
+  fill("Instructions", "Plans my week");
   click("Create bot");
 
   await screen.findByLabelText("Message to Loa");
@@ -424,10 +430,10 @@ test("keeps the card and says why a bot was not created", async () => {
     throw new Error("the daemon cannot be asked now");
   };
   render(<App core={pc({ createBot }).core} />);
-  await card();
+  await roleCard();
 
   fill("Name", "Loa");
-  fill("What is it for?", "Plans my week");
+  fill("Instructions", "Plans my week");
   click("Create bot");
 
   expect((await screen.findByRole("alert")).textContent).toBe(
@@ -439,7 +445,7 @@ test("keeps the card and says why a bot was not created", async () => {
 test("offers this PC's Claude login, or signing in with another account", async () => {
   const startLogin = vi.fn<Core["startLogin"]>(loggedIn);
   render(<App core={pc({ login: loggedIn, startLogin }).core} />);
-  await card();
+  await roleCard();
 
   const own = await screen.findByRole<HTMLInputElement>("radio", {
     name: /Use this PC’s login/,
@@ -476,7 +482,7 @@ test("adds another Claude account to this PC's login where the place keeps accou
     }),
   });
   render(<App core={core} />);
-  await card();
+  await roleCard();
 
   await screen.findByRole("radio", { name: /Use this PC’s login/ });
   fireEvent.click(
@@ -491,7 +497,7 @@ test("adds another Claude account to this PC's login where the place keeps accou
 test("leads a Codex bot's owner to the AI accounts of Settings", async () => {
   const { core } = pc({ engines: async () => held("codex") });
   render(<App core={core} />);
-  await card();
+  await roleCard();
 
   expect(
     await screen.findByText(/This bot works on this PC’s Codex account\./),
@@ -511,11 +517,11 @@ test("waits for a Claude sign-in where this PC has none", async () => {
     login: { harness: "claude-code", state: "missing" },
   });
   render(<App core={pc({ login }).core} />);
-  await card();
+  await roleCard();
 
   await screen.findByRole("button", { name: "Sign in to Claude" });
   fill("Name", "Loa");
-  fill("What is it for?", "Plans my week");
+  fill("Instructions", "Plans my week");
 
   await waitFor(() =>
     expect(
@@ -534,7 +540,7 @@ test("makes a later bot with the same card, from Bots", async () => {
   );
 
   await heading("New bot");
-  expect(screen.getByLabelText("What is it for?")).toBeDefined();
+  expect(screen.getByText("Role")).toBeDefined();
   expect(screen.getByRole("button", { name: "Create bot" })).toBeDefined();
 
   click("Cancel");
@@ -611,9 +617,9 @@ test("draws a bot's saved look in the chats and saves a new one", async () => {
 test("makes the assistant on the model chosen, and on none by default", async () => {
   const { core, createBot } = pc({ login: loggedIn });
   render(<App core={core} />);
-  await card();
+  await roleCard();
   fill("Name", "Loa");
-  fill("What is it for?", "Plans my week");
+  fill("Instructions", "Plans my week");
 
   fireEvent.click(screen.getByRole("button", { name: "More settings" }));
   const model = screen.getByRole("combobox", { name: "Model" });
@@ -642,7 +648,7 @@ test("offers no model where the engine lists none", async () => {
     engines: async () => catalog.filter((each) => each.id === "codex"),
   });
   render(<App core={core} />);
-  await card();
+  await roleCard();
 
   fireEvent.click(screen.getByRole("button", { name: "More settings" }));
 
@@ -652,9 +658,9 @@ test("offers no model where the engine lists none", async () => {
 test("sends the model its tasks run on apart from the bot's own", async () => {
   const { core, createBot } = pc({ login: loggedIn });
   render(<App core={core} />);
-  await card();
+  await roleCard();
   fill("Name", "Loa");
-  fill("What is it for?", "Plans my week");
+  fill("Instructions", "Plans my week");
 
   fireEvent.click(screen.getByRole("button", { name: "More settings" }));
   const worker = screen.getByRole("combobox", { name: "Model for its tasks" });
@@ -682,9 +688,9 @@ test("sends the model its tasks run on apart from the bot's own", async () => {
 test("sends no worker model where none is picked", async () => {
   const { core, createBot } = pc({ login: loggedIn });
   render(<App core={core} />);
-  await card();
+  await roleCard();
   fill("Name", "Loa");
-  fill("What is it for?", "Plans my week");
+  fill("Instructions", "Plans my week");
   click("Create bot");
 
   await screen.findByLabelText("Message to Loa");
@@ -696,9 +702,9 @@ test("sends no worker model where none is picked", async () => {
 test("clears the models picked when the engine changes", async () => {
   const { core, createBot } = pc({ login: loggedIn });
   render(<App core={core} />);
-  await card();
+  await roleCard();
   fill("Name", "Loa");
-  fill("What is it for?", "Plans my week");
+  fill("Instructions", "Plans my week");
 
   fireEvent.click(screen.getByRole("button", { name: "More settings" }));
   fireEvent.change(screen.getByRole("combobox", { name: "Model" }), {

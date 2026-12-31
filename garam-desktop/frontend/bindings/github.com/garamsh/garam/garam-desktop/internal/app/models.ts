@@ -830,6 +830,23 @@ export interface NewerSkill {
 }
 
 /**
+ * NoBots says why this PC runs no bot of its own.
+ */
+export enum NoBots {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The reasons a PC runs no bot.
+     *
+     * NoBotsNotYet is a system the app does not run bots on yet.
+     */
+    NoBotsNotYet = "notYet",
+};
+
+/**
  * Offer is what the owner gives to register a bot: its name and the
  * SOUL text, and nothing else of it.
  */
@@ -998,6 +1015,27 @@ export interface PersonalBotTrouble {
      * Undeleted are the deleted bots whose record garam still holds.
      */
     "undeleted": string[] | null;
+}
+
+/**
+ * Platform is what the page is told of the system it runs on, so that it
+ * guesses neither from the browser.
+ */
+export interface Platform {
+    /**
+     * OS is "linux", "darwin" or "windows".
+     */
+    "os": string;
+
+    /**
+     * BotsHere says whether this PC runs bots of its own.
+     */
+    "botsHere": boolean;
+
+    /**
+     * NoBots is why it runs none, and empty where it does.
+     */
+    "noBots": NoBots;
 }
 
 /**
@@ -1382,6 +1420,39 @@ export interface RemoteStatus {
     "Problem": string;
     "ClockWrong": boolean;
 }
+
+/**
+ * RequestBarrier is why a request from outside cannot start an
+ * automation of a bot. The page words each one, so that a reason added
+ * here does not build until it has its words.
+ */
+export enum RequestBarrier {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The reasons this PC's core and its daemon give. The daemon may give
+     * one not listed, which the page says no more of.
+     */
+    BarrierSignedOut = "signedOut",
+    BarrierOrganization = "organization",
+    BarrierSubscription = "subscription",
+    BarrierUnisolated = "unisolated",
+    BarrierDeveloperMode = "developerMode",
+    BarrierChecking = "checking",
+    BarrierDaemonOlder = "daemonOlder",
+    BarrierPaused = "paused",
+    BarrierWorkspace = "workspace",
+    BarrierKeyGiven = "keyGiven",
+    BarrierKeyLimit = "keyLimit",
+    BarrierEngineUnanswered = "engineUnanswered",
+    BarrierEngineNotConfined = "engineNotConfined",
+    BarrierEngineManaged = "engineManaged",
+    BarrierPlanNotPersonal = "planNotPersonal",
+    BarrierSignInNeeded = "signInNeeded",
+};
 
 /**
  * ScreenActivity is a screen target the owner must be shown at all

@@ -13,6 +13,7 @@ import { stubLocalStorage } from "@garam/design/testing/storage";
 import { BotWorkspaceSignIn } from "./BotWorkspaceSignIn";
 import type { Participant } from "../core/hub";
 import { LanguageProvider } from "../i18n";
+import { chooseRole } from "../testing/chooseRole";
 import { NewBotCard } from "./NewBotCard";
 import {
   type Core,
@@ -237,10 +238,11 @@ test("follows a bot made in a container with its sign-in before the card ends", 
   });
   render(<NewBotCard core={core} created={created} openAccounts={() => {}} />);
 
+  chooseRole();
   fireEvent.change(await screen.findByLabelText("Name"), {
     target: { value: "Scout" },
   });
-  fireEvent.change(screen.getByLabelText("What is it for?"), {
+  fireEvent.change(screen.getByLabelText("Instructions"), {
     target: { value: "Watches the site" },
   });
   await screen.findByText(/sign in to Claude for it/);

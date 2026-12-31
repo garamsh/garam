@@ -259,7 +259,13 @@ func (p RegisteredBots) Reply(ctx context.Context, org, slug, mail, body string)
 		return errorx.Wrap(err, "answer the bot's mail", errorx.KindUnavailable)
 	}
 	if resp.JSON201 == nil {
-		return refusal(resp.HTTPResponse, resp.Body)
+		err := refusal(resp.HTTPResponse, resp.Body)
+		switch {
+		case errorx.IsKind(err, errorx.KindPermissionDenied), errorx.IsKind(err, errorx.KindNotFound),
+			errorx.IsKind(err, errorx.KindFailedPrecondition):
+			return &registeredbot.ReplyRefused{Err: err}
+		}
+		return err
 	}
 	return nil
 }

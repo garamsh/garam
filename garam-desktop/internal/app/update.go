@@ -150,6 +150,9 @@ type UpdateService struct {
 	current string
 	sources UpdateSources
 	client  *http.Client
+	// unreleased is true where garam.sh lists no release of this app, so
+	// that a check asks nothing.
+	unreleased bool
 	// viaSystem answers Update.ViaSystem.
 	viaSystem func() bool
 	// launcher and bringer bring a version, nil where the app cannot.
@@ -204,6 +207,13 @@ func CutsWork(cuts func(ctx context.Context) bool) UpdateOption {
 	return func(s *UpdateService) { s.cutsWork = cuts }
 }
 
+// OnSystem tells the service what system it runs on, as runtime.GOOS
+// names it. The releases garam.sh lists are Linux packages, so on another
+// system a check asks nothing and answers only the running version.
+func OnSystem(goos string) UpdateOption {
+	return func(s *UpdateService) { s.unreleased = goos != "linux" }
+}
+
 // NewUpdateService returns the service for an app of version current,
 // reading the list at sources with client. viaSystem says whether the
 // system update brings this app's releases; nil is no.
@@ -229,6 +239,9 @@ func (s *UpdateService) CheckUpdate(ctx context.Context) (Update, error) {
 	current, ok := parseVersion(s.current)
 	if !ok {
 		found.Current = ""
+		return found, nil
+	}
+	if s.unreleased {
 		return found, nil
 	}
 	releases, err := s.releases(ctx, current)

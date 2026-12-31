@@ -16,6 +16,7 @@ import 'add_show_screen.dart';
 import 'add_stop_screen.dart';
 import 'device_icon.dart';
 import 'devices_port.dart';
+import 'list_differs.dart';
 import 'number_entry_screen.dart';
 import 'number_show_screen.dart';
 import 'pc_words.dart';
@@ -25,10 +26,22 @@ import 'scan_screen.dart';
 /// The devices of the account, each but this one with the way to take it
 /// away, and the way to allow a new one.
 class DeviceList extends StatefulWidget {
-  const DeviceList({super.key, required this.port, required this.now});
+  const DeviceList({
+    super.key,
+    required this.port,
+    required this.now,
+    this.adds,
+    this.onRelink,
+  });
 
   final DevicesPort port;
   final DateTime Function() now;
+
+  /// Joins the account's list, where this phone is in another.
+  final VoidCallback? onRelink;
+
+  /// The kind whose adding begins as the list is first shown.
+  final DeviceKind? adds;
 
   @override
   State<DeviceList> createState() => _DeviceListState();
@@ -48,7 +61,7 @@ class _DeviceListState extends State<DeviceList> {
   /// The kind that was being added where adding failed.
   var _kind = DeviceKind.computer;
 
-  /// Whether the browser being added is connected by numbers.
+  /// Whether the PC being added is connected by numbers.
   var _byNumbers = false;
 
   void _report(Object error, StackTrace stack, _Failed what) {
@@ -88,12 +101,20 @@ class _DeviceListState extends State<DeviceList> {
     }
   }
 
-  Future<void> _add() async {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.adds case final kind?) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _add(kind));
+    }
+  }
+
+  Future<void> _add([DeviceKind? chosen]) async {
     if (_adding) return;
     _adding = true;
     _clear();
     try {
-      final kind = await askKind(context);
+      final kind = chosen ?? await askKind(context);
       if (kind == null || !mounted) return;
       _kind = kind;
       _byNumbers = false;
@@ -139,12 +160,8 @@ class _DeviceListState extends State<DeviceList> {
             MaterialPageRoute(
               builder: (context) => ScanScreen(
                 scanner: start.scanner,
-                aim: kind == DeviceKind.browser
-                    ? Words.of(context).addAimBrowser
-                    : Words.of(context).addAim,
-                numbers: kind == DeviceKind.browser
-                    ? Words.of(context).addByNumbers
-                    : null,
+                aim: Words.of(context).addAim,
+                numbers: Words.of(context).addByNumbers,
               ),
             ),
           );
@@ -212,7 +229,7 @@ class _DeviceListState extends State<DeviceList> {
       _report(error, stack, _Failed.add);
     } on WrongNumber {
       if (!mounted) return false;
-      // Over at once, so the browser reads it.
+      // Over at once, so the new PC reads it.
       unawaited(begun?.cancel());
       begun = null;
       final words = Words.of(context);
@@ -289,6 +306,8 @@ class _DeviceListState extends State<DeviceList> {
               ),
             ),
           ),
+          if (snapshot.data?.state == ListState.other)
+            ListDiffers(onRelink: widget.onRelink),
           if (snapshot.data?.state == ListState.behind)
             note(words.listBehind, palette.mutedForeground),
           if (snapshot.data?.state == ListState.forked)
@@ -297,17 +316,16 @@ class _DeviceListState extends State<DeviceList> {
             _DeviceRow(
               device,
               now: widget.now,
-              onRemove: snapshot.data?.state == ListState.forked
-                  ? null
-                  : () => _remove(device),
+              onRemove: switch (snapshot.data?.state) {
+                ListState.forked => null,
+                _ => () => _remove(device),
+              },
             ),
           if (_failed case final failed?)
             note(switch (failed) {
               _Failed.remove => words.removeFailed,
               _Failed.ended => words.addEnded,
               _Failed.add when _byNumbers => words.addFailedNumbers,
-              _Failed.add when _kind == DeviceKind.browser =>
-                words.addFailedBrowser,
               _Failed.add when _kind == DeviceKind.phone =>
                 words.addFailedPhone,
               _Failed.add => words.addFailed,
@@ -325,12 +343,13 @@ class _DeviceListState extends State<DeviceList> {
               ),
             ),
           ],
-          if (snapshot.data?.state != ListState.forked)
+          if (snapshot.data?.state
+              case ListState.latest || ListState.behind || null)
             Semantics(
               container: true,
               button: true,
               child: InkWell(
-                onTap: _add,
+                onTap: () => _add(),
                 child: Container(
                   constraints: const BoxConstraints(
                     minHeight: DeviceMeasures.addRow,

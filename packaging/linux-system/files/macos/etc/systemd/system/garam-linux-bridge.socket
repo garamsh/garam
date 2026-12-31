@@ -1,0 +1,11 @@
+# The bridge's place (ADR-0477 decisions 18 and 19). The port is below 1024, so the system's manager
+# alone can listen at it: no program of the account that runs the bots can take it.
+[Unit]
+Description=The bridge between the app and garam's Linux
+
+[Socket]
+ListenStream=vsock::477
+Accept=no
+
+[Install]
+WantedBy=sockets.target

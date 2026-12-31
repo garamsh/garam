@@ -734,6 +734,26 @@ func TestRename_KeepsWhyANameIsRefusedAsTheCode(t *testing.T) {
 	assert.Equal(t, errorx.KindInvalidArgument, errorx.KindOf(err))
 }
 
+// An organization others are changing refuses nobody for good, so the
+// refusal is told apart from the other conflicts.
+func TestLeaveOrg_SaysABusyOrganizationIsToBeAskedAgain(t *testing.T) {
+	for reason, kind := range map[string]errorx.Kind{
+		"org.busy":   errorx.KindAborted,
+		"last_owner": errorx.KindFailedPrecondition,
+	} {
+		f := newFake()
+		f.extra = func(w http.ResponseWriter, r *http.Request, _ string) bool {
+			return r.Method == http.MethodPost && answer(w, 409, map[string]any{
+				"type": "about:blank", "title": "Conflict", "status": 409, "detail": "refused", "reason": reason,
+			})
+		}
+		err := signedIn(t, f).LeaveOrg(t.Context(), "acme")
+		assert.Equal(t, kind, errorx.KindOf(err), reason)
+		code, _, _ := errorx.CodeOf(err)
+		assert.Equal(t, kind == errorx.KindAborted, code == "org.busy", reason)
+	}
+}
+
 func TestRename_AnswersARefusalAndChangesNothing(t *testing.T) {
 	for status, kind := range map[int]errorx.Kind{
 		http.StatusBadRequest: errorx.KindInvalidArgument,

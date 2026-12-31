@@ -10,6 +10,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // crossed is a Repository that keeps the mail that crossed, by the hub's
@@ -115,3 +116,71 @@ func (i *inbox) Hold(context.Context, string) (func(context.Context) error, erro
 }
 
 func (i *inbox) KeepsMemory() bool { return false }
+
+// answering is an organization that answers each reply by what refuses
+// holds for its mail.
+type answering struct {
+	sending
+	refuses map[string]error
+	told    []string
+}
+
+func (a *answering) Reply(_ context.Context, _, _, mail, body string) error {
+	a.told = append(a.told, mail+" "+body)
+	return a.refuses[mail]
+}
+
+// answered is an inbox with replies of the bot's to carry.
+type answered struct {
+	inbox
+	replies []message.Message
+}
+
+func (a *answered) Replies(context.Context, string) ([]message.Message, error) { return a.replies, nil }
+
+func (a *answered) Receive(_ context.Context, _, _, body, _ string) (message.Message, error) {
+	a.bodies = append(a.bodies, body)
+	return message.Message{ID: "n"}, nil
+}
+
+// carried is a crossed that knows which replies crossed.
+type carried struct {
+	crossed
+	out map[string]bool
+}
+
+func (c *carried) AddMail(ctx context.Context, registration, message, remote string, in bool) error {
+	if !in {
+		c.out[remote] = true
+		return nil
+	}
+	return c.crossed.AddMail(ctx, registration, message, remote, in)
+}
+
+func (c *carried) ReplyTold(_ context.Context, _, remote string) (bool, error) {
+	return c.out[remote], nil
+}
+
+func TestDeliver_GoesOnPastAReplyGaramRefusesForGoodAndTellsOfIt(t *testing.T) {
+	bot, err := active().Get(t.Context(), "r1")
+	require.NoError(t, err)
+	repository := &carried{
+		crossed: crossed{kept: active(), in: map[string]string{"l1": "m1", "l2": "m2", "l3": "m3"}}, out: map[string]bool{},
+	}
+	platform := &answering{refuses: map[string]error{
+		"m1": &registeredbot.ReplyRefused{Err: errorx.New(errorx.KindFailedPrecondition, "it takes no answer")},
+		"m3": errorx.New(errorx.KindUnavailable, "garam is away"),
+	}}
+	hub := &answered{}
+	for _, id := range []string{"1", "2", "3"} {
+		hub.replies = append(hub.replies, message.Message{ID: "a" + id, Sender: bot.Bot, RepliedTo: "l" + id, Body: "yes"})
+	}
+	service := registeredbot.NewService(repository, platform, hub, noOrganizations{}, time.Now, registeredbot.PC{})
+
+	for range 2 {
+		require.ErrorContains(t, service.Deliver(t.Context()), "garam is away", "what may pass later is tried again")
+	}
+
+	assert.Equal(t, []string{"m1 yes", "m2 yes", "m3 yes", "m3 yes"}, platform.told)
+	assert.Equal(t, []string{"garam:\nYour answer to l1 was not delivered and will not be sent again: it takes no answer"}, hub.bodies)
+}

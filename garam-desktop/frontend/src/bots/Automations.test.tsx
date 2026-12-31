@@ -9,7 +9,13 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { type Automation, type AutomationRow, Every, Kind } from "../core/hub";
+import {
+  type Automation,
+  type AutomationRow,
+  Every,
+  Kind,
+  type RequestBarrier,
+} from "../core/hub";
 import { LanguageProvider } from "../i18n";
 import { StopSwitchOpener } from "../lib/stopSwitchOpener";
 import { Automations } from "./Automations";
@@ -336,10 +342,16 @@ test.each([
   ["unisolated", "A bot without isolation takes no outside requests"],
   ["developerMode", "No outside requests while developer mode is on"],
   ["subscription", "Outside requests need more than a subscription"],
+  ["engineNotConfined", "This bot's engine takes no outside requests."],
+  ["checking", "Checking."],
+  ["paused", "The bot is paused"],
+  ["somethingNew", "Can’t do this right now"],
 ])("offers no outside request to a bot: %s", async (word, words) => {
   render(
     <Automations
-      core={hubWith([], { automationUnusable: async () => word })}
+      core={hubWith([], {
+        automationUnusable: async () => word as RequestBarrier,
+      })}
     />,
   );
   await openNew();
@@ -488,17 +500,17 @@ test("is in Korean, and calls a request from outside 외부 요청", async () =>
 });
 
 test.each([
-  ["en", [1], "Monday 09:00"],
-  ["en", [1, 2, 3, 4, 5], "Weekdays 09:00"],
-  ["en", [0, 6], "Weekends 09:00"],
-  ["en", [0, 1, 2, 3, 4, 5, 6], "Daily 09:00"],
-  ["en", [3, 1], "Mon, Wed 09:00"],
-  ["en", [1, 2, 3, 4, 6], "Mon, Tue, Wed, Thu, Sat 09:00"],
-  ["ko", [1], "월요일 09:00"],
-  ["ko", [1, 2, 3, 4, 5], "평일 09:00"],
-  ["ko", [0, 6], "주말 09:00"],
-  ["ko", [0, 1, 2, 3, 4, 5, 6], "매일 09:00"],
-  ["ko", [1, 3], "월, 수 09:00"],
+  ["en", [1], "Monday 9:00 AM"],
+  ["en", [1, 2, 3, 4, 5], "Weekdays 9:00 AM"],
+  ["en", [0, 6], "Weekends 9:00 AM"],
+  ["en", [0, 1, 2, 3, 4, 5, 6], "Daily 9:00 AM"],
+  ["en", [3, 1], "Mon, Wed 9:00 AM"],
+  ["en", [1, 2, 3, 4, 6], "Mon, Tue, Wed, Thu, Sat 9:00 AM"],
+  ["ko", [1], "월요일 오전 9:00"],
+  ["ko", [1, 2, 3, 4, 5], "평일 오전 9:00"],
+  ["ko", [0, 6], "주말 오전 9:00"],
+  ["ko", [0, 1, 2, 3, 4, 5, 6], "매일 오전 9:00"],
+  ["ko", [1, 3], "월, 수 오전 9:00"],
 ] as const)("says in %s the days %j as %s", async (language, days, words) => {
   localStorage.setItem("garam-desktop:language", language);
   const one = {
@@ -551,7 +563,9 @@ test("turns on a failed automation that is off", async () => {
 test("tells the signed out to sign in for an outside request", async () => {
   render(
     <Automations
-      core={hubWith([], { automationUnusable: async () => "signedOut" })}
+      core={hubWith([], {
+        automationUnusable: async () => "signedOut" as RequestBarrier,
+      })}
     />,
   );
   await openNew();

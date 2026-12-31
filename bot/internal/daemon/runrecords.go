@@ -107,7 +107,7 @@ func (r *runRecords) Forget(ctx context.Context, bot string, forgotten Forgotten
 			for _, run := range runs {
 				recorded[run] = true
 			}
-			queued = append(queued, queuedWorkspace{sessions, name})
+			queued = append(queued, queuedWorkspace{provider, sessions, name})
 		}
 		if err := forget(ctx, home.Provider, held, forgotten); err != nil {
 			return Kept{}, err
@@ -132,7 +132,7 @@ func (r *runRecords) Forget(ctx context.Context, bot string, forgotten Forgotten
 			kept.By = info.Harness
 			break
 		}
-		if err := q.sessions.ForgetQueued(ctx, q.name); err != nil {
+		if err := forgetSessions(ctx, q); err != nil {
 			slog.WarnContext(ctx, "opencode's sessions were not removed", "bot", bot, "error", err)
 			kept.By = info.Harness
 			if errors.Is(err, hostworkspace.ErrNoSQLite) {
@@ -143,7 +143,18 @@ func (r *runRecords) Forget(ctx context.Context, bot string, forgotten Forgotten
 	return kept, nil
 }
 
+// forgetSessions removes what is queued of a workspace once nothing runs in
+// it: opencode may go on with a session, and with its commands, after the task
+// that started it ended. The caller holds the Bot's tasks.
+func forgetSessions(ctx context.Context, q queuedWorkspace) error {
+	if err := halt(ctx, q.provider, q.name); err != nil {
+		return fmt.Errorf("the workspace could not be seen to stop: %w", err)
+	}
+	return q.sessions.ForgetQueued(ctx, q.name)
+}
+
 type queuedWorkspace struct {
+	provider workspace.Provider
 	sessions SessionForgetter
 	name     workspace.Name
 }
@@ -163,7 +174,7 @@ func (r *runRecords) Retry(ctx context.Context) error {
 			for name, bot := range queued {
 				release := r.svc.HoldTasks(bot)
 				if !r.svc.Busy(bot) {
-					if err := sessions.ForgetQueued(ctx, name); err != nil {
+					if err := forgetSessions(ctx, queuedWorkspace{provider, sessions, name}); err != nil {
 						failed = append(failed, fmt.Errorf("%s: %w", bot, err))
 					}
 				}

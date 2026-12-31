@@ -8,12 +8,14 @@ import (
 	"compress/zlib"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path"
 	"path/filepath"
 	"strings"
@@ -27,8 +29,8 @@ import (
 	"github.com/garamsh/garam/bot/internal/agenthome"
 )
 
-// TestEngines_ForgetLeavesNoWordOfASession has each real opencode hold two
-// conversations in a workspace, removes one, and reads every file of the
+// TestEngines_ForgetLeavesNoWordOfASession has each real opencode hold three
+// runs in a workspace, one of them stopped in its command, removes two, and reads every file of the
 // workspace for its words, git's objects unpacked: a version that begins to
 // keep them somewhere else fails here (bot ADR 0113). It is `make
 // test-acp-engines`'s, which installs the engines and names them.
@@ -41,7 +43,7 @@ func TestEngines_ForgetLeavesNoWordOfASession(t *testing.T) {
 		for _, inEngineFolder := range []bool{false, true} {
 			t.Run(fmt.Sprintf("opencode %s, engine folder %v", major, inEngineFolder), func(t *testing.T) {
 				require.FileExists(t, program, "both versions are installed")
-				forgetWithEngine(t, program, inEngineFolder)
+				forgetWithEngine(t, program, inEngineFolder, major != "1")
 			})
 		}
 	}
@@ -51,12 +53,15 @@ const (
 	goneWord  = "zqxgoneword"
 	childWord = "zqxchildword"
 	keptWord  = "zqxkeptword"
+	cutWord   = "zqxcutword"
 )
 
-func forgetWithEngine(t *testing.T, program string, inEngineFolder bool) {
+func forgetWithEngine(t *testing.T, program string, inEngineFolder, background bool) {
 	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Minute)
 	defer cancel()
-	stub := &toolModel{}
+	// opencode 2 runs a subagent behind the session that started it, so one can
+	// still run its command when that turn ends.
+	stub := &toolModel{background: background}
 	server := httptest.NewServer(stub)
 	t.Cleanup(server.Close)
 
@@ -72,7 +77,7 @@ func forgetWithEngine(t *testing.T, program string, inEngineFolder bool) {
 	})
 	const name = "w"
 	l := p.layout(name, false)
-	for _, run := range []string{"gone", "kept"} {
+	for _, run := range []string{"gone", "kept", "cut"} {
 		require.NoError(t, os.MkdirAll(filepath.Join(l.data, "tasks", run), 0o700))
 	}
 	config := fmt.Sprintf(`{"provider":{"stub":{"npm":"@ai-sdk/openai-compatible",
@@ -83,31 +88,44 @@ func forgetWithEngine(t *testing.T, program string, inEngineFolder bool) {
 	require.NoError(t, os.MkdirAll(l.engine, 0o700))
 
 	acp := func(run, session, prompt string) string {
-		return acpTurn(ctx, t, p, l, inEngineFolder, program, run, session, prompt)
+		return acpTurn(ctx, t, p, l, inEngineFolder, program, run, session, prompt, nil)
 	}
 	gone := acp("gone", "", "PROMPT"+goneWord)
 	kept := acp("kept", "", "PROMPT"+keptWord)
 	require.True(t, stub.saw(childWord), "the engine started a session of the one removed")
+	// A run stopped while its command still runs.
+	cut := acpTurn(ctx, t, p, l, inEngineFolder, program, "cut", "", "PROMPT"+cutWord, func() bool {
+		return len(holding(t, printed(cutWord), l.data, l.engine)) > 0
+	})
+	require.NoError(t, agenthome.KeepRunSession(l.data, "cut", cut))
 	require.NoError(t, agenthome.KeepRunSession(l.data, "gone", gone))
 	// The removal is measured over every kind of place the words are kept in.
 	before := strings.Join(holding(t, goneWord, l.data, l.engine), "\n")
 	require.Contains(t, before, "/snapshot/")
 	require.Regexp(t, "/(tool-output|shell)/", before)
 	require.Contains(t, before, "opencode.db")
+	for _, word := range []string{goneWord, keptWord} {
+		require.NotEmpty(t, holding(t, printed(word), l.data, l.engine), "the command of %s ran", word)
+	}
+	if background {
+		require.NotEmpty(t, holding(t, printed(childWord), l.data, l.engine), "the subagent's command ran")
+	}
 
-	for _, word := range []string{goneWord, childWord, keptWord} {
+	for _, word := range []string{goneWord, childWord, keptWord, cutWord} {
 		require.NotEmpty(t, holding(t, word, l.data, l.engine), "%s is kept before the removal", word)
 	}
 
-	recorded, err := p.QueueSessions(ctx, name, "a", []string{"gone"}, nil)
+	recorded, err := p.QueueSessions(ctx, name, "a", []string{"gone", "cut"}, nil)
 	require.NoError(t, err)
-	require.Equal(t, []string{"gone"}, recorded)
+	require.Equal(t, []string{"gone", "cut"}, recorded)
 	// The task's own folder is ForgetRuns's to remove.
-	require.NoError(t, p.ForgetRuns(ctx, name, []string{"gone"}, nil))
+	require.NoError(t, p.ForgetRuns(ctx, name, []string{"gone", "cut"}, nil))
 	require.NoError(t, p.ForgetQueued(ctx, name))
 
 	assert.Empty(t, holding(t, goneWord, l.data, l.engine), "words of the removed session are left")
 	assert.Empty(t, holding(t, childWord, l.data, l.engine), "words of the session it started are left")
+	assert.Empty(t, holding(t, cutWord, l.data, l.engine), "words of the run stopped in its command are left")
+	assert.NotEmpty(t, holding(t, printed(keptWord), l.data, l.engine), "the other session's output is gone")
 	assert.NotEmpty(t, holding(t, keptWord, l.data, l.engine), "the other session is gone too")
 	waiting, err := p.QueuedSessions()
 	require.NoError(t, err)
@@ -119,7 +137,7 @@ func forgetWithEngine(t *testing.T, program string, inEngineFolder bool) {
 // acpTurn runs one turn of opencode's in a sandbox that reaches the stand-in,
 // over the protocol garam drives it by, in the run's folder. It goes on with
 // session where one is given, and answers the session.
-func acpTurn(ctx context.Context, t *testing.T, p *Provider, l layout, inEngineFolder bool, program, run, session, prompt string) string {
+func acpTurn(ctx context.Context, t *testing.T, p *Provider, l layout, inEngineFolder bool, program, run, session, prompt string, until func() bool) string {
 	t.Helper()
 	const home = "/workspace/.home"
 	s := sandboxSpec{
@@ -162,7 +180,7 @@ func acpTurn(ctx context.Context, t *testing.T, p *Provider, l layout, inEngineF
 		raw, err := json.Marshal(message)
 		require.NoError(t, err)
 		_, err = inW.Write(append(raw, '\n'))
-		require.NoError(t, err)
+		assert.NoError(t, err)
 	}
 	next := 0
 	call := func(method string, params any) map[string]any {
@@ -213,12 +231,77 @@ func acpTurn(ctx context.Context, t *testing.T, p *Provider, l layout, inEngineF
 	} else {
 		call("session/load", map[string]any{"sessionId": session, "cwd": cwd, "mcpServers": []any{}})
 	}
-	answer := call("session/prompt", map[string]any{
+	asked := map[string]any{
 		"sessionId": session, "prompt": []any{map[string]any{"type": "text", "text": prompt}},
-	})
+	}
+	if until != nil {
+		// The turn is stopped once until says so, its command still running.
+		send(map[string]any{"id": next + 1, "method": "session/prompt", "params": asked})
+		go func() {
+			for lines.Scan() {
+				var message struct {
+					ID     any    `json:"id"`
+					Method string `json:"method"`
+					Params struct {
+						Options []struct {
+							Kind     string `json:"kind"`
+							OptionID string `json:"optionId"`
+						} `json:"options"`
+					} `json:"params"`
+				}
+				if json.Unmarshal(lines.Bytes(), &message) == nil && message.Method == "session/request_permission" {
+					for _, option := range message.Params.Options {
+						if strings.HasPrefix(option.Kind, "allow") {
+							send(map[string]any{"id": message.ID, "result": map[string]any{
+								"outcome": map[string]any{"outcome": "selected", "optionId": option.OptionID},
+							}})
+							break
+						}
+					}
+				}
+			}
+		}()
+		require.Eventually(t, until, time.Minute, 200*time.Millisecond, "the command ran")
+		end()
+
+		return session
+	}
+	answer := call("session/prompt", asked)
 	assert.Equal(t, "end_turn", answer["stopReason"])
+	// opencode 1 writes a command's output behind its answer, and an engine
+	// ended at once can leave no file.
+	for _, word := range []string{goneWord, childWord, keptWord} {
+		if strings.Contains(prompt, word) || word == childWord && strings.Contains(prompt, goneWord) {
+			require.Eventually(t, func() bool {
+				return len(holding(t, printed(word), l.data, l.engine)) > 0
+			}, time.Minute, 200*time.Millisecond, "the output of %s is written", word)
+		}
+	}
 
 	return session
+}
+
+// printed is the first line of the command's output, which the command does not
+// hold. opencode 1 may save only the beginning of a long output.
+func printed(word string) string { return "TOOL" + word + "-1\n" }
+
+// unpacked is every object of a git pack, read in a repository of its own:
+// the engine's names folders that are only in its sandbox.
+func unpacked(t *testing.T, pack []byte) []byte {
+	t.Helper()
+	repository := t.TempDir()
+	git := func(args ...string) []byte {
+		out, err := exec.Command("git", append([]string{"--git-dir", repository}, args...)...).Output()
+		require.NoError(t, err, "git %v", args)
+
+		return out
+	}
+	git("init", "-q", "--bare")
+	at := filepath.Join(repository, "objects", "pack", "pack-read.pack")
+	require.NoError(t, os.WriteFile(at, pack, 0o600))
+	git("index-pack", at)
+
+	return git("cat-file", "--batch-all-objects", "--batch")
 }
 
 // holding are the files under the folders that hold word, git's objects
@@ -228,21 +311,29 @@ func holding(t *testing.T, word string, folders ...string) []string {
 	var found []string
 	for _, folder := range folders {
 		require.NoError(t, filepath.WalkDir(folder, func(at string, entry fs.DirEntry, err error) error {
+			// What a running engine removes meanwhile holds no word.
+			if errors.Is(err, fs.ErrNotExist) {
+				return nil
+			}
 			if err != nil {
 				return err
 			}
 			if entry.IsDir() && at == filepath.Join(folder, "tasks") {
 				return fs.SkipDir
 			}
-			require.False(t, strings.HasSuffix(at, ".pack"), "%s is a pack, which this does not read", at)
 			if !entry.Type().IsRegular() {
 				return nil
 			}
 			raw, err := os.ReadFile(at)
+			if errors.Is(err, fs.ErrNotExist) {
+				return nil
+			}
 			if err != nil {
 				return err
 			}
-			if strings.Contains(filepath.ToSlash(at), "/objects/") {
+			if strings.HasSuffix(at, ".pack") {
+				raw = unpacked(t, raw)
+			} else if strings.Contains(filepath.ToSlash(at), "/objects/") {
 				if z, err := zlib.NewReader(bytes.NewReader(raw)); err == nil {
 					if raw, err = io.ReadAll(z); err != nil {
 						return err
@@ -264,8 +355,9 @@ func holding(t *testing.T, word string, folders ...string) []string {
 // a prompt carrying a word, runs a command with a long output, writes a file,
 // and for the one to remove starts a session of its own.
 type toolModel struct {
-	mu     sync.Mutex
-	bodies []string
+	background bool
+	mu         sync.Mutex
+	bodies     []string
 }
 
 func (m *toolModel) saw(word string) bool {
@@ -307,7 +399,7 @@ func (m *toolModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if message.Role == "tool" {
 			results++
 		}
-		for _, one := range []string{goneWord, childWord, keptWord} {
+		for _, one := range []string{goneWord, childWord, keptWord, cutWord} {
 			if message.Role == "user" && word == "" && bytes.Contains(raw, []byte("PROMPT"+one)) {
 				word = one
 			}
@@ -340,8 +432,12 @@ func (m *toolModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	shell, write, task := first("bash", "shell"), first("write"), first("task", "subagent")
 	switch {
 	case word != "" && results == 0 && shell != "":
+		command := fmt.Sprintf("for i in $(seq 1 6000); do echo TOOL%s-$i; done", word)
+		if word == cutWord || word == childWord && m.background {
+			command += "; sleep 300"
+		}
 		call(shell, map[string]string{
-			"command":     fmt.Sprintf("for i in $(seq 1 6000); do echo TOOL%s-$i; done", word),
+			"command":     command,
 			"description": "DESC" + word,
 		})
 	case word != "" && results == 1 && write != "":
@@ -363,6 +459,11 @@ func (m *toolModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		call(task, arguments)
+	}
+
+	// The turn that started the subagent ends while its command runs.
+	if m.background && word == goneWord && results == 3 {
+		time.Sleep(5 * time.Second)
 	}
 
 	w.Header().Set("Content-Type", "text/event-stream")

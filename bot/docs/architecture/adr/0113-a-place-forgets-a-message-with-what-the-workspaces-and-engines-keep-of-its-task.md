@@ -22,10 +22,11 @@ The removal of a session takes:
 - the session, with the sessions it started, by `opencode session delete`;
 - the database's free space and write-ahead log, where the words of a removed row stay: `VACUUM` and a truncating checkpoint, through `opencode db` before 2.0 and through `sqlite3` since, which has no such command;
 - the output files that the session, and those it started, name and no remaining session does;
+- the output files that no session names, as a subagent or a command cut off at a turn's end leaves them: only once every remaining session, those a session started included, was read. Where one cannot be, these stay and the answer names opencode;
 - the snapshots of the folders the tasks ran in, which are opencode's own record for undoing and not the Bot's files. A conversation's folder is one for all its turns, and every conversation removed takes its snapshots whole;
 - every file of opencode's logs, which are one for all sessions and hold commands.
 
-It runs while the Bot holds no task. What is to be removed is written down beside the workspace, out of every sandbox's reach, before the tasks' records go, and the file names before the session, since afterwards nothing names them. A removal that fails or is cut short is done again when the daemon starts and every few minutes, and the answer goes on naming opencode until it has succeeded. Where `sqlite3` is missing for opencode 2, nothing of opencode's is removed, nothing is queued, and the answer says which program is missing.
+It runs while the Bot holds no task and no message of it begins one, and once the workspace is seen stopped, since opencode goes on with a subagent and its commands after the turn that started them. Only the workspace's own two folders of opencode's data are opened: its engine runs on a key alone (ADR 0138), so no workspace shares the person's. What is to be removed is written down beside the workspace, out of every sandbox's reach, before the tasks' records go, and the file names before the session, since afterwards nothing names them. A removal that fails or is cut short is done again when the daemon starts and every few minutes, and the answer goes on naming opencode until it has succeeded. Where `sqlite3` is missing for opencode 2, nothing of opencode's is removed, nothing is queued, and the answer says which program is missing.
 
 ## Consequences
 
@@ -35,6 +36,9 @@ It runs while the Bot holds no task. What is to be removed is written down besid
 - Forgetting a message whose run may remain stops the Bot's workspaces, ending what else runs in them.
 - What the Bot wrote in its memory or elsewhere in its workspace stays.
 - Codex's databases and antigravity's records stay.
+- Removing opencode's records stops the Bot's workspaces, ending what else runs in them, at each attempt. In a run with no sandbox a detached command may outlive the stop (ADR 0149).
+- An output file that a remaining session's cut-off run left, which nothing names, goes with the next removal. That session could not read it.
+- Where an output file that nothing names exists, every remaining session is read, so the removal takes longer the more sessions there are.
 - opencode's records stay for a task that ran before its session was recorded, or that failed before it had one.
 - The session record is in the Bot's home, so a Bot can remove it or write it anew for its own sessions. It reaches no other Bot's: the removal opens that Bot's workspace alone.
 - A task whose words a chat's deletion removes takes all of opencode's logs of that Bot with it.

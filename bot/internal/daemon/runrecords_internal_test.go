@@ -149,21 +149,21 @@ func TestRunRecords_RemovesOpenCodesSessionsOnceTheTasksRecordsAreGone(t *testin
 		calls    []string
 		kept     Kept
 	}{
-		"all recorded": {recorded: []string{"m1"}, calls: []string{"queue", "forget", "remove"}},
-		"a run from before sessions were recorded": {calls: []string{"queue", "forget", "remove"}, kept: Kept{By: "opencode"}},
+		"all recorded": {recorded: []string{"m1"}, calls: []string{"queue", "forget", "stop", "get", "remove"}},
+		"a run from before sessions were recorded": {calls: []string{"queue", "forget", "stop", "get", "remove"}, kept: Kept{By: "opencode"}},
 		"the Bot has a task in hand": {
 			bot: oneBot{busy: true}, recorded: []string{"m1"}, calls: []string{"queue", "forget"}, kept: Kept{By: "opencode"},
 		},
 		"the removal fails": {
-			recorded: []string{"m1"}, fails: errors.New("no"), calls: []string{"queue", "forget", "remove"}, kept: Kept{By: "opencode"},
+			recorded: []string{"m1"}, fails: errors.New("no"), calls: []string{"queue", "forget", "stop", "get", "remove"}, kept: Kept{By: "opencode"},
 		},
 		"there is no sqlite3": {
-			recorded: []string{"m1"}, fails: hostworkspace.ErrNoSQLite, calls: []string{"queue", "forget", "remove"},
+			recorded: []string{"m1"}, fails: hostworkspace.ErrNoSQLite, calls: []string{"queue", "forget", "stop", "get", "remove"},
 			kept: Kept{By: "opencode", Missing: "sqlite3"},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			provider := &sessions{recorded: c.recorded, fails: c.fails}
+			provider := &sessions{forgetting: forgetting{phase: workspace.PhaseStopped}, recorded: c.recorded, fails: c.fails}
 			c.bot.harness = "opencode"
 			records := NewRunRecords(&c.bot, []WorkspaceProvider{{Name: "host", Provider: provider}})
 
@@ -178,13 +178,32 @@ func TestRunRecords_RemovesOpenCodesSessionsOnceTheTasksRecordsAreGone(t *testin
 
 func TestRunRecords_RetryWaitsForTheBotsTask(t *testing.T) {
 	for _, busy := range []bool{true, false} {
-		provider := &sessions{}
+		provider := &sessions{forgetting: forgetting{phase: workspace.PhaseStopped}}
 		records := NewRunRecords(&oneBot{busy: busy}, []WorkspaceProvider{{Name: "host", Provider: provider}})
 
 		require.NoError(t, records.Retry(t.Context()))
 
-		assert.Equal(t, !busy, len(provider.calls) == 1, "busy %v", busy)
+		if busy {
+			assert.Empty(t, provider.calls)
+		} else {
+			assert.Equal(t, []string{"stop", "get", "remove"}, provider.calls)
+		}
 	}
+}
+
+// What a run started may go on after it, so a removal waits for its workspace
+// to be seen stopped.
+func TestRunRecords_RemovesNoSessionWhileTheWorkspaceIsNotSeenStopped(t *testing.T) {
+	provider := &sessions{forgetting: forgetting{phase: workspace.PhaseStopping}, recorded: []string{"m1"}}
+	records := NewRunRecords(&oneBot{harness: "opencode"}, []WorkspaceProvider{{Name: "host", Provider: provider}})
+	ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
+	defer cancel()
+
+	kept, err := records.Forget(ctx, "ada", Forgotten{Runs: []string{"m1"}})
+
+	require.NoError(t, err)
+	assert.Equal(t, Kept{By: "opencode"}, kept)
+	assert.NotContains(t, provider.calls, "remove")
 }
 
 type stoppedBot struct{ oneBot }

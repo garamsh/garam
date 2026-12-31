@@ -29,7 +29,11 @@ type fakeOpenCode struct {
 	fail     string
 	busy     bool
 	noSQLite bool
-	calls    []string
+	// unfound are the names the database's bytes do not show whole, and
+	// unreadable the session whose export fails.
+	unfound    []string
+	unreadable string
+	calls      []string
 }
 
 func (f *fakeOpenCode) run(_ context.Context, argv []string) (int, []byte, error) {
@@ -44,12 +48,22 @@ func (f *fakeOpenCode) run(_ context.Context, argv []string) (int, []byte, error
 	case argv[0] == "sqlite3" && f.noSQLite:
 		return 127, []byte("sqlite3: not found"), nil
 	case argv[0] == "grep":
+		var found []string
 		for _, text := range f.sessions {
-			if strings.Contains(text, argv[5]) {
-				return 0, nil, nil
+			for _, name := range outputName.FindAllString(text, -1) {
+				if !slices.Contains(f.unfound, name) {
+					found = append(found, name)
+				}
 			}
 		}
-		return 1, nil, nil
+		if len(found) == 0 {
+			return 1, nil, nil
+		}
+		return 0, []byte(strings.Join(found, "\n")), nil
+	case strings.Contains(call, "SELECT id"):
+		return 0, []byte("id\n" + strings.Join(slices.Collect(maps.Keys(f.sessions)), "\n") + "\n"), nil
+	case strings.Contains(call, "export") && last == f.unreadable:
+		return 1, []byte("Error: it failed"), nil
 	case strings.Contains(call, "export"):
 		text, ok := f.sessions[last]
 		if !ok {
@@ -218,6 +232,51 @@ func TestOpenCode_ForgetFollowsNoLinkOutOfItsFolders(t *testing.T) {
 				"snapshot": {"p1/" + snapshotName(goneWorkdir)}, "log": {"opencode.log"},
 			}[folder] {
 				assert.True(t, there(filepath.Join(f.data, "worktree", folder, at)), "%s was removed through the link", at)
+			}
+		})
+	}
+}
+
+// A session cut short, as a subagent or a command still running at a turn's end
+// is, leaves output files that no session names.
+func TestOpenCode_ForgetRemovesTheOutputThatNoSessionNames(t *testing.T) {
+	for _, major := range []string{"1", "2"} {
+		t.Run(major, func(t *testing.T) {
+			f := newFakeStore(t, major)
+			write(t, filepath.Join(f.data, "shell/p2/sh_cut.out"), "cut")
+			write(t, filepath.Join(f.data, "tool-output/tool_cut"), "cut")
+			require.NoError(t, os.Symlink("../worktree/file", filepath.Join(f.data, "tool-output/tool_link")))
+			// A remaining session's file is kept though only its export shows it.
+			f.unfound = []string{"tool_kept"}
+			queue := queued()
+
+			require.NoError(t, f.on().forget(t.Context(), &queue, func() error { return nil }))
+
+			assert.False(t, there(filepath.Join(f.data, "shell/p2/sh_cut.out")))
+			assert.False(t, there(filepath.Join(f.data, "tool-output/tool_cut")))
+			for _, at := range []string{"tool-output/tool_kept", "shell/p1/sh_kept.out", "tool-output/tool_link", "worktree/file"} {
+				assert.True(t, there(filepath.Join(f.data, at)), "%s is removed", at)
+			}
+		})
+	}
+}
+
+func TestOpenCode_ForgetLeavesTheUnnamedWhereASessionCannotBeRead(t *testing.T) {
+	for name, set := range map[string]func(*fakeOpenCode){
+		"its export fails":          func(f *fakeOpenCode) { f.unreadable = "ses_kept" },
+		"the sessions are unlisted": func(f *fakeOpenCode) { f.fail = "SELECT id" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFakeStore(t, "1")
+			write(t, filepath.Join(f.data, "shell/p1/sh_cut.out"), "cut")
+			set(f)
+			queue := queued()
+
+			require.Error(t, f.on().forget(t.Context(), &queue, func() error { return nil }))
+
+			assert.True(t, there(filepath.Join(f.data, "shell/p1/sh_cut.out")))
+			for _, at := range []string{"shell/p1/sh_gone.out", "tool-output/tool_gone", "log/opencode.log"} {
+				assert.False(t, there(filepath.Join(f.data, at)), "%s is left", at)
 			}
 		})
 	}

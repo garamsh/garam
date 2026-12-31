@@ -235,7 +235,13 @@ export const ko: Record<Word, string> = {
     "일부 상한을 걸지 못합니다. 시스템이 받아들이지 않았습니다.",
   "advanced.unlimitedOther": "이 PC에서는 상한을 걸지 못합니다: {reason}",
   "earlier.title": "개발자 모드가 없어졌습니다",
-  "earlier.ask": "모든 봇이 격리되어 있습니다. 어느 봇을 격리 없이 실행할까요?",
+  "earlier.ask": "어느 봇을 격리 없이 실행할까요?",
+  "earlier.alreadyOff":
+    "{names}은(는) 이미 격리 없이 실행 중입니다. 모두 격리해 두면 격리를 켭니다.",
+  "earlier.reaches":
+    "격리를 끈 봇은 이 PC의 모든 파일과 로그인에 접근합니다. 다른 봇의 것도 포함됩니다.",
+  "earlier.mayBeOff":
+    "격리를 끄지 못했고 되돌리지도 못했습니다. 격리가 꺼진 봇이 있을 수 있으니 봇 설정에서 확인하고 켜 주세요. {reason}",
   "earlier.password": "고른 봇 전체에 암호를 한 번만 묻습니다.",
   "earlier.act": "격리 끄기",
   "earlier.keep": "모두 격리해 두기",

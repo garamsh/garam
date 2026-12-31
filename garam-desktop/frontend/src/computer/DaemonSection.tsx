@@ -33,6 +33,9 @@ export function DaemonSection({
     | "earlierMode"
     | "endEarlierMode"
     | "turnIsolationOffAll"
+    | "previewIsolationOff"
+    | "readBot"
+    | "automationRows"
     | "listBots"
     | "participants"
   >;

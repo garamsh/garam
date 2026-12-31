@@ -52,6 +52,11 @@ const core = (status: () => Promise<DaemonStatus>) => ({
   setBotsMemory: vi.fn(async () => {}),
   earlierMode: vi.fn(async () => false),
   endEarlierMode: vi.fn(async () => ({ outcome: SwitchOutcome.Switched })),
+  previewIsolationOff: vi.fn(async () => ({
+    outcome: SwitchOutcome.SwitchReady,
+  })),
+  readBot: vi.fn(async () => ({}) as never),
+  automationRows: vi.fn(async () => [] as never),
   turnIsolationOffAll: vi.fn(async () => ({
     outcome: SwitchOutcome.Switched,
   })),

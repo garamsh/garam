@@ -237,7 +237,13 @@ export const en = {
     "Some limits are not set: the system did not take them.",
   "advanced.unlimitedOther": "This PC does not let garam limit bots: {reason}",
   "earlier.title": "Developer mode is gone",
-  "earlier.ask": "All bots are isolated. Which should run without isolation?",
+  "earlier.ask": "Which bots should run without isolation?",
+  "earlier.alreadyOff":
+    "{names} already runs without isolation. Keeping all isolated turns their isolation on.",
+  "earlier.reaches":
+    "A bot without isolation reaches every file and sign-in on this PC, your other bots' included.",
+  "earlier.mayBeOff":
+    "Isolation wasn't turned off, and the settings couldn't be taken back. A bot may run without isolation: check the bots' settings and turn isolation on. {reason}",
   "earlier.password": "One password covers the ones you choose.",
   "earlier.act": "Turn off isolation",
   "earlier.keep": "Keep all isolated",

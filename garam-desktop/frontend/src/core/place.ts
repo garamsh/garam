@@ -173,7 +173,7 @@ const calls = {
   // Whether an earlier release's developer mode is still set on this PC.
   earlierMode: async () => await IsolationSwitchService.EarlierMode(),
   // Ends that mode with every bot left isolated, which asks nothing.
-  endEarlierMode: async () => await IsolationSwitchService.On([]),
+  endEarlierMode: async (off: string[]) => await IsolationSwitchService.On(off),
   // Removes the own sign-in of a bot whose switch off was given up.
   dropOwnLogin: async (bot: string) =>
     await IsolationSwitchService.DropOwnLogin(bot),

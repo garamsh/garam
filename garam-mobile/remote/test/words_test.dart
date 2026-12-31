@@ -28,7 +28,7 @@ void main() {
     late DeviceList list;
     setUpAll(() async {
       c = await newCast();
-      list = await listed(c.pc, [c.laptop, c.phone, c.browser]);
+      list = await listed(c.pc, [c.laptop, c.phone]);
     });
     for (final (at, one) in cases.indexed) {
       test('$at: ${one['name']}', () async {
@@ -36,8 +36,8 @@ void main() {
         Word? got;
         // One of these pairs may say it in one of the classes.
         for (final (from, to) in [
-          (c.browser, c.pc),
-          (c.pc, c.browser),
+          (c.phone, c.pc),
+          (c.pc, c.phone),
           (c.pc, c.laptop),
         ]) {
           for (final envelopeClass in EnvelopeClass.values) {
@@ -100,7 +100,7 @@ void main() {
           for (final word in name.allMatches(words))
             word[1]!: (of: of.trim(), ways: ways.trim().split(', ')),
     };
-    expect(rules, hasLength(32));
+    expect(rules, hasLength(31));
     final texts = {
       for (final one in cases)
         if (one['refused'] == null) one['name']: one['word']! as String,
@@ -108,15 +108,13 @@ void main() {
 
     final c = await newCast();
     final guest = await Actor.of(Kind.pc, Role.viewer, 'Viewer', [1]);
-    final list = await listed(c.pc, [c.laptop, c.phone, c.browser, guest]);
+    final list = await listed(c.pc, [c.laptop, c.phone, guest]);
     const asks = 'viewer to host', answers = 'host to viewer';
     for (final (from, to, ways) in [
       (c.phone, c.laptop, [asks]),
       (guest, c.laptop, [asks]),
-      (c.browser, c.laptop, [asks, 'browser to host']),
       (c.laptop, c.phone, [answers]),
       (c.laptop, guest, [answers]),
-      (c.laptop, c.browser, [answers]),
       (c.pc, c.laptop, [asks, 'PC to PC']),
       (c.laptop, c.pc, [answers, 'PC to PC']),
     ]) {

@@ -143,7 +143,7 @@ func TestStops_AForkIsFoundWhileADeviceIsRemoved(t *testing.T) {
 		v.list = &format.Hash{1}
 		v.give(v.seal(format.ClassLive, 1, v.word(format.SayViewGet, format.ViewGetData{})))
 		require.Equal(t, remote.StoppedEntry, a.status(t).Stopped)
-		first, err := format.ReadList(account, entries, nil)
+		first, err := format.ReadList(account, entries)
 		require.NoError(t, err)
 		fork, err := first.SignRemove(v.ID(), time.Now().UnixMilli(), a.self(t), keyOf(t, a, "approval"))
 		require.NoError(t, err)

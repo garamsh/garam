@@ -165,11 +165,11 @@ func TestJoin_RefusesAnotherVersion(t *testing.T) {
 // and what it says is kept.
 func TestJoin_KeepsWhatASideThatIsNoBridgeSays(t *testing.T) {
 	for _, said := range []string{"no", "There is no distribution with the supplied name.\n"} {
-		pc, linux := sockets(t)
+		// On Windows a socket's end is not always told, and no bridge goes
+		// over one there.
+		pc, linux := net.Pipe()
 		go func() {
 			_, _ = io.WriteString(linux, said)
-			// On Windows a socket that is closed with something unread takes
-			// back what it said.
 			_, _ = linux.Read(make([]byte, 64))
 			_ = linux.Close()
 		}()

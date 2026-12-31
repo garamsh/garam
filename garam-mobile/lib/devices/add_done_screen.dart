@@ -21,12 +21,9 @@ class AddDoneScreen extends StatelessWidget {
     return LinkPage(
       back: false,
       middle: const PageTile(LineIcon.check, iconSize: DeviceMeasures.doneIcon),
-      title: kind == DeviceKind.browser
-          ? words.addedBrowser
-          : words.added(name, objectParticle(name)),
+      title: words.added(name, objectParticle(name)),
       lines: [
         switch (kind) {
-          DeviceKind.browser => words.addedBrowserThen,
           DeviceKind.phone => words.addedThenPhone,
           DeviceKind.computer => words.addedThen,
         },

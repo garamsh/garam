@@ -30,6 +30,7 @@ class SettingsScreen extends StatefulWidget {
     required this.lock,
     required this.session,
     required this.now,
+    this.onRelink,
     this.devices,
     this.notices,
   });
@@ -42,6 +43,9 @@ class SettingsScreen extends StatefulWidget {
   /// Null where this build sends no notifications.
   final NoticesPort? notices;
   final DateTime Function() now;
+
+  /// Joins the account's list, where this phone is in another.
+  final VoidCallback? onRelink;
   final WaysPort session;
 
   @override
@@ -153,7 +157,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: ListView(
                 children: [
                   if (widget.devices case final devices?)
-                    DeviceList(port: devices, now: widget.now),
+                    DeviceList(
+                      port: devices,
+                      now: widget.now,
+                      onRelink: widget.onRelink,
+                    ),
                   ListenableBuilder(
                     listenable: widget.notices ?? const _Still(),
                     builder: (context, _) {

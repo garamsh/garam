@@ -26,6 +26,7 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -38,6 +39,7 @@ import (
 	"github.com/garamsh/sluice/sealed"
 
 	"github.com/garamsh/garam/bot/api/egresssocket"
+	"github.com/garamsh/garam/garam-desktop/internal/bridge"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
 	"github.com/garamsh/garam/lib/errorx"
 )
@@ -114,7 +116,10 @@ const callLimit = 10 * time.Second
 // Gateway is the secret.Gateway of the PC's egress gateway in dir,
 // which Process runs. It is ready once the gateway answers.
 type Gateway struct {
-	dir    string
+	dir string
+	// linux is the way to a gateway in garam's Linux, empty for one that
+	// this PC runs itself (linux.go).
+	linux  bridge.Folder
 	client *egressapi.Client
 	// limit is callLimit.
 	limit time.Duration
@@ -156,13 +161,17 @@ func New(dir string, confirmed Confirmed) *Gateway {
 // Ready implements secret.Gateway: the gateway answers on its control
 // socket. A socket nobody listens on is one a gateway that ended left.
 func (g *Gateway) Ready(ctx context.Context) (bool, error) {
-	if _, err := os.Stat(egresssocket.Control(g.dir)); errors.Is(err, fs.ErrNotExist) {
-		return false, nil
+	if g.linux == "" {
+		// Where the path is too long for a socket, a call says no more than
+		// that it is invalid.
+		if _, err := os.Stat(egresssocket.Control(g.dir)); errors.Is(err, fs.ErrNotExist) {
+			return false, nil
+		}
 	}
 	ctx, cancel := context.WithTimeout(ctx, g.limit)
 	defer cancel()
 	_, err := g.client.Health(ctx)
-	if notRunning(err) {
+	if g.notRunning(err) {
 		return false, nil
 	}
 	return err == nil, called(err)
@@ -180,7 +189,7 @@ func (g *Gateway) Ready(ctx context.Context) (bool, error) {
 func (g *Gateway) Set(ctx context.Context, copies []secret.Copy, errands map[string][]string) (secret.LeftOut, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if err := g.unlist(); err != nil {
+	if err := g.unlist(ctx); err != nil {
 		return nil, err
 	}
 	// They are kept before the gateway takes them, so that no SetApps puts
@@ -191,7 +200,7 @@ func (g *Gateway) Set(ctx context.Context, copies []secret.Copy, errands map[str
 		return nil, err
 	}
 	g.listed = true
-	return left, egresssocket.MarkModelsListed(g.dir)
+	return left, g.mark(ctx)
 }
 
 // Drop implements secret.Gateway.
@@ -246,7 +255,7 @@ func (g *Gateway) Leave(ctx context.Context, names []string, spent map[string]ti
 		// The token of an app connection is the app's to answer each time.
 		return slices.Contains(names, name) || strings.HasPrefix(name, appSecret) || pausedUntil(grant, spent[name])
 	}
-	if holdsOnly(g.dir, grantedFile, left) {
+	if !g.lost(grantedFile) && holdsOnly(g.dir, grantedFile, left) {
 		return endOthers(g.dir, grantedFile, left)
 	}
 	return g.empty(ctx)
@@ -258,7 +267,7 @@ func (g *Gateway) Leave(ctx context.Context, names []string, spent map[string]ti
 func (g *Gateway) empty(ctx context.Context) error {
 	err := g.put(ctx, egressapi.Table{Forbidden: []netip.Prefix{}, Workspaces: g.bare()})
 	switch {
-	case notRunning(err):
+	case g.notRunning(err):
 		// One that starts holds nothing.
 		err = nil
 	case err == nil:
@@ -279,18 +288,17 @@ func (g *Gateway) bare() []egressapi.Workspace {
 		files, _ := filepath.Glob(filepath.Join(egresssocket.Sockets(dir), "*"+caSuffix))
 		for _, file := range files {
 			id := strings.TrimSuffix(filepath.Base(file), caSuffix)
-			if seen[id] {
+			if seen[id] || !g.said(filepath.Base(file)) {
 				continue
 			}
 			seen[id] = true
-			own := filepath.Join(egresssocket.Sockets(g.dir), id)
 			if dir != g.dir {
 				// The generation it is of may be gone by the next time.
-				if err := copyFile(file, own+caSuffix); err != nil {
+				if err := copyFile(file, filepath.Join(egresssocket.Sockets(g.dir), id+caSuffix)); err != nil {
 					slog.Warn("a bot's CA is not kept", "error", err)
 				}
 			}
-			workspaces = append(workspaces, egressapi.Workspace{ID: id, Socket: own + ".proxy", LLMSocket: own + ".llm", Hosts: []string{}})
+			workspaces = append(workspaces, g.workspace(id))
 		}
 	}
 	return workspaces
@@ -302,6 +310,25 @@ func copyFile(from, to string) error {
 		return err
 	}
 	return os.WriteFile(to, raw, 0o600)
+}
+
+// workspace is the workspace id with its sockets and nothing in it.
+func (g *Gateway) workspace(id string) egressapi.Workspace {
+	at := filepath.Join(egresssocket.Sockets(g.dir), id)
+	if g.linux != "" {
+		at = path.Join(linuxSockets, id)
+	}
+	return egressapi.Workspace{ID: id, Socket: at + ".proxy", LLMSocket: at + llmSuffix, Hosts: []string{}}
+}
+
+// notRunning says whether err is of a gateway that does not run. One in
+// garam's Linux may, whatever the way to it answers, unless that Linux is
+// known to be off: what the gateway held is in memory and went with it.
+func (g *Gateway) notRunning(err error) bool {
+	if g.linux != "" {
+		return err != nil && g.linux.Off()
+	}
+	return notRunning(err)
 }
 
 // notRunning says whether err is of a gateway that does not run.
@@ -319,22 +346,31 @@ func (g *Gateway) setAgain(ctx context.Context, apps []App) error {
 	if !g.listed {
 		return nil
 	}
-	return egresssocket.MarkModelsListed(g.dir)
+	return g.mark(ctx)
 }
 
 // UnlistModelKeys implements secret.Gateway.
-func (g *Gateway) UnlistModelKeys(context.Context) error {
+func (g *Gateway) UnlistModelKeys(ctx context.Context) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	return g.unlist()
+	return g.unlist(ctx)
 }
 
 // unlist takes back that the lists of model keys are written, so the
 // daemon runs no bot on the owner's login in place of a key it was not
 // told of.
-func (g *Gateway) unlist() error {
+func (g *Gateway) unlist(ctx context.Context) error {
 	g.listed = false
-	return egresssocket.UnmarkModelsListed(g.dir)
+	return g.unmark(ctx)
+}
+
+// mark says that the lists of model keys are written.
+func (g *Gateway) mark(ctx context.Context) error {
+	return g.give(ctx, egresssocket.ModelsListedFile(g.dir), egresssocket.MarkModelsListed(g.dir))
+}
+
+func (g *Gateway) unmark(ctx context.Context) error {
+	return g.take(ctx, egresssocket.ModelsListedFile(g.dir))
 }
 
 // SetApps gives the gateway every app connection each registered bot is
@@ -359,7 +395,7 @@ func (g *Gateway) Again(ctx context.Context) error {
 	defer g.mu.Unlock()
 	if !g.set {
 		kept := g.stillConfirmed(ctx)
-		if holdsOnly(g.dir, addressesFile, kept) {
+		if !g.lost(addressesFile) && holdsOnly(g.dir, addressesFile, kept) {
 			return endOthers(g.dir, addressesFile, kept)
 		}
 		return g.empty(ctx)
@@ -373,16 +409,18 @@ func (g *Gateway) Again(ctx context.Context) error {
 // HoldNoModelKeys implements secret.Gateway: it removes every bot's
 // list of model keys and marks the lists as written, in a folder it
 // makes where the gateway never ran.
-func (g *Gateway) HoldNoModelKeys(context.Context) error {
+func (g *Gateway) HoldNoModelKeys(ctx context.Context) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if err := os.MkdirAll(egresssocket.Sockets(g.dir), 0o700); err != nil {
 		return err
 	}
-	if err := g.removeFiles(func(name string) bool { return strings.HasSuffix(name, modelsSuffix) }); err != nil {
+	ctx, cancel := context.WithTimeout(ctx, g.limit)
+	defer cancel()
+	if err := g.removeFiles(ctx, func(name string) bool { return strings.HasSuffix(name, modelsSuffix) }); err != nil {
 		return err
 	}
-	return egresssocket.MarkModelsListed(g.dir)
+	return g.mark(ctx)
 }
 
 // setTable sets the table of g.copies and apps and writes the bots'
@@ -391,7 +429,7 @@ func (g *Gateway) HoldNoModelKeys(context.Context) error {
 // that did not answer may hold them.
 func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, error) {
 	keys, err := g.keys(ctx)
-	if notRunning(err) {
+	if g.notRunning(err) {
 		// The bots may still come to a gateway of before.
 		others := g.endOthers(ctx, g.wanted(apps))
 		if others == nil {
@@ -405,7 +443,7 @@ func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, err
 	if len(keys) == 0 {
 		return nil, ErrNoKey
 	}
-	table, files, left := tableOf(g.dir, keys[0], g.copies, apps, g.addresses(ctx))
+	table, files, left := tableOf(g.workspace, keys[0], g.copies, apps, g.addresses(ctx))
 	for bot, errands := range g.errands {
 		f := files[bot]
 		if f == nil || len(f.models) == 0 {
@@ -418,7 +456,7 @@ func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, err
 		}
 	}
 	grants, addresses := grantsOf(table), addressesOf(table)
-	if err := errors.Join(willHold(g.dir, grantedFile, grants), willHold(g.dir, addressesFile, addresses)); err != nil {
+	if err := errors.Join(g.willHold(grantedFile, grants), g.willHold(addressesFile, addresses)); err != nil {
 		return nil, err
 	}
 	err = called(g.put(ctx, table))
@@ -488,15 +526,15 @@ type botFiles struct {
 	of string
 }
 
-// tableOf is the table of copies and apps of the gateway in dir, each
-// value sealed to key, and each bot's files, by bot. The gateway takes
-// a table whole or not at all, so a copy it would refuse is left out,
-// with why, and a bot's model key left out is told to the daemon as one
-// it has no use of. An app that would take its workspace past the
-// gateway's bounds on hosts or bindings is left out too, so that it
-// never costs the owner's secrets their table. addresses are those a
-// host may be at inside a network, never nil.
-func tableOf(dir string, key egressapi.Key, copies []secret.Copy, apps []App, addresses func(host string) []string) (egressapi.Table, map[string]*botFiles, secret.LeftOut) {
+// tableOf is the table of copies and apps, each value sealed to key, and
+// each bot's files, by bot. empty makes the workspace of an id with
+// nothing in it. The gateway takes a table whole or not at all, so a copy
+// it would refuse is left out, with why, and a bot's model key left out
+// is told to the daemon as one it has no use of. An app that would take
+// its workspace past the gateway's bounds on hosts or bindings is left
+// out too, so that it never costs the owner's secrets their table.
+// addresses are those a host may be at inside a network, never nil.
+func tableOf(empty func(id string) egressapi.Workspace, key egressapi.Key, copies []secret.Copy, apps []App, addresses func(host string) []string) (egressapi.Table, map[string]*botFiles, secret.LeftOut) {
 	left := secret.LeftOut{}
 	table := egressapi.Table{Forbidden: []netip.Prefix{}, Workspaces: []egressapi.Workspace{}}
 	byBot := map[string]*egressapi.Workspace{}
@@ -512,8 +550,8 @@ func tableOf(dir string, key egressapi.Key, copies []secret.Copy, apps []App, ad
 		w := byBot[bot]
 		if w == nil {
 			bots = append(bots, bot)
-			w = &egressapi.Workspace{ID: egresssocket.ID(bot), Socket: egresssocket.Proxy(dir, bot),
-				LLMSocket: egresssocket.LLM(dir, bot), Hosts: []string{}}
+			made := empty(egresssocket.ID(bot))
+			w = &made
 			byBot[bot] = w
 			filesOf(bot)
 		}
@@ -730,11 +768,12 @@ func sealedSecret(key egressapi.Key, c secret.Copy, addresses func(host string) 
 // bot beside its sockets.
 var botFileSuffixes = []string{".hosts", modelsSuffix, caSuffix}
 
-// modelsSuffix ends the name of a bot's list of model keys, and
-// caSuffix that of its CA.
+// modelsSuffix ends the name of a bot's list of model keys, caSuffix
+// that of its CA and llmSuffix that of its LLM socket.
 const (
 	modelsSuffix = ".models"
 	caSuffix     = ".ca"
+	llmSuffix    = ".llm"
 )
 
 // writeFiles writes each bot's files of files, with the CA the gateway
@@ -743,7 +782,7 @@ const (
 // model keys back.
 func (g *Gateway) writeFiles(ctx context.Context, files map[string]*botFiles) error {
 	if err := g.writeEach(ctx, files); err != nil {
-		return errors.Join(err, egresssocket.UnmarkModelsListed(g.dir))
+		return errors.Join(err, g.unmark(ctx))
 	}
 	return nil
 }
@@ -760,20 +799,26 @@ func (g *Gateway) writeEach(ctx context.Context, files map[string]*botFiles) err
 		}
 		if f.of != "" {
 			keep[filepath.Base(egresssocket.LLM(g.dir, bot))] = true
-			failed = append(failed, linkLLM(g.dir, bot, f.of))
+			failed = append(failed, g.linkLLM(ctx, bot, f.of))
 		}
-		failed = append(failed, egresssocket.WriteHosts(g.dir, bot, f.hosts), egresssocket.WriteModels(g.dir, bot, f.models),
+		failed = append(failed,
+			g.give(ctx, egresssocket.HostsFile(g.dir, bot), egresssocket.WriteHosts(g.dir, bot, f.hosts)),
+			g.give(ctx, egresssocket.ModelsFile(g.dir, bot), egresssocket.WriteModels(g.dir, bot, f.models)),
 			g.writeCA(ctx, bot))
 	}
-	failed = append(failed, g.removeLinks(keep), g.removeFiles(func(name string) bool {
+	failed = append(failed, g.removeLinks(ctx, keep), g.removeFiles(ctx, func(name string) bool {
 		return !keep[name] && slices.ContainsFunc(botFileSuffixes, func(s string) bool { return strings.HasSuffix(name, s) })
 	}))
 	return errors.Join(failed...)
 }
 
-// linkLLM makes bot's LLM socket in dir a link to that of the bot of.
-func linkLLM(dir, bot, of string) error {
-	path, target := egresssocket.LLM(dir, bot), filepath.Base(egresssocket.LLM(dir, of))
+// linkLLM makes bot's LLM socket a link to that of the bot of.
+func (g *Gateway) linkLLM(ctx context.Context, bot, of string) error {
+	path := egresssocket.LLM(g.dir, bot)
+	if g.linux != "" {
+		return g.give(ctx, path, os.WriteFile(path, []byte(egresssocket.ID(of)), 0o600))
+	}
+	target := filepath.Base(egresssocket.LLM(g.dir, of))
 	if at, err := os.Readlink(path); err == nil && at == target {
 		return nil
 	}
@@ -784,21 +829,22 @@ func linkLLM(dir, bot, of string) error {
 }
 
 // removeLinks removes each link of linkLLM that keep does not name.
-func (g *Gateway) removeLinks(keep map[string]bool) error {
+func (g *Gateway) removeLinks(ctx context.Context, keep map[string]bool) error {
 	entries, err := os.ReadDir(egresssocket.Sockets(g.dir))
 	if err != nil {
 		return err
 	}
 	links := map[string]bool{}
 	for _, e := range entries {
-		links[e.Name()] = e.Type() == fs.ModeSymlink && !keep[e.Name()]
+		link := e.Type() == fs.ModeSymlink || g.linux != "" && strings.HasSuffix(e.Name(), llmSuffix)
+		links[e.Name()] = link && !keep[e.Name()]
 	}
-	return g.removeFiles(func(name string) bool { return links[name] })
+	return g.removeFiles(ctx, func(name string) bool { return links[name] })
 }
 
 // removeFiles removes each file of the gateway's sockets' folder whose
 // name gone picks.
-func (g *Gateway) removeFiles(gone func(name string) bool) error {
+func (g *Gateway) removeFiles(ctx context.Context, gone func(name string) bool) error {
 	entries, err := os.ReadDir(egresssocket.Sockets(g.dir))
 	if err != nil {
 		return err
@@ -808,9 +854,7 @@ func (g *Gateway) removeFiles(gone func(name string) bool) error {
 		if !gone(e.Name()) {
 			continue
 		}
-		if err := os.Remove(filepath.Join(egresssocket.Sockets(g.dir), e.Name())); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			failed = append(failed, err)
-		}
+		failed = append(failed, g.take(ctx, filepath.Join(egresssocket.Sockets(g.dir), e.Name())))
 	}
 	return errors.Join(failed...)
 }
@@ -821,15 +865,12 @@ func (g *Gateway) writeCA(ctx context.Context, bot string) error {
 	ca, err := g.client.Authority(ctx, egresssocket.ID(bot))
 	var answered *egressapi.Error
 	if errors.As(err, &answered) && answered.Status == http.StatusNotFound {
-		if err := os.Remove(egresssocket.CAFile(g.dir, bot)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return err
-		}
-		return nil
+		return g.take(ctx, egresssocket.CAFile(g.dir, bot))
 	}
 	if err != nil {
 		return called(err)
 	}
-	return egresssocket.WriteCA(g.dir, bot, ca)
+	return g.give(ctx, egresssocket.CAFile(g.dir, bot), egresssocket.WriteCA(g.dir, bot, ca))
 }
 
 // called reads a control API call's failure: a refusal the gateway
@@ -843,7 +884,8 @@ func called(err error) error {
 	if errors.As(err, &answered) && answered.Status < 500 {
 		return errorx.Wrap(ErrRefused, unquoted(answered.Error()))
 	}
-	// The address of a call and of its socket name the owner's folder.
+	// The address of a call and of its socket name the owner's folder, as
+	// other failures may.
 	var call *url.Error
 	if errors.As(err, &call) {
 		err = call.Err
@@ -852,7 +894,7 @@ func called(err error) error {
 	if errors.As(err, &dial) {
 		err = dial.Err
 	}
-	return errorx.Wrap(ErrUnreachable, err.Error())
+	return errorx.Wrap(ErrUnreachable, unquoted(err.Error()))
 }
 
 // quoted is a value the gateway's check quotes, or the path of a socket.

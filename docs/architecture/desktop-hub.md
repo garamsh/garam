@@ -995,6 +995,14 @@ The app around them is [desktop-app.md](./desktop-app.md).
   reads from the keyring, and hand the bot the answer; no token reaches
   the daemon, the list, the arguments or the answer by the hub's doing.
   `list_connectors` tells a bot which connectors it is given.
+- **Decided, not built: a connector of a bot asks before it sends or
+  changes anything, where its owner chose so**
+  ([ADR-0483](./adr/0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)).
+  "Always allow" is the first value. The hub keeps what a server says of
+  a tool that only reads, and believes it for the services garam lists
+  alone. A call it cannot tell to be a read is kept whole, shown in the
+  Inbox and in its chat, and made by the hub itself on a press, once. One
+  that may have been sent is not sent again by itself.
 - **A bot asks its owner with one tool, `ask_in_chat`**
   ([ADR-0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)).
   `internal/ask/` keeps each question as a card in the hub's database.
@@ -2224,6 +2232,13 @@ hub decides is how a bot reaches them:
   routes; a seat that answers the bot is in it connects it again.
   A registered bot is served the messaging, board and Cowork tools alone
   (`bottool.Restricted`, a required argument of `bottool.NewService`; its list holds those tools alone).
+- **Decided, not built: an organization's connection whose service has
+  an MCP server is called by garam-server, and its tools stand in the
+  `hub` list of a registered bot**
+  ([ADR-0483](./adr/0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)).
+  The hub passes a call on with its run. No stand-in is bound for such a
+  connection, and garam-server asks where the bot's value says so. What
+  follows is for a connection with no MCP server.
 - A registered bot uses its organization's app connections through
   the PC's egress gateway, and never sees a token
   ([ADR-0346](./adr/0346-a-pcs-desktop-is-its-egress-gateways-token-broker-and-asks-garam-for-each-app-connection-token-with-the-registered-bots-own-credential.md)).

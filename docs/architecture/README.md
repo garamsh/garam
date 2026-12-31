@@ -1889,7 +1889,7 @@ ADRs:
   connector the owner gave it, named after the connector and kept
   current within 2 seconds of a grant; the hub checks every call as the
   bot the daemon names, and a bot asks for a connector it lacks with a
-  tool; accepted, built (#2386)
+  tool; amended by 0483; accepted, built (#2386)
 - [0224](./adr/0224-the-console-sidebar-is-chat-documents-and-bots-and-settings-holds-the-rest.md)
   — the console's sidebar is Chat, Documents and Bots, arranged by the
   reader, over Starred bots, Settings and the account; Settings holds
@@ -2645,8 +2645,8 @@ ADRs:
   marking the connection `reconnect_needed`; a gateway gets only a short
   access token through sluice's `TokenBroker/IssueToken` for a bot the
   connection's allow list names, decided from the caller's credential
-  and garam's placement records; no API key is kept there; accepted
-  (#3120)
+  and garam's placement records; no API key is kept there; amended by
+  0483; accepted (#3120)
 - [0343](./adr/0343-a-bot-workspaces-guest-port-is-previewed-at-its-own-subdomain-by-a-member-who-may-read-the-bot-under-a-session-of-that-subdomain-alone.md)
   — a bot workspace's guest port is previewed at
   `https://{port}-{sandbox}.preview.<host>/`, its own origin, served
@@ -2685,7 +2685,8 @@ ADRs:
   registration, the allow list (which may name a registered bot) and
   the status; the desktop binds a `broker` secret for each connection
   the allow list grants the bot, with a `{{connection:<name>}}`
-  stand-in; carries ADR-0344's PC side; accepted (#2991)
+  stand-in; carries ADR-0344's PC side; amended by 0483; accepted
+  (#2991)
 - [0347](./adr/0347-garam-runs-no-model-gateway-at-ai-garam-sh-and-a-hosted-model-waits-for-an-adr-of-its-own.md)
   — garam runs no model gateway at `ai.garam.sh`: its endpoint, keys,
   routing, records and billing are retired, a bot reaches its model at
@@ -3190,8 +3191,8 @@ ADRs:
   — a bot asks with one tool and one card of five kinds, in the terms of
   MCP's elicitation; garam looks up what a press does; the press is the
   answer and the bot goes on at once; the chat and the Inbox draw one
-  record; supersedes in part 0377; superseded in
-  part by 0475; accepted, not built
+  record; supersedes in part 0377; superseded in part by 0475; amended
+  by 0483; accepted, not built
 - [0433](./adr/0433-garams-own-skill-is-one-text-hub-serves-and-says-only-when-to-use-what.md)
   — garam's own skill is one text with the release, one line of it
   always read and the body on demand; it says only when to use what, and is
@@ -3456,3 +3457,12 @@ ADRs:
   cluster's bot has automations and waits for a time; stops, limits and
   the mark at garam-server; amends 0320, 0450, 0475 and 0480; accepted,
   not built
+- [0483](./adr/0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)
+  — each connector of a bot goes at once, the first value, or asks before
+  it sends or changes anything; a read is one garam can tell, and
+  anything else is asked; an ask is one call shown whole, in the Inbox
+  and the chat, of the one person who answers for the bot, and a press is
+  for that one call; nothing is sent again by itself; a block always
+  wins; an organization's connection with an MCP server is called by
+  garam-server and its token goes to no gateway; Notion, Asana, HubSpot
+  and Slack; amends 0223, 0342, 0346 and 0432; accepted, not built

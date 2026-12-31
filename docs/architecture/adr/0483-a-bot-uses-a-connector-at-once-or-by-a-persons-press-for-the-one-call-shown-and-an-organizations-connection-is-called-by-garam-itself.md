@@ -141,7 +141,8 @@ drawings this record follows.
     - The hub, or the cluster's connector, passes a call on with the run
       it comes from. garam-server decides, asks where it has to, and
       makes the call. So the value, the block and the record are in one
-      place, which neither a PC nor a bot can go round.
+      place, which neither a PC nor a bot can go round. A run that was
+      stopped or has ended is refused (ADR-0481 decision 15).
     - **Its token leaves garam-server for that service alone.** No
       gateway is given one, no stand-in is bound for it, and
       `list_app_connections` does not name it.
@@ -198,7 +199,9 @@ drawings this record follows.
 
 ### Words
 
-19. | Where | Korean | English |
+19. **The screens say this, in these words:**
+
+    | Where | Korean | English |
     |---|---|---|
     | The values | 항상 허용 / 항상 물어보기 | Always allow / Always ask |
     | Under them | 묻지 않고 씁니다 / 보내거나 바꿀 때마다 받은 편지함으로 묻습니다 | Uses it without asking / Asks before it sends or changes anything |

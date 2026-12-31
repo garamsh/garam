@@ -151,6 +151,14 @@ How garam-server stores, wakes and judges these is garam-server's
   last under the ID `garam` and reads it with `read_skill`, which asks
   no store or server. **Decided, not built: the measurement that says
   whether it is kept** (decision 6).
+- **Decided, not built: a bot of an organization uses the
+  organization's connections as tools**
+  ([ADR-0483](./adr/0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)),
+  on a PC and on a cluster alike. The organization's list says which bots
+  may have one, and the bot's settings whether it does and whether it
+  asks first. An ask goes to the bot's owner, or to the member named
+  under "Asks go to". garam-server makes each call and keeps the token.
+  A connection with no MCP server is used from the shell, and cannot ask.
 - **Decided, not built: a bot is online, working or offline**, by what
   runs it: a PC for its bots, a process for a cluster's. That tells a
   change and a sign of life, and without the sign the bot is offline

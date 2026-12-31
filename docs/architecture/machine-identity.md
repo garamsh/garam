@@ -381,6 +381,19 @@ ServiceAccount token or its SPIFFE SVID, `api/machine.yaml`
 §exchangeClientAssertion carries its form, the gateway holds the key,
 and no token is written into a workspace.
 
+**A token names its run.** Decided, not built
+([ADR-0481](./adr/0481-work-given-inside-an-organization-starts-its-bot-with-the-bots-own-tools-as-far-as-who-asked-may-and-outside-words-stay-restricted.md)).
+A place asks for a token for the run a bot is at, and the token bears it
+as the claim `bot_run`, which introspection answers too. garam asks the
+policy service for the owner, the bot and who asked for that run, and
+answers no token for a run that is over. A place that has named a run
+once is held to it: garam answers it no token of an organization's bot
+without one, until an administrator lets it go back
+(`forgetInstanceBotRuns`). A service that takes such a token
+sends the run with its question to the policy service, and says so where
+it is registered: for one that does not, garam gives no token to a run
+that began by itself.
+
 ## The issuer
 
 **Built for a CLI session (#1757).**

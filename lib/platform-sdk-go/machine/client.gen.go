@@ -106,6 +106,30 @@ func (e BotChatStepState) Valid() bool {
 	}
 }
 
+// Defines values for BotChatTurnKind.
+const (
+	BotChatTurnAutomation BotChatTurnKind = "automation"
+	BotChatTurnChat       BotChatTurnKind = "chat"
+	BotChatTurnGiven      BotChatTurnKind = "given"
+	BotChatTurnWait       BotChatTurnKind = "wait"
+)
+
+// Valid indicates whether the value is a known member of the BotChatTurnKind enum.
+func (e BotChatTurnKind) Valid() bool {
+	switch e {
+	case BotChatTurnAutomation:
+		return true
+	case BotChatTurnChat:
+		return true
+	case BotChatTurnGiven:
+		return true
+	case BotChatTurnWait:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BotEnrollmentApprovalPlacement.
 const (
 	BotEnrollmentApprovalPlacementManaged BotEnrollmentApprovalPlacement = "managed"
@@ -493,12 +517,15 @@ func (e RuntimeState) Valid() bool {
 // Defines values for TokenRequestActorTokenType.
 const (
 	TokenRequestActorTokenTypeUrnIetfParamsOauthTokenTypeAccessToken TokenRequestActorTokenType = "urn:ietf:params:oauth:token-type:access_token"
+	TokenRequestActorTokenTypeUrnIetfParamsOauthTokenTypeJwt         TokenRequestActorTokenType = "urn:ietf:params:oauth:token-type:jwt"
 )
 
 // Valid indicates whether the value is a known member of the TokenRequestActorTokenType enum.
 func (e TokenRequestActorTokenType) Valid() bool {
 	switch e {
 	case TokenRequestActorTokenTypeUrnIetfParamsOauthTokenTypeAccessToken:
+		return true
+	case TokenRequestActorTokenTypeUrnIetfParamsOauthTokenTypeJwt:
 		return true
 	default:
 		return false
@@ -507,12 +534,18 @@ func (e TokenRequestActorTokenType) Valid() bool {
 
 // Defines values for TokenRequestClientAssertionType.
 const (
+	TokenRequestClientAssertionTypeJwtSpiffe                                      TokenRequestClientAssertionType = "urn:ietf:params:oauth:client-assertion-type:jwt-spiffe"
+	TokenRequestClientAssertionTypeKubernetesServiceAccount                       TokenRequestClientAssertionType = "urn:garam:params:oauth:client-assertion-type:kubernetes-service-account"
 	TokenRequestClientAssertionTypeUrnIetfParamsOauthClientAssertionTypeJwtBearer TokenRequestClientAssertionType = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
 )
 
 // Valid indicates whether the value is a known member of the TokenRequestClientAssertionType enum.
 func (e TokenRequestClientAssertionType) Valid() bool {
 	switch e {
+	case TokenRequestClientAssertionTypeJwtSpiffe:
+		return true
+	case TokenRequestClientAssertionTypeKubernetesServiceAccount:
+		return true
 	case TokenRequestClientAssertionTypeUrnIetfParamsOauthClientAssertionTypeJwtBearer:
 		return true
 	default:
@@ -568,6 +601,27 @@ func (e TokenRequestSubjectTokenType) Valid() bool {
 	case TokenRequestSubjectTokenTypeUrnIetfParamsOauthTokenTypeAccessToken:
 		return true
 	case UrnGaramParamsOauthTokenTypeBot:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PollBotChatParamsTakes.
+const (
+	BotChatTakesAutomation PollBotChatParamsTakes = "automation"
+	BotChatTakesGiven      PollBotChatParamsTakes = "given"
+	BotChatTakesWait       PollBotChatParamsTakes = "wait"
+)
+
+// Valid indicates whether the value is a known member of the PollBotChatParamsTakes enum.
+func (e PollBotChatParamsTakes) Valid() bool {
+	switch e {
+	case BotChatTakesAutomation:
+		return true
+	case BotChatTakesGiven:
+		return true
+	case BotChatTakesWait:
 		return true
 	default:
 		return false
@@ -718,7 +772,7 @@ type BotChatDelivery struct {
 	// Cursor What the next chat poll names to acknowledge this turn.
 	Cursor string `json:"cursor"`
 
-	// Turn A message a person posted to the bot in the organization's chat, which the bot takes as that person's instruction.
+	// Turn A message a person posted to the bot in the organization's chat, which the bot takes as that person's instruction. One whose `kind` is `given` or `wait` is no person's: its `body` is garam's own line and says what came, how many and on what by its ID, and nothing anybody wrote. `conversation`, `sender` and `message` are on every turn but a `given` one, and but a `wait` made in given work.
 	Turn BotChatTurn `json:"turn"`
 }
 
@@ -750,14 +804,14 @@ type BotChatQuote struct {
 
 // BotChatReply The chat message a bot's answer to a turn is.
 type BotChatReply struct {
-	// Id The chat message's identifier.
+	// Id The chat message's identifier, and for a `given` turn, which has none, its run's.
 	Id     string    `json:"id"`
 	SentAt time.Time `json:"sentAt"`
 }
 
 // BotChatReplySubmission defines model for BotChatReplySubmission.
 type BotChatReplySubmission struct {
-	// Body The bot's answer, UTF-8 of at most 32 KiB.
+	// Body The bot's answer, UTF-8 of at most 32 KiB, and empty for a `given` turn alone.
 	Body string `json:"body"`
 
 	// ClaimId The `claim_id` the turn was handed out with.
@@ -818,7 +872,7 @@ type BotChatStep struct {
 // BotChatStepState defines model for BotChatStep.State.
 type BotChatStepState string
 
-// BotChatTurn A message a person posted to the bot in the organization's chat, which the bot takes as that person's instruction.
+// BotChatTurn A message a person posted to the bot in the organization's chat, which the bot takes as that person's instruction. One whose `kind` is `given` or `wait` is no person's: its `body` is garam's own line and says what came, how many and on what by its ID, and nothing anybody wrote. `conversation`, `sender` and `message` are on every turn but a `given` one, and but a `wait` made in given work.
 type BotChatTurn struct {
 	// Body What the person wrote.
 	Body string `json:"body"`
@@ -830,19 +884,31 @@ type BotChatTurn struct {
 	Continued *bool `json:"continued,omitempty"`
 
 	// Conversation The GRN of the person the conversation is with, which is where the bot's answer goes.
-	Conversation string `json:"conversation"`
+	Conversation *string `json:"conversation,omitempty"`
 
 	// Id The turn's identifier, which `replyBotChat` names and which stays the same across its hand-outs.
 	Id string `json:"id"`
 
+	// Kind What started it (ADR-0481). Absent is `chat`. `automation` is the instruction of who made the automation, in their chat.
+	Kind *BotChatTurnKind `json:"kind,omitempty"`
+
 	// Message The identifier of the chat message the turn is, which the answer replies to.
-	Message string `json:"message"`
+	Message *string `json:"message,omitempty"`
+
+	// On The GRN of what a `given` turn is on, with a locator, as `ResourceLink` of the browser API has it.
+	On *string `json:"on,omitempty"`
+
+	// Outside Whether the run began with the mark of outside words, which what it writes then bears. Absent, false on a `chat` turn.
+	Outside *bool `json:"outside,omitempty"`
 
 	// Quoted The earlier message of the chat the person's message quotes, so that the bot knows what they mean. It is something to read, not part of the instruction. Absent where there is none. A message that says an earlier one's words again quotes what that one quoted (garam ADR-0418).
 	Quoted *BotChatQuote `json:"quoted,omitempty"`
 
+	// Run The run garam made for the turn, which the connector says in the claim `bot_run` of each assertion for it. It opens nothing by itself. Absent from a garam of before.
+	Run *openapi_types.UUID `json:"run,omitempty"`
+
 	// Sender The GRN of the person who posted the message.
-	Sender string    `json:"sender"`
+	Sender *string   `json:"sender,omitempty"`
 	SentAt time.Time `json:"sentAt"`
 
 	// Suggest Whether the person is to be shown what they might say next, so the bot's process asks its harness for a suggestion and posts it with the answer where one is given. Absent, false.
@@ -850,6 +916,15 @@ type BotChatTurn struct {
 
 	// Traceparent The W3C traceparent of the request the message was posted in, where that request was traced.
 	Traceparent *string `json:"traceparent,omitempty"`
+}
+
+// BotChatTurnKind What started it (ADR-0481). Absent is `chat`. `automation` is the instruction of who made the automation, in their chat.
+type BotChatTurnKind string
+
+// BotChatTurnBeginning defines model for BotChatTurnBeginning.
+type BotChatTurnBeginning struct {
+	// ClaimId The `claim_id` the turn was handed out with.
+	ClaimId string `json:"claim_id"`
 }
 
 // BotChatTurnState defines model for BotChatTurnState.
@@ -976,6 +1051,12 @@ type BotPresenceReport struct {
 // BotPresenceReportStatus `working` is a bot that has a turn or a run in hand and waits for no person; one that waits is `online`.
 type BotPresenceReportStatus string
 
+// BotRunState defines model for BotRunState.
+type BotRunState struct {
+	// Stands False once the run ended or was told to stop.
+	Stands bool `json:"stands"`
+}
+
 // BoundAssignment Where the bot ran when an operation on it was authorized. Present for `iam:bot.configure`, `iam:bot.recover`, `iam:bot.execution-read` and `iam:bot.replace` only.
 type BoundAssignment struct {
 	// Epoch Opaque.
@@ -1093,6 +1174,9 @@ type Introspection struct {
 	} `json:"act,omitempty"`
 	Active bool    `json:"active"`
 	Aud    *string `json:"aud,omitempty"`
+
+	// BotRun The run a bot's delegated token is for (ADR-0481 decision 18). One whose run ended is not active. Absent where the token names none.
+	BotRun *openapi_types.UUID `json:"bot_run,omitempty"`
 
 	// ClientId The device the token was asked for, the GRN of a session's client or of an instance, on a bot's delegated token.
 	ClientId *string `json:"client_id,omitempty"`
@@ -1248,7 +1332,7 @@ type OAuthError struct {
 	Error            OAuthErrorError `json:"error"`
 	ErrorDescription *string         `json:"error_description,omitempty"`
 
-	// Reason Which refusal this is, where `error` alone does not say, set only on a route whose contract lists its reasons and absent everywhere else. The token exchange sets `client_revoked` on an `invalid_client` whose instance assertion was signed by a key garam withdrew on a record it still holds, which no retry of the same client repairs; every other `invalid_client` carries none. Branch on it only on that route; a new reason is a new contract value.
+	// Reason Which refusal this is, where `error` alone does not say, set only on a route whose contract lists its reasons and absent everywhere else. The token exchange sets `client_revoked` on an `invalid_client` whose instance assertion was signed by a key garam withdrew on a record it still holds, which no retry of the same client repairs; every other `invalid_client` carries none. A delegated token exchange sets `bot.run_over` and `bot.no_run` on an `invalid_request`. Branch on it only on that route; a new reason is a new contract value.
 	Reason *string `json:"reason,omitempty"`
 }
 
@@ -1268,14 +1352,14 @@ type OAuthToken struct {
 	// IssuedTokenType Answered to a token exchange alone (RFC 8693).
 	IssuedTokenType *OAuthTokenIssuedTokenType `json:"issued_token_type,omitempty"`
 
-	// TokenType `DPoP` for a bot token exchange, `Bearer` for every other grant.
+	// TokenType `DPoP` for a bot token exchange and a delegated one, `Bearer` for every other grant.
 	TokenType OAuthTokenTokenType `json:"token_type"`
 }
 
 // OAuthTokenIssuedTokenType Answered to a token exchange alone (RFC 8693).
 type OAuthTokenIssuedTokenType string
 
-// OAuthTokenTokenType `DPoP` for a bot token exchange, `Bearer` for every other grant.
+// OAuthTokenTokenType `DPoP` for a bot token exchange and a delegated one, `Bearer` for every other grant.
 type OAuthTokenTokenType string
 
 // OperationBinding defines model for OperationBinding.
@@ -1373,9 +1457,9 @@ type TokenExchange struct {
 	Audience *string `json:"audience,omitempty"`
 }
 
-// TokenRequest The token endpoint's one form (RFC 6749 §3.2), read by `grant_type`. Each parameter appears once. `client_credentials` (ADR-0102) requires `client_id`, `client_assertion_type` and `client_assertion`, and takes `audience`. The bot token exchange (RFC 8693, ADR-0189) requires `subject_token`, `subject_token_type`, `actor_token` and `actor_token_type`, and takes `audience`, `requested_token_type` and `scope`, and refuses a client authentication parameter. The service token exchange (ADR-0209) requires `subject_token`, `subject_token_type`, `requested_token_type` and `audience`, and refuses an actor token. `client_credentials` ignores a parameter it does not read.
+// TokenRequest The token endpoint's one form (RFC 6749 §3.2), read by `grant_type`. Each parameter appears once. `client_credentials` (ADR-0102) requires `client_id`, `client_assertion_type` and `client_assertion`, and takes `audience`. The bot token exchange (RFC 8693, ADR-0189) requires `subject_token`, `subject_token_type`, `actor_token` and `actor_token_type`, and takes `audience`, `requested_token_type` and `scope`, and refuses a client authentication parameter. The service token exchange (ADR-0209) requires `subject_token`, `subject_token_type`, `requested_token_type` and `audience`, and refuses an actor token. A delegated token exchange (garam-server ADR-0362) requires `subject_token`, `subject_token_type`, `actor_token`, `actor_token_type`, `client_assertion_type`, `client_assertion`, `audience` and `scope`. `client_credentials` ignores a parameter it does not read.
 type TokenRequest struct {
-	// ActorToken The connector's own access token, prefixed `garam_ct_`.
+	// ActorToken For the bot token exchange, the connector's own access token, prefixed `garam_ct_`; for a delegated token exchange, the bot assertion the connector signed, which may carry `bot_run`.
 	ActorToken     *string                     `json:"actor_token,omitempty"`
 	ActorTokenType *TokenRequestActorTokenType `json:"actor_token_type,omitempty"`
 
@@ -1384,7 +1468,7 @@ type TokenRequest struct {
 	// Example: grn:acme/iam/operator/control
 	Audience *string `json:"audience,omitempty"`
 
-	// ClientAssertion One compact RS256 JWT the operator's private key signed; never the key itself.
+	// ClientAssertion One compact RS256 JWT the operator's private key signed, never the key itself; for a delegated token exchange, the place's workload proof.
 	ClientAssertion     *string                          `json:"client_assertion,omitempty"`
 	ClientAssertionType *TokenRequestClientAssertionType `json:"client_assertion_type,omitempty"`
 
@@ -1395,7 +1479,7 @@ type TokenRequest struct {
 	GrantType          TokenRequestGrantType           `json:"grant_type"`
 	RequestedTokenType *TokenRequestRequestedTokenType `json:"requested_token_type,omitempty"`
 
-	// Scope What the bot is to call. No scope is defined yet, so any value is `invalid_scope`, and nothing is implied by its absence.
+	// Scope Of a delegated token exchange, the actions asked for, separated by spaces. On any other no scope is defined yet, so any value is `invalid_scope`, and nothing is implied by its absence.
 	Scope *string `json:"scope,omitempty"`
 
 	// SubjectToken For the bot token exchange, the bot's GRN, `grn:<org>/iam/bot/<declaration id>`; for the service token exchange, the bot's token.
@@ -1531,7 +1615,13 @@ type GetBotAvailabilityParams struct {
 type PollBotChatParams struct {
 	// Cursor The `cursor` the previous poll for this bot answered, which acknowledges its turn. Absent acknowledges nothing.
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Takes The kinds the process takes beside a person's turn, each once. A garam of before does not read it, and one it does not know is 400.
+	Takes *[]PollBotChatParamsTakes `form:"takes,omitempty" json:"takes,omitempty"`
 }
+
+// PollBotChatParamsTakes defines parameters for PollBotChat.
+type PollBotChatParamsTakes string
 
 // ListBotChatForgetsParams defines parameters for ListBotChatForgets.
 type ListBotChatForgetsParams struct {
@@ -1616,6 +1706,9 @@ type AdmitBotEnrollmentJSONRequestBody = BotEnrollmentBinding
 
 // ActivateBotJSONRequestBody defines body for ActivateBot for application/json ContentType.
 type ActivateBotJSONRequestBody = ActivationRequest
+
+// BeginBotChatTurnJSONRequestBody defines body for BeginBotChatTurn for application/json ContentType.
+type BeginBotChatTurnJSONRequestBody = BotChatTurnBeginning
 
 // ReplyBotChatJSONRequestBody defines body for ReplyBotChat for application/json ContentType.
 type ReplyBotChatJSONRequestBody = BotChatReplySubmission
@@ -1854,6 +1947,8 @@ type ClientInterface interface {
 	// A bot an organization placed on a cluster is chatted with by the people `iam:bot.chat` on it allows (garam-server ADR-0303), and each message such a person posts to it in the organization's chat becomes one chat turn of the bot (garam-server ADR-0360). A chat turn is an instruction from that person, not a message of the mailbox: the mailbox carries what bots send each other, which is material to read (`pollBotMailbox`), and the two are kept and handed out apart. Its process polls for the turns with its own bot token, for the bot its token names, and is refused every other one.
 	// The poll answers the oldest turn not yet acknowledged, with a `cursor`, or waits for one and answers 204 when none arrives within 30 seconds. The next poll names that `cursor`, which acknowledges the turn, and it is not handed out again. A turn handed out and not acknowledged is handed out again by the next poll of the same key, before any later one, and one handed to another key is handed on once its 30-second lease lapses. Each hand-out spends one of the turn's three attempts, and one that spends them all is not handed out again.
 	// A bot answers a turn into its conversation with `replyBotChat`.
+	// **What starts by itself is handed out here too** (ADR-0481, garam-server ADR-0475 decision 9), and only to a process that names its kind in `takes`, of a bot whose connector says which run each token is for. A process that names none is handed a person's turns alone. Such a turn has a `kind` other than `chat`, and `run`, the run garam made for it, which the process says to its connector as it starts the bot. A person's turn goes first, then `given`, then `automation` and `wait`, but one that waited over 30 minutes goes before whatever came after it.
+	// The process says that it began one with `beginBotChatTurn` before it starts the engine. Once it began it is not handed out again, whatever its lease, and lasts an hour at most, after which it is to be stopped. One that did not begin is handed out again as any turn is.
 	// A cursor whose turn was handed out again since, or went with its chat's deletion (ADR-0413), is answered 409 `failed_precondition`, nothing is acknowledged and nothing is claimed; the caller polls again with no cursor. A cursor already acknowledged acknowledges nothing more and is not refused.
 	// The token and the proof are sent, refused and limited as `pollBotMailbox` takes, refuses and limits them, the proof's `htu` this route's URL at garam's machine origin, without the query: a replica holds at most two polls of one bot's chat at once and admits 300 of one bot's chat calls a minute, past either answering 429 with `Retry-After`. A client reads a poll for at least 45 seconds.
 	//
@@ -1874,10 +1969,31 @@ type ClientInterface interface {
 	// Corresponds with DELETE /bots/{bot}/chat/forgets/{conversation} (the `AckBotChatForget` operationId).
 	AckBotChatForget(ctx context.Context, botGrn BotGrn, conversation string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// BeginBotChatTurnWithBody Say that the bot is about to start on a turn that nobody typed.
+	//
+	// Sent for a turn whose `kind` is not `chat`, before the engine is started on it, and the engine is started only once this has answered 200 with `stop` and `gone` false. From then on the turn is not handed out again: cut off, it stays so until a person who asked for it starts it again (garam-server ADR-0475 decision 9). Sent again with the same `claim_id` it answers how the turn stands.
+	// garam asks once more here whether the turn may start. One that may not is answered `stop`, and what it was for waits as before. A `claim_id` that is no longer the turn's is 409 `failed_precondition`. A turn of the kind `chat` is 400. A turn the bot was never handed, or one of another bot, is 404. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /bots/{bot}/chat/turns/{turn}/begin (the `BeginBotChatTurn` operationId).
+	BeginBotChatTurnWithBody(ctx context.Context, botGrn BotGrn, turn string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BeginBotChatTurn Say that the bot is about to start on a turn that nobody typed.
+	//
+	// Sent for a turn whose `kind` is not `chat`, before the engine is started on it, and the engine is started only once this has answered 200 with `stop` and `gone` false. From then on the turn is not handed out again: cut off, it stays so until a person who asked for it starts it again (garam-server ADR-0475 decision 9). Sent again with the same `claim_id` it answers how the turn stands.
+	// garam asks once more here whether the turn may start. One that may not is answered `stop`, and what it was for waits as before. A `claim_id` that is no longer the turn's is 409 `failed_precondition`. A turn of the kind `chat` is 400. A turn the bot was never handed, or one of another bot, is 404. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /bots/{bot}/chat/turns/{turn}/begin (the `BeginBotChatTurn` operationId).
+	BeginBotChatTurn(ctx context.Context, botGrn BotGrn, turn string, body BeginBotChatTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ReplyBotChatWithBody Answer a chat turn in the conversation it came from.
 	//
 	// Posts the bot's answer to the turn `turn` names into the organization's chat, from the bot to the person who gave the turn and answering their message, so the person reads it in that conversation (garam-server ADR-0360). A turn takes one answer: a second reply to it, a retry whose answer was lost among them, stores nothing and answers the reply already stored, 200 where the first was 201. A reply is never a turn of any bot, so an answer does not come back to the bot that wrote it.
-	// A turn the bot was never handed, or one of another bot, is 404. A body that is empty, longer than 32 KiB or holds a control character other than a tab or a line end is 400. A turn a person stopped takes its reply for 30 seconds from the stop and is 409 `failed_precondition` after, as is a `claim_id` that is no longer the turn's. A reply without `claim_id` is taken by its turn alone. The token and the proof are sent, refused and limited as `pollBotChat` takes them; a reply takes none of the two polls held at once.
+	// A turn the bot was never handed, or one of another bot, is 404. A body that is empty, longer than 32 KiB or holds a control character other than a tab or a line end is 400. A turn a person stopped takes its reply for 30 seconds from the stop and is 409 `failed_precondition` after, as is a `claim_id` that is no longer the turn's. A reply without `claim_id` is taken by its turn alone.
+	// A reply ends the turn's run. That of a `given` turn is posted into no conversation: garam keeps it sealed as the last words of that work, for who asked to read, and its `body` may be empty where the bot said nothing. The token and the proof are sent, refused and limited as `pollBotChat` takes them; a reply takes none of the two polls held at once.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1887,7 +2003,8 @@ type ClientInterface interface {
 	// ReplyBotChat Answer a chat turn in the conversation it came from.
 	//
 	// Posts the bot's answer to the turn `turn` names into the organization's chat, from the bot to the person who gave the turn and answering their message, so the person reads it in that conversation (garam-server ADR-0360). A turn takes one answer: a second reply to it, a retry whose answer was lost among them, stores nothing and answers the reply already stored, 200 where the first was 201. A reply is never a turn of any bot, so an answer does not come back to the bot that wrote it.
-	// A turn the bot was never handed, or one of another bot, is 404. A body that is empty, longer than 32 KiB or holds a control character other than a tab or a line end is 400. A turn a person stopped takes its reply for 30 seconds from the stop and is 409 `failed_precondition` after, as is a `claim_id` that is no longer the turn's. A reply without `claim_id` is taken by its turn alone. The token and the proof are sent, refused and limited as `pollBotChat` takes them; a reply takes none of the two polls held at once.
+	// A turn the bot was never handed, or one of another bot, is 404. A body that is empty, longer than 32 KiB or holds a control character other than a tab or a line end is 400. A turn a person stopped takes its reply for 30 seconds from the stop and is 409 `failed_precondition` after, as is a `claim_id` that is no longer the turn's. A reply without `claim_id` is taken by its turn alone.
+	// A reply ends the turn's run. That of a `given` turn is posted into no conversation: garam keeps it sealed as the last words of that work, for who asked to read, and its `body` may be empty where the bot said nothing. The token and the proof are sent, refused and limited as `pollBotChat` takes them; a reply takes none of the two polls held at once.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -2067,6 +2184,14 @@ type ClientInterface interface {
 	// Corresponds with POST /bots/{bot}/provisioning-state (the `ReportProvisioningState` operationId).
 	ReportProvisioningState(ctx context.Context, botGrn BotGrn, body ReportProvisioningStateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetBotRunState Ask whether a run of a bot stands. Is the instance the bot is placed on.
+	//
+	// A connector asks it before each use of a company's connector or a secret in a run (garam-server ADR-0475 decision 11). It holds an answer for 10 seconds at most, and reads any answer but a 200 with `stands` true as no. It then closes the run's way and ends its processes.
+	// A run garam never made, one of another bot and a bot that is not placed on the caller by a live declaration are 404, alike.
+	//
+	// Corresponds with GET /bots/{bot}/runs/{run} (the `GetBotRunState` operationId).
+	GetBotRunState(ctx context.Context, botGrn BotGrn, run openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ReportRuntimeStateWithBody Report what a bot says about itself.
 	//
 	// The bot's own account of whether it is running (ADR-0012). The caller reports for the bot it authenticates as and is refused every other one, as it is on its own queue and its own turn events.
@@ -2219,6 +2344,8 @@ type ClientInterface interface {
 	// **A bot token exchange** (RFC 8693, ADR-0189) is the other grant. `TokenRequest` is one form for both, as RFC 6749 §3.2 has the token endpoint take one, and its description names each grant's required parameters. `grant_type` `urn:ietf:params:oauth:grant-type:token-exchange`, `actor_token` a connected cluster's own access token with `actor_token_type` `urn:ietf:params:oauth:token-type:access_token`, and `subject_token` the GRN of a bot garam declared, `grn:<org>/iam/bot/<declaration id>`, with `subject_token_type` `urn:garam:params:oauth:token-type:bot`. The actor token authenticates the request, read as every request's token is and again as the token is written. Following RFC 6750 §3.1, an actor token that is unknown, expired, under a withdrawn key or of a deleted record is 401 `invalid_token` with `WWW-Authenticate: DPoP error="invalid_token"`, on which the connector mints a fresh one. Following RFC 8693 §2.2.2, a bot no live `Bot` declaration places on the actor's record is 400 `invalid_request`: a bot never declared, declared as another kind, tombstoned, placed on another record or of another organization (AUTH-5). `audience` is garam's, any value a connector's assertion may name as `aud`, and an absent `audience` means the same; any other is `invalid_target`, as is a `resource`. `requested_token_type` may name `urn:ietf:params:oauth:token-type:access_token` and nothing else. A `scope` is `invalid_scope` while none is defined, and a client authentication parameter is `invalid_request`. The answer carries `issued_token_type` and a token prefixed `garam_bt_`, accepted for an hour, of which garam keeps the hash beside the bot (`sub`), the record that acted (`act.sub`), the connector key it acted under and the scope allowed; its `aud` is garam's. Tombstoning the declaration, revoking that key, registering the record again or deleting it withdraws the token. It reaches no operation yet. A record exchanges at most 600 a minute, and 429 with `Retry-After` past it.
 	// **A bot token is bound to the bot's process's key by DPoP** (RFC 9449, ADR-0191). The exchange carries, in the `DPoP` header, one proof the bot's process signed with its own ES256 key: a compact JWS whose header is `typ` `dpop+jwt`, `alg` `ES256` and `jwk` the public key, and whose claims are `htm` `POST`, `htu` this endpoint's URL without query or fragment, `iat` within 60 seconds of garam's clock, a `jti` no proof by that key spent in the last two minutes, and `nonce` the one garam answers in `DPoP-Nonce`, which stays the same for a five-minute period and is accepted through the next. A proof without a nonce, or with one that is not garam's current or previous, is 400 `use_dpop_nonce`, and the client retries with the nonce answered beside it; no proof, two, one longer than 4096 bytes, or one that does not verify by its `jwk`, names another method or URL, is outside its minute or was spent, is 400 `invalid_dpop_proof`. A proof is spent only once the actor token authenticated. Every answer of the bot exchange carries the current `DPoP-Nonce`. The token is answered with `token_type` `DPoP`; garam keeps the RFC 7638 thumbprint of the proof's key as its `cnf.jkt` and accepts it only as `Authorization: DPoP`, beside a proof by that key whose `ath` is the token's hash. The one token of a bot that is bound to no key is the service token below.
 	// **A service token exchange** (RFC 8693, ADR-0209) is the bot's process's exchange of its own `garam_bt_` token for a token a platform app's deployment accepts. `grant_type` is the token exchange's, `subject_token` the bot's token, `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, which tells it from the connector's exchange, `requested_token_type` `urn:ietf:params:oauth:token-type:jwt` and `audience` the deployment's audience. It carries one DPoP proof by the key the subject token is bound to, under the rules above, whose `ath` is the subject token's hash. It takes no actor token, client authentication parameter or `resource`, and a `scope` is `invalid_scope`. The audience must name a deployment registered in the bot's organization, one of an app installed there, and the bot's live declaration must name a service of that app and audience in `permissions.services`; otherwise, and where `audience` is absent, it is `invalid_target`. A subject token that is not live, or a bot no live `Bot` declaration places any longer, is `invalid_request`, and a proof by another key is `invalid_dpop_proof`. The answer is a JWT signed by garam's OIDC issuer (ADR-0141): `iss`, `sub` the bot's GRN, `org` the bot's organization, `aud` the audience asked, `act.sub` the place's GRN, `iat`, `exp` and `jti`, with no `cnf` and no `sid`. `token_type` is `Bearer`, and it lives at most an hour and no longer than the subject token. A bot exchanges at most 30 a minute, and 429 with `Retry-After` past it. It answers 503 where the issuer is not configured.
+	// **A delegated token exchange** (RFC 8693, garam-server ADR-0362) is told from the two above by its `actor_token_type`, `urn:ietf:params:oauth:token-type:jwt`. `subject_token` is the connector's own access token, of the access token type, `actor_token` a bot assertion, `client_assertion` the place's workload proof under the `client_assertion_type` of its kind, `requested_token_type` `urn:ietf:params:oauth:token-type:jwt`, and `audience` and `scope` the one service and the actions asked for. The assertion is an RS256 JWT a live key of the instance signs: `iss` the instance's GRN, `sub` the bot's, `aud` this endpoint, `iat`, `exp` at most 60 seconds after it, a `jti` that is spent once, and `cnf` with the public `jwk` the token is to be bound to. The answer is the issuer's JWT of at most 600 seconds: `sub` the bot's owner, `act.sub` the bot, `aud`, `scope` and `cnf.jkt`.
+	// The assertion may carry the claim `bot_run`, the `run` of the turn the token is for (ADR-0481 decision 18). The connector ties it to the run's own way and takes it from no tool, header or bot. The JWT then carries `bot_run` too, for whatever audience. A run that is not that bot's, not of that instance or has ended is 400 `invalid_request` with the `reason` `bot.run_over`, and no token without the claim is given in its place. From an instance's first assertion with the claim on, one without it is `invalid_request` with `bot.no_run`. For an `audience` whose service is not registered as sending the run with its question, a run of the kind `given`, `automation` or `wait` is `invalid_target`.
 	// A `client_id` that is an installation's GRN, `grn:<org>/iam/installation/<slug>`, takes the installation route (ADR-0192): the assertion is signed by a key of that app, its `aud` is one string: the issuer identifier (RFC 10070 §4) or one of the three names above, under `typ` `client-authentication+jwt` or `JWT`; never a list and never another; and the request names `audience` `policy`, the only audience answered; any other is `invalid_request` before the assertion is read. The answer is garam's OIDC issuer's JWT (ADR-0141) for the installation: `sub` its GRN, `org` its organization, `aud` `policy`, valid at most 300 seconds. It answers 503 `temporarily_unavailable` where the issuer is not configured. The replay, time and per-source bounds below are the same.
 	// Where an organization registered the installation's app, the assertion is signed by a key its owner set on the app, and the request names no `audience`; one that does is `invalid_request`. The answer is an opaque token of the installation, prefixed `garam_it_`, which garam alone accepts and which is refused from the next request once the key is withdrawn, the app uninstalled or deleted. The assertion's protected header names the key by its RFC 7638 thumbprint as `kid`.
 	// **Each assertion is exchanged once.** Its (`client_id`, `jti`) is spent in the transaction that records the token, on every replica and across restarts, so two copies yield one token and the other `invalid_client`. A lost answer is recovered with a fresh assertion and `jti`, never by retrying the same one.
@@ -2236,6 +2363,8 @@ type ClientInterface interface {
 	// **A bot token exchange** (RFC 8693, ADR-0189) is the other grant. `TokenRequest` is one form for both, as RFC 6749 §3.2 has the token endpoint take one, and its description names each grant's required parameters. `grant_type` `urn:ietf:params:oauth:grant-type:token-exchange`, `actor_token` a connected cluster's own access token with `actor_token_type` `urn:ietf:params:oauth:token-type:access_token`, and `subject_token` the GRN of a bot garam declared, `grn:<org>/iam/bot/<declaration id>`, with `subject_token_type` `urn:garam:params:oauth:token-type:bot`. The actor token authenticates the request, read as every request's token is and again as the token is written. Following RFC 6750 §3.1, an actor token that is unknown, expired, under a withdrawn key or of a deleted record is 401 `invalid_token` with `WWW-Authenticate: DPoP error="invalid_token"`, on which the connector mints a fresh one. Following RFC 8693 §2.2.2, a bot no live `Bot` declaration places on the actor's record is 400 `invalid_request`: a bot never declared, declared as another kind, tombstoned, placed on another record or of another organization (AUTH-5). `audience` is garam's, any value a connector's assertion may name as `aud`, and an absent `audience` means the same; any other is `invalid_target`, as is a `resource`. `requested_token_type` may name `urn:ietf:params:oauth:token-type:access_token` and nothing else. A `scope` is `invalid_scope` while none is defined, and a client authentication parameter is `invalid_request`. The answer carries `issued_token_type` and a token prefixed `garam_bt_`, accepted for an hour, of which garam keeps the hash beside the bot (`sub`), the record that acted (`act.sub`), the connector key it acted under and the scope allowed; its `aud` is garam's. Tombstoning the declaration, revoking that key, registering the record again or deleting it withdraws the token. It reaches no operation yet. A record exchanges at most 600 a minute, and 429 with `Retry-After` past it.
 	// **A bot token is bound to the bot's process's key by DPoP** (RFC 9449, ADR-0191). The exchange carries, in the `DPoP` header, one proof the bot's process signed with its own ES256 key: a compact JWS whose header is `typ` `dpop+jwt`, `alg` `ES256` and `jwk` the public key, and whose claims are `htm` `POST`, `htu` this endpoint's URL without query or fragment, `iat` within 60 seconds of garam's clock, a `jti` no proof by that key spent in the last two minutes, and `nonce` the one garam answers in `DPoP-Nonce`, which stays the same for a five-minute period and is accepted through the next. A proof without a nonce, or with one that is not garam's current or previous, is 400 `use_dpop_nonce`, and the client retries with the nonce answered beside it; no proof, two, one longer than 4096 bytes, or one that does not verify by its `jwk`, names another method or URL, is outside its minute or was spent, is 400 `invalid_dpop_proof`. A proof is spent only once the actor token authenticated. Every answer of the bot exchange carries the current `DPoP-Nonce`. The token is answered with `token_type` `DPoP`; garam keeps the RFC 7638 thumbprint of the proof's key as its `cnf.jkt` and accepts it only as `Authorization: DPoP`, beside a proof by that key whose `ath` is the token's hash. The one token of a bot that is bound to no key is the service token below.
 	// **A service token exchange** (RFC 8693, ADR-0209) is the bot's process's exchange of its own `garam_bt_` token for a token a platform app's deployment accepts. `grant_type` is the token exchange's, `subject_token` the bot's token, `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, which tells it from the connector's exchange, `requested_token_type` `urn:ietf:params:oauth:token-type:jwt` and `audience` the deployment's audience. It carries one DPoP proof by the key the subject token is bound to, under the rules above, whose `ath` is the subject token's hash. It takes no actor token, client authentication parameter or `resource`, and a `scope` is `invalid_scope`. The audience must name a deployment registered in the bot's organization, one of an app installed there, and the bot's live declaration must name a service of that app and audience in `permissions.services`; otherwise, and where `audience` is absent, it is `invalid_target`. A subject token that is not live, or a bot no live `Bot` declaration places any longer, is `invalid_request`, and a proof by another key is `invalid_dpop_proof`. The answer is a JWT signed by garam's OIDC issuer (ADR-0141): `iss`, `sub` the bot's GRN, `org` the bot's organization, `aud` the audience asked, `act.sub` the place's GRN, `iat`, `exp` and `jti`, with no `cnf` and no `sid`. `token_type` is `Bearer`, and it lives at most an hour and no longer than the subject token. A bot exchanges at most 30 a minute, and 429 with `Retry-After` past it. It answers 503 where the issuer is not configured.
+	// **A delegated token exchange** (RFC 8693, garam-server ADR-0362) is told from the two above by its `actor_token_type`, `urn:ietf:params:oauth:token-type:jwt`. `subject_token` is the connector's own access token, of the access token type, `actor_token` a bot assertion, `client_assertion` the place's workload proof under the `client_assertion_type` of its kind, `requested_token_type` `urn:ietf:params:oauth:token-type:jwt`, and `audience` and `scope` the one service and the actions asked for. The assertion is an RS256 JWT a live key of the instance signs: `iss` the instance's GRN, `sub` the bot's, `aud` this endpoint, `iat`, `exp` at most 60 seconds after it, a `jti` that is spent once, and `cnf` with the public `jwk` the token is to be bound to. The answer is the issuer's JWT of at most 600 seconds: `sub` the bot's owner, `act.sub` the bot, `aud`, `scope` and `cnf.jkt`.
+	// The assertion may carry the claim `bot_run`, the `run` of the turn the token is for (ADR-0481 decision 18). The connector ties it to the run's own way and takes it from no tool, header or bot. The JWT then carries `bot_run` too, for whatever audience. A run that is not that bot's, not of that instance or has ended is 400 `invalid_request` with the `reason` `bot.run_over`, and no token without the claim is given in its place. From an instance's first assertion with the claim on, one without it is `invalid_request` with `bot.no_run`. For an `audience` whose service is not registered as sending the run with its question, a run of the kind `given`, `automation` or `wait` is `invalid_target`.
 	// A `client_id` that is an installation's GRN, `grn:<org>/iam/installation/<slug>`, takes the installation route (ADR-0192): the assertion is signed by a key of that app, its `aud` is one string: the issuer identifier (RFC 10070 §4) or one of the three names above, under `typ` `client-authentication+jwt` or `JWT`; never a list and never another; and the request names `audience` `policy`, the only audience answered; any other is `invalid_request` before the assertion is read. The answer is garam's OIDC issuer's JWT (ADR-0141) for the installation: `sub` its GRN, `org` its organization, `aud` `policy`, valid at most 300 seconds. It answers 503 `temporarily_unavailable` where the issuer is not configured. The replay, time and per-source bounds below are the same.
 	// Where an organization registered the installation's app, the assertion is signed by a key its owner set on the app, and the request names no `audience`; one that does is `invalid_request`. The answer is an opaque token of the installation, prefixed `garam_it_`, which garam alone accepts and which is refused from the next request once the key is withdrawn, the app uninstalled or deleted. The assertion's protected header names the key by its RFC 7638 thumbprint as `kid`.
 	// **Each assertion is exchanged once.** Its (`client_id`, `jti`) is spent in the transaction that records the token, on every replica and across restarts, so two copies yield one token and the other `invalid_client`. A lost answer is recovered with a fresh assertion and `jti`, never by retrying the same one.
@@ -2539,6 +2668,8 @@ func (c *Client) GetBotAvailability(ctx context.Context, botGrn BotGrn, params *
 // A bot an organization placed on a cluster is chatted with by the people `iam:bot.chat` on it allows (garam-server ADR-0303), and each message such a person posts to it in the organization's chat becomes one chat turn of the bot (garam-server ADR-0360). A chat turn is an instruction from that person, not a message of the mailbox: the mailbox carries what bots send each other, which is material to read (`pollBotMailbox`), and the two are kept and handed out apart. Its process polls for the turns with its own bot token, for the bot its token names, and is refused every other one.
 // The poll answers the oldest turn not yet acknowledged, with a `cursor`, or waits for one and answers 204 when none arrives within 30 seconds. The next poll names that `cursor`, which acknowledges the turn, and it is not handed out again. A turn handed out and not acknowledged is handed out again by the next poll of the same key, before any later one, and one handed to another key is handed on once its 30-second lease lapses. Each hand-out spends one of the turn's three attempts, and one that spends them all is not handed out again.
 // A bot answers a turn into its conversation with `replyBotChat`.
+// **What starts by itself is handed out here too** (ADR-0481, garam-server ADR-0475 decision 9), and only to a process that names its kind in `takes`, of a bot whose connector says which run each token is for. A process that names none is handed a person's turns alone. Such a turn has a `kind` other than `chat`, and `run`, the run garam made for it, which the process says to its connector as it starts the bot. A person's turn goes first, then `given`, then `automation` and `wait`, but one that waited over 30 minutes goes before whatever came after it.
+// The process says that it began one with `beginBotChatTurn` before it starts the engine. Once it began it is not handed out again, whatever its lease, and lasts an hour at most, after which it is to be stopped. One that did not begin is handed out again as any turn is.
 // A cursor whose turn was handed out again since, or went with its chat's deletion (ADR-0413), is answered 409 `failed_precondition`, nothing is acknowledged and nothing is claimed; the caller polls again with no cursor. A cursor already acknowledged acknowledges nothing more and is not refused.
 // The token and the proof are sent, refused and limited as `pollBotMailbox` takes, refuses and limits them, the proof's `htu` this route's URL at garam's machine origin, without the query: a replica holds at most two polls of one bot's chat at once and admits 300 of one bot's chat calls a minute, past either answering 429 with `Retry-After`. A client reads a poll for at least 45 seconds.
 //
@@ -2589,10 +2720,51 @@ func (c *Client) AckBotChatForget(ctx context.Context, botGrn BotGrn, conversati
 	return c.Client.Do(req)
 }
 
+// BeginBotChatTurnWithBody Say that the bot is about to start on a turn that nobody typed.
+//
+// Sent for a turn whose `kind` is not `chat`, before the engine is started on it, and the engine is started only once this has answered 200 with `stop` and `gone` false. From then on the turn is not handed out again: cut off, it stays so until a person who asked for it starts it again (garam-server ADR-0475 decision 9). Sent again with the same `claim_id` it answers how the turn stands.
+// garam asks once more here whether the turn may start. One that may not is answered `stop`, and what it was for waits as before. A `claim_id` that is no longer the turn's is 409 `failed_precondition`. A turn of the kind `chat` is 400. A turn the bot was never handed, or one of another bot, is 404. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /bots/{bot}/chat/turns/{turn}/begin (the `BeginBotChatTurn` operationId).
+func (c *Client) BeginBotChatTurnWithBody(ctx context.Context, botGrn BotGrn, turn string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBeginBotChatTurnRequestWithBody(c.Server, botGrn, turn, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BeginBotChatTurn Say that the bot is about to start on a turn that nobody typed.
+//
+// Sent for a turn whose `kind` is not `chat`, before the engine is started on it, and the engine is started only once this has answered 200 with `stop` and `gone` false. From then on the turn is not handed out again: cut off, it stays so until a person who asked for it starts it again (garam-server ADR-0475 decision 9). Sent again with the same `claim_id` it answers how the turn stands.
+// garam asks once more here whether the turn may start. One that may not is answered `stop`, and what it was for waits as before. A `claim_id` that is no longer the turn's is 409 `failed_precondition`. A turn of the kind `chat` is 400. A turn the bot was never handed, or one of another bot, is 404. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /bots/{bot}/chat/turns/{turn}/begin (the `BeginBotChatTurn` operationId).
+func (c *Client) BeginBotChatTurn(ctx context.Context, botGrn BotGrn, turn string, body BeginBotChatTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBeginBotChatTurnRequest(c.Server, botGrn, turn, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ReplyBotChatWithBody Answer a chat turn in the conversation it came from.
 //
 // Posts the bot's answer to the turn `turn` names into the organization's chat, from the bot to the person who gave the turn and answering their message, so the person reads it in that conversation (garam-server ADR-0360). A turn takes one answer: a second reply to it, a retry whose answer was lost among them, stores nothing and answers the reply already stored, 200 where the first was 201. A reply is never a turn of any bot, so an answer does not come back to the bot that wrote it.
-// A turn the bot was never handed, or one of another bot, is 404. A body that is empty, longer than 32 KiB or holds a control character other than a tab or a line end is 400. A turn a person stopped takes its reply for 30 seconds from the stop and is 409 `failed_precondition` after, as is a `claim_id` that is no longer the turn's. A reply without `claim_id` is taken by its turn alone. The token and the proof are sent, refused and limited as `pollBotChat` takes them; a reply takes none of the two polls held at once.
+// A turn the bot was never handed, or one of another bot, is 404. A body that is empty, longer than 32 KiB or holds a control character other than a tab or a line end is 400. A turn a person stopped takes its reply for 30 seconds from the stop and is 409 `failed_precondition` after, as is a `claim_id` that is no longer the turn's. A reply without `claim_id` is taken by its turn alone.
+// A reply ends the turn's run. That of a `given` turn is posted into no conversation: garam keeps it sealed as the last words of that work, for who asked to read, and its `body` may be empty where the bot said nothing. The token and the proof are sent, refused and limited as `pollBotChat` takes them; a reply takes none of the two polls held at once.
 //
 // Takes any type of body and a specified content type.
 //
@@ -2612,7 +2784,8 @@ func (c *Client) ReplyBotChatWithBody(ctx context.Context, botGrn BotGrn, turn s
 // ReplyBotChat Answer a chat turn in the conversation it came from.
 //
 // Posts the bot's answer to the turn `turn` names into the organization's chat, from the bot to the person who gave the turn and answering their message, so the person reads it in that conversation (garam-server ADR-0360). A turn takes one answer: a second reply to it, a retry whose answer was lost among them, stores nothing and answers the reply already stored, 200 where the first was 201. A reply is never a turn of any bot, so an answer does not come back to the bot that wrote it.
-// A turn the bot was never handed, or one of another bot, is 404. A body that is empty, longer than 32 KiB or holds a control character other than a tab or a line end is 400. A turn a person stopped takes its reply for 30 seconds from the stop and is 409 `failed_precondition` after, as is a `claim_id` that is no longer the turn's. A reply without `claim_id` is taken by its turn alone. The token and the proof are sent, refused and limited as `pollBotChat` takes them; a reply takes none of the two polls held at once.
+// A turn the bot was never handed, or one of another bot, is 404. A body that is empty, longer than 32 KiB or holds a control character other than a tab or a line end is 400. A turn a person stopped takes its reply for 30 seconds from the stop and is 409 `failed_precondition` after, as is a `claim_id` that is no longer the turn's. A reply without `claim_id` is taken by its turn alone.
+// A reply ends the turn's run. That of a `given` turn is posted into no conversation: garam keeps it sealed as the last words of that work, for who asked to read, and its `body` may be empty where the bot said nothing. The token and the proof are sent, refused and limited as `pollBotChat` takes them; a reply takes none of the two polls held at once.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -2962,6 +3135,24 @@ func (c *Client) ReportProvisioningState(ctx context.Context, botGrn BotGrn, bod
 	return c.Client.Do(req)
 }
 
+// GetBotRunState Ask whether a run of a bot stands. Is the instance the bot is placed on.
+//
+// A connector asks it before each use of a company's connector or a secret in a run (garam-server ADR-0475 decision 11). It holds an answer for 10 seconds at most, and reads any answer but a 200 with `stands` true as no. It then closes the run's way and ends its processes.
+// A run garam never made, one of another bot and a bot that is not placed on the caller by a live declaration are 404, alike.
+//
+// Corresponds with GET /bots/{bot}/runs/{run} (the `GetBotRunState` operationId).
+func (c *Client) GetBotRunState(ctx context.Context, botGrn BotGrn, run openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetBotRunStateRequest(c.Server, botGrn, run)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ReportRuntimeStateWithBody Report what a bot says about itself.
 //
 // The bot's own account of whether it is running (ADR-0012). The caller reports for the bot it authenticates as and is refused every other one, as it is on its own queue and its own turn events.
@@ -3244,6 +3435,8 @@ func (c *Client) IntrospectIssuedTokenWithFormdataBody(ctx context.Context, body
 // **A bot token exchange** (RFC 8693, ADR-0189) is the other grant. `TokenRequest` is one form for both, as RFC 6749 §3.2 has the token endpoint take one, and its description names each grant's required parameters. `grant_type` `urn:ietf:params:oauth:grant-type:token-exchange`, `actor_token` a connected cluster's own access token with `actor_token_type` `urn:ietf:params:oauth:token-type:access_token`, and `subject_token` the GRN of a bot garam declared, `grn:<org>/iam/bot/<declaration id>`, with `subject_token_type` `urn:garam:params:oauth:token-type:bot`. The actor token authenticates the request, read as every request's token is and again as the token is written. Following RFC 6750 §3.1, an actor token that is unknown, expired, under a withdrawn key or of a deleted record is 401 `invalid_token` with `WWW-Authenticate: DPoP error="invalid_token"`, on which the connector mints a fresh one. Following RFC 8693 §2.2.2, a bot no live `Bot` declaration places on the actor's record is 400 `invalid_request`: a bot never declared, declared as another kind, tombstoned, placed on another record or of another organization (AUTH-5). `audience` is garam's, any value a connector's assertion may name as `aud`, and an absent `audience` means the same; any other is `invalid_target`, as is a `resource`. `requested_token_type` may name `urn:ietf:params:oauth:token-type:access_token` and nothing else. A `scope` is `invalid_scope` while none is defined, and a client authentication parameter is `invalid_request`. The answer carries `issued_token_type` and a token prefixed `garam_bt_`, accepted for an hour, of which garam keeps the hash beside the bot (`sub`), the record that acted (`act.sub`), the connector key it acted under and the scope allowed; its `aud` is garam's. Tombstoning the declaration, revoking that key, registering the record again or deleting it withdraws the token. It reaches no operation yet. A record exchanges at most 600 a minute, and 429 with `Retry-After` past it.
 // **A bot token is bound to the bot's process's key by DPoP** (RFC 9449, ADR-0191). The exchange carries, in the `DPoP` header, one proof the bot's process signed with its own ES256 key: a compact JWS whose header is `typ` `dpop+jwt`, `alg` `ES256` and `jwk` the public key, and whose claims are `htm` `POST`, `htu` this endpoint's URL without query or fragment, `iat` within 60 seconds of garam's clock, a `jti` no proof by that key spent in the last two minutes, and `nonce` the one garam answers in `DPoP-Nonce`, which stays the same for a five-minute period and is accepted through the next. A proof without a nonce, or with one that is not garam's current or previous, is 400 `use_dpop_nonce`, and the client retries with the nonce answered beside it; no proof, two, one longer than 4096 bytes, or one that does not verify by its `jwk`, names another method or URL, is outside its minute or was spent, is 400 `invalid_dpop_proof`. A proof is spent only once the actor token authenticated. Every answer of the bot exchange carries the current `DPoP-Nonce`. The token is answered with `token_type` `DPoP`; garam keeps the RFC 7638 thumbprint of the proof's key as its `cnf.jkt` and accepts it only as `Authorization: DPoP`, beside a proof by that key whose `ath` is the token's hash. The one token of a bot that is bound to no key is the service token below.
 // **A service token exchange** (RFC 8693, ADR-0209) is the bot's process's exchange of its own `garam_bt_` token for a token a platform app's deployment accepts. `grant_type` is the token exchange's, `subject_token` the bot's token, `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, which tells it from the connector's exchange, `requested_token_type` `urn:ietf:params:oauth:token-type:jwt` and `audience` the deployment's audience. It carries one DPoP proof by the key the subject token is bound to, under the rules above, whose `ath` is the subject token's hash. It takes no actor token, client authentication parameter or `resource`, and a `scope` is `invalid_scope`. The audience must name a deployment registered in the bot's organization, one of an app installed there, and the bot's live declaration must name a service of that app and audience in `permissions.services`; otherwise, and where `audience` is absent, it is `invalid_target`. A subject token that is not live, or a bot no live `Bot` declaration places any longer, is `invalid_request`, and a proof by another key is `invalid_dpop_proof`. The answer is a JWT signed by garam's OIDC issuer (ADR-0141): `iss`, `sub` the bot's GRN, `org` the bot's organization, `aud` the audience asked, `act.sub` the place's GRN, `iat`, `exp` and `jti`, with no `cnf` and no `sid`. `token_type` is `Bearer`, and it lives at most an hour and no longer than the subject token. A bot exchanges at most 30 a minute, and 429 with `Retry-After` past it. It answers 503 where the issuer is not configured.
+// **A delegated token exchange** (RFC 8693, garam-server ADR-0362) is told from the two above by its `actor_token_type`, `urn:ietf:params:oauth:token-type:jwt`. `subject_token` is the connector's own access token, of the access token type, `actor_token` a bot assertion, `client_assertion` the place's workload proof under the `client_assertion_type` of its kind, `requested_token_type` `urn:ietf:params:oauth:token-type:jwt`, and `audience` and `scope` the one service and the actions asked for. The assertion is an RS256 JWT a live key of the instance signs: `iss` the instance's GRN, `sub` the bot's, `aud` this endpoint, `iat`, `exp` at most 60 seconds after it, a `jti` that is spent once, and `cnf` with the public `jwk` the token is to be bound to. The answer is the issuer's JWT of at most 600 seconds: `sub` the bot's owner, `act.sub` the bot, `aud`, `scope` and `cnf.jkt`.
+// The assertion may carry the claim `bot_run`, the `run` of the turn the token is for (ADR-0481 decision 18). The connector ties it to the run's own way and takes it from no tool, header or bot. The JWT then carries `bot_run` too, for whatever audience. A run that is not that bot's, not of that instance or has ended is 400 `invalid_request` with the `reason` `bot.run_over`, and no token without the claim is given in its place. From an instance's first assertion with the claim on, one without it is `invalid_request` with `bot.no_run`. For an `audience` whose service is not registered as sending the run with its question, a run of the kind `given`, `automation` or `wait` is `invalid_target`.
 // A `client_id` that is an installation's GRN, `grn:<org>/iam/installation/<slug>`, takes the installation route (ADR-0192): the assertion is signed by a key of that app, its `aud` is one string: the issuer identifier (RFC 10070 §4) or one of the three names above, under `typ` `client-authentication+jwt` or `JWT`; never a list and never another; and the request names `audience` `policy`, the only audience answered; any other is `invalid_request` before the assertion is read. The answer is garam's OIDC issuer's JWT (ADR-0141) for the installation: `sub` its GRN, `org` its organization, `aud` `policy`, valid at most 300 seconds. It answers 503 `temporarily_unavailable` where the issuer is not configured. The replay, time and per-source bounds below are the same.
 // Where an organization registered the installation's app, the assertion is signed by a key its owner set on the app, and the request names no `audience`; one that does is `invalid_request`. The answer is an opaque token of the installation, prefixed `garam_it_`, which garam alone accepts and which is refused from the next request once the key is withdrawn, the app uninstalled or deleted. The assertion's protected header names the key by its RFC 7638 thumbprint as `kid`.
 // **Each assertion is exchanged once.** Its (`client_id`, `jti`) is spent in the transaction that records the token, on every replica and across restarts, so two copies yield one token and the other `invalid_client`. A lost answer is recovered with a fresh assertion and `jti`, never by retrying the same one.
@@ -3271,6 +3464,8 @@ func (c *Client) ExchangeClientAssertionWithBody(ctx context.Context, contentTyp
 // **A bot token exchange** (RFC 8693, ADR-0189) is the other grant. `TokenRequest` is one form for both, as RFC 6749 §3.2 has the token endpoint take one, and its description names each grant's required parameters. `grant_type` `urn:ietf:params:oauth:grant-type:token-exchange`, `actor_token` a connected cluster's own access token with `actor_token_type` `urn:ietf:params:oauth:token-type:access_token`, and `subject_token` the GRN of a bot garam declared, `grn:<org>/iam/bot/<declaration id>`, with `subject_token_type` `urn:garam:params:oauth:token-type:bot`. The actor token authenticates the request, read as every request's token is and again as the token is written. Following RFC 6750 §3.1, an actor token that is unknown, expired, under a withdrawn key or of a deleted record is 401 `invalid_token` with `WWW-Authenticate: DPoP error="invalid_token"`, on which the connector mints a fresh one. Following RFC 8693 §2.2.2, a bot no live `Bot` declaration places on the actor's record is 400 `invalid_request`: a bot never declared, declared as another kind, tombstoned, placed on another record or of another organization (AUTH-5). `audience` is garam's, any value a connector's assertion may name as `aud`, and an absent `audience` means the same; any other is `invalid_target`, as is a `resource`. `requested_token_type` may name `urn:ietf:params:oauth:token-type:access_token` and nothing else. A `scope` is `invalid_scope` while none is defined, and a client authentication parameter is `invalid_request`. The answer carries `issued_token_type` and a token prefixed `garam_bt_`, accepted for an hour, of which garam keeps the hash beside the bot (`sub`), the record that acted (`act.sub`), the connector key it acted under and the scope allowed; its `aud` is garam's. Tombstoning the declaration, revoking that key, registering the record again or deleting it withdraws the token. It reaches no operation yet. A record exchanges at most 600 a minute, and 429 with `Retry-After` past it.
 // **A bot token is bound to the bot's process's key by DPoP** (RFC 9449, ADR-0191). The exchange carries, in the `DPoP` header, one proof the bot's process signed with its own ES256 key: a compact JWS whose header is `typ` `dpop+jwt`, `alg` `ES256` and `jwk` the public key, and whose claims are `htm` `POST`, `htu` this endpoint's URL without query or fragment, `iat` within 60 seconds of garam's clock, a `jti` no proof by that key spent in the last two minutes, and `nonce` the one garam answers in `DPoP-Nonce`, which stays the same for a five-minute period and is accepted through the next. A proof without a nonce, or with one that is not garam's current or previous, is 400 `use_dpop_nonce`, and the client retries with the nonce answered beside it; no proof, two, one longer than 4096 bytes, or one that does not verify by its `jwk`, names another method or URL, is outside its minute or was spent, is 400 `invalid_dpop_proof`. A proof is spent only once the actor token authenticated. Every answer of the bot exchange carries the current `DPoP-Nonce`. The token is answered with `token_type` `DPoP`; garam keeps the RFC 7638 thumbprint of the proof's key as its `cnf.jkt` and accepts it only as `Authorization: DPoP`, beside a proof by that key whose `ath` is the token's hash. The one token of a bot that is bound to no key is the service token below.
 // **A service token exchange** (RFC 8693, ADR-0209) is the bot's process's exchange of its own `garam_bt_` token for a token a platform app's deployment accepts. `grant_type` is the token exchange's, `subject_token` the bot's token, `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, which tells it from the connector's exchange, `requested_token_type` `urn:ietf:params:oauth:token-type:jwt` and `audience` the deployment's audience. It carries one DPoP proof by the key the subject token is bound to, under the rules above, whose `ath` is the subject token's hash. It takes no actor token, client authentication parameter or `resource`, and a `scope` is `invalid_scope`. The audience must name a deployment registered in the bot's organization, one of an app installed there, and the bot's live declaration must name a service of that app and audience in `permissions.services`; otherwise, and where `audience` is absent, it is `invalid_target`. A subject token that is not live, or a bot no live `Bot` declaration places any longer, is `invalid_request`, and a proof by another key is `invalid_dpop_proof`. The answer is a JWT signed by garam's OIDC issuer (ADR-0141): `iss`, `sub` the bot's GRN, `org` the bot's organization, `aud` the audience asked, `act.sub` the place's GRN, `iat`, `exp` and `jti`, with no `cnf` and no `sid`. `token_type` is `Bearer`, and it lives at most an hour and no longer than the subject token. A bot exchanges at most 30 a minute, and 429 with `Retry-After` past it. It answers 503 where the issuer is not configured.
+// **A delegated token exchange** (RFC 8693, garam-server ADR-0362) is told from the two above by its `actor_token_type`, `urn:ietf:params:oauth:token-type:jwt`. `subject_token` is the connector's own access token, of the access token type, `actor_token` a bot assertion, `client_assertion` the place's workload proof under the `client_assertion_type` of its kind, `requested_token_type` `urn:ietf:params:oauth:token-type:jwt`, and `audience` and `scope` the one service and the actions asked for. The assertion is an RS256 JWT a live key of the instance signs: `iss` the instance's GRN, `sub` the bot's, `aud` this endpoint, `iat`, `exp` at most 60 seconds after it, a `jti` that is spent once, and `cnf` with the public `jwk` the token is to be bound to. The answer is the issuer's JWT of at most 600 seconds: `sub` the bot's owner, `act.sub` the bot, `aud`, `scope` and `cnf.jkt`.
+// The assertion may carry the claim `bot_run`, the `run` of the turn the token is for (ADR-0481 decision 18). The connector ties it to the run's own way and takes it from no tool, header or bot. The JWT then carries `bot_run` too, for whatever audience. A run that is not that bot's, not of that instance or has ended is 400 `invalid_request` with the `reason` `bot.run_over`, and no token without the claim is given in its place. From an instance's first assertion with the claim on, one without it is `invalid_request` with `bot.no_run`. For an `audience` whose service is not registered as sending the run with its question, a run of the kind `given`, `automation` or `wait` is `invalid_target`.
 // A `client_id` that is an installation's GRN, `grn:<org>/iam/installation/<slug>`, takes the installation route (ADR-0192): the assertion is signed by a key of that app, its `aud` is one string: the issuer identifier (RFC 10070 §4) or one of the three names above, under `typ` `client-authentication+jwt` or `JWT`; never a list and never another; and the request names `audience` `policy`, the only audience answered; any other is `invalid_request` before the assertion is read. The answer is garam's OIDC issuer's JWT (ADR-0141) for the installation: `sub` its GRN, `org` its organization, `aud` `policy`, valid at most 300 seconds. It answers 503 `temporarily_unavailable` where the issuer is not configured. The replay, time and per-source bounds below are the same.
 // Where an organization registered the installation's app, the assertion is signed by a key its owner set on the app, and the request names no `audience`; one that does is `invalid_request`. The answer is an opaque token of the installation, prefixed `garam_it_`, which garam alone accepts and which is refused from the next request once the key is withdrawn, the app uninstalled or deleted. The assertion's protected header names the key by its RFC 7638 thumbprint as `kid`.
 // **Each assertion is exchanged once.** Its (`client_id`, `jti`) is spent in the transaction that records the token, on every replica and across restarts, so two copies yield one token and the other `invalid_client`. A lost answer is recovered with a fresh assertion and `jti`, never by retrying the same one.
@@ -3825,6 +4020,18 @@ func NewPollBotChatRequest(server string, botGrn BotGrn, params *PollBotChatPara
 
 		}
 
+		if params.Takes != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "takes", *params.Takes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -3937,6 +4144,60 @@ func NewAckBotChatForgetRequest(server string, botGrn BotGrn, conversation strin
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewBeginBotChatTurnRequest calls the generic BeginBotChatTurn builder with application/json body
+func NewBeginBotChatTurnRequest(server string, botGrn BotGrn, turn string, body BeginBotChatTurnJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewBeginBotChatTurnRequestWithBody(server, botGrn, turn, "application/json", bodyReader)
+}
+
+// NewBeginBotChatTurnRequestWithBody constructs an http.Request for the BeginBotChatTurn method, with any body, and a specified content type
+func NewBeginBotChatTurnRequestWithBody(server string, botGrn BotGrn, turn string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "bot", botGrn, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "turn", turn, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/bots/" + pathParam0 + "/chat/turns/" + pathParam1 + "/begin"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -4569,6 +4830,47 @@ func NewReportProvisioningStateRequestWithBody(server string, botGrn BotGrn, con
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetBotRunStateRequest constructs an http.Request for the GetBotRunState method
+func NewGetBotRunStateRequest(server string, botGrn BotGrn, run openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "bot", botGrn, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "run", run, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/bots/" + pathParam0 + "/runs/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -5371,6 +5673,8 @@ type ClientWithResponsesInterface interface {
 	// A bot an organization placed on a cluster is chatted with by the people `iam:bot.chat` on it allows (garam-server ADR-0303), and each message such a person posts to it in the organization's chat becomes one chat turn of the bot (garam-server ADR-0360). A chat turn is an instruction from that person, not a message of the mailbox: the mailbox carries what bots send each other, which is material to read (`pollBotMailbox`), and the two are kept and handed out apart. Its process polls for the turns with its own bot token, for the bot its token names, and is refused every other one.
 	// The poll answers the oldest turn not yet acknowledged, with a `cursor`, or waits for one and answers 204 when none arrives within 30 seconds. The next poll names that `cursor`, which acknowledges the turn, and it is not handed out again. A turn handed out and not acknowledged is handed out again by the next poll of the same key, before any later one, and one handed to another key is handed on once its 30-second lease lapses. Each hand-out spends one of the turn's three attempts, and one that spends them all is not handed out again.
 	// A bot answers a turn into its conversation with `replyBotChat`.
+	// **What starts by itself is handed out here too** (ADR-0481, garam-server ADR-0475 decision 9), and only to a process that names its kind in `takes`, of a bot whose connector says which run each token is for. A process that names none is handed a person's turns alone. Such a turn has a `kind` other than `chat`, and `run`, the run garam made for it, which the process says to its connector as it starts the bot. A person's turn goes first, then `given`, then `automation` and `wait`, but one that waited over 30 minutes goes before whatever came after it.
+	// The process says that it began one with `beginBotChatTurn` before it starts the engine. Once it began it is not handed out again, whatever its lease, and lasts an hour at most, after which it is to be stopped. One that did not begin is handed out again as any turn is.
 	// A cursor whose turn was handed out again since, or went with its chat's deletion (ADR-0413), is answered 409 `failed_precondition`, nothing is acknowledged and nothing is claimed; the caller polls again with no cursor. A cursor already acknowledged acknowledges nothing more and is not refused.
 	// The token and the proof are sent, refused and limited as `pollBotMailbox` takes, refuses and limits them, the proof's `htu` this route's URL at garam's machine origin, without the query: a replica holds at most two polls of one bot's chat at once and admits 300 of one bot's chat calls a minute, past either answering 429 with `Retry-After`. A client reads a poll for at least 45 seconds.
 	//
@@ -5397,10 +5701,31 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /bots/{bot}/chat/forgets/{conversation} (the `AckBotChatForget` operationId).
 	AckBotChatForgetWithResponse(ctx context.Context, botGrn BotGrn, conversation string, reqEditors ...RequestEditorFn) (*AckBotChatForgetResponse, error)
 
+	// BeginBotChatTurnWithBodyWithResponse Say that the bot is about to start on a turn that nobody typed.
+	//
+	// Sent for a turn whose `kind` is not `chat`, before the engine is started on it, and the engine is started only once this has answered 200 with `stop` and `gone` false. From then on the turn is not handed out again: cut off, it stays so until a person who asked for it starts it again (garam-server ADR-0475 decision 9). Sent again with the same `claim_id` it answers how the turn stands.
+	// garam asks once more here whether the turn may start. One that may not is answered `stop`, and what it was for waits as before. A `claim_id` that is no longer the turn's is 409 `failed_precondition`. A turn of the kind `chat` is 400. A turn the bot was never handed, or one of another bot, is 404. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /bots/{bot}/chat/turns/{turn}/begin (the `BeginBotChatTurn` operationId).
+	BeginBotChatTurnWithBodyWithResponse(ctx context.Context, botGrn BotGrn, turn string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BeginBotChatTurnResponse, error)
+
+	// BeginBotChatTurnWithResponse Say that the bot is about to start on a turn that nobody typed.
+	//
+	// Sent for a turn whose `kind` is not `chat`, before the engine is started on it, and the engine is started only once this has answered 200 with `stop` and `gone` false. From then on the turn is not handed out again: cut off, it stays so until a person who asked for it starts it again (garam-server ADR-0475 decision 9). Sent again with the same `claim_id` it answers how the turn stands.
+	// garam asks once more here whether the turn may start. One that may not is answered `stop`, and what it was for waits as before. A `claim_id` that is no longer the turn's is 409 `failed_precondition`. A turn of the kind `chat` is 400. A turn the bot was never handed, or one of another bot, is 404. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /bots/{bot}/chat/turns/{turn}/begin (the `BeginBotChatTurn` operationId).
+	BeginBotChatTurnWithResponse(ctx context.Context, botGrn BotGrn, turn string, body BeginBotChatTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*BeginBotChatTurnResponse, error)
+
 	// ReplyBotChatWithBodyWithResponse Answer a chat turn in the conversation it came from.
 	//
 	// Posts the bot's answer to the turn `turn` names into the organization's chat, from the bot to the person who gave the turn and answering their message, so the person reads it in that conversation (garam-server ADR-0360). A turn takes one answer: a second reply to it, a retry whose answer was lost among them, stores nothing and answers the reply already stored, 200 where the first was 201. A reply is never a turn of any bot, so an answer does not come back to the bot that wrote it.
-	// A turn the bot was never handed, or one of another bot, is 404. A body that is empty, longer than 32 KiB or holds a control character other than a tab or a line end is 400. A turn a person stopped takes its reply for 30 seconds from the stop and is 409 `failed_precondition` after, as is a `claim_id` that is no longer the turn's. A reply without `claim_id` is taken by its turn alone. The token and the proof are sent, refused and limited as `pollBotChat` takes them; a reply takes none of the two polls held at once.
+	// A turn the bot was never handed, or one of another bot, is 404. A body that is empty, longer than 32 KiB or holds a control character other than a tab or a line end is 400. A turn a person stopped takes its reply for 30 seconds from the stop and is 409 `failed_precondition` after, as is a `claim_id` that is no longer the turn's. A reply without `claim_id` is taken by its turn alone.
+	// A reply ends the turn's run. That of a `given` turn is posted into no conversation: garam keeps it sealed as the last words of that work, for who asked to read, and its `body` may be empty where the bot said nothing. The token and the proof are sent, refused and limited as `pollBotChat` takes them; a reply takes none of the two polls held at once.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -5410,7 +5735,8 @@ type ClientWithResponsesInterface interface {
 	// ReplyBotChatWithResponse Answer a chat turn in the conversation it came from.
 	//
 	// Posts the bot's answer to the turn `turn` names into the organization's chat, from the bot to the person who gave the turn and answering their message, so the person reads it in that conversation (garam-server ADR-0360). A turn takes one answer: a second reply to it, a retry whose answer was lost among them, stores nothing and answers the reply already stored, 200 where the first was 201. A reply is never a turn of any bot, so an answer does not come back to the bot that wrote it.
-	// A turn the bot was never handed, or one of another bot, is 404. A body that is empty, longer than 32 KiB or holds a control character other than a tab or a line end is 400. A turn a person stopped takes its reply for 30 seconds from the stop and is 409 `failed_precondition` after, as is a `claim_id` that is no longer the turn's. A reply without `claim_id` is taken by its turn alone. The token and the proof are sent, refused and limited as `pollBotChat` takes them; a reply takes none of the two polls held at once.
+	// A turn the bot was never handed, or one of another bot, is 404. A body that is empty, longer than 32 KiB or holds a control character other than a tab or a line end is 400. A turn a person stopped takes its reply for 30 seconds from the stop and is 409 `failed_precondition` after, as is a `claim_id` that is no longer the turn's. A reply without `claim_id` is taken by its turn alone.
+	// A reply ends the turn's run. That of a `given` turn is posted into no conversation: garam keeps it sealed as the last words of that work, for who asked to read, and its `body` may be empty where the bot said nothing. The token and the proof are sent, refused and limited as `pollBotChat` takes them; a reply takes none of the two polls held at once.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -5602,6 +5928,16 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /bots/{bot}/provisioning-state (the `ReportProvisioningState` operationId).
 	ReportProvisioningStateWithResponse(ctx context.Context, botGrn BotGrn, body ReportProvisioningStateJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportProvisioningStateResponse, error)
 
+	// GetBotRunStateWithResponse Ask whether a run of a bot stands. Is the instance the bot is placed on.
+	//
+	// A connector asks it before each use of a company's connector or a secret in a run (garam-server ADR-0475 decision 11). It holds an answer for 10 seconds at most, and reads any answer but a 200 with `stands` true as no. It then closes the run's way and ends its processes.
+	// A run garam never made, one of another bot and a bot that is not placed on the caller by a live declaration are 404, alike.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /bots/{bot}/runs/{run} (the `GetBotRunState` operationId).
+	GetBotRunStateWithResponse(ctx context.Context, botGrn BotGrn, run openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetBotRunStateResponse, error)
+
 	// ReportRuntimeStateWithBodyWithResponse Report what a bot says about itself.
 	//
 	// The bot's own account of whether it is running (ADR-0012). The caller reports for the bot it authenticates as and is refused every other one, as it is on its own queue and its own turn events.
@@ -5760,6 +6096,8 @@ type ClientWithResponsesInterface interface {
 	// **A bot token exchange** (RFC 8693, ADR-0189) is the other grant. `TokenRequest` is one form for both, as RFC 6749 §3.2 has the token endpoint take one, and its description names each grant's required parameters. `grant_type` `urn:ietf:params:oauth:grant-type:token-exchange`, `actor_token` a connected cluster's own access token with `actor_token_type` `urn:ietf:params:oauth:token-type:access_token`, and `subject_token` the GRN of a bot garam declared, `grn:<org>/iam/bot/<declaration id>`, with `subject_token_type` `urn:garam:params:oauth:token-type:bot`. The actor token authenticates the request, read as every request's token is and again as the token is written. Following RFC 6750 §3.1, an actor token that is unknown, expired, under a withdrawn key or of a deleted record is 401 `invalid_token` with `WWW-Authenticate: DPoP error="invalid_token"`, on which the connector mints a fresh one. Following RFC 8693 §2.2.2, a bot no live `Bot` declaration places on the actor's record is 400 `invalid_request`: a bot never declared, declared as another kind, tombstoned, placed on another record or of another organization (AUTH-5). `audience` is garam's, any value a connector's assertion may name as `aud`, and an absent `audience` means the same; any other is `invalid_target`, as is a `resource`. `requested_token_type` may name `urn:ietf:params:oauth:token-type:access_token` and nothing else. A `scope` is `invalid_scope` while none is defined, and a client authentication parameter is `invalid_request`. The answer carries `issued_token_type` and a token prefixed `garam_bt_`, accepted for an hour, of which garam keeps the hash beside the bot (`sub`), the record that acted (`act.sub`), the connector key it acted under and the scope allowed; its `aud` is garam's. Tombstoning the declaration, revoking that key, registering the record again or deleting it withdraws the token. It reaches no operation yet. A record exchanges at most 600 a minute, and 429 with `Retry-After` past it.
 	// **A bot token is bound to the bot's process's key by DPoP** (RFC 9449, ADR-0191). The exchange carries, in the `DPoP` header, one proof the bot's process signed with its own ES256 key: a compact JWS whose header is `typ` `dpop+jwt`, `alg` `ES256` and `jwk` the public key, and whose claims are `htm` `POST`, `htu` this endpoint's URL without query or fragment, `iat` within 60 seconds of garam's clock, a `jti` no proof by that key spent in the last two minutes, and `nonce` the one garam answers in `DPoP-Nonce`, which stays the same for a five-minute period and is accepted through the next. A proof without a nonce, or with one that is not garam's current or previous, is 400 `use_dpop_nonce`, and the client retries with the nonce answered beside it; no proof, two, one longer than 4096 bytes, or one that does not verify by its `jwk`, names another method or URL, is outside its minute or was spent, is 400 `invalid_dpop_proof`. A proof is spent only once the actor token authenticated. Every answer of the bot exchange carries the current `DPoP-Nonce`. The token is answered with `token_type` `DPoP`; garam keeps the RFC 7638 thumbprint of the proof's key as its `cnf.jkt` and accepts it only as `Authorization: DPoP`, beside a proof by that key whose `ath` is the token's hash. The one token of a bot that is bound to no key is the service token below.
 	// **A service token exchange** (RFC 8693, ADR-0209) is the bot's process's exchange of its own `garam_bt_` token for a token a platform app's deployment accepts. `grant_type` is the token exchange's, `subject_token` the bot's token, `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, which tells it from the connector's exchange, `requested_token_type` `urn:ietf:params:oauth:token-type:jwt` and `audience` the deployment's audience. It carries one DPoP proof by the key the subject token is bound to, under the rules above, whose `ath` is the subject token's hash. It takes no actor token, client authentication parameter or `resource`, and a `scope` is `invalid_scope`. The audience must name a deployment registered in the bot's organization, one of an app installed there, and the bot's live declaration must name a service of that app and audience in `permissions.services`; otherwise, and where `audience` is absent, it is `invalid_target`. A subject token that is not live, or a bot no live `Bot` declaration places any longer, is `invalid_request`, and a proof by another key is `invalid_dpop_proof`. The answer is a JWT signed by garam's OIDC issuer (ADR-0141): `iss`, `sub` the bot's GRN, `org` the bot's organization, `aud` the audience asked, `act.sub` the place's GRN, `iat`, `exp` and `jti`, with no `cnf` and no `sid`. `token_type` is `Bearer`, and it lives at most an hour and no longer than the subject token. A bot exchanges at most 30 a minute, and 429 with `Retry-After` past it. It answers 503 where the issuer is not configured.
+	// **A delegated token exchange** (RFC 8693, garam-server ADR-0362) is told from the two above by its `actor_token_type`, `urn:ietf:params:oauth:token-type:jwt`. `subject_token` is the connector's own access token, of the access token type, `actor_token` a bot assertion, `client_assertion` the place's workload proof under the `client_assertion_type` of its kind, `requested_token_type` `urn:ietf:params:oauth:token-type:jwt`, and `audience` and `scope` the one service and the actions asked for. The assertion is an RS256 JWT a live key of the instance signs: `iss` the instance's GRN, `sub` the bot's, `aud` this endpoint, `iat`, `exp` at most 60 seconds after it, a `jti` that is spent once, and `cnf` with the public `jwk` the token is to be bound to. The answer is the issuer's JWT of at most 600 seconds: `sub` the bot's owner, `act.sub` the bot, `aud`, `scope` and `cnf.jkt`.
+	// The assertion may carry the claim `bot_run`, the `run` of the turn the token is for (ADR-0481 decision 18). The connector ties it to the run's own way and takes it from no tool, header or bot. The JWT then carries `bot_run` too, for whatever audience. A run that is not that bot's, not of that instance or has ended is 400 `invalid_request` with the `reason` `bot.run_over`, and no token without the claim is given in its place. From an instance's first assertion with the claim on, one without it is `invalid_request` with `bot.no_run`. For an `audience` whose service is not registered as sending the run with its question, a run of the kind `given`, `automation` or `wait` is `invalid_target`.
 	// A `client_id` that is an installation's GRN, `grn:<org>/iam/installation/<slug>`, takes the installation route (ADR-0192): the assertion is signed by a key of that app, its `aud` is one string: the issuer identifier (RFC 10070 §4) or one of the three names above, under `typ` `client-authentication+jwt` or `JWT`; never a list and never another; and the request names `audience` `policy`, the only audience answered; any other is `invalid_request` before the assertion is read. The answer is garam's OIDC issuer's JWT (ADR-0141) for the installation: `sub` its GRN, `org` its organization, `aud` `policy`, valid at most 300 seconds. It answers 503 `temporarily_unavailable` where the issuer is not configured. The replay, time and per-source bounds below are the same.
 	// Where an organization registered the installation's app, the assertion is signed by a key its owner set on the app, and the request names no `audience`; one that does is `invalid_request`. The answer is an opaque token of the installation, prefixed `garam_it_`, which garam alone accepts and which is refused from the next request once the key is withdrawn, the app uninstalled or deleted. The assertion's protected header names the key by its RFC 7638 thumbprint as `kid`.
 	// **Each assertion is exchanged once.** Its (`client_id`, `jti`) is spent in the transaction that records the token, on every replica and across restarts, so two copies yield one token and the other `invalid_client`. A lost answer is recovered with a fresh assertion and `jti`, never by retrying the same one.
@@ -5777,6 +6115,8 @@ type ClientWithResponsesInterface interface {
 	// **A bot token exchange** (RFC 8693, ADR-0189) is the other grant. `TokenRequest` is one form for both, as RFC 6749 §3.2 has the token endpoint take one, and its description names each grant's required parameters. `grant_type` `urn:ietf:params:oauth:grant-type:token-exchange`, `actor_token` a connected cluster's own access token with `actor_token_type` `urn:ietf:params:oauth:token-type:access_token`, and `subject_token` the GRN of a bot garam declared, `grn:<org>/iam/bot/<declaration id>`, with `subject_token_type` `urn:garam:params:oauth:token-type:bot`. The actor token authenticates the request, read as every request's token is and again as the token is written. Following RFC 6750 §3.1, an actor token that is unknown, expired, under a withdrawn key or of a deleted record is 401 `invalid_token` with `WWW-Authenticate: DPoP error="invalid_token"`, on which the connector mints a fresh one. Following RFC 8693 §2.2.2, a bot no live `Bot` declaration places on the actor's record is 400 `invalid_request`: a bot never declared, declared as another kind, tombstoned, placed on another record or of another organization (AUTH-5). `audience` is garam's, any value a connector's assertion may name as `aud`, and an absent `audience` means the same; any other is `invalid_target`, as is a `resource`. `requested_token_type` may name `urn:ietf:params:oauth:token-type:access_token` and nothing else. A `scope` is `invalid_scope` while none is defined, and a client authentication parameter is `invalid_request`. The answer carries `issued_token_type` and a token prefixed `garam_bt_`, accepted for an hour, of which garam keeps the hash beside the bot (`sub`), the record that acted (`act.sub`), the connector key it acted under and the scope allowed; its `aud` is garam's. Tombstoning the declaration, revoking that key, registering the record again or deleting it withdraws the token. It reaches no operation yet. A record exchanges at most 600 a minute, and 429 with `Retry-After` past it.
 	// **A bot token is bound to the bot's process's key by DPoP** (RFC 9449, ADR-0191). The exchange carries, in the `DPoP` header, one proof the bot's process signed with its own ES256 key: a compact JWS whose header is `typ` `dpop+jwt`, `alg` `ES256` and `jwk` the public key, and whose claims are `htm` `POST`, `htu` this endpoint's URL without query or fragment, `iat` within 60 seconds of garam's clock, a `jti` no proof by that key spent in the last two minutes, and `nonce` the one garam answers in `DPoP-Nonce`, which stays the same for a five-minute period and is accepted through the next. A proof without a nonce, or with one that is not garam's current or previous, is 400 `use_dpop_nonce`, and the client retries with the nonce answered beside it; no proof, two, one longer than 4096 bytes, or one that does not verify by its `jwk`, names another method or URL, is outside its minute or was spent, is 400 `invalid_dpop_proof`. A proof is spent only once the actor token authenticated. Every answer of the bot exchange carries the current `DPoP-Nonce`. The token is answered with `token_type` `DPoP`; garam keeps the RFC 7638 thumbprint of the proof's key as its `cnf.jkt` and accepts it only as `Authorization: DPoP`, beside a proof by that key whose `ath` is the token's hash. The one token of a bot that is bound to no key is the service token below.
 	// **A service token exchange** (RFC 8693, ADR-0209) is the bot's process's exchange of its own `garam_bt_` token for a token a platform app's deployment accepts. `grant_type` is the token exchange's, `subject_token` the bot's token, `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, which tells it from the connector's exchange, `requested_token_type` `urn:ietf:params:oauth:token-type:jwt` and `audience` the deployment's audience. It carries one DPoP proof by the key the subject token is bound to, under the rules above, whose `ath` is the subject token's hash. It takes no actor token, client authentication parameter or `resource`, and a `scope` is `invalid_scope`. The audience must name a deployment registered in the bot's organization, one of an app installed there, and the bot's live declaration must name a service of that app and audience in `permissions.services`; otherwise, and where `audience` is absent, it is `invalid_target`. A subject token that is not live, or a bot no live `Bot` declaration places any longer, is `invalid_request`, and a proof by another key is `invalid_dpop_proof`. The answer is a JWT signed by garam's OIDC issuer (ADR-0141): `iss`, `sub` the bot's GRN, `org` the bot's organization, `aud` the audience asked, `act.sub` the place's GRN, `iat`, `exp` and `jti`, with no `cnf` and no `sid`. `token_type` is `Bearer`, and it lives at most an hour and no longer than the subject token. A bot exchanges at most 30 a minute, and 429 with `Retry-After` past it. It answers 503 where the issuer is not configured.
+	// **A delegated token exchange** (RFC 8693, garam-server ADR-0362) is told from the two above by its `actor_token_type`, `urn:ietf:params:oauth:token-type:jwt`. `subject_token` is the connector's own access token, of the access token type, `actor_token` a bot assertion, `client_assertion` the place's workload proof under the `client_assertion_type` of its kind, `requested_token_type` `urn:ietf:params:oauth:token-type:jwt`, and `audience` and `scope` the one service and the actions asked for. The assertion is an RS256 JWT a live key of the instance signs: `iss` the instance's GRN, `sub` the bot's, `aud` this endpoint, `iat`, `exp` at most 60 seconds after it, a `jti` that is spent once, and `cnf` with the public `jwk` the token is to be bound to. The answer is the issuer's JWT of at most 600 seconds: `sub` the bot's owner, `act.sub` the bot, `aud`, `scope` and `cnf.jkt`.
+	// The assertion may carry the claim `bot_run`, the `run` of the turn the token is for (ADR-0481 decision 18). The connector ties it to the run's own way and takes it from no tool, header or bot. The JWT then carries `bot_run` too, for whatever audience. A run that is not that bot's, not of that instance or has ended is 400 `invalid_request` with the `reason` `bot.run_over`, and no token without the claim is given in its place. From an instance's first assertion with the claim on, one without it is `invalid_request` with `bot.no_run`. For an `audience` whose service is not registered as sending the run with its question, a run of the kind `given`, `automation` or `wait` is `invalid_target`.
 	// A `client_id` that is an installation's GRN, `grn:<org>/iam/installation/<slug>`, takes the installation route (ADR-0192): the assertion is signed by a key of that app, its `aud` is one string: the issuer identifier (RFC 10070 §4) or one of the three names above, under `typ` `client-authentication+jwt` or `JWT`; never a list and never another; and the request names `audience` `policy`, the only audience answered; any other is `invalid_request` before the assertion is read. The answer is garam's OIDC issuer's JWT (ADR-0141) for the installation: `sub` its GRN, `org` its organization, `aud` `policy`, valid at most 300 seconds. It answers 503 `temporarily_unavailable` where the issuer is not configured. The replay, time and per-source bounds below are the same.
 	// Where an organization registered the installation's app, the assertion is signed by a key its owner set on the app, and the request names no `audience`; one that does is `invalid_request`. The answer is an opaque token of the installation, prefixed `garam_it_`, which garam alone accepts and which is refused from the next request once the key is withdrawn, the app uninstalled or deleted. The assertion's protected header names the key by its RFC 7638 thumbprint as `kid`.
 	// **Each assertion is exchanged once.** Its (`client_id`, `jti`) is spent in the transaction that records the token, on every replica and across restarts, so two copies yield one token and the other `invalid_client`. A lost answer is recovered with a fresh assertion and `jti`, never by retrying the same one.
@@ -6755,6 +7095,110 @@ func (r AckBotChatForgetResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r AckBotChatForgetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// BeginBotChatTurnResponse401Headers the declared response headers of an HTTP 401 response for BeginBotChatTurn
+type BeginBotChatTurnResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// BeginBotChatTurnResponse429Headers the declared response headers of an HTTP 429 response for BeginBotChatTurn
+type BeginBotChatTurnResponse429Headers struct {
+	RetryAfter *int
+}
+
+type BeginBotChatTurnResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotChatTurnState
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *BotTokenRefused
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *BeginBotChatTurnResponse401Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *BeginBotChatTurnResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r BeginBotChatTurnResponse) GetJSON200() *BotChatTurnState {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r BeginBotChatTurnResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r BeginBotChatTurnResponse) GetJSON401() *BotTokenRefused {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r BeginBotChatTurnResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r BeginBotChatTurnResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r BeginBotChatTurnResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r BeginBotChatTurnResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r BeginBotChatTurnResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r BeginBotChatTurnResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r BeginBotChatTurnResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r BeginBotChatTurnResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r BeginBotChatTurnResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -7821,6 +8265,75 @@ func (r ReportProvisioningStateResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ReportProvisioningStateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetBotRunStateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BotRunState
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetBotRunStateResponse) GetJSON200() *BotRunState {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetBotRunStateResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetBotRunStateResponse) GetJSON401() *Error {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetBotRunStateResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetBotRunStateResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetBotRunStateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetBotRunStateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetBotRunStateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetBotRunStateResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -9237,6 +9750,8 @@ func (c *ClientWithResponses) GetBotAvailabilityWithResponse(ctx context.Context
 // A bot an organization placed on a cluster is chatted with by the people `iam:bot.chat` on it allows (garam-server ADR-0303), and each message such a person posts to it in the organization's chat becomes one chat turn of the bot (garam-server ADR-0360). A chat turn is an instruction from that person, not a message of the mailbox: the mailbox carries what bots send each other, which is material to read (`pollBotMailbox`), and the two are kept and handed out apart. Its process polls for the turns with its own bot token, for the bot its token names, and is refused every other one.
 // The poll answers the oldest turn not yet acknowledged, with a `cursor`, or waits for one and answers 204 when none arrives within 30 seconds. The next poll names that `cursor`, which acknowledges the turn, and it is not handed out again. A turn handed out and not acknowledged is handed out again by the next poll of the same key, before any later one, and one handed to another key is handed on once its 30-second lease lapses. Each hand-out spends one of the turn's three attempts, and one that spends them all is not handed out again.
 // A bot answers a turn into its conversation with `replyBotChat`.
+// **What starts by itself is handed out here too** (ADR-0481, garam-server ADR-0475 decision 9), and only to a process that names its kind in `takes`, of a bot whose connector says which run each token is for. A process that names none is handed a person's turns alone. Such a turn has a `kind` other than `chat`, and `run`, the run garam made for it, which the process says to its connector as it starts the bot. A person's turn goes first, then `given`, then `automation` and `wait`, but one that waited over 30 minutes goes before whatever came after it.
+// The process says that it began one with `beginBotChatTurn` before it starts the engine. Once it began it is not handed out again, whatever its lease, and lasts an hour at most, after which it is to be stopped. One that did not begin is handed out again as any turn is.
 // A cursor whose turn was handed out again since, or went with its chat's deletion (ADR-0413), is answered 409 `failed_precondition`, nothing is acknowledged and nothing is claimed; the caller polls again with no cursor. A cursor already acknowledged acknowledges nothing more and is not refused.
 // The token and the proof are sent, refused and limited as `pollBotMailbox` takes, refuses and limits them, the proof's `htu` this route's URL at garam's machine origin, without the query: a replica holds at most two polls of one bot's chat at once and admits 300 of one bot's chat calls a minute, past either answering 429 with `Retry-After`. A client reads a poll for at least 45 seconds.
 //
@@ -9281,10 +9796,43 @@ func (c *ClientWithResponses) AckBotChatForgetWithResponse(ctx context.Context, 
 	return ParseAckBotChatForgetResponse(rsp)
 }
 
+// BeginBotChatTurnWithBodyWithResponse Say that the bot is about to start on a turn that nobody typed.
+//
+// Sent for a turn whose `kind` is not `chat`, before the engine is started on it, and the engine is started only once this has answered 200 with `stop` and `gone` false. From then on the turn is not handed out again: cut off, it stays so until a person who asked for it starts it again (garam-server ADR-0475 decision 9). Sent again with the same `claim_id` it answers how the turn stands.
+// garam asks once more here whether the turn may start. One that may not is answered `stop`, and what it was for waits as before. A `claim_id` that is no longer the turn's is 409 `failed_precondition`. A turn of the kind `chat` is 400. A turn the bot was never handed, or one of another bot, is 404. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /bots/{bot}/chat/turns/{turn}/begin (the `BeginBotChatTurn` operationId).
+func (c *ClientWithResponses) BeginBotChatTurnWithBodyWithResponse(ctx context.Context, botGrn BotGrn, turn string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BeginBotChatTurnResponse, error) {
+	rsp, err := c.BeginBotChatTurnWithBody(ctx, botGrn, turn, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBeginBotChatTurnResponse(rsp)
+}
+
+// BeginBotChatTurnWithResponse Say that the bot is about to start on a turn that nobody typed.
+//
+// Sent for a turn whose `kind` is not `chat`, before the engine is started on it, and the engine is started only once this has answered 200 with `stop` and `gone` false. From then on the turn is not handed out again: cut off, it stays so until a person who asked for it starts it again (garam-server ADR-0475 decision 9). Sent again with the same `claim_id` it answers how the turn stands.
+// garam asks once more here whether the turn may start. One that may not is answered `stop`, and what it was for waits as before. A `claim_id` that is no longer the turn's is 409 `failed_precondition`. A turn of the kind `chat` is 400. A turn the bot was never handed, or one of another bot, is 404. The token and the proof are sent, refused and limited as `pollBotChat` takes them.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /bots/{bot}/chat/turns/{turn}/begin (the `BeginBotChatTurn` operationId).
+func (c *ClientWithResponses) BeginBotChatTurnWithResponse(ctx context.Context, botGrn BotGrn, turn string, body BeginBotChatTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*BeginBotChatTurnResponse, error) {
+	rsp, err := c.BeginBotChatTurn(ctx, botGrn, turn, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBeginBotChatTurnResponse(rsp)
+}
+
 // ReplyBotChatWithBodyWithResponse Answer a chat turn in the conversation it came from.
 //
 // Posts the bot's answer to the turn `turn` names into the organization's chat, from the bot to the person who gave the turn and answering their message, so the person reads it in that conversation (garam-server ADR-0360). A turn takes one answer: a second reply to it, a retry whose answer was lost among them, stores nothing and answers the reply already stored, 200 where the first was 201. A reply is never a turn of any bot, so an answer does not come back to the bot that wrote it.
-// A turn the bot was never handed, or one of another bot, is 404. A body that is empty, longer than 32 KiB or holds a control character other than a tab or a line end is 400. A turn a person stopped takes its reply for 30 seconds from the stop and is 409 `failed_precondition` after, as is a `claim_id` that is no longer the turn's. A reply without `claim_id` is taken by its turn alone. The token and the proof are sent, refused and limited as `pollBotChat` takes them; a reply takes none of the two polls held at once.
+// A turn the bot was never handed, or one of another bot, is 404. A body that is empty, longer than 32 KiB or holds a control character other than a tab or a line end is 400. A turn a person stopped takes its reply for 30 seconds from the stop and is 409 `failed_precondition` after, as is a `claim_id` that is no longer the turn's. A reply without `claim_id` is taken by its turn alone.
+// A reply ends the turn's run. That of a `given` turn is posted into no conversation: garam keeps it sealed as the last words of that work, for who asked to read, and its `body` may be empty where the bot said nothing. The token and the proof are sent, refused and limited as `pollBotChat` takes them; a reply takes none of the two polls held at once.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -9300,7 +9848,8 @@ func (c *ClientWithResponses) ReplyBotChatWithBodyWithResponse(ctx context.Conte
 // ReplyBotChatWithResponse Answer a chat turn in the conversation it came from.
 //
 // Posts the bot's answer to the turn `turn` names into the organization's chat, from the bot to the person who gave the turn and answering their message, so the person reads it in that conversation (garam-server ADR-0360). A turn takes one answer: a second reply to it, a retry whose answer was lost among them, stores nothing and answers the reply already stored, 200 where the first was 201. A reply is never a turn of any bot, so an answer does not come back to the bot that wrote it.
-// A turn the bot was never handed, or one of another bot, is 404. A body that is empty, longer than 32 KiB or holds a control character other than a tab or a line end is 400. A turn a person stopped takes its reply for 30 seconds from the stop and is 409 `failed_precondition` after, as is a `claim_id` that is no longer the turn's. A reply without `claim_id` is taken by its turn alone. The token and the proof are sent, refused and limited as `pollBotChat` takes them; a reply takes none of the two polls held at once.
+// A turn the bot was never handed, or one of another bot, is 404. A body that is empty, longer than 32 KiB or holds a control character other than a tab or a line end is 400. A turn a person stopped takes its reply for 30 seconds from the stop and is 409 `failed_precondition` after, as is a `claim_id` that is no longer the turn's. A reply without `claim_id` is taken by its turn alone.
+// A reply ends the turn's run. That of a `given` turn is posted into no conversation: garam keeps it sealed as the last words of that work, for who asked to read, and its `body` may be empty where the bot said nothing. The token and the proof are sent, refused and limited as `pollBotChat` takes them; a reply takes none of the two polls held at once.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -9594,6 +10143,22 @@ func (c *ClientWithResponses) ReportProvisioningStateWithResponse(ctx context.Co
 	return ParseReportProvisioningStateResponse(rsp)
 }
 
+// GetBotRunStateWithResponse Ask whether a run of a bot stands. Is the instance the bot is placed on.
+//
+// A connector asks it before each use of a company's connector or a secret in a run (garam-server ADR-0475 decision 11). It holds an answer for 10 seconds at most, and reads any answer but a 200 with `stands` true as no. It then closes the run's way and ends its processes.
+// A run garam never made, one of another bot and a bot that is not placed on the caller by a live declaration are 404, alike.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /bots/{bot}/runs/{run} (the `GetBotRunState` operationId).
+func (c *ClientWithResponses) GetBotRunStateWithResponse(ctx context.Context, botGrn BotGrn, run openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetBotRunStateResponse, error) {
+	rsp, err := c.GetBotRunState(ctx, botGrn, run, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetBotRunStateResponse(rsp)
+}
+
 // ReportRuntimeStateWithBodyWithResponse Report what a bot says about itself.
 //
 // The bot's own account of whether it is running (ADR-0012). The caller reports for the bot it authenticates as and is refused every other one, as it is on its own queue and its own turn events.
@@ -9830,6 +10395,8 @@ func (c *ClientWithResponses) IntrospectIssuedTokenWithFormdataBodyWithResponse(
 // **A bot token exchange** (RFC 8693, ADR-0189) is the other grant. `TokenRequest` is one form for both, as RFC 6749 §3.2 has the token endpoint take one, and its description names each grant's required parameters. `grant_type` `urn:ietf:params:oauth:grant-type:token-exchange`, `actor_token` a connected cluster's own access token with `actor_token_type` `urn:ietf:params:oauth:token-type:access_token`, and `subject_token` the GRN of a bot garam declared, `grn:<org>/iam/bot/<declaration id>`, with `subject_token_type` `urn:garam:params:oauth:token-type:bot`. The actor token authenticates the request, read as every request's token is and again as the token is written. Following RFC 6750 §3.1, an actor token that is unknown, expired, under a withdrawn key or of a deleted record is 401 `invalid_token` with `WWW-Authenticate: DPoP error="invalid_token"`, on which the connector mints a fresh one. Following RFC 8693 §2.2.2, a bot no live `Bot` declaration places on the actor's record is 400 `invalid_request`: a bot never declared, declared as another kind, tombstoned, placed on another record or of another organization (AUTH-5). `audience` is garam's, any value a connector's assertion may name as `aud`, and an absent `audience` means the same; any other is `invalid_target`, as is a `resource`. `requested_token_type` may name `urn:ietf:params:oauth:token-type:access_token` and nothing else. A `scope` is `invalid_scope` while none is defined, and a client authentication parameter is `invalid_request`. The answer carries `issued_token_type` and a token prefixed `garam_bt_`, accepted for an hour, of which garam keeps the hash beside the bot (`sub`), the record that acted (`act.sub`), the connector key it acted under and the scope allowed; its `aud` is garam's. Tombstoning the declaration, revoking that key, registering the record again or deleting it withdraws the token. It reaches no operation yet. A record exchanges at most 600 a minute, and 429 with `Retry-After` past it.
 // **A bot token is bound to the bot's process's key by DPoP** (RFC 9449, ADR-0191). The exchange carries, in the `DPoP` header, one proof the bot's process signed with its own ES256 key: a compact JWS whose header is `typ` `dpop+jwt`, `alg` `ES256` and `jwk` the public key, and whose claims are `htm` `POST`, `htu` this endpoint's URL without query or fragment, `iat` within 60 seconds of garam's clock, a `jti` no proof by that key spent in the last two minutes, and `nonce` the one garam answers in `DPoP-Nonce`, which stays the same for a five-minute period and is accepted through the next. A proof without a nonce, or with one that is not garam's current or previous, is 400 `use_dpop_nonce`, and the client retries with the nonce answered beside it; no proof, two, one longer than 4096 bytes, or one that does not verify by its `jwk`, names another method or URL, is outside its minute or was spent, is 400 `invalid_dpop_proof`. A proof is spent only once the actor token authenticated. Every answer of the bot exchange carries the current `DPoP-Nonce`. The token is answered with `token_type` `DPoP`; garam keeps the RFC 7638 thumbprint of the proof's key as its `cnf.jkt` and accepts it only as `Authorization: DPoP`, beside a proof by that key whose `ath` is the token's hash. The one token of a bot that is bound to no key is the service token below.
 // **A service token exchange** (RFC 8693, ADR-0209) is the bot's process's exchange of its own `garam_bt_` token for a token a platform app's deployment accepts. `grant_type` is the token exchange's, `subject_token` the bot's token, `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, which tells it from the connector's exchange, `requested_token_type` `urn:ietf:params:oauth:token-type:jwt` and `audience` the deployment's audience. It carries one DPoP proof by the key the subject token is bound to, under the rules above, whose `ath` is the subject token's hash. It takes no actor token, client authentication parameter or `resource`, and a `scope` is `invalid_scope`. The audience must name a deployment registered in the bot's organization, one of an app installed there, and the bot's live declaration must name a service of that app and audience in `permissions.services`; otherwise, and where `audience` is absent, it is `invalid_target`. A subject token that is not live, or a bot no live `Bot` declaration places any longer, is `invalid_request`, and a proof by another key is `invalid_dpop_proof`. The answer is a JWT signed by garam's OIDC issuer (ADR-0141): `iss`, `sub` the bot's GRN, `org` the bot's organization, `aud` the audience asked, `act.sub` the place's GRN, `iat`, `exp` and `jti`, with no `cnf` and no `sid`. `token_type` is `Bearer`, and it lives at most an hour and no longer than the subject token. A bot exchanges at most 30 a minute, and 429 with `Retry-After` past it. It answers 503 where the issuer is not configured.
+// **A delegated token exchange** (RFC 8693, garam-server ADR-0362) is told from the two above by its `actor_token_type`, `urn:ietf:params:oauth:token-type:jwt`. `subject_token` is the connector's own access token, of the access token type, `actor_token` a bot assertion, `client_assertion` the place's workload proof under the `client_assertion_type` of its kind, `requested_token_type` `urn:ietf:params:oauth:token-type:jwt`, and `audience` and `scope` the one service and the actions asked for. The assertion is an RS256 JWT a live key of the instance signs: `iss` the instance's GRN, `sub` the bot's, `aud` this endpoint, `iat`, `exp` at most 60 seconds after it, a `jti` that is spent once, and `cnf` with the public `jwk` the token is to be bound to. The answer is the issuer's JWT of at most 600 seconds: `sub` the bot's owner, `act.sub` the bot, `aud`, `scope` and `cnf.jkt`.
+// The assertion may carry the claim `bot_run`, the `run` of the turn the token is for (ADR-0481 decision 18). The connector ties it to the run's own way and takes it from no tool, header or bot. The JWT then carries `bot_run` too, for whatever audience. A run that is not that bot's, not of that instance or has ended is 400 `invalid_request` with the `reason` `bot.run_over`, and no token without the claim is given in its place. From an instance's first assertion with the claim on, one without it is `invalid_request` with `bot.no_run`. For an `audience` whose service is not registered as sending the run with its question, a run of the kind `given`, `automation` or `wait` is `invalid_target`.
 // A `client_id` that is an installation's GRN, `grn:<org>/iam/installation/<slug>`, takes the installation route (ADR-0192): the assertion is signed by a key of that app, its `aud` is one string: the issuer identifier (RFC 10070 §4) or one of the three names above, under `typ` `client-authentication+jwt` or `JWT`; never a list and never another; and the request names `audience` `policy`, the only audience answered; any other is `invalid_request` before the assertion is read. The answer is garam's OIDC issuer's JWT (ADR-0141) for the installation: `sub` its GRN, `org` its organization, `aud` `policy`, valid at most 300 seconds. It answers 503 `temporarily_unavailable` where the issuer is not configured. The replay, time and per-source bounds below are the same.
 // Where an organization registered the installation's app, the assertion is signed by a key its owner set on the app, and the request names no `audience`; one that does is `invalid_request`. The answer is an opaque token of the installation, prefixed `garam_it_`, which garam alone accepts and which is refused from the next request once the key is withdrawn, the app uninstalled or deleted. The assertion's protected header names the key by its RFC 7638 thumbprint as `kid`.
 // **Each assertion is exchanged once.** Its (`client_id`, `jti`) is spent in the transaction that records the token, on every replica and across restarts, so two copies yield one token and the other `invalid_client`. A lost answer is recovered with a fresh assertion and `jti`, never by retrying the same one.
@@ -9853,6 +10420,8 @@ func (c *ClientWithResponses) ExchangeClientAssertionWithBodyWithResponse(ctx co
 // **A bot token exchange** (RFC 8693, ADR-0189) is the other grant. `TokenRequest` is one form for both, as RFC 6749 §3.2 has the token endpoint take one, and its description names each grant's required parameters. `grant_type` `urn:ietf:params:oauth:grant-type:token-exchange`, `actor_token` a connected cluster's own access token with `actor_token_type` `urn:ietf:params:oauth:token-type:access_token`, and `subject_token` the GRN of a bot garam declared, `grn:<org>/iam/bot/<declaration id>`, with `subject_token_type` `urn:garam:params:oauth:token-type:bot`. The actor token authenticates the request, read as every request's token is and again as the token is written. Following RFC 6750 §3.1, an actor token that is unknown, expired, under a withdrawn key or of a deleted record is 401 `invalid_token` with `WWW-Authenticate: DPoP error="invalid_token"`, on which the connector mints a fresh one. Following RFC 8693 §2.2.2, a bot no live `Bot` declaration places on the actor's record is 400 `invalid_request`: a bot never declared, declared as another kind, tombstoned, placed on another record or of another organization (AUTH-5). `audience` is garam's, any value a connector's assertion may name as `aud`, and an absent `audience` means the same; any other is `invalid_target`, as is a `resource`. `requested_token_type` may name `urn:ietf:params:oauth:token-type:access_token` and nothing else. A `scope` is `invalid_scope` while none is defined, and a client authentication parameter is `invalid_request`. The answer carries `issued_token_type` and a token prefixed `garam_bt_`, accepted for an hour, of which garam keeps the hash beside the bot (`sub`), the record that acted (`act.sub`), the connector key it acted under and the scope allowed; its `aud` is garam's. Tombstoning the declaration, revoking that key, registering the record again or deleting it withdraws the token. It reaches no operation yet. A record exchanges at most 600 a minute, and 429 with `Retry-After` past it.
 // **A bot token is bound to the bot's process's key by DPoP** (RFC 9449, ADR-0191). The exchange carries, in the `DPoP` header, one proof the bot's process signed with its own ES256 key: a compact JWS whose header is `typ` `dpop+jwt`, `alg` `ES256` and `jwk` the public key, and whose claims are `htm` `POST`, `htu` this endpoint's URL without query or fragment, `iat` within 60 seconds of garam's clock, a `jti` no proof by that key spent in the last two minutes, and `nonce` the one garam answers in `DPoP-Nonce`, which stays the same for a five-minute period and is accepted through the next. A proof without a nonce, or with one that is not garam's current or previous, is 400 `use_dpop_nonce`, and the client retries with the nonce answered beside it; no proof, two, one longer than 4096 bytes, or one that does not verify by its `jwk`, names another method or URL, is outside its minute or was spent, is 400 `invalid_dpop_proof`. A proof is spent only once the actor token authenticated. Every answer of the bot exchange carries the current `DPoP-Nonce`. The token is answered with `token_type` `DPoP`; garam keeps the RFC 7638 thumbprint of the proof's key as its `cnf.jkt` and accepts it only as `Authorization: DPoP`, beside a proof by that key whose `ath` is the token's hash. The one token of a bot that is bound to no key is the service token below.
 // **A service token exchange** (RFC 8693, ADR-0209) is the bot's process's exchange of its own `garam_bt_` token for a token a platform app's deployment accepts. `grant_type` is the token exchange's, `subject_token` the bot's token, `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, which tells it from the connector's exchange, `requested_token_type` `urn:ietf:params:oauth:token-type:jwt` and `audience` the deployment's audience. It carries one DPoP proof by the key the subject token is bound to, under the rules above, whose `ath` is the subject token's hash. It takes no actor token, client authentication parameter or `resource`, and a `scope` is `invalid_scope`. The audience must name a deployment registered in the bot's organization, one of an app installed there, and the bot's live declaration must name a service of that app and audience in `permissions.services`; otherwise, and where `audience` is absent, it is `invalid_target`. A subject token that is not live, or a bot no live `Bot` declaration places any longer, is `invalid_request`, and a proof by another key is `invalid_dpop_proof`. The answer is a JWT signed by garam's OIDC issuer (ADR-0141): `iss`, `sub` the bot's GRN, `org` the bot's organization, `aud` the audience asked, `act.sub` the place's GRN, `iat`, `exp` and `jti`, with no `cnf` and no `sid`. `token_type` is `Bearer`, and it lives at most an hour and no longer than the subject token. A bot exchanges at most 30 a minute, and 429 with `Retry-After` past it. It answers 503 where the issuer is not configured.
+// **A delegated token exchange** (RFC 8693, garam-server ADR-0362) is told from the two above by its `actor_token_type`, `urn:ietf:params:oauth:token-type:jwt`. `subject_token` is the connector's own access token, of the access token type, `actor_token` a bot assertion, `client_assertion` the place's workload proof under the `client_assertion_type` of its kind, `requested_token_type` `urn:ietf:params:oauth:token-type:jwt`, and `audience` and `scope` the one service and the actions asked for. The assertion is an RS256 JWT a live key of the instance signs: `iss` the instance's GRN, `sub` the bot's, `aud` this endpoint, `iat`, `exp` at most 60 seconds after it, a `jti` that is spent once, and `cnf` with the public `jwk` the token is to be bound to. The answer is the issuer's JWT of at most 600 seconds: `sub` the bot's owner, `act.sub` the bot, `aud`, `scope` and `cnf.jkt`.
+// The assertion may carry the claim `bot_run`, the `run` of the turn the token is for (ADR-0481 decision 18). The connector ties it to the run's own way and takes it from no tool, header or bot. The JWT then carries `bot_run` too, for whatever audience. A run that is not that bot's, not of that instance or has ended is 400 `invalid_request` with the `reason` `bot.run_over`, and no token without the claim is given in its place. From an instance's first assertion with the claim on, one without it is `invalid_request` with `bot.no_run`. For an `audience` whose service is not registered as sending the run with its question, a run of the kind `given`, `automation` or `wait` is `invalid_target`.
 // A `client_id` that is an installation's GRN, `grn:<org>/iam/installation/<slug>`, takes the installation route (ADR-0192): the assertion is signed by a key of that app, its `aud` is one string: the issuer identifier (RFC 10070 §4) or one of the three names above, under `typ` `client-authentication+jwt` or `JWT`; never a list and never another; and the request names `audience` `policy`, the only audience answered; any other is `invalid_request` before the assertion is read. The answer is garam's OIDC issuer's JWT (ADR-0141) for the installation: `sub` its GRN, `org` its organization, `aud` `policy`, valid at most 300 seconds. It answers 503 `temporarily_unavailable` where the issuer is not configured. The replay, time and per-source bounds below are the same.
 // Where an organization registered the installation's app, the assertion is signed by a key its owner set on the app, and the request names no `audience`; one that does is `invalid_request`. The answer is an opaque token of the installation, prefixed `garam_it_`, which garam alone accepts and which is refused from the next request once the key is withdrawn, the app uninstalled or deleted. The assertion's protected header names the key by its RFC 7638 thumbprint as `kid`.
 // **Each assertion is exchanged once.** Its (`client_id`, `jti`) is spent in the transaction that records the token, on every replica and across restarts, so two copies yield one token and the other `invalid_client`. A lost answer is recovered with a fresh assertion and `jti`, never by retrying the same one.
@@ -10914,6 +11483,104 @@ func ParseAckBotChatForgetResponse(rsp *http.Response) (*AckBotChatForgetRespons
 	return response, nil
 }
 
+// ParseBeginBotChatTurnResponse parses an HTTP response from a BeginBotChatTurnWithResponse call
+func ParseBeginBotChatTurnResponse(rsp *http.Response) (*BeginBotChatTurnResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &BeginBotChatTurnResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotChatTurnState
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest BotTokenRefused
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers BeginBotChatTurnResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 429:
+		var headers BeginBotChatTurnResponse429Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
 // ParseReplyBotChatResponse parses an HTTP response from a ReplyBotChatWithResponse call
 func ParseReplyBotChatResponse(rsp *http.Response) (*ReplyBotChatResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -11899,6 +12566,60 @@ func ParseReportProvisioningStateResponse(rsp *http.Response) (*ReportProvisioni
 			return nil, err
 		}
 		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetBotRunStateResponse parses an HTTP response from a GetBotRunStateWithResponse call
+func ParseGetBotRunStateResponse(rsp *http.Response) (*GetBotRunStateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetBotRunStateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BotRunState
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	}
 

@@ -78,6 +78,16 @@ cluster bot to ask by and for the person asked to read and answer by,
 and garam-server serves none of them yet
 ([ADR-0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)).
 
+**Decided, not built:** the download of a company's data and the access
+of garam's staff. `api/openapi.yaml` describes an owner's routes to
+prepare, list, download, cancel and delete a download, and to allow,
+change, list and end what garam's staff read, and garam-server serves
+none of them yet
+([ADR-0484](./adr/0484-an-owner-downloads-what-the-company-made-together-after-signing-in-again-and-garams-staff-read-only-what-a-company-allowed-for-a-few-days.md)).
+Preparing, downloading, allowing and changing take a browser's session
+alone, and none of them takes a bot's token. The routes garam's staff
+read by are garam-server's and stand in no file here.
+
 The first two are separate processes
 ([ADR-0017](./adr/0017-machine-process.md)), and neither may call the
 other. A watch spans them both — opened on the browser-facing listener,

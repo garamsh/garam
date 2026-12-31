@@ -23476,8 +23476,8 @@ components:
     OrgExportState:
       type: string
       description: >-
-        A value may be added: a client that reads one it does not know
-        offers no download.
+        It is no closed list: a screen that does not know a value offers
+        no download and no press.
       enum: [preparing, ready, failed, canceled, deleted]
       x-enum-varnames: [OrgExportPreparing, OrgExportReady, OrgExportFailed, OrgExportCanceled, OrgExportDeleted]
     OrgExportPage:
@@ -23499,8 +23499,8 @@ components:
         kind:
           type: string
           description: >-
-            What it is. A value may be added: a client that reads one it
-            does not know names it generally.
+            What it is. It is no closed list: a screen that does not know
+            a value names it generally.
           enum: [document, comment, file, task, email]
           x-enum-varnames: [OrgExportPassedDocument, OrgExportPassedComment, OrgExportPassedFile, OrgExportPassedTask, OrgExportPassedEmail]
         id:
@@ -23527,7 +23527,9 @@ components:
       description: >-
         What a team or project opens: `documents`, the documents shared
         with it; `bots`, the settings, runs and records of the bots that
-        stand in it, with no word of a chat and no task's title.
+        stand in it, with no word of a chat and no task's title. It is
+        no closed list: a screen that does not know a value says that
+        something more is open and names it generally.
       enum: [documents, bots]
       x-enum-varnames: [StaffGrantDocuments, StaffGrantBots]
     StaffGrantGroup:
@@ -23611,16 +23613,18 @@ components:
       type: object
       description: >-
         What garam's staff were allowed to read. It always has an end.
-      required: [id, state, allowedBy, reason, startedAt, endsAt, groups, projects, tasks]
+        `groups`, `projects` and `tasks` are what is opened; one that is
+        absent opens nothing of that kind.
+      required: [id, state, endsAt]
       properties:
         id:
           type: string
         state:
           type: string
           description: >-
-            `active` opens what it names; `ended` opens nothing. A value
-            may be added: a client reads one it does not know as no
-            promise that nothing is open.
+            `active` opens what it names; `ended` opens nothing. It is no
+            closed list: a screen that does not know a value does not say
+            that nothing is open, and offers to end it.
           enum: [active, ended]
           x-enum-varnames: [StaffGrantActive, StaffGrantEnded]
         allowedBy:

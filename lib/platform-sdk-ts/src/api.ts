@@ -10201,7 +10201,7 @@ export interface components {
             passedCount?: number;
         };
         /**
-         * @description A value may be added: a client that reads one it does not know offers no download.
+         * @description It is no closed list: a screen that does not know a value offers no download and no press.
          * @enum {string}
          */
         OrgExportState: "preparing" | "ready" | "failed" | "canceled" | "deleted";
@@ -10213,7 +10213,7 @@ export interface components {
         /** @description One thing that could not be put in a download. */
         OrgExportPassed: {
             /**
-             * @description What it is. A value may be added: a client that reads one it does not know names it generally.
+             * @description What it is. It is no closed list: a screen that does not know a value names it generally.
              * @enum {string}
              */
             kind: "document" | "comment" | "file" | "task" | "email";
@@ -10229,7 +10229,7 @@ export interface components {
             nextPageToken?: string;
         };
         /**
-         * @description What a team or project opens: `documents`, the documents shared with it; `bots`, the settings, runs and records of the bots that stand in it, with no word of a chat and no task's title.
+         * @description What a team or project opens: `documents`, the documents shared with it; `bots`, the settings, runs and records of the bots that stand in it, with no word of a chat and no task's title. It is no closed list: a screen that does not know a value says that something more is open and names it generally.
          * @enum {string}
          */
         StaffGrantOpens: "documents" | "bots";
@@ -10264,18 +10264,18 @@ export interface components {
             /** @description Answered only where the caller may read the task; a screen says it is not shared with them where absent. */
             title?: string;
         };
-        /** @description What garam's staff were allowed to read. It always has an end. */
+        /** @description What garam's staff were allowed to read. It always has an end. `groups`, `projects` and `tasks` are what is opened; one that is absent opens nothing of that kind. */
         StaffGrant: {
             id: string;
             /**
-             * @description `active` opens what it names; `ended` opens nothing. A value may be added: a client reads one it does not know as no promise that nothing is open.
+             * @description `active` opens what it names; `ended` opens nothing. It is no closed list: a screen that does not know a value does not say that nothing is open, and offers to end it.
              * @enum {string}
              */
             state: "active" | "ended";
-            allowedBy: components["schemas"]["OrgPerson"];
-            reason: string;
+            allowedBy?: components["schemas"]["OrgPerson"];
+            reason?: string;
             /** Format: date-time */
-            startedAt: string;
+            startedAt?: string;
             /**
              * Format: date-time
              * @description When it ends by itself, 1, 3 or 7 days after `startedAt`.
@@ -10288,13 +10288,13 @@ export interface components {
             endedAt?: string;
             /** @description The owner who ended or changed it; absent where garam ended it. */
             endedBy?: components["schemas"]["OrgPerson"];
-            groups: (components["schemas"]["StaffGrantGroup"] & {
+            groups?: (components["schemas"]["StaffGrantGroup"] & {
                 name?: string;
             })[];
-            projects: (components["schemas"]["StaffGrantProject"] & {
+            projects?: (components["schemas"]["StaffGrantProject"] & {
                 name?: string;
             })[];
-            tasks: components["schemas"]["StaffGrantTask"][];
+            tasks?: components["schemas"]["StaffGrantTask"][];
         };
         StaffGrantPage: {
             grants: components["schemas"]["StaffGrant"][];

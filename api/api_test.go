@@ -129,7 +129,7 @@ func TestAStaffGrantHasAnEnd(t *testing.T) {
 	for _, want := range []string{
 		"      required: [reason, days]\n",
 		"          enum: [1, 3, 7]\n",
-		"      required: [id, state, allowedBy, reason, startedAt, endsAt, groups, projects, tasks]\n",
+		"      required: [id, state, endsAt]\n",
 	} {
 		if !bytes.Contains(api.OpenAPI, []byte(want)) {
 			t.Errorf("openapi.yaml lacks %q", want)

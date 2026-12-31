@@ -11140,7 +11140,7 @@ type OrgExport struct {
 	// StartedAt When its making began; absent while it waits.
 	StartedAt *time.Time `json:"startedAt,omitempty"`
 
-	// State A value may be added: a client that reads one it does not know offers no download.
+	// State It is no closed list: a screen that does not know a value offers no download and no press.
 	State OrgExportState `json:"state"`
 }
 
@@ -11156,7 +11156,7 @@ type OrgExportPage struct {
 type OrgExportPassed struct {
 	Id string `json:"id"`
 
-	// Kind What it is. A value may be added: a client that reads one it does not know names it generally.
+	// Kind What it is. It is no closed list: a screen that does not know a value names it generally.
 	Kind OrgExportPassedKind `json:"kind"`
 
 	// Link What opens it; absent where nothing does.
@@ -11166,7 +11166,7 @@ type OrgExportPassed struct {
 	Title *string `json:"title,omitempty"`
 }
 
-// OrgExportPassedKind What it is. A value may be added: a client that reads one it does not know names it generally.
+// OrgExportPassedKind What it is. It is no closed list: a screen that does not know a value names it generally.
 type OrgExportPassedKind string
 
 // OrgExportPassedPage defines model for OrgExportPassedPage.
@@ -11176,7 +11176,7 @@ type OrgExportPassedPage struct {
 	Passed        []OrgExportPassed `json:"passed"`
 }
 
-// OrgExportState A value may be added: a client that reads one it does not know offers no download.
+// OrgExportState It is no closed list: a screen that does not know a value offers no download and no press.
 type OrgExportState string
 
 // OrgMail defines model for OrgMail.
@@ -12925,10 +12925,10 @@ type SignInWays struct {
 	Ways []SignInWay `json:"ways"`
 }
 
-// StaffGrant What garam's staff were allowed to read. It always has an end.
+// StaffGrant What garam's staff were allowed to read. It always has an end. `groups`, `projects` and `tasks` are what is opened; one that is absent opens nothing of that kind.
 type StaffGrant struct {
 	// AllowedBy A person of an organization. `name` is absent where none is known, such as after their account was erased.
-	AllowedBy OrgPerson `json:"allowedBy"`
+	AllowedBy *OrgPerson `json:"allowedBy,omitempty"`
 
 	// EndedAt When it ended, where that was before `endsAt`: an owner ended or changed it, or who allowed it stopped being an active owner.
 	EndedAt *time.Time `json:"endedAt,omitempty"`
@@ -12938,16 +12938,16 @@ type StaffGrant struct {
 
 	// EndsAt When it ends by itself, 1, 3 or 7 days after `startedAt`.
 	EndsAt time.Time `json:"endsAt"`
-	Groups []struct {
+	Groups *[]struct {
 		// Group The team's identifier.
 		Group string  `json:"group"`
 		Name  *string `json:"name,omitempty"`
 
 		// Opens What of it is opened; nothing that is not named.
 		Opens []StaffGrantOpens `json:"opens"`
-	} `json:"groups"`
+	} `json:"groups,omitempty"`
 	Id       string `json:"id"`
-	Projects []struct {
+	Projects *[]struct {
 		Name *string `json:"name,omitempty"`
 
 		// Opens What of it is opened; nothing that is not named.
@@ -12955,16 +12955,16 @@ type StaffGrant struct {
 
 		// Project The project's identifier.
 		Project string `json:"project"`
-	} `json:"projects"`
-	Reason    string    `json:"reason"`
-	StartedAt time.Time `json:"startedAt"`
+	} `json:"projects,omitempty"`
+	Reason    *string    `json:"reason,omitempty"`
+	StartedAt *time.Time `json:"startedAt,omitempty"`
 
-	// State `active` opens what it names; `ended` opens nothing. A value may be added: a client reads one it does not know as no promise that nothing is open.
-	State StaffGrantState  `json:"state"`
-	Tasks []StaffGrantTask `json:"tasks"`
+	// State `active` opens what it names; `ended` opens nothing. It is no closed list: a screen that does not know a value does not say that nothing is open, and offers to end it.
+	State StaffGrantState   `json:"state"`
+	Tasks *[]StaffGrantTask `json:"tasks,omitempty"`
 }
 
-// StaffGrantState `active` opens what it names; `ended` opens nothing. A value may be added: a client reads one it does not know as no promise that nothing is open.
+// StaffGrantState `active` opens what it names; `ended` opens nothing. It is no closed list: a screen that does not know a value does not say that nothing is open, and offers to end it.
 type StaffGrantState string
 
 // StaffGrantGroup defines model for StaffGrantGroup.
@@ -12976,7 +12976,7 @@ type StaffGrantGroup struct {
 	Opens []StaffGrantOpens `json:"opens"`
 }
 
-// StaffGrantOpens What a team or project opens: `documents`, the documents shared with it; `bots`, the settings, runs and records of the bots that stand in it, with no word of a chat and no task's title.
+// StaffGrantOpens What a team or project opens: `documents`, the documents shared with it; `bots`, the settings, runs and records of the bots that stand in it, with no word of a chat and no task's title. It is no closed list: a screen that does not know a value says that something more is open and names it generally.
 type StaffGrantOpens string
 
 // StaffGrantPage defines model for StaffGrantPage.

@@ -20,11 +20,11 @@ import 'tick_row.dart';
 
 // garam's own bounds (ADR-0421 of garam-server), checked before a code or
 // a try is spent on them.
-const _passwordFloor = 15;
-const _passwordCeiling = 128;
+const passwordFloor = 15;
+const passwordCeiling = 128;
 const _nameCeiling = 100;
 final _username = RegExp(r'^[a-z0-9-]+$');
-final _address = RegExp(r'^[!-?A-~]+@[!-?A-~]+$');
+final mailable = RegExp(r'^[!-?A-~]+@[!-?A-~]+$');
 
 enum _Field { name, password, nickname }
 
@@ -82,13 +82,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final password = _password.text;
     final nickname = _nickname.text.trim();
     return {
-      if (_byEmail && !_address.hasMatch(name))
+      if (_byEmail && !mailable.hasMatch(name))
         _Field.name: words.emailRefused
       else if (!_byEmail && !_username.hasMatch(name))
         _Field.name: words.usernameRefused,
-      if (password.runes.length < _passwordFloor)
+      if (password.runes.length < passwordFloor)
         _Field.password: words.passwordShort
-      else if (utf8.encode(password).length > _passwordCeiling)
+      else if (utf8.encode(password).length > passwordCeiling)
         _Field.password: words.passwordLong,
       if (_byEmail &&
           (nickname.isEmpty || nickname.runes.length > _nameCeiling))
@@ -193,7 +193,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             secret: true,
             // Stays until it is met: taking it away on leaving the field
             // would move what is pressed.
-            hint: _hinted && _password.text.runes.length < _passwordFloor
+            hint: _hinted && _password.text.runes.length < passwordFloor
                 ? words.passwordHint
                 : null,
             onFocus: () => setState(() => _hinted = true),

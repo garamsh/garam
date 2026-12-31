@@ -22,6 +22,7 @@ class HomeScreen extends StatelessWidget {
     required this.scroll,
     required this.onOpenChat,
     required this.onOpenSend,
+    this.onLink,
     required this.onOpenSettings,
     this.onOpenTasks,
   });
@@ -33,6 +34,9 @@ class HomeScreen extends StatelessWidget {
   final ScrollController scroll;
   final void Function(String chatId) onOpenChat;
   final void Function(String cardId) onOpenSend;
+
+  /// Null where this build links no PC.
+  final VoidCallback? onLink;
   final VoidCallback onOpenSettings;
 
   /// Null where this build has no tasks.
@@ -63,6 +67,7 @@ class HomeScreen extends StatelessWidget {
           child: switch (home) {
             null => const SizedBox.shrink(),
             NoHomeHost() => Notice(words.noHost),
+            OtherListHome() => _OtherList(onLink),
             HostHome() => _list(context, home),
           },
         ),
@@ -186,6 +191,55 @@ class _Offline extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Pressed, it leads to joining the account's list. Nothing opens by
+/// itself on garam's word that there is another (specs/remote-devices
+/// §5.8).
+class _OtherList extends StatelessWidget {
+  const _OtherList(this.onLink);
+
+  final VoidCallback? onLink;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = paletteOf(context);
+    return Align(
+      alignment: Alignment.topCenter,
+      child: InkWell(
+        onTap: onLink,
+        child: Semantics(
+          button: onLink != null,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: HomeMeasures.offlineHeight,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: HomeMeasures.side,
+              ),
+              child: Row(
+                spacing: HomeMeasures.offlineGap,
+                children: [
+                  Line(
+                    LineIcon.computer,
+                    size: HomeMeasures.offlineIcon,
+                    color: palette.mutedForeground,
+                  ),
+                  Expanded(
+                    child: Text(
+                      Words.of(context).otherList,
+                      style: HomeMeasures.offline.style(palette.foreground),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

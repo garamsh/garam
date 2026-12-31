@@ -74,29 +74,39 @@ class PhoneKeys(private val activity: Activity) : MethodChannel.MethodCallHandle
     private fun handle(call: MethodCall, answer: Answer) {
         when (call.method) {
             "stateDirectory" -> answer.success(stateDirectory())
-            "begin" -> answer.success(begin())
+            "begin" -> answer.success(begin(slot()))
+            "beginNext" -> answer.success(begin(other(slot())))
+            "adopt" -> answer.success(
+                adopt(
+                    call.argument<String>("account")!!,
+                    call.argument<ByteArray>("identity")!!,
+                ),
+            )
+            "discardNext" -> answer.success(remove(other(slot())))
             "own" -> answer.success(own(call.argument<String>("account")!!))
-            "owner" -> answer.success(owner.takeIf { it.exists() }?.readText())
-            "publicKey" -> answer.success(publicKey(call.argument<String>("key")!!))
+            "owner" -> answer.success(owned()?.first)
+            "publicKey" -> answer.success(publicKey(slotOf(call), call.argument<String>("key")!!))
             "sign" -> sign(
+                slotOf(call),
                 call.argument<String>("key")!!,
                 call.argument<ByteArray>("message")!!,
                 call.argument<String>("reason")!!,
                 answer,
             )
-            "approvalAsks" -> answer.success(approvalAsks())
-            "makeReceiving" -> answer.success(makeReceiving(number(call)))
+            "approvalAsks" -> answer.success(approvalAsks(slot()))
+            "makeReceiving" -> answer.success(makeReceiving(slotOf(call), number(call)))
             "keepReceiving" -> answer.success(
                 keep(
+                    slotOf(call),
                     number(call),
                     call.argument<ByteArray>("public")!!,
                     call.argument<ByteArray>("private")!!,
                 ),
             )
-            "receiving" -> answer.success(receiving(number(call)))
-            "receivingPrivate" -> answer.success(receivingPrivate(number(call)))
-            "agree" -> answer.success(agree(number(call), call.argument<ByteArray>("peer")!!))
-            "removeReceiving" -> answer.success(removeReceiving(number(call)))
+            "receiving" -> answer.success(receiving(slotOf(call), number(call)))
+            "receivingPrivate" -> answer.success(receivingPrivate(slot(), number(call)))
+            "agree" -> answer.success(agree(slot(), number(call), call.argument<ByteArray>("peer")!!))
+            "removeReceiving" -> answer.success(removeReceiving(slot(), number(call)))
             "destroy" -> answer.success(destroy())
             else -> answer.notImplemented()
         }
@@ -108,9 +118,26 @@ class PhoneKeys(private val activity: Activity) : MethodChannel.MethodCallHandle
 
     private fun alias(name: String) = "sh.garam.mobile.$name"
 
-    private fun receivingAlias(number: Int) = alias("receiving.$number")
+    private fun receivingAlias(slot: String, number: Int) = alias("${slot}receiving.$number")
 
-    private fun sealedFile(number: Int) = File(activity.noBackupFilesDir, "$SEALED$number")
+    private fun sealedFile(slot: String, number: Int) =
+        File(activity.noBackupFilesDir, "$slot$SEALED$number")
+
+    // There are two places for the keys, so that those of a new list are
+    // made beside those in use. The owner's file names, on its second
+    // line, the place in use where that is not the first.
+    private fun owned(): Pair<String, String>? {
+        if (!owner.exists()) return null
+        val lines = owner.readText().split('\n')
+        return lines[0] to lines.getOrElse(1) { "" }
+    }
+
+    private fun slot() = owned()?.second ?: ""
+
+    private fun other(slot: String) = if (slot == "") SECOND else ""
+
+    private fun slotOf(call: MethodCall) =
+        if (call.argument<Boolean>("next") == true) other(slot()) else slot()
 
     private val owner get() = File(activity.noBackupFilesDir, "keys-owner")
 
@@ -139,12 +166,12 @@ class PhoneKeys(private val activity: Activity) : MethodChannel.MethodCallHandle
         return directory.path
     }
 
-    private fun begin(): Nothing? {
+    private fun begin(slot: String): Nothing? {
         if (!keyguard().isDeviceSecure) {
             throw Refused("no-lock", "the phone has no screen lock")
         }
-        make("identity") {}
-        make("approval") {
+        make("${slot}identity") {}
+        make("${slot}approval") {
             setUserAuthenticationRequired(true)
             // No time of grace: each signature asks for the person.
             setUserAuthenticationParameters(
@@ -158,6 +185,24 @@ class PhoneKeys(private val activity: Activity) : MethodChannel.MethodCallHandle
     private fun own(account: String): Nothing? {
         write(owner, account.toByteArray())
         return null
+    }
+
+    // One write moves the owner to the other place, and only then are the
+    // old keys removed. A second ask finds the new ones in use.
+    private fun adopt(account: String, identity: ByteArray): Nothing? {
+        val current = slot()
+        if (publicKey(current, "identity")?.contentEquals(identity) == true) {
+            return remove(other(current))
+        }
+        val next = other(current)
+        if (publicKey(next, "identity")?.contentEquals(identity) != true ||
+            publicKey(next, "approval") == null
+        ) {
+            throw Refused("gone", "no keys of the new list")
+        }
+        val named = if (next == "") account else "$account\n$next"
+        write(owner, named.toByteArray())
+        return remove(current)
     }
 
     // A file is whole or is not there.
@@ -182,8 +227,8 @@ class PhoneKeys(private val activity: Activity) : MethodChannel.MethodCallHandle
         }
     }
 
-    private fun publicKey(name: String): ByteArray? {
-        val certificate = store().getCertificate(alias(name)) ?: return null
+    private fun publicKey(slot: String, name: String): ByteArray? {
+        val certificate = store().getCertificate(alias("$slot$name")) ?: return null
         val point = (certificate.publicKey as ECPublicKey).w
         return byteArrayOf(4) + fixed(point.affineX) + fixed(point.affineY)
     }
@@ -199,8 +244,8 @@ class PhoneKeys(private val activity: Activity) : MethodChannel.MethodCallHandle
             ?: throw Refused("gone", "no $name key")
 
     // What the Keystore asks before the approval key signs.
-    private fun approvalAsks(): Map<String, Any> {
-        val key = privateKey("approval")
+    private fun approvalAsks(slot: String): Map<String, Any> {
+        val key = privateKey("${slot}approval")
         val info = KeyFactory.getInstance(key.algorithm, STORE).getKeySpec(key, KeyInfo::class.java)
         return mapOf(
             "required" to info.isUserAuthenticationRequired,
@@ -208,8 +253,9 @@ class PhoneKeys(private val activity: Activity) : MethodChannel.MethodCallHandle
         )
     }
 
-    private fun sign(name: String, message: ByteArray, reason: String, answer: Answer) {
-        val signature = Signature.getInstance("SHA256withECDSA").apply { initSign(privateKey(name)) }
+    private fun sign(slot: String, name: String, message: ByteArray, reason: String, answer: Answer) {
+        val signature =
+            Signature.getInstance("SHA256withECDSA").apply { initSign(privateKey("$slot$name")) }
         if (name != "approval") {
             signature.update(message)
             answer.success(signature.sign())
@@ -244,20 +290,20 @@ class PhoneKeys(private val activity: Activity) : MethodChannel.MethodCallHandle
         )
     }
 
-    private fun refuseTaken(number: Int) {
-        if (store().containsAlias(receivingAlias(number)) || sealedFile(number).exists()) {
+    private fun refuseTaken(slot: String, number: Int) {
+        if (store().containsAlias(receivingAlias(slot, number)) || sealedFile(slot, number).exists()) {
             throw Refused("taken", "receiving key $number is there already")
         }
     }
 
     // False where the Keystore cannot hold an X25519 key and agree with
     // it, which the version of Android alone does not say.
-    private fun makeReceiving(number: Int): Boolean {
-        refuseTaken(number)
+    private fun makeReceiving(slot: String, number: Int): Boolean {
+        refuseTaken(slot, number)
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
         requireUnlocked()
         return try {
-            val spec = KeyGenParameterSpec.Builder(receivingAlias(number), KeyProperties.PURPOSE_AGREE_KEY)
+            val spec = KeyGenParameterSpec.Builder(receivingAlias(slot, number), KeyProperties.PURPOSE_AGREE_KEY)
                 .setAlgorithmParameterSpec(ECGenParameterSpec("x25519"))
                 .whileUnlocked()
                 .build()
@@ -266,19 +312,19 @@ class PhoneKeys(private val activity: Activity) : MethodChannel.MethodCallHandle
                 generateKeyPair()
             }
             // The base point, so that a key that cannot agree shows now.
-            agree(number, ByteArray(32).also { it[0] = 9 })
+            agree(slot, number, ByteArray(32).also { it[0] = 9 })
             true
         } catch (error: Exception) {
-            store().deleteEntry(receivingAlias(number))
+            store().deleteEntry(receivingAlias(slot, number))
             false
         }
     }
 
     // The peer is one the caller found fit to agree with, so whatever
     // fails here is the key's and is raised.
-    private fun agree(number: Int, peer: ByteArray): ByteArray {
+    private fun agree(slot: String, number: Int, peer: ByteArray): ByteArray {
         requireUnlocked()
-        val key = store().getKey(receivingAlias(number), null) as PrivateKey?
+        val key = store().getKey(receivingAlias(slot, number), null) as PrivateKey?
             ?: throw Refused("gone", "no receiving key")
         val other = KeyFactory.getInstance("XDH")
             .generatePublic(X509EncodedKeySpec(X25519_PREFIX + peer))
@@ -313,23 +359,23 @@ class PhoneKeys(private val activity: Activity) : MethodChannel.MethodCallHandle
     private fun bound(number: Int, public: ByteArray) =
         byteArrayOf(FORMAT) + ByteBuffer.allocate(4).putInt(number).array() + public
 
-    private fun keep(number: Int, public: ByteArray, private: ByteArray): Nothing? {
+    private fun keep(slot: String, number: Int, public: ByteArray, private: ByteArray): Nothing? {
         try {
-            refuseTaken(number)
+            refuseTaken(slot, number)
             requireUnlocked()
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.ENCRYPT_MODE, sealing() ?: newSealing())
             cipher.updateAAD(bound(number, public))
             val sealed = cipher.doFinal(private)
-            write(sealedFile(number), byteArrayOf(FORMAT) + public + cipher.iv + sealed)
+            write(sealedFile(slot, number), byteArrayOf(FORMAT) + public + cipher.iv + sealed)
         } finally {
             private.fill(0)
         }
         return null
     }
 
-    private fun kept(number: Int): ByteArray? {
-        val file = sealedFile(number)
+    private fun kept(slot: String, number: Int): ByteArray? {
+        val file = sealedFile(slot, number)
         if (!file.exists()) return null
         val bytes = file.readBytes()
         if (bytes.size != KEPT_BYTES || bytes[0] != FORMAT) {
@@ -339,17 +385,17 @@ class PhoneKeys(private val activity: Activity) : MethodChannel.MethodCallHandle
     }
 
     // Where the key is, whatever Android the phone has by now.
-    private fun receiving(number: Int): Map<String, Any>? {
-        store().getCertificate(receivingAlias(number))?.let {
+    private fun receiving(slot: String, number: Int): Map<String, Any>? {
+        store().getCertificate(receivingAlias(slot, number))?.let {
             return mapOf("public" to it.publicKey.encoded.takeLast(32).toByteArray(), "held" to true)
         }
-        val bytes = kept(number) ?: return null
+        val bytes = kept(slot, number) ?: return null
         return mapOf("public" to bytes.copyOfRange(1, 33), "held" to false)
     }
 
-    private fun receivingPrivate(number: Int): ByteArray {
+    private fun receivingPrivate(slot: String, number: Int): ByteArray {
         requireUnlocked()
-        val bytes = kept(number) ?: throw Refused("gone", "no receiving key")
+        val bytes = kept(slot, number) ?: throw Refused("gone", "no receiving key")
         val key = sealing() ?: throw Refused("gone", "no sealing key")
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, bytes, 33, 12))
@@ -361,25 +407,36 @@ class PhoneKeys(private val activity: Activity) : MethodChannel.MethodCallHandle
         if (!file.delete() && file.exists()) throw Refused("key", "a key file was not removed")
     }
 
-    private fun removeReceiving(number: Int): Nothing? {
-        store().deleteEntry(receivingAlias(number))
-        delete(sealedFile(number))
+    private fun removeReceiving(slot: String, number: Int): Nothing? {
+        store().deleteEntry(receivingAlias(slot, number))
+        delete(sealedFile(slot, number))
+        return null
+    }
+
+    // The keys of one place. The sealing key is both places' and stays.
+    private fun remove(slot: String): Nothing? {
+        val store = store()
+        for (name in store.aliases().toList()) {
+            if (name == alias("${slot}identity") || name == alias("${slot}approval") ||
+                name.startsWith(alias("${slot}receiving."))
+            ) {
+                store.deleteEntry(name)
+            }
+        }
+        activity.noBackupFilesDir.listFiles()
+            ?.filter { it.name.startsWith("$slot$SEALED") }
+            ?.forEach { delete(it) }
         return null
     }
 
     // The owner goes first: what a failure leaves behind is nobody's.
     private fun destroy(): Nothing? {
         delete(owner)
-        val store = store()
-        for (name in store.aliases().toList()) {
-            if (name == alias("identity") || name == alias("approval") ||
-                name == alias("sealing") || name.startsWith(alias("receiving."))
-            ) {
-                store.deleteEntry(name)
-            }
-        }
+        remove("")
+        remove(SECOND)
+        store().deleteEntry(alias("sealing"))
         activity.noBackupFilesDir.listFiles()
-            ?.filter { it.name.startsWith(SEALED) || it.name.endsWith(HALF) }
+            ?.filter { it.name.endsWith(HALF) }
             ?.forEach { delete(it) }
         return null
     }
@@ -387,6 +444,7 @@ class PhoneKeys(private val activity: Activity) : MethodChannel.MethodCallHandle
     private companion object {
         const val STORE = "AndroidKeyStore"
         const val SEALED = "receiving-"
+        const val SECOND = "b."
         const val HALF = ".half"
         const val FORMAT: Byte = 1
 

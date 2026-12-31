@@ -1,9 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:garam_mobile/auth/account.dart';
 import 'package:garam_mobile/auth/session_port.dart';
 import 'package:garam_mobile/auth/token_vault.dart';
+import 'package:garam_mobile/sign_ins/closed_changes.dart';
 import 'package:garam_mobile/sign_ins/ways_port.dart';
 
 import 'fake_issuer.dart';
@@ -15,7 +18,11 @@ void main() {
   late FakeIssuer issuer;
   final now = DateTime.utc(2027);
 
-  setUp(() async => issuer = await FakeIssuer.start());
+  setUp(() async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    issuer = await FakeIssuer.start();
+  });
   tearDown(() => issuer.stop());
 
   Future<Account> signedIn() async {
@@ -53,6 +60,46 @@ void main() {
       (await signedIn()).signInMethods(),
       refused(MethodRefusal.unreachable),
     );
+  });
+
+  Map<String, Object?> change(String id, String kind, String what, int day) => {
+    'id': id,
+    'kind': kind,
+    'change': what,
+    'at': '2026-12-${day}T03:00:00Z',
+  };
+
+  test('changes are told newest first until closed on the phone', () async {
+    issuer.signInChanges = [
+      change('one', 'apple', 'added', 10),
+      change('two', 'email', 'removed', 20),
+    ];
+    final phone = await signedIn();
+
+    final told = await phone.signInChanges();
+    expect(
+      [for (final it in told) (it.id, it.kind, it.added)],
+      [('two', 'email', false), ('one', 'apple', true)],
+    );
+
+    await phone.closeSignInChange(told.first);
+    expect([for (final it in await phone.signInChanges()) it.id], ['one']);
+  });
+
+  test('the latest closed changes are kept and no more', () async {
+    final phone = await signedIn();
+    for (var i = 0; i < 60; i++) {
+      await phone.closeSignInChange(
+        SignInChange(id: '$i', kind: 'email', added: true, at: now),
+      );
+    }
+
+    final kept = await const ClosedChanges().read();
+    expect((kept.length, kept.first, kept.last), (50, '10', '59'));
+  });
+
+  test('no change is told where garam names none', () async {
+    expect(await (await signedIn()).signInChanges(), isEmpty);
   });
 
   test('the way taken off is the one named', () async {

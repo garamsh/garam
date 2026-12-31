@@ -139,9 +139,9 @@ test("a thread is in Korean", () => {
   expect(screen.getByText(/^Ada의 다음 작업 때 읽힙니다/)).toBeTruthy();
 });
 
-test("a message's date shows the 24-hour clock in Korean and English", () => {
+test("a message's date is told as the words' language tells it", () => {
   korean(thread);
-  const korean24 = document.querySelector("time")?.getAttribute("title") ?? "";
+  const inKorean = document.querySelector("time")?.getAttribute("title") ?? "";
   cleanup();
   localStorage.setItem("garam-desktop:language", "en");
   render(
@@ -151,14 +151,18 @@ test("a message's date shows the 24-hour clock in Korean and English", () => {
       {thread}
     </LanguageProvider>,
   );
-  const english24 = document.querySelector("time")?.getAttribute("title") ?? "";
+  const inEnglish = document.querySelector("time")?.getAttribute("title") ?? "";
 
-  expect(korean24).not.toMatch(/오전|오후/);
-  expect(english24).not.toMatch(/AM|PM/);
   const at = new Date("2026-12-11T15:30:00Z");
-  const hour = String(at.getHours()).padStart(2, "0");
-  expect(korean24).toContain(`${at.getHours()}시 30분`);
-  expect(english24).toContain(`${hour}:30`);
+  const clock = {
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+  } as const;
+  expect(inKorean).toContain(at.toLocaleTimeString("ko-US", clock));
+  expect(inEnglish).toContain(at.toLocaleTimeString("en-US", clock));
+  expect(inKorean).toMatch(/오전|오후/);
+  expect(inEnglish).toMatch(/AM|PM/);
 });
 
 test("an organization's mail is in Korean", async () => {

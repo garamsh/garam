@@ -3,11 +3,13 @@
 library;
 
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:garam_remote/garam_remote.dart';
 
+import 'phone_keys.dart';
 import 'relay.dart';
 
 /// What an approval leaves on the phone: whose list it joined, which of
@@ -21,6 +23,11 @@ typedef KeptList = ({
   List<Signed> leavings,
   bool forked,
 });
+
+/// The first entry of a new list that garam was not heard to take, whose
+/// keys are kept beside those in use, and the hash of the list it takes
+/// the place of.
+typedef Pending = ({String account, Signed entry, Hash? replaces});
 
 /// What last began to change what is kept, or the keys that go with it.
 Future<void> _last = Future.value();
@@ -50,7 +57,12 @@ abstract interface class ListStore {
   Future<KeptList?> read();
   Future<void> write(KeptList list);
 
-  /// Deletes the list and with it [confirmed].
+  Future<Pending?> pending();
+
+  /// Null drops it.
+  Future<void> keepPending(Pending? pending);
+
+  /// Deletes the list and with it [confirmed] and [pending].
   Future<void> clear();
 
   /// The account garam last named in the session that lasts, or null where
@@ -88,6 +100,18 @@ class SecureTriesStore implements TriesStore {
 /// The Keychain or the Keystore's storage, so that nothing outside the
 /// app sets what the phone trusts.
 class SecureListStore implements ListStore {
+  SecureListStore({this.directory = PhoneKeys.stateDirectory});
+
+  /// Holds the app's state that no backup takes.
+  final Future<Directory> Function() directory;
+
+  /// The new list being begun is a file beside that directory, not in it,
+  /// which forgetting the PCs empties. The storage's own values reach the
+  /// disk only after it answers, and this one has to be there before
+  /// garam is sent the list.
+  Future<File> _pending() async =>
+      File('${(await directory()).parent.path}/pending-list');
+
   static const _storage = FlutterSecureStorage(
     aOptions: AndroidOptions(resetOnError: false),
     iOptions: IOSOptions(
@@ -124,7 +148,41 @@ class SecureListStore implements ListStore {
   );
 
   @override
+  Future<Pending?> pending() async {
+    final file = await _pending();
+    if (!await file.exists()) return null;
+    final json = jsonDecode(await file.readAsString()) as Map<String, Object?>;
+    final replaces = json['replaces'];
+    return (
+      account: json['account']! as String,
+      entry: Signed.of(json['entry']),
+      replaces: replaces == null ? null : Hash.read(replaces),
+    );
+  }
+
+  /// A file is whole or is not there.
+  @override
+  Future<void> keepPending(Pending? pending) async {
+    final file = await _pending();
+    if (pending == null) {
+      if (await file.exists()) await file.delete();
+      return;
+    }
+    final half = File('${file.path}.half');
+    await half.writeAsString(
+      jsonEncode({
+        'account': pending.account,
+        'entry': pending.entry.json,
+        'replaces': pending.replaces?.text,
+      }),
+      flush: true,
+    );
+    await half.rename(file.path);
+  }
+
+  @override
   Future<void> clear() async {
+    await keepPending(null);
     await _storage.delete(key: _key);
     await unconfirm();
   }
@@ -171,6 +229,7 @@ class ListFollower {
     required this.identity,
     required this.destroyKeys,
     required this.forgetPeers,
+    this.settle,
     this.now = DateTime.now,
   });
 
@@ -185,6 +244,10 @@ class ListFollower {
 
   /// Deletes what was kept of each PC.
   final Future<void> Function() forgetPeers;
+
+  /// Takes up a new list this phone began, where garam turns out to hold
+  /// it.
+  final Future<void> Function()? settle;
   final DateTime Function() now;
 
   /// Takes what was added to the list since, and tells garam which device
@@ -214,6 +277,11 @@ class ListFollower {
   });
 
   Future<Followed?> _follow() async {
+    try {
+      await settle?.call();
+    } on Exception catch (error) {
+      debugPrint('new list not settled: ${error.runtimeType}');
+    }
     final kept = await store.read();
     if (kept == null) return null;
     final list = DeviceList.read(kept.account, kept.entries, kept.leavings);

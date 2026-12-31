@@ -29,6 +29,7 @@ export type {
     Request,
     Said,
     Step,
+    SwitchedWait,
     Upload,
     Wait,
     Woke,

@@ -80,23 +80,23 @@ class _StateDot extends StatelessWidget {
       child: switch (state) {
         BotState.idle => dot(palette.ok),
         BotState.off => dot(palette.input),
-        BotState.working => _Spinner(palette.info),
+        BotState.working => WorkingRing(palette.info),
       },
     );
   }
 }
 
 /// A turning half ring, still where the phone asks for less motion.
-class _Spinner extends StatefulWidget {
-  const _Spinner(this.color);
+class WorkingRing extends StatefulWidget {
+  const WorkingRing(this.color, {super.key});
 
   final Color color;
 
   @override
-  State<_Spinner> createState() => _SpinnerState();
+  State<WorkingRing> createState() => _WorkingRingState();
 }
 
-class _SpinnerState extends State<_Spinner>
+class _WorkingRingState extends State<WorkingRing>
     with SingleTickerProviderStateMixin {
   late final _turn = AnimationController(
     vsync: this,

@@ -25,10 +25,18 @@ import 'scan_screen.dart';
 /// The devices of the account, each but this one with the way to take it
 /// away, and the way to allow a new one.
 class DeviceList extends StatefulWidget {
-  const DeviceList({super.key, required this.port, required this.now});
+  const DeviceList({
+    super.key,
+    required this.port,
+    required this.now,
+    this.adds,
+  });
 
   final DevicesPort port;
   final DateTime Function() now;
+
+  /// The kind whose adding begins as the list is first shown.
+  final DeviceKind? adds;
 
   @override
   State<DeviceList> createState() => _DeviceListState();
@@ -88,12 +96,20 @@ class _DeviceListState extends State<DeviceList> {
     }
   }
 
-  Future<void> _add() async {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.adds case final kind?) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _add(kind));
+    }
+  }
+
+  Future<void> _add([DeviceKind? chosen]) async {
     if (_adding) return;
     _adding = true;
     _clear();
     try {
-      final kind = await askKind(context);
+      final kind = chosen ?? await askKind(context);
       if (kind == null || !mounted) return;
       _kind = kind;
       _byNumbers = false;
@@ -330,7 +346,7 @@ class _DeviceListState extends State<DeviceList> {
               container: true,
               button: true,
               child: InkWell(
-                onTap: _add,
+                onTap: () => _add(),
                 child: Container(
                   constraints: const BoxConstraints(
                     minHeight: DeviceMeasures.addRow,

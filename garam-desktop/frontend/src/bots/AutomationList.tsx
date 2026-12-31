@@ -106,6 +106,9 @@ const HOVER =
   "hover:bg-[color-mix(in_oklab,var(--color-muted)_40%,var(--color-background))]";
 const CHOSEN =
   "bg-[color-mix(in_oklab,var(--color-primary)_5%,var(--color-background))]";
+// A narrow table has no column for the next run: it is said under when the
+// row starts, which leaves the bot's name and its job room to be read.
+const WIDE_ONLY = "@max-5xl:hidden";
 // The ⋯ stays in sight where the table is wider than the screen.
 const PINNED = "sticky right-0 z-20 bg-inherit";
 
@@ -407,15 +410,16 @@ export function AutomationList({
                     }
                   />
                 </th>
-                {!hideBot && head("bot", t("automations.bot"), "w-[13.4%]")}
+                {!hideBot &&
+                  head("bot", t("automations.bot"), "w-[13.4%] @max-5xl:w-44")}
                 {head(
                   "when",
                   t("automations.when"),
-                  hideBot ? "w-[26%]" : "w-[20%]",
+                  cn(hideBot ? "w-[26%]" : "w-[20%]", "@max-5xl:w-57"),
                 )}
                 {head("job", t("automations.job"))}
-                {head("state", t("automations.state"), "w-34 @max-3xl:w-28")}
-                {head("next", t("automations.next"), "w-42 @max-3xl:w-32")}
+                {head("state", t("automations.state"), "w-34 @max-5xl:w-28")}
+                {head("next", t("automations.next"), cn("w-42", WIDE_ONLY))}
                 <th className={cn("w-12", PINNED)}>
                   <span className="sr-only">{t("automations.edit")}</span>
                 </th>
@@ -436,7 +440,7 @@ export function AutomationList({
                       setMenu(key);
                     }}
                     className={cn(
-                      "relative h-10 cursor-pointer border-b bg-background last:border-b-0",
+                      "relative h-10 cursor-pointer border-b bg-background last:border-b-0 @max-5xl:h-13",
                       chosen.has(key) ? CHOSEN : HOVER,
                     )}
                   >
@@ -480,19 +484,26 @@ export function AutomationList({
                         <span className="truncate">{when}</span>
                         {once(row) && <OnceBadge />}
                       </button>
+                      {next.text && (
+                        <span className="hidden truncate pl-6 text-xs text-muted-foreground @max-5xl:block">
+                          {t("automations.next")}: {next.text}
+                        </span>
+                      )}
                     </td>
                     <td
                       className={cn(
-                        "truncate px-3",
+                        "px-3 @5xl:truncate",
                         job.ours && "text-muted-foreground",
                       )}
                     >
-                      {job.text}
+                      <span className="@max-5xl:line-clamp-2">{job.text}</span>
                     </td>
                     <td className="px-3">
                       <StateMark state={row.state} />
                     </td>
-                    <td className="truncate px-3">{next.text}</td>
+                    <td className={cn("truncate px-3", WIDE_ONLY)}>
+                      {next.text}
+                    </td>
                     <td className={cn("px-2", PINNED)}>
                       {offered.length > 0 && (
                         <DropdownMenu

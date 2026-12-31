@@ -614,7 +614,7 @@ function Screens({ core }: { core: Core }) {
             month: "short",
             day: "numeric",
             weekday: "short",
-            hour: "2-digit",
+            hour: "numeric",
             minute: "2-digit",
           })
         : undefined,

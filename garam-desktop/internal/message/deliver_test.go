@@ -48,8 +48,18 @@ type hub struct {
 	unwakeable map[string]bool
 	// unsandboxed are the bots that run with no sandbox.
 	unsandboxed map[string]bool
-	// unsure has the daemon not say whether bots run isolated.
-	unsure bool
+	// unsure has the daemon not say whether bots run isolated, and
+	// unanswered has it not say so that many times.
+	unsure     bool
+	unanswered int
+	// switched is how each bot's isolation stands. After sameFor reads,
+	// where set, it reads as switched; noIsolation has none readable.
+	switched    map[string]string
+	sameFor     int
+	reads       int
+	noIsolation bool
+	// isolationIs, where set, answers in the place of the above.
+	isolationIs func(bot string) (string, error)
 	// lost drops the answer of that many gives, which the daemon took.
 	lost int
 	// cut fails every stop before it reaches the daemon, and lostStops
@@ -209,10 +219,27 @@ func (h *hub) start(t *testing.T) {
 	h.Service = message.NewService(settings{kept, h}, participants, h.permissions, h, h.now, message.WithRegistrar(&h.applications),
 		message.WithKeptHere(func(_ context.Context, bot string) (bool, error) { return h.keptHere == bot, h.keptUnknown }),
 		message.WithEngines(h),
+		message.WithIsolation(func(_ context.Context, bot string) (string, error) {
+			if h.isolationIs != nil {
+				return h.isolationIs(bot)
+			}
+			if h.noIsolation {
+				return "", errors.New("unread")
+			}
+			h.reads++
+			if h.sameFor > 0 && h.reads > h.sameFor {
+				return "switched", nil
+			}
+			return h.switched[bot], nil
+		}),
 		message.WithOwnWakes(func(_ context.Context, bot string) (bool, error) {
 			return !h.unwakeable[bot], nil
 		}),
 		message.WithWaking(func(_ context.Context, bot string) (bool, error) {
+			if h.unanswered > 0 {
+				h.unanswered--
+				return false, message.ErrUnreachable
+			}
 			if h.unsure {
 				return false, message.ErrUnreachable
 			}

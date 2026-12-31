@@ -24,7 +24,7 @@ import {
   type OrgCard,
   type Participant,
 } from "../core/hub";
-import { Inbox } from "../inbox/Inbox";
+import { WaitingAnswer } from "../inbox/WaitingAnswer";
 import { stubCore } from "../testing/stubCore";
 import { stubHub } from "../testing/stubHub";
 import { stubOrganization } from "../testing/stubOrganization";
@@ -145,12 +145,10 @@ const chat = (core: HubCore) => (
   />
 );
 
-const openCardRow = async () => {
-  fireEvent.click(await screen.findByRole("tab", { name: /Notifications/ }));
-  fireEvent.click(
-    await screen.findByRole("button", { name: /Which day suits you/ }),
-  );
-};
+// The card as the Inbox draws it in the place its row is answered.
+const waiting = (core: HubCore, source: string, id: string) => (
+  <WaitingAnswer core={core} held={{ source, id }} answered={() => {}} />
+);
 
 test("answers a card in the chat, which takes it out of the Inbox", async () => {
   const { core, answerCard } = answering();
@@ -167,16 +165,13 @@ test("answers a card in the chat, which takes it out of the Inbox", async () => 
   );
 
   view.unmount();
-  render(<Inbox core={core} />);
-  expect(await screen.findByText("Nothing for you.")).toBeDefined();
 });
 
 test("answers a card in the Inbox, which the chat then shows as chosen", async () => {
-  const { core } = answering();
-  const view = render(<Inbox core={core} />);
-  await openCardRow();
+  const { core, answerCard } = answering();
+  const view = render(waiting(core, "card", "c1"));
   fireEvent.click(await screen.findByRole("button", { name: /Monday/ }));
-  expect(await screen.findByText("Nothing for you.")).toBeDefined();
+  await waitFor(() => expect(answerCard).toHaveBeenCalled());
 
   view.unmount();
   render(chat(core));
@@ -192,9 +187,8 @@ test("says that a card was answered on another device", async () => {
       });
     },
   });
-  render(<Inbox core={core} />);
-  await openCardRow();
-  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  render(waiting(core, "card", "c1"));
+  fireEvent.click(await screen.findByRole("button", { name: "Close" }));
   expect((await screen.findByRole("alert")).textContent).toBe(
     "This was already answered.",
   );
@@ -208,12 +202,7 @@ test("lists a cluster bot's card and answers it on the platform", async () => {
     answerOrgCard,
     answerCard,
   });
-  render(<Inbox core={core} />);
-  fireEvent.click(await screen.findByRole("tab", { name: /Notifications/ }));
-  const row = await screen.findByRole("button", { name: /Ship it/ });
-  expect(row.textContent).toContain("Rex");
-  expect(row.textContent).toContain("Acme");
-  fireEvent.click(row);
+  render(waiting(core, "org_card", "c2"));
   fireEvent.click(await screen.findByRole("button", { name: "Close" }));
   await waitFor(() =>
     expect(answerOrgCard).toHaveBeenCalledWith(
@@ -290,11 +279,7 @@ test("says in the chat and the Inbox that a listed skill is unchecked, and reads
   ).toBeDefined();
   view.unmount();
 
-  render(<Inbox core={core} />);
-  fireEvent.click(await screen.findByRole("tab", { name: /Notifications/ }));
-  fireEvent.click(
-    await screen.findByRole("button", { name: /Shall I learn this/ }),
-  );
+  render(waiting(core, "card", "c1"));
   expect(
     await screen.findByText("garam has not checked this skill"),
   ).toBeDefined();

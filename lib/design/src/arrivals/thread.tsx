@@ -75,9 +75,13 @@ export function Thread({
 }
 
 export function Line({ message }: { message: Message }) {
-  const { t, when } = useEnv();
+  const { t, when, outside } = useEnv();
   const text = (
-    <Markdown text={message.text} copyLabel={t("arrivals.thread.copy")} />
+    <Markdown
+      text={message.text}
+      copyLabel={t("arrivals.thread.copy")}
+      open={outside}
+    />
   );
   return (
     <div className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-3 py-2 text-sm leading-6">

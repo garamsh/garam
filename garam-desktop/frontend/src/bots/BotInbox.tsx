@@ -5,8 +5,8 @@ import { useMemo } from "react";
 
 import type { HubCore } from "../core/hub";
 import { useFormat, useLanguage, useT } from "../i18n";
+import { arrivalsWhen } from "../lib/arrivalsWhen";
 import { message } from "../lib/message";
-import { arrivalsWhen } from "./arrivalsWhen";
 import { boxPort } from "./boxPort";
 
 // The Inbox tab of a bot's page: read alone, for the bot is the one that

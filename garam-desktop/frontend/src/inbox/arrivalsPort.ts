@@ -99,6 +99,11 @@ export function arrivalsPort(
   calls: ArrivalsCalls,
   word: (key: string) => string,
 ): InboxPort {
+  const titleOf = ({ title, of: { source, event } }: inbox.Row) => {
+    if (event === "offer") return `${word("inbox.row.seat_offer")}: ${title}`;
+    return title || (source ? word(`inbox.row.${source}`) : "");
+  };
+
   // The rows as last read, for what a screen's row does not carry.
   const read = new Map<string, inbox.Row>();
 
@@ -115,7 +120,7 @@ export function arrivalsPort(
       link: row.link,
       what: whatOf(row),
       from: row.from ? sender(row.from) : undefined,
-      title: row.title || (source ? word(`inbox.row.${source}`) : ""),
+      title: titleOf(row),
       line: row.line || undefined,
       turn: row.turn === "yours",
       ask: row.ask

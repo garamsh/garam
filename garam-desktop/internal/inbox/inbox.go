@@ -91,6 +91,10 @@ const (
 	SourceAddress    = "site_address"
 )
 
+// EventOffer marks a row of a bot's ask to apply for a seat, whose
+// title is the seat's name.
+const EventOffer = "offer"
+
 // Subject is the move, comment, question or other thing a row is of.
 type Subject struct {
 	Type      string `json:"type"`

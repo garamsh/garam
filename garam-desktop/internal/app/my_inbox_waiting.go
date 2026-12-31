@@ -212,9 +212,17 @@ func (w *OwnerWaiting) rows(ctx context.Context) (out []inbox.Row, failed []stri
 	asks, err := w.Asked.OwnerAsks(ctx)
 	unread(inbox.SourceAsk, err)
 	for _, a := range asks {
-		if a.State == message.AskOpen {
-			add(inbox.SourceAsk, "question", a.ID, a.Bot, a.AskedAt, "", a.Question)
+		if a.State != message.AskOpen {
+			continue
 		}
+		if a.Offer == nil {
+			add(inbox.SourceAsk, "question", a.ID, a.Bot, a.AskedAt, "", a.Question)
+			continue
+		}
+		// An application's question is made here in English, so the row
+		// names the seat and the screen says the rest.
+		add(inbox.SourceAsk, "question", a.ID, a.Bot, a.AskedAt, a.Offer.Name, "")
+		out[len(out)-1].Of.Event = inbox.EventOffer
 	}
 	cards, err := w.Asked.OpenCards(ctx)
 	unread(inbox.SourceCard, err)

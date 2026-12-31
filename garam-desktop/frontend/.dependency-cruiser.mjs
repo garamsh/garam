@@ -42,7 +42,7 @@ const DOORS = {
   orgs: "Computers|Groups|JoinOrg|Members|OrgAccess|OrgGeneral|OrgHome|OrgInvitations|OrgPeople|Permissions|messages.org.en|messages.org.ko|orgAlone|orgPresence|useOrganizations",
   chat: "Chat|KeptNotices|MessageToasts|Transcript|cardsPort|drafts|messages.chat.en|messages.chat.ko|works",
   inbox:
-    "Inbox|OrgFilter|SiteAddress|applications|messages.inbox.en|messages.inbox.ko|waiting",
+    "ArrivalsPage|OrgFilter|SeatLinkDialog|SiteAddress|applications|messages.arrivals.en|messages.arrivals.ko|messages.inbox.en|messages.inbox.ko|waiting",
   store: "OProducts|Store|messages.store.en|messages.store.ko",
   settings:
     "InSettings|Settings|consoleScreens|messages.settings.en|messages.settings.ko|theme",

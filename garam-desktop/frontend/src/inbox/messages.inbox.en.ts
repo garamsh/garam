@@ -20,6 +20,7 @@ export const inboxEn = {
   "inbox.row.site_address": "A secret asks for a network address",
   "inbox.row.seat": "A seat is asked of you",
   "inbox.row.seat_skills": "Skills to accept",
+  "inbox.row.seat_offer": "Apply for a seat",
   "inbox.row.applications": "Seat applications",
   "inbox.row.handled": "Handled",
   "inbox.row.orgs": "Organizations",

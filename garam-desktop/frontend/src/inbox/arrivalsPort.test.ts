@@ -110,6 +110,23 @@ describe("arrivalsPort", () => {
     ]);
   });
 
+  it("heads a bot's ask to apply for a seat in the app's words", async () => {
+    const { port: p } = port([
+      row({
+        ...held,
+        title: "Painter",
+        of: {
+          type: "question",
+          id: "a1",
+          source: "owner_ask",
+          event: "offer",
+        },
+      }),
+    ]);
+    const { rows } = await p.read({ done: false });
+    expect(rows[0]!.title).toBe("inbox.row.seat_offer: Painter");
+  });
+
   it("answers, comments on and finishes a row's task", async () => {
     const asked = row({
       ask: { question: "q1", text: "?", buttons: [] },

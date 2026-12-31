@@ -22,7 +22,7 @@ import { BotSettings } from "./BotSettings";
 import { Automations } from "./Automations";
 import { BotMenu } from "./BotTable";
 import { BotWords } from "./BotWords";
-import { BotInbox } from "../inbox/BotInbox";
+import { BotInbox } from "./BotInbox";
 import { BotWork } from "./BotWork";
 import { CheckTasks } from "./CheckTasks";
 import { DeleteDialog } from "./DeleteDialog";

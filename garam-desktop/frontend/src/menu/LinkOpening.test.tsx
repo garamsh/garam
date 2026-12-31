@@ -17,8 +17,8 @@ import {
 import { Chat } from "../chat/Chat";
 import { NodeType } from "../core/coworkCore";
 import { Cowork } from "../cowork/Cowork";
+import { ArrivalsPage } from "../inbox/ArrivalsPage";
 import { Kind, TaskState } from "../core/hub";
-import { Inbox } from "../inbox/Inbox";
 import { LinkOpener } from "../lib/linkOpener";
 import { stubCore } from "../testing/stubCore";
 import { coworkNode, fakeCowork } from "../testing/stubCowork";
@@ -123,18 +123,54 @@ test("a link a bot sends in a chat opens outside the app", async () => {
 
 test("a link in a mail opens outside the app", async () => {
   const opened = vi.fn();
+  const row = {
+    id: "pc:mail:ada",
+    kind: "mail",
+    link: "pc:mail:ada",
+    org: "",
+    of: { type: "mail", id: "1" },
+    from: { id: "ada", name: "Ada", bot: true },
+    title: "Our bank",
+    turn: "",
+    reply: "mail",
+    preview: "read",
+    at: "2026-12-11T10:00:00Z",
+    read: true,
+    done: false,
+  };
+  const core = stubCore(hub);
   within_(
     opened,
-    <Inbox
-      core={stubCore({
-        ...hub,
-        exchanged: async () => [
-          { ...sent, kind: MessageKind.KindMail, read: true },
-        ],
-      })}
+    <ArrivalsPage
+      core={core}
+      cowork={core}
+      openTask={() => {}}
+      openPage={() => {}}
+      openChat={() => {}}
+      openLink={opened}
+      calls={
+        {
+          list: async () => ({
+            rows: [row],
+            yours: 0,
+            unread: 0,
+            orgs: [],
+            orgsUnread: false,
+            pcUnread: false,
+            moving: false,
+            more: false,
+          }),
+          tasks: { list: async () => ({ tasks: [] }) },
+          participants: async () => [],
+          exchanged: async () => [
+            { ...sent, kind: MessageKind.KindMail, read: true },
+          ],
+          subscribe: () => () => {},
+        } as never
+      }
     />,
   );
-  fireEvent.click(await screen.findByRole("button", { name: /our bank/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /Our bank/ }));
 
   await follows(opened);
 });

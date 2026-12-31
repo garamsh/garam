@@ -10,12 +10,12 @@ import type { Core } from "../core/place";
 import type { Registration } from "../core/registeredBots";
 import { workTaskCalls } from "../core/workTasks";
 import { useFormat, useLanguage, useT } from "../i18n";
+import { arrivalsWhen } from "../lib/arrivalsWhen";
 import { message } from "../lib/message";
 import { useBotsHere } from "../lib/platform";
 import type { Word as AppWord } from "../messages.en";
 import { readApplications } from "./applications";
 import { type ArrivalsCalls, arrivalsPort, myInboxCalls } from "./arrivalsPort";
-import { arrivalsWhen } from "./arrivalsWhen";
 import type { SeatCore } from "./InboxSeat";
 import { WaitingAnswer } from "./WaitingAnswer";
 
@@ -108,6 +108,7 @@ export function ArrivalsPage({
       open: (row: InboxRow) =>
         row.held ? openChat(row.from!.id) : follow(row.link),
       openLink: follow,
+      outside: openLink,
       answer: (row: InboxRow, answered: () => void) =>
         row.held && !row.outcome ? (
           <WaitingAnswer

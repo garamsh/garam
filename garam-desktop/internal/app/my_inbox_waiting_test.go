@@ -32,6 +32,7 @@ type ownerAsked struct {
 	tasks    []bottool.HeldTask
 	cards    []cardask.Card
 	cluster  []account.OrgCard
+	asks     []message.Ask
 	tasksErr error
 	mails    []message.Mail
 	read     []string
@@ -54,7 +55,9 @@ func (o *ownerAsked) HeldComments(context.Context) ([]bottool.HeldComment, error
 
 func (o *ownerAsked) GrantRequests(context.Context) ([]message.Request, error) { return nil, nil }
 
-func (o *ownerAsked) OwnerAsks(context.Context) ([]message.Ask, error) { return nil, nil }
+func (o *ownerAsked) OwnerAsks(context.Context) ([]message.Ask, error) {
+	return o.asks, nil
+}
 
 func (o *ownerAsked) OpenCards(context.Context) ([]cardask.Card, error) { return o.cards, nil }
 
@@ -288,4 +291,17 @@ func TestMyInboxService_ASeatThatWaitsForTheOwnerIsARow(t *testing.T) {
 	}, rowIDs(list.Rows))
 	assert.Equal(t, "Support", list.Rows[0].Title)
 	assert.Equal(t, "acme", list.Rows[0].Org)
+}
+
+func TestMyInboxService_AnApplicationABotAsksToSendNamesItsSeat(t *testing.T) {
+	asked := &ownerAsked{asks: []message.Ask{{
+		ID: "a1", Bot: "ada", Question: "Apply to acme?", State: message.AskOpen,
+		Offer: &message.Offer{Organization: "acme", Bot: "mira", Name: "Painter"},
+	}}}
+	s := inboxOfWaiting(t, asked, nil, time.Now)
+
+	row := inboxList(t, s, false).Rows[0]
+	assert.Equal(t, "Painter", row.Title)
+	assert.Empty(t, row.Line, "the question made in English is not the row's")
+	assert.Equal(t, inbox.EventOffer, row.Of.Event)
 }

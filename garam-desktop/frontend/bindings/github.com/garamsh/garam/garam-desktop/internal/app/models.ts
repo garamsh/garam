@@ -534,6 +534,43 @@ export enum IsolationState {
 };
 
 /**
+ * IsolationSwitch is the answer of a switch.
+ */
+export interface IsolationSwitch {
+    "outcome": SwitchOutcome;
+
+    /**
+     * Bot is the one the outcome is about, where it is about one.
+     */
+    "bot"?: string;
+
+    /**
+     * Detail is what failed, where Outcome is failed.
+     */
+    "detail"?: string;
+
+    /**
+     * LoginLeft are the bots isolated again whose own login could not be
+     * removed. Turning them on again removes it.
+     */
+    "loginLeft"?: string[] | null;
+
+    /**
+     * Stops are the names of the seats' bots that run now, which a
+     * switch off stops. Preview alone says them.
+     */
+    "stops"?: string[] | null;
+
+    /**
+     * APIKey says the bot runs on a key and so signs in with none of its
+     * own, and KeptOff that the choice to turn its isolation off is kept.
+     * Preview alone says them.
+     */
+    "apiKey"?: boolean;
+    "keptOff"?: boolean;
+}
+
+/**
  * LeftAnswer is what moving what is left of a bot came to.
  */
 export interface LeftAnswer {
@@ -1331,6 +1368,12 @@ export interface RemoteFarItem {
     "Kept": boolean;
     "Quoted": string;
     "Card": RemoteFarCard | null;
+
+    /**
+     * SendWaits says that a send asked under it waits to be let go,
+     * which is allowed on that PC alone and has nothing else of it here.
+     */
+    "SendWaits": boolean;
 }
 
 /**
@@ -1712,6 +1755,59 @@ export interface StopSwitchState {
      */
     "on": boolean;
 }
+
+/**
+ * SwitchOutcome says what turning bots' isolation off, or on, came to.
+ */
+export enum SwitchOutcome {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The outcomes of a switch.
+     */
+    Switched = "switched",
+
+    /**
+     * SwitchNotAllowed is a bot that may not run without isolation
+     * (ADR-0451 decision 7).
+     */
+    SwitchNotAllowed = "notAllowed",
+
+    /**
+     * SwitchNeedsSignIn is a bot with no login of its own and no key.
+     */
+    SwitchNeedsSignIn = "needsSignIn",
+
+    /**
+     * SwitchReady is a bot nothing but the password holds.
+     */
+    SwitchReady = "ready",
+
+    /**
+     * SwitchBusy is a bot with a task in hand that was not to be stopped.
+     */
+    SwitchBusy = "busy",
+
+    /**
+     * SwitchNoPkexec is a PC without pkexec, so nothing was asked.
+     */
+    SwitchNoPkexec = "noPkexec",
+
+    /**
+     * SwitchRefused is a password not given or not accepted.
+     */
+    SwitchRefused = "refused",
+    SwitchFailed = "failed",
+
+    /**
+     * SwitchMayBeOff is a switch off that failed and could not be taken
+     * back, so the bot may run without isolation.
+     */
+    SwitchMayBeOff = "mayBeOff",
+};
 
 /**
  * TaskInbox is the tasks that name the person, of every space, in the

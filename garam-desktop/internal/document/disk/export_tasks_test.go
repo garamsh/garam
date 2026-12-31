@@ -2,7 +2,9 @@ package disk
 
 import (
 	"encoding/json"
+	"errors"
 	"maps"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -36,5 +38,52 @@ func (s *Store) Unset(t *testing.T, id string, property cowork.PropertyID) {
 	}
 	delete(values, property)
 	p.Properties = values
+	require.NoError(t, s.seal(p))
+}
+
+// AsEarlierVersion leaves the store listing no page it writes, as one of
+// an earlier version does.
+func (s *Store) AsEarlierVersion() { s.personal = nil }
+
+// StopList refuses every write of the list of the pages moved.
+func (s *Store) StopList() {
+	s.vault.Fault = func(_, file string) error {
+		if strings.HasPrefix(file, "tasks-moved.") {
+			return errors.New("stopped")
+		}
+		return nil
+	}
+}
+
+// Between runs f between two batches of a move.
+func (s *Store) Between(f func()) { s.between = f }
+
+// MoveBatch is how many pages a move copies at a hold.
+const MoveBatch = moveBatch
+
+// StopPage refuses the writes of the page id's file.
+func (s *Store) StopPage(id string) {
+	s.vault.Fault = func(_, file string) error {
+		if file == id+".cw" {
+			return errors.New("stopped")
+		}
+		return nil
+	}
+}
+
+// ReservedIDs are the IDs of the bots' memory and of the trash.
+func (s *Store) ReservedIDs() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return []string{s.reservedID("memory"), s.reservedID("trash")}
+}
+
+// Reparent keeps the page id under parent.
+func (s *Store) Reparent(t *testing.T, id, parent string) {
+	t.Helper()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p := s.pages[id]
+	p.Parent = parent
 	require.NoError(t, s.seal(p))
 }

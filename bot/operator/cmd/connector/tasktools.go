@@ -188,10 +188,10 @@ func (t *taskTools) ControllerToken(
 
 // WayToken implements workspaceaccess.ControllerIssuer.
 func (t *taskTools) WayToken(
-	ctx context.Context, bot workspaceaccess.Bot, uid, tool, way string,
+	ctx context.Context, bot workspaceaccess.Bot, uid, tool, way, run string,
 ) (access.Token, error) {
 	return t.issue(ctx, bot, uid, func(ctx context.Context, bot toolproxy.Bot) (string, time.Duration, error) {
-		return t.controller.IssueOf(ctx, bot, tool, way)
+		return t.controller.IssueOf(ctx, bot, tool, way, run)
 	})
 }
 
@@ -207,12 +207,23 @@ func (t *taskTools) issue(
 	switch {
 	case errors.Is(err, errBotPending):
 		return access.Token{}, fmt.Errorf("%w: %w", workspaceaccess.ErrToolsNotKnown, err)
+	case errors.Is(err, toolproxy.ErrOtherRun):
+		return access.Token{}, fmt.Errorf("%w: %w", workspaceaccess.ErrOtherRun, err)
 	case errors.Is(err, toolproxy.ErrTooManyWays):
 		return access.Token{}, workspaceaccess.RetryError{Err: err, Wait: time.Minute}
 	case err != nil:
 		return access.Token{}, err
 	}
 	return access.Token{Token: token, ExpiresIn: int64(life / time.Second)}, nil
+}
+
+// RunOf is the run the Bot of uid is at, by its open ways, and false where it cannot be told. With no
+// controller-mode tool served, no way names a run.
+func (t *taskTools) RunOf(uid string) (string, bool) {
+	if t == nil || t.controller == nil {
+		return "", true
+	}
+	return t.controller.RunOf(uid)
 }
 
 // EndWay implements workspaceaccess.ControllerIssuer.

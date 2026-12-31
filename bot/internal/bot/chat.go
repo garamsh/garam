@@ -213,6 +213,8 @@ type chatDelivery struct {
 		Traceparent string  `json:"traceparent"`
 		ContextID   string  `json:"contextId"`
 		Continued   bool    `json:"continued"`
+		// Run is the run garam made for the turn, absent from a garam before it made one.
+		Run string `json:"run"`
 		// Suggest is set where the person writing is to be shown what they might say next.
 		Suggest bool `json:"suggest"`
 	} `json:"turn"`
@@ -275,7 +277,9 @@ func (c *ChatSource) poll(ctx context.Context) (Message, bool, error) {
 		if agent.CheckConversation(d.Turn.ContextID) == nil {
 			turn.Conversation, turn.Continued = d.Turn.ContextID, d.Turn.Continued
 		}
-		return Message{ID: id, Content: turn, Trace: d.Turn.Traceparent, suggest: d.Turn.Suggest}, true, nil
+		return Message{
+			ID: id, Content: turn, Trace: d.Turn.Traceparent, suggest: d.Turn.Suggest, run: d.Turn.Run,
+		}, true, nil
 	case http.StatusNoContent:
 		return Message{}, false, nil
 	case http.StatusConflict:

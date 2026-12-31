@@ -939,3 +939,29 @@ test("reads the engines again after the daemon's next answer", async () => {
 
   expect(screen.queryByRole("alert")).toBeNull();
 });
+
+test("a sign-in garam ended goes to the sign-in screen, saying so", async () => {
+  let ended = false;
+  render(
+    <App
+      core={{
+        ...coreOf(async () => []),
+        signedIn: async () => !ended,
+        signInEnded: async () => ended,
+      }}
+    />,
+  );
+  await screen.findByRole("button", { name: "Settings" });
+  expect(screen.queryByText("Your sign-in ended. Sign in again.")).toBeNull();
+
+  ended = true;
+
+  expect(
+    await screen.findByText(
+      "Your sign-in ended. Sign in again.",
+      {},
+      { timeout: 7_000 },
+    ),
+  ).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Sign in" })).toBeTruthy();
+}, 10_000);

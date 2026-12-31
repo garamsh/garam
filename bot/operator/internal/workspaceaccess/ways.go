@@ -1,8 +1,10 @@
 package workspaceaccess
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
@@ -11,7 +13,8 @@ import (
 // openWay opens the way the request names, or keeps it open, and answers its token of each
 // controller-mode tool the place serves the Bot (WAY-1).
 func (s *service) openWay(w http.ResponseWriter, r *http.Request, c caller) error {
-	if err := noBody(r); err != nil {
+	request, err := wayRequest(r)
+	if err != nil {
 		return err
 	}
 	way := r.PathValue("way")
@@ -37,7 +40,7 @@ func (s *service) openWay(w http.ResponseWriter, r *http.Request, c caller) erro
 	}
 	answer := access.SessionTokens{Tools: map[string]access.Token{}}
 	err = controllerTokens(tools, answer.Tools, func(tool string) (access.Token, error) {
-		return t.place.Controllers.WayToken(ctx, c.bot, c.declared.UID, tool, way)
+		return t.place.Controllers.WayToken(ctx, c.bot, c.declared.UID, tool, way, request.Run)
 	})
 	if err != nil {
 		return err
@@ -47,6 +50,22 @@ func (s *service) openWay(w http.ResponseWriter, r *http.Request, c caller) erro
 	}
 	writeJSON(w, http.StatusOK, answer)
 	return nil
+}
+
+// wayRequest reads WAY-1's body, which may be absent.
+func wayRequest(r *http.Request) (access.WayRequest, error) {
+	var request access.WayRequest
+	read, err := io.ReadAll(io.LimitReader(r.Body, 4<<10))
+	if err == nil && len(bytes.TrimSpace(read)) > 0 {
+		err = decodeWhole(bytes.NewReader(read), &request)
+	}
+	if err == nil && request.Run != "" {
+		err = access.CheckRun(request.Run)
+	}
+	if err != nil {
+		return access.WayRequest{}, fmt.Errorf("%w: %w", errInvalid, err)
+	}
+	return request, nil
 }
 
 // endWay ends the way the request names. One that is not open is ended already (WAY-2).

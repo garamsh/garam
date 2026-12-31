@@ -20,7 +20,7 @@ export function PartsNotice({ bot }: { bot: string }) {
         tone="warn"
         title={t("newBot.partFailed", {
           names,
-          particle: objectParticle(names),
+          eul: objectParticle(names),
         })}
         className="items-center"
         action={

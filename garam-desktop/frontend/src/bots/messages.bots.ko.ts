@@ -148,7 +148,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "newBot.aiAccount": "AI 계정",
   "newBot.nameTaken": "다른 봇이 이 이름을 씁니다.",
   "newBot.needsRole": "역할을 골라 주세요.",
-  "newBot.partFailed": "봇은 만들었지만 {names}{particle} 주지 못했습니다.",
+  "newBot.partFailed": "봇은 만들었지만 {names}{eul} 주지 못했습니다.",
   "newBot.more": "추가 설정",
   "newBot.engine": "엔진",
   "newBot.runsOn": "AI: {engine}",

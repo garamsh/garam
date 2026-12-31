@@ -3,6 +3,7 @@ import { coworkWordsEn } from "./cowork/messages.coworkUi.en";
 import { canvasEn } from "./cowork/messages.canvas.en";
 import { coworkEn } from "./cowork/messages.cowork.en";
 import { inboxEn } from "./inbox/messages.inbox.en";
+import { tasksEn } from "./tasks/messages.tasks.en";
 import { settingsEn } from "./settings/messages.settings.en";
 import { botsEn } from "./bots/messages.bots.en";
 import { chatEn } from "./chat/messages.chat.en";
@@ -24,6 +25,7 @@ export const en = {
   "menu.documents": "My documents",
   "menu.skills": "Skills",
   "menu.teams": "Teams",
+  "menu.tasks": "Tasks",
   "team.reading": "Reading the teams…",
   "menu.bots": "Bots",
   "chat.myBot": "My bot",
@@ -404,6 +406,7 @@ export const en = {
   ...canvasEn,
   ...storeEn,
   ...inboxEn,
+  ...tasksEn,
   ...shellEn,
   ...orgEn,
   ...seatsEn,

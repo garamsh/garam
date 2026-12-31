@@ -58,6 +58,7 @@ import { Inbox } from "./inbox/Inbox";
 import { OrgBots } from "./bots/OrgBots";
 import { OrgHome } from "./orgs/OrgHome";
 import { OrgPeople } from "./orgs/OrgPeople";
+import { TasksPage } from "./tasks/TasksPage";
 import { Teams, type TeamsPart } from "./teams/Teams";
 import { HeldFor } from "@garam/design/hooks/use-held";
 import { InSettings } from "./settings/InSettings";
@@ -773,6 +774,7 @@ function Screens({ core }: { core: Core }) {
                     ((shown === "chat" ||
                       shown === "settings" ||
                       shown === "teams" ||
+                      shown === "tasks" ||
                       shown === "skills" ||
                       shown === "inbox" ||
                       shown === "cowork" ||
@@ -1192,6 +1194,14 @@ function Screens({ core }: { core: Core }) {
                         if (askedView.current === "home")
                           enter(screenOf("chat"));
                       }}
+                    />
+                  ) : shown === "tasks" && screenOrg ? (
+                    <TasksPage
+                      key={screenOrg.id}
+                      core={core}
+                      org={screenOrg.id}
+                      name={screenOrg.name}
+                      openPage={openCowork}
                     />
                   ) : shown === "teams" && screenOrg ? (
                     <Teams

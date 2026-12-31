@@ -82,7 +82,7 @@ const eight = Array.from({ length: 8 }, (_, i) => ({
   name: `Org ${i + 1}`,
 }));
 const upper = ["Chat", "Inbox", "My bots", "My documents", "Skills"];
-const lower = ["Teams", "Cowork"];
+const lower = ["Teams", "Tasks", "Cowork"];
 
 test.each([
   ["no", []],
@@ -185,7 +185,9 @@ test("lists the organization's bots and its people under Teams", async () => {
 
 test("gives a member the products alone in Settings", async () => {
   await show(stubCore({ ...organizationsOf(orgs, "o1", "member") }));
-  await waitFor(() => expect(rows()).toEqual([...upper, "Teams", "Cowork"]));
+  await waitFor(() =>
+    expect(rows()).toEqual([...upper, "Teams", "Tasks", "Cowork"]),
+  );
 
   click("Settings");
   const settings = await within(spaceMenu()).findByRole("list", {
@@ -515,6 +517,7 @@ test("Ctrl+K lists the ways to go and the commands with their keys before a word
     ["My documents", "false"],
     ["Skills", "false"],
     ["Teams", "false"],
+    ["Tasks", "false"],
     ["Cowork", "false"],
     ["Organization bots", "false"],
     ["Store", "false"],
@@ -675,6 +678,7 @@ test("words the column and the menu in Korean", async () => {
     "내 문서",
     "스킬",
     "팀",
+    "태스크",
     "Cowork",
   ]);
 });

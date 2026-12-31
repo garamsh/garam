@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"path/filepath"
 	"testing"
@@ -138,4 +139,40 @@ func TestWorkTaskService_AnswersThePersonalPartWhereTheOrganizationsAreNotRead(t
 	require.NoError(t, err)
 	assert.True(t, got.OrgsUnread)
 	assert.Len(t, got.Tasks, 1)
+}
+
+type givingWork struct {
+	orgWork
+	refused error
+}
+
+func (g givingWork) OrgWorkGive(context.Context, string, string, string, string, string) (worktask.Task, error) {
+	return worktask.Task{}, g.refused
+}
+
+type touched struct {
+	app.Errands
+	times int
+}
+
+func (t *touched) Touch() { t.times++ }
+
+// A given task's errand waits for this PC, so it is woken at once; a
+// refused give left nothing for it to take.
+func TestWorkTaskService_WakesTheErrandsForAGivenTaskAlone(t *testing.T) {
+	for name, refused := range map[string]error{"given": nil, "refused": errors.New("no")} {
+		errands := &touched{}
+		s := app.NewWorkTaskService(
+			ownRecords(t), givingWork{refused: refused}, moved(true), app.WithWorkErrands(errands))
+
+		_, _ = s.Give(t.Context(), "acme", "task", "errand", "bot", "over")
+
+		want := 1
+		if refused != nil {
+			want = 0
+		}
+		if errands.times != want {
+			t.Errorf("%s: woken %d times, want %d", name, errands.times, want)
+		}
+	}
 }

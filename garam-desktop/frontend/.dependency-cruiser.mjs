@@ -10,6 +10,7 @@ const ORDER = [
   "menu",
   "skills",
   "cowork",
+  "tasks",
   "computer",
   "auth",
   "teams",
@@ -29,7 +30,8 @@ const DOORS = {
   menu: "AppNotices|Commands|ListColumn|Shell|SpaceMenu|messages.shell.en|messages.shell.ko|places|shellMenu|shortcuts|useLinkOpening|useSearchFinds|useWayBack",
   skills: "Skills|botSkills|libraryPort|skillsPort",
   cowork:
-    "Cowork|CoworkItem|CoworkPageScreen|canvasImages|coworkDrafts|coworkFiles|liveEditor|messages.canvas.en|messages.canvas.ko|messages.comments.en|messages.comments.ko|messages.cowork.en|messages.cowork.ko|messages.coworkUi.en|messages.coworkUi.ko|messages.tasks.en|messages.tasks.ko|coworkKept|useOwnLock|useTaskScreenEnv",
+    "Cowork|CoworkItem|CoworkPageScreen|PagePicker|canvasImages|coworkDrafts|coworkFiles|liveEditor|messages.canvas.en|messages.canvas.ko|messages.comments.en|messages.comments.ko|messages.cowork.en|messages.cowork.ko|messages.coworkUi.en|messages.coworkUi.ko|messages.tasks.en|messages.tasks.ko|coworkKept|coworkRefusal|useOwnLock|useTaskScreenEnv",
+  tasks: "TasksPage|messages.tasks.en|messages.tasks.ko|taskPort",
   computer:
     "Advanced|CloseGuard|KeyringNotice|PlaceState|UnsavedDialog|UpdateNotice|VersionChange|updates",
   auth: "AccountMenu|AiAccounts|ClaudeLogin|EngineInstall|Profile|SignIn|SignIns|accounts|useSession",

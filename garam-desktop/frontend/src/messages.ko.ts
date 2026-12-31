@@ -7,6 +7,7 @@ import { canvasKo } from "./cowork/messages.canvas.ko";
 import { coworkKo } from "./cowork/messages.cowork.ko";
 import type { Word } from "./messages.en";
 import { inboxKo } from "./inbox/messages.inbox.ko";
+import { tasksKo } from "./tasks/messages.tasks.ko";
 import { settingsKo } from "./settings/messages.settings.ko";
 import { seatsKo } from "./teams/messages.seats.ko";
 import { orgKo } from "./orgs/messages.org.ko";
@@ -25,6 +26,7 @@ export const ko: Record<Word, string> = {
   "menu.documents": "내 문서",
   "menu.skills": "스킬",
   "menu.teams": "팀",
+  "menu.tasks": "태스크",
   "team.reading": "팀을 읽는 중…",
   "menu.bots": "봇",
   "chat.myBot": "내 봇",
@@ -403,6 +405,7 @@ export const ko: Record<Word, string> = {
   ...canvasKo,
   ...storeKo,
   ...inboxKo,
+  ...tasksKo,
   ...shellKo,
   ...orgKo,
   ...seatsKo,

@@ -1874,8 +1874,7 @@ hub decides is how a bot reaches them:
   answer sent again under its key or to its question is kept once. The
   bots' tools write the records, and the screens still read the pages'
   tasks.
-- **Built: the service over both spaces' tasks, which no screen calls
-  yet.** `app.WorkTaskService` answers an organization's tasks by garam's
+- **Built: the service over both spaces' tasks.** `app.WorkTaskService` answers an organization's tasks by garam's
   task operations as the signed-in person, and the personal ones from
   `personaltask.Store` in the same shape, `internal/worktask`'s. It lists
   both together, and where the organizations are not read it says so and
@@ -1886,6 +1885,15 @@ hub decides is how a bot reaches them:
   no personal task, and from then on `app.CoworkTaskService` refuses every
   write of one with 410 `app.update_needed`; an organization's are
   refused so by garam.
+- **Built: an organization's Tasks screen.** The menu's Tasks row under
+  an organization mounts `lib/design/task-pages` over that service
+  (`frontend/src/tasks`): its tasks alone, with the moves, comments, a
+  page to link and a bot of the person's to give one to. A task links a
+  page and shares nothing by itself; the person is asked for each page,
+  and a yes adds the assignee to that page's shares and leaves the
+  others. A task given to a bot of this PC wakes its errands. **Not
+  built:** personal tasks have no screen, and the screens over the pages
+  are still here.
 - **Built: the Inbox's core, which no screen calls yet.**
   `app.MyInboxService` answers garam's rows of the signed-in person and
   this PC's in one list, newest first, and sets the three marks: garam's

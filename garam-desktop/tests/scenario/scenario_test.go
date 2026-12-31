@@ -678,19 +678,6 @@ func (signedIn) BotUsage(context.Context, string) (organization.BotUsage, error)
 
 func (signedIn) Members(context.Context, string) ([]organization.Member, error) { return nil, nil }
 
-func (signedIn) SetMemberRole(context.Context, string, string, string) error { return nil }
-
-func (signedIn) RemoveMember(context.Context, string, string) error { return nil }
-
-func (signedIn) TransferOwnership(context.Context, string, string) error { return nil }
-func (signedIn) Profile(context.Context, string) (organization.Profile, error) {
-	return organization.Profile{}, nil
-}
-
-func (signedIn) RenameOrg(context.Context, string, string) error { return nil }
-
-func (signedIn) SetErrands(context.Context, string, bool) error { return nil }
-
 func (signedIn) LeaveOrg(context.Context, string) error { return nil }
 
 func TestChat_AMessagesFilesReachTheBotsDaemonWithItsTask(t *testing.T) {

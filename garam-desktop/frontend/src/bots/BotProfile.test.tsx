@@ -659,6 +659,7 @@ test("opens the bot's own page, with Chat, and goes back to the list", async () 
   expect(chatButton()).toBeDefined();
   expect(screen.getAllByRole("tab").map((one) => one.textContent)).toEqual([
     "Doing",
+    "Inbox",
     expect.stringMatching(/^Automations/),
     "Skills",
     "Settings",

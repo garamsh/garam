@@ -12,6 +12,7 @@ import { useFormat, useLanguage, useT } from "../i18n";
 import { message } from "../lib/message";
 import type { Word as AppWord } from "../messages.en";
 import { type ArrivalsCalls, arrivalsPort, myInboxCalls } from "./arrivalsPort";
+import { arrivalsWhen } from "./arrivalsWhen";
 import { WaitingAnswer } from "./WaitingAnswer";
 
 // The links a row or a linked page holds, in the forms garam and this
@@ -20,14 +21,6 @@ const TASK = /^(?:task:|grn:([^/]+)\/iam\/task\/)([^#]+)/;
 const PAGE =
   /^(?:page\/|grn:([^/]+)\/iam\/document\/)([^#]+)(?:#comment=(.+))?$/;
 const BOT = /\/iam\/bot\/([^#/]+)/;
-
-const DAY = 24 * 60 * 60 * 1000;
-
-// The days from today to the day of `at`, in this PC's time.
-const daysFrom = (at: Date) =>
-  Math.round(
-    (new Date(at).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / DAY,
-  );
 
 // The Inbox of ADR-0475, the screen the phone draws too.
 export function ArrivalsPage({
@@ -71,7 +64,6 @@ export function ArrivalsPage({
     [calls, core, cowork, t],
   );
   const env = useMemo(() => {
-    const near = new Intl.RelativeTimeFormat(spoken, { numeric: "auto" });
     const follow = (link: string) => {
       const task = TASK.exec(link);
       if (task) return openTask(task[1] ?? "", task[2]!);
@@ -83,19 +75,7 @@ export function ArrivalsPage({
     };
     return {
       t: (word: Word, values?: Record<string, string>) => t(word, values),
-      when: (at: string) => {
-        const then = new Date(at);
-        const from = daysFrom(then);
-        if (from === 0)
-          return format.time(then, { hour: "2-digit", minute: "2-digit" });
-        if (from === -1) return near.format(from, "day");
-        const year = then.getFullYear() !== new Date().getFullYear();
-        return format.date(then, {
-          year: year ? "numeric" : undefined,
-          month: "short",
-          day: "numeric",
-        });
-      },
+      when: arrivalsWhen(format, spoken),
       why: (error: unknown) => message(error, t),
       open: (row: InboxRow) =>
         row.held ? openChat(row.from!.id) : follow(row.link),

@@ -5108,7 +5108,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"id", "by.id", "by.name", "by.bot", "for.id", "for.name", "for.bot", "body", "at", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "editedAt"},
+		Columns: []string{"id", "by.id", "by.name", "by.bot", "for.id", "for.name", "for.bot", "body", "at", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "editedAt", "unreadable"},
 		Rows:    "comments",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListTaskCommentsRequest(server, path[0], path[1], nil)
@@ -5123,7 +5123,7 @@ var apiOperations = []apiOperation{
 			{Name: "body", In: "body", Kind: "string", Required: true, Help: "At most 8 KiB, which is fewer characters where they take more than a byte."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "by.id", "by.name", "by.bot", "for.id", "for.name", "for.bot", "body", "at", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "editedAt"},
+		Columns:  []string{"id", "by.id", "by.name", "by.bot", "for.id", "for.name", "for.bot", "body", "at", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "editedAt", "unreadable"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewCommentTaskRequestWithBody(server, path[0], path[1], contentType, body)
 		},
@@ -5136,7 +5136,7 @@ var apiOperations = []apiOperation{
 			{Name: "body", In: "body", Kind: "string", Required: true, Help: "At most 8 KiB, which is fewer characters where they take more than a byte."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "by.id", "by.name", "by.bot", "for.id", "for.name", "for.bot", "body", "at", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "editedAt"},
+		Columns:  []string{"id", "by.id", "by.name", "by.bot", "for.id", "for.name", "for.bot", "body", "at", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "editedAt", "unreadable"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewChangeTaskCommentRequestWithBody(server, path[0], path[1], path[2], contentType, body)
 		},

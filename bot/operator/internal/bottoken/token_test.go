@@ -49,7 +49,7 @@ func TestServe_AnswersADelegatedTokenBoundToTheKeyThatSignedTheProof(t *testing.
 
 	assert.Equal(t, []exchange{{bot: "grn:acme/iam/bot/decl-mira", jkt: p.thumbprint(), audience: garamAudience,
 		scope: []string{"iam:message.send"}}}, s.mint.read(),
-		"garam is asked for the bot's token for its own audience and the mailbox's scope, bound to the process's key")
+		"garam is asked for the bot's token for its own audience and the scope of its routes, bound to the process's key")
 
 	logs := s.logs.String()
 	require.Contains(t, logs, "bot token answered", "the log was written")

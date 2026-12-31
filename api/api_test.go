@@ -344,6 +344,65 @@ func TestNoBotsTokenSetsAConnectorsValueOrPressesAnAsk(t *testing.T) {
 	}
 }
 
+
+// Every operation of email says here whose it is, so that one added or
+// given to a bot later fails until somebody decides it. A registered
+// bot's credential names no run, so it reads no email (ADR-0482
+// decisions 9 and 16).
+func TestEveryEmailOperationSaysWhoseItIs(t *testing.T) {
+	const (
+		person = ""
+		reads  = "      security:\n        - sessionCookie: []\n        - sessionBearer: []\n        - botToken: []\n"
+		status = "      security:\n        - sessionCookie: []\n        - sessionBearer: []\n" +
+			"        - registeredBotCredential: []\n        - botToken: []\n"
+		bot = "      security:\n        - registeredBotCredential: []\n        - botToken: []\n"
+	)
+	want := map[string]string{
+		"listEmailDomains": person, "connectEmailDomain": person, "getEmailDomain": person,
+		"removeEmailDomain": person, "checkEmailDomain": person, "askForEmailDomain": person,
+		"removeEmailReturn": person, "listEmailAddresses": person, "forwardEmailAddress": person,
+		"getEmailAddress": person, "giveEmailAddress": person, "confirmEmailAddress": person,
+		"setBotEmail": person, "deleteBotEmail": person, "nameBotEmailResponsible": person,
+		"listUnownedEmail": person, "deleteBotEmailThread": person, "restoreBotEmail": person,
+		"answerBotEmailSend":  person,
+		"listBotEmailThreads": reads, "getBotEmailThread": reads, "getBotEmailAttachment": reads,
+		"listBotEmailSends": reads, "getBotEmailSend": reads, "getBotEmailSendAttachment": reads,
+		"getBotEmail":  status,
+		"sendBotEmail": bot,
+	}
+	all := operations(t, api.OpenAPI)
+	for id, op := range all {
+		if !strings.Contains(op.text, "      tags: [email]\n") {
+			continue
+		}
+		whose, ok := want[id]
+		if !ok {
+			t.Errorf("%s is an operation of email that this table does not place", id)
+			continue
+		}
+		if got := statedSecurity(t, all, id); got != whose {
+			t.Errorf("%s takes %q, want %q", id, got, whose)
+		}
+	}
+	for id := range want {
+		if _, ok := all[id]; !ok {
+			t.Errorf("%s is no operation", id)
+		}
+	}
+	if !strings.Contains(all["answerBotEmailSend"].text, "Requires being responsible for the bot's email.") {
+		t.Error("a press no longer says that the responsible person alone makes it")
+	}
+	// Deleting a whole cluster offers no deletion of its bots' email.
+	for id, offers := range map[string]bool{
+		"deleteInstance": false, "deleteInstanceDeclaration": true, "deletePersonalBot": true,
+	} {
+		if strings.Contains(all[id].text, "parameters/deleteBotEmailToo'") != offers {
+			t.Errorf("%s offers to delete email: want %t", id, offers)
+		}
+	}
+}
+
+
 // Where a connection's content came from is garam's to say: an answer, a
 // card and a run carry it, and no request does. A press names what was
 // shown and carries no argument, so it cannot change the call (ADR-0483
@@ -369,5 +428,24 @@ func TestNoRequestSaysWhatACallSendsOrWhereContentCameFrom(t *testing.T) {
 	}
 	if !strings.Contains(press, "      required: [digest, revision, press]\n") {
 		t.Error("a press need not name what was shown and at which revision")
+	}
+}
+
+// A send has these members and no other, so no request says who it is
+// from in words, why it goes or what its mark is, and it waits for these
+// reasons (ADR-0482 decisions 8 and 15).
+func TestASendHasItsMembersAndReasonsAlone(t *testing.T) {
+	all := components(t)
+	members := regexp.MustCompile(`(?m)^        (\w+):`)
+	var got []string
+	for _, m := range members.FindAllStringSubmatch(all["schemas/EmailSendRequest"], -1) {
+		got = append(got, m[1])
+	}
+	if want := "id from to subject text answers attachments"; strings.Join(got, " ") != want {
+		t.Errorf("a send request has %q, want %q", got, want)
+	}
+	reasons := "      enum: [always_ask, not_sender, sender_unknown, reply_to_differs, attachment, read_others]\n"
+	if !strings.Contains(all["schemas/EmailWaitReason"], reasons) {
+		t.Errorf("the reasons a send waits are not %q", reasons)
 	}
 }

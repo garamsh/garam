@@ -48,6 +48,18 @@ exclude:
   setBotConnection: a person sets whether a bot asks first, never a bot with a shell (ADR-0483)
   removeBotConnection: a person sets a bot's connections, never a bot with a shell (ADR-0483)
   setBotAnswerer: a person names who a bot's asks go to, never a bot with a shell (ADR-0483)
+  setBotEmail: a person sets a bot's email, never a bot with a shell (ADR-0482)
+  answerBotEmailSend: a person's press, which a bot with a shell must not make for them (ADR-0482)
+  nameBotEmailResponsible: a person names who reads a bot's email, never a bot with a shell (ADR-0482)
+  connectEmailDomain: a person connects a domain, never a bot with a shell (ADR-0482)
+  removeEmailDomain: a person disconnects a domain, never a bot with a shell (ADR-0482)
+  forwardEmailAddress: a person gives a bot the company's address, never a bot with a shell (ADR-0482)
+  giveEmailAddress: a person gives an address to another bot, never a bot with a shell (ADR-0482)
+  confirmEmailAddress: a person has garam write to an address, never a bot with a shell (ADR-0482)
+  removeEmailReturn: a person lifts the stop on a returned address, never a bot with a shell (ADR-0482)
+  deleteBotEmail: a person deletes email for good, never a bot with a shell (ADR-0482)
+  deleteBotEmailThread: a person deletes email for good, never a bot with a shell (ADR-0482)
+  restoreBotEmail: a person takes an email out of spam, which a bot then reads (ADR-0482)
   getMyRemote: what a device signs into its documents, which only an app with the device's keys does (ADR-0459)
   beginMyRemoteList: signed or sent by a device with keys of its own, which the CLI is not (ADR-0459)
   listMyRemoteEntries: signed entries an app checks before it shows a device (ADR-0459)
@@ -101,6 +113,12 @@ hand:
   deviceToken: garam login
   logout: garam logout
   me: garam whoami
+
+# Parameters a command has no flag for: what only a person may choose,
+# which a bot with a shell must not choose in their name (ADR-0482).
+withheld:
+  deletePersonalBot: [deleteEmail]
+  deleteInstanceDeclaration: [deleteEmail]
 
 # Fields of an answer that are a secret. The command requires --out,
 # writes the whole answer there at mode 0600, and prints the answer

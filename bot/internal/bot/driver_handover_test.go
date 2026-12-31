@@ -603,38 +603,31 @@ func TestDriver_TheMessageInHandRunsOnceWhereGaramGivesAnotherFirst(t *testing.T
 	other := driverBot(agentfake.Harness)
 	other.Spec.Persona.Instructions = "Keep them long."
 	for spec, next := range map[string]*v1alpha1.Bot{"the same session": driverBot(agentfake.Harness), "a session of another spec": other} {
-		for of, second := range map[string]bool{"one source": false, "two sources": true} {
-			t.Run(spec+", "+of, func(t *testing.T) {
-				h, chat, mail := newHandover(t), newTurns(), newTurns()
-				h.source = chat
-				if second {
-					h.source = bot.NewBeside(mail, chat, nil, nil)
-				} else {
-					mail = chat
-				}
-				chat.send("in-hand")
-				h.start(driverBot(agentfake.Harness), nil)
-				h.eventually(h.adapter.runs1("in-hand"), "the task begins")
-				h.adapter.say("one")
-				h.stop()
+		t.Run(spec, func(t *testing.T) {
+			h, chat := newHandover(t), newTurns()
+			h.source = chat
+			chat.send("in-hand")
+			h.start(driverBot(agentfake.Harness), nil)
+			h.eventually(h.adapter.runs1("in-hand"), "the task begins")
+			h.adapter.say("one")
+			h.stop()
 
-				mail.send("another")
-				h.start(next, nil)
-				h.eventually(func() bool { return len(h.tasks.all()) == 2 }, "the other is taken")
-				h.adapter.say("two")
-				h.adapter.add(agent.Event{Type: agent.EventToolCall, Call: &agent.ToolCall{ID: "c", Name: "Write"}})
-				h.adapter.end(agent.OutcomeFailed)
-				h.eventually(h.adapter.runs1("another"), "the other begins once the task in hand has ended")
-				h.adapter.say("theirs")
-				h.adapter.end(agent.OutcomeCompleted)
-				chat.send("in-hand")
-				h.eventually(func() bool { return chat.answer("in-hand") != "" }, "its message comes again")
+			chat.send("another")
+			h.start(next, nil)
+			h.eventually(func() bool { return len(h.tasks.all()) == 2 }, "the other is taken")
+			h.adapter.say("two")
+			h.adapter.add(agent.Event{Type: agent.EventToolCall, Call: &agent.ToolCall{ID: "c", Name: "Write"}})
+			h.adapter.end(agent.OutcomeFailed)
+			h.eventually(h.adapter.runs1("another"), "the other begins once the task in hand has ended")
+			h.adapter.say("theirs")
+			h.adapter.end(agent.OutcomeCompleted)
+			chat.send("in-hand")
+			h.eventually(func() bool { return chat.answer("in-hand") != "" }, "its message comes again")
 
-				assert.Equal(t, "failed: one\n\ntwo", chat.answer("in-hand"))
-				assert.Equal(t, "completed: theirs", mail.answer("another"))
-				assert.Equal(t, []string{"in-hand", "another"}, h.adapter.ran(), "neither runs twice")
-			})
-		}
+			assert.Equal(t, "failed: one\n\ntwo", chat.answer("in-hand"))
+			assert.Equal(t, "completed: theirs", chat.answer("another"))
+			assert.Equal(t, []string{"in-hand", "another"}, h.adapter.ran(), "neither runs twice")
+		})
 	}
 }
 

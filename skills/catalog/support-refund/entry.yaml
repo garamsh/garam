@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "환불 문의 답하기"
+  en: "Answer refund questions"
+summary:
+  ko: "환불 규정을 확인하고 답을 씁니다"
+  en: "Checks the refund rules and writes a reply"
+categories: [support]
+author: garam
+repository: https://github.com/garamsh/garam
+path: skills/roles/support-refund
+commit: 052e1a8968e2bfb1515ced6af45b1d9c569ff281
+license: MIT
+left: 0

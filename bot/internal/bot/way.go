@@ -248,7 +248,7 @@ func (w *Workspace) keepWay(ctx context.Context, report func(error)) {
 			}
 			continue
 		}
-		if _, err := w.sleepUntil(ctx, wait, w.way.changed); err != nil {
+		if _, err := sleepUntil(ctx, w.cfg.Sleep, wait, w.way.changed); err != nil {
 			return
 		}
 	}

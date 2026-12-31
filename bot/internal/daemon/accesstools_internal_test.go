@@ -131,9 +131,9 @@ func TestAccessServer_AnswersControllerModeEntriesInOrderOfName(t *testing.T) {
 	s, place, _, _ := socketAccess(t, v1alpha1.PlacePC, `,"permissions":{"tools":[{"name":"search"},{"name":"github"},{"name":"hub"}]}`)
 	ws := acquired(t, s, place, newKey(t))
 	assert.Equal(t, []access.Tool{
-		{Name: "github", Socket: "/run/garam-tools/github"},
-		{Name: "hub", Socket: "/run/garam-tools/hub"},
-		{Name: "search", Socket: "/run/garam-tools/search"},
+		{Name: "github", Socket: "/run/garam-tools/github", Way: true},
+		{Name: "hub", Socket: "/run/garam-tools/hub", Way: true},
+		{Name: "search", Socket: "/run/garam-tools/search", Way: true},
 	}, ws.Tools)
 }
 
@@ -147,7 +147,7 @@ func TestAccessServer_ServesAControllerModeEntryAtASocketTheWorkspaceBinds(t *te
 	key := newKey(t)
 
 	ws := acquired(t, s, place, key)
-	assert.Equal(t, []access.Tool{{Name: "hub", Socket: "/run/garam-tools/hub"}}, ws.Tools)
+	assert.Equal(t, []access.Tool{{Name: "hub", Socket: "/run/garam-tools/hub", Way: true}}, ws.Tools)
 	made, err := provider.List(t.Context())
 	require.NoError(t, err)
 	require.Len(t, made, 1)
@@ -241,7 +241,7 @@ func TestAccessServer_ReplacesAWorkspaceMadeWithoutTheSocketDirectoryOnce(t *tes
 	s.tools = tools
 
 	ws := acquired(t, s, place, key)
-	assert.Equal(t, []access.Tool{{Name: "hub", Socket: ToolSocketDir + "/hub"}}, ws.Tools)
+	assert.Equal(t, []access.Tool{{Name: "hub", Socket: ToolSocketDir + "/hub", Way: true}}, ws.Tools)
 	made, err = provider.List(t.Context())
 	require.NoError(t, err)
 	require.Len(t, made, 1, "the workspace is replaced, not added")
@@ -301,7 +301,7 @@ func TestAccessServer_MakesAgainTheWorkspaceOfAProviderThatRefusesReplacement(t 
 	s.tools = tools
 
 	ws := acquired(t, s, place, key)
-	assert.Equal(t, []access.Tool{{Name: "hub", Socket: ToolSocketDir + "/hub"}}, ws.Tools)
+	assert.Equal(t, []access.Tool{{Name: "hub", Socket: ToolSocketDir + "/hub", Way: true}}, ws.Tools)
 	made, err = provider.List(t.Context())
 	require.NoError(t, err)
 	require.Len(t, made, 1, "the workspace is made again, not added")

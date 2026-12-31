@@ -31,6 +31,7 @@ func (i *steadyIdentity) Token() string {
 	}
 	return "token"
 }
+func (*steadyIdentity) Obtained() <-chan struct{}            { return nil }
 func (i *steadyIdentity) Refused(token string)               { i.refused = append(i.refused, token) }
 func (*steadyIdentity) Proof(m, u, _ string) (string, error) { return m + " " + u, nil }
 

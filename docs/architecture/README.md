@@ -3509,6 +3509,12 @@ ADRs:
   expired list; files, licences and sources are never overwritten; a
   person starts every publication; supersedes 0376 decision 6 in part;
   accepted, the app not built
+- [0494](./adr/0494-the-texts-of-the-roles-skills-are-published-under-mit-and-the-rest-of-what-garam-wrote-carries-no-license.md)
+  — the 16 texts of the roles' skills are published in `skills/roles/`
+  under the MIT license, which applies to that folder alone; the rest of
+  what garam wrote, code and documents, carries no license, and what
+  others made keeps its own; permission given by a published version is
+  not taken back, so a changed text is a new version; accepted
 - [0490](./adr/0490-every-member-sees-how-much-the-organizations-bots-finished-and-that-one-waits-for-a-person-and-what-a-task-is-stays-with-who-is-in-it.md)
   — every member sees each of the organization's bots with its state and
   how many tasks it finished in 30 days, and that a task waits for a

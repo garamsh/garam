@@ -12,6 +12,8 @@ version=1
 work=/home/garam
 logins=$work/.local/state/garam-bot/logins
 file=.garam-data
+# What the last block of a disk says while its file system is made.
+mark='garam-data: making'
 
 fail() {
 	echo "garam-data: $*" >&2
@@ -46,14 +48,31 @@ blank() {
 	test "$code" = 2 && cmp -s -n 16777216 "$1" /dev/zero
 }
 
-# open <name> <folder>: makes a file system on a blank disk, and checks any other before it is mounted
-# for writing, or checks the folder where there is no disk. GARAM_DATA_DISKS says that there have to
-# be disks.
+# The file system of a disk ends before its last MiB, so that nothing but this script, as root, writes
+# the last block. The mark is written there once the disk is found blank, and taken away before the
+# user manager starts: a disk that still has it never held data, however far its making got.
+last() { echo $(($(blockdev --getsize64 "$1") - 4096)); }
+marked() {
+	test "$(dd if="$1" iflag=skip_bytes skip="$(last "$1")" bs=4096 count=1 status=none | tr -d '\0')" = "$mark"
+}
+unmark() {
+	dd if=/dev/zero of="$1" oflag=seek_bytes seek="$(last "$1")" bs=4096 count=1 conv=notrunc,fsync status=none
+}
+# make <name> <disk>: nodiscard, as a discard of the whole disk would take the mark with it.
+make() {
+	printf '%s' "$mark" |
+		dd of="$2" iflag=fullblock oflag=seek_bytes seek="$(last "$2")" bs=4096 conv=sync,notrunc,fsync status=none
+	mkfs.ext4 -q -F -L "$1" -E root_owner=1000:1000,nodiscard "$2" $(($(blockdev --getsize64 "$2") / 1024 - 1024))k
+}
+
+# open <name> <folder>: makes a file system on a blank disk, or again on one whose making did not end,
+# and checks any other before it is mounted for writing, or checks the folder where there is no disk.
+# GARAM_DATA_DISKS says that there have to be disks.
 open() {
 	disk=/dev/disk/by-id/virtio-$1
 	if [ -b "$disk" ]; then
-		if blank "$disk"; then
-			mkfs.ext4 -q -L "$1" -E root_owner=1000:1000 "$disk"
+		if marked "$disk" || blank "$disk"; then
+			make "$1" "$disk"
 		fi
 		seen=/run/garam-data/$1
 		mkdir -p "$seen"
@@ -72,6 +91,11 @@ open() {
 		check "$2"
 	fi
 	test -e "$2/$file" || echo "$version" | as_garam tee "$2/$file" >/dev/null
+	if [ -b "$disk" ] && marked "$disk"; then
+		# The file system and its form are on the disk before the mark goes.
+		sync -f "$2"
+		unmark "$disk"
+	fi
 }
 
 mountpoint -q "$work" || open garam-work "$work"

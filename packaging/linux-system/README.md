@@ -53,6 +53,7 @@ A system that replaces another meets the work and the logins the other left
 | File system of each on macOS | ext4, labelled as its disk is named |
 | The disks on macOS, by their virtio identifier | `garam-work`, `garam-logins`; the system is the first disk, `/dev/vda` |
 | A disk handed over blank | is given its file system by the system, as the PC cannot make ext4 |
+| The last MiB of a disk on macOS | is never part of its file system, so that only the system writes it: its last 4096 bytes say `garam-data: making` while the file system is made. A disk that says so never held data and is made again |
 | What the PC tells | `/run/garam-pc/pc-addresses` and `/run/garam-pc/pc-memory` |
 | The bridge on macOS | virtio-vsock port 477, held by the system manager ([ADR-0477](../../docs/architecture/adr/0477-on-macos-and-windows-garams-bots-work-in-a-linux-of-garams-own-on-the-pc-which-runs-the-linux-daemon-as-it-is.md)) |
 
@@ -90,5 +91,6 @@ the daemon and the host sandbox's tests of the commit over it from a disk of
 the test's own. The daemon must answer, the tests pass, and a system with
 another root hash or one changed byte must not start. A work disk that is
 newer, does not say its form, names it or the logins by a link or cannot be
-read is left as it was, and so is a system short of a disk. The Windows system is
-built and compared, and no test here imports it.
+read is left as it was, and so is a system short of a disk. A disk whose making
+was cut off is made again. The Windows system is built and compared, and no test
+here imports it.

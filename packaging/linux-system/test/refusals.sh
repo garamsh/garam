@@ -59,6 +59,38 @@ dd if=/dev/urandom of="$(realpath "$disk")" bs=64k count=1 conv=fsync status=non
 udevadm settle
 refused 'a disk that cannot be read' 'cannot be read'
 
+# A new disk whose file system was not all made when the machine stopped: the system's own making,
+# cut off after mkfs has written, and without the superblock that it writes last.
+closed
+dd if=/dev/zero of="$(realpath "$disk")" bs=1M count=16 conv=fsync status=none
+size=$(blockdev --getsize64 "$disk")
+marked() { dd if="$disk" iflag=skip_bytes skip=$((size - 4096)) bs=4096 count=1 status=none | grep -q 'garam-data: making'; }
+mkdir -p /run/garam-test-bin /run/systemd/system/garam-data.service.d
+cat >/run/garam-test-bin/mkfs.ext4 <<EOF
+#!/bin/sh
+$(command -v mkfs.ext4) "\$@"
+dd if=/dev/zero of=$disk bs=1024 seek=1 count=1 conv=notrunc,fsync status=none
+exit 1
+EOF
+chmod 755 /run/garam-test-bin/mkfs.ext4
+printf '[Service]\nEnvironment=PATH=/run/garam-test-bin:/usr/sbin:/usr/bin:/sbin:/bin\n' \
+	>/run/systemd/system/garam-data.service.d/zz-test.conf
+systemctl daemon-reload
+systemctl start garam-data.service 2>/dev/null && fail 'a disk whose making failed was opened'
+marked || fail 'a disk whose making was cut off does not say so'
+rm -r /run/systemd/system/garam-data.service.d /run/garam-test-bin
+closed
+systemctl daemon-reload
+udevadm settle
+systemctl start garam-data.service || fail 'a disk whose making was cut off was not made again'
+test "$(cat $work/.garam-data)" = 1 || fail 'the disk made again does not say its form'
+marked && fail 'a disk that was made still says that it is being made'
+blocks=$(dumpe2fs -h "$(realpath "$disk")" 2>/dev/null)
+count=$(echo "$blocks" | sed -n 's/^Block count: *//p')
+each=$(echo "$blocks" | sed -n 's/^Block size: *//p')
+test $((count * each)) -le $((size - 1048576)) || fail 'the file system reaches into the last MiB of its disk'
+echo 'GARAM-TEST made again: a disk whose making was cut off'
+
 # The logins' disk is taken away, and the work's is blank again, as a new one is.
 closed
 dd if=/dev/zero of="$(realpath "$disk")" bs=1M count=16 conv=fsync status=none

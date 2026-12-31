@@ -27,7 +27,7 @@ export function taskPort(
   // What the person's own tasks are called where they are not read.
   ownName: string,
 ): TaskPort {
-  // Whose each task is: the organization's slug, or empty for their own.
+  // Each task's side: the organization's slug, or empty for their own.
   const spaces = new Map<string, string>();
   let listing: Promise<unknown> | undefined;
   const spaceOf = async (id: string) => {

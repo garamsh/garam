@@ -34,7 +34,7 @@ var errRefused = errors.New("the workspace's egress rules do not allow it")
 type egressRules struct {
 	rules  []v1alpha1.EgressRule
 	public bool
-	// any lets every destination through: developer mode's.
+	// any lets every destination through: that of a run with no sandbox.
 	any bool
 	// login are the engine's own sign-in and model hosts (Profile.Hosts): each is reached on port 443
 	// at a public address outside the PC's networks whatever else the rules say, and its stream is

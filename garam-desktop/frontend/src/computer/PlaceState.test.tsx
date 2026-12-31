@@ -21,7 +21,6 @@ import { stubCowork } from "../testing/stubCowork";
 import { stubRegisteredBots } from "../testing/stubRegisteredBots";
 import {
   AdmitOutcome,
-  DeveloperOutcome,
   type Core,
   type DaemonStart,
   DeleteStep,
@@ -91,10 +90,6 @@ function coreOf(listing: Listing, over: Partial<Core> = {}): Core {
     }),
     admit: async () => ({ outcome: AdmitOutcome.Admitted, detail: "" }),
     setBotsMemory: async () => {},
-    setDeveloperMode: async () => ({
-      outcome: DeveloperOutcome.DeveloperChanged,
-      detail: "",
-    }),
     onOpenBot: () => () => {},
     onAccessNotice: () => () => {},
     onRegistrationEnded: () => () => {},

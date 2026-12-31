@@ -123,18 +123,45 @@ func otherRoute(name workspace.Name) workspace.Name {
 	return workspace.Name(isolatedNamePrefix + strings.TrimPrefix(string(name), namePrefix))
 }
 
-// dropOtherRoute deletes the workspace a Bot had at the other provider before its egress declaration
-// changed, so that none is left holding the network the Bot no longer declares, or the data of one
-// it no longer reaches. Its data does not follow the Bot.
-func (s *accessServer) dropOtherRoute(ctx context.Context, c caller, t target) error {
+// folderTaker is a provider that moves a workspace's folder from another provider of its place to
+// itself, deleting nothing (hostworkspace.Provider.Take).
+type folderTaker interface {
+	Take(ctx context.Context, from workspace.Provider, was, name workspace.Name) (bool, error)
+}
+
+// takeOtherRoute gives t's workspace the folder the Bot had under the other provider's name, which it has
+// after its egress declaration changed, or after a daemon that linked one provider alone. It deletes
+// nothing (ADR-0451 decision 24). Where the folder cannot be moved the Bot is refused, with why, rather
+// than started on an empty one. It asks once per Bot and name while the daemon runs.
+func (s *accessServer) takeOtherRoute(ctx context.Context, c caller, t target) error {
+	r, ok := t.provider.Provider.(routed)
+	if !ok {
+		return nil
+	}
+	bot := c.bot.UID + "/" + c.attachment
+	if settled, ok := s.settled.Load(bot); ok && settled == t.name {
+		return nil
+	}
 	other := otherRoute(t.name)
-	err := t.provider.Provider.Delete(ctx, other)
-	if err != nil && !errors.Is(err, workspace.ErrNotFound) {
+	if _, err := r.of(other).Get(ctx, other); errors.Is(err, workspace.ErrNotFound) {
+		s.settled.Store(bot, t.name)
+		return nil
+	} else if err != nil {
 		return providerError(err)
 	}
-	if err == nil {
-		t.provider.forget(other)
-		c.place.RemoveWorkspace(string(other))
+	taker, ok := r.of(t.name).(folderTaker)
+	if !ok {
+		return unsupported(fmt.Sprintf("the bot's work folder %s cannot be moved to where it now runs, and is kept as it is", other))
+	}
+	kept, err := taker.Take(ctx, r.of(other), other, t.name)
+	if err != nil {
+		return unsupported(fmt.Sprintf("the bot's work folder %s cannot be moved to where it now runs, and is kept as it is: %v", other, err))
+	}
+	s.settled.Store(bot, t.name)
+	t.provider.forget(other)
+	c.place.RemoveWorkspace(string(other))
+	if kept {
+		s.log.Warn("the bot has two work folders; it has the one it worked in last, and the other is kept", "bot", c.name, "workspace", t.name, "kept", other)
 	}
 	return nil
 }

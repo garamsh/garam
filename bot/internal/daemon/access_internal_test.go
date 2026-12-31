@@ -100,6 +100,12 @@ func (p *onePlace) EngineAccount(name string) (EngineAccount, error) {
 	return EngineAccount{}, nil
 }
 
+func (p *onePlace) RemoveWorkspace(name string) {
+	if p.Service != nil {
+		p.Service.RemoveWorkspace(name)
+	}
+}
+
 func (p *onePlace) WorkspaceAsked(name string) {
 	if p.Service != nil {
 		p.Service.WorkspaceAsked(name)
@@ -308,8 +314,8 @@ func placeOwnedAccess(t *testing.T, egress bool) (s *accessServer, place *onePla
 func placeOwnedAccessWith(t *testing.T, egress bool, resolver func(string) ([]netip.Addr, error), now func() time.Time) (s *accessServer, place *onePlace, public, isolated workspace.Provider, svc Service) {
 	t.Helper()
 	s, place, _ = newTestAccess(t, &bytes.Buffer{})
-	public = workspacefake.New(workspace.Capabilities{Labels: true, PublicNetwork: true, Egress: true})
-	isolated = workspacefake.New(workspace.Capabilities{Labels: true})
+	public = &takingProvider{Provider: workspacefake.New(workspace.Capabilities{Labels: true, PublicNetwork: true, Egress: true}), moves: true}
+	isolated = &takingProvider{Provider: workspacefake.New(workspace.Capabilities{Labels: true}), moves: true}
 	s.providers["container"].Provider = routed{public: public, isolated: isolated}
 	s.providers["container"].Isolated = isolated
 	dir := t.TempDir()
@@ -379,7 +385,7 @@ func TestAccessServer_GivesTheNetworkOfAPlaceOnlyToABotThatDeclaresEgress(t *tes
 	}
 }
 
-func TestAccessServer_MakesAgainTheWorkspaceOfABotWhoseEgressDeclarationChanged(t *testing.T) {
+func TestAccessServer_MovesTheWorkspaceOfABotWhoseEgressDeclarationChanged(t *testing.T) {
 	s, place, public, isolated, svc := placeOwnedAccess(t, true)
 	key := newKey(t)
 	status, _ := acquire(t, s, place, key)
@@ -389,7 +395,7 @@ func TestAccessServer_MakesAgainTheWorkspaceOfABotWhoseEgressDeclarationChanged(
 	putAda(t, svc, false)
 	status, _ = acquire(t, s, place, key)
 	require.Equal(t, http.StatusOK, status)
-	assert.Zero(t, madeBy(t, public), "the workspace that had the network is gone")
+	assert.Zero(t, madeBy(t, public), "the workspace that had the network has moved")
 	assert.Equal(t, 1, madeBy(t, isolated))
 }
 

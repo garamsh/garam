@@ -56,8 +56,8 @@ grep -q "${version#garam-}" /usr/lib/garam/garam-bot || fail "the daemon does no
 grep -qx 'WantedBy=default.target' "$daemon_unit" || fail "$daemon_unit is not a user service"
 ! grep -Eq '^(User|Group|SupplementaryGroups|ProtectHome)=' "$daemon_unit" ||
 	fail "$daemon_unit names an account, a group or hides the home"
-grep -q -- '--developer-mode-file=/etc/garam-bot/developer-mode' "$daemon_unit" ||
-	fail "$daemon_unit does not read the developer mode file"
+! grep -q -- '--developer-mode-file' "$daemon_unit" ||
+	fail "$daemon_unit still names a developer mode file"
 grep -q 'id="sh.garam.bot.system-state"' /usr/share/polkit-1/actions/sh.garam.bot.admit.policy ||
 	fail "no polkit action moves the system service's state"
 

@@ -18,7 +18,7 @@ func TestPlatformOf_LinuxAloneRunsBots(t *testing.T) {
 // A unit left enabled is what Linux would start: where no bot runs,
 // systemctl is never reached.
 func TestStartUnrunDaemon_WithNoRunnerStartsNothing(t *testing.T) {
-	s := app.NewDaemonService(app.NoRunner{}, app.DaemonFolders{}, nil)
+	s := app.NewDaemonService(app.NoRunner{}, app.DaemonFolders{})
 
 	app.StartUnrunDaemon(t.Context(), s)
 

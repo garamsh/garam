@@ -322,24 +322,43 @@ func TestEmailSaysWhoSentItAndWhyASendWaits(t *testing.T) {
 	}
 }
 
-// A connector's value, who its asks go to and every press are a person's:
-// no bot's token sets or presses one, its own bot's or another's. A call
-// is a bot's, with a token that can name its run: a registered bot's own
-// credential names none (ADR-0483 decisions 3, 9, 10 and 12).
-func TestNoBotsTokenSetsAConnectorsValueOrPressesAnAsk(t *testing.T) {
+// Every operation of connections says here whose it is, so that one
+// added or given to a bot later fails until somebody decides it. A value,
+// who the asks go to and every press are a person's; a call is a bot's,
+// with a token that can name its run, which a registered bot's own
+// credential cannot (ADR-0483 decisions 3, 9, 10 and 12).
+func TestEveryConnectionOperationSaysWhoseItIs(t *testing.T) {
+	const (
+		person = ""
+		bot    = "      security:\n        - botToken: []\n"
+		pc     = "      security:\n        - registeredBotCredential: []\n"
+	)
+	want := map[string]string{
+		"listConnectionProviders": person, "listConnections": person, "startConnection": person,
+		"completeConnection": person, "deleteConnection": person, "putConnectionAllowList": person,
+		"listBotConnections": person, "setBotConnection": person, "removeBotConnection": person,
+		"getBotAnswerer": person, "setBotAnswerer": person, "getConnectionCall": person,
+		"answerConnectionCall":   person,
+		"listBotConnectionTools": bot, "callBotConnectionTool": bot, "readConnectionCall": bot,
+		"issueRegisteredBotConnectionToken": pc,
+	}
 	all := operations(t, api.OpenAPI)
-	for _, id := range []string{
-		"listBotConnections", "setBotConnection", "removeBotConnection", "getBotAnswerer",
-		"setBotAnswerer", "getConnectionCall", "answerConnectionCall", "putConnectionAllowList",
-	} {
-		if got := statedSecurity(t, all, id); got != "" {
-			t.Errorf("%s states its own security %q, want a person's sessions alone", id, got)
+	for id, op := range all {
+		if !strings.Contains(op.text, "      tags: [connection]\n") {
+			continue
+		}
+		whose, ok := want[id]
+		if !ok {
+			t.Errorf("%s is an operation of connections that this table does not place", id)
+			continue
+		}
+		if got := statedSecurity(t, all, id); got != whose {
+			t.Errorf("%s takes %q, want %q", id, got, whose)
 		}
 	}
-	const bot = "      security:\n        - botToken: []\n"
-	for _, id := range []string{"listBotConnectionTools", "callBotConnectionTool", "readConnectionCall"} {
-		if got := statedSecurity(t, all, id); got != bot {
-			t.Errorf("%s takes %q, want a bot's token alone", id, got)
+	for id := range want {
+		if _, ok := all[id]; !ok {
+			t.Errorf("%s is no operation", id)
 		}
 	}
 }
@@ -420,12 +439,48 @@ func TestNoRequestSaysWhatACallSendsOrWhereContentCameFrom(t *testing.T) {
 			t.Errorf("%s is missing or names where content came from", name)
 		}
 	}
-	press := all["schemas/ConnectionCallAnswer"]
-	if !strings.Contains(press, "      additionalProperties: false\n") || strings.Contains(press, "arguments") {
-		t.Error("a press may carry something other than what was shown")
+	for id, op := range operations(t, api.OpenAPI) {
+		request, _, _ := strings.Cut(op.text, "\n      responses:\n")
+		_, request, _ = strings.Cut(request, "\n      summary:")
+		for _, ref := range regexp.MustCompile(`#/components/(schemas/\w+)`).FindAllStringSubmatch(request, -1) {
+			if strings.Contains(all[ref[1]], "        contentFrom:\n") {
+				t.Errorf("%s takes %s, which names where content came from", id, ref[1])
+			}
+		}
 	}
-	if !strings.Contains(press, "      required: [digest, revision, press]\n") {
-		t.Error("a press need not name what was shown and at which revision")
+}
+
+// What a person sends about a connector has these members and no other,
+// and none is left to a default: a press carries no argument, and a value
+// and who the asks go to are chosen (ADR-0483 decisions 1, 7 and 10).
+func TestAConnectorsRequestsHaveTheirMembersAlone(t *testing.T) {
+	all := components(t)
+	members := regexp.MustCompile(`(?m)^        (\w+):`)
+	for name, want := range map[string]string{
+		"schemas/ConnectionCallAnswer":  "digest revision press",
+		"schemas/ConnectionCallRequest": "requestId connection tool arguments why",
+		"schemas/BotConnectionSettings": "value",
+		"schemas/BotAnswererSettings":   "answerer",
+	} {
+		var got []string
+		for _, m := range members.FindAllStringSubmatch(all[name], -1) {
+			got = append(got, m[1])
+		}
+		if strings.Join(got, " ") != want {
+			t.Errorf("%s has %q, want %q", name, got, want)
+		}
+		if !strings.Contains(all[name], "      additionalProperties: false\n") {
+			t.Errorf("%s takes other members", name)
+		}
+	}
+	for name, required := range map[string]string{
+		"schemas/ConnectionCallAnswer":  "[digest, revision, press]",
+		"schemas/BotConnectionSettings": "[value]",
+		"schemas/BotAnswererSettings":   "[answerer]",
+	} {
+		if !strings.Contains(all[name], "      required: "+required+"\n") {
+			t.Errorf("%s does not require %s", name, required)
+		}
 	}
 }
 

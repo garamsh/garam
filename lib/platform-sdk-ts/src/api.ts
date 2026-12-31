@@ -3769,6 +3769,8 @@ export interface paths {
         /**
          * Set the isolation a registered bot runs with. Requires being its owner.
          * @description The desktop reports how the bot is isolated, `isolated` or `on_this_pc`. It is shown, never enforced: nothing refuses a bot for it. Allowed while the registration is `requested` or `active`.
+         *
+         *     An organization's connection is asked of who answers for the bot whatever it says (ADR-0483 §Errata).
          */
         put: operations["setBotIsolation"];
         post?: never;
@@ -4034,7 +4036,7 @@ export interface paths {
         put?: never;
         /**
          * Answer an app connection's short access token for the registered bot. Presents the bot's credential.
-         * @description The PC's daemon asks for the bot whose workspace its egress gateway is sending for, with that bot's own credential, and puts the answer in the gateway's memory alone (ADR-0346). garam decides from its own records, in this order: the credential stands for the active registration the path names; the organization holds the connection; its allow list names the bot or every bot; its status lets a token be issued or renewed. A credential of another bot, or one that outlived its registration, is not found, so a PC acts only for the bots registered from it. Each issue and each refusal past the credential is recorded with the bot and the connection and no token. The answer is the provider's access token, when it expires (at most five minutes off where the provider names none), the hosts it may go to and the header it goes in, the same as interface 4's connection token (cluster-connection v1alpha1 CTOK-4). 403 where the allow list does not name the bot, 404 where the organization holds no connection of the name, 409 where it must be connected again, 429 past the bot's issue rate, and 503 where the provider cannot be reached or the deployment holds no key for app connections. The refresh token never leaves garam. A connection that garam calls itself hands no token and is 409 `connection.no_token`, and one the bot was not given is 403 `connection.not_given` (ADR-0483 decision 12).
+         * @description The PC's daemon asks for the bot whose workspace its egress gateway is sending for, with that bot's own credential, and puts the answer in the gateway's memory alone (ADR-0346). garam decides from its own records, in this order: the credential stands for the active registration the path names; the organization holds the connection; its allow list names the bot or every bot; its status lets a token be issued or renewed. A credential of another bot, or one that outlived its registration, is not found, so a PC acts only for the bots registered from it. Each issue and each refusal past the credential is recorded with the bot and the connection and no token. The answer is the provider's access token, when it expires (at most five minutes off where the provider names none), the hosts it may go to and the header it goes in, the same as interface 4's connection token (cluster-connection v1alpha1 CTOK-4). 403 where the allow list does not name the bot, 404 where the organization holds no connection of the name, 409 where it must be connected again, 429 past the bot's issue rate, and 503 where the provider cannot be reached or the deployment holds no key for app connections. The refresh token never leaves garam. A connection that garam calls itself hands no token and is 403 `connection.no_token`, and one the bot was not given is 403 `connection.not_given` (ADR-0483 decision 12).
          */
         post: operations["issueRegisteredBotConnectionToken"];
         delete?: never;
@@ -4302,7 +4304,9 @@ export interface paths {
         };
         /**
          * List the tools of the connections a bot was given. Requires `iam:bot.tool-call`.
-         * @description Takes a bot's token that names a run and no person's session; a token that names none is 403 `bot.no_run`, and another bot's path 404. These are the tools of the organization's connections that garam calls itself, of those the bot was given and can use now (ADR-0483 decision 12). A tool's name, description and schema come from a provider the deployment named and do not mark the run. A list too long for a model is cut as ADR-0223 decision 5 cuts one.
+         * @description Takes a bot's token that names a run and no person's session; a token that names none is 403 `bot.no_run`, and another bot's path 404. These are the tools of the organization's connections that garam calls itself, of those the bot was given and can use now (ADR-0483 decision 12). A tool's name, description and schema come from a provider the deployment named and do not mark the run. A list too long for a model is cut as ADR-0223 decision 5 cuts one, over the whole list and before the pages.
+         *
+         *     A run of a restricted kind, one that began in an email among them, is 403 `bot.outside_words`.
          */
         get: operations["listBotConnectionTools"];
         put?: never;
@@ -4326,9 +4330,13 @@ export interface paths {
          * Call a tool of a connection, or ask to. Requires `iam:bot.tool-call`.
          * @description Takes a bot's token that names a run and no person's session; a token that names none is 403 `bot.no_run`. garam decides each call, makes it itself and keeps the token (ADR-0483 decisions 6 to 12). A tool that garam can tell only reads, and any tool where the value is `allow`, is called at once. Another is asked of who answers for the bot: the answer is the call with `state` `waiting`, the bot ends its turn, and one turn begins once the last ask of that turn is answered.
          *
-         *     The same `requestId` sent again for one connection answers the call there is; with another tool or other arguments it is 409 `connection.request_reused`. A connection the bot was not given is 403 `connection.not_given`, one a rule blocks 403 `connection.blocked`, one to be connected again 409 `connection.reconnect_needed`, and a tool that is not there 404. Arguments over 64 KiB are 400 `connection.arguments_too_large`. An ask with nobody to answer is 409 `connection.nobody_answers`, and past 20 open 409 `connection.too_many_asks`. Past the calls a bot may make of a connection in a minute it is 429 `connection.call_limit` with `Retry-After`.
+         *     The same `requestId` sent again by the run that made the call, or by the run begun once it was answered, answers the call as it stands and makes none. By any other run, or with another connection, tool or other arguments, it is 409 `connection.request_reused`. A read alone is made again. No refusal and no 5xx is answered once a call was handed over: it is then answered as `handing`, `failed` or `unclear`. A caller that had no answer sends the same `requestId`.
+         *
+         *     A connection the bot was not given, or that is not there, is 403 `connection.not_given`, one a rule blocks 403 `connection.blocked`, one to be connected again 409 `connection.reconnect_needed`, and a tool that is not there 404. Arguments over 64 KiB are 400 `connection.arguments_too_large`. An ask with nobody to answer is 409 `connection.nobody_answers`, and past 20 open 409 `connection.too_many_asks`. Past the calls a bot may make of a connection in a minute it is 429 `connection.call_limit` with `Retry-After`.
          *
          *     What the service answers is outside words, its refusals among them: the run is marked before the answer goes out.
+         *
+         *     A run of a restricted kind, one that began in an email among them, is 403 `bot.outside_words`.
          */
         post: operations["callBotConnectionTool"];
         delete?: never;
@@ -4346,7 +4354,9 @@ export interface paths {
         };
         /**
          * Read a call the bot made. Requires `iam:bot.tool-call`.
-         * @description Takes a bot's token that names a run and no person's session; a token that names none is 403 `bot.no_run`. A call that is not the bot's, or that this run may not read, is 404. It is how the turn that follows an answer is given what the service answered, and it marks the run (ADR-0483 decision 12).
+         * @description Takes a bot's token that names a run and no person's session; a token that names none is 403 `bot.no_run`. A call that is not the bot's, or that neither this run made nor this run was begun for, is 404. It is how the turn that follows an answer is given what the service answered, and it marks the run (ADR-0483 decision 12).
+         *
+         *     A run of a restricted kind, one that began in an email among them, is 403 `bot.outside_words`.
          */
         get: operations["readConnectionCall"];
         put?: never;
@@ -4387,7 +4397,7 @@ export interface paths {
         get?: never;
         /**
          * Give a bot a connection, or set whether it asks first. Requires `iam:bot.configure`.
-         * @description Takes a person's session: no bot's token sets a value, its own or another's, and no card or press changes one (ADR-0483 decision 3). The request is the whole of the setting: a `value` left out is `ask` where the connection has one to choose. A `value` for a connection that garam does not call itself, or for a bot that runs without isolation, is 409 `connection.no_value`. A connection whose list has not the bot is 409 `connection.not_allowed`, and a second way to a service the bot already has is 409 `connection.same_service`. The change is recorded.
+         * @description Takes a person's session: no bot's token sets a value, its own or another's, and no card or press changes one (ADR-0483 decision 3). The request is the whole of the setting. `ask` for a connection that garam does not call itself is 409 `connection.no_value`, and `allow` gives it. How the bot is isolated changes nothing here, since garam holds the ask itself (ADR-0483 §Errata). A connection whose list has not the bot is 409 `connection.not_allowed`, and a second way to a service the bot already has is 409 `connection.same_service`. The change is recorded.
          */
         put: operations["setBotConnection"];
         post?: never;
@@ -4416,6 +4426,8 @@ export interface paths {
         /**
          * Name who a bot's asks go to. Requires `iam:bot.configure`.
          * @description Takes a person's session and no bot's token. It is the same single value as who is responsible for the bot's email, so who is named reads its earlier email too; `hasEmail` says whether there is any, and a screen says so first. Who answers for a registered bot is its owner and cannot be named: that, and a person who is no active member, is 400 `bot.answerer`. What is open moves to who is named, and the change is recorded (ADR-0483 decision 7).
+         *
+         *     It turns off the bot's automation on new email (garam-server ADR-0476 decision 19).
          */
         put: operations["setBotAnswerer"];
         post?: never;
@@ -4458,7 +4470,9 @@ export interface paths {
          * Allow or deny a call that waits, send it again or end it. Requires that the caller answers for the bot.
          * @description Takes a person's session and no bot's token (ADR-0483 decisions 10 and 11). The request names what was shown, by its `digest` and the `revision` of the call, and the press. It carries no argument: garam makes the call with those it kept.
          *
-         *     A press of another revision, or one the call does not offer, changes nothing and is answered with the call as it is, so a request sent twice and a card left open elsewhere send nothing again. Another digest is 409 `connection.call_changed`. Before garam hands the call over it asks every check again; what is refused is `canceled`, with `reason`. An ask of another, and one that is not there, are 404.
+         *     The revision is read first: a press of another revision, or one the call does not offer, changes nothing and is answered with the call as it is, so a request sent twice and a card left open elsewhere send nothing again. Another digest is 409 `connection.call_changed`. Before garam hands the call over it asks every check again; what is refused is `canceled`, with `reason`. An ask of another, and one that is not there, are 404.
+         *
+         *     `allow` may be answered as `handing`, and a screen then reads the call again by `getConnectionCall`.
          */
         post: operations["answerConnectionCall"];
         delete?: never;
@@ -4480,6 +4494,8 @@ export interface paths {
         /**
          * Disconnect an app and forget its tokens. Requires the `owner` or `admin` role.
          * @description Deletes the connection, its sealed tokens and its allow list, and from then on no access token is issued for it. Where the provider names a revocation endpoint, garam asks it to revoke the refresh token first (RFC 7009); a provider that refuses or cannot be reached does not keep the connection. An access token a gateway already holds lapses on its own, within five minutes of its issue at most (ADR-0342). A name the organization does not hold answers 404. Authorized as `iam:org.update` on the organization.
+         *
+         *     Its calls that wait are `canceled` (ADR-0483 decision 11).
          */
         delete: operations["deleteConnection"];
         options?: never;
@@ -9039,11 +9055,18 @@ export interface paths {
         /**
          * Begin a run of the caller's registered bot. Takes a person's session alone.
          * @description A run is one piece of work a bot is at (ADR-0481, garam-server ADR-0475). The desktop begins one before it starts the bot, and garam makes its ID, which the desktop then says in the claim `bot_run` of each assertion of that run (`requestIssuerToken`). It is asked for the caller's own bot, any other being 404.
+         *
          *     A run is `owner`, a turn of the caller's own, or it is for the rows of the bot's Inbox that `rows` names, or it goes on in place of `after`, a run of this bot that ended, whose askers, mark, depth and conversation it takes. Exactly one of the three is given, else 400. Of rows garam reads who asked, whether outside words are in it and how deep it is itself, and nothing the desktop says takes any of that back. `outside` can say that outside words are in the run and never that they are not.
+         *
          *     For rows it refuses with 403 `bot.outside_words` where one bears the mark and is no task confirmed at its version (`confirmTask`), `bot.no_asker` where who asked is not known, is more than 20 or may not start the bot, and `bot.too_deep` past depth 10; with 409 `bot.started` where the first has started a run or is closed; and with 429, and `Retry-After`, past a limit. A refusal starts nothing, and the row goes on waiting. Of rows with other askers it takes those with the askers of the first, and answers which.
+         *
          *     `after` is for a run that garam ended as `cut_off` because it was not renewed while the desktop still had it, and for no other: one that ended in another way is 409 `bot.run_state`, and so is one that was told to stop, one whose work `restartBotRun` started again, and one that another run went on in place of already. Every check of `rows` but `bot.started` is made again, and the hour of given work is counted from the first of these runs.
+         *
          *     `id` is drawn by the desktop: the same request sent again answers the run it made, with `stop` true where that has ended, and another request with the same `id` is 409 `bot.run_state`. A run not renewed for two minutes is ended as `cut_off`. From a session's first run on, an assertion of that session that names none is refused with `bot.no_run`.
+         *
          *     A garam of before answers 404.
+         *
+         *     Rows of `call` are all of one run that asked, else 400. The run that begins takes its kind and its askers, the mark of every run there was in the conversation, and the greatest depth of them. It is not refused for the mark and counts in no limit. It goes on in the conversation of the run that asked only where those askers may (garam-server ADR-0477 decision 10), which `follows` says.
          */
         post: operations["beginBotRun"];
         delete?: never;
@@ -9809,6 +9832,8 @@ export interface paths {
          * @description One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100. Rows are of one link where their `link` is the same without its locator. A link is answered with its latest 20 rows, and `more` names those that have more; with `link`, the rows of that link alone are listed, the latest first, and `pageSize` counts rows, at most 100. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right. The bot reads it and its owner does, and it is not found for anyone else. Mail and a message to the bot have a row of the kind `mail`, whose `of` is the ID `listRegisteredBotMail` lists it by: that list is where the bot reads and takes it. The rows a bot has not started on, `started=false`, are what may start it, and there is no other list of that (ADR-0481 decision 3). A page's title, and any other words of it, are answered to a bot's token only where it also has `iam:document.read`, and are `hidden` without it.
          *
          *     A row of an email or of a send is in a bot's list only where everybody who asked in its run may read that email, in a chat's run too. For a credential that names no run it is left out. As a send that waited ends, the bot has a row of the kind `event`, of `email_send`, whose link names the send, and `getBotEmailSend` says how it ended.
+         *
+         *     Once the last ask of a run was answered or ended (ADR-0483 decision 9), the bot has one row for each call of it, of the kind `event`, whose `of` is `call` with the call's ID, and `started` false. It holds no argument and no word of the service.
          */
         get: operations["listBotInbox"];
         put?: never;
@@ -11629,6 +11654,8 @@ export interface components {
             name?: string;
             /** @description The organization or project a thing is in, or where a team's role applies. */
             place?: components["schemas"]["AccessLogName"];
+            /** @description Of a bot's connector, `allow` or `ask`. */
+            value?: string;
         };
         /** @description The sign-in a person acted by. */
         AccessLogSignIn: {
@@ -11680,7 +11707,7 @@ export interface components {
             /** @description Who asked an organization's bot, where `who` is one. */
             askedBy?: components["schemas"]["AccessLogName"][];
             kind: components["schemas"]["AccessLogKind"];
-            /** @description What was done. Of a change, the `operationId` of the operation that made it. Where no operation is known: `org_created`, `member_added`, `member_removed`, `member_role_changed`, `member_suspended` or `member_resumed`; of a connection, `connected`, `reconnected`, `disconnected`, `allow_list_changed` or `reconnect_needed`; of a skill, `skill_applied`, `skill_changed` or `skill_deleted`; of what a bot reaches, `bot_reach_changed`; of what garam did by itself, `invitation_expired`. Of a line that undid another, the event names what was done, and `undoes` says that it undid. Of a rule's write, `rule.created`, `rule.version-added`, `rule.activated`, `rule.deactivated`, `rule.renamed`, `rule.rolled-back` or `rule.removed`. Of a refusal, the action that was denied, such as `iam:audit.read`. Of an opening, `bot.chat-opened` or `bot.mailbox-opened`. Of what garam's staff read, `staff.read` for one thing and `staff.listed` for a list, with `item` what was read or listed. A reader shows an event it does not know by its `kind`. */
+            /** @description What was done. Of a change, the `operationId` of the operation that made it. Where no operation is known: `org_created`, `member_added`, `member_removed`, `member_role_changed`, `member_suspended` or `member_resumed`; of a connection, `connected`, `reconnected`, `disconnected`, `allow_list_changed` or `reconnect_needed`; of a skill, `skill_applied`, `skill_changed` or `skill_deleted`; of what a bot reaches, `bot_reach_changed`; of what garam did by itself, `invitation_expired`. Of a line that undid another, the event names what was done, and `undoes` says that it undid. Of a rule's write, `rule.created`, `rule.version-added`, `rule.activated`, `rule.deactivated`, `rule.renamed`, `rule.rolled-back` or `rule.removed`. Of a refusal, the action that was denied, such as `iam:audit.read`. Of an opening, `bot.chat-opened` or `bot.mailbox-opened`. Of a call of a connection, `connection.call`. Of what garam's staff read, `staff.read` for one thing and `staff.listed` for a list, with `item` what was read or listed. A reader shows an event it does not know by its `kind`. */
             event: string;
             /** @description What the event was done to; of a line about the whole organization, the organization itself. Absent only where the caller may not read the thing or none is known; a reader then shows the `kind`. Of a line of kind `staff` it is always there, its `name` only where the caller may read the thing. */
             item?: components["schemas"]["AccessLogName"];
@@ -11717,6 +11744,17 @@ export interface components {
             undoneBy?: components["schemas"]["AccessLogUndo"];
             /** @description Absent on every line in this version. */
             undoes?: components["schemas"]["AccessLogUndone"];
+            /** @description Of a call of a connection, what was called; `item` is the connection. */
+            call?: {
+                /** @description The service's name of the tool. */
+                tool: string;
+                /** @description Whether it only read; absent means it did not. */
+                reads?: boolean;
+                /** @description Who pressed; absent where nobody was asked. */
+                allowedBy?: components["schemas"]["AccessLogName"];
+                /** @description How it ended, as `ConnectionCall.state`. */
+                state?: string;
+            };
         };
         AccessLogPage: {
             lines: components["schemas"]["AccessLogLine"][];
@@ -13643,13 +13681,13 @@ export interface components {
              */
             status: "connected" | "reconnect_needed";
             allowList: components["schemas"]["ConnectionAllowList"];
-            /** @description The account at the service that the connection acts as; absent where the service names none. */
+            /** @description The account at the service that the connection acts as; absent where the service names none, and for who holds neither `iam:org.update` nor `iam:bot.configure`. */
             account?: string;
             /** @description Whether garam calls the service itself and gives a gateway no token; absent means it does not. */
             tools?: boolean;
             /** @description What the service asks to be shown wherever its content is; absent where it asks nothing. A screen that does not draw the line of `ContentSource` offers no connection or provider that has this. */
             attribution?: components["schemas"]["Attribution"];
-            /** @description Which bots were given the connection, of those the list allows. Absent from a garam of before, where `allowList` alone says who may use it. */
+            /** @description All the bots that were given the connection, of those the list allows, told to who holds `iam:org.update` or `iam:bot.configure`. Absent from a garam of before, where `allowList` alone says who may use it. */
             givenBots?: components["schemas"]["GivenBot"][];
         };
         /** @description Which of the organization's bots may use a connection: all of them where `allBots` is true, and otherwise the bots `bots` names. */
@@ -14102,7 +14140,7 @@ export interface components {
             instance?: string;
             /** @description errorx kind, e.g. `not_found`, `permission_denied`. */
             kind: string;
-            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in, beginning a new list of remote devices in place of one, preparing or downloading a company's data, or allowing or changing what garam's staff read, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted, and every other operation of it once its erasing has begun; `org.services_busy`, on the 409 that says a service has not erased it yet, so the same request may be sent again. Changing an organization: `org.busy`, on the 409 that any operation changing who is in it or what they may do answers where others went on changing what the operation was decided by; nothing was done, and the same request may be sent again in a moment (garam-server ADR-0473 decision 7). Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Tasks (ADR-0475), by the rules of `lib/task`: `task.move`, `task.to`, `task.note`, `task.no_assignee`, `task.question`, `task.answer`, `task.title`, `task.text`, `task.text_long`, `task.due`, `task.links`, `task.readers`, `task.comment`, `task.mention`, `task.origin` and `task.org` on 400s; `task.party` and `task.comment_author` on 403s; `task.changed`, `task.moved`, `task.id`, `task.answered` and `task.question_withdrawn` on 409s; and `task.comments` on the 429 past the comments a task holds. `task.no_person`, on the 400 that refuses a task no person would be in; `task.errand_off` and `task.errand_forbidden` on 403s, and `task.errand_bot_off` and `task.errand_live` on 409s, from `giveTaskToMyBot`; `cowork.tasks_moving`, on the 503 while an organization's tasks are moved, with the time to ask again. Inbox: `inbox.your_turn`, on the 409 that refuses putting away a row with a question or a request still open. Services: `service.off`, on the 403 that every Cowork operation of an organization answers while Cowork is off, but those the `cowork` tag excepts; `org.tasks_not_moved`, on the 409 that refuses turning a service on or off before the organization's tasks are moved. Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Company data and staff (ADR-0484): `org_export_unconfigured`, on the 409 that says this garam keeps no files to make one of; `org_export_preparing`, on the 409 that says one is being prepared; `org_export_limit`, on the 429 past the 3 begun in 24 hours; `org_export_busy`, on the 409 that says the deployment has no room for another now; `org_export_state`, on the 409 of an operation a download's state does not allow; `staff_grant_over`, on the 409 that refuses changing a grant that has ended. Email (ADR-0482): `email_unconfigured`, on the 409 that says this garam has no email; `email.domain_name`, on the 400 for a name that cannot be connected; `email.domain_in_use`, on the 409 for one whose email goes elsewhere; `email.domain_limit`, on the 409 past the domains allowed; `email.domain_state`, on the 409 of a domain or address that cannot be used as it stands; `email.looked_recently`, on the 429 of a second look within a minute; `email.address_used`, on the 409 for an address given before; `email.address_reserved`, on the 400 for a reserved name; `email.responsible` and `email.reader`, on the 400 for who cannot be one; `email.has_responsible`, on the 409 of an operation for email nobody is responsible for; `email.send_reused` and `email.settings_changed`, on their 409s; `email.registration_ended`, on the 409 where a bot's registration ended; `email.attachment`, on the 400 where an attachment is no page or file of the organization; `email.off`, on the 409 where the bot's email is off; `email.too_large`, on the 400 for too many addresses or too much; `email.sending_stopped`, on the 409 of an organization garam stopped; `email.recipient_returned`, `email.recipient_reported` and `email.recipient_self`, on the 409 for an address that cannot be written to; `email.send_limit` and `email.confirmation_limit`, on the 429 past a limit of 24 hours; `email.send_state` and `email.send_changed`, on the 409 that refuses an answer to a send. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Runs of a bot (ADR-0481): `bot.run_over`, on the 403 that refuses a token of a run that ended, and the 409 that refuses `connection.no_value`, on the 409 where there is no value to choose; `connection.not_allowed`, on the 409 where a connection's list has not the bot; `connection.same_service`, on the 409 where the bot has the service another way; `connection.not_given` and `connection.blocked`, on the 403 that refuses a call of a connection; `connection.reconnect_needed`, `connection.no_token`, `connection.request_reused`, `connection.nobody_answers`, `connection.too_many_asks` and `connection.call_changed`, on their 409s; `connection.arguments_too_large`, on a 400; `connection.call_limit`, on a 429; `chat.call_card`, on the 409 where a call's card is answered as a chat's; `bot.answerer`, on the 400 where the named one cannot answer for the bot; renewing one; `bot.no_run`, on the 403 that refuses a token that names no run from a place that names them; `bot.outside_words`, on the 403 that says a thing came from outside and is read in a chat with a person alone; `bot.no_asker`, on the 403 where garam cannot say who asked, or whoever confirms may not chat with the bot; `bot.too_deep`, on the 403 past the depth of a chain; `bot.started`, on the 409 that says a row has started a run; `bot.run_state`, on the 409 that refuses starting a run again, or going on in its place, that was not broken off or was started again before, and beginning another by the same `id`; `bot.subscription`, on the 403 that refuses turning a bot on to anyone but whose subscription it runs on; `bot.work_changed` and `bot.work_by_hand`, on the 409s that refuse choosing who may give a bot work. Automations and waits: `automation.schedule` and `wait.time` on 400s, `automation.maker` on the 403 that refuses one that is not its maker's to change or to make, and `automation.changed`, `automation.too_many` and `wait.too_many` on 409s. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin. */
+            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in, beginning a new list of remote devices in place of one, preparing or downloading a company's data, or allowing or changing what garam's staff read, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted, and every other operation of it once its erasing has begun; `org.services_busy`, on the 409 that says a service has not erased it yet, so the same request may be sent again. Changing an organization: `org.busy`, on the 409 that any operation changing who is in it or what they may do answers where others went on changing what the operation was decided by; nothing was done, and the same request may be sent again in a moment (garam-server ADR-0473 decision 7). Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Tasks (ADR-0475), by the rules of `lib/task`: `task.move`, `task.to`, `task.note`, `task.no_assignee`, `task.question`, `task.answer`, `task.title`, `task.text`, `task.text_long`, `task.due`, `task.links`, `task.readers`, `task.comment`, `task.mention`, `task.origin` and `task.org` on 400s; `task.party` and `task.comment_author` on 403s; `task.changed`, `task.moved`, `task.id`, `task.answered` and `task.question_withdrawn` on 409s; and `task.comments` on the 429 past the comments a task holds. `task.no_person`, on the 400 that refuses a task no person would be in; `task.errand_off` and `task.errand_forbidden` on 403s, and `task.errand_bot_off` and `task.errand_live` on 409s, from `giveTaskToMyBot`; `cowork.tasks_moving`, on the 503 while an organization's tasks are moved, with the time to ask again. Inbox: `inbox.your_turn`, on the 409 that refuses putting away a row with a question or a request still open. Services: `service.off`, on the 403 that every Cowork operation of an organization answers while Cowork is off, but those the `cowork` tag excepts; `org.tasks_not_moved`, on the 409 that refuses turning a service on or off before the organization's tasks are moved. Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Company data and staff (ADR-0484): `org_export_unconfigured`, on the 409 that says this garam keeps no files to make one of; `org_export_preparing`, on the 409 that says one is being prepared; `org_export_limit`, on the 429 past the 3 begun in 24 hours; `org_export_busy`, on the 409 that says the deployment has no room for another now; `org_export_state`, on the 409 of an operation a download's state does not allow; `staff_grant_over`, on the 409 that refuses changing a grant that has ended. Email (ADR-0482): `email_unconfigured`, on the 409 that says this garam has no email; `email.domain_name`, on the 400 for a name that cannot be connected; `email.domain_in_use`, on the 409 for one whose email goes elsewhere; `email.domain_limit`, on the 409 past the domains allowed; `email.domain_state`, on the 409 of a domain or address that cannot be used as it stands; `email.looked_recently`, on the 429 of a second look within a minute; `email.address_used`, on the 409 for an address given before; `email.address_reserved`, on the 400 for a reserved name; `email.responsible` and `email.reader`, on the 400 for who cannot be one; `email.has_responsible`, on the 409 of an operation for email nobody is responsible for; `email.send_reused` and `email.settings_changed`, on their 409s; `email.registration_ended`, on the 409 where a bot's registration ended; `email.attachment`, on the 400 where an attachment is no page or file of the organization; `email.off`, on the 409 where the bot's email is off; `email.too_large`, on the 400 for too many addresses or too much; `email.sending_stopped`, on the 409 of an organization garam stopped; `email.recipient_returned`, `email.recipient_reported` and `email.recipient_self`, on the 409 for an address that cannot be written to; `email.send_limit` and `email.confirmation_limit`, on the 429 past a limit of 24 hours; `email.send_state` and `email.send_changed`, on the 409 that refuses an answer to a send. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Runs of a bot (ADR-0481): `bot.run_over`, on the 403 that refuses a token of a run that ended, and the 409 that refuses renewing one; `bot.no_run`, on the 403 that refuses a token that names no run from a place that names them; `bot.outside_words`, on the 403 that says a thing came from outside and is read in a chat with a person alone; `bot.no_asker`, on the 403 where garam cannot say who asked, or whoever confirms may not chat with the bot; `bot.too_deep`, on the 403 past the depth of a chain; `bot.started`, on the 409 that says a row has started a run; `bot.run_state`, on the 409 that refuses starting a run again, or going on in its place, that was not broken off or was started again before, and beginning another by the same `id`; `bot.subscription`, on the 403 that refuses turning a bot on to anyone but whose subscription it runs on; `bot.work_changed` and `bot.work_by_hand`, on the 409s that refuse choosing who may give Connectors (ADR-0483): `connection.no_value`, on the 409 that refuses `ask` where garam cannot ask first; `connection.not_allowed`, on the 409 where a connection's list has not the bot; `connection.same_service`, on the 409 where the bot has the service another way; `connection.not_given`, `connection.blocked` and `connection.no_token`, on the 403 that refuses a call of a connection or its token; `connection.reconnect_needed`, `connection.request_reused`, `connection.nobody_answers`, `connection.too_many_asks` and `connection.call_changed`, on their 409s; `connection.arguments_too_large`, on a 400; `connection.call_limit`, on a 429; `chat.call_card`, on the 409 where a call's card is answered as a chat's; `bot.answerer`, on the 400 where the named one cannot answer for the bot. a bot work. Automations and waits: `automation.schedule` and `wait.time` on 400s, `automation.maker` on the 403 that refuses one that is not its maker's to change or to make, and `automation.changed`, `automation.too_many` and `wait.too_many` on 409s. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin. */
             reason?: string;
             /** @description A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document. */
             path?: string;
@@ -14505,7 +14543,7 @@ export interface components {
             requestId?: string;
             /** Format: date-time */
             sentAt: string;
-            /** @description The connections whose content was read for it and whose provider asks for attribution; absent where none was. */
+            /** @description The connections whose content was read in the run or in an earlier one of the same conversation and whose provider asks for attribution; absent where none was. */
             contentFrom?: components["schemas"]["ContentSource"][];
             /** @description The identifier of the card this message answers, where it was made by `answerChatCard`. */
             card?: string;
@@ -14580,7 +14618,7 @@ export interface components {
             connection: string;
             /** @description The service's name of the tool. */
             tool: string;
-            /** @description The tool's arguments, 64 KiB at most. */
+            /** @description The tool's arguments, 64 KiB at most, kept digit for digit. */
             arguments: {
                 [key: string]: unknown;
             };
@@ -14595,6 +14633,8 @@ export interface components {
             label?: string;
             /** @description As the bot gave it: any JSON value, shown in full. */
             value: unknown;
+            /** @description The value as it is sent: a string's own characters, else its JSON, digit for digit. A screen shows `text`, in full, and draws a control character or one that reorders text visibly. */
+            text: string;
         };
         /** @description What is asked, told to who answers for the bot, and to the bot that asked. */
         ConnectionCallAsked: {
@@ -14603,10 +14643,10 @@ export interface components {
             arguments: components["schemas"]["ConnectionCallArgument"][];
             /** @description The bot's line of why; its words, not garam's. */
             why?: string;
-            /** @description The digest of the service, the account, the connection, the tool and the arguments, which an answer names. */
+            /** @description The digest of the service, the account, the connection as it was last connected, the tool and the arguments, which an answer names. */
             digest: string;
         };
-        /** @description A call of a tool of a connection (ADR-0483 decisions 6 to 12). One that waits for a press is kept; a call that goes at once is answered once, to the bot. */
+        /** @description A call of a tool of a connection (ADR-0483 decisions 6 to 12). Every call but a read is kept, and `readConnectionCall` reads it. A read is answered once; its `id` opens nothing. */
         ConnectionCall: {
             id: string;
             /** @description The organization's identifier. */
@@ -14616,8 +14656,14 @@ export interface components {
             /** @description The connection's name. */
             connection: string;
             provider?: string;
+            /** @description The service's name to show. */
+            service: string;
             /** @description The service's name of the tool. */
             tool: string;
+            /** @description The service's own title of the tool; absent where it has none, and `tool` is shown. */
+            toolTitle?: string;
+            /** @description Whether it sends words to somebody, by what the deployment says of the tool; absent means a screen speaks of a change. */
+            sends?: boolean;
             /** @description `<connection>__<tool>`. */
             name?: string;
             /** @description Whether the call only reads; absent means it does not. */
@@ -14638,7 +14684,7 @@ export interface components {
             presses?: string[];
             /** @description Absent for who reads only that it waits, and once the arguments were deleted, 30 days after it ended. */
             asked?: components["schemas"]["ConnectionCallAsked"];
-            /** @description Of `canceled` and `failed`, why, as a code; absent where none is known. It is no closed list: a screen that does not know a value says that it was not sent. */
+            /** @description Of `canceled`, `failed` and `unclear`, why. Of `canceled`: `stopped`, `chat_deleted`, `task_over`, `bot_gone`, `asker_gone`, `connection_gone`, `blocked`. Of `failed`: `not_handed`, `refused`, `reconnect_needed`. Of `unclear`: `no_answer`, `service_failed`. It is no closed list: a screen that does not know a value shows the sentence of `state` alone. */
             reason?: string;
             /** @description The service's own words of a call that `failed` or is `unclear`, shown as the service's, as plain text with no link. Told to who `asked` is told to. */
             words?: string;
@@ -14646,6 +14692,8 @@ export interface components {
             answer?: string;
             /** @description Whether `answer` was cut at 256 KiB; absent means it was not. */
             cut?: boolean;
+            /** @description The connections whose content was read in the run or in an earlier one of the same conversation and whose provider asks for attribution; absent where none was. Told to who `asked` is told to. */
+            contentFrom?: components["schemas"]["ContentSource"][];
         };
         ConnectionCallAnswer: {
             /** @description The `asked.digest` the caller was shown. */
@@ -14666,9 +14714,9 @@ export interface components {
             given: boolean;
             /** @description `allow` goes at once; `ask` sends or changes by a press. Absent where the bot has not the connection or there is no value to choose. It is no closed list: a screen that does not know a value shows it as `ask`. */
             value?: string;
-            /** @description Why there is no value to choose: `shell`, a connection the bot uses from its shell, which cannot be asked; `not_isolated`, a bot that runs without isolation. Absent where there is one. It is no closed list: a screen that does not know a value says that garam cannot ask before the bot uses it. */
+            /** @description Why there is no value to choose: `shell`, a connection the bot uses from its shell, which cannot be asked. Absent where there is one. It is no closed list: a screen that does not know a value says that garam cannot ask before the bot uses it. */
             noValue?: string;
-            /** @description Why its calls are refused now: `reconnect_needed` or `blocked` by a rule of the organization's. Absent where they are not. It is no closed list: a screen that does not know a value says that it cannot be used. */
+            /** @description Why its calls are refused now: `reconnect_needed` or `blocked` by a rule of the organization's, or `same_service`, where the bot has the service another way. Absent where they are not. It is no closed list: a screen that does not know a value says that it cannot be used. */
             unusable?: string;
             /** @description What the provider asks to be shown. A screen that does not draw the line of `ContentSource` offers no connection that has this. */
             attribution?: components["schemas"]["Attribution"];
@@ -14679,22 +14727,22 @@ export interface components {
         };
         BotConnectionSettings: {
             /**
-             * @description Left out, it is `ask` where the connection has a value to choose.
+             * @description What the person chose; there is no default. Where garam cannot ask first (`noValue`), `allow` alone is taken.
              * @enum {string}
              */
-            value?: "allow" | "ask";
+            value: "allow" | "ask";
         };
         BotAnswerer: {
             /** @description Who the bot's asks go to; absent where nobody, and a call that would be asked is refused. */
             answerer?: components["schemas"]["TaskPerson"];
             /** @description Whether somebody else can be named, which a cluster's bot alone allows. */
             settable: boolean;
-            /** @description Whether the bot has email, which who is named reads; absent means a screen says that they may. */
+            /** @description Whether garam keeps any email of the bot, also where its email is off; who is named reads it. Absent means a screen says that they may. */
             hasEmail?: boolean;
         };
         BotAnswererSettings: {
-            /** @description A person's GRN. Left out, nobody is named. */
-            answerer?: string;
+            /** @description The GRN of an active member. Nobody is taken off without another in their place. */
+            answerer: string;
         };
         /** @description A bot that was given a connection. */
         GivenBot: {
@@ -14720,7 +14768,7 @@ export interface components {
             /** @description The digest of what the card does and shows, which an answer names. */
             revision: string;
             /**
-             * @description `withdrawn` is one the bot took back by asking again.
+             * @description `withdrawn` is one taken back by asking again, or ended with nobody's answer.
              * @enum {string}
              */
             state: "open" | "answered" | "withdrawn";
@@ -14734,9 +14782,9 @@ export interface components {
              * @description Of the kind `automation`, the one it shows, which the person asked reads whole by `getBotAutomation`. One changed since the card was made changes `revision`.
              */
             automation?: string;
-            /** @description Of the kind `call`, the call it draws, as `getConnectionCall` answers it to the reader. It is answered by `answerConnectionCall` and not by `answerChatCard`; `choices` and `facts` are empty, and so is `message` for who is not told why. */
+            /** @description Of the kind `call`, the call it draws, as `getConnectionCall` answers it to the reader. It is answered by `answerConnectionCall` and not by `answerChatCard`; `choices` and `facts` are empty, and so is `message` for who is not told why. The card is `open` while the call is `waiting`, `handing`, `failed` or `unclear`, `answered` once it is `done`, `denied` or `ended`, and `withdrawn` once it is `canceled` or `lapsed`; `answer` is absent. A press names `call.revision`, never the card's. `message` is garam's one line that the bot asked to use a connector, and never the bot's words, which are `call.asked.why`. */
             call?: components["schemas"]["ConnectionCall"];
-            /** @description The connections whose content was read for it and whose provider asks for attribution; absent where none was. */
+            /** @description The connections whose content was read in the run or in an earlier one of the same conversation and whose provider asks for attribution; absent where none was. */
             contentFrom?: components["schemas"]["ContentSource"][];
             answer?: components["schemas"]["ChatCardAnswer"];
             /** Format: date-time */
@@ -16465,7 +16513,7 @@ export interface components {
             endedAt?: string;
             /** @description What the bot said at the end of given work, as `getBotRun` answers it to who asked. */
             said?: string;
-            /** @description The connections whose content was read for it and whose provider asks for attribution; absent where none was. */
+            /** @description The connections whose content was read in the run or in an earlier one of the same conversation and whose provider asks for attribution; absent where none was. Told to who `said` is told to. */
             contentFrom?: components["schemas"]["ContentSource"][];
             mayStop: boolean;
             mayRestart: boolean;
@@ -16510,6 +16558,11 @@ export interface components {
             outside: components["schemas"]["OutsideWords"];
             /** @description garam's name of the conversation of given work, which the bot goes on in where it has it and else begins. Absent for `owner`. */
             conversation?: string;
+            /**
+             * Format: uuid
+             * @description The run whose asks were answered, which the desktop goes on in the conversation of. Absent where it is to begin a new one, and for any other run.
+             */
+            follows?: string;
             /** @description Whether the run is to be stopped, its ways closed and its processes ended. */
             stop: boolean;
         };
@@ -16744,7 +16797,7 @@ export interface components {
              * @description It is no closed list: a screen that does not know a value draws the link alone and no button.
              * @enum {string}
              */
-            type: "move" | "comment" | "question" | "card" | "mail" | "request" | "event" | "company" | "email" | "email_send" | "email_notice" | "call";
+            type: "move" | "comment" | "question" | "card" | "mail" | "request" | "event" | "company" | "email" | "email_send" | "email_notice" | "call" | "connection_notice";
             id: string;
             /**
              * @description Which move, with `type` `move`.
@@ -16764,6 +16817,11 @@ export interface components {
              * @enum {string}
              */
             emailNotice?: "responsible_changed" | "reader_added" | "unreadable";
+            /**
+             * @description With `type` `connection_notice`, what is told of a connection: it was made again with another account or more scopes, to who may configure each bot that has it; who connected it left, to the administrators; nobody answers for a bot whose call would be asked, once, to who may configure it (ADR-0483 decision 7). It is no closed list: a screen that does not know a value draws the link alone. Such a row has the kind `event`.
+             * @enum {string}
+             */
+            connectionNotice?: "account_changed" | "connector_left" | "nobody_answers";
         };
         /** @description The question of a row, while it is open. Its words are material to read. */
         InboxAsk: {
@@ -16814,7 +16872,7 @@ export interface components {
             ask?: components["schemas"]["InboxAsk"];
             outcome?: components["schemas"]["InboxOutcome"];
             /**
-             * @description `none` on a row of an email. What one line sent from the row becomes: an answer to its question, a comment on its task, one mail back to who sent its mail, a reply on the page by Cowork's own operation, or nothing. A reply by mail goes by the operation that already sends mail to that sender, after which the row is done; a sender who cannot be answered gives `none`. From a bot's row it takes the bot's right to send mail and keeps the rules of any mail it sends. It is no closed list: a screen that does not know a value draws the link alone and no button.
+             * @description `none` on a row of an email or of a call. What one line sent from the row becomes: an answer to its question, a comment on its task, one mail back to who sent its mail, a reply on the page by Cowork's own operation, or nothing. A reply by mail goes by the operation that already sends mail to that sender, after which the row is done; a sender who cannot be answered gives `none`. From a bot's row it takes the bot's right to send mail and keeps the rules of any mail it sends. It is no closed list: a screen that does not know a value draws the link alone and no button.
              * @enum {string}
              */
             reply: "answer" | "comment" | "mail" | "page" | "none";
@@ -16833,6 +16891,8 @@ export interface components {
              * @description Until when the reader put it off; absent where they did not.
              */
             later?: string;
+            /** @description The connections whose content was read in the run or in an earlier one of the same conversation and whose provider asks for attribution; absent where none was. */
+            contentFrom?: components["schemas"]["ContentSource"][];
         };
         Inbox: {
             rows: components["schemas"]["InboxRow"][];
@@ -16858,8 +16918,9 @@ export interface components {
         };
         /**
          * @description What a task, a row or a preview leads to. Inside garam it is the GRN of the thing, with a locator where it is a place in it:
-         *     `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, and takes `#comment=<id>`: `<copy>` is the ID the server gave that copy, not the page's on the owner's PC and no share's, so a page shared again after its copy was deleted has another link and the old one is `hidden`. Only the copy's owner and those it is shared with read it. A copy is of no organization, so this form is on a row without `org` alone, and no task links it. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>`, `#request=<id>` or `#call=<id>` is a chat with a bot, a mail of it, what it asks to be let do or a call that it asks to make; a seat is named by its own GRN likewise. `grn:<org>/iam/org-export/<id>` is a download of the organization's data and `grn:<org>/iam/staff-grant/<id>` a grant to garam's staff. They are on a row of kind `company` alone, and no task links them. Its `preview` is `read` and its `title` the organization's name for every reader; an owner alone opens it.
+         *     `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, and takes `#comment=<id>`: `<copy>` is the ID the server gave that copy, not the page's on the owner's PC and no share's, so a page shared again after its copy was deleted has another link and the old one is `hidden`. Only the copy's owner and those it is shared with read it. A copy is of no organization, so this form is on a row without `org` alone, and no task links it. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>`, `#request=<id>` or `#call=<id>` is a chat with a bot, a mail of it, what it asks to be let do or a call that it asks to make; a seat is named by its own GRN likewise. The `preview` of `#call=` is `hidden` for who may not read the call, and no row's `line` holds an argument. `grn:<org>/iam/org-export/<id>` is a download of the organization's data and `grn:<org>/iam/staff-grant/<id>` a grant to garam's staff. They are on a row of kind `company` alone, and no task links them. Its `preview` is `read` and its `title` the organization's name for every reader; an owner alone opens it.
          *     `grn:<org>/iam/bot/<bot>/email-thread/<id>` is a thread of a bot's email, with `#email=<id>` or `#send=<id>` a place in it, and `grn:<org>/iam/email-domain/<id>` an email domain. Its `preview` is `hidden` for anybody who may not read that email, and the title is then empty.
+         *     `grn:<org>/iam/connection/<name>` is a connection of the organization.
          *     Outside garam it is an `https` address.
          *     Two links are the same where they are equal as text. A search by `link` compares without the locator.
          */
@@ -17854,6 +17915,8 @@ export interface components {
         bot: string;
         /** @description A key's fingerprint, its base64url SHA-256 RFC 7638 thumbprint. */
         kid: string;
+        /** @description The call's `id`. */
+        connectionCallID: string;
         /** @description An app connection's name within its organization: 1 to 63 lower-case letters, digits and hyphens, starting and ending with a letter or digit, as a gateway names it when it asks for an access token (ADR-0342). */
         connection: string;
         /** @description An OCI registry's host as a plugin reference names it, in lower case, with its port where the reference names one, such as `ghcr.io` or `registry.example.com:5000`. */
@@ -25643,7 +25706,7 @@ export interface operations {
                 /** @description Bot identifier (the last GRN segment). */
                 bot: components["parameters"]["bot"];
                 /** @description The call's `id`. */
-                call: string;
+                call: components["parameters"]["connectionCallID"];
             };
             cookie?: never;
         };
@@ -25702,8 +25765,8 @@ export interface operations {
                 org: components["parameters"]["org"];
                 /** @description Bot identifier (the last GRN segment). */
                 bot: components["parameters"]["bot"];
-                /** @description The connection's name. */
-                connection: string;
+                /** @description An app connection's name within its organization: 1 to 63 lower-case letters, digits and hyphens, starting and ending with a letter or digit, as a gateway names it when it asks for an access token (ADR-0342). */
+                connection: components["parameters"]["connection"];
             };
             cookie?: never;
         };
@@ -25739,8 +25802,8 @@ export interface operations {
                 org: components["parameters"]["org"];
                 /** @description Bot identifier (the last GRN segment). */
                 bot: components["parameters"]["bot"];
-                /** @description The connection's name. */
-                connection: string;
+                /** @description An app connection's name within its organization: 1 to 63 lower-case letters, digits and hyphens, starting and ending with a letter or digit, as a gateway names it when it asks for an access token (ADR-0342). */
+                connection: components["parameters"]["connection"];
             };
             cookie?: never;
         };
@@ -25830,7 +25893,7 @@ export interface operations {
                 /** @description Organization identifier (the last GRN segment). */
                 org: components["parameters"]["org"];
                 /** @description The call's `id`. */
-                call: string;
+                call: components["parameters"]["connectionCallID"];
             };
             cookie?: never;
         };
@@ -25859,7 +25922,7 @@ export interface operations {
                 /** @description Organization identifier (the last GRN segment). */
                 org: components["parameters"]["org"];
                 /** @description The call's `id`. */
-                call: string;
+                call: components["parameters"]["connectionCallID"];
             };
             cookie?: never;
         };

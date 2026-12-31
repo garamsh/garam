@@ -55,7 +55,19 @@ export function SharedPageScreen({
 }) {
   const t = useT();
   const { spoken } = useLanguage();
-  const read = useCallback(() => calls.page(share), [calls, share]);
+  // The share is over, as against a read that did not get through.
+  const [ended, setEnded] = useState(false);
+  const read = useCallback(async () => {
+    try {
+      const answer = await calls.page(share);
+      setEnded(false);
+      return answer;
+    } catch (error) {
+      const { cause } = error as { cause?: { status?: number } };
+      setEnded(cause?.status === 404);
+      throw error;
+    }
+  }, [calls, share]);
   const page = useRead(read);
   const [exporting, setExporting] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -88,7 +100,7 @@ export function SharedPageScreen({
       commentsState: page.data.commentsState,
     }),
   };
-  if (!page.data || !lines) {
+  if (!page.data && !ended) {
     if (!page.failure) return <RowsLoading />;
     return (
       <div className="flex flex-col items-start gap-3 p-6">
@@ -103,9 +115,10 @@ export function SharedPageScreen({
     );
   }
   const data = page.data;
-  const name = data.name || t("cowork.untitled");
+  const name = data?.name || t("cowork.untitled");
   const mayEdit =
-    data.role === ShareRole.RoleEdit || data.role === ShareRole.RoleManage;
+    !ended &&
+    (data?.role === ShareRole.RoleEdit || data?.role === ShareRole.RoleManage);
   const save = async (text: string, version: number) => {
     try {
       await calls.change(share, text, version);
@@ -116,46 +129,65 @@ export function SharedPageScreen({
   };
   return (
     <article className="mx-auto w-full max-w-3xl px-9 py-8">
-      <div className="flex items-start justify-between gap-3">
-        <h1 className="page-title break-words">{name}</h1>
-        <div className="flex gap-2">
-          {mayEdit && (
-            <Button variant="outline" onClick={() => setEditing(true)}>
-              {t("cowork.edit")}
-            </Button>
-          )}
-          <Button variant="outline" onClick={() => setExporting(true)}>
-            {t("cowork.export")}
+      {ended || !data || !lines ? (
+        <div className="flex flex-col items-start gap-3">
+          <p role="alert" className="text-xs text-danger">
+            {t("cowork.sharedEnded")}
+          </p>
+          <Button variant="ghost" onClick={gone}>
+            {t("cowork.home")}
           </Button>
         </div>
-      </div>
-      <p className="mt-1 mb-6 text-xs text-muted-foreground">
-        {data.ownerName}{" "}
-        {edited(data.changedAt, new Date(), spoken, t("cowork.justNow"))}
-      </p>
-      <SharedLines
-        page={lines}
-        data={data}
-        calls={commentCalls}
-        replies={replies}
-        reread={refresh}
-        go={go}
-      />
-      {editing && (
+      ) : (
+        <>
+          <div className="flex items-start justify-between gap-3">
+            <h1 className="page-title break-words">{name}</h1>
+            <div className="flex gap-2">
+              {mayEdit && (
+                <Button variant="outline" onClick={() => setEditing(true)}>
+                  {t("cowork.edit")}
+                </Button>
+              )}
+              <Button variant="outline" onClick={() => setExporting(true)}>
+                {t("cowork.export")}
+              </Button>
+            </div>
+          </div>
+          <p className="mt-1 mb-6 text-xs text-muted-foreground">
+            {data.ownerName}{" "}
+            {edited(data.changedAt, new Date(), spoken, t("cowork.justNow"))}
+          </p>
+          {page.failure && (
+            <p role="alert" className="mb-3 text-xs text-danger">
+              {t("cowork.readFailed", { reason: page.failure })}
+            </p>
+          )}
+          <SharedLines
+            page={lines}
+            data={data}
+            calls={commentCalls}
+            replies={replies}
+            reread={refresh}
+            go={go}
+          />
+          {exporting && (
+            <ExportDialog
+              cowork={exporter}
+              node={{ id: share, name }}
+              close={() => setExporting(false)}
+            />
+          )}
+        </>
+      )}
+      {editing && data && (
         <SharedPageEdit
           name={name}
-          body={body}
+          body={ended ? "" : body}
           version={data.version}
           mayEdit={mayEdit}
+          ended={ended}
           save={save}
           close={() => setEditing(false)}
-        />
-      )}
-      {exporting && (
-        <ExportDialog
-          cowork={exporter}
-          node={{ id: share, name }}
-          close={() => setExporting(false)}
         />
       )}
     </article>

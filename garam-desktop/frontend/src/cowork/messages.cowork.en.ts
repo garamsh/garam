@@ -23,6 +23,11 @@ export const coworkEn = {
   "cowork.files": "Files",
   "cowork.sharedWithMe": "Shared with you",
   "cowork.editBody": "Page text",
+  "cowork.sharedEnded": "This page is no longer shared with you.",
+  "cowork.discardTitle": "Discard what you wrote?",
+  "cowork.discardBody": "It has not been saved, and cannot be brought back.",
+  "cowork.keepWriting": "Keep writing",
+  "cowork.discard": "Discard",
   "cowork.sharedMoved":
     "The page changed since you began. Copy what you wrote, then close and open Edit again.",
   "cowork.sharedNoEdit":

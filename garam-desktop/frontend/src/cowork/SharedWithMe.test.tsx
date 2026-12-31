@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -37,6 +38,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   localStorage.clear();
 });
 
@@ -293,4 +295,85 @@ test("a copy's comments are asked of its share", async () => {
   await waitFor(() =>
     expect(list).toHaveBeenCalledWith({ share: "s-copy" }, expect.anything()),
   );
+});
+
+test("what was typed is given up only at the person's word", async () => {
+  await openCopy(calls([copy]));
+  await write("Pack two tents.");
+
+  fireEvent.keyDown(field(), { key: "Escape" });
+  expect(field().value).toBe("Pack two tents.");
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+
+  for (const name of ["Close", "Cancel"]) {
+    fireEvent.click(screen.getByRole("button", { name }));
+    const asked = await screen.findByRole("alertdialog", {
+      name: "Discard what you wrote?",
+    });
+    fireEvent.click(
+      within(asked).getByRole("button", { name: "Keep writing" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(field().value).toBe("Pack two tents.");
+  }
+
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("textbox", { name: "Page text" })).toBeNull(),
+  );
+});
+
+test("an editor with nothing typed closes without asking", async () => {
+  await openCopy(calls([copy]));
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+
+  fireEvent.keyDown(await screen.findByRole("textbox", { name: "Page text" }), {
+    key: "Escape",
+  });
+
+  await waitFor(() =>
+    expect(screen.queryByRole("textbox", { name: "Page text" })).toBeNull(),
+  );
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+// A copy whose later reads fail as `now` says.
+const failing = (now: { failure?: Error }) => ({
+  ...calls([copy]),
+  page: async () => {
+    if (now.failure) throw now.failure;
+    return { ...copy, body: "Pack the tent." };
+  },
+});
+const readAgain = () => act(() => vi.advanceTimersByTimeAsync(15_000));
+
+test("a share that ended takes the page back, and keeps what was typed", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const now: { failure?: Error } = {};
+  await openCopy(failing(now));
+  await write("Pack two tents.");
+
+  now.failure = refusal(404, "no such share");
+  await readAgain();
+
+  expect(field().value).toBe("Pack two tents.");
+  expect(save().disabled).toBe(true);
+  expect(
+    screen.getAllByText("This page is no longer shared with you."),
+  ).toHaveLength(2);
+  expect(screen.queryByText("Pack the tent.")).toBeNull();
+});
+
+test("a read that did not get through leaves the page, and says so", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const now: { failure?: Error } = {};
+  await openCopy(failing(now));
+
+  now.failure = refusal(0, "the platform is out of reach");
+  await readAgain();
+
+  expect(screen.getByRole("alert").textContent).toContain("out of reach");
+  expect(screen.getByText("Pack the tent.")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
 });

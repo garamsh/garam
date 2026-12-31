@@ -38,3 +38,7 @@ Interface 3 does not change: its NET-1 says what a workspace must not reach at l
 
 - Bots on a public network cannot do their work because a service they need is beside the PC.
 - A VPN gives an interface a prefix of 8 bits or longer that takes in services Bots need.
+
+## Errata
+
+- 2026-12-31: item 2 takes every route without a gateway for a network beside an interface. Two that the kernel lists with no `RTA_GATEWAY` are none, and neither counts. A route over several routers has their gateways in `RTA_MULTIPATH`, so its network is behind them. A route to a single address, of length 128, as the kernel makes for the other end of an interface with a peer, names no network.

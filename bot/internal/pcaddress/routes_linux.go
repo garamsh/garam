@@ -16,7 +16,7 @@ const protocolRA = 9
 var routeTable = syscall.NetlinkRIB
 
 // besideRoutes are the IPv6 networks of the routes with no gateway that the kernel made for an interface or a
-// router's word did, of every table.
+// router's word did, of every table. One to a single address names no network.
 func besideRoutes() ([]netip.Prefix, error) {
 	rib, err := routeTable(syscall.RTM_GETROUTE, syscall.AF_INET6)
 	if err != nil {
@@ -34,7 +34,7 @@ func besideRoutes() ([]netip.Prefix, error) {
 		route := (*syscall.RtMsg)(unsafe.Pointer(&m.Data[0]))
 		// A kernel without IPv6 answers with the routes of other families.
 		if route.Family != syscall.AF_INET6 || route.Type != syscall.RTN_UNICAST ||
-			route.Protocol != syscall.RTPROT_KERNEL && route.Protocol != protocolRA {
+			route.Dst_len == 128 || route.Protocol != syscall.RTPROT_KERNEL && route.Protocol != protocolRA {
 			continue
 		}
 		attributes, err := syscall.ParseNetlinkRouteAttr(&m)
@@ -42,17 +42,20 @@ func besideRoutes() ([]netip.Prefix, error) {
 			return nil, fmt.Errorf("read a route: %w", err)
 		}
 		// Every address there is, which has no destination of its own.
-		to := netip.IPv6Unspecified()
+		to, direct := netip.IPv6Unspecified(), true
 		for _, a := range attributes {
-			if a.Attr.Type == syscall.RTA_DST {
+			switch a.Attr.Type {
+			case syscall.RTA_DST:
 				to, _ = netip.AddrFromSlice(a.Value)
+			case syscall.RTA_GATEWAY, syscall.RTA_MULTIPATH: // Each of several ways has a gateway in IPv6.
+				direct = false
 			}
 		}
 		network := netip.PrefixFrom(to, int(route.Dst_len))
 		if !network.IsValid() {
 			return nil, fmt.Errorf("read a route: %d bits of %s are no network", route.Dst_len, to)
 		}
-		if !slices.ContainsFunc(attributes, func(a syscall.NetlinkRouteAttr) bool { return a.Attr.Type == syscall.RTA_GATEWAY }) {
+		if direct {
 			networks = append(networks, network)
 		}
 	}

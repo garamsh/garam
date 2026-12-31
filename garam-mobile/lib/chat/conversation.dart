@@ -117,60 +117,80 @@ class _ConversationState extends State<Conversation> {
               ),
             ],
           );
-    Widget padded(ChatEntry entry, ChatEntry? next) => Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: ConversationMeasures.side,
-      ),
-      child: switch (entry) {
-        OwnerWords() => whole(
-          entry,
-          entry.rest,
-          OwnerWordsView(
-            entry,
-            gapBelow: !_isLine(next),
-            onTakeBack: () => widget.onTakeBack(entry.id),
-            onSendAgain: () => widget.onSendAgain(entry.id),
+    Widget padded(ChatEntry? previous, ChatEntry entry, ChatEntry? next) =>
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: ConversationMeasures.side,
           ),
-        ),
-        StaysOnHost() => Padding(
-          padding: const EdgeInsets.only(bottom: ConversationMeasures.gap),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: ConversationMeasures.keptLine,
+          child: switch (entry) {
+            OwnerWords() => whole(
+              entry,
+              entry.rest,
+              OwnerWordsView(
+                entry,
+                gapBelow: !_isLine(next),
+                onTakeBack: () => widget.onTakeBack(entry.id),
+                onSendAgain: () => widget.onSendAgain(entry.id),
+              ),
             ),
-            child: Center(
-              child: Text(
-                Words.of(context).staysOnHost,
-                textAlign: TextAlign.center,
-                style: ConversationMeasures.time.style(
-                  paletteOf(context).mutedForeground,
+            StaysOnHost() => Padding(
+              padding: const EdgeInsets.only(bottom: ConversationMeasures.gap),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: ConversationMeasures.keptLine,
+                ),
+                child: Center(
+                  child: Text(
+                    Words.of(context).staysOnHost,
+                    textAlign: TextAlign.center,
+                    style: ConversationMeasures.time.style(
+                      paletteOf(context).mutedForeground,
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
-        ),
-        WorkLine() => WorkLineView(
-          entry,
-          now: widget.now,
-          onOpen: widget.chat.pcOn && entry.steps > 0
-              ? () => widget.onSteps(entry.work)
-              : null,
-        ),
-        SendLine() => SendLineView(pc: widget.chat.pc, onOpen: widget.onAllow),
-        BotReply() => whole(
-          entry,
-          entry.rest,
-          ReplyView(entry, botName: widget.chat.botName, now: widget.now),
-        ),
-      },
-    );
+            WorkLine() => Padding(
+              // Words of the owner, or the end, stand as far from it as
+              // from a reply.
+              padding: EdgeInsets.only(
+                bottom: next == null || next is OwnerWords
+                    ? ConversationMeasures.gap - WorkMeasures.reachBelow
+                    : 0,
+              ),
+              child: WorkLineView(
+                entry,
+                now: widget.now,
+                onOpen: widget.chat.pcOn && entry.steps > 0
+                    ? () => widget.onSteps(entry.work)
+                    : null,
+              ),
+            ),
+            SendLine() => SendLineView(
+              pc: widget.chat.pc,
+              onOpen: widget.onAllow,
+              gapAbove: switch (previous) {
+                // A reply and the line of a work hold their own room.
+                WorkLine() when widget.onAllow == null =>
+                  SendLineMeasures.namedTop,
+                WorkLine() || BotReply() => 0,
+                _ => ConversationMeasures.gap,
+              },
+            ),
+            BotReply() => whole(
+              entry,
+              entry.rest,
+              ReplyView(entry, botName: widget.chat.botName, now: widget.now),
+            ),
+          },
+        );
     Widget item(int index) {
       final entry = entries[index];
-      final said = padded(entry, entries.elementAtOrNull(index + 1));
       final previous = index == 0 ? null : entries[index - 1];
+      final said = padded(previous, entry, entries.elementAtOrNull(index + 1));
       return KeyedSubtree(
         key: ValueKey(entry.id),
-        child: _isLine(previous) && entry is BotReply
+        child: previous is WorkLine && (entry is BotReply || entry is SendLine)
             ? Raised(by: WorkMeasures.reachBelow, child: said)
             : said,
       );

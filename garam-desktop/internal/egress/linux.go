@@ -54,12 +54,13 @@ func (g *Gateway) give(ctx context.Context, path string, err error) error {
 	return g.bridged(g.linux.Put(ctx, filepath.Base(path), content))
 }
 
-// take removes the file at path, from garam's Linux first.
+// take removes the file at path, from garam's Linux first. One that is
+// off has none.
 func (g *Gateway) take(ctx context.Context, path string) error {
 	if g.linux != "" && g.said(filepath.Base(path)) {
 		ctx, cancel := context.WithTimeout(ctx, g.limit)
 		defer cancel()
-		if err := g.linux.Remove(ctx, filepath.Base(path)); err != nil {
+		if err := g.linux.Remove(ctx, filepath.Base(path)); err != nil && !g.linux.Off() {
 			return g.bridged(err)
 		}
 	}

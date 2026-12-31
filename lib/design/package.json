@@ -16,6 +16,7 @@
     "./settings/*": "./src/settings/*",
     "./seats/*": "./src/seats/*",
     "./skills/*": "./src/skills/*",
+    "./roles/*": "./src/roles/*",
     "./bots/*": "./src/bots/*",
     "./chat/*": "./src/chat/*",
     "./pdfjs-assets": "./src/pdfjs-assets.mjs",

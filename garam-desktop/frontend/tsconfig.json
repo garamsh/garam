@@ -26,7 +26,8 @@
       "@garam/design/seats/*": ["../../lib/design/src/seats/*"],
       "@garam/design/skills/*": ["../../lib/design/src/skills/*"],
       "@garam/design/chat/*": ["../../lib/design/src/chat/*"],
-      "@garam/design/permissions/*": ["../../lib/design/src/permissions/*"]
+      "@garam/design/permissions/*": ["../../lib/design/src/permissions/*"],
+      "@garam/design/roles/*": ["../../lib/design/src/roles/*"]
     }
   },
   "include": ["src", "vite.config.ts"]

@@ -1102,6 +1102,72 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "listOrgExports", Method: "GET", Path: "/v1/orgs/{org}/exports",
+		Words: []string{"exports"}, Verb: "list", Short: "List the downloads of an organization's data, newest first. Requires an owner.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"id", "state", "requestedBy.grn", "requestedBy.name", "requestedAt", "startedAt", "readyAt", "failedAt", "canceledAt", "deletedAt", "expiresAt", "size", "passedCount"},
+		Rows:    "exports",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListOrgExportsRequest(server, path[0], nil)
+		},
+	},
+	{
+		ID: "deleteOrgExport", Method: "DELETE", Path: "/v1/orgs/{org}/exports/{export}",
+		Words: []string{"exports"}, Verb: "delete", Short: "Delete a download that is ready. Requires an owner.",
+		Args: []string{"export"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewDeleteOrgExportRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "cancelOrgExport", Method: "POST", Path: "/v1/orgs/{org}/exports/{export}/cancellation",
+		Words: []string{"exports", "cancellation"}, Verb: "cancel", Short: "Cancel a download that is being prepared. Requires an owner.",
+		Args: []string{"export"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewCancelOrgExportRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "listOrgExportPassed", Method: "GET", Path: "/v1/orgs/{org}/exports/{export}/passed",
+		Words: []string{"exports", "passed"}, Verb: "list", Short: "List what could not be put in a download. Requires an owner.",
+		Args: []string{"export"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"kind", "id", "link", "title"},
+		Rows:    "passed",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListOrgExportPassedRequest(server, path[0], path[1], nil)
+		},
+	},
+	{
+		ID: "listStaffGrants", Method: "GET", Path: "/v1/orgs/{org}/staff-grants",
+		Words: []string{"staff-grants"}, Verb: "list", Short: "List what garam's staff were allowed to read, newest first. Requires an owner.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"id", "state", "allowedBy.grn", "allowedBy.name", "reason", "startedAt", "endsAt", "endedAt", "endedBy.grn", "endedBy.name"},
+		Rows:    "grants",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListStaffGrantsRequest(server, path[0], nil)
+		},
+	},
+	{
+		ID: "endStaffAccess", Method: "DELETE", Path: "/v1/orgs/{org}/staff-grants/{grant}",
+		Words: []string{"staff-grants"}, Verb: "end", Short: "End what garam's staff are allowed to read, at once. Requires an owner.",
+		Args: []string{"grant"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewEndStaffAccessRequest(server, path[0], path[1])
+		},
+	},
+	{
 		ID: "listApps", Method: "GET", Path: "/v1/orgs/{org}/apps",
 		Words: []string{"apps"}, Verb: "list", Short: "List the apps an organization may install. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,
@@ -2222,7 +2288,7 @@ var apiOperations = []apiOperation{
 		Words: []string{"installations", "instances", "declarations"}, Verb: "delete", Short: "Tombstone a declaration, which has the instance delete its object. Requires the `admin` role.",
 		Args: []string{"installation", "instance", "declaration"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
-			return sdk.NewDeleteInstanceDeclarationRequest(server, path[0], path[1], path[2], path[3])
+			return sdk.NewDeleteInstanceDeclarationRequest(server, path[0], path[1], path[2], path[3], nil)
 		},
 	},
 	{
@@ -5430,7 +5496,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"id", "org", "orgName", "at", "kind", "link", "of.type", "of.id", "of.move", "of.event", "of.mentioned", "from.id", "from.name", "from.bot", "from.standing", "title", "line", "turn", "ask.question", "ask.text", "outcome.at", "outcome.takenBack", "outcome.label", "outcome.words", "reply", "edited", "deleted", "outside", "started", "preview", "read", "done", "later"},
+		Columns: []string{"id", "org", "orgName", "at", "kind", "link", "senderKnown", "of.type", "of.id", "of.move", "of.event", "of.mentioned", "of.company", "of.emailNotice", "from.address", "from.id", "from.name", "from.bot", "from.standing", "title", "line", "turn", "ask.question", "ask.text", "outcome.at", "outcome.takenBack", "outcome.label", "outcome.words", "reply", "edited", "deleted", "outside", "started", "preview", "read", "done", "later"},
 		Rows:    "rows",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListMyInboxRequest(server, nil)
@@ -5452,6 +5518,162 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "listEmailDomains", Method: "GET", Path: "/v1/orgs/{org}/email-domains",
+		Words: []string{"email-domains"}, Verb: "list", Short: "List an organization's email domains. Requires `iam:email-domain.manage`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"id", "name", "state", "receives", "botCount", "blockedBy", "lookedAt", "changedAt", "endsAt"},
+		Rows:    "domains",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListEmailDomainsRequest(server, path[0], nil)
+		},
+	},
+	{
+		ID: "getEmailDomain", Method: "GET", Path: "/v1/orgs/{org}/email-domains/{domain}",
+		Words: []string{"email-domains"}, Verb: "get", Short: "Read an email domain and its records. Requires `iam:email-domain.manage`.",
+		Args: []string{"domain"}, FromOrg: true,
+		Columns: []string{"id", "name", "state", "receives", "botCount", "blockedBy", "lookedAt", "changedAt", "endsAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetEmailDomainRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "checkEmailDomain", Method: "POST", Path: "/v1/orgs/{org}/email-domains/{domain}/check",
+		Words: []string{"email-domains"}, Verb: "check", Short: "Look at a domain's records now. Requires `iam:email-domain.manage`.",
+		Args: []string{"domain"}, FromOrg: true,
+		Columns: []string{"id", "name", "state", "receives", "botCount", "blockedBy", "lookedAt", "changedAt", "endsAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewCheckEmailDomainRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "askForEmailDomain", Method: "POST", Path: "/v1/orgs/{org}/email-domain-requests",
+		Words: []string{"email-domain-requests"}, Verb: "ask", Short: "Ask the administrators to connect an email domain.",
+		Args: []string(nil), FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewAskForEmailDomainRequest(server, path[0])
+		},
+	},
+	{
+		ID: "listEmailAddresses", Method: "GET", Path: "/v1/orgs/{org}/email-addresses",
+		Words: []string{"email-addresses"}, Verb: "list", Short: "List the addresses an organization forwards to its bots. Requires `iam:email-domain.manage`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"id", "address", "kind", "confirmed", "forwardingAddress", "bot.grn", "bot.name", "question.link", "question.code", "question.askedAt"},
+		Rows:    "addresses",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListEmailAddressesRequest(server, path[0], nil)
+		},
+	},
+	{
+		ID: "getEmailAddress", Method: "GET", Path: "/v1/orgs/{org}/email-addresses/{address}",
+		Words: []string{"email-addresses"}, Verb: "get", Short: "Read a forwarded address and its setup. Requires `iam:email-domain.manage`.",
+		Args: []string{"address"}, FromOrg: true,
+		Columns: []string{"id", "address", "kind", "confirmed", "forwardingAddress", "bot.grn", "bot.name", "question.link", "question.code", "question.askedAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetEmailAddressRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "getBotEmail", Method: "GET", Path: "/v1/orgs/{org}/bots/{bot}/email",
+		Words: []string{"bots", "email"}, Verb: "get", Short: "Read whether a bot has email, and its settings. Requires reading it or configuring the bot.",
+		Args: []string{"bot"}, FromOrg: true,
+		Columns: []string{"on", "available", "value", "responsible.grn", "responsible.name", "mayRead", "mayConfigure", "version", "sendingStopped"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetBotEmailRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "listUnownedEmail", Method: "GET", Path: "/v1/orgs/{org}/unowned-email",
+		Words: []string{"unowned-email"}, Verb: "list", Short: "List the bots whose email nobody is responsible for. Requires `iam:email-domain.manage`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"bot.grn", "bot.name", "threads"},
+		Rows:    "bots",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListUnownedEmailRequest(server, path[0], nil)
+		},
+	},
+	{
+		ID: "listBotEmailThreads", Method: "GET", Path: "/v1/orgs/{org}/bots/{bot}/email/threads",
+		Words: []string{"bots", "email", "threads"}, Verb: "list", Short: "List a bot's email threads, the newest first. Requires `iam:email.read`.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "spam", In: "query", Kind: "boolean", Required: false, Help: "List the spam folder in place of the threads."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"id", "subject", "lastAt", "count", "waiting"},
+		Rows:    "threads",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListBotEmailThreadsRequest(server, path[0], path[1], nil)
+		},
+	},
+	{
+		ID: "getBotEmailThread", Method: "GET", Path: "/v1/orgs/{org}/bots/{bot}/email/threads/{thread}",
+		Words: []string{"bots", "email", "threads"}, Verb: "get", Short: "Read an email thread, the oldest email first. Requires `iam:email.read`.",
+		Args: []string{"bot", "thread"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"id", "at", "direction", "from.address", "from.ascii", "from.name", "replyTo.address", "replyTo.ascii", "replyTo.name", "subject", "text", "senderKnown", "truncated", "automatic", "virus", "spam", "send"},
+		Rows:    "emails",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetBotEmailThreadRequest(server, path[0], path[1], path[2], nil)
+		},
+	},
+	{
+		ID: "getBotEmailAttachment", Method: "GET", Path: "/v1/orgs/{org}/bots/{bot}/email/messages/{email}/attachments/{attachment}",
+		Words: []string{"bots", "email", "messages", "attachments"}, Verb: "get", Short: "Read an attachment of an email. Requires `iam:email.read`.",
+		Args: []string{"bot", "email", "attachment"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetBotEmailAttachmentRequest(server, path[0], path[1], path[2], path[3])
+		},
+	},
+	{
+		ID: "listBotEmailSends", Method: "GET", Path: "/v1/orgs/{org}/bots/{bot}/email/sends",
+		Words: []string{"bots", "email", "sends"}, Verb: "list", Short: "List what a bot sent or asked to send, the newest first. Requires `iam:email.read`.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "state", In: "query", Kind: "string", Required: false, Help: "List the sends in this state alone."},
+			{Name: "thread", In: "query", Kind: "string", Required: false, Help: "List the sends of this thread alone."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"id", "state", "revision", "thread", "from.id", "from.address", "from.kind", "from.confirmed", "from.forwardingAddress", "fromName", "replyTo", "subject", "text", "createdAt", "lapsesAt", "again"},
+		Rows:    "sends",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListBotEmailSendsRequest(server, path[0], path[1], nil)
+		},
+	},
+	{
+		ID: "getBotEmailSend", Method: "GET", Path: "/v1/orgs/{org}/bots/{bot}/email/sends/{send}",
+		Words: []string{"bots", "email", "sends"}, Verb: "get", Short: "Read a send, with all of what goes and why it waits. Requires `iam:email.read`.",
+		Args: []string{"bot", "send"}, FromOrg: true,
+		Columns: []string{"id", "state", "revision", "thread", "from.id", "from.address", "from.kind", "from.confirmed", "from.forwardingAddress", "fromName", "replyTo", "subject", "text", "createdAt", "lapsesAt", "again"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetBotEmailSendRequest(server, path[0], path[1], path[2])
+		},
+	},
+	{
+		ID: "getBotEmailSendAttachment", Method: "GET", Path: "/v1/orgs/{org}/bots/{bot}/email/sends/{send}/attachments/{attachment}",
+		Words: []string{"bots", "email", "sends", "attachments"}, Verb: "get", Short: "Read an attachment of a send, as it goes. Requires `iam:email.read`.",
+		Args: []string{"bot", "send", "attachment"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewGetBotEmailSendAttachmentRequest(server, path[0], path[1], path[2], path[3])
+		},
+	},
+	{
 		ID: "listBotInbox", Method: "GET", Path: "/v1/orgs/{org}/bots/{bot}/inbox",
 		Words: []string{"bots", "inbox"}, Verb: "list", Short: "List a bot's Inbox. Requires `iam:task.read`.",
 		Args: []string{"bot"}, FromOrg: true,
@@ -5463,7 +5685,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"id", "org", "orgName", "at", "kind", "link", "of.type", "of.id", "of.move", "of.event", "of.mentioned", "from.id", "from.name", "from.bot", "from.standing", "title", "line", "turn", "ask.question", "ask.text", "outcome.at", "outcome.takenBack", "outcome.label", "outcome.words", "reply", "edited", "deleted", "outside", "started", "preview", "read", "done", "later"},
+		Columns: []string{"id", "org", "orgName", "at", "kind", "link", "senderKnown", "of.type", "of.id", "of.move", "of.event", "of.mentioned", "of.company", "of.emailNotice", "from.address", "from.id", "from.name", "from.bot", "from.standing", "title", "line", "turn", "ask.question", "ask.text", "outcome.at", "outcome.takenBack", "outcome.label", "outcome.words", "reply", "edited", "deleted", "outside", "started", "preview", "read", "done", "later"},
 		Rows:    "rows",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListBotInboxRequest(server, path[0], path[1], nil)

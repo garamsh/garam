@@ -18737,7 +18737,7 @@ type ClientInterface interface {
 
 	// DecideDeviceCodeWithBody Approve or deny a device sign-in as the signed-in user.
 	//
-	// What the console's `/device` page sends once the person reads the code their CLI printed (ADR-0120). Approving signs that CLI in as this user, so the page says what is being approved: anyone who gets a person to approve a code they did not start signs a CLI in as them. A code no live, undecided authorization holds answers 404, whether it was never issued, has lapsed or is decided. The code is read without case, separator or surrounding space.
+	// What the console's `/device` page sends once the person reads the code their CLI printed (ADR-0120). Approving signs that CLI in as this user, so the page says what is being approved: anyone who gets a person to approve a code they did not start signs a CLI in as them. A code no live, undecided authorization holds answers 404, whether it was never issued, has lapsed or is decided. The code is read without case, separator or surrounding space. A device sign-in is approved in a browser: only a browser session may call this, and a CLI's, a desktop's or a phone's session answers 403.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -18746,7 +18746,7 @@ type ClientInterface interface {
 
 	// DecideDeviceCode Approve or deny a device sign-in as the signed-in user.
 	//
-	// What the console's `/device` page sends once the person reads the code their CLI printed (ADR-0120). Approving signs that CLI in as this user, so the page says what is being approved: anyone who gets a person to approve a code they did not start signs a CLI in as them. A code no live, undecided authorization holds answers 404, whether it was never issued, has lapsed or is decided. The code is read without case, separator or surrounding space.
+	// What the console's `/device` page sends once the person reads the code their CLI printed (ADR-0120). Approving signs that CLI in as this user, so the page says what is being approved: anyone who gets a person to approve a code they did not start signs a CLI in as them. A code no live, undecided authorization holds answers 404, whether it was never issued, has lapsed or is decided. The code is read without case, separator or surrounding space. A device sign-in is approved in a browser: only a browser session may call this, and a CLI's, a desktop's or a phone's session answers 403.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -26473,7 +26473,7 @@ func (c *Client) RequestDeviceCodeWithFormdataBody(ctx context.Context, body Req
 
 // DecideDeviceCodeWithBody Approve or deny a device sign-in as the signed-in user.
 //
-// What the console's `/device` page sends once the person reads the code their CLI printed (ADR-0120). Approving signs that CLI in as this user, so the page says what is being approved: anyone who gets a person to approve a code they did not start signs a CLI in as them. A code no live, undecided authorization holds answers 404, whether it was never issued, has lapsed or is decided. The code is read without case, separator or surrounding space.
+// What the console's `/device` page sends once the person reads the code their CLI printed (ADR-0120). Approving signs that CLI in as this user, so the page says what is being approved: anyone who gets a person to approve a code they did not start signs a CLI in as them. A code no live, undecided authorization holds answers 404, whether it was never issued, has lapsed or is decided. The code is read without case, separator or surrounding space. A device sign-in is approved in a browser: only a browser session may call this, and a CLI's, a desktop's or a phone's session answers 403.
 //
 // Takes any type of body and a specified content type.
 //
@@ -26492,7 +26492,7 @@ func (c *Client) DecideDeviceCodeWithBody(ctx context.Context, contentType strin
 
 // DecideDeviceCode Approve or deny a device sign-in as the signed-in user.
 //
-// What the console's `/device` page sends once the person reads the code their CLI printed (ADR-0120). Approving signs that CLI in as this user, so the page says what is being approved: anyone who gets a person to approve a code they did not start signs a CLI in as them. A code no live, undecided authorization holds answers 404, whether it was never issued, has lapsed or is decided. The code is read without case, separator or surrounding space.
+// What the console's `/device` page sends once the person reads the code their CLI printed (ADR-0120). Approving signs that CLI in as this user, so the page says what is being approved: anyone who gets a person to approve a code they did not start signs a CLI in as them. A code no live, undecided authorization holds answers 404, whether it was never issued, has lapsed or is decided. The code is read without case, separator or surrounding space. A device sign-in is approved in a browser: only a browser session may call this, and a CLI's, a desktop's or a phone's session answers 403.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -74017,7 +74017,7 @@ type ClientWithResponsesInterface interface {
 
 	// DecideDeviceCodeWithBodyWithResponse Approve or deny a device sign-in as the signed-in user.
 	//
-	// What the console's `/device` page sends once the person reads the code their CLI printed (ADR-0120). Approving signs that CLI in as this user, so the page says what is being approved: anyone who gets a person to approve a code they did not start signs a CLI in as them. A code no live, undecided authorization holds answers 404, whether it was never issued, has lapsed or is decided. The code is read without case, separator or surrounding space.
+	// What the console's `/device` page sends once the person reads the code their CLI printed (ADR-0120). Approving signs that CLI in as this user, so the page says what is being approved: anyone who gets a person to approve a code they did not start signs a CLI in as them. A code no live, undecided authorization holds answers 404, whether it was never issued, has lapsed or is decided. The code is read without case, separator or surrounding space. A device sign-in is approved in a browser: only a browser session may call this, and a CLI's, a desktop's or a phone's session answers 403.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -74026,7 +74026,7 @@ type ClientWithResponsesInterface interface {
 
 	// DecideDeviceCodeWithResponse Approve or deny a device sign-in as the signed-in user.
 	//
-	// What the console's `/device` page sends once the person reads the code their CLI printed (ADR-0120). Approving signs that CLI in as this user, so the page says what is being approved: anyone who gets a person to approve a code they did not start signs a CLI in as them. A code no live, undecided authorization holds answers 404, whether it was never issued, has lapsed or is decided. The code is read without case, separator or surrounding space.
+	// What the console's `/device` page sends once the person reads the code their CLI printed (ADR-0120). Approving signs that CLI in as this user, so the page says what is being approved: anyone who gets a person to approve a code they did not start signs a CLI in as them. A code no live, undecided authorization holds answers 404, whether it was never issued, has lapsed or is decided. The code is read without case, separator or surrounding space. A device sign-in is approved in a browser: only a browser session may call this, and a CLI's, a desktop's or a phone's session answers 403.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -82795,6 +82795,8 @@ type DecideDeviceCodeResponse struct {
 	ApplicationproblemJSON400 *Error
 	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
 	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
 }
@@ -82807,6 +82809,11 @@ func (r DecideDeviceCodeResponse) GetApplicationproblemJSON400() *Error {
 // GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
 func (r DecideDeviceCodeResponse) GetApplicationproblemJSON401() *Error {
 	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r DecideDeviceCodeResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
 }
 
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
@@ -127064,7 +127071,7 @@ func (c *ClientWithResponses) RequestDeviceCodeWithFormdataBodyWithResponse(ctx 
 
 // DecideDeviceCodeWithBodyWithResponse Approve or deny a device sign-in as the signed-in user.
 //
-// What the console's `/device` page sends once the person reads the code their CLI printed (ADR-0120). Approving signs that CLI in as this user, so the page says what is being approved: anyone who gets a person to approve a code they did not start signs a CLI in as them. A code no live, undecided authorization holds answers 404, whether it was never issued, has lapsed or is decided. The code is read without case, separator or surrounding space.
+// What the console's `/device` page sends once the person reads the code their CLI printed (ADR-0120). Approving signs that CLI in as this user, so the page says what is being approved: anyone who gets a person to approve a code they did not start signs a CLI in as them. A code no live, undecided authorization holds answers 404, whether it was never issued, has lapsed or is decided. The code is read without case, separator or surrounding space. A device sign-in is approved in a browser: only a browser session may call this, and a CLI's, a desktop's or a phone's session answers 403.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -127079,7 +127086,7 @@ func (c *ClientWithResponses) DecideDeviceCodeWithBodyWithResponse(ctx context.C
 
 // DecideDeviceCodeWithResponse Approve or deny a device sign-in as the signed-in user.
 //
-// What the console's `/device` page sends once the person reads the code their CLI printed (ADR-0120). Approving signs that CLI in as this user, so the page says what is being approved: anyone who gets a person to approve a code they did not start signs a CLI in as them. A code no live, undecided authorization holds answers 404, whether it was never issued, has lapsed or is decided. The code is read without case, separator or surrounding space.
+// What the console's `/device` page sends once the person reads the code their CLI printed (ADR-0120). Approving signs that CLI in as this user, so the page says what is being approved: anyone who gets a person to approve a code they did not start signs a CLI in as them. A code no live, undecided authorization holds answers 404, whether it was never issued, has lapsed or is decided. The code is read without case, separator or surrounding space. A device sign-in is approved in a browser: only a browser session may call this, and a CLI's, a desktop's or a phone's session answers 403.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -140733,6 +140740,13 @@ func ParseDecideDeviceCodeResponse(rsp *http.Response) (*DecideDeviceCodeRespons
 			return nil, err
 		}
 		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest Error

@@ -16,12 +16,10 @@ import { coworkPort } from "../cowork/coworkPort";
 import { Inbox } from "../inbox/Inbox";
 import { InboxSeat } from "../inbox/InboxSeat";
 import type { SeatView } from "../core/registeredBots";
-import { Settings } from "../settings/Settings";
 import type { SkillCalls } from "../core/skillAdmin";
 import { seatSkillsPort, skillsPort } from "./skillsPort";
 import { coworkNode, fakeCowork } from "../testing/stubCowork";
 import { stubCore } from "../testing/stubCore";
-import { UpdatesProvider } from "../computer/updates";
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -120,54 +118,6 @@ test("each step of the screens is one call of the core, as the account", async (
   expect(core.members).toHaveBeenCalledWith("o1");
   expect(core.waiting).toHaveBeenCalledWith(SAM, "o1", "s1");
   expect(core.accept).toHaveBeenCalledWith(SAM, "o1", "s1", "k1", 2);
-});
-
-async function settings(skills: SkillCalls) {
-  const core = stubCore({ skills });
-  render(
-    <UpdatesProvider core={core}>
-      <Settings
-        core={core}
-        section="products"
-        show={() => {}}
-        changed={() => {}}
-        finding={false}
-        setFinding={() => {}}
-        retry={() => {}}
-        openPage={() => {}}
-        org={{ id: "o1", name: "Acme", joinedAt: "", registered: [] }}
-        role={{ role: "member" }}
-        account={{
-          signedIn: true,
-          person: { id: SAM, name: "Sam", orgs: [] },
-          signIn: () => {},
-          signOut: () => {},
-          rename: async () => {},
-          openAccount: async () => {},
-        }}
-      />
-    </UpdatesProvider>,
-  );
-  await act(async () => {});
-}
-
-const row = () => screen.queryByRole("button", { name: "Skills" });
-
-test("Settings offers Skills to whom the server says may apply them", async () => {
-  await settings(calls());
-  expect(row()).not.toBeNull();
-});
-
-test("Settings offers no Skills to who may not apply them", async () => {
-  await settings(
-    calls({ list: vi.fn(async () => ({ mayApply: false, items: [] })) }),
-  );
-  expect(row()).toBeNull();
-});
-
-test("Settings offers no Skills where the server has none", async () => {
-  await settings(calls({ list: unsupported }));
-  expect(row()).toBeNull();
 });
 
 const seat = (skillsWaiting: number) =>

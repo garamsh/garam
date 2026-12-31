@@ -36,26 +36,9 @@ export const organizationCore = {
   // The signed-in account's role there; empty while the organization
   // does not list it.
   organizationRole: async (id: string) => await OrganizationService.Role(id),
-  // The organization as the platform holds it, and the changes to it.
-  orgProfile: async (id: string) => await OrganizationService.Profile(id),
-  renameOrganization: async (id: string, name: string) => {
-    await OrganizationService.Rename(id, name);
-  },
-  setErrands: async (id: string, on: boolean) => {
-    await OrganizationService.SetErrands(id, on);
-  },
   // The organization's people with their roles, the signed-in account
   // marked.
   members: async (id: string) => await OrganizationService.Members(id),
-  setMemberRole: async (id: string, member: string, role: string) => {
-    await OrganizationService.SetMemberRole(id, member, role);
-  },
-  removeMember: async (id: string, member: string) => {
-    await OrganizationService.RemoveMember(id, member);
-  },
-  transferOwnership: async (id: string, member: string) => {
-    await OrganizationService.TransferOwnership(id, member);
-  },
   // The organization's month of the default bot cluster.
   botUsage: async (id: string) => await OrganizationService.BotUsage(id),
 };

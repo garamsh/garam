@@ -42,8 +42,8 @@ const draw = (over: Partial<Parameters<typeof CoworkHome>[0]> = {}) => {
 describe("edited", () => {
   it.each([
     [new Date(2026, 11, 24, 11, 59, 30), "just now"],
-    [new Date(2026, 11, 24, 11, 55), "5m ago"],
-    [new Date(2026, 11, 24, 9, 0), "3h ago"],
+    [new Date(2026, 11, 24, 11, 55), "5 min ago"],
+    [new Date(2026, 11, 24, 9, 0), "3 hr ago"],
     [new Date(2026, 11, 23, 23, 0), "yesterday"],
     [new Date(2026, 11, 21, 8, 0), "Monday"],
     [new Date(2026, 11, 15, 8, 0), "Dec 15"],
@@ -56,7 +56,7 @@ it("counts days in the named time zone", () => {
   // Both are 20 December in UTC; in Seoul the change was a day before.
   const at = "2026-12-20T14:00:00Z";
   const later = new Date("2026-12-20T16:00:00Z");
-  expect(edited(at, later, "en", "just now", "UTC")).toBe("2h ago");
+  expect(edited(at, later, "en", "just now", "UTC")).toBe("2 hr ago");
   expect(edited(at, later, "en", "just now", "Asia/Seoul")).toBe("yesterday");
 });
 
@@ -108,7 +108,7 @@ describe("CoworkHome", () => {
       ],
     });
     const row = screen.getByRole("button");
-    for (const said of ["Minutes", "Meetings", "Sam", "5m ago"])
+    for (const said of ["Minutes", "Meetings", "Sam", "5 min ago"])
       within(row).getByText(said);
     await userEvent.click(row);
     expect(go).toHaveBeenCalledWith("a");
@@ -212,11 +212,11 @@ describe("CoworkHome", () => {
           },
         ],
       });
-      expect(screen.getByRole("button")).toHaveTextContent("3m ago");
+      expect(screen.getByRole("button")).toHaveTextContent("3 min ago");
 
       act(() => void vi.advanceTimersByTime(2 * 60_000));
 
-      expect(screen.getByRole("button")).toHaveTextContent("5m ago");
+      expect(screen.getByRole("button")).toHaveTextContent("5 min ago");
     } finally {
       vi.useRealTimers();
     }

@@ -135,7 +135,7 @@ test.each([
     await within(window).findByText("Ship it on Friday");
     await waitFor(() =>
       expect(
-        !!within(window).queryByRole("button", { name: "Make a task" }),
+        !!within(window).queryByRole("button", { name: "Create task" }),
       ).toBe(offered),
     );
   },

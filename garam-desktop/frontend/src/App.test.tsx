@@ -641,7 +641,7 @@ function inOrganization(organizationRole: () => Promise<string>) {
   return openLink;
 }
 
-const consoleRow = { name: "garam console" };
+const consoleRow = { name: "Garam Console" };
 
 test.each(["owner", "admin"])(
   "offers the console to an %s and opens it in the browser",

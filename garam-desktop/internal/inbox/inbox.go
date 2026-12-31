@@ -85,8 +85,10 @@ const (
 	// SourceOrgCard is a card of a chat with a bot on a cluster.
 	SourceOrgCard = "org_card"
 	// SourceSeat is a seat that waits for the owner's answer.
-	SourceSeat    = "seat"
-	SourceAddress = "site_address"
+	SourceSeat = "seat"
+	// SourceSeatSkills is the skills a seat waits to have accepted.
+	SourceSeatSkills = "seat_skills"
+	SourceAddress    = "site_address"
 )
 
 // Subject is the move, comment, question or other thing a row is of.

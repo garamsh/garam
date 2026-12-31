@@ -272,6 +272,7 @@ func TestMyInboxService_ASeatThatWaitsForTheOwnerIsARow(t *testing.T) {
 			s.Accepted, s.Declined = &registeredbot.Terms{Version: 1}, 2
 		}),
 		seat("running", registeredbot.SeatFilled, func(*registeredbot.Seat) {}),
+		seat("skilled", registeredbot.SeatFilled, func(s *registeredbot.Seat) { s.SkillsWaiting = 1 }),
 	}
 	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
 	require.NoError(t, err)
@@ -282,7 +283,9 @@ func TestMyInboxService_ASeatThatWaitsForTheOwnerIsARow(t *testing.T) {
 
 	list := inboxList(t, s, false)
 
-	require.ElementsMatch(t, []string{"pc:seat:acme/asked", "pc:seat:acme/changed"}, rowIDs(list.Rows))
+	require.ElementsMatch(t, []string{
+		"pc:seat:acme/asked", "pc:seat:acme/changed", "pc:seat_skills:acme/skilled",
+	}, rowIDs(list.Rows))
 	assert.Equal(t, "Support", list.Rows[0].Title)
 	assert.Equal(t, "acme", list.Rows[0].Org)
 }

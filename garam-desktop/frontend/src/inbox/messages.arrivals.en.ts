@@ -23,6 +23,7 @@ export const arrivalsEn = {
   "arrivals.showDoneCount": "Show done ({n})",
   "arrivals.hideDone": "Hide done",
   "arrivals.empty": "Nothing has come",
+  "arrivals.opened": "Opened",
   "arrivals.choose": "Choose a line to read it",
   "arrivals.loading": "Reading the Inbox",
   "arrivals.failed": "The Inbox could not be read",

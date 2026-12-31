@@ -24,6 +24,7 @@ export const arrivalsKo: Record<keyof typeof arrivalsEn, string> = {
   "arrivals.showDoneCount": "완료 {n}개 보기",
   "arrivals.hideDone": "완료 접기",
   "arrivals.empty": "온 것이 없습니다",
+  "arrivals.opened": "열린 항목",
   "arrivals.choose": "읽을 줄을 고르세요",
   "arrivals.loading": "받은 편지함을 읽는 중",
   "arrivals.failed": "받은 편지함을 읽지 못했습니다",

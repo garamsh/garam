@@ -246,6 +246,12 @@ func (w *OwnerWaiting) rows(ctx context.Context) (out []inbox.Row, failed []stri
 		}
 		unread(inbox.SourceSeat, err)
 		for _, s := range seats {
+			// The organization's skills wait apart from the terms.
+			if s.SkillsWaiting > 0 {
+				row := waitingRow(inbox.SourceSeatSkills, "request", s.Organization+"/"+s.ID, s.Terms.At)
+				row.Org, row.Title = s.Organization, inbox.FirstLine(s.Terms.Name)
+				out = append(out, row)
+			}
 			if !seatWaits(s) {
 				continue
 			}

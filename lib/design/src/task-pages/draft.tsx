@@ -59,7 +59,11 @@ export function useDraft({
 }) {
   const { why } = useEnv();
   const [written, setWritten] = useState(() => blank(links));
-  const [people, setPeople] = useState<readonly Sender[]>([]);
+  // Who was read, and for which side of the window.
+  const [known, setKnown] = useState<{
+    personal: Written["personal"];
+    all: readonly Sender[];
+  }>();
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState<string>();
   const write = (part: Partial<Written>) =>
@@ -68,9 +72,9 @@ export function useDraft({
   useEffect(() => {
     if (!open) return;
     let gone = false;
-    setPeople([]);
-    port.people(written.personal).then(
-      (all) => !gone && setPeople(all),
+    const personal = written.personal;
+    port.people(personal).then(
+      (all) => !gone && setKnown({ personal, all }),
       (error: unknown) => !gone && setFailed(why(error)),
     );
     return () => {
@@ -78,6 +82,7 @@ export function useDraft({
     };
   }, [open, port, why, written.personal]);
 
+  const people = known?.personal === written.personal ? known.all : [];
   const assignee =
     people.find((one) => one.id === written.assignee) ?? people[0];
   const ready = !!written.title.trim() && !sending;

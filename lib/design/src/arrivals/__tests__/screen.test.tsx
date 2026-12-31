@@ -68,7 +68,8 @@ function show(
 }
 
 const line = (name: RegExp) => screen.findByRole("button", { name });
-const pane = () => within(screen.getByRole("main"));
+const pane = () =>
+  within(screen.getByRole("region", { name: "arrivals.opened" }));
 
 describe("InboxScreen", () => {
   it("opens a message as the exchange it is one of", async () => {

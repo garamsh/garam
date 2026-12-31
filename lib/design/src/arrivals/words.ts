@@ -26,6 +26,7 @@ export type Word =
   | "arrivals.hideDone"
   | "arrivals.empty"
   | "arrivals.choose"
+  | "arrivals.opened"
   | "arrivals.loading"
   | "arrivals.failed"
   | "arrivals.retry"

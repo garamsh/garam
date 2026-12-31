@@ -29,7 +29,9 @@ export function Thread({
   const [failed, setFailed] = useState<string>();
   // The latest row, so that a list read again does not start over.
   const at = useRef(row);
-  at.current = row;
+  useEffect(() => {
+    at.current = row;
+  });
   const end = useRef<HTMLDivElement>(null);
   const again = useCallback(
     () =>

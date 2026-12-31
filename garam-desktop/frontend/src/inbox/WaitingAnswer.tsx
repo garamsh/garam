@@ -17,6 +17,9 @@ import { OwnerAsk } from "./OwnerAsk";
 import { SiteAddressNotice } from "./SiteAddress";
 import { InboxSeat, type SeatCore, seatKey } from "./InboxSeat";
 import { seatsPort, useSeatsEnv } from "../teams/seatsPort";
+import { seatSkillsPort, useSkillsEnv } from "../skills/skillsPort";
+import { SeatSkills } from "@garam/design/skills/accept";
+import { SkillsProvider } from "@garam/design/skills/env";
 import {
   type Application,
   readApplications,
@@ -79,6 +82,14 @@ export function WaitingAnswer({
   const seatPort = useMemo(
     () => keeper && seatsPort(keeper, account),
     [keeper, account],
+  );
+  const skillsEnv = useSkillsEnv();
+  const skillsPort = useMemo(
+    () =>
+      cowork?.skills && account
+        ? seatSkillsPort(cowork.skills, account)
+        : undefined,
+    [cowork, account],
   );
   const [org = "", seatId = ""] = id.split("/");
   const applications = usePolled(
@@ -146,6 +157,30 @@ export function WaitingAnswer({
               addAccount={newAccount}
               done={after(seatsRead.refresh)}
             />
+          )
+        );
+      }
+      case "seat_skills": {
+        const seat = seatList?.find((one) => seatKey(one) === id);
+        return (
+          skillsPort &&
+          seat && (
+            <SkillsProvider env={skillsEnv}>
+              <SeatSkills
+                key={id}
+                port={skillsPort}
+                org={seat.organization}
+                seat={seat.id}
+                bot={
+                  participants?.find((one) => one.id === seat.bot)?.name ??
+                  seat.terms.name
+                }
+                done={after(() => {
+                  seatsRead.refresh();
+                  dispatchEvent(new Event(SEATS_CHANGED));
+                })}
+              />
+            </SkillsProvider>
           )
         );
       }

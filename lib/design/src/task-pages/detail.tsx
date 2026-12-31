@@ -393,6 +393,7 @@ function Asked({
         question.yours && (
           <Answers
             low
+            about={question.id}
             buttons={question.buttons.map((button, place) => ({
               ...button,
               press: () => answer({ button: place }),

@@ -38,7 +38,6 @@ export function NewMessage({ compose }: { compose: Composing }) {
   useEffect(() => {
     if (!open) return;
     let gone = false;
-    setUnread(undefined);
     compose.recipients().then(
       (read) => !gone && setPeople(read),
       (error: unknown) => !gone && setUnread(why(error)),
@@ -65,7 +64,14 @@ export function NewMessage({ compose }: { compose: Composing }) {
   };
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        // A failure of the last read is not said over the next one.
+        if (next) setUnread(undefined);
+        setOpen(next);
+      }}
+    >
       <PopoverTrigger asChild>
         <Button variant="outline" className="h-9 rounded-row px-3.5 text-sm">
           {t("arrivals.new")}

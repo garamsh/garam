@@ -1,6 +1,7 @@
 import { CheckIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 
+import { useHeld } from "../hooks/use-held";
 import { cn } from "../lib/class-names";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -56,6 +57,7 @@ export function Answers({
   why,
   sent: answered,
   low,
+  about,
 }: {
   buttons?: readonly (AskButton & { press: () => Promise<void> })[];
   finish?: { label: string; press: () => Promise<void> };
@@ -66,8 +68,14 @@ export function Answers({
   sent: () => void;
   // The lower row of a card: 36 pixels high, and no space over it.
   low?: boolean;
+  // The row the line is written to, under which it is held while the
+  // screen is left.
+  about: string;
 }) {
-  const [words, setWords] = useState("");
+  const [words, setWords, drop] = useHeld(
+    { org: "", screen: "arrivalsLine", id: about },
+    "",
+  );
   // The button that was pressed, or -1 for a line.
   const [sending, setSending] = useState<number>();
   const [gone, setGone] = useState(false);
@@ -77,6 +85,7 @@ export function Answers({
     setFailed(undefined);
     try {
       await call();
+      drop();
       setGone(true);
       answered();
     } catch (error) {

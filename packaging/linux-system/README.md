@@ -16,6 +16,7 @@ reproducible` checks.
 make build          # on Ubuntu, with mmdebstrap, squashfs-tools, cryptsetup-bin, cpio and zstd
 make reproducible   # a second build, compared with the first
 make test           # boots the x86-64 system on KVM
+make test-boot      # starts the system once without KVM, by emulating its processor
 ```
 
 ## What is made
@@ -131,5 +132,9 @@ another root hash or one changed byte must not start. A work disk that is
 newer, does not say its form, names it or the logins by a link or cannot be
 read is left as it was, and so is a system short of a disk and a disk that is
 empty only at its start. A disk whose making was cut off is made again, and one
-that was used and still says it is being made is not. The Windows system is built and compared, and no test
+that was used and still says it is being made is not.
+
+GitHub's arm64 runners give no KVM, so the arm64 system is started once by
+emulation, in the weekly run and before a publication, and only there: the daemon
+must answer and the system be as it says. The Windows system is built and compared, and no test
 here imports it.

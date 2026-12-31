@@ -6,6 +6,7 @@
 #   boot.sh pass <build>/macos <test disk>   the daemon answers and the tests pass
 #   boot.sh refused <build>/macos <disk>     a system that was changed does not start
 #
+# GARAM_VM_ACCEL=tcg emulates the processor, where there is no KVM, as on GitHub's arm64 runners.
 # <disk> of `refused` is the system disk to start, and the root hash is that of <build>/macos/cmdline
 # unless GARAM_CMDLINE gives another.
 set -eu
@@ -22,6 +23,18 @@ case $(uname -m) in
 x86_64) qemu='qemu-system-x86_64 -machine q35' ;;
 aarch64) qemu='qemu-system-aarch64 -machine virt' ;;
 *) echo "boot.sh: no QEMU for $(uname -m)" >&2; exit 1 ;;
+esac
+
+case ${GARAM_VM_ACCEL:-kvm} in
+kvm) accel='-enable-kvm -cpu host' ;;
+tcg)
+	# pauth-impdef: the architecture's own pointer authentication is very slow to emulate.
+	case $(uname -m) in
+	aarch64) accel='-accel tcg -cpu max,pauth-impdef=on' ;;
+	*) accel='-accel tcg -cpu max' ;;
+	esac
+	;;
+*) echo "boot.sh: no accelerator $GARAM_VM_ACCEL" >&2; exit 2 ;;
 esac
 
 cmdline=${GARAM_CMDLINE:-$(cat "$system/cmdline")}
@@ -49,7 +62,7 @@ esac
 
 code=0
 # shellcheck disable=SC2086
-timeout "$limit" $qemu -enable-kvm -cpu host -smp "$(nproc)" -m "${GARAM_VM_MEMORY:-3G}" \
+timeout "$limit" $qemu $accel -smp "$(nproc)" -m "${GARAM_VM_MEMORY:-3G}" \
 	-nodefaults -no-reboot -display none -serial none \
 	-device virtio-serial-pci -chardev "file,id=console,path=$log" -device virtconsole,chardev=console \
 	-kernel "$system/vmlinuz" -initrd "$system/initrd.img" -append "$cmdline" \

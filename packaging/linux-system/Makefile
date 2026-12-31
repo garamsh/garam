@@ -1,12 +1,13 @@
 # The entry points of garam's Linux (docs/convention/ci.md §One entry point per task). They run on
 # Ubuntu; `build` needs root, mmdebstrap, squashfs-tools, cryptsetup-bin, cpio and zstd, and `test`
-# needs Go, KVM and QEMU. SNAPSHOT builds from that date in place of the one written down. `check`
+# needs Go, KVM and QEMU, and `test-boot`, which starts the system once by emulating its processor, Go and
+# QEMU. SNAPSHOT builds from that date in place of the one written down. `check`
 # holds the signing and publishing of the list, and the plan of a run, to what they refuse.
 SNAPSHOT ?=
 OUT ?= out
 TEST_DISK ?= $(OUT)/test-disk.img
 
-.PHONY: build reproducible test-disk test check
+.PHONY: build reproducible test-disk test test-boot check
 
 build:
 	sudo ./build.sh $(OUT) $(SNAPSHOT)
@@ -27,3 +28,7 @@ test-disk:
 
 test: test-disk
 	./test/run.sh $(OUT)/macos $(TEST_DISK)
+
+test-boot:
+	GARAM_TEST_BOOT_ONLY=1 ./test/make-disk.sh $(OUT)/boot-disk.img
+	GARAM_VM_ACCEL=tcg ./test/boot.sh pass $(OUT)/macos $(OUT)/boot-disk.img

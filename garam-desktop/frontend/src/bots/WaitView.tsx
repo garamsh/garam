@@ -43,9 +43,8 @@ export function WaitView({
     format.dateTime(time, {
       month: "long",
       day: "numeric",
-      hour: "2-digit",
+      hour: "numeric",
       minute: "2-digit",
-      hour12: false,
     });
   return (
     <Page

@@ -165,6 +165,7 @@ export const chatKo: Record<keyof typeof chatEn, string> = {
   "work.running": "실행 중",
   "work.seconds": "{seconds}초",
   "work.stepCount": "작업 {count}개",
+  "work.stepCountOne": "작업 1개",
   "work.stepsOf": "지금 하는 일",
   "work.stopped": "멈춤",
   "work.stopping": "멈추는 중",

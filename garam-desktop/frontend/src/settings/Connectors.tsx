@@ -236,7 +236,7 @@ function ConnectorCard({
                 {nameOf(bot)}
                 <SettingsButton
                   variant="ghost"
-                  className="ml-auto"
+                  className="ml-auto font-normal"
                   disabled={busy}
                   onClick={() =>
                     step("connectors.takeBackFailed", () =>

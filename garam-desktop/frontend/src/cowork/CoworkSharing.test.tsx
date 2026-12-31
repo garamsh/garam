@@ -61,7 +61,7 @@ async function openShare() {
 }
 
 const narrowing = (dialog: Awaited<ReturnType<typeof openShare>>) =>
-  dialog.queryByRole("checkbox", { name: /^Only those listed/ });
+  dialog.queryByRole("checkbox", { name: /^Restricted/ });
 
 test("the narrowing cannot be set where the sharing was not read", async () => {
   vi.spyOn(OrgCoworkService, "Sharing").mockRejectedValue(new Error("down"));

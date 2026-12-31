@@ -19187,7 +19187,8 @@ paths:
         past its limits is 400 `task.title`, `task.text`, `task.text_long`
         or `task.due`, and a text that holds a file is 400 `task.text`. No
         earlier wording is kept. An `accountable` outside the organization
-        is 400 `task.org`.
+        is 400 `task.org`. A bot making accountable one not yet in the task
+        needs `iam:message.send` beside it, else 403.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/taskId'
@@ -19764,7 +19765,8 @@ paths:
         most 20 people and bots of the organization, else 400
         `task.readers`, or `task.org` for one outside it. A reader added
         reads, comments and answers what they are asked, and changes nothing
-        else.
+        else. A bot adding one not yet in the task needs `iam:message.send`
+        beside it, else 403.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/taskId'

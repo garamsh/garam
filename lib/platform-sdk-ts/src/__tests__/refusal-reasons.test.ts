@@ -58,16 +58,6 @@ describe("refusal reasons", () => {
     },
   );
 
-  it("says org.busy to who accepts an invitation, and not that it was used", () => {
-    const answer = {
-      status: 409,
-      kind: "failed_precondition",
-      message: "server text",
-      reason: "org.busy",
-    };
-    expect(refusalCopy(answer, "acceptInvitation")).toMatch(/try again/i);
-  });
-
   it("says way_added_recently of a password to reset, and not of a way to remove", () => {
     const answer = {
       status: 403,

@@ -116,7 +116,8 @@ func TestIssueToken_AGaramRefusalOfTheExchangeIsPermissionDeniedAndEveryOtherFai
 		code codes.Code
 	}{
 		invalidRequest:     {&machinetoken.DelegationError{Status: http.StatusBadRequest, Code: invalidRequest}, codes.Internal},
-		"a run that ended": {&machinetoken.DelegationError{Status: http.StatusBadRequest, Code: invalidRequest, Reason: machinetoken.ReasonRunOver}, codes.PermissionDenied},
+		"a run that ended": {&machinetoken.DelegationError{Status: http.StatusBadRequest, Code: invalidRequest, Reason: machinetoken.ReasonRunOver}, codes.Unavailable},
+		"no run":           {&machinetoken.DelegationError{Status: http.StatusBadRequest, Code: invalidRequest, Reason: machinetoken.ReasonNoRun}, codes.Unavailable},
 		"invalid_grant":    {&machinetoken.DelegationError{Status: http.StatusBadRequest, Code: "invalid_grant"}, codes.PermissionDenied},
 		"403":              {&machinetoken.DelegationError{Status: http.StatusForbidden, Code: "access_denied"}, codes.PermissionDenied},
 		"401":              {&machinetoken.DelegationError{Status: http.StatusUnauthorized, Code: "invalid_client"}, codes.Unavailable},
@@ -301,7 +302,7 @@ func TestIssueToken_AServicesTokenIsOfTheRunTheBotIsAtAndKeptNoLongerThanItMayBe
 	}{
 		"in a run":               {"run-1", true, codes.OK, 10 * time.Second},
 		"no run was named yet":   {"", true, codes.OK, 10 * time.Minute},
-		"the run cannot be told": {"", false, codes.PermissionDenied, 0},
+		"the run cannot be told": {"", false, codes.Unavailable, 0},
 	} {
 		t.Run(name, func(t *testing.T) {
 			d := &delegator{answer: machinetoken.Delegated{AccessToken: accessToken, TokenType: dpop, ExpiresIn: 10 * time.Minute, Owner: owner}}

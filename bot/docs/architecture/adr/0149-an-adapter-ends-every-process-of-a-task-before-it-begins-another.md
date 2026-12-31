@@ -31,7 +31,8 @@
     - for a tool of `hub`, the run of the way the call came by;
     - for a service the egress gateway asks a token for, the run of the bot's open way, since the gateway names a workspace and no run. Where that is of no run, or of more than one, no token is asked for.
 16. **Once a run was named to a connector, it serves none that is not.** garam refuses such a token from the first assertion that names a run on, and the connector asks for none: a call of `hub` is told so. Before that, as with a garam that makes no runs, all goes on as it did. The bot's process is no run, and its own token, which it asks garam for its next message with, names none.
-17. **The gateway is given a run's token for ten seconds.** It keeps a token by its workspace, up to five minutes, and would send one run's in the next, where garam refuses it. The token itself lives as garam says.
+17. **The gateway is given a run's token for ten seconds.** It keeps a token by its workspace, up to five minutes, and would send one run's in the next, where garam refuses it. The token itself lives as garam says. So a request may be refused within ten seconds of a run's end.
+18. **A refusal for the run is never told as a missing right.** Where no token can be had for the run, the token broker answers the gateway `UNAVAILABLE` and not `PERMISSION_DENIED`. A tool that garam answers `bot.run_over` tells the bot to wait ten seconds and do it again. A service that asks garam of a run passes that reason on to its client.
 
 ## Consequences
 

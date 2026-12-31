@@ -229,8 +229,8 @@ func (b *Broker) delegate(ctx context.Context, log *slog.Logger, ask connection.
 	if b.cfg.Run != nil {
 		var ok bool
 		if run, ok = b.cfg.Run(uid); !ok {
-			log.Info("a token request is refused", "code", codes.PermissionDenied.String(), "error", "the Bot is at no run the token could be of")
-			return nil, status.Error(codes.PermissionDenied, "the workspace may not use the connection")
+			log.Info("a token request is refused", "code", codes.Unavailable.String(), "error", "the Bot is at no run the token could be of")
+			return nil, errNoRunNow
 		}
 	}
 	delegated, err := b.cfg.Delegation.Exchange(ctx, ask.Principal, run, ask.ProofKey, ask.ProofKey.Thumbprint(),
@@ -257,11 +257,19 @@ func (b *Broker) delegate(ctx context.Context, log *slog.Logger, ask connection.
 	}, nil
 }
 
+// errNoRunNow is the answer where the run is what a token is refused for. The Bot's right stands and its next
+// run is given one, so the gateway must not say that the workspace may not use the connection.
+var errNoRunNow = status.Error(codes.Unavailable, "the bot is at no run a token can be had for now")
+
 // delegationStatus is the answer to the gateway for a failed exchange: a refusal garam decided is
-// permission denied, and every other failure is unavailable. It carries none of garam's message.
+// permission denied, but for one of the run, and every other failure is unavailable. It carries none of
+// garam's message.
 func delegationStatus(err error) error {
 	if failed, ok := errors.AsType[*machinetoken.DelegationError](err); ok && failed.Refused() {
-		if failed.Code == "invalid_request" && failed.Reason != machinetoken.ReasonRunOver && failed.Reason != machinetoken.ReasonNoRun {
+		switch {
+		case failed.Reason == machinetoken.ReasonRunOver || failed.Reason == machinetoken.ReasonNoRun:
+			return errNoRunNow
+		case failed.Code == "invalid_request":
 			// The exchange the connector made is malformed: no workspace's doing, and no answer a retry mends.
 			return status.Error(codes.Internal, "the connector's exchange is refused as malformed")
 		}

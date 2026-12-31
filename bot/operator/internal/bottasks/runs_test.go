@@ -4,6 +4,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -77,5 +78,24 @@ func TestService_SaysThatTheRunHasEndedOrIsNotKnown(t *testing.T) {
 
 		assert.True(t, failed, reason)
 		assert.Contains(t, told, want, reason)
+	}
+}
+
+func TestService_TellsABotWhoseTokenWasOfAnotherRunThatItsRightStands(t *testing.T) {
+	for reason, want := range map[string]string{
+		machinetoken.ReasonRunOver: "Wait ten seconds and do it again",
+		machinetoken.ReasonNoRun:   "it works again from the next message",
+	} {
+		garam := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = fmt.Fprintf(w, `{"kind":"permission_denied","reason":%q,"detail":"permission denied"}`, reason)
+		})
+
+		told, failed := calledIn(t, serve(t, garam, both(), &delegation{}, &clock{now: time.Now()}), "run-1")
+
+		assert.True(t, failed, reason)
+		assert.Contains(t, told, want, reason)
+		assert.Contains(t, told, "You are not refused the right to do it", reason)
+		assert.NotContains(t, told, "permission denied", reason)
 	}
 }

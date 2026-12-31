@@ -97,6 +97,15 @@ var pageWords = map[string]string{
 		"with them. Name as parent a page they may already open, or ask a person to share this one with them",
 }
 
+// runWords are what a bot is told where garam refuses its token for the run it is of. The place may keep a
+// token of the run before for some seconds, so neither says that a right is missing.
+var runWords = map[string]string{
+	"bot.run_over": "nothing was done: the call was taken for work that has ended, which can happen just after " +
+		"new work begins. You are not refused the right to do it. Wait ten seconds and do it again",
+	"bot.no_run": "nothing was done: garam cannot tell which message this belongs to. You are not refused the " +
+		"right to do it, and it works again from the next message",
+}
+
 // NotSent is ErrDenied of a message of kind to to.
 func NotSent(kind Kind, to string) error {
 	return fmt.Errorf("send the %s to %q: %w", kind, to, ErrDenied)
@@ -140,6 +149,9 @@ func Refused(what string, status int, reason, detail string) error {
 		return errors.New(said)
 	}
 	if said, ok := pageWords[reason]; ok {
+		return errors.New(said)
+	}
+	if said, ok := runWords[reason]; ok {
 		return errors.New(said)
 	}
 	return errors.New(Quoted(what, status, detail))

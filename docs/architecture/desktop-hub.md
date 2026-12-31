@@ -844,8 +844,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
   there may hold every key still, so the sync or the taking back failed,
   unless that Linux is known to be off, where all it held was in memory.
   The process that holds the Linux has `linux.lock` in the bridge's
-  folder locked for as long as it may run, and a folder without that
-  file says nothing. A copy that lost its `granted` or
+  folder locked for as long as it may run, and its machine has the disk
+  that file names locked until it is gone. Off is both free, and a folder
+  without that file says nothing. A copy that lost its `granted` or
   `addresses` does not say what the Linux holds, so an app that was to
   leave a table standing empties it. A file whose name is not the app's
   is taken out of the copy alone.

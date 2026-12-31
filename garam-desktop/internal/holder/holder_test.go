@@ -1,0 +1,377 @@
+//go:build unix
+
+package holder
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"math"
+	"net"
+	"net/netip"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/garam-desktop/internal/bridge"
+)
+
+const soon = 5 * time.Second
+
+// taken is the bridge's word for a list that was put.
+const taken = '+'
+
+// linux is a Machine whose Linux is the other end of a bridge in this
+// process, with a daemon that answers each line in kind.
+type linux struct {
+	t *testing.T
+	// refuses is how many calls it does not answer yet.
+	refuses     atomic.Int32
+	start       error
+	hangs       bool
+	unstoppable bool
+
+	mu     sync.Mutex
+	joined *bridge.Bridge
+	asked  []string
+	told   chan string
+	done   chan struct{}
+	over   sync.Once
+}
+
+func newLinux(t *testing.T) *linux {
+	return &linux{t: t, told: make(chan string, 64), done: make(chan struct{})}
+}
+
+func (l *linux) saw(what string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.asked = append(l.asked, what)
+}
+
+func (l *linux) seen() []string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return append([]string{}, l.asked...)
+}
+
+func (l *linux) ends() { l.over.Do(func() { close(l.done) }) }
+
+func (l *linux) Start(context.Context) error { l.saw("start"); return l.start }
+
+func (l *linux) Connect(ctx context.Context, port uint32) (net.Conn, error) {
+	if l.refuses.Add(-1) >= 0 {
+		return nil, errors.New("nobody listens yet")
+	}
+	pc, there := net.Pipe()
+	assert.Equal(l.t, uint32(bridge.Port), port)
+	go func() {
+		b, err := bridge.Join(context.Background(), there, bridge.Linux, map[string]bridge.Target{
+			bridge.Daemon: func(_ context.Context, c net.Conn) error {
+				line, err := bufio.NewReader(c).ReadString('\n')
+				if err != nil {
+					return err
+				}
+				_, err = io.WriteString(c, "the daemon heard "+line)
+				return err
+			},
+			bridge.Lists: func(_ context.Context, c net.Conn) error {
+				defer func() { _ = c.Close() }()
+				said := bufio.NewReader(c)
+				name, err := said.ReadString('\n')
+				if err != nil {
+					return err
+				}
+				if _, err := c.Write([]byte{taken}); err != nil {
+					return err
+				}
+				var number, size int
+				if _, err := fmt.Fscanf(said, "%d %d\n", &number, &size); err != nil {
+					return err
+				}
+				name = strings.TrimSpace(name)
+				if size < 0 {
+					name = "no " + name
+				}
+				if _, err := io.CopyN(io.Discard, said, int64(max(size, 0))); err != nil {
+					return err
+				}
+				select {
+				case l.told <- name:
+				default:
+				}
+				_, err = c.Write([]byte{taken})
+				return err
+			},
+		}, slog.New(slog.DiscardHandler))
+		if err != nil {
+			return
+		}
+		l.mu.Lock()
+		l.joined = b
+		l.mu.Unlock()
+	}()
+	return pc, ctx.Err()
+}
+
+func (l *linux) TurnOff() error {
+	l.saw("turn off")
+	if !l.hangs {
+		l.ends()
+	}
+	return nil
+}
+
+func (l *linux) Stop() error {
+	l.saw("stop")
+	if l.unstoppable {
+		return errors.New("it does not stop")
+	}
+	l.ends()
+	return nil
+}
+
+func (l *linux) Done() <-chan struct{} { return l.done }
+
+func holds(t *testing.T) *Holder {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "h")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	work := filepath.Join(t.TempDir(), "work.img")
+	require.NoError(t, os.WriteFile(work, nil, 0o600))
+	return &Holder{Folder: bridge.Folder(dir), Work: work, Log: slog.New(slog.DiscardHandler), Told: bridge.Told{
+		Addresses: func(context.Context) ([]netip.Prefix, error) {
+			return []netip.Prefix{netip.MustParsePrefix("192.0.2.4/24")}, nil
+		},
+		Memory: func(context.Context) (bridge.Memory, error) { return bridge.Memory{Total: 8, Available: 4}, nil },
+	}}
+}
+
+// run runs h, and answers what ends it and what it came to.
+func run(t *testing.T, h *Holder, m Machine) (end context.CancelFunc, over <-chan error) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(t.Context())
+	came := make(chan error, 1)
+	go func() { came <- h.Run(ctx, m) }()
+	return cancel, came
+}
+
+func asks(h *Holder) (string, error) {
+	c, err := net.Dial("unix", h.Folder.Daemon())
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = c.Close() }()
+	_ = c.SetDeadline(time.Now().Add(soon))
+	if _, err := io.WriteString(c, "hello\n"); err != nil {
+		return "", err
+	}
+	return bufio.NewReader(c).ReadString('\n')
+}
+
+func answers(t *testing.T, h *Holder) {
+	t.Helper()
+	require.Eventually(t, func() bool { said, err := asks(h); return err == nil && said == "the daemon heard hello\n" }, soon, 10*time.Millisecond)
+}
+
+func TestRun_GivesTheAppTheLinuxUntilItIsToldToEnd(t *testing.T) {
+	h, m := holds(t), newLinux(t)
+	m.refuses.Store(3)
+	end, over := run(t, h, m)
+	answers(t, h)
+	assert.False(t, h.Folder.Off())
+	told := map[string]bool{}
+	for len(told) < 2 {
+		select {
+		case name := <-m.told:
+			told[name] = true
+		case <-time.After(soon):
+			require.Fail(t, "the PC is not told", told)
+		}
+	}
+
+	m.mu.Lock()
+	first := m.joined
+	m.mu.Unlock()
+	require.NoError(t, first.Close())
+	answers(t, h)
+
+	end()
+	require.NoError(t, <-over)
+	assert.Equal(t, []string{"start", "turn off"}, m.seen())
+	assert.True(t, h.Folder.Off())
+	_, err := asks(h)
+	assert.Error(t, err)
+}
+
+// The bridge is there for as long as the Linux ends in order: a login's
+// renewal may still ask the PC for something.
+func TestRun_KeepsTheBridgeWhileTheLinuxTurnsOff(t *testing.T) {
+	h, m := holds(t), newLinux(t)
+	m.hangs = true
+	end, over := run(t, h, m)
+	answers(t, h)
+	end()
+	require.Eventually(t, func() bool { return len(m.seen()) == 2 }, soon, time.Millisecond)
+	answers(t, h)
+	assert.False(t, h.Folder.Off())
+	m.ends()
+	require.NoError(t, <-over)
+	assert.Equal(t, []string{"start", "turn off"}, m.seen())
+	assert.True(t, h.Folder.Off())
+}
+
+func TestRun_StopsALinuxThatDoesNotTurnOff(t *testing.T) {
+	h, m := holds(t), newLinux(t)
+	m.hangs, h.offLimit = true, 50*time.Millisecond
+	end, over := run(t, h, m)
+	answers(t, h)
+	end()
+	require.NoError(t, <-over)
+	assert.Equal(t, []string{"start", "turn off", "stop"}, m.seen())
+	assert.True(t, h.Folder.Off())
+}
+
+// An app that took it for off would count a key as taken back.
+func TestRun_SaysOffOfNoLinuxThatMayRun(t *testing.T) {
+	t.Run("it does not stop", func(t *testing.T) {
+		h, m := holds(t), newLinux(t)
+		m.hangs, m.unstoppable, h.offLimit = true, true, 50*time.Millisecond
+		end, over := run(t, h, m)
+		answers(t, h)
+		end()
+		require.Error(t, <-over)
+		assert.False(t, h.Folder.Off())
+	})
+	t.Run("it started halfway", func(t *testing.T) {
+		h, m := holds(t), newLinux(t)
+		m.start, m.unstoppable = errors.New("no"), true
+		_, over := run(t, h, m)
+		require.ErrorIs(t, <-over, m.start)
+		assert.False(t, h.Folder.Off())
+	})
+	t.Run("another holder has one", func(t *testing.T) {
+		h, m := holds(t), newLinux(t)
+		off, err := h.Folder.Runs(t.Context(), h.Work)
+		require.NoError(t, err)
+		end, over := run(t, h, m)
+		time.Sleep(50 * time.Millisecond)
+		end()
+		require.ErrorIs(t, <-over, context.Canceled)
+		assert.Empty(t, m.seen())
+		require.NoError(t, off())
+	})
+}
+
+func TestRun_SaysThatTheLinuxEndedByItself(t *testing.T) {
+	h, m := holds(t), newLinux(t)
+	_, over := run(t, h, m)
+	answers(t, h)
+	m.ends()
+	require.ErrorIs(t, <-over, ErrStopped)
+	assert.Equal(t, []string{"start"}, m.seen())
+	assert.True(t, h.Folder.Off())
+	_, err := asks(h)
+	assert.Error(t, err)
+}
+
+// What it held would hold on another network after the PC woke.
+func TestRun_HasTheLinuxHoldNoAddressesWhileThePCSleeps(t *testing.T) {
+	h, m := holds(t), newLinux(t)
+	var will, woke func()
+	stopped := false
+	h.Sleeps = func(before, after func()) (func(), error) {
+		will, woke = before, after
+		return func() { stopped = true }, nil
+	}
+	hears := func(want string) {
+		t.Helper()
+		limit := time.After(soon)
+		for {
+			select {
+			case name := <-m.told:
+				if name == want {
+					return
+				}
+			case <-limit:
+				require.Fail(t, "the Linux did not hear it", want)
+			}
+		}
+	}
+	quiet := func() {
+		t.Helper()
+		for len(m.told) > 0 {
+			<-m.told
+		}
+		select {
+		case line := <-m.told:
+			require.Fail(t, "a PC that sleeps tells of itself", line)
+		case <-time.After(1500 * time.Millisecond):
+		}
+	}
+	m.hangs = true
+	m.refuses.Store(math.MaxInt32)
+	end, over := run(t, h, m)
+	require.Eventually(t, func() bool { return m.refuses.Load() < math.MaxInt32 }, soon, time.Millisecond)
+	will() // before there is a bridge
+	woke()
+	m.refuses.Store(0)
+	hears(bridge.PCAddresses)
+	will()
+	hears("no " + bridge.PCAddresses)
+	quiet()
+
+	// A bridge that is joined anew before the PC is asleep.
+	m.mu.Lock()
+	first := m.joined
+	m.mu.Unlock()
+	require.NoError(t, first.Close())
+	hears("no " + bridge.PCAddresses)
+	answers(t, h)
+	quiet()
+	woke()
+	hears(bridge.PCAddresses)
+	m.mu.Lock()
+	second := m.joined
+	m.mu.Unlock()
+	require.NoError(t, second.Close())
+	hears(bridge.PCAddresses)
+
+	end()
+	require.Eventually(t, func() bool { return len(m.seen()) == 2 }, soon, time.Millisecond)
+	will() // while it ends in order
+	hears("no " + bridge.PCAddresses)
+	m.ends()
+	require.NoError(t, <-over)
+	assert.True(t, stopped)
+}
+
+func TestRun_StartsNoLinuxWhereItIsNotToldOfThePCsSleep(t *testing.T) {
+	h, m := holds(t), newLinux(t)
+	no := errors.New("no")
+	h.Sleeps = func(func(), func()) (func(), error) { return nil, no }
+	_, over := run(t, h, m)
+	require.ErrorIs(t, <-over, no)
+	assert.Empty(t, m.seen())
+	assert.True(t, h.Folder.Off())
+}
+
+func TestRun_LeavesTheLinuxOffWhereItDoesNotStart(t *testing.T) {
+	h, m := holds(t), newLinux(t)
+	m.start = errors.New("no")
+	_, over := run(t, h, m)
+	require.ErrorIs(t, <-over, m.start)
+	assert.Equal(t, []string{"start", "stop"}, m.seen())
+	assert.True(t, h.Folder.Off())
+}

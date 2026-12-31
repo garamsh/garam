@@ -243,7 +243,13 @@ reach the site, and then a package `main.go` calls
   in `internal/bridge`: on the PC, whoever holds the bridge gives the app
   the Linux's daemon and gateway as sockets of a folder of the person's,
   and tells the Linux the PC's addresses and memory, 30 seconds at a
-  time. Nothing holds one yet.
+  time. `internal/holder` holds that Linux on macOS, in a virtual machine
+  of Virtualization.framework: it starts it, joins the bridge again and
+  again, takes the PC's addresses back before a sleep, and turns it off
+  in order. One runs at a time, by `linux.lock` in that folder and by the
+  machine's own lock of the disk of the work, and the Linux is off once
+  both are free. `internal/thispc` reads the addresses and the memory. No
+  program starts either yet.
 - **`garam-launch/`**: `garam-launch/cmd/garam-launch/main.go`.
 - **`garam-mobile/`**: `garam-mobile/lib/main.dart`.
 - **`bot/`**: each binary under `bot/cmd/`, and the operator's under

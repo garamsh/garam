@@ -120,8 +120,17 @@ func main() {
 	if err != nil {
 		executable = ""
 	}
+	platform := app.PlatformOf(runtime.GOOS)
+	// Where this PC runs no bot, no daemon is looked for, no program is
+	// run for one and no egress gateway runs (ADR-0477).
+	place.SetNoDaemon(!platform.BotsHere)
 	local := place.New(nil)
-	gateway := gatewayRunner(run.Tool() != "")
+	var runner app.Runner = app.NoRunner{}
+	var gateway *egress.Runner
+	if platform.BotsHere {
+		runner = app.ExecRunner{}
+		gateway = gatewayRunner(run.Tool() != "")
+	}
 	var wails *application.App
 	speech := app.NewSpeech(signedIn.Language, systemLocale())
 	db, hub, cowork, automations, err := openHub(context.Background(), local, signedIn, gateway.Dir(), app.HubParts{
@@ -274,11 +283,11 @@ func main() {
 			wails.Quit()
 		},
 	}, closing, handed)
-	daemon := app.NewDaemonUpdate(run, app.ExecRunner{}, local, place.ClockSleep, func() { wails.Event.Emit(app.DaemonChanged) })
+	daemon := app.NewDaemonUpdate(run, runner, local, place.ClockSleep, func() { wails.Event.Emit(app.DaemonChanged) })
 	stops := stoppedsqlite.New(db)
-	switcher := app.NewIsolationSwitchService(app.ExecRunner{}, local, hub.Registered,
+	switcher := app.NewIsolationSwitchService(runner, local, hub.Registered,
 		hub.Participants, hub.Messages, hub.Automations.Purge, stops)
-	daemonService := app.NewDaemonService(app.ExecRunner{}, app.UserDaemonFolders(), hub.Registered)
+	daemonService := app.NewDaemonService(runner, app.UserDaemonFolders(), hub.Registered)
 	options := application.Options{
 		Name: "garam",
 		// Wails logs a bound call's arguments at debug, and the Claude
@@ -380,6 +389,7 @@ func main() {
 			app.Bound(closing),
 			app.Bound(change),
 			app.Bound(app.NewLinkService(links)),
+			app.Bound(app.NewPlatformService(platform)),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(dist),
@@ -415,9 +425,11 @@ func main() {
 		}
 	}()
 	// A daemon the install enabled and nothing has started yet is started.
-	go app.StartUnrunDaemon(working, daemonService)
-	// What a switch of isolation left stopped in an earlier run is started.
-	go app.ResumeStopped(working, switcher)
+	if platform.BotsHere {
+		go app.StartUnrunDaemon(working, daemonService)
+		// What a switch of isolation left stopped in an earlier run is started.
+		go app.ResumeStopped(working, switcher)
+	}
 	options.KeyBindings = pageKeys(runtime.GOOS)
 	handKey := fileserve.Shut(&options, files.Origin())
 	wails = application.New(options)

@@ -261,7 +261,7 @@ func NewDriver(cfg DriverConfig) (*Driver, error) {
 	}
 	return &Driver{
 		cfg:    cfg,
-		client: newAdapterClient(&redialer{dial: cfg.Place.Dial, sleep: cfg.Sleep}, cfg.Place.AdapterTokens),
+		client: newAdapterClient(&redialer{dial: cfg.Place.Dial, sleep: cfg.Sleep, again: cfg.Place.Redialled}, cfg.Place.AdapterTokens),
 		ended:  map[string]agent.Outcome{},
 		causes: map[string]agent.Cause{},
 		said:   map[string][]string{},

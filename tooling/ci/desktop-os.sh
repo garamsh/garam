@@ -98,6 +98,10 @@ rm -rf "$image"
 mkdir -p "$image"
 cp -R "$app" "$image/"
 ln -s /Applications "$image/Applications"
-hdiutil create -volname garam -srcfolder "$image" -ov -format UDZO "$out/garam.dmg"
+# hdiutil's own estimate of the size leaves too little room on a runner
+# ("No space left on device"), so the size is given, with room to spare.
+# What is free is compressed away.
+size=$(($(du -sm "$image" | cut -f1) + 50))
+hdiutil create -volname garam -srcfolder "$image" -fs HFS+ -size "${size}m" -ov -format UDZO "$out/garam.dmg"
 echo "desktop-os: packaged garam-desktop/$out/garam.dmg"
 echo "desktop-os: the app ran for 20 seconds, pictured at garam-desktop/$out/first-screen.png"

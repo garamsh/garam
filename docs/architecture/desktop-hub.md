@@ -275,7 +275,7 @@ The app around them is [desktop-app.md](./desktop-app.md).
     Where a PC has not both files, as where its package is older than the
     app that updated itself, the app runs `pkexec /usr/bin/true` as
     before and polkit words the question for that program.
-  - **Signing out or disconnecting deletes this PC's keys and list,**
+  - **Signing out deletes this PC's keys and list,**
     with no password asked, once the session is known to be over: one
     behind a locked keyring is not. A sign-in that garam ended deletes
     nothing, and nothing kept of one person's devices is told, changed
@@ -1171,11 +1171,34 @@ that started it wrote, and a task also only where no other bot handed
 it on since its owner did. Taking a bot off, or setting it back to ask
 each time, drops what it had started. A request marked as begun outside,
 or away from this PC, starts nothing and wakes nobody there. No screen
-chooses the bots yet, and no press starts a request. No webhook is made for such a bot, and one there
+chooses the bots yet. Every letter from a bot on the list that the bot reads as
+waiting for its owner is kept for the owner, whose press starts it: one
+that wakes nobody, a marked one, a result and one beyond the depth that
+wakes. The press starts a turn of its own, in which the tools read out
+that request alone, to the bot pressed for, while its sender stays on the
+list and its text is the one the owner saw, and the turn bears its marks.
+The text stays in that chat's conversation. A press is one start: a turn
+given to the bot that failed or was stopped is not made again, and the
+request is kept once more, said to be unfinished. Taking the sender off
+the list, isolating the bot again or deleting either bot ends what is kept
+and what is pressed. The press is recorded (`message.Service.HeldRequests`
+and `Start`). No screen shows the press yet, and a task is not pressed
+for. No webhook is made for such a bot, and one there
 is deleted. In developer mode, where the daemon runs every bot so and
 names none, a webhook is refused and kept, and its requests wait until
 the mode is off. A wait of its own wakes it, as a meeting of the owner's
-does. Owner-made GitHub automations are not in ADR 0451 decision 11's
+does. A wait is kept with how its bot's isolation stood when it was
+made, the bot's identity and when it was last switched, and that value is
+empty for a bot never switched. A wait is dropped once it reads
+otherwise, and one line in the bot's chat says which waits ended and
+why; the line gives no task. While it cannot be read the wait wakes
+nobody, and so it is at a daemon that says a bot runs without isolation
+and not since when. A wait kept before waits held the value counts as
+switched only where its bot runs without isolation. The daemon is asked
+once a pass for each bot that holds a wait, outside the lock that sends
+and tool calls take, and after one it does not answer for no other is
+asked until the next pass. An errand's call is refused where the owner's
+bot runs without isolation by then. Owner-made GitHub automations are not in ADR 0451 decision 11's
 table: they carry no outside text, and outside events decide only when
 they run. They do not reach what the bot itself
 once answered, which a new conversation of its engine is given again.
@@ -2289,10 +2312,10 @@ signs.
   it, and a deletion that fails is kept in a list and retried at the
   next start and sign-in (`internal/app/personal_bot.go`). Its on/off
   switch is garam's alone,
-  read from the list and set with the switch routes. "Disconnect this
-  device" revokes the session and empties the keychain of the session
-  and the device key whether or not garam answers
-  ([ADR-0373](./adr/0373-a-personal-bot-is-declared-to-garam-as-it-is-made-and-deleted-with-it-its-switch-is-garams-alone-and-disconnecting-a-device-empties-its-keychain.md)).
+  read from the list and set with the switch routes. Signing out
+  revokes the session and empties the keychain of the session and the
+  device key whether or not garam answers
+  ([ADR-0479](./adr/0479-a-desktop-has-one-sign-out-which-leaves-no-login-on-the-pc-whether-or-not-garam-was-reached.md)).
 - A request for a service is answered by the exchange the session's key
   signs, with the gateway's `proof_jwk` as `cnf.jwk`, and refused
   unless the token lives at most 600 seconds, is DPoP, is bound to that
@@ -2405,6 +2428,9 @@ signs.
   — a personal bot is declared as it is made and deleted with it, its
   switch is garam's alone, and disconnecting a device empties its
   keychain
+- [ADR-0479](./adr/0479-a-desktop-has-one-sign-out-which-leaves-no-login-on-the-pc-whether-or-not-garam-was-reached.md)
+  — one sign-out, which leaves no login on the PC whether or not garam
+  was reached
 - [ADR-0372](./adr/0372-the-desktops-token-broker-exchanges-the-sessions-key-signed-bot-assertion-for-the-services-it-is-given-and-binds-them-to-every-bot-of-the-pc-the-personal-ones-included.md)
   — the broker exchanges the services it is given and binds them to
   every bot of the PC

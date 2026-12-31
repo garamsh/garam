@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
@@ -186,7 +185,7 @@ func (u *Unsent) KeepWriting(space, account string, w document.Writing) (documen
 		Space: space, Page: w.Page, Version: w.Version,
 		At: u.now().UnixMilli(), Format: writingFormat, Draft: w.Draft,
 	}
-	if err := u.writeWriting(blob, all); errors.Is(err, syscall.ENOSPC) {
+	if err := u.writeWriting(blob, all); isDiskFull(err) {
 		return document.Full, nil
 	} else if err != nil {
 		return document.KeptNot, err

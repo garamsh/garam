@@ -3,7 +3,8 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import type { Core } from "../core/place";
 import { stubCore } from "../testing/stubCore";
-import { settingsScreens, useRemoteBuilt } from "./Settings";
+import { settingsScreens } from "./Settings";
+import { useRemoteBuilt } from "../lib/useRemoteBuilt";
 
 afterEach(cleanup);
 

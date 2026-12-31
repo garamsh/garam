@@ -18,7 +18,10 @@ SIGNING := GARAM_UPLOAD_KEYSTORE=$(KEY) GARAM_UPLOAD_KEYSTORE_PASSWORD=throwaway
 # entry point: it looks for a change in the list of the one built before.
 BUILT := $(APP)/.dart_tool/flutter_build
 
-.PHONY: ci install format lint test check-android check-ios
+.PHONY: ci install format lint test build-check-android check-android check-ios
+
+# As ../Makefile: a refused download is asked for again after a wait.
+RETRY := $(CURDIR)/../../tooling/ci/retry-refused.sh
 
 ci: install format lint test
 
@@ -51,14 +54,16 @@ test:
 # A release for the emulator adb reaches: the build that drops what the
 # app does not call from BoringSSL. $(APP) installs first, as the build
 # reads its assets.
-check-android:
+build-check-android:
 	$(MAKE) -C $(APP) install
 	rm -rf $(BUILT) $(KEY)
 	mkdir -p $(dir $(KEY))
 	keytool -genkeypair -keystore $(KEY) -storetype PKCS12 -storepass throwaway \
 		-alias upload -keyalg RSA -keysize 2048 -validity 1 -dname CN=check
-	cd $(APP) && $(SIGNING) flutter build apk --release --target-platform android-x64 -t $(CHECK); \
+	cd $(APP) && $(SIGNING) $(RETRY) flutter build apk --release --target-platform android-x64 -t $(CHECK); \
 		built=$$?; rm -f $(KEY); exit $$built
+
+check-android: build-check-android
 	device/android.sh $(APK)
 
 # The simulator runs no release build, so a release for a phone is read

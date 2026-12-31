@@ -15,7 +15,6 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/lib/errorx"
-	"github.com/garamsh/garam/lib/session"
 	"github.com/garamsh/garam/lib/session/issuertest"
 )
 
@@ -179,9 +178,7 @@ func (c *coworkAPI) client(t *testing.T) *account.Client {
 	t.Helper()
 	srv := httptest.NewServer(c)
 	t.Cleanup(srv.Close)
-	path, err := account.SessionPath(t.TempDir())
-	require.NoError(t, err)
-	client := account.New(session.New(account.App, srv.URL, path, srv.Client()))
+	client := account.New(newSession(t, srv.URL, srv.Client()))
 	signIn(t, client, srv)
 	return client
 }

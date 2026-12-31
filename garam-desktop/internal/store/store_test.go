@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -16,6 +17,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/garam-desktop/internal/folders"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	messagesqlite "github.com/garamsh/garam/garam-desktop/internal/message/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/siteaddress"
@@ -23,20 +25,20 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/store"
 )
 
-func TestPath(t *testing.T) {
-	home := func() (string, error) { return "/home/ada", nil }
-	tests := []struct{ name, data, want string }{
-		{"set", "/data", "/data/garam/desktop/hub.db"},
-		{"unset", "", "/home/ada/.local/share/garam/desktop/hub.db"},
-		{"relative", "data", "/home/ada/.local/share/garam/desktop/hub.db"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, err := store.Path(func(string) string { return tt.data }, home)
-			require.NoError(t, err)
-			assert.Equal(t, tt.want, got)
-		})
-	}
+// Which folder is the app's on each system is package folders'; this is
+// the database's place in it.
+func TestPath_IsHubDBInTheAppsDataFolder(t *testing.T) {
+	env := map[string]string{"LocalAppData": t.TempDir()}
+	getenv := func(name string) string { return env[name] }
+	dir := t.TempDir()
+	home := func() (string, error) { return dir, nil }
+	data, err := folders.Data(folders.Env{Getenv: getenv, Home: home})
+	require.NoError(t, err)
+
+	got, err := store.Path(getenv, home)
+
+	require.NoError(t, err)
+	assert.Equal(t, filepath.Join(data, "hub.db"), got)
 }
 
 func TestOpen_ClosesTheDatabaseToOthersAndMigratesOnce(t *testing.T) {
@@ -50,7 +52,12 @@ func TestOpen_ClosesTheDatabaseToOthersAndMigratesOnce(t *testing.T) {
 	for p, mode := range map[string]os.FileMode{filepath.Dir(path): 0o700, path: 0o600, path + "-wal": 0o600} {
 		info, err := os.Stat(p)
 		require.NoError(t, err)
-		assert.Equal(t, mode, info.Mode().Perm(), p)
+		// Windows keeps no mode that closes a file to others: what does
+		// there is the account's own %LocalAppData%, where the app's
+		// folders lie (package folders).
+		if runtime.GOOS != "windows" {
+			assert.Equal(t, mode, info.Mode().Perm(), p)
+		}
 	}
 	require.NoError(t, db.Close())
 
@@ -146,6 +153,8 @@ var mayBeRead = map[string]string{
 	"0108_bot_askers.sql": "its trigger refuses no delete, and drops rows of tables that version reads none of",
 	"0109_remote_no_browser.sql": "it drops tables and columns of remote use, which no released version " +
 		"reads or writes: only a build with the garam_remote tag does, and none is released",
+	"0110_pressed_requests.sql": "its trigger refuses no delete, and drops rows of a table that version reads none of",
+	"0111_wait_isolation.sql":   "it sets a column that version neither reads nor writes",
 }
 
 // unnoticedNot are the statements that do more than add a table, an
@@ -1093,10 +1102,12 @@ func TestOpen_ADeletedBotLeavesNoAskers(t *testing.T) {
 	_, err = db.Exec(`INSERT INTO participants (id, kind, name, role) VALUES ('gone', 'bot', 'Gone', '');
 INSERT INTO bot_askers (bot, asker) VALUES ('gone', 'kit'), ('kit', 'gone'), ('kit', 'mira');
 INSERT INTO started_requests (bot, ref, asker) VALUES ('gone', 'a', 'kit'), ('kit', 'b', 'gone'), ('kit', 'c', 'mira');
+INSERT INTO held_requests (bot, ref, sender) VALUES ('gone', 'a', 'kit'), ('kit', 'b', 'gone'), ('kit', 'c', 'mira');
+INSERT INTO wake_events (bot, sender, ref, pressed) VALUES ('gone', 'kit', 'a', 1), ('kit', 'gone', 'b', 1), ('kit', 'mira', 'c', 1);
 DELETE FROM participants WHERE id = 'gone'`)
 	require.NoError(t, err)
 
-	for _, table := range []string{"bot_askers", "started_requests"} {
+	for _, table := range []string{"bot_askers", "started_requests", "held_requests", "wake_events"} {
 		var left int
 		require.NoError(t, db.QueryRow("SELECT COUNT(*) FROM "+table).Scan(&left))
 		assert.Equal(t, 1, left, table)

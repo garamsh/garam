@@ -19,12 +19,12 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
 	"github.com/godbus/dbus/v5"
 	"github.com/wailsapp/wails/v3/pkg/application"
-	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"github.com/garamsh/garam/garam-desktop/frontend"
 	"github.com/garamsh/garam/garam-desktop/internal/account"
@@ -208,13 +208,15 @@ func main() {
 		// It asks garam once for each bot, which the sign-in does not
 		// wait for.
 		go personalBots.Retry(ctx)
-	}, Known: unsent.KeepFor, Left: devices.left, SignedOut: func() {
-		devices.changed()
-		files.EndOrganizations()
-		changed()
-	}}
+	}, Known: unsent.KeepFor, Left: devices.left,
+		Unfinished: app.OpenUnfinishedSignOut(filepath.Join(filepath.Dir(cowork.Location()), "sign-out-unfinished")),
+		SignedOut: func() {
+			devices.changed()
+			files.EndOrganizations()
+			changed()
+		}}
 	if hub.Apps != nil {
-		hooks.Disconnected = hub.Apps.Unbind
+		hooks.Unbind = hub.Apps.Unbind
 	}
 	coworkNodes := app.NewCoworkService(cowork, disk.OpenPins(disk.PinsPath(cowork.Location())), func(event string, data any) {
 		wails.Event.Emit(event, data)
@@ -227,6 +229,7 @@ func main() {
 	accountService = app.WithOrganizationList(app.WithKeyringRead(
 		app.WithKeyringAsk(app.NewAccountServiceWith(signedIn, gate, speech, hub.Decisions, hooks), ask), keyringLocked),
 		hub.Organizations)
+	app.FinishSignOut(working, accountService)
 	moving := app.NewTaskMoving(working, parts.ready, cowork, place.ClockSleep)
 	pages := app.WithKeyringAsk(app.WithUnlocked(app.NewCoworkPageService(cowork, signedIn, coworkNodes,
 		disk.OpenMenus(disk.MenusPath(cowork.Location())), hub.Messages),
@@ -281,7 +284,7 @@ func main() {
 		// Signals are taken below, where no person is asked.
 		DisableDefaultSignalHandler: true,
 		// A quit that closes no window first is held the same way.
-		ShouldQuit: func() bool { return !closing.Hold() },
+		ShouldQuit: func() bool { return mayQuit(closing.Hold, func() { window.Show() }) },
 		Services: []application.Service{
 			app.Bound(app.NewPlaceService(local, personalBots, func(folder string) error {
 				return wails.Env.OpenFileManager(folder, false)
@@ -379,6 +382,21 @@ func main() {
 	if devices.runs != nil {
 		options.Services = append(options.Services, parts.of(devices.runs), *devices.screen)
 	}
+	// What ends once the window has.
+	end := sync.OnceFunc(func() {
+		// Work with no end of its own may be refreshing the session still.
+		signedIn.Close()
+		if err := files.Close(); err != nil {
+			log.Print(err)
+		}
+		if err := db.Close(); err != nil {
+			log.Print(err)
+		}
+	})
+	if runtime.GOOS == "darwin" {
+		// A quit ends the process inside Run.
+		options.PostShutdown = end
+	}
 	// An upload nothing has been sent to for a day goes.
 	go func() {
 		for range time.Tick(time.Hour) {
@@ -408,11 +426,7 @@ func main() {
 	}, func() { wails.Event.Emit(app.LinkOpened) })
 	// The address this launch was made with, if any.
 	links.Launched(os.Args)
-	window.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
-		if closing.Hold() {
-			e.Cancel()
-		}
-	})
+	keepWindow(runtime.GOOS, wails, window, links, closing)
 	go func() {
 		select {
 		case <-parts.ready:
@@ -448,14 +462,7 @@ func main() {
 		})
 	}
 	err = wails.Run()
-	// Work with no end of its own may be refreshing the session still.
-	signedIn.Close()
-	if closeErr := files.Close(); closeErr != nil {
-		log.Print(closeErr)
-	}
-	if closeErr := db.Close(); closeErr != nil {
-		log.Print(closeErr)
-	}
+	end()
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -566,7 +573,7 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 		return nil, app.Hub{}, nil, "", errors.Join(err, db.Close())
 	}
 	garam := account.RegisteredBots{Client: signedIn, PC: pc}
-	hub, err := app.NewHub(ctx, db, cmp.Or(current.Name, current.Username), app.HubParts{
+	hub, err := app.NewHub(ctx, db, personName(runtime.GOOS, current), app.HubParts{
 		Daemon: local, Keyring: keyring.Keyring{}, Values: secretkeyring.Keyring{}, Now: time.Now, Sleep: place.ClockSleep,
 		Foundry: app.FoundryOf(os.UserHomeDir),
 		Account: app.AccountOrganizations{Client: signedIn}, DecisionMaxAge: maxAge,

@@ -12,6 +12,10 @@ class UnlinkedHost implements HostPort {
   Stream<Chat> watchChat(String chatId) => const Stream.empty();
 
   @override
+  Stream<List<WorkStep>> watchSteps(String chatId, String workId) =>
+      const Stream.empty();
+
+  @override
   Future<void> send(String chatId, String text) => _noPc();
 
   @override

@@ -37,6 +37,8 @@ type messages struct {
 	markFails error
 	exchanged []message.Mail
 	inbox     []message.Mail
+	// pressed are the requests the turn's press started.
+	pressed map[string]bool
 	// inboxFails is what reading the inbox answers beside what was read.
 	inboxFails error
 	// askers are whose words each request is given with.
@@ -141,6 +143,10 @@ func (m *messages) AddWait(context.Context, string, string, message.When) (messa
 func (m *messages) Waits(context.Context, string, string) ([]message.Wait, error) { return nil, nil }
 
 func (m *messages) CancelWait(context.Context, string, string, string) error { return nil }
+
+func (m *messages) PressedFor(_ context.Context, _, _, ref string) (bool, error) {
+	return m.pressed[ref], nil
+}
 
 func (m *messages) AskersOf(_ context.Context, _, ref string) ([]string, error) {
 	return m.askers[ref], nil

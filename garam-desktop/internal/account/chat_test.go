@@ -63,7 +63,7 @@ func chatPlatform(f *fake) *[]map[string]any {
 func TestChatBots_ListsTheBotsTheOrganizationLetsThePersonChatWithAndWhereEachRuns(t *testing.T) {
 	f := newFake()
 	chatPlatform(f)
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 
 	bots, err := c.ChatBots(t.Context(), "acme")
 
@@ -77,7 +77,7 @@ func TestChatBots_ListsTheBotsTheOrganizationLetsThePersonChatWithAndWhereEachRu
 func TestPostChat_SaysItToTheBotAndChatMessagesReadsItBack(t *testing.T) {
 	f := newFake()
 	chatPlatform(f)
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 
 	sent, err := c.PostChat(t.Context(), "acme", helperBot, "summarize the release", "")
 	require.NoError(t, err)
@@ -92,7 +92,7 @@ func TestPostChat_SaysItToTheBotAndChatMessagesReadsItBack(t *testing.T) {
 func TestPostChat_PassesOnTheRefusalOfABotThePersonMayNotChatWith(t *testing.T) {
 	f := newFake()
 	chatPlatform(f)
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 
 	_, err := c.PostChat(t.Context(), "acme", "grn:acme/iam/bot/decl-payroll", "pay them", "")
 

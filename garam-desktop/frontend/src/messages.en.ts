@@ -141,6 +141,8 @@ export const en = {
   "transcript.woke.wait": "Started as its wait ended",
   "transcript.woke.andWait": "{seen}, and as its wait ended",
   "transcript.woke.meeting": "Started as the meeting {title} began",
+  "transcript.woke.switched":
+    "Its isolation was switched, so these waits ended with no wake: {waits}",
   "transcript.woke.message": "1 message",
   "transcript.woke.messages": "{count} messages",
   "transcript.woke.task": "1 task change",
@@ -272,10 +274,33 @@ export const en = {
   "computers.registered": "Registered {date}",
 
   "profile.signIn": "Sign in",
-  "profile.disconnected":
-    "This device is disconnected. Sign in to use it again.",
   "profile.disconnectedUnreached":
-    "This device is disconnected here. garam wasn’t reached and ends the session itself later. Sign in to use it again.",
+    "You are signed out here. garam wasn’t reached, so garam still holds this sign-in. End it from the device list on another device or on the web; unused, it ends by itself after 90 days. Sign in to use this PC again.",
+  "profile.ways.title": "Sign-in methods",
+  "profile.ways.google": "Google",
+  "profile.ways.apple": "Apple",
+  "profile.ways.email": "Email",
+  "profile.ways.emailPassword": "Email and password",
+  "profile.ways.username": "Username",
+  "profile.ways.other": "Another way",
+  "profile.ways.addedOn": "Connected {date}",
+  "profile.ways.connect": "Connect",
+  "profile.ways.disconnect": "Disconnect",
+  "profile.ways.password": "Change password",
+  "profile.ways.named": "{action}: {way}, opens in the browser",
+  "profile.ways.readFailed": "Couldn’t read how you sign in: {reason}",
+  "profile.devices.browser": "Browser",
+  "profile.devices.app": "App",
+  "profile.devices.usedOn": "Used {date}",
+  "profile.devices.signedInOn": "Signed in {date}",
+  "profile.devices.askTitle": "Sign out on {name}?",
+  "profile.devices.askHere": "You’ll be signed out here.",
+  "profile.devices.askHereRemote":
+    "This PC’s remote-use keys and device list are deleted too, so your phone has to be connected again.",
+  "profile.devices.othersFailed": "Devices not signed out: {count}. {reason}",
+  "profile.devices.askElsewhere":
+    "It can’t be used again from its next request.",
+  "profile.devices.readFailed": "Couldn’t read your devices: {reason}",
   "profile.renameFailed": "Couldn’t change the name: {reason}",
 
   "here.section": "Leave the organization",

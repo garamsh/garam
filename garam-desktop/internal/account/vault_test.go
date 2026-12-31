@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
+	"github.com/garamsh/garam/garam-desktop/internal/folders"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
 	"github.com/garamsh/garam/lib/session"
 )
@@ -78,20 +79,29 @@ func (r *ring) Delete(_ context.Context, ref string) error {
 	return nil
 }
 
-// sessionEnvironment is the environment of an app whose config folder
-// is its own, and the credentials file path in it.
+// sessionEnvironment is the environment of an app whose folders are its
+// own on each system, by the variables that system reads (package
+// folders), and the credentials file path in it.
 func sessionEnvironment(t *testing.T, endpoint string) (func(string) string, string) {
 	t.Helper()
-	config := t.TempDir()
-	env := map[string]string{"GARAM_ENDPOINT": endpoint, "XDG_CONFIG_HOME": config, "XDG_RUNTIME_DIR": t.TempDir()}
-	path, err := account.SessionPath(config)
+	env := map[string]string{"GARAM_ENDPOINT": endpoint}
+	for _, name := range []string{"HOME", "LocalAppData", "XDG_CONFIG_HOME", "XDG_RUNTIME_DIR"} {
+		env[name] = t.TempDir()
+	}
+	getenv := func(key string) string { return env[key] }
+	path, err := folders.Credentials(folders.Env{Getenv: getenv, Home: homeOf(getenv)})
 	require.NoError(t, err)
-	return func(key string) string { return env[key] }, path
+	return getenv, path
+}
+
+// homeOf is the home folder the environment names.
+func homeOf(getenv func(string) string) func() (string, error) {
+	return func() (string, error) { return getenv("HOME"), nil }
 }
 
 func fromEnvironment(t *testing.T, getenv func(string) string, keyring secret.Keyring) *account.Client {
 	t.Helper()
-	client, err := account.FromEnvironment(getenv, func() (string, error) { return t.TempDir(), nil }, keyring)
+	client, err := account.FromEnvironment(getenv, homeOf(getenv), keyring)
 	require.NoError(t, err)
 	return client
 }
@@ -117,7 +127,8 @@ func TestFromEnvironment_KeepsTheKeyAndTheTokensInTheKeyringAndInNoFile(t *testi
 
 	again := fromEnvironment(t, getenv, keyring)
 	assert.True(t, again.SignedIn(t.Context()), "the next start finds the session in the keyring")
-	require.NoError(t, again.SignOut(t.Context()))
+	_, err = again.SignOut(t.Context())
+	require.NoError(t, err)
 	assert.Empty(t, keyring.values, "signing out forgets the key and the tokens")
 }
 
@@ -193,17 +204,12 @@ func TestFromEnvironment_StartsWhereTheOldFileCannotBeRemoved(t *testing.T) {
 	server := httptest.NewServer(newFake())
 	t.Cleanup(server.Close)
 	getenv, path := sessionEnvironment(t, server.URL)
-	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
-	require.NoError(t, os.WriteFile(path, []byte(`{}`), 0o600))
-	require.NoError(t, os.Chmod(filepath.Dir(path), 0o500))
-	t.Cleanup(func() { _ = os.Chmod(filepath.Dir(path), 0o700) })
-	if os.Geteuid() == 0 {
-		t.Skip("root removes a file in a read-only folder")
-	}
+	// A folder that holds something is removed by no system's remove.
+	require.NoError(t, os.MkdirAll(filepath.Join(path, "kept"), 0o700))
 
-	client, err := account.FromEnvironment(getenv, func() (string, error) { return t.TempDir(), nil }, newRing(true))
+	client := fromEnvironment(t, getenv, newRing(true))
 
-	require.NoError(t, err, "a file that stays is logged, and never read")
+	assert.DirExists(t, path, "what stays is logged, and never read")
 	assert.False(t, client.SignedIn(t.Context()))
 }
 

@@ -17,6 +17,8 @@ type requestOwners struct {
 	engines
 	bots    registeredBots
 	errands *errand.Service
+	// unisolated is nil where the PC has no seats, where no bot runs so.
+	unisolated func(ctx context.Context, bot string) (bool, error)
 }
 
 var _ outside.Owners = requestOwners{}
@@ -24,6 +26,14 @@ var _ outside.Owners = requestOwners{}
 // Registered implements outside.Owners.
 func (o requestOwners) Registered(ctx context.Context, bot string) (bool, error) {
 	return o.bots.Registered(ctx, bot)
+}
+
+// Unisolated implements outside.Owners.
+func (o requestOwners) Unisolated(ctx context.Context, bot string) (bool, error) {
+	if o.unisolated == nil {
+		return false, nil
+	}
+	return o.unisolated(ctx, bot)
 }
 
 // GivenKey implements outside.Owners.

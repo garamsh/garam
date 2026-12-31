@@ -143,6 +143,7 @@ async function settings(skills: SkillCalls) {
           signIn: () => {},
           signOut: () => {},
           rename: async () => {},
+          openAccount: async () => {},
         }}
       />
     </UpdatesProvider>,

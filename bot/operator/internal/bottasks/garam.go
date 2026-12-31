@@ -45,7 +45,10 @@ const maxAnswerBytes = 8 << 20
 var (
 	errTokenRefused = errors.New("garam refused this bot a token for that, so nothing was done")
 	// errScope is errTokenRefused where garam knows no such action to give a bot a token for.
-	errScope      = fmt.Errorf("%w", errTokenRefused)
+	errScope   = fmt.Errorf("%w", errTokenRefused)
+	errRunOver = errors.New("the work this belongs to has ended, so nothing was done")
+	errNoRun   = errors.New("garam cannot tell which message this belongs to, so nothing was done: it works " +
+		"again from the next message")
 	errNotReached = errors.New("garam could not be reached, so nothing was done: try again shortly")
 	// errUnsure is a task's write garam was sent and answered nothing that settles it, and hubtool.ErrUnsure any
 	// other's. It is never sent again here.
@@ -80,9 +83,12 @@ type call struct {
 	told func(status int) (error, bool)
 }
 
-// tokens are the delegated tokens of one tool call, by their scope. A tool call that reads many pages asks for
-// one token, and the next tool call for another.
-type tokens map[string]string
+// tokens are the delegated tokens of one tool call of run, by their scope. A tool call that reads many pages
+// asks for one token, and the next tool call for another.
+type tokens struct {
+	run string
+	of  map[string]string
+}
 
 // send makes c as bot with a token of held, and reads a success's answer into out, nil for an answer of no
 // body. A call that writes and may have reached garam answers c.unsure where no answer settles it.
@@ -94,17 +100,17 @@ func (s *Service) send(ctx context.Context, bot string, held tokens, c call, out
 		c.unsure = hubtool.ErrUnsure
 	}
 	of := strings.Join(c.scope, " ")
-	token, ok := held[of]
+	token, ok := held.of[of]
 	if !ok {
 		var err error
-		token, err = s.token(ctx, bot, c.scope)
+		token, err = s.token(ctx, bot, held.run, c.scope)
 		switch {
 		case errors.Is(err, errScope) && c.absent != nil:
 			return c.absent
 		case err != nil:
 			return err
 		}
-		held[of] = token
+		held.of[of] = token
 	}
 	var body io.Reader
 	if c.body != nil {
@@ -190,14 +196,18 @@ func (c call) refused(status int, read []byte) error {
 	return why
 }
 
-// token is bot's delegated token for scope, bound to the connector's key. A token is asked for each tool call, so
+// token is bot's delegated token for scope in run, bound to the connector's key. A token is asked for each tool call, so
 // a bot garam has switched off is refused at once.
-func (s *Service) token(ctx context.Context, bot string, scope []string) (string, error) {
-	delegated, err := s.cfg.Delegation.Exchange(ctx, bot, s.key.public, s.key.thumbprint, s.cfg.Garam, scope)
+func (s *Service) token(ctx context.Context, bot, run string, scope []string) (string, error) {
+	delegated, err := s.cfg.Delegation.Exchange(ctx, bot, run, s.key.public, s.key.thumbprint, s.cfg.Garam, scope)
 	var failed *machinetoken.DelegationError
 	switch {
 	case errors.As(err, &failed) && failed.Code == "invalid_scope":
 		return "", errScope
+	case errors.As(err, &failed) && failed.Reason == machinetoken.ReasonRunOver:
+		return "", errRunOver
+	case errors.As(err, &failed) && failed.Reason == machinetoken.ReasonNoRun:
+		return "", errNoRun
 	case errors.As(err, &failed) && failed.Refused():
 		return "", errTokenRefused
 	case err != nil:

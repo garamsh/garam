@@ -63,7 +63,9 @@ func (b taskBots) Bot(_ context.Context, bot workspaceaccess.Bot) (workspaceacce
 
 type noDelegation struct{}
 
-func (noDelegation) Exchange(context.Context, string, any, string, string, []string) (machinetoken.Delegated, error) {
+func (noDelegation) Exchange(
+	context.Context, string, string, any, string, string, []string,
+) (machinetoken.Delegated, error) {
 	return machinetoken.Delegated{}, assert.AnError
 }
 
@@ -215,7 +217,7 @@ func TestTaskTools_TakeAWaysTokenUntilTheWayEnds(t *testing.T) {
 	tasks := started(t, declarations, bots)
 	path := interface8.ControllerPath + bottasks.Tool
 	of := func(tasks *taskTools, way string) string {
-		token, err := tasks.WayToken(t.Context(), mira, brokerBotUID, bottasks.Tool, way)
+		token, err := tasks.WayToken(t.Context(), mira, brokerBotUID, bottasks.Tool, way, "")
 		require.NoError(t, err)
 		assert.Equal(t, int64(600), token.ExpiresIn)
 		return token.Token
@@ -235,12 +237,33 @@ func TestTaskTools_TakeAWaysTokenUntilTheWayEnds(t *testing.T) {
 	assert.Equal(t, http.StatusUnauthorized, listed(t, tasks, path, two).Code)
 }
 
+func TestTaskTools_TellTheRunABotIsAt(t *testing.T) {
+	declarations, bots := declaredMira()
+	tasks := started(t, declarations, bots)
+	run, ok := tasks.RunOf(brokerBotUID)
+	assert.True(t, ok && run == "", "no run was named yet")
+
+	_, err := tasks.WayToken(t.Context(), mira, brokerBotUID, bottasks.Tool, "one", "run-1")
+	require.NoError(t, err)
+	run, ok = tasks.RunOf(brokerBotUID)
+	assert.True(t, ok)
+	assert.Equal(t, "run-1", run)
+	_, err = tasks.WayToken(t.Context(), mira, brokerBotUID, bottasks.Tool, "one", "run-2")
+	require.ErrorIs(t, err, workspaceaccess.ErrOtherRun)
+
+	tasks.EndWays(brokerBotUID)
+	_, ok = tasks.RunOf(brokerBotUID)
+	assert.False(t, ok)
+	_, ok = (&taskTools{}).RunOf(brokerBotUID)
+	assert.True(t, ok, "a connector with no garam names no run")
+}
+
 func TestTaskTools_AskABotWithTooManyWaysToTryAgain(t *testing.T) {
 	declarations, bots := declaredMira()
 	tasks := started(t, declarations, bots)
 	var err error
 	for i := 0; err == nil && i < 100; i++ {
-		_, err = tasks.WayToken(t.Context(), mira, brokerBotUID, bottasks.Tool, fmt.Sprint("way-", i))
+		_, err = tasks.WayToken(t.Context(), mira, brokerBotUID, bottasks.Tool, fmt.Sprint("way-", i), "")
 	}
 
 	later, ok := errors.AsType[workspaceaccess.RetryError](err)
@@ -252,7 +275,7 @@ func TestTaskTools_AskABotWithTooManyWaysToTryAgain(t *testing.T) {
 func TestTaskTools_WithoutGaramOpenNoWay(t *testing.T) {
 	tasks := &taskTools{}
 
-	_, err := tasks.WayToken(t.Context(), mira, brokerBotUID, bottasks.Tool, "one")
+	_, err := tasks.WayToken(t.Context(), mira, brokerBotUID, bottasks.Tool, "one", "")
 
 	require.Error(t, err)
 	tasks.EndWay(brokerBotUID, "one")

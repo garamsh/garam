@@ -125,7 +125,7 @@ func TestDelegation_ExchangesUnderEachWayOfProvingTheWorkload(t *testing.T) {
 			id, instance := identity(t)
 			delegation := g.delegation(t, id, test.workload(proofFile(t, "workload-proof-token")))
 
-			got, err := delegation.Exchange(context.Background(), botGRN, proofJWK, jkt,
+			got, err := delegation.Exchange(context.Background(), botGRN, "", proofJWK, jkt,
 				"https://api.garam.example", []string{"pages:read", "pages:write"})
 
 			require.NoError(t, err)
@@ -180,7 +180,7 @@ func TestDelegation_ReExchangesTheInstanceTokenOnceAfterA401(t *testing.T) {
 	id, _ := identity(t)
 	delegation := g.delegation(t, id, machinetoken.KubernetesProof(proofFile(t, "p")))
 
-	_, err := delegation.Exchange(context.Background(), botGRN, proofJWK, jkt, "aud", []string{"s"})
+	_, err := delegation.Exchange(context.Background(), botGRN, "", proofJWK, jkt, "aud", []string{"s"})
 
 	require.NoError(t, err)
 	assert.Len(t, g.forms(), 2)
@@ -206,7 +206,7 @@ func TestDelegation_NamesGaramsRefusalWithoutTheTokens(t *testing.T) {
 			id, _ := identity(t)
 			delegation := g.delegation(t, id, machinetoken.SPIFFEProof(proofFile(t, "secret-proof")))
 
-			_, err := delegation.Exchange(context.Background(), botGRN, proofJWK, jkt, "aud", []string{"s"})
+			_, err := delegation.Exchange(context.Background(), botGRN, "", proofJWK, jkt, "aud", []string{"s"})
 
 			var failed *machinetoken.DelegationError
 			require.ErrorAs(t, err, &failed)
@@ -239,7 +239,7 @@ func TestDelegation_RefusesAnAnswerThatIsNotTheTokenItAskedFor(t *testing.T) {
 			id, _ := identity(t)
 			delegation := g.delegation(t, id, machinetoken.KubernetesProof(proofFile(t, "p")))
 
-			_, err := delegation.Exchange(context.Background(), botGRN, proofJWK, jkt, "aud", []string{"s"})
+			_, err := delegation.Exchange(context.Background(), botGRN, "", proofJWK, jkt, "aud", []string{"s"})
 
 			var failed *machinetoken.DelegationError
 			require.ErrorAs(t, err, &failed)
@@ -257,7 +257,7 @@ func TestDelegation_DoesNotAskAgainWhenTheWorkloadProofIsRefused(t *testing.T) {
 	id, _ := identity(t)
 	delegation := g.delegation(t, id, machinetoken.KubernetesProof(proofFile(t, "p")))
 
-	_, err := delegation.Exchange(context.Background(), botGRN, proofJWK, jkt, "aud", []string{"s"})
+	_, err := delegation.Exchange(context.Background(), botGRN, "", proofJWK, jkt, "aud", []string{"s"})
 
 	require.Error(t, err)
 	assert.Len(t, g.forms(), 1, "a new instance token does not mend a refused workload proof")
@@ -289,4 +289,47 @@ func TestFileProof_ReadsTheTokenTheClusterKeepsFresh(t *testing.T) {
 	require.NoError(t, os.WriteFile(path, []byte(strings.Repeat("a", 16<<10)), 0o600))
 	_, err = proof.Proof(context.Background())
 	assert.NoError(t, err, "control: the largest a token may be")
+}
+
+func TestDelegation_SaysTheRunInTheAssertionAlone(t *testing.T) {
+	const run = "0f1e2d3c-4b5a-4697-8877-665544332211"
+	for name, asked := range map[string]string{"a run": run, "none": ""} {
+		t.Run(name, func(t *testing.T) {
+			g := newGaramServer(t)
+			id, instance := identity(t)
+			delegation := g.delegation(t, id, machinetoken.KubernetesProof(proofFile(t, "p")))
+
+			_, err := delegation.Exchange(context.Background(), botGRN, asked, proofJWK, jkt, "aud", []string{"s"})
+
+			require.NoError(t, err)
+			form := g.forms()[0]
+			parsed, err := jwt.ParseSigned(form["actor_token"][0], []jose.SignatureAlgorithm{jose.RS256})
+			require.NoError(t, err)
+			claims := map[string]any{}
+			require.NoError(t, parsed.Claims(instance, &claims))
+			if asked == "" {
+				assert.NotContains(t, claims, "bot_run")
+			} else {
+				assert.Equal(t, run, claims["bot_run"])
+			}
+			assert.NotContains(t, form, "bot_run")
+		})
+	}
+}
+
+func TestDelegation_NamesWhyGaramRefusesARun(t *testing.T) {
+	g := newGaramServer(t)
+	g.exchange = func(_ int, w http.ResponseWriter) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"error":"invalid_request","reason":"bot.run_over"}`))
+	}
+	id, _ := identity(t)
+
+	_, err := g.delegation(t, id, machinetoken.KubernetesProof(proofFile(t, "p"))).
+		Exchange(context.Background(), botGRN, "run-1", proofJWK, jkt, "aud", []string{"s"})
+
+	var failed *machinetoken.DelegationError
+	require.ErrorAs(t, err, &failed)
+	assert.Equal(t, machinetoken.ReasonRunOver, failed.Reason)
+	assert.Len(t, g.forms(), 1, "it is not asked again without the run")
 }

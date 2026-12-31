@@ -21,6 +21,8 @@ import (
 const (
 	// dpop is the token type of a bound token.
 	dpop = "DPoP"
+	// invalidRequest is the OAuth error of an exchange garam cannot take.
+	invalidRequest = "invalid_request"
 	// serviceName is the service the Bot's declaration names, and ownAudience an audience of the cluster's own.
 	serviceName = "codehub"
 	ownAudience = "garam-workspace"
@@ -30,7 +32,7 @@ const (
 
 // delegator stands for the delegation exchange: it records what it was asked and answers what it holds.
 type delegator struct {
-	bot      string
+	bot, run string
 	jwk      any
 	jkt      string
 	audience string
@@ -40,9 +42,9 @@ type delegator struct {
 	err      error
 }
 
-func (d *delegator) Exchange(_ context.Context, bot string, jwk any, jkt, audience string, scope []string) (machinetoken.Delegated, error) {
+func (d *delegator) Exchange(_ context.Context, bot, run string, jwk any, jkt, audience string, scope []string) (machinetoken.Delegated, error) {
 	d.calls++
-	d.bot, d.jwk, d.jkt, d.audience, d.scope = bot, jwk, jkt, audience, scope
+	d.run, d.bot, d.jwk, d.jkt, d.audience, d.scope = run, bot, jwk, jkt, audience, scope
 	return d.answer, d.err
 }
 
@@ -113,14 +115,15 @@ func TestIssueToken_AGaramRefusalOfTheExchangeIsPermissionDeniedAndEveryOtherFai
 		err  error
 		code codes.Code
 	}{
-		"invalid_request": {&machinetoken.DelegationError{Status: http.StatusBadRequest, Code: "invalid_request"}, codes.Internal},
-		"invalid_grant":   {&machinetoken.DelegationError{Status: http.StatusBadRequest, Code: "invalid_grant"}, codes.PermissionDenied},
-		"403":             {&machinetoken.DelegationError{Status: http.StatusForbidden, Code: "access_denied"}, codes.PermissionDenied},
-		"401":             {&machinetoken.DelegationError{Status: http.StatusUnauthorized, Code: "invalid_client"}, codes.Unavailable},
-		"429":             {&machinetoken.DelegationError{Status: http.StatusTooManyRequests}, codes.Unavailable},
-		"503":             {&machinetoken.DelegationError{Status: http.StatusServiceUnavailable}, codes.Unavailable},
-		"no answer":       {&machinetoken.DelegationError{Err: context.DeadlineExceeded}, codes.Unavailable},
-		"not a delegated": {context.Canceled, codes.Unavailable},
+		invalidRequest:     {&machinetoken.DelegationError{Status: http.StatusBadRequest, Code: invalidRequest}, codes.Internal},
+		"a run that ended": {&machinetoken.DelegationError{Status: http.StatusBadRequest, Code: invalidRequest, Reason: machinetoken.ReasonRunOver}, codes.PermissionDenied},
+		"invalid_grant":    {&machinetoken.DelegationError{Status: http.StatusBadRequest, Code: "invalid_grant"}, codes.PermissionDenied},
+		"403":              {&machinetoken.DelegationError{Status: http.StatusForbidden, Code: "access_denied"}, codes.PermissionDenied},
+		"401":              {&machinetoken.DelegationError{Status: http.StatusUnauthorized, Code: "invalid_client"}, codes.Unavailable},
+		"429":              {&machinetoken.DelegationError{Status: http.StatusTooManyRequests}, codes.Unavailable},
+		"503":              {&machinetoken.DelegationError{Status: http.StatusServiceUnavailable}, codes.Unavailable},
+		"no answer":        {&machinetoken.DelegationError{Err: context.DeadlineExceeded}, codes.Unavailable},
+		"not a delegated":  {context.Canceled, codes.Unavailable},
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := newHarness(t, withService(&delegator{err: test.err}))
@@ -287,4 +290,39 @@ func TestIssueToken_AnOwnerGRNTheCommentCannotCarryLeavesTheCommentOutAndSaysSo(
 	require.NoError(t, err)
 	assert.Empty(t, got.GetUserAgentComment())
 	assert.Contains(t, h.logged(), "no user-agent comment is sent")
+}
+
+func TestIssueToken_AServicesTokenIsOfTheRunTheBotIsAtAndKeptNoLongerThanItMayBe(t *testing.T) {
+	for name, test := range map[string]struct {
+		run    string
+		ok     bool
+		code   codes.Code
+		stands time.Duration
+	}{
+		"in a run":               {"run-1", true, codes.OK, 10 * time.Second},
+		"no run was named yet":   {"", true, codes.OK, 10 * time.Minute},
+		"the run cannot be told": {"", false, codes.PermissionDenied, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := &delegator{answer: machinetoken.Delegated{AccessToken: accessToken, TokenType: dpop, ExpiresIn: 10 * time.Minute, Owner: owner}}
+			var of string
+			h := newHarness(t, withService(d), func(c *tokenbroker.Config) {
+				c.Run = func(uid string) (string, bool) { of = uid; return test.run, test.ok }
+			})
+			req := request()
+			req.Connection = serviceName
+			req.ProofJwk = proofJWK
+
+			got, err := h.issue(t, gatewayToken, req)
+
+			assert.Equal(t, test.code, status.Code(err), err)
+			assert.Equal(t, botUID, of)
+			if test.code != codes.OK {
+				assert.Zero(t, d.calls, "no token is asked of garam")
+				return
+			}
+			assert.Equal(t, test.run, d.run)
+			assert.WithinDuration(t, time.Now().Add(test.stands), got.GetExpiresAt().AsTime(), 5*time.Second)
+		})
+	}
 }

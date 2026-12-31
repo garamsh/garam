@@ -139,14 +139,16 @@ func (g *Controller) Issue(ctx context.Context, bot Bot, tool string) (string, t
 	return token, g.cfg.TokenLife, err
 }
 
-// IssueOf is Issue of a token of bot's way, which it opens where it is not open (interface 7's WAY-1).
-// The token is taken until EndWay or EndWays ends the way, and by no Controller made after this one.
-func (g *Controller) IssueOf(ctx context.Context, bot Bot, tool, way string) (string, time.Duration, error) {
+// IssueOf is Issue of a token of bot's way, which it opens for run where it is not open (interface 7's
+// WAY-1). The token is taken until EndWay or EndWays ends the way, and by no Controller made after this
+// one. The run is its controller's name of it, empty for none, and a way stays of the one it was opened
+// for: ErrOtherRun answers another.
+func (g *Controller) IssueOf(ctx context.Context, bot Bot, tool, way, run string) (string, time.Duration, error) {
 	if _, err := g.cfg.Sink.ControllerTools(ctx, bot, tool); err != nil {
 		return "", 0, err
 	}
 	now := g.cfg.Now()
-	opening, err := g.ways.extend(bot.UID, way, now, now.Add(g.cfg.TokenLife))
+	opening, err := g.ways.extend(bot.UID, way, run, now, now.Add(g.cfg.TokenLife))
 	if err != nil {
 		return "", 0, err
 	}
@@ -160,6 +162,19 @@ func (g *Controller) EndWay(uid, way string) { g.ways.end(uid, way) }
 
 // EndWays ends every way of the bot of uid, as EndWay.
 func (g *Controller) EndWays(uid string) { g.ways.endAll(uid) }
+
+// RunOf is the run the bot of uid is at, by its open ways, and false where it cannot be told: from the
+// first run named to this Controller on, a bot with no way of one, or with ways of several.
+func (g *Controller) RunOf(uid string) (run string, ok bool) { return g.ways.runOf(uid, g.cfg.Now()) }
+
+// runKey is the context key of the run a call is of.
+type runKey struct{}
+
+// CallRun is the run the way of a Sink's call is of, as IssueOf was told it, and empty for a call of none.
+func CallRun(ctx context.Context) string {
+	run, _ := ctx.Value(runKey{}).(string)
+	return run
+}
 
 // Surface serves the tool surface at interface 8's tool paths.
 func (g *Controller) Surface() http.Handler {
@@ -217,7 +232,8 @@ func (g *Controller) serve(w http.ResponseWriter, r *http.Request, name string) 
 		refuseToken(w, "the tool token is missing, invalid or expired")
 		return
 	}
-	if way != "" && !g.ways.has(bot.UID, way) {
+	run, open := g.ways.has(bot.UID, way)
+	if way != "" && !open {
 		refuseToken(w, "the token's way has ended")
 		return
 	}
@@ -250,13 +266,13 @@ func (g *Controller) serve(w http.ResponseWriter, r *http.Request, name string) 
 			return // the caller is gone
 		}
 		// The way may have ended while the call waited.
-		if way != "" && !g.ways.has(bot.UID, way) {
+		if _, open := g.ways.has(bot.UID, way); way != "" && !open {
 			refuseToken(w, "the token's way has ended")
 			return
 		}
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, toolproxy.MaxRequestBody)
-	server := g.server(bot, name, way, list, g.instructions(r.Context(), bot, name))
+	server := g.server(bot, name, way, run, list, g.instructions(r.Context(), bot, name))
 	mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server },
 		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true}).ServeHTTP(w, r)
 }
@@ -285,9 +301,13 @@ func (g *Controller) instructions(ctx context.Context, bot Bot, tool string) str
 // errWayEnded answers a call whose way ended before it was made, as while its body was still coming.
 var errWayEnded = errors.New("the token's way has ended")
 
-// server is the MCP server of one request: list's tools, each call handed to the sink as bot's while way,
-// where the token is of one, is open.
-func (g *Controller) server(bot Bot, tool, way string, list []daemon.Tool, instructions string) *mcp.Server {
+// noRun is what a call is told that names no run once the place names each: garam gives such a call nothing.
+const noRun = "This call is not tied to the message you are working on, so nothing was done. It works again " +
+	"from the next message."
+
+// server is the MCP server of one request: list's tools, each call handed to the sink as bot's, of run,
+// while way, where the token is of one, is open.
+func (g *Controller) server(bot Bot, tool, way, run string, list []daemon.Tool, instructions string) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{Name: "garam-tools", Version: "1"},
 		&mcp.ServerOptions{Instructions: instructions})
 	for _, t := range list {
@@ -306,9 +326,15 @@ func (g *Controller) server(bot Bot, tool, way string, list []daemon.Tool, instr
 			if len(arguments) == 0 {
 				arguments = json.RawMessage(`{}`)
 			}
-			if way != "" && !g.ways.has(bot.UID, way) {
-				return nil, errWayEnded
+			if way != "" {
+				if _, open := g.ways.has(bot.UID, way); !open {
+					return nil, errWayEnded
+				}
 			}
+			if run == "" && g.ways.names() {
+				return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: noRun}}}, nil
+			}
+			ctx = context.WithValue(ctx, runKey{}, run)
 			answer, err := g.cfg.Sink.CallControllerTool(ctx, bot, tool, req.Params.Name, arguments)
 			switch {
 			case errors.Is(err, ErrUnknownTool):

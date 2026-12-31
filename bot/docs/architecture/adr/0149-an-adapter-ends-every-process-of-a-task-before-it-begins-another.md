@@ -27,6 +27,11 @@
 12. **A bot's process that starts ends every way of the bot first,** since the way of a process before it is unknown to it. It does so at the end of a run that a process before it gave, too. A run it finds going on is given a new one.
 13. **A tool that manages an organization is offered only by a way.** Where the connector does not know ways, or the adapter cannot say when a run's processes have ended (before interface 2's 0.21.0, or where the system shows it none), the bot has the tools it had, by the tokens of before, and none that manages an organization. No such tool is served yet, and the first one brings the check.
 14. **The tools of servers a bot declares are not reached by a way.** Their tokens are the tool proxy's (interface 8's TOKEN-2), live an hour at most as before, and manage nothing of the organization.
+15. **A way says which run of garam's it is** (garam ADR-0481 decision 18, interface 7 release 0.21.0). The bot's process passes the ID garam gave with the message as it opens the way, and nothing in the workspace ever says one. The connector puts it, as the claim `bot_run`, in each assertion it signs for the run:
+    - for a tool of `hub`, the run of the way the call came by;
+    - for a service the egress gateway asks a token for, the run of the bot's open way, since the gateway names a workspace and no run. Where that is of no run, or of more than one, no token is asked for.
+16. **Once a run was named to a connector, it serves none that is not.** garam refuses such a token from the first assertion that names a run on, and the connector asks for none: a call of `hub` is told so. Before that, as with a garam that makes no runs, all goes on as it did. The bot's process is no run, and its own token, which it asks garam for its next message with, names none.
+17. **The gateway is given a run's token for ten seconds.** It keeps a token by its workspace, up to five minutes, and would send one run's in the next, where garam refuses it. The token itself lives as garam says.
 
 ## Consequences
 
@@ -38,3 +43,4 @@
 - An end that cannot be delivered is tried again until it is, and before the next run. Until then the way's tokens stand, ten minutes at most past the last answer.
 - A connector that starts again leaves a run in hand without its tools until its way's tokens are written anew, as it did the session's.
 - `garam-bot daemon` marks no tool as reached by a way, and its runs' tools at a PC are as before.
+- A service a bot uses all through a run costs garam an exchange each ten seconds. A run that begins within ten seconds of the end of the one before may have a request refused that takes the token kept from it; the gateway asks for another after that. Telling the gateway of a run's end needs a call sluice does not have.

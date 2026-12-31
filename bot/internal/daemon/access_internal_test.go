@@ -200,7 +200,7 @@ func send(t *testing.T, s *accessServer, place *onePlace, key *ecdsa.PrivateKey,
 }
 
 // sendFor is send for the call of the Bot named bot.
-func sendFor(t *testing.T, s *accessServer, place *onePlace, key *ecdsa.PrivateKey, bot, method, path string) *httptest.ResponseRecorder {
+func sendFor(t *testing.T, s *accessServer, place *onePlace, key *ecdsa.PrivateKey, bot, method, path string, body ...string) *httptest.ResponseRecorder {
 	t.Helper()
 	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.ES256, Key: place.key}, (&jose.SignerOptions{}).WithHeader("kid", "k"))
 	require.NoError(t, err)
@@ -223,7 +223,7 @@ func sendFor(t *testing.T, s *accessServer, place *onePlace, key *ecdsa.PrivateK
 	require.NoError(t, err)
 	proof, err := signed.CompactSerialize()
 	require.NoError(t, err)
-	request := httptest.NewRequest(method, testOrigin+path, nil)
+	request := httptest.NewRequest(method, testOrigin+path, strings.NewReader(strings.Join(body, "")))
 	request.Header.Set("Authorization", "Bearer "+credential)
 	request.Header.Set("DPoP", proof)
 	request.Header.Set(access.HeaderBot, bot)

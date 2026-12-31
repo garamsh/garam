@@ -1,7 +1,9 @@
 package daemon
 
 import (
+	"bytes"
 	"errors"
+	"io"
 	"net/http"
 	"time"
 
@@ -13,7 +15,8 @@ import (
 // openWay opens the way the request names, or keeps it open, and answers its token of each tool WS-1's
 // answer marks way (interface 7's WAY-1).
 func (s *accessServer) openWay(w http.ResponseWriter, r *http.Request, c caller) error {
-	if err := takesNoBody(r); err != nil {
+	request, err := wayRequest(r)
+	if err != nil {
 		return err
 	}
 	way := r.PathValue("way")
@@ -46,11 +49,14 @@ func (s *accessServer) openWay(w http.ResponseWriter, r *http.Request, c caller)
 		if !tool.Way {
 			continue
 		}
-		token, err := s.tools.issueOf(r.Context(), c, tool.Name, way)
+		token, err := s.tools.issueOf(r.Context(), c, tool.Name, way, request.Run)
 		if errors.Is(err, toolproxy.ErrTooManyWays) {
 			refused := refuse(http.StatusServiceUnavailable, access.CodeTemporarilyUnavailable, err.Error())
 			refused.retry = time.Second
 			return refused
+		}
+		if errors.Is(err, toolproxy.ErrOtherRun) {
+			return refuse(http.StatusBadRequest, access.CodeInvalid, err.Error())
 		}
 		if err != nil {
 			return err
@@ -60,6 +66,22 @@ func (s *accessServer) openWay(w http.ResponseWriter, r *http.Request, c caller)
 	w.Header().Set("Cache-Control", "no-store")
 	answer(w, http.StatusOK, tokens)
 	return nil
+}
+
+// wayRequest reads WAY-1's body, which may be absent.
+func wayRequest(r *http.Request) (access.WayRequest, error) {
+	var request access.WayRequest
+	read, err := io.ReadAll(io.LimitReader(r.Body, 4<<10))
+	if err == nil && len(bytes.TrimSpace(read)) > 0 {
+		err = decodeWhole(bytes.NewReader(read), &request)
+	}
+	if err == nil && request.Run != "" {
+		err = access.CheckRun(request.Run)
+	}
+	if err != nil {
+		return access.WayRequest{}, refuse(http.StatusBadRequest, access.CodeInvalid, err.Error())
+	}
+	return request, nil
 }
 
 // endWay ends the way the request names. One that is not open is ended already (WAY-2).

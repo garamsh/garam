@@ -213,15 +213,15 @@ func (t *toolSockets) issue(ctx context.Context, c caller, entry string) (access
 	return access.Token{Token: token, ExpiresIn: int64(life / time.Second)}, nil
 }
 
-// issueOf is issue of a token of the caller's way, which it opens where it is not open (interface 7's
-// WAY-1).
-func (t *toolSockets) issueOf(ctx context.Context, c caller, entry, way string) (access.Token, error) {
+// issueOf is issue of a token of the caller's way, which it opens for run where it is not open
+// (interface 7's WAY-1).
+func (t *toolSockets) issueOf(ctx context.Context, c caller, entry, way, run string) (access.Token, error) {
 	g, err := t.controller(c.place)
 	if err != nil {
 		return access.Token{}, err
 	}
 	bot := toolproxy.Bot{Namespace: c.place.Place().Namespace, Name: c.name, UID: c.bot.UID}
-	token, life, err := g.IssueOf(ctx, bot, entry, way)
+	token, life, err := g.IssueOf(ctx, bot, entry, way, run)
 	if err != nil {
 		return access.Token{}, err
 	}

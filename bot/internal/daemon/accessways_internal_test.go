@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -131,4 +132,27 @@ func TestAccessServer_RefusesAWayItCannotHold(t *testing.T) {
 	}
 	status, _ = wayTokens(t, s, place, key, http.MethodPut, "/one-more")
 	assert.Equal(t, http.StatusServiceUnavailable, status)
+}
+
+// The run an opening names is the way's: asking for it as another's is refused, and so is a name that
+// is no run's.
+func TestAccessServer_TiesAWayToTheRunItsOpeningNames(t *testing.T) {
+	s, place, _, _ := socketAccess(t, v1alpha1.PlacePC, hubBot)
+	key := newKey(t)
+	acquired(t, s, place, key)
+	open := func(way, body string) *httptest.ResponseRecorder {
+		return sendFor(t, s, place, key, "ada", http.MethodPut, access.WorkspacesPath+"main"+access.WaysSuffix+way, body)
+	}
+
+	require.Equal(t, http.StatusOK, open("/one", `{"run":"first"}`).Code)
+	assert.Equal(t, http.StatusOK, open("/one", `{"run":"first"}`).Code, "control: the same run keeps its way")
+	for name, body := range map[string]string{"another run's": `{"run":"second"}`, "none's": ""} {
+		refused := open("/one", body)
+		assert.Equal(t, http.StatusBadRequest, refused.Code, name)
+		assert.Contains(t, refused.Body.String(), access.CodeInvalid, name)
+	}
+	for name, body := range map[string]string{"no run's name": `{"run":"not a run"}`, "another member": `{"ran":"first"}`} {
+		assert.Equal(t, http.StatusBadRequest, open("/two", body).Code, name)
+	}
+	assert.Equal(t, http.StatusOK, open("/two", `{}`).Code, "control: an opening may name no run")
 }

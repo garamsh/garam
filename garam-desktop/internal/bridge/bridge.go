@@ -17,7 +17,6 @@ import (
 	"net"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/hashicorp/yamux"
@@ -29,8 +28,8 @@ const (
 	Daemon = "daemon"
 	// Egress is the control socket of the gateway's keeper.
 	Egress = "egress"
-	// Lists takes the gateway's lists and the PC's addresses, each a
-	// whole file (Files).
+	// Lists takes the gateway's lists and what the PC tells of itself,
+	// each a whole file (Files).
 	Lists = "lists"
 	// TokenBroker is the app's token broker, the one name that the Linux
 	// opens and the PC joins.
@@ -93,8 +92,9 @@ type Bridge struct {
 	log     *slog.Logger
 	serving sync.WaitGroup
 	slots   chan struct{}
+	saying  sync.Mutex
 	// said numbers the lists this side puts and removes (Files).
-	said atomic.Uint64
+	said uint64
 }
 
 // Join says hello over stream and answers the other side's connections

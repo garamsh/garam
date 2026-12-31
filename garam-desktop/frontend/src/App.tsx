@@ -95,7 +95,7 @@ import {
   settingsScreens,
   type SettingsSection,
 } from "./settings/Settings";
-import { useRemoteBuilt } from "./lib/useRemoteBuilt";
+import { useRemoteOffered } from "./lib/useRemoteOffered";
 import { ScreenIndicator } from "./bots/ScreenIndicator";
 import { Shell } from "./menu/Shell";
 import { MENU_WORDS, type MenuKey, menuOf, NESTS, YOU } from "./menu/shellMenu";
@@ -175,7 +175,7 @@ function Toasts({ children }: { children: ReactNode }) {
 
 function Screens({ core }: { core: Core }) {
   const t = useT();
-  const remote = useRemoteBuilt(core);
+  const remote = useRemoteOffered(core.remote);
   const botsHere = useBotsHere();
   const fars = useContext(FarsContext);
   const format = useFormat();
@@ -533,10 +533,10 @@ function Screens({ core }: { core: Core }) {
   useEffect(() => {
     if (ended) setSigningIn(true);
   }, [ended]);
-  // Where remote use is built in and no other PC is connected, a PC with
+  // Where remote use is offered and no other PC is connected, a PC with
   // no bot says how to use another's.
   const openDevices =
-    fars.built && fars.pcs?.length === 0
+    fars.offered && fars.pcs?.length === 0
       ? () => showSection("devices")
       : undefined;
   const openAccounts = () =>

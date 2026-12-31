@@ -1,5 +1,5 @@
 // What the page asks of the core about the devices of remote use
-// (ADR-0447). Only a build that has remote use answers.
+// (ADR-0447). Whether remote use is shown at all is garam's answer.
 import type {
   RemoteApproval,
   RemoteKind,
@@ -48,8 +48,12 @@ const status = (s: app.RemoteStatus): RemoteStatus => ({
   clockWrong: s.ClockWrong,
 });
 
-export const remoteCore: RemotePort & { built(): Promise<boolean> } = {
-  built: async () => await RemoteScreenService.Built(),
+export const remoteCore: RemotePort & {
+  offered(): Promise<boolean>;
+  onAccount(changed: () => void): () => void;
+} = {
+  offered: async () => await RemoteScreenService.Offered(),
+  onAccount: (changed) => Events.On("remote-account-changed", () => changed()),
   status: async () => status(await RemoteScreenService.Status()),
   elsewhere: async () => await RemoteScreenService.Elsewhere(),
   approvable: async () => await RemoteScreenService.Approvable(),
@@ -131,5 +135,13 @@ export type RemoteFarCalls = typeof remoteFarCore;
 
 // The core's part of remote use; absent, Settings offers no screen and no
 // other PC's bot is shown.
-export const remotePart: { remote?: RemoteCalls; remoteFar?: RemoteFarCalls } =
-  { remote: remoteCore, remoteFar: remoteFarCore };
+// The app binds nothing of it on a Mac or on Windows (ADR-0488), so the
+// page has no part to call there.
+export const remotePartOn = (
+  platform: string,
+): { remote?: RemoteCalls; remoteFar?: RemoteFarCalls } =>
+  /^(Mac|Win)/.test(platform)
+    ? {}
+    : { remote: remoteCore, remoteFar: remoteFarCore };
+
+export const remotePart = remotePartOn(navigator.platform);

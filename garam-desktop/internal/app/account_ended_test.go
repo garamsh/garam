@@ -43,9 +43,10 @@ func signedInFor(t *testing.T) (*account.Client, *issuertest.Issuer, *httptest.S
 func TestSignInEnded_StopsOnceAndDeletesNothing(t *testing.T) {
 	client, issuer, _, lapse := signedInFor(t)
 	d := &signOutDeletes{}
-	stopped := 0
+	stopped, another := 0, 0
 	hooks := d.hooks(filepath.Join(t.TempDir(), "unfinished"))
 	hooks.SignedOut = func() { stopped++ }
+	hooks.Another = func() { another++ }
 	service := accountWith(client, hooks)
 
 	ended, err := service.SignInEnded(t.Context())
@@ -61,6 +62,7 @@ func TestSignInEnded_StopsOnceAndDeletesNothing(t *testing.T) {
 	}
 
 	assert.Equal(t, 1, stopped)
+	assert.Equal(t, 1, another, "the page is told that nobody is signed in")
 	assert.Zero(t, d.left+d.unbound)
 }
 

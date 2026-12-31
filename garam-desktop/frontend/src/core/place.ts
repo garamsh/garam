@@ -40,6 +40,7 @@ export {
   AccountsState,
   LoginState,
   MemoryState,
+  RecordState,
   StartOutcome,
 } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 export {

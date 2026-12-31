@@ -17,9 +17,9 @@ require (
 	github.com/garamsh/garam/lib/skilltext v0.0.0-00010101000000-000000000000
 	github.com/garamsh/garam/lib/task v0.0.0-00010101000000-000000000000
 	github.com/garamsh/garam/lib/versions v0.0.0-00010101000000-000000000000
-	github.com/garamsh/sluice/egressapi v0.1.0-dev.11
-	github.com/garamsh/sluice/sealed v0.1.0-dev.11
-	github.com/garamsh/sluice/tokenapi v0.1.0-dev.11
+	github.com/garamsh/sluice/egressapi v0.1.0-dev.13
+	github.com/garamsh/sluice/sealed v0.1.0-dev.13
+	github.com/garamsh/sluice/tokenapi v0.1.0-dev.13
 	github.com/godbus/dbus/v5 v5.2.4
 	github.com/google/uuid v1.6.0
 	github.com/hashicorp/yamux v0.1.2
@@ -49,13 +49,13 @@ require (
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/cloudevents/sdk-go/v2 v2.16.2 // indirect
 	github.com/cloudflare/circl v1.6.3 // indirect
-	github.com/coder/websocket v1.8.14 // indirect
+	github.com/coder/websocket v1.8.15 // indirect
 	github.com/danieljoos/wincred v1.2.3 // indirect
 	github.com/dlclark/regexp2/v2 v2.11.0 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/ebitengine/purego v0.11.1 // indirect
 	github.com/fxamacker/cbor/v2 v2.9.1 // indirect
-	github.com/garamsh/sluice v0.1.0-dev.11 // indirect
+	github.com/garamsh/sluice v0.1.0-dev.13 // indirect
 	github.com/go-jose/go-jose/v4 v4.1.9 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect

@@ -17,6 +17,10 @@ type OrgWorkTasks interface {
 	OrgWorkAnswer(ctx context.Context, org, id, question string, d worktask.AnswerDraft) (worktask.Task, error)
 	OrgWorkWithdraw(ctx context.Context, org, id, question string) (worktask.Task, error)
 	OrgWorkComment(ctx context.Context, org, id, comment, body string) error
+	OrgWorkDelete(ctx context.Context, org, id string) error
+	OrgWorkLink(ctx context.Context, org, id, link string, version int) (worktask.Task, error)
+	OrgWorkGive(ctx context.Context, org, id, errand, bot, over string) (worktask.Task, error)
+	OrgWorkShare(ctx context.Context, org, id, link string) error
 }
 
 // WorkTaskService is the tasks of both spaces by what replaces the
@@ -124,4 +128,25 @@ func (s *WorkTaskService) Comment(ctx context.Context, space, id, comment, body 
 	}
 	_, err := ofRecords(s, func() (struct{}, error) { return struct{}{}, s.own.Comment(ctx, id, comment, body) })
 	return err
+}
+
+// Delete deletes an organization's task for good. The four calls below
+// are of an organization's task alone.
+func (s *WorkTaskService) Delete(ctx context.Context, org, id string) error {
+	return s.orgs.OrgWorkDelete(ctx, org, id)
+}
+
+// Link links a page to a task, over the version of it the person read.
+func (s *WorkTaskService) Link(ctx context.Context, org, id, link string, version int) (worktask.Task, error) {
+	return s.orgs.OrgWorkLink(ctx, org, id, link, version)
+}
+
+// Give has a bot of the person's do a task assigned to them.
+func (s *WorkTaskService) Give(ctx context.Context, org, id, errand, bot, over string) (worktask.Task, error) {
+	return s.orgs.OrgWorkGive(ctx, org, id, errand, bot, over)
+}
+
+// Share lets a task's assignee edit one page the task links.
+func (s *WorkTaskService) Share(ctx context.Context, org, id, link string) error {
+	return s.orgs.OrgWorkShare(ctx, org, id, link)
 }

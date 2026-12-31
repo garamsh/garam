@@ -195,7 +195,8 @@ func (c *Client) OrgWorkCreate(ctx context.Context, org string, d worktask.Draft
 	if err != nil {
 		return worktask.Task{}, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
 	}
-	return taskAnswer[worktask.Task](nil, resp.HTTPResponse, resp.Body, resp.JSON201, resp.JSON201 != nil)
+	t, err := taskAnswer[worktask.Task](nil, resp.HTTPResponse, resp.Body, resp.JSON201, resp.JSON201 != nil)
+	return titled(ctx, api, org, t), err
 }
 
 // OrgWorkMove makes one move on an organization's task.
@@ -215,7 +216,8 @@ func (c *Client) OrgWorkMove(ctx context.Context, org, id string, d worktask.Mov
 	if err != nil {
 		return worktask.Task{}, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
 	}
-	return taskAnswer[worktask.Task](nil, resp.HTTPResponse, resp.Body, resp.JSON200, resp.JSON200 != nil)
+	t, err := taskAnswer[worktask.Task](nil, resp.HTTPResponse, resp.Body, resp.JSON200, resp.JSON200 != nil)
+	return titled(ctx, api, org, t), err
 }
 
 // OrgWorkAnswer answers a question of an organization's task.

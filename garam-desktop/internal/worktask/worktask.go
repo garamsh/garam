@@ -45,13 +45,33 @@ type Task struct {
 	// Questions is how many are open.
 	Questions int `json:"questions"`
 	// Moves are what the person may do now.
-	Moves     []string   `json:"moves"`
-	Writes    bool       `json:"writes"`
-	Deletes   bool       `json:"deletes"`
+	Moves   []string `json:"moves"`
+	Writes  bool     `json:"writes"`
+	Deletes bool     `json:"deletes"`
+	// MayErrand is `yes` where the person may have a bot of theirs do
+	// the task, and Errand is there where one does.
+	MayErrand string     `json:"mayErrand,omitempty"`
+	Errand    *Errand    `json:"errand,omitempty"`
+	Unshared  []Unshared `json:"unshared,omitempty"`
 	Version   int        `json:"version"`
 	Last      Move       `json:"last"`
 	CreatedAt time.Time  `json:"createdAt"`
 	DoneAt    *time.Time `json:"doneAt,omitempty"`
+}
+
+// Errand is a task a bot of the person's does for them.
+type Errand struct {
+	ID    string `json:"id"`
+	State string `json:"state"`
+}
+
+// Unshared is a linked page the assignee cannot read, told only in the
+// answer to a request that gave the task or linked to it. MayShare
+// says the person may share it, and Title is what they read it as.
+type Unshared struct {
+	Link     string `json:"link"`
+	MayShare bool   `json:"mayShare"`
+	Title    string `json:"title"`
 }
 
 // Move is one thing that happened to a task.

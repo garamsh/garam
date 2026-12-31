@@ -206,3 +206,89 @@ func TestOrgInbox_ReadsEveryPageAndMarksRows(t *testing.T) {
 	require.Len(t, api.asked, 1)
 	assert.Contains(t, api.asked[0], `{"ids":["r1"],"read":true}`)
 }
+
+// shareAPI is garam as far as sharing a task's page reaches it: task
+// "t", given to u-1, and page "d" with the shares it has.
+type shareAPI struct {
+	signIn shopAPI
+	shares []any
+	sent   []string
+}
+
+func (a *shareAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	path := strings.TrimPrefix(r.URL.Path, "/api")
+	if strings.HasPrefix(path, "/v1/auth/") || issuertest.Handles(path) {
+		a.signIn.ServeHTTP(w, r)
+		return
+	}
+	body, _ := io.ReadAll(r.Body)
+	w.Header().Set("Content-Type", "application/json")
+	switch {
+	case path == "/v1/orgs/acme/tasks/t":
+		task := workTask("t")
+		task["assignee"] = map[string]any{"id": "grn:user:u-1", "name": "u-1", "bot": false}
+		_ = json.NewEncoder(w).Encode(task)
+	case strings.HasSuffix(path, "/sharing"), strings.HasSuffix(path, "/shares"):
+		if r.Method != http.MethodGet {
+			a.sent = append(a.sent, string(body))
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"shares": a.shares, "recipients": []any{}, "shared": true, "bytes": 0, "limit": 1,
+		})
+	case strings.HasSuffix(path, "/links"):
+		task := workTask("t")
+		task["unshared"] = []any{
+			map[string]any{"link": "grn:acme/iam/document/d", "mayShare": true},
+			map[string]any{"link": "grn:acme/iam/document/e", "mayShare": false},
+		}
+		_ = json.NewEncoder(w).Encode(task)
+	case strings.HasSuffix(path, "/links/preview"):
+		_ = json.NewEncoder(w).Encode(map[string]any{"previews": []any{
+			map[string]any{"link": "grn:acme/iam/document/d", "state": "read", "title": "Refunds"},
+		}})
+	default:
+		w.WriteHeader(http.StatusNotFound)
+	}
+}
+
+func TestOrgWorkLink_NamesOnlyThePagesThePersonMayShare(t *testing.T) {
+	api := &shareAPI{}
+	srv := httptest.NewServer(api)
+	t.Cleanup(srv.Close)
+	client := account.New(newSession(t, srv.URL, srv.Client()))
+	signIn(t, client, srv)
+
+	got, err := client.OrgWorkLink(t.Context(), "acme", "t", "grn:acme/iam/document/d", 3)
+
+	require.NoError(t, err)
+	assert.Equal(t, []worktask.Unshared{{Link: "grn:acme/iam/document/d", MayShare: true, Title: "Refunds"}},
+		got.Unshared)
+}
+
+func TestOrgWorkShare_AddsTheAssigneeAndKeepsTheOthers(t *testing.T) {
+	share := func(to, role string) map[string]any {
+		return map[string]any{
+			"id": to, "recipient": to, "name": to, "bot": false, "role": role, "by": "u-9", "at": placedAt,
+		}
+	}
+	assignee := "grn:user:u-1"
+	api := &shareAPI{shares: []any{share("u-9", "manage"), share(assignee, "view")}}
+	srv := httptest.NewServer(api)
+	t.Cleanup(srv.Close)
+	client := account.New(newSession(t, srv.URL, srv.Client()))
+	signIn(t, client, srv)
+
+	require.NoError(t, client.OrgWorkShare(t.Context(), "acme", "t", "grn:acme/iam/document/d"))
+	require.Len(t, api.sent, 1)
+	assert.JSONEq(t, `{"shares":[{"recipient":"u-9","role":"manage"},{"recipient":"`+assignee+
+		`","role":"edit"}]}`, api.sent[0])
+
+	api.shares = []any{share(assignee, "manage")}
+	require.NoError(t, client.OrgWorkShare(t.Context(), "acme", "t", "grn:acme/iam/document/d"))
+	assert.Len(t, api.sent, 1, "one who may edit already is left as they are")
+
+	err := client.OrgWorkShare(t.Context(), "acme", "t", "grn:other/iam/document/d")
+	code, _, _ := errorx.CodeOf(err)
+	assert.Equal(t, "task.links", code)
+	assert.Len(t, api.sent, 1)
+}

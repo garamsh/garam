@@ -9,6 +9,7 @@ export type {
     Comment,
     Detail,
     Draft,
+    Errand,
     LinkPreview,
     List,
     Move,
@@ -16,5 +17,6 @@ export type {
     OrgRead,
     Person,
     Question,
-    Task
+    Task,
+    Unshared
 } from "./models.js";

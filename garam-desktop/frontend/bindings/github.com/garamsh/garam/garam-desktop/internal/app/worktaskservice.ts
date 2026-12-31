@@ -41,6 +41,28 @@ export function Create(space: string, d: worktask$0.Draft): $CancellablePromise<
 }
 
 /**
+ * Delete deletes an organization's task for good. The four calls below
+ * are of an organization's task alone.
+ */
+export function Delete(org: string, id: string): $CancellablePromise<void> {
+    return $Call.ByID(2014960294, org, id);
+}
+
+/**
+ * Give has a bot of the person's do a task assigned to them.
+ */
+export function Give(org: string, id: string, errand: string, bot: string, over: string): $CancellablePromise<worktask$0.Task> {
+    return $Call.ByID(277096000, org, id, errand, bot, over);
+}
+
+/**
+ * Link links a page to a task, over the version of it the person read.
+ */
+export function Link(org: string, id: string, link: string, version: number): $CancellablePromise<worktask$0.Task> {
+    return $Call.ByID(1522085445, org, id, link, version);
+}
+
+/**
  * List answers the open or the done tasks that name the person, of
  * every space. Where one part cannot be read it answers the other and
  * says so.
@@ -54,6 +76,13 @@ export function List(done: boolean): $CancellablePromise<worktask$0.List> {
  */
 export function Move(space: string, id: string, d: worktask$0.MoveDraft): $CancellablePromise<worktask$0.Task> {
     return $Call.ByID(3978098224, space, id, d);
+}
+
+/**
+ * Share lets a task's assignee edit one page the task links.
+ */
+export function Share(org: string, id: string, link: string): $CancellablePromise<void> {
+    return $Call.ByID(4165176084, org, id, link);
 }
 
 /**

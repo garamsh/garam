@@ -55,6 +55,14 @@ export function Remove(id: string): $CancellablePromise<$models.ConnectorAnswer>
 }
 
 /**
+ * SetAsks sets whether a bot given a connector asks before a call of it
+ * that is no certain read.
+ */
+export function SetAsks(id: string, bot: string, asks: boolean): $CancellablePromise<void> {
+    return $Call.ByID(1910457408, id, bot, asks);
+}
+
+/**
  * SignInProgress answers how far a sign-in has come.
  */
 export function SignInProgress(id: string): $CancellablePromise<connectors$0.SignInProgress> {

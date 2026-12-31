@@ -39,6 +39,10 @@ second and five times in all (`garam-resolv.service`), and not through
 systemd-resolved, which asks a lost question again only after the daemon has
 given up. resolved stays to learn the servers. WSL has a way of its own.
 
+On macOS the system's clock is kept at the machine's real-time clock, which is the PC's
+(`garam-clock.service`). It stands still while the PC sleeps, and until it is set the bridge takes no
+address of the PC's, so no bot reaches anything. The holder of a WSL distribution sets it there.
+
 ## What cannot change after a release
 
 A system that replaces another meets the work and the logins the other left

@@ -5,6 +5,7 @@ package ask
 
 import (
 	"context"
+	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
@@ -105,8 +106,8 @@ type Repository interface {
 	Of(ctx context.Context, bot string) ([]Row, error)
 	// Change keeps r's choices, facts, effect and revision.
 	Change(ctx context.Context, r Row) error
-	// Withdraw takes back the card id, whose target is gone.
-	Withdraw(ctx context.Context, id string) error
+	// Withdraw takes back the card id at at, whose target is gone.
+	Withdraw(ctx context.Context, id string, at time.Time) error
 	// Commit makes w, or answers false where the card is not open.
 	Commit(ctx context.Context, w Writes) (bool, error)
 	// Delete drops bot's cards, but for those deferred.
@@ -118,6 +119,11 @@ type Repository interface {
 	Deferred(ctx context.Context) ([]Row, error)
 	// Drop drops the card id.
 	Drop(ctx context.Context, id string) error
+	// Purge deletes the arguments and answers of the calls that ended
+	// before, and has none of them left to tell.
+	Purge(ctx context.Context, before time.Time) error
+	// Told records that message told the bot of the cards ids.
+	Told(ctx context.Context, ids []string, message string) error
 }
 
 // The refusals of a card.
@@ -146,6 +152,21 @@ var (
 	// ErrHere is an answer from another device to a card that only this
 	// PC's own screen answers.
 	ErrHere = errorx.New(errorx.KindPermissionDenied, "this card is answered on the PC of the bot")
+	// ErrCallElsewhere is a call to ask of a turn that is not of the
+	// owner's chat.
+	ErrCallElsewhere = errorx.New(errorx.KindPermissionDenied,
+		"your owner has to allow this call, which can be asked only in a task from their chat: it was not made")
+	// ErrCallLarge is a call with more arguments than one can look
+	// through.
+	ErrCallLarge = errorx.New(errorx.KindInvalidArgument,
+		"the arguments are over 64 KiB, more than your owner can look through: make the call smaller")
+	// ErrCallsFull is a call of a bot that has as many waiting as it may.
+	ErrCallsFull = errorx.New(errorx.KindResourceExhausted,
+		"you have 20 calls waiting for your owner: end your turn until they answer")
 	// ErrSaid is an answer with nothing to say in the chat.
 	ErrSaid = errorx.New(errorx.KindInvalidArgument, "an answer says in the chat what was answered")
+	// ErrCallTool is a tool's name no card shows.
+	ErrCallTool = errorx.New(errorx.KindInvalidArgument, "that is no tool's name")
+	// ErrCallStopped is a call of a turn a person asked to stop.
+	ErrCallStopped = errorx.New(errorx.KindFailedPrecondition, "your work was stopped, so nothing is asked")
 )

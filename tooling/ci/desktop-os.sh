@@ -22,6 +22,11 @@ packages='./internal/secretservice/ ./internal/folders/ ./internal/instance/ ./i
 
 fail() { echo "desktop-os: $*" >&2; exit 1; }
 
+# VERSION goes into the linker's flags: a space or a line break in it
+# would add a flag.
+case ${VERSION:-} in
+*[!0-9.]*) fail "VERSION holds more than digits and dots" ;;
+esac
 test -f garam-desktop/frontend/dist/index.html ||
 	fail "no page in garam-desktop/frontend/dist — build it first: make -C garam-desktop/frontend install build"
 os=$(go env GOOS)

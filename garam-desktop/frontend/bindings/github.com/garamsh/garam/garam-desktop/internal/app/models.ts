@@ -1368,6 +1368,12 @@ export interface RemoteFarItem {
     "Kept": boolean;
     "Quoted": string;
     "Card": RemoteFarCard | null;
+
+    /**
+     * SendWaits says that a send asked under it waits to be let go,
+     * which is allowed on that PC alone and has nothing else of it here.
+     */
+    "SendWaits": boolean;
 }
 
 /**

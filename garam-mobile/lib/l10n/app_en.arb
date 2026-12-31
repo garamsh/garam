@@ -93,6 +93,14 @@
       }
     }
   },
+  "answerOn": "Answer it on {pc}",
+  "@answerOn": {
+    "placeholders": {
+      "pc": {
+        "type": "String"
+      }
+    }
+  },
   "answerOnPc": "Answer it on your PC",
   "answerWhenOn": "You can answer once the PC is on",
   "answerSending": "Sending",

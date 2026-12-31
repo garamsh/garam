@@ -26,6 +26,14 @@ type Service interface {
 	RevokeAll(ctx context.Context, action Action, resource string) error
 	// Principals answers who holds a grant of action on resource.
 	Principals(ctx context.Context, action Action, resource string) ([]string, error)
+	// SetAsks sets whether the holder of the grant g of a connector
+	// asks before a call of it that is no certain read. It answers
+	// ErrNoValue for a bot that does not run isolated and ErrNotGiven
+	// where g is not kept.
+	SetAsks(ctx context.Context, g Grant, asks bool) error
+	// Asking answers who holds a grant of action on resource and asks
+	// first.
+	Asking(ctx context.Context, action Action, resource string) ([]string, error)
 	// Settings answers the settings.
 	Settings(ctx context.Context) (Settings, error)
 	// SetSettings changes the settings.
@@ -90,6 +98,29 @@ func (s *service) RevokeAll(ctx context.Context, action Action, resource string)
 		return ErrAction
 	}
 	return s.repository.RemoveGrantsOn(ctx, action, resource)
+}
+
+func (s *service) SetAsks(ctx context.Context, g Grant, asks bool) error {
+	g, err := s.resolve(ctx, g)
+	if err != nil {
+		return err
+	}
+	if g.Action != ActionToolCall {
+		return ErrAction
+	}
+	if s.isolated != nil {
+		if on, known := s.isolated(ctx, g.Principal); !on || !known {
+			return ErrNoValue
+		}
+	}
+	return s.repository.SetAsks(ctx, g, asks)
+}
+
+func (s *service) Asking(ctx context.Context, action Action, resource string) ([]string, error) {
+	if !action.valid() {
+		return nil, ErrAction
+	}
+	return s.repository.Asking(ctx, action, resource)
 }
 
 func (s *service) Principals(ctx context.Context, action Action, resource string) ([]string, error) {

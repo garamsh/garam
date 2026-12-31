@@ -316,11 +316,11 @@ func (c *controllers) ControllerToken(_ context.Context, bot workspaceaccess.Bot
 	return access.Token{Token: "controller-token-of-" + tool, ExpiresIn: 600}, nil
 }
 
-func (c *controllers) WayToken(_ context.Context, bot workspaceaccess.Bot, uid, tool, way string) (access.Token, error) {
+func (c *controllers) WayToken(_ context.Context, bot workspaceaccess.Bot, uid, tool, way, run string) (access.Token, error) {
 	if c.wayErr != nil {
 		return access.Token{}, c.wayErr
 	}
-	c.issued = append(c.issued, bot.Name+"/"+uid+"/"+tool+"/"+way)
+	c.issued = append(c.issued, bot.Name+"/"+uid+"/"+tool+"/"+way+strings.TrimRight("/"+run, "/"))
 	return access.Token{Token: "token-of-" + tool + "-of-" + way, ExpiresIn: 600}, nil
 }
 

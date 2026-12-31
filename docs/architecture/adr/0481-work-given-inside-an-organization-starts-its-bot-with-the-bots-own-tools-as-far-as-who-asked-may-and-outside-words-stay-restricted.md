@@ -441,3 +441,16 @@ itself.
 | One conversation for each task, whoever asks | what was read with one person's rights would come out in another's work |
 | An interrupted work started again by itself | what it had sent already would go again |
 | The place alone says the mark | what a cluster's run began with is garam-server's own to know |
+
+## Errata
+
+- 2027-01-01 — Decision 17 says that once a PC names its runs, a request
+  of it that names none is refused. It named no request a hub makes for a
+  registered bot while no run is open, and there are five: the bot's
+  presence, reading its mail, taking it, recording who opened its
+  mailbox, and an app connection's token for its gateway, which knows no
+  run. They keep the bot's own credential, for its own bot alone, as the
+  process of a cluster's bot keeps the routes by which it polls. What
+  is read there keeps its mark, and the hub says it of the run it puts it
+  into. The bot's owner clears the record to go back to an earlier
+  desktop, with a session of a person alone. The decision stands.

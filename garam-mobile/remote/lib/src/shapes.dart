@@ -172,6 +172,7 @@ const _item = ObjectOf(
     'files': integerShape,
     'work': _work,
     'card': _entry,
+    'sendWaits': _flag,
     'state': textShape,
   },
   rule: _isMessageOrLine,

@@ -39,6 +39,9 @@ func (c *Client) HasSession(ctx context.Context) bool {
 		(!errorx.IsKind(err, errorx.KindUnauthenticated) && !errors.Is(err, secret.ErrKeyringLocked))
 }
 
+// Ended reports whether garam ended the session, which nobody did here.
+func (c *Client) Ended() (bool, error) { return c.session.Ended() }
+
 // Person is the GRN of who is signed in, read without reaching garam:
 // empty where nobody is known to be.
 func (c *Client) Person() (string, error) {

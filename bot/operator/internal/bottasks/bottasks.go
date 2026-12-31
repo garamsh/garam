@@ -36,7 +36,7 @@ const (
 
 // Delegator asks garam for a bot's delegated token, as bottoken's does.
 type Delegator interface {
-	Exchange(ctx context.Context, bot string, jwk any, jkt, audience string, scope []string) (machinetoken.Delegated, error)
+	Exchange(ctx context.Context, bot, run string, jwk any, jkt, audience string, scope []string) (machinetoken.Delegated, error)
 }
 
 // Bots answers the Bot of a name as this cluster holds it now.

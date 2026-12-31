@@ -255,7 +255,7 @@ type garam struct {
 	bound map[string]string
 }
 
-func (g *garam) Exchange(_ context.Context, _ string, _ any, jkt, _ string,
+func (g *garam) Exchange(_ context.Context, _, _ string, _ any, jkt, _ string,
 	_ []string) (machinetoken.Delegated, error) {
 	token := "harness_bot_" + rand.Text()
 	g.mu.Lock()

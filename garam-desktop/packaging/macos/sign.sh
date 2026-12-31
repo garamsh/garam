@@ -82,7 +82,9 @@ only_garam "$app"
 mkdir "$work/image"
 cp -R "$app" "$work/image/"
 ln -s /Applications "$work/image/Applications"
-hdiutil create -volname garam -srcfolder "$work/image" -ov -format UDZO "$dmg"
+# The size is given: hdiutil's estimate leaves too little room.
+size=$(($(du -sm "$work/image" | cut -f1) + 50))
+hdiutil create -volname garam -srcfolder "$work/image" -fs HFS+ -size "${size}m" -ov -format UDZO "$dmg"
 codesign --force --timestamp --sign "$identity" --keychain "$keychain" "$dmg"
 codesign --verify --strict --verbose=2 "$dmg" || fail "the disk image's signature does not verify"
 echo "sign: signed the app and the disk image"

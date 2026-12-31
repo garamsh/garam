@@ -22,6 +22,10 @@
 > (each thread is started apart, an automation on new email starts a row
 > of a sender garam cannot vouch for, and a restricted task may read the
 > documents a person picked for it);
+> decisions 13 and 15 amended by
+> [ADR-0483](./0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)
+> (what a connector answers marks a turn, and a person's confirmation
+> starts a marked task that no restricted task wrote);
 > decision 10 by
 > [ADR-0485](./0485-garams-own-slack-app-lets-a-linked-member-call-a-bot-from-a-channel-as-given-work-everybody-elses-words-stay-outside-words-and-what-was-read-goes-within-three-days.md)
 > (the restricted task a call from Slack starts answers in its thread)

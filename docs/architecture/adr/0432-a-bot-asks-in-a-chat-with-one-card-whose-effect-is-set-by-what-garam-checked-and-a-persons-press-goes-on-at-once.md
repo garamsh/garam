@@ -3,7 +3,10 @@
 > Status: accepted, not built; supersedes in part ADR-0377 (decisions 5
 > and 15); decision 8 superseded in part by
 > [ADR-0475](./0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)
-> (a card points at no task's question)
+> (a card points at no task's question); decisions 3 and 9 amended by
+> [ADR-0483](./0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)
+> (a sixth kind, for one call of a connector, asked of who answers for
+> the bot)
 > Date: 2026-12-26
 
 ## Contents

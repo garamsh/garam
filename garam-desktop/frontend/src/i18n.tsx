@@ -194,7 +194,7 @@ export function useLocale() {
 
 // useFormat writes dates and times the way the person's language does,
 // and its region does: the region is the computer's, so American
-// English reads 9:46 AM and British English 09:46.
+// English reads 9:46 AM and British English 9:46.
 export function useFormat() {
   const locale = useLocale();
   return useMemo(

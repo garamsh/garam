@@ -501,7 +501,9 @@ export function AutomationList({
                     <td className="px-3">
                       <StateMark state={row.state} />
                     </td>
-                    <td className={cn("truncate px-3", WIDE_ONLY)}>{next.text}</td>
+                    <td className={cn("truncate px-3", WIDE_ONLY)}>
+                      {next.text}
+                    </td>
                     <td className={cn("px-2", PINNED)}>
                       {offered.length > 0 && (
                         <DropdownMenu

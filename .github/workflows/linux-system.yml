@@ -134,7 +134,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/seen"
           cp -r packaging/linux-system/out "$RUNNER_TEMP/seen/linux-amd64"
           cp -r packaging/linux-system/out "$RUNNER_TEMP/seen/linux-arm64"
-          time packaging/linux-system/sources.sh "$(cat packaging/linux-system/snapshot)" "$RUNNER_TEMP/seen"
+          time packaging/linux-system/sources.sh "$SNAPSHOT" "$RUNNER_TEMP/seen"
           du -sh "$RUNNER_TEMP/seen/sources"
           find "$RUNNER_TEMP/seen/sources" -type f | wc -l
 

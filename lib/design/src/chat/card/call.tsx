@@ -53,8 +53,7 @@ export function CallPart({ card, port, busy, press }: PartProps) {
       <Button
         type="button"
         variant={variant}
-        // The drawing's size, a step taller beside the Inbox's list.
-        className={cn(cardButton, "h-9 px-4 in-data-card-pane:h-9.5")}
+        className={cn(cardButton, "h-9 px-4")}
         aria-describedby={`${id}title`}
         disabled={busy}
         onClick={() => press({ action: "accept", pick })}

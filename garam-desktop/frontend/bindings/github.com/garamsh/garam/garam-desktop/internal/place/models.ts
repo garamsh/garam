@@ -406,6 +406,12 @@ export interface LeftFolder {
      */
     "bot": string;
     "uid": string;
+
+    /**
+     * Kept says the Bot is still here, and this is the second work folder
+     * the daemon keeps of it (DIR-9), with no UID and nothing to remove.
+     */
+    "kept"?: boolean;
 }
 
 /**

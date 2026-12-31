@@ -322,7 +322,8 @@ test-login-engine:
 	echo "$(LOGIN_ENGINE_SHA512_$(LOGIN_ENGINE_ARCH))  $(LOGIN_ENGINE_ARCHIVE)" | sha512sum --check --strict
 	tar -xzf $(LOGIN_ENGINE_ARCHIVE) -C $(LOGIN_ENGINE)
 	program=$(LOGIN_ENGINE)/package/claude && \
-	case "$$($$program --version)" in "$(LOGIN_ENGINE_VERSION) "*) ;; *) echo "$$program is not Claude Code $(LOGIN_ENGINE_VERSION)" >&2; exit 1 ;; esac && \
+	mkdir -p $(LOGIN_ENGINE)/home && \
+	case "$$(env -i PATH="$$PATH" HOME=$(LOGIN_ENGINE)/home $$program --version)" in "$(LOGIN_ENGINE_VERSION) "*) ;; *) echo "$$program is not Claude Code $(LOGIN_ENGINE_VERSION)" >&2; exit 1 ;; esac && \
 	GARAM_BOT_CLAUDE=$$program go test -count=1 -timeout 15m -v ./pkg/hostworkspace/ ./internal/claudeadapter/ -run "TestEngines|TestEngine_"
 
 # `go build ./...` prints nothing on success and reports an empty match as a

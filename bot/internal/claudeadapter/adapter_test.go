@@ -34,6 +34,7 @@ import (
 	"github.com/garamsh/garam/bot/internal/agenthome"
 	"github.com/garamsh/garam/bot/internal/claudeadapter"
 	"github.com/garamsh/garam/bot/internal/claudeadapter/claudetest"
+	"github.com/garamsh/garam/bot/internal/enginetest"
 	"github.com/garamsh/garam/bot/internal/harnesscontext"
 	"github.com/garamsh/garam/bot/internal/harnessproxy"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
@@ -59,7 +60,7 @@ func TestMain(m *testing.M) {
 	if os.Getenv(fakeEnv) == "1" {
 		os.Exit(fakeClaude(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 	}
-	os.Exit(m.Run())
+	os.Exit(enginetest.Run(m, "GARAM_BOT_CLAUDE"))
 }
 
 // joinedEnv names to the join above the file it writes its command to.

@@ -69,6 +69,8 @@ func readRoutes(t *testing.T) {
 		"-6 route add 2606:2800:220:2::/64 dev d0 proto kernel table 100",
 		"-6 route add default via 2606:2800:220:1::1 dev d0 proto ra",
 		"-6 route add 2606:2800:220:3::/64 via 2606:2800:220:1::1 dev d0 proto ra",
+		"-6 route add 2606:2800:220:7::/64 proto ra nexthop via 2606:2800:220:1::1 dev d0 nexthop via 2606:2800:220:1::2 dev d0",
+		"addr add 2606:2800:220:9::1 peer 2606:2800:220:9::2 dev d0 nodad",
 		"-6 route add 2606:2800:220:4::/64 dev d0 proto static",
 		"-6 route add 2606:2800:220:5::/64 dev d0 proto boot",
 		"-6 route add 2000::/3 dev d0 proto kernel",
@@ -85,6 +87,7 @@ func readRoutes(t *testing.T) {
 		"2606:2800:220:1::5": true, "2606:2800:220:1::6": true, "2606:2800:220:1::6%d0": true, "2606:2800:220:2::6": true,
 		"93.184.216.34": true, "64:ff9b::5db8:d822": true,
 		"2606:2800:220:3::6": false, "2606:2800:220:4::6": false, "2606:2800:220:5::6": false, "2606:2800:220:6::6": false,
+		"2606:2800:220:7::6": false, "2606:2800:220:9::1": true, "2606:2800:220:9::2": false,
 		"2606:4700::1111": false, "93.184.216.35": false, "1.1.1.1": false,
 	} {
 		assert.Equal(t, own, pcaddress.LeadsInto(here, netip.MustParseAddr(addr)), "%s of %s", addr, here)

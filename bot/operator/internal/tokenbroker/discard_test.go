@@ -80,7 +80,7 @@ type discardClient = grpc.BidiStreamingClient[tokenv1.DiscardTokensRequest, toke
 // once the broker's headers came, and what breaks it.
 func (h *harness) follow(t *testing.T, token string) (discardClient, context.CancelFunc) {
 	t.Helper()
-	ctx, cancel := context.WithCancel(metadata.AppendToOutgoingContext(t.Context(), "authorization", "Bearer "+token))
+	ctx, cancel := context.WithTimeout(metadata.AppendToOutgoingContext(t.Context(), "authorization", "Bearer "+token), 10*time.Second)
 	t.Cleanup(cancel)
 	stream, err := h.dial(t).DiscardTokens(ctx)
 	require.NoError(t, err)

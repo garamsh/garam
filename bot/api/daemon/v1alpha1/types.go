@@ -333,6 +333,31 @@ type LoginChange struct {
 	Bots []string `json:"bots,omitempty"`
 }
 
+// BotChangeCreated and the two after it are what a BotChange says was done to a Bot object (CHG-1).
+const (
+	BotChangeCreated = "created"
+	BotChangeChanged = "changed"
+	BotChangeDeleted = "deleted"
+)
+
+// BotChange is a line of the record of changes of Bot objects made through this API (CHG-1). It is for
+// reference and proves nothing (CHG-3). It holds no value of any field. Since 0.63.0.
+type BotChange struct {
+	Bot    string    `json:"bot"`
+	Change string    `json:"change"`
+	At     time.Time `json:"at"`
+	// Count is how many changes the line stands for, and Since when the first was made, where more than one.
+	Count int        `json:"count"`
+	Since *time.Time `json:"since,omitempty"`
+	// Fields are the changed fields of a BotChangeChanged, by their names in the object's schema.
+	Fields []string `json:"fields,omitempty"`
+	// Owner is the object's owner, UID the account whose process asked, and ByBot the Bot whose run that
+	// process is part of, absent where the daemon cannot tell.
+	Owner string `json:"owner"`
+	UID   *int   `json:"uid,omitempty"`
+	ByBot string `json:"byBot,omitempty"`
+}
+
 // LeftRecords is a folder that an engine's records of runs before the login folders stayed in (ACCT-8).
 // Since 0.28.0.
 type LeftRecords struct {

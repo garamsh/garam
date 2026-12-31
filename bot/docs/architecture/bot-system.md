@@ -193,6 +193,7 @@ The standards are ADR 0037's.
 - **The agent interface** (ADR 0035) is the HTTP protocol `agent/v1alpha1`, `api/agent/v1alpha1/` (garam-bot#1206):
   - an adapter in the workspace image serves it on port 7700, and the bot's process reaches it through interface 7's dial at its connector, which carries interface 3's `Dial`;
   - a session runs one harness: Claude Code, Codex or another adapter. Interface 2 is not ACP, and the ACP bridge, an adapter that drives any ACP agent as its harness, runs Codex through codex-acp, opencode and Antigravity (ADR 0048, garam-bot#1235, garam#2477);
+  - Adam's body, a Pod of its own beside the workspace, gets an adapter of interface 2 as well (ADR 0153, decided, not built).
   - tasks carry the bot's chat turns, and events are long-polled. The bot's process keeps the bot's memory from them.
 - **A bot's process reaches its workspace through its place's connector** (ADR 0043). Interface 7, workspace access, `api/workspace-access/v1alpha1/`, is how:
   - **Who holds the rights.** The connector links the providers and holds their rights and credentials: the naru caller certificate, and at a cluster the Pod provider's rights in one dedicated workspace namespace (garam-bot-operator ADR 0099).
@@ -407,6 +408,7 @@ A key made in code from a template that names it in no document or script is out
 - ADR 0046: why availability is interface 1's condition carried by reports, why garam ages it by its own clock, and why messages wait in the mailbox and the inbox as they are.
 - ADR 0047: why one process hosts several Bots of one namespace, each in a part with its own key, workspace, status and availability, and why a cluster's Pod of several Bots and the daemon's one child are such hosts.
 - ADR 0048: why interface 2 is not ACP, and why an adapter in the workspace bridges any ACP agent to it.
+- ADR 0153: why Adam's body, too, is reached through an adapter of interface 2.
 - ADR 0049: why A2A is served where a bot's messages already arrive, by garam for its bots and by `garam-bot a2a` without garam.
 - ADR 0050: why a Workspace is served on its own, without a Bot, and why agent-sandbox is a provider of interface 3 rather than interface 1's kind.
 - ADR 0051: why garam-bot knows no garam, which seams a controller reaches a Bot through, why interface 4 moves to garam, and why the move copies rather than carries history.

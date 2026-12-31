@@ -67,6 +67,20 @@ export function useFars({ remote, remoteFar }: FarPart): Fars {
   const offered = useRemoteOffered(remoteFar ? remote : undefined);
   const [pcs, setPCs] = useState<readonly app.RemoteFarPC[]>();
   const [lost, setLost] = useState(NOTHING);
+  // This PC has remote use off, which it says without asking garam. It
+  // then holds nothing of another PC, and nothing waits for the offer.
+  const [off, setOff] = useState(false);
+  useEffect(() => {
+    if (!remote || !remoteFar) return;
+    let over = false;
+    void remote.status().then(
+      (status) => !over && setOff(!status.on),
+      () => !over && setOff(true),
+    );
+    return () => {
+      over = true;
+    };
+  }, [remote, remoteFar]);
   // Reads what is held, asking nothing of the other PCs.
   const read = useCallback(() => {
     if (!remoteFar) return;
@@ -99,7 +113,8 @@ export function useFars({ remote, remoteFar }: FarPart): Fars {
       setLost(NOTHING);
     };
   }, [offered, remoteFar, read]);
-  const held = !remote || !remoteFar || offered === false ? NONE : pcs;
+  const none = offered === false || (offered === undefined && off);
+  const held = !remote || !remoteFar || none ? NONE : pcs;
   const bots = useMemo(
     () =>
       (held ?? NONE).flatMap((pc) =>

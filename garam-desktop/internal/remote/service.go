@@ -33,9 +33,11 @@ type Service interface {
 	// AccountChanged ends the connection at once and has Run look again,
 	// after somebody signed out or in as another.
 	AccountChanged()
-	// Offered asks garam whether it offers remote use to who is signed
-	// in, which it does for an account it opened it to. Whatever else it
-	// answers, and no answer, is a no.
+	// Offered says whether who is signed in is shown remote use. It is
+	// where this PC has it on for them, so that they can turn it off
+	// whatever garam says. Else garam is asked, which answers yes for an
+	// account it opened it to; whatever else it answers, and no answer,
+	// is a no.
 	Offered(ctx context.Context) bool
 	Status(ctx context.Context) (Status, error)
 	// Elsewhere says that the account has a list of devices that this PC
@@ -326,6 +328,11 @@ const offeredWait = 10 * time.Second
 
 // Offered implements Service.
 func (s *service) Offered(ctx context.Context) bool {
+	if use, err := s.repository.Use(ctx); err == nil && use.On {
+		if _, err := s.load(ctx); err == nil {
+			return true
+		}
+	}
 	ctx, cancel := context.WithTimeout(ctx, offeredWait)
 	defer cancel()
 	_, err := s.relay.Standing(ctx)

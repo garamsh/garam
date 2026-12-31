@@ -19,7 +19,9 @@ opens it to has no released app that holds it.
 2. **garam's answer says who uses it.** The app asks where the account's
    list of devices stands. Until garam answers that, the app shows
    nothing of remote use and opens no connection for it.
-3. **No answer is a no.** A refusal, and no answer at all, close it.
+3. **No answer is a no.** A refusal, and no answer at all, close it. A
+   PC that has remote use on for who is signed in still shows its screen
+   and its off switch, so that they can turn it off.
 
 The app turns remote use on on Linux alone: polkit is the one way it has
 to ask for the person's password. It cannot be turned on on a Mac or on
@@ -32,8 +34,8 @@ waits until the owner has decided on ADR-0447's outside review.
 
 - Every released Linux app holds the code, and what keeps a person from
   it is garam's answer.
-- A person whose PC cannot reach garam sees nothing of remote use until
-  garam answers again.
+- A person whose PC cannot reach garam, and has remote use off, sees
+  nothing of it until garam answers again.
 - A signed-in app asks garam that question also while remote use is off.
 
 ## Signs the decision was wrong

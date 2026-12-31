@@ -87,3 +87,16 @@ test("garam is asked again as time passes whether it offers remote use", async (
     vi.useRealTimers();
   }
 });
+
+test("every screen that reads the offer shares one question", async () => {
+  const offered = vi.fn(async () => true);
+  const remote = remoteThat(offered);
+  const one = renderHook(() => useRemoteOffered(remote));
+  const other = renderHook(() => useRemoteOffered(remote));
+  await act(async () => {});
+
+  expect([one.result.current, other.result.current]).toEqual([true, true]);
+  expect(offered).toHaveBeenCalledTimes(1);
+  one.unmount();
+  other.unmount();
+});

@@ -111,9 +111,8 @@ export function LostFar(): $CancellablePromise<$models.RemoteFarLost[] | null> {
 }
 
 /**
- * Offered asks garam whether it offers remote use to who is signed in.
- * Where it answers anything but yes, and where it does not answer, the
- * page shows nothing of remote use.
+ * Offered says whether the page shows remote use: where this PC has it
+ * on for who is signed in, or garam answers that it offers it to them.
  */
 export function Offered(): $CancellablePromise<boolean> {
     return $Call.ByID(1879111926);

@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  renderHook,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
@@ -185,7 +186,10 @@ test("asks the other PCs as it opens and on the timer, never on a change", async
       return () => {};
     },
   } as unknown as RemoteFarCalls;
-  const remote = { offered: async () => true } as never;
+  const remote = {
+    offered: async () => true,
+    status: async () => ({ on: true }),
+  } as never;
   const Page = () => {
     useFars({ remote, remoteFar });
     return null;
@@ -316,7 +320,7 @@ test("asks nothing of the other PCs where remote use is not offered", async () =
     onChange: () => () => {},
   } as unknown as RemoteFarCalls;
   const offered = vi.fn(async () => false);
-  const remote = { offered } as never;
+  const remote = { offered, status: async () => ({ on: false }) } as never;
   let held: ReturnType<typeof useFars> | undefined;
   const Page = () => {
     held = useFars({ remote, remoteFar });
@@ -330,4 +334,21 @@ test("asks nothing of the other PCs where remote use is not offered", async () =
   expect(fars).not.toHaveBeenCalled();
   expect(held?.pcs).toEqual([]);
   expect(held?.calls).toBeUndefined();
+});
+
+test("a PC with remote use off has no other PC to wait for, whatever garam has yet to say", async () => {
+  const unanswered = () => new Promise<boolean>(() => {});
+  const pcsWith = async (on: boolean) => {
+    const remote = {
+      offered: unanswered,
+      status: async () => ({ on }),
+    } as never;
+    const remoteFar = {} as RemoteFarCalls;
+    const hook = renderHook(() => useFars({ remote, remoteFar }));
+    await act(async () => {});
+    return hook.result.current.pcs;
+  };
+
+  expect(await pcsWith(false)).toEqual([]);
+  expect(await pcsWith(true)).toBeUndefined();
 });

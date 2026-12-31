@@ -104,9 +104,8 @@ type RemoteApproval struct {
 	Ends int64
 }
 
-// Offered asks garam whether it offers remote use to who is signed in.
-// Where it answers anything but yes, and where it does not answer, the
-// page shows nothing of remote use.
+// Offered says whether the page shows remote use: where this PC has it
+// on for who is signed in, or garam answers that it offers it to them.
 func (s *RemoteScreenService) Offered(ctx context.Context) bool { return s.remote.Offered(ctx) }
 
 // Status is how remote use stands.

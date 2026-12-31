@@ -135,5 +135,13 @@ export type RemoteFarCalls = typeof remoteFarCore;
 
 // The core's part of remote use; absent, Settings offers no screen and no
 // other PC's bot is shown.
-export const remotePart: { remote?: RemoteCalls; remoteFar?: RemoteFarCalls } =
-  { remote: remoteCore, remoteFar: remoteFarCore };
+// The app binds nothing of it on a Mac or on Windows (ADR-0488), so the
+// page has no part to call there.
+export const remotePartOn = (
+  platform: string,
+): { remote?: RemoteCalls; remoteFar?: RemoteFarCalls } =>
+  /^(Mac|Win)/.test(platform)
+    ? {}
+    : { remote: remoteCore, remoteFar: remoteFarCore };
+
+export const remotePart = remotePartOn(navigator.platform);

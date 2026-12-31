@@ -27,8 +27,6 @@ type remoteGiven struct {
 	send func(app.Notification) error
 	// farChanged tells the page that what another PC said changed.
 	farChanged func()
-	// askAgain has the page ask again whether remote use is offered.
-	askAgain func()
 	// open opens a page in the person's browser.
 	open func(url string) error
 	// finish waits for the person to come back from a sign-in, and does
@@ -75,15 +73,17 @@ func newRemoteUse(goos string, g remoteGiven) remoteUse {
 		Changed:    g.farChanged,
 		Log:        slog.Default(),
 	})
+	return remoteUseOf(service)
+}
+
+// remoteUseOf is this PC's part in remote use over service.
+func remoteUseOf(service remote.Service) remoteUse {
 	screen := app.Bound(app.NewRemoteScreenService(service))
 	return remoteUse{
-		screen: &screen,
-		runs:   &remoteRuns{service: service},
-		accountChanged: func() {
-			service.AccountChanged()
-			g.askAgain()
-		},
-		left: service.Discard,
+		screen:         &screen,
+		runs:           &remoteRuns{service: service},
+		accountChanged: service.AccountChanged,
+		left:           service.Discard,
 	}
 }
 

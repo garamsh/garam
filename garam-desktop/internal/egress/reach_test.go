@@ -1,6 +1,6 @@
-//go:build unix
+//go:build linux
 
-// These tests run sluice, which is not built for Windows.
+// These tests run sluice in a network of its own, which Linux has.
 
 package egress_test
 

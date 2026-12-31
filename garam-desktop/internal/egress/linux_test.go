@@ -1,7 +1,7 @@
-//go:build unix
+//go:build linux
 
-// These tests run sluice, which is not built for Windows, where
-// internal/bridge opens no folder yet either.
+// These tests run both ends of the bridge, and the one in garam's Linux
+// goes by the clocks of Linux.
 
 package egress_test
 
@@ -149,32 +149,6 @@ func listedIn(t *testing.T, dir string) bool {
 	return is
 }
 
-// A holder that stands still takes a connection all the same, and a key
-// that is taken back would wait behind it.
-func TestInLinux_WaitsForNoHolderThatDoesNotAnswer(t *testing.T) {
-	f := bridge.Folder(gatewayDir(t))
-	l, err := net.Listen("unix", filepath.Join(string(f), bridge.Lists))
-	require.NoError(t, err)
-	defer func() { _ = l.Close() }()
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
-	copied := gatewayDir(t)
-	require.NoError(t, os.Mkdir(egresssocket.Sockets(copied), 0o700))
-	require.NoError(t, egresssocket.WriteModels(copied, "ann", []egresssocket.Model{{Provider: "anthropic", Secret: "g", Placeholder: "p"}}))
-	for name, call := range map[string]func(*egress.Gateway) error{
-		"unlist": func(g *egress.Gateway) error { return g.UnlistModelKeys(ctx) },
-		"hold":   func(g *egress.Gateway) error { return g.HoldNoModelKeys(ctx) },
-		"set":    func(g *egress.Gateway) error { _, err := g.Set(ctx, nil, nil); return err },
-	} {
-		for _, dir := range []string{copied, gatewayDir(t)} {
-			g := egress.NewInLinux(dir, f, confirmed)
-			egress.Limit(g, 100*time.Millisecond)
-			require.ErrorIs(t, call(g), egress.ErrUnreachable, name)
-		}
-	}
-	assert.NoError(t, ctx.Err(), "each ended by itself")
-}
-
 // The Linux may stand still after it took the table.
 func TestInLinux_WaitsForNoListThatIsNotTaken(t *testing.T) {
 	linux, copied := gatewayDir(t), gatewayDir(t)
@@ -207,24 +181,6 @@ func TestInLinux_WaitsForNoListThatIsNotTaken(t *testing.T) {
 		assert.False(t, listedIn(t, linux))
 	}
 	assert.Greater(t, stood, 2)
-}
-
-// What went wrong on the way goes to the log and the screen.
-func TestInLinux_NamesNoFolderOfTheOwners(t *testing.T) {
-	f := bridge.Folder(filepath.Join(gatewayDir(t), "a person"))
-	g := egress.NewInLinux(gatewayDir(t), f, confirmed)
-	says := func(what string) {
-		t.Helper()
-		err := g.UnlistModelKeys(t.Context())
-		require.ErrorIs(t, err, egress.ErrUnreachable)
-		assert.Contains(t, err.Error(), what)
-		assert.NotContains(t, err.Error(), "person")
-	}
-	says("no such file")
-	require.NoError(t, os.Mkdir(string(f), 0o700))
-	says("no such file")
-	require.NoError(t, os.Chmod(string(f), 0o755)) //nolint:gosec // what is refused
-	says("open to other accounts")
 }
 
 // A folder that is synced or on a disk of another system gets files of

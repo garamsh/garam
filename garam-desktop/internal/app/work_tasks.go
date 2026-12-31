@@ -22,7 +22,7 @@ type OrgWorkTasks interface {
 	OrgWorkDelete(ctx context.Context, org, id string) error
 	OrgWorkLink(ctx context.Context, org, id, link string, version int) (worktask.Task, error)
 	OrgWorkGive(ctx context.Context, org, id, errand, bot, over string) (worktask.Task, error)
-	OrgWorkShare(ctx context.Context, org, id, link string) error
+	OrgWorkShare(ctx context.Context, org, id, link, assignee string) error
 }
 
 // WorkTaskService is the tasks of both spaces by what replaces the
@@ -186,7 +186,8 @@ func (s *WorkTaskService) Give(ctx context.Context, org, id, errand, bot, over s
 	return t, err
 }
 
-// Share lets a task's assignee edit one page the task links.
-func (s *WorkTaskService) Share(ctx context.Context, org, id, link string) error {
-	return s.orgs.OrgWorkShare(ctx, org, id, link)
+// Share lets a task's assignee, the one shown to the person, edit one
+// page the task links.
+func (s *WorkTaskService) Share(ctx context.Context, org, id, link, assignee string) error {
+	return s.orgs.OrgWorkShare(ctx, org, id, link, assignee)
 }

@@ -90,8 +90,9 @@ func (c *Client) OrgWorkGive(ctx context.Context, org, id, errand, bot, over str
 
 // OrgWorkShare lets the assignee of an organization's task edit one page
 // it links (ADR-0475 decision 14). The share is Cowork's own, with the
-// page alone, and the shares the page has stay.
-func (c *Client) OrgWorkShare(ctx context.Context, org, id, link string) error {
+// page alone, and the shares the page has stay. assignee is the one the
+// person was shown; a task that is another's by now shares nothing.
+func (c *Client) OrgWorkShare(ctx context.Context, org, id, link, assignee string) error {
 	page, err := grn.Parse(link)
 	if err != nil || page.Service != "iam" || page.ServiceType != "document" || page.Organization != org {
 		return errorx.NewWithCode(errorx.KindInvalidArgument, "task.links", "the link is no page of the organization", nil)
@@ -108,12 +109,16 @@ func (c *Client) OrgWorkShare(ctx context.Context, org, id, link string) error {
 	if err != nil {
 		return err
 	}
+	if t.Assignee.ID != assignee {
+		return errorx.NewWithCode(errorx.KindAborted, "task.assignee_changed",
+			"the task's assignee has changed", nil)
+	}
 	now, err := c.OrgCoworkSharing(ctx, org, page.Identifier)
 	if err != nil {
 		return err
 	}
 	shares := make([]document.ShareDraft, 0, len(now.Shares)+1)
-	mine := document.ShareDraft{Recipient: t.Assignee.ID, Role: document.RoleEdit}
+	mine := document.ShareDraft{Recipient: assignee, Role: document.RoleEdit}
 	for _, s := range now.Shares {
 		if s.Recipient != mine.Recipient {
 			shares = append(shares, document.ShareDraft{Recipient: s.Recipient, Role: s.Role})

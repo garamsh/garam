@@ -339,6 +339,8 @@ export const en = {
   "groups.participants": "Participants",
   "groups.leadShort": "A group acts through its lead.",
   "error.app.unanswered": "no answer in time",
+  "error.task.assignee_changed":
+    "The assignee has changed, so nothing was shared.",
   "error.skill.changed": "The text changed since you saw it. Read it again.",
   "error.skill.tooMany": "You keep as many skills as can be kept.",
   "error.skill.botFull": "A bot is given as many skills as it can take.",

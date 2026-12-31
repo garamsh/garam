@@ -299,19 +299,26 @@ func TestOrgWorkShare_AddsTheAssigneeAndKeepsTheOthers(t *testing.T) {
 	client := account.New(newSession(t, srv.URL, srv.Client()))
 	signIn(t, client, srv)
 
-	require.NoError(t, client.OrgWorkShare(t.Context(), "acme", "t", "grn:acme/iam/document/d"))
+	require.NoError(t, client.OrgWorkShare(t.Context(), "acme", "t", "grn:acme/iam/document/d", assignee))
 	require.Len(t, api.sent, 1)
 	assert.JSONEq(t, `{"shares":[{"recipient":"u-9","role":"manage"},{"recipient":"`+assignee+
 		`","role":"edit"}]}`, api.sent[0])
 
 	api.shares = []any{share(assignee, "manage")}
-	require.NoError(t, client.OrgWorkShare(t.Context(), "acme", "t", "grn:acme/iam/document/d"))
+	require.NoError(t, client.OrgWorkShare(t.Context(), "acme", "t", "grn:acme/iam/document/d", assignee))
 	assert.Len(t, api.sent, 1, "one who may edit already is left as they are")
 
-	err := client.OrgWorkShare(t.Context(), "acme", "t", "grn:other/iam/document/d")
+	err := client.OrgWorkShare(t.Context(), "acme", "t", "grn:other/iam/document/d", assignee)
 	code, _, _ := errorx.CodeOf(err)
 	assert.Equal(t, "task.links", code)
 	assert.Len(t, api.sent, 1)
+
+	// The task went to another since the person saw its assignee.
+	api.shares = nil
+	err = client.OrgWorkShare(t.Context(), "acme", "t", "grn:acme/iam/document/d", "grn:user:u-2")
+	code, _, _ = errorx.CodeOf(err)
+	assert.Equal(t, "task.assignee_changed", code)
+	assert.Len(t, api.sent, 1, "nothing is shared with either")
 }
 
 func TestOrgWorkTask_SaysThereAreMoreQuestionsThanItRead(t *testing.T) {

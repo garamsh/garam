@@ -67,7 +67,7 @@ const HANDED_ABOUT: Record<string, string> = { teams: "team.tab " };
 const OFFERED: Record<string, string[]> = {
   cowork: ["cowork.place", "cowork.view", "cowork.history"],
   documents: ["cowork.place", "cowork.view", "cowork.history"],
-  settings: ["settings.skill", "automations.open"],
+  settings: ["automations.open"],
   bots: ["automations.open"],
 };
 

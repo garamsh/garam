@@ -143,44 +143,11 @@ func (s *OrganizationService) Members(ctx context.Context, id string) ([]organiz
 	return s.organizations.Members(ctx, id)
 }
 
-// SetMemberRole changes a member's role in the organization.
-func (s *OrganizationService) SetMemberRole(ctx context.Context, id, member, role string) error {
-	return s.organizations.SetMemberRole(ctx, id, member, role)
-}
-
-// RemoveMember removes a member from the organization with their
-// teams and projects there.
-func (s *OrganizationService) RemoveMember(ctx context.Context, id, member string) error {
-	return s.organizations.RemoveMember(ctx, id, member)
-}
-
-// TransferOwnership hands the signed-in account's ownership of the
-// organization to member.
-func (s *OrganizationService) TransferOwnership(ctx context.Context, id, member string) error {
-	return s.organizations.TransferOwnership(ctx, id, member)
-}
-
 // LeaveMembership makes the signed-in account leave the organization
 // on the platform. It does not forget the organization on this PC; Leave
 // does.
 func (s *OrganizationService) LeaveMembership(ctx context.Context, id string) error {
 	return s.organizations.LeaveMembership(ctx, id)
-}
-
-// Profile answers what garam says of the organization.
-func (s *OrganizationService) Profile(ctx context.Context, id string) (organization.Profile, error) {
-	return s.organizations.Profile(ctx, id)
-}
-
-// Rename gives the organization another name.
-func (s *OrganizationService) Rename(ctx context.Context, id, name string) error {
-	return s.organizations.Rename(ctx, id, name)
-}
-
-// SetErrands turns on or off whether members may give their own bots
-// the organization's tasks.
-func (s *OrganizationService) SetErrands(ctx context.Context, id string, on bool) error {
-	return s.organizations.SetErrands(ctx, id, on)
 }
 
 // AccountOrganizations is the signed-in account's organizations as
@@ -277,64 +244,12 @@ func (a AccountOrganizations) Members(ctx context.Context, id string) ([]organiz
 	return members, nil
 }
 
-// SetMemberRole implements organization.Account.
-func (a AccountOrganizations) SetMemberRole(ctx context.Context, id, member, role string) error {
-	if a.Client == nil {
-		return organization.ErrSignedOut
-	}
-	return a.Client.SetMemberRole(ctx, id, member, role)
-}
-
-// RemoveMember implements organization.Account.
-func (a AccountOrganizations) RemoveMember(ctx context.Context, id, member string) error {
-	if a.Client == nil {
-		return organization.ErrSignedOut
-	}
-	return a.Client.RemoveMember(ctx, id, member)
-}
-
-// TransferOwnership implements organization.Account.
-func (a AccountOrganizations) TransferOwnership(ctx context.Context, id, member string) error {
-	if a.Client == nil {
-		return organization.ErrSignedOut
-	}
-	return a.Client.TransferOwnership(ctx, id, member)
-}
-
 // LeaveOrg implements organization.Account.
 func (a AccountOrganizations) LeaveOrg(ctx context.Context, id string) error {
 	if a.Client == nil {
 		return organization.ErrSignedOut
 	}
 	return a.Client.LeaveOrg(ctx, id)
-}
-
-// Profile implements organization.Account.
-func (a AccountOrganizations) Profile(ctx context.Context, id string) (organization.Profile, error) {
-	if a.Client == nil {
-		return organization.Profile{}, organization.ErrSignedOut
-	}
-	read, err := a.Client.Org(ctx, id)
-	if err != nil {
-		return organization.Profile{}, err
-	}
-	return organization.Profile{Name: read.Name, Errands: read.Errands}, nil
-}
-
-// RenameOrg implements organization.Account.
-func (a AccountOrganizations) RenameOrg(ctx context.Context, id, name string) error {
-	if a.Client == nil {
-		return organization.ErrSignedOut
-	}
-	return a.Client.RenameOrg(ctx, id, name)
-}
-
-// SetErrands implements organization.Account.
-func (a AccountOrganizations) SetErrands(ctx context.Context, id string, on bool) error {
-	if a.Client == nil {
-		return organization.ErrSignedOut
-	}
-	return a.Client.SetOrgErrands(ctx, id, on)
 }
 
 var _ orgpolicy.Platform = AccountOrganizations{}

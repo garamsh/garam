@@ -4,13 +4,9 @@ import (
 	"context"
 	"time"
 
-	"github.com/garamsh/garam/garam-desktop/internal/administration"
 	"github.com/garamsh/garam/lib/errorx"
 	platformsdk "github.com/garamsh/garam/lib/platform-sdk-go"
 )
-
-// Policy is one IAM policy of an organization, as the list names it.
-type Policy = administration.Policy
 
 // BotRecord is a bot's record in an organization, with the two reports its
 // state is derived from.
@@ -54,57 +50,6 @@ type Check struct {
 type Decision struct {
 	Check
 	Decision string
-}
-
-// Policies lists org's IAM policies. The route needs the policy-read
-// permission; a refusal is the error.
-func (c *Client) Policies(ctx context.Context, org string) ([]Policy, error) {
-	api, err := c.session.SignedIn(ctx)
-	if err != nil {
-		return nil, err
-	}
-	resp, err := api.ListIamPoliciesWithResponse(ctx, org)
-	if err != nil {
-		return nil, errorx.Wrap(err, "list permission rules", errorx.KindUnavailable)
-	}
-	if resp.JSON200 == nil {
-		return nil, refusal(resp.HTTPResponse, resp.Body)
-	}
-	policies := make([]Policy, 0, len(*resp.JSON200))
-	for _, p := range *resp.JSON200 {
-		policies = append(policies, policyOf(p))
-	}
-	return policies, nil
-}
-
-// policyOf is what a rule of the organization says, as a list and the
-// read of one rule both answer it. A field one of them leaves out is
-// left empty.
-func policyOf(p platformsdk.IamPolicy) Policy {
-	policy := Policy{
-		ID: p.Id, Name: p.Name, Kind: string(p.Kind), Status: string(p.Status), Version: int(p.DefaultVersion),
-	}
-	if p.ManagedBy != nil {
-		policy.ManagedBy = *p.ManagedBy
-	}
-	if p.Choices != nil {
-		policy.Choices = readChoices(*p.Choices)
-	}
-	if p.Body != nil {
-		policy.Text = text(p.Body.Text)
-		if l := p.Body.RoleLink; l != nil {
-			policy.Link = &administration.RoleLink{
-				Principal: l.Principal, Role: string(l.Role), Resource: l.Resource, Scope: string(l.Scope),
-			}
-		}
-	}
-	if d := p.DocumentRule; d != nil {
-		policy.DocumentRule = &administration.DocumentRule{
-			Kind: d.Kind, Principals: d.Principals, Actions: d.Actions,
-		}
-	}
-	policy.Resource, policy.UpdatedAt, policy.UpdatedBy = text(p.Resource), p.UpdatedAt, text(p.UpdatedBy)
-	return policy
 }
 
 // CheckPermissions asks whether the signed-in person may take each of

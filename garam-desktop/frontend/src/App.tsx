@@ -61,6 +61,12 @@ import { OrgPeople } from "./orgs/OrgPeople";
 import { Teams, type TeamsPart } from "./teams/Teams";
 import { HeldFor } from "@garam/design/hooks/use-held";
 import { InSettings } from "./settings/InSettings";
+import {
+  type ConsoleScreen,
+  consolePath,
+  consoleScreens,
+} from "./settings/consoleScreens";
+import { useSkills } from "./skills/skillsPort";
 import { message } from "./lib/message";
 import { useNames } from "./lib/names";
 import { type Participant } from "./core/hub";
@@ -240,7 +246,6 @@ function Screens({ core }: { core: Core }) {
     orgNames,
     role,
     admin,
-    readRoleAgain,
   } = useOrganizations(core, { view, at, signedIn, keyringLocked });
   const { state, retry, hub, setHub, looks } = useBotList(core, view, open);
   // The chat a clicked notification opened, a new object each click.
@@ -297,6 +302,19 @@ function Screens({ core }: { core: Core }) {
         : undefined;
   const stars = useStoredStars(user && `${user}:stars`);
   const waiting = useWaitingCount(core, orgId);
+  // The chosen organization's screens in the console, to whom has
+  // something to do on them; none while a screen is of another.
+  const mayApplySkills = useSkills(
+    core.skills,
+    signedIn ? person?.id : undefined,
+    orgId,
+  ).data?.mayApply;
+  const managed =
+    signedIn && org && screenOrgId === orgId
+      ? consoleScreens(admin, mayApplySkills)
+      : [];
+  const openInConsole = (of: string, screen?: ConsoleScreen) =>
+    void core.web().then((web) => core.openLink(web + consolePath(of, screen)));
   // With no organization there is nothing of one to be on.
   const shown = ofOrganization(view) && !screenOrg ? "bots" : view;
   useEffect(() => {
@@ -487,23 +505,6 @@ function Screens({ core }: { core: Core }) {
   useEffect(() => {
     if (unreached) enter(screenOf("settings"));
   }, [unreached]);
-  // Settings is of the chosen organization, so another one is chosen and
-  // read before its members open.
-  const manageMembers = async (id: string) => {
-    if (id !== org?.id) {
-      try {
-        await core.chooseOrganization(id);
-      } catch (error) {
-        setAccountFailure({
-          word: "shell.switchOrgFailed",
-          reason: message(error, t),
-        });
-        return;
-      }
-      await readOrganizations();
-    }
-    enter(screenOf("settings"), { drill: true, section: "members" });
-  };
   // Where remote use is built in and no other PC is connected, a PC with
   // no bot says how to use another's.
   const openDevices =
@@ -666,18 +667,21 @@ function Screens({ core }: { core: Core }) {
         setMember({ id: one.id });
       },
     })),
-    ...settingsScreens(
-      org,
-      role?.org === orgId ? role : undefined,
-      undefined,
-      remote,
-    ).map((to): Command => ({
+    ...settingsScreens(org, remote).map((to): Command => ({
       key: `settings:${to}`,
       label: t(SECTION_WORDS[to]),
       group: "settings",
       icon: <SettingsIcon />,
       where: t("shell.settings"),
       run: () => enter(screenOf("settings"), { drill: true, section: to }),
+    })),
+    ...managed.map((to): Command => ({
+      key: `console:${to}`,
+      label: t(SECTION_WORDS[to]),
+      group: "settings",
+      icon: <SettingsIcon />,
+      where: t("shell.console"),
+      run: () => org && openInConsole(org.id, to),
     })),
     ...menus.map((menu): Command => {
       const Icon = MENU_ICONS[menu];
@@ -832,15 +836,12 @@ function Screens({ core }: { core: Core }) {
                       }
                       settingsCurrent={settingsMenu}
                       openConsole={
-                        signedIn && admin && org && screenOrgId === orgId
+                        org && managed.length
                           ? () =>
-                              void core
-                                .web()
-                                .then((web) =>
-                                  core.openLink(
-                                    `${web}/console/orgs/${encodeURIComponent(org.id)}`,
-                                  ),
-                                )
+                              openInConsole(
+                                org.id,
+                                admin ? undefined : "skills",
+                              )
                           : undefined
                       }
                       entered={
@@ -1209,7 +1210,7 @@ function Screens({ core }: { core: Core }) {
                           org={screenOrg}
                           role={role?.org === screenOrg.id ? role.role : ""}
                           admin={!!admin}
-                          manage={() => void manageMembers(screenOrg.id)}
+                          manage={() => openInConsole(screenOrg.id, "members")}
                           changed={readOrganizations}
                           opened={member}
                           onOpened={forgetMember}
@@ -1226,11 +1227,10 @@ function Screens({ core }: { core: Core }) {
                       section={section}
                       show={showSection}
                       org={org}
-                      role={role?.org === orgId ? role : undefined}
-                      retry={readRoleAgain}
+                      console={managed}
+                      openConsole={(to) => org && openInConsole(org.id, to)}
                       finding={settingsFinding}
                       setFinding={setSettingsFinding}
-                      openPage={openCowork}
                       sought={sought}
                       reached={reached}
                       openChat={chatWith}

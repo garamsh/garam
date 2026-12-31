@@ -1,7 +1,6 @@
 package administration
 
 import (
-	"context"
 	"time"
 )
 
@@ -40,12 +39,6 @@ type RuleVersion struct {
 	Body      RuleBody `json:"body"`
 	// CreatedAt is when it was stored, absent where the service does not say.
 	CreatedAt *time.Time `json:"createdAt"`
-}
-
-// Rule is one permission rule with its versions.
-type Rule struct {
-	Policy   Policy        `json:"policy"`
-	Versions []RuleVersion `json:"versions"`
 }
 
 // Entity names one thing of the organization.
@@ -178,74 +171,4 @@ type Names struct {
 	// Unread is the lists that could not be read, whole or in part,
 	// by their member's name, so one is not taken for empty.
 	Unread []string `json:"unread"`
-}
-
-func (s *service) Rule(ctx context.Context, org, rule string) (Rule, error) {
-	if !s.account.SignedIn(ctx) {
-		return Rule{}, ErrSignedOut
-	}
-	return s.account.Rule(ctx, org, rule)
-}
-
-func (s *service) RuleNames(ctx context.Context, org string) (Names, error) {
-	if !s.account.SignedIn(ctx) {
-		return Names{}, ErrSignedOut
-	}
-	return s.account.RuleNames(ctx, org)
-}
-
-func (s *service) CheckRule(ctx context.Context, org string, draft Draft) (Checked, error) {
-	if !s.account.SignedIn(ctx) {
-		return Checked{}, ErrSignedOut
-	}
-	return s.account.CheckRule(ctx, org, draft)
-}
-
-func (s *service) TryRule(ctx context.Context, org string, trial Trial) (Tried, error) {
-	if !s.account.SignedIn(ctx) {
-		return Tried{}, ErrSignedOut
-	}
-	return s.account.TryRule(ctx, org, trial)
-}
-
-func (s *service) CreateRule(ctx context.Context, org, name, kind, text string) (string, error) {
-	if !s.account.SignedIn(ctx) {
-		return "", ErrSignedOut
-	}
-	return s.account.CreateRule(ctx, org, name, kind, text)
-}
-
-func (s *service) SaveRuleVersion(ctx context.Context, org, rule, kind, text string) error {
-	if !s.account.SignedIn(ctx) {
-		return ErrSignedOut
-	}
-	return s.account.SaveRuleVersion(ctx, org, rule, kind, text)
-}
-
-func (s *service) ActivateRule(ctx context.Context, org, rule string) error {
-	if !s.account.SignedIn(ctx) {
-		return ErrSignedOut
-	}
-	return s.account.ActivateRule(ctx, org, rule)
-}
-
-func (s *service) UseRuleVersion(ctx context.Context, org, rule string, version int) error {
-	if !s.account.SignedIn(ctx) {
-		return ErrSignedOut
-	}
-	return s.account.UseRuleVersion(ctx, org, rule, version)
-}
-
-func (s *service) DeleteRule(ctx context.Context, org, rule string) error {
-	if !s.account.SignedIn(ctx) {
-		return ErrSignedOut
-	}
-	return s.account.DeleteRule(ctx, org, rule)
-}
-
-func (s *service) RuleHistory(ctx context.Context, org, rule, token string) (AuditPage, error) {
-	if !s.account.SignedIn(ctx) {
-		return AuditPage{}, ErrSignedOut
-	}
-	return s.account.RuleHistory(ctx, org, rule, token)
 }

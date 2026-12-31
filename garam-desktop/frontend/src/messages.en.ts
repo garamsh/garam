@@ -17,7 +17,6 @@ import { commentWordsEn } from "./cowork/messages.comments.en";
 // The app's words in English, the language every other is written from.
 // A key is where the word is used; {name} is filled in by the caller.
 export const en = {
-  "admin.roleFailed": "Couldn’t read your role: {reason}",
   "menu.chat": "Chat",
   "menu.products": "Products",
   "menu.mybots": "My bots",

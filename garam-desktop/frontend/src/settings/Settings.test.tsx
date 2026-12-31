@@ -20,8 +20,6 @@ test("goes to the stop switch's line where another screen leads", async () => {
         changed={() => {}}
         finding={false}
         setFinding={() => {}}
-        retry={() => {}}
-        openPage={() => {}}
         account={{
           signedIn: true,
           person: { id: "grn:user:sam", name: "Sam", orgs: [] },

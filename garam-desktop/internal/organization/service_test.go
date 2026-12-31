@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -32,8 +31,7 @@ type account struct {
 	owner   string
 	usage   organization.BotUsage
 	members []organization.Member
-	// changes records what the member calls asked, as "verb org member
-	// argument".
+	// changes records each leave asked, as "leave org".
 	changes []string
 }
 
@@ -54,35 +52,6 @@ func (a *account) BotUsage(context.Context, string) (organization.BotUsage, erro
 
 func (a *account) Members(context.Context, string) ([]organization.Member, error) {
 	return a.members, a.err
-}
-
-func (a *account) SetMemberRole(_ context.Context, id, member, role string) error {
-	a.changes = append(a.changes, "role "+id+" "+member+" "+role)
-	return a.err
-}
-
-func (a *account) RemoveMember(_ context.Context, id, member string) error {
-	a.changes = append(a.changes, "remove "+id+" "+member)
-	return a.err
-}
-
-func (a *account) TransferOwnership(_ context.Context, id, member string) error {
-	a.changes = append(a.changes, "transfer "+id+" "+member)
-	return a.err
-}
-
-func (a *account) Profile(context.Context, string) (organization.Profile, error) {
-	return organization.Profile{}, a.err
-}
-
-func (a *account) RenameOrg(_ context.Context, id, name string) error {
-	a.changes = append(a.changes, "rename "+id+" "+name)
-	return a.err
-}
-
-func (a *account) SetErrands(_ context.Context, id string, on bool) error {
-	a.changes = append(a.changes, fmt.Sprint("errands ", id, " ", on))
-	return a.err
 }
 
 func (a *account) LeaveOrg(_ context.Context, id string) error {
@@ -152,26 +121,6 @@ var (
 	noa  = participant.Participant{ID: "noa", Name: "Noa", Role: participant.DefaultRole}
 	ori  = participant.Participant{ID: "ori", Name: "Ori", Role: "writer"}
 )
-
-func TestRename_KeepsTheNameOnThisPCOnceThePlatformTookIt(t *testing.T) {
-	h := newHub(t)
-	_, err := h.Join(t.Context(), "acme")
-	require.NoError(t, err)
-	_, err = h.Join(t.Context(), "globex")
-	require.NoError(t, err)
-
-	h.account.err = errors.New("refused")
-	require.Error(t, h.Rename(t.Context(), "acme", "Refused"))
-	h.account.err = nil
-	require.NoError(t, h.Rename(t.Context(), "acme", "Acme Two"))
-
-	o, err := h.Overview(t.Context())
-	require.NoError(t, err)
-	i := slices.IndexFunc(o.Joined, func(j organization.Joined) bool { return j.ID == "acme" })
-	require.GreaterOrEqual(t, i, 0)
-	assert.Equal(t, "Acme Two", o.Joined[i].Name)
-	assert.Equal(t, "globex", o.Current, "a rename changes no chosen organization")
-}
 
 func TestJoin_MakesTheOrganizationCurrentAndShowsItNoBot(t *testing.T) {
 	h := newHub(t, mira, noa, ori)
@@ -416,24 +365,6 @@ func TestMembers_AreTheAccountsAndNeedASignedInAccount(t *testing.T) {
 	h.account.orgs = nil
 	_, err = h.Members(t.Context(), "acme")
 	assert.ErrorIs(t, err, organization.ErrSignedOut)
-}
-
-func TestMemberChanges_GoToTheAccountAndNeedASignedInAccount(t *testing.T) {
-	h := newHub(t, noa)
-	require.NoError(t, h.SetMemberRole(t.Context(), "acme", "grn:user:u-2", "admin"))
-	require.NoError(t, h.RemoveMember(t.Context(), "acme", "grn:user:u-3"))
-	require.NoError(t, h.TransferOwnership(t.Context(), "acme", "grn:user:u-4"))
-	assert.Equal(t, []string{
-		"role acme grn:user:u-2 admin",
-		"remove acme grn:user:u-3",
-		"transfer acme grn:user:u-4",
-	}, h.account.changes)
-
-	h.account.orgs, h.account.changes = nil, nil
-	assert.ErrorIs(t, h.SetMemberRole(t.Context(), "acme", "grn:user:u-2", "admin"), organization.ErrSignedOut)
-	assert.ErrorIs(t, h.RemoveMember(t.Context(), "acme", "grn:user:u-3"), organization.ErrSignedOut)
-	assert.ErrorIs(t, h.TransferOwnership(t.Context(), "acme", "grn:user:u-4"), organization.ErrSignedOut)
-	assert.Empty(t, h.account.changes, "nothing reaches the account while signed out")
 }
 
 func TestRole_IsTheAccountsInTheOrganizationAndNeedsASignedInAccount(t *testing.T) {

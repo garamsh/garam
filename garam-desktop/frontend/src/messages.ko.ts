@@ -18,7 +18,6 @@ import { commentWordsKo } from "./cowork/messages.comments.ko";
 // The app's words in Korean. Every word of the English is here, which
 // the type checks.
 export const ko: Record<Word, string> = {
-  "admin.roleFailed": "내 역할을 읽지 못했습니다: {reason}",
   "menu.chat": "채팅",
   "menu.products": "제품",
   "menu.mybots": "내 봇",

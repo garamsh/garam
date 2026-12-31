@@ -20,9 +20,7 @@ test("offers the devices screen only where the core has remote use", async () =>
   const has = built(async () => true);
   const yes = renderHook(() => useRemoteBuilt(has));
   await waitFor(() => expect(yes.result.current).toBe(true));
-  expect(settingsScreens(undefined, undefined, false, true)).toContain(
-    "devices",
-  );
+  expect(settingsScreens(undefined, true)).toContain("devices");
 
   // What a release build answers: it binds no such service.
   const refused = vi.fn(async (): Promise<boolean> => {
@@ -36,5 +34,5 @@ test("offers the devices screen only where the core has remote use", async () =>
     await refused.mock.results[0]?.value.catch(() => {});
   });
   expect(no.result.current).toBe(false);
-  expect(settingsScreens(undefined, undefined)).not.toContain("devices");
+  expect(settingsScreens(undefined)).not.toContain("devices");
 });

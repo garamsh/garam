@@ -3,8 +3,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { administers, type Overview } from "../core/organization";
 import type { Core } from "../core/place";
 import { answeredInTime } from "../core/tasks";
-import { useT } from "../i18n";
-import { message } from "../lib/message";
 
 // The organizations joined, the chosen one, the one the screen shown is
 // of and the person's role there.
@@ -23,7 +21,6 @@ export function useOrganizations(
     keyringLocked: boolean;
   },
 ) {
-  const t = useT();
   // The organizations of the account and the one worked in, as the core
   // keeps them; absent until the core answers.
   const [overview, setOverview] = useState<Overview>();
@@ -38,12 +35,6 @@ export function useOrganizations(
   useEffect(() => {
     void readOrganizations();
   }, [readOrganizations, signedIn, keyringLocked]);
-  // One made or left on garam.sh is read on coming back from there.
-  useEffect(() => {
-    const read = () => void readOrganizations();
-    window.addEventListener("focus", read);
-    return () => window.removeEventListener("focus", read);
-  }, [readOrganizations]);
   const orgs = useMemo(() => overview?.joined ?? [], [overview]);
   const org = useMemo(
     () => orgs.find((one) => one.id === overview?.current),
@@ -61,31 +52,31 @@ export function useOrganizations(
     [orgs],
   );
   // The signed-in person's role in the screen's organization, once the
-  // core has said; a failure where it could not be read.
-  const [role, setRole] = useState<{
-    org: string;
-    role: string;
-    failure?: string;
-  }>();
-  const [roleAsked, setRoleAsked] = useState(0);
+  // core has said; none where it could not be read.
+  const [role, setRole] = useState<{ org: string; role: string }>();
+  const [asked, setAsked] = useState(0);
+  // What was changed on garam.sh or the console, and a role that could
+  // not be read, are read on coming back to the window.
+  useEffect(() => {
+    const read = () => {
+      void readOrganizations();
+      setAsked((n) => n + 1);
+    };
+    window.addEventListener("focus", read);
+    return () => window.removeEventListener("focus", read);
+  }, [readOrganizations]);
   useEffect(() => {
     if (!screenOrgId) return;
     let current = true;
     answeredInTime(core.organizationRole(screenOrgId)).then(
       (answer) => current && setRole({ org: screenOrgId, role: answer }),
-      (error: unknown) =>
-        current &&
-        setRole({ org: screenOrgId, role: "", failure: message(error, t) }),
+      () => current && setRole({ org: screenOrgId, role: "" }),
     );
     return () => {
       current = false;
     };
-  }, [core, screenOrgId, roleAsked, t]);
+  }, [core, screenOrgId, asked]);
   const admin = role?.org === screenOrgId && administers(role?.role);
-  const readRoleAgain = () => {
-    setRole(undefined);
-    setRoleAsked((n) => n + 1);
-  };
   return {
     overview,
     readOrganizations,
@@ -97,6 +88,5 @@ export function useOrganizations(
     orgNames,
     role,
     admin,
-    readRoleAgain,
   };
 }

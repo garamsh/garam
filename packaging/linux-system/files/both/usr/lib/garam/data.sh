@@ -47,8 +47,11 @@ blank() {
 	code=0
 	blkid -p "$1" >/dev/null 2>&1 || code=$?
 	test "$code" = 2 && cmp -s -n 16777216 "$1" /dev/zero || return 1
+	size=$(blockdev --getsize64 "$1") || return 1
 	for block in 32768 98304 163840 229376 294912; do
-		# The superblock's magic, 0xEF53, 56 bytes in. Nothing past the disk's end; `fail` where unread.
+		# A block device refuses a read from past its end, and no copy is there.
+		test $((block * 4096 + 4096)) -le "$size" || continue
+		# The superblock's magic, 0xEF53, 56 bytes in; `fail` where unread.
 		found=$({ dd if="$1" iflag=skip_bytes,count_bytes skip=$((block * 4096 + 56)) count=2 status=none 2>/dev/null ||
 			echo fail; } | od -An -tx1 | tr -d ' \n')
 		case $found in

@@ -330,18 +330,6 @@ export interface DaemonAdmit {
 }
 
 /**
- * DaemonDeveloperMode is the answer of a change of developer mode.
- */
-export interface DaemonDeveloperMode {
-    "outcome": DeveloperOutcome;
-
-    /**
-     * Detail is what the programs said, where Outcome is failed.
-     */
-    "detail": string;
-}
-
-/**
  * DaemonStart is the answer of a start.
  */
 export interface DaemonStart {
@@ -440,37 +428,6 @@ export interface DeleteCheck {
      */
     "mounted": boolean;
 }
-
-/**
- * DeveloperOutcome says what asking for the daemon's developer mode
- * to change came to.
- */
-export enum DeveloperOutcome {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    /**
-     * The outcomes of a change of developer mode.
-     */
-    DeveloperChanged = "changed",
-
-    /**
-     * DeveloperNoPkexec is a PC without pkexec, so nothing was asked.
-     */
-    DeveloperNoPkexec = "noPkexec",
-
-    /**
-     * DeveloperRefused is a password not given or not accepted.
-     */
-    DeveloperRefused = "refused",
-
-    /**
-     * DeveloperFailed is a change that was allowed and did not work.
-     */
-    DeveloperFailed = "failed",
-};
 
 /**
  * Handed is what the page opens on.
@@ -1368,6 +1325,12 @@ export interface RemoteFarItem {
     "Kept": boolean;
     "Quoted": string;
     "Card": RemoteFarCard | null;
+
+    /**
+     * SendWaits says that a send asked under it waits to be let go,
+     * which is allowed on that PC alone and has nothing else of it here.
+     */
+    "SendWaits": boolean;
 }
 
 /**

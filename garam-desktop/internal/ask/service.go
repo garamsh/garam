@@ -28,6 +28,9 @@ type Service struct {
 	permissions Permissions
 	world       World
 	now         func() time.Time
+	// handing holds the calls that are being made now, by card. One kept
+	// as handed over that is not here was cut short.
+	handing map[string]bool
 }
 
 // NewService returns the Service over its parts, which tells the time
@@ -35,7 +38,8 @@ type Service struct {
 func NewService(
 	repository Repository, messages Messages, permissions Permissions, world World, now func() time.Time,
 ) *Service {
-	return &Service{repository: repository, messages: messages, permissions: permissions, world: world, now: now}
+	return &Service{repository: repository, messages: messages, permissions: permissions, world: world, now: now,
+		handing: map[string]bool{}}
 }
 
 // turn answers the turn task of bot's, which is of the owner's chat and
@@ -52,7 +56,7 @@ func (s *Service) turn(ctx context.Context, bot, task string) error {
 	if err != nil {
 		return err
 	}
-	if slices.ContainsFunc(all, func(r Row) bool { return r.Task == task && r.Kind != card.KindSend }) {
+	if slices.ContainsFunc(all, func(r Row) bool { return r.Task == task && r.Kind != card.KindSend && r.Kind != card.KindCall }) {
 		return ErrAsked
 	}
 	return nil
@@ -239,6 +243,9 @@ func (s *Service) keep(ctx context.Context, w World, r Row, e effect, withdraw b
 	if r.Kind == card.KindSend {
 		r.Choices = sendChoices(r.Facts)
 	}
+	if r.Kind == card.KindCall {
+		r.Choices = callChoices(e)
+	}
 	r.Revision = card.Revision(r.Card.Card, r.Effect)
 	return s.repository.Add(ctx, r, withdraw)
 }
@@ -260,6 +267,12 @@ func (s *Service) read(ctx context.Context, w World, r Row) (Row, effect, error)
 	if err != nil {
 		return r, e, err
 	}
+	if r.Kind == card.KindCall && e.Call.State == callHanding && !s.handing[r.ID] {
+		e.Call.State = callNotKnown
+		if r.Effect, err = encoded(e); err != nil {
+			return r, e, err
+		}
+	}
 	if current := kinds[r.Kind].current; current != nil {
 		if e, err = current(ctx, w, r.Bot, e); err != nil {
 			return r, e, err
@@ -271,7 +284,7 @@ func (s *Service) read(ctx context.Context, w World, r Row) (Row, effect, error)
 	facts, err := kinds[r.Kind].facts(s, ctx, w, r, e)
 	if errors.Is(err, errGone) {
 		r.State, r.Gone = card.StateWithdrawn, true
-		return r, e, s.repository.Withdraw(ctx, r.ID)
+		return r, e, s.repository.Withdraw(ctx, r.ID, s.now())
 	}
 	if err != nil {
 		return r, e, err
@@ -279,6 +292,9 @@ func (s *Service) read(ctx context.Context, w World, r Row) (Row, effect, error)
 	r.Facts = facts
 	if r.Kind == card.KindSend {
 		r.Choices = sendChoices(facts)
+	}
+	if r.Kind == card.KindCall {
+		r.Choices = callChoices(e)
 	}
 	if revision := card.Revision(r.Card.Card, r.Effect); revision != r.Revision {
 		r.Revision = revision
@@ -313,6 +329,9 @@ func (s *Service) list(ctx context.Context, rows func() ([]Row, error)) ([]Card,
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.refuseDeferred(ctx)
+	if err := s.repository.Purge(ctx, s.now().Add(-callKept)); err != nil {
+		slog.WarnContext(ctx, "the old calls were not deleted", "error", err)
+	}
 	all, err := rows()
 	if err != nil {
 		return out, err
@@ -429,6 +448,11 @@ func answersAway(r Row, a card.Answer) bool {
 func (s *Service) answer(
 	ctx context.Context, id, revision string, a card.Answer, said string, from Away,
 ) (Card, error) {
+	if before, err := s.repository.Get(ctx, id); err != nil {
+		return Card{}, err
+	} else if before.Kind == card.KindCall {
+		return s.answerCall(ctx, id, revision, a, said)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var (
@@ -565,14 +589,13 @@ func (s *Service) following(
 	if err != nil {
 		return nil, err
 	}
-	var lines []string
-	var told []string
+	var tell []telling
 	for _, one := range all {
 		switch {
 		case one.ID == r.ID:
 		case one.Task == r.Task && one.State == card.StateOpen:
 			return nil, nil
-		case one.State == card.StateAnswered && !one.Told && one.Answer != nil:
+		case untold(one):
 			var other effect
 			if err := json.Unmarshal(one.Effect, &other); err != nil {
 				return nil, err
@@ -585,21 +608,23 @@ func (s *Service) following(
 			if err != nil {
 				return nil, err
 			}
-			asked.Marks |= turn.Marks | one.away().Marks()
-			lines, told = append(lines, note(one, other)), append(told, one.ID)
+			asked.Marks |= turn.Marks | one.away().Marks() | heard(other)
+			tell = append(tell, telling{one, other})
 		}
 	}
-	asked.Marks |= r.away().Marks()
-	lines, told = append(lines, note(r, e)), append(told, r.ID)
+	asked.Marks |= r.away().Marks() | heard(e)
+	tell = append(tell, telling{r, e})
 	body := said
 	if w.Answer.Words != "" {
 		body = w.Answer.Words
 	}
-	next, err := s.messages.Following(asked, body, r.ID, strings.Join(lines, "\n\n"))
+	next, err := s.messages.Following(asked, body, r.ID, s.noted(tell, body))
 	if err != nil {
 		return nil, err
 	}
-	w.Told = told
+	for _, t := range tell {
+		w.Told = append(w.Told, t.row.ID)
+	}
 	return &next, nil
 }
 

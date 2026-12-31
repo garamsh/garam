@@ -534,3 +534,23 @@ func TestEndForgottenMessages_AnotherTurnThatMayRunIsSeenToEndFirst_MSG16(t *tes
 	_, err = svc.EndForgottenMessages("mira", []string{"done"})
 	assert.ErrorIs(t, err, daemon.ErrNotKept, "one in hand is not cut")
 }
+
+// RunsOf names runs that may never have been made, so what a harness holds words of is told apart.
+func TestEndForgottenMessages_AnswersTheRunsThatWereMade(t *testing.T) {
+	f := newFixture(t)
+	svc := f.start(t)
+	putBot(t, svc, "mira", "", "Game Lead")
+	for _, id := range []string{"started", "waiting"} {
+		_, err := svc.GiveMessage("mira", id, v1alpha1.NewMessage{Content: "hello"})
+		require.NoError(t, err)
+	}
+	environment(t, svc, "mira", "started")
+	records := botpkg.NewMessageRecords(filepath.Join(daemon.MessagesDir(f.opts.StateDir), "mira"))
+	require.NoError(t, records.Start("started", time.Now()))
+
+	forgotten, err := svc.EndForgottenMessages("mira", []string{"started", "waiting"})
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"started"}, forgotten.Began)
+	assert.Contains(t, forgotten.Runs, "retry1.started", "what may have run is still removed")
+}

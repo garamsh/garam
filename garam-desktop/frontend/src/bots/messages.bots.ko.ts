@@ -275,9 +275,9 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "isolation.shellReadsLogin":
     "봇의 셸이 이 PC의 엔진 로그인을 읽을 수 있습니다: 엔진 자체의 셸 샌드박스가 이 PC의 샌드박스 안에서 돌지 않습니다.",
   "isolation.developerMode":
-    "개발자 모드가 켜져 있습니다: PC의 파일과 다른 봇의 폴더가 보입니다.",
+    "격리가 꺼져 있습니다: PC의 파일과 다른 봇의 폴더가 보입니다.",
   "isolation.developerModeUnknown":
-    "데몬이 개발자 모드가 켜져 있는지 알려 주지 않아 샌드박스를 보증할 수 없습니다.",
+    "데몬이 격리가 꺼져 있는지 알려 주지 않아 샌드박스를 보증할 수 없습니다.",
   "isolation.unreadable": "격리 상태를 읽지 못했습니다: {reason}",
   "isolation.mixed":
     "이 봇은 {count}개 조직의 자료를 다뤘습니다. 막는 것은 없습니다. 한 조직에서 알게 된 것이 다른 조직의 일에 나타날 수 있다는 점을 염두에 두세요.",

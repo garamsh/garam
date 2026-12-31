@@ -49,10 +49,6 @@ type Options struct {
 	// daemon resolves them and writes the addresses the place's rule allows into the spec (NET-1). A
 	// Bot that declares none has its workspace from a provider with no network.
 	WorkspaceNetwork bool
-	// UnsandboxedProvider is the workspace provider that runs in developer mode, its workspaces with no
-	// sandbox, and empty where none does. The place answers whether one does (PLACE-2), nothing in a
-	// declaration changes it, and a Bot that requires a sandbox does not run from it (OBJ-10).
-	UnsandboxedProvider string
 	// OpenRunsNamedLater is set where Service.SetOpenRuns names the providers once they are linked: until
 	// then no run is taken to have ended (OBJ-12).
 	OpenRunsNamedLater bool

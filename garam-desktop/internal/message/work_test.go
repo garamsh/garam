@@ -138,6 +138,15 @@ func TestStopWork_KeepsAStoppedWorkWithNoWordInTheBotsName(t *testing.T) {
 	assert.Equal(t, [][3]string{{"owner", "one", "done"}}, h.said(t))
 }
 
+func TestStopWork_TellsWhichWorkWasStopped(t *testing.T) {
+	h := newHub(t)
+	m := h.running(t, "one")
+
+	require.NoError(t, h.StopWork(t.Context(), m.ID))
+
+	assert.Equal(t, []string{m.ID}, h.stopped)
+}
+
 func TestStopWork_LeavesAWorkThatFinishedFirstAsDone(t *testing.T) {
 	h := newHub(t)
 	m := h.running(t, "one")

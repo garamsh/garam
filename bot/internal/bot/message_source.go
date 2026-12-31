@@ -20,6 +20,9 @@ type Message struct {
 	// renewed is set by the driver where the message's task began its conversation anew (interface 2's
 	// CONV-2).
 	renewed bool
+	// run is the name garam gave the run the message starts (garam ADR-0481 decision 18), empty where it
+	// gave none.
+	run string
 	// stopped is set by the driver where the place stopped the message, whose end needs no line said
 	// for the Bot.
 	stopped bool

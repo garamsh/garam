@@ -25,6 +25,14 @@ export function DropOwnLogin(bot: string): $CancellablePromise<void> {
 }
 
 /**
+ * EarlierMode says whether an earlier release's developer mode is still
+ * set on this PC, where an earlier release put back would read it.
+ */
+export function EarlierMode(): $CancellablePromise<boolean> {
+    return $Call.ByID(1886935800);
+}
+
+/**
  * Off turns the isolation of bots off behind one password, once no turn
  * of theirs is given or waits. A bot with such a turn is stopped only
  * where stop says the owner chose so, and none is given one until the

@@ -36,7 +36,6 @@ import { countWrites, NOT_WRITES } from "./countWrites";
 export {
   SwitchOutcome,
   AdmitOutcome,
-  DeveloperOutcome,
   ListingState,
   AccountsState,
   LoginState,
@@ -65,7 +64,6 @@ export type ScreenInput = daemon.ScreenInput;
 // A screen target a bot operates, the owner holds or a watch looks at.
 export type ScreenActivity = app.ScreenActivity;
 export type DaemonAdmit = app.DaemonAdmit;
-export type DaemonDeveloperMode = app.DaemonDeveloperMode;
 export type StopAnswer = app.StopAnswer;
 // A Bot of the place read whole, which a change is written from.
 export type BotSettings = place.Described;
@@ -160,10 +158,6 @@ const calls = {
   startLeavingSystemState: async () =>
     await DaemonService.StartLeavingSystemState(),
   admit: async () => await DaemonService.Admit(),
-  // Asks, with the person's password, for the daemon to run in developer
-  // mode or no longer, and restarts it.
-  setDeveloperMode: async (on: boolean) =>
-    await DaemonService.SetDeveloperMode(on),
   // What holds turning bot's isolation off, with nothing done.
   previewIsolationOff: async (bot: string) =>
     await IsolationSwitchService.Preview(bot),
@@ -173,6 +167,13 @@ const calls = {
     await IsolationSwitchService.Off([bot], stop),
   turnIsolationOn: async (bot: string) =>
     await IsolationSwitchService.On([bot]),
+  // Turns the isolation of several bots off behind one password.
+  turnIsolationOffAll: async (bots: string[], stop: boolean) =>
+    await IsolationSwitchService.Off(bots, stop),
+  // Whether an earlier release's developer mode is still set on this PC.
+  earlierMode: async () => await IsolationSwitchService.EarlierMode(),
+  // Ends that mode with every bot left isolated, which asks nothing.
+  endEarlierMode: async (off: string[]) => await IsolationSwitchService.On(off),
   // Removes the own sign-in of a bot whose switch off was given up.
   dropOwnLogin: async (bot: string) =>
     await IsolationSwitchService.DropOwnLogin(bot),

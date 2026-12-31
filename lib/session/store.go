@@ -45,6 +45,10 @@ type Entry struct {
 	// code redemption and each refresh. Only a Vault or an owner's file
 	// holds it, and nothing prints it.
 	DeviceKey DeviceKey `json:"deviceKey,omitempty"`
+	// Ended says that garam refused the refresh token: the session is
+	// over, and the person did not end it here. The rest of the entry
+	// stays, for who was signed in.
+	Ended bool `json:"ended,omitempty"`
 }
 
 // DeviceKey is a device key's PKCS #8 bytes. It prints as nothing but
@@ -68,7 +72,7 @@ func (DeviceKey) Format(f fmt.State, _ rune) { _, _ = f.Write([]byte(redactedKey
 // still renew at now. An entry with no refresh expiry holds one the
 // issuer named no lifetime for, which lasts until a refresh is refused.
 func (e *Entry) SignedIn(now time.Time) bool {
-	return e != nil && e.RefreshToken != "" && (e.RefreshExpiresAt.IsZero() || now.Before(e.RefreshExpiresAt))
+	return e != nil && !e.Ended && e.RefreshToken != "" && (e.RefreshExpiresAt.IsZero() || now.Before(e.RefreshExpiresAt))
 }
 
 // Path is configHome/garam/<elem...>/credentials, or

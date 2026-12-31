@@ -66,7 +66,7 @@ type Config struct {
 	// ReadOnly are host paths a workspace sees read-only at the same path beside the system's, such as
 	// the folder the harness is installed in. New refuses one that is, holds or lies in a folder of the
 	// place's own, and leaves out and logs one of which that is true of an engine folder of the person's:
-	// it names no workspace, so which of them needs the path cannot be told. Developer mode leaves none out.
+	// it names no workspace, so which of them needs the path cannot be told.
 	ReadOnly []string
 	// Env is the environment every workspace starts with, beneath what its spec sets.
 	Env map[string]string
@@ -114,8 +114,6 @@ type Config struct {
 	// with the person's own folder for that engine where there is one. A spec with no label is
 	// claude-code's, which Entrypoint serves.
 	Engines map[string]Engine
-	// Unsandboxed is developer mode: no namespace but the mounts, no Landlock and no proxy.
-	Unsandboxed bool
 	// Unisolates, where set, reports whether the owner turned off, at this PC, the isolation of the Bot
 	// of an identity (LabelUnisolated). Nil, no Bot's is.
 	Unisolates func(uid string) bool
@@ -166,6 +164,10 @@ type Provider struct {
 	network hostnet.Net
 	// spawn starts the runner of a workspace on the folder made for it, the program's by default.
 	spawn func(args []string, dir string) (runnerProcess, error)
+
+	// forgetting holds, by workspace name, the lock of what is still to remove of
+	// opencode's.
+	forgetting sync.Map
 
 	// mu guards live and every record's file: a call reads and writes a workspace's record and its
 	// processes while it holds mu, and waits for a process with mu released.
@@ -266,13 +268,7 @@ func New(cfg Config) (*Provider, error) {
 		if other, ok := overlapping(p, cfg.placeFolders()); ok {
 			return nil, fmt.Errorf("hostworkspace: read-only path %q holds or lies in %q, which holds what no workspace is shown by path: other bots' folders", p, other)
 		}
-		// Developer mode shows a workspace the person's folders whether or not the path is named, and
-		// writable where it is not.
-		other, ok := overlapping(p, cfg.personsFolders())
-		switch {
-		case ok && cfg.Unsandboxed:
-			cfg.Logger.Warn("developer mode: every workspace sees a folder kept from it otherwise, such as the person's own engine folder with their login and conversations, and this path of it read-only", "path", p, "folder", other)
-		case ok:
+		if other, ok := overlapping(p, cfg.personsFolders()); ok {
 			cfg.Logger.Error("no workspace is shown this read-only path: it holds or lies in a folder kept from every workspace, such as the person's own engine folder with their login and conversations", "path", p, "folder", other)
 			continue
 		}
@@ -288,9 +284,6 @@ func New(cfg Config) (*Provider, error) {
 		}
 	}
 	p := &Provider{cfg: cfg, bubblewrap: box, spawn: box.spawnRunner, log: cfg.Logger, live: map[v1alpha1.Name]*process{}, renewalWait: renewalWait, settings: cfg.settings()}
-	if cfg.Unsandboxed {
-		p.log.Warn("developer mode: workspaces run on the host with no sandbox, its files and network open to them")
-	}
 	if cfg.Logins != "" {
 		if err := p.checkFollowsNoLink(); err != nil {
 			return nil, err
@@ -332,19 +325,16 @@ func (p *Provider) staysOn() bool {
 }
 
 // Capabilities reports the host tools (HOST-1), stdin, labels and socket directories, each bound
-// read-only (SOCK-1). Egress rules are enforced by the proxy; in developer mode nothing is enforced,
-// so none is taken. No snapshot is taken (SNAP-3).
+// read-only (SOCK-1). Egress rules are enforced by the proxy. No snapshot is taken (SNAP-3).
 func (p *Provider) Capabilities(context.Context) (v1alpha1.Capabilities, error) {
-	sandboxed := !p.cfg.Unsandboxed
-
 	return v1alpha1.Capabilities{
 		HostTools:     true,
 		Stdin:         true,
 		Labels:        true,
 		Sockets:       true,
 		BoundedRead:   true,
-		Egress:        sandboxed,
-		PublicNetwork: sandboxed && p.cfg.PublicNetwork,
+		Egress:        true,
+		PublicNetwork: p.cfg.PublicNetwork,
 	}, nil
 }
 
@@ -427,8 +417,7 @@ func (c Config) checkLogins() error {
 // folder, an engine's login folder or the Claude accounts' folder. Seen there, a workspace would
 // connect to every Bot's proxy and LLM sockets by their paths, the gateway's control socket and the
 // desktop's token broker among them, where it is to reach its own Bot's alone and through its proxy
-// (bot ADR 0096 decision 5, garam ADR-0346 decision 1). Developer mode binds the host's files whole
-// and is refused nothing here: it isolates no Bot from another (ADR 0220).
+// (bot ADR 0096 decision 5, garam ADR-0346 decision 1).
 func (c Config) checkEgressGateway() error {
 	gateway := c.EgressGateway
 	if gateway == "" {
@@ -436,9 +425,6 @@ func (c Config) checkEgressGateway() error {
 	}
 	if !filepath.IsAbs(gateway) || filepath.Clean(gateway) != gateway || gateway == "/" {
 		return fmt.Errorf("hostworkspace: the egress gateway's folder %q is not a clean absolute path below the root", gateway)
-	}
-	if c.Unsandboxed {
-		return nil
 	}
 	bound := slices.Clone(systemPaths)
 	bound = append(bound, c.LoginDir, c.ClaudeAccounts, c.Logins)
@@ -529,6 +515,5 @@ func (c Config) settings() string {
 		Logins        string
 		Engines       map[string]string
 		PersonHome    string
-		Unsandboxed   bool
-	}{c.ReadOnly, c.Env, c.ClaudeCommand, c.PublicNetwork, c.EgressGateway, c.LoginDir, c.Logins, logins, c.PersonHome, c.Unsandboxed})
+	}{c.ReadOnly, c.Env, c.ClaudeCommand, c.PublicNetwork, c.EgressGateway, c.LoginDir, c.Logins, logins, c.PersonHome})
 }

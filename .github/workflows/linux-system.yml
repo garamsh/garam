@@ -2,11 +2,18 @@ name: linux-system
 
 # garam's Linux, the one its bots run in on macOS and Windows (ADR-0477):
 # it is built for both architectures, built again to see that the same
-# inputs make the same files, and the x86-64 one is booted on KVM. It reads
-# no secret and publishes nothing.
+# inputs make the same files, and the x86-64 one is booted on KVM.
 #
 # It runs where what goes into the system changes. The daemon's tests run
 # inside it here, and a change to the daemon alone runs them in bot-ci.
+#
+# Weekly it builds the newest release's system from that day's snapshot
+# and says whether a package differs from the published list's (ADR-0477
+# decision 7). It signs nothing: the signing key is in the `releases`
+# environment, which only `v*` tags may use. Whoever signs a release runs
+# this workflow by hand on a release's tag with the snapshot's date, which
+# builds, tests, signs the list and publishes it, with no new version of
+# the app. Every other run reads no secret and publishes nothing.
 on:
   pull_request:
     branches: [main, dev, "goal/**"]
@@ -28,7 +35,18 @@ on:
       - packaging/apparmor/garam-bot-daemon-bwrap.conf
       - packaging/packages-key.asc
       - bot/packaging/**
+  schedule:
+    - cron: "23 3 * * 1"
   workflow_dispatch:
+    inputs:
+      publish_snapshot:
+        description: "On a release tag: build from this date of Ubuntu's snapshot (YYYYMMDDTHHMMSSZ), sign and publish"
+        type: string
+        required: false
+      publish_past_key:
+        description: "Publish over a list whose signing subkey has expired or is revoked"
+        type: boolean
+        default: false
 
 permissions: read-all
 
@@ -37,8 +55,33 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build:
+  # What is built: the commit this run is of with its written packages, the
+  # newest release with today's for the weekly run, and a release's tag
+  # with the named date's where it publishes.
+  plan:
     if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    outputs:
+      ref: ${{ steps.plan.outputs.ref }}
+      snapshot: ${{ steps.plan.outputs.snapshot }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          PUBLISH: ${{ inputs.publish_snapshot }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          packaging/linux-system/plan.sh >>"$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
     strategy:
       fail-fast: false
       matrix:
@@ -49,15 +92,23 @@ jobs:
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
+    env:
+      SNAPSHOT: ${{ needs.plan.outputs.snapshot }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A publication builds the commit of its own run, whatever a step's output says.
+          ref: ${{ inputs.publish_snapshot && github.sha || needs.plan.outputs.ref }}
+          persist-credentials: false
       # From the runner image's Ubuntu, whose versions apt says in this log.
       - name: Install the build's tools
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends mmdebstrap squashfs-tools cryptsetup-bin cpio zstd
-      - run: make -C packaging/linux-system build
-      - run: make -C packaging/linux-system reproducible
+      - if: matrix.arch == 'amd64'
+        run: make -C packaging/linux-system check
+      - run: make -C packaging/linux-system build SNAPSHOT="$SNAPSHOT"
+      - run: make -C packaging/linux-system reproducible SNAPSHOT="$SNAPSHOT"
       # The packages it was made of, also where they are not the ones written down.
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -71,6 +122,8 @@ jobs:
           path: |
             packaging/linux-system/out/macos
             packaging/linux-system/out/windows
+            packaging/linux-system/out/source
+            packaging/linux-system/out/lock
           retention-days: 7
           compression-level: 0
 
@@ -104,6 +157,83 @@ jobs:
           path: test-disk.img.zst
           retention-days: 7
           compression-level: 0
+
+  # Whether this week's packages are the published list's. Where they are
+  # not, the run's summary says how the system is signed and published.
+  changed:
+    if: ${{ github.event_name == 'schedule' }}
+    needs: [plan, build]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: linux-*
+          path: builds
+      - env:
+          RELEASES_PUBLIC: ${{ vars.RELEASES_PUBLIC }}
+          SNAPSHOT: ${{ needs.plan.outputs.snapshot }}
+          REF: ${{ needs.plan.outputs.ref }}
+        run: packaging/linux-system/weekly.sh builds
+
+  publish:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_snapshot != '' }}
+    needs: [plan, build]
+    runs-on: ubuntu-24.04
+    environment: releases
+    # One writer of the storage at a time (release.yml, ADR-0376).
+    concurrency:
+      group: release-storage
+      cancel-in-progress: false
+      queue: max
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: linux-*
+          path: builds
+      - name: Sign the list
+        env:
+          PACKAGES_SIGNING_KEY: ${{ secrets.PACKAGES_SIGNING_KEY }}
+          SNAPSHOT: ${{ needs.plan.outputs.snapshot }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [ -z "${PACKAGES_SIGNING_KEY:-}" ]; then
+            echo "::error::PACKAGES_SIGNING_KEY is unset in the releases environment (ADR-0322)"
+            exit 1
+          fi
+          PACKAGES_SIGNING_KEY_FILE=$(mktemp "$RUNNER_TEMP/packages-signing-key.XXXXXX")
+          printf '%s\n' "$PACKAGES_SIGNING_KEY" >"$PACKAGES_SIGNING_KEY_FILE"
+          export PACKAGES_SIGNING_KEY_FILE
+          trap 'rm -f "$PACKAGES_SIGNING_KEY_FILE"' EXIT
+          packaging/linux-system/sign.sh "$SNAPSHOT" "$(tooling/release-version.sh "$REF_NAME")" builds signed
+      - env:
+          RELEASES_ENDPOINT: ${{ vars.RELEASES_ENDPOINT }}
+          RELEASES_BUCKET: ${{ vars.RELEASES_BUCKET }}
+          RELEASES_PUBLIC: ${{ vars.RELEASES_PUBLIC }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.RELEASES_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.RELEASES_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: us-east-1
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          PUBLISH_PAST_KEY: ${{ inputs.publish_past_key }}
+        run: PUBLISH_PURGE_LIST="$RUNNER_TEMP/purge" packaging/linux-system/publish.sh signed builds
+      - if: always()
+        continue-on-error: true
+        env:
+          RELEASES_PUBLIC: ${{ vars.RELEASES_PUBLIC }}
+          CLOUDFLARE_ZONE_ID: 378f17032f7b9e9dff2e35d933d217a6
+          CLOUDFLARE_PURGE_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
+        run: |
+          touch "$RUNNER_TEMP/purge"
+          tooling/release-purge.sh --urls "$RUNNER_TEMP/purge"
 
   # The one check to require, green where both builds are.
   linux-system-ok:

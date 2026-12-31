@@ -393,11 +393,16 @@ without one, until an administrator lets it go back
 the bot's own process, which polls before it has a run: for
 `iam:message.send` alone, it opens the routes by which the process polls,
 reports and replies, which `api/machine.yaml` §exchangeClientAssertion
-names, and no other. The older service token and a registered bot's own
-credential name no run either, and are refused from then on alike. A service that takes such a token
-sends the run with its question to the policy service, and says so where
-it is registered: for one that does not, garam gives no token to a run
-that began by itself.
+names, and no other. The older service token names no run either, and is
+refused from then on alike. So is a registered bot's own credential, but
+at the five routes its owner's hub needs while no run is open, which
+`api/openapi.yaml` §registeredBotCredential names: its presence, reading
+and taking its mail, recording who opened it, and an app connection's
+token for its gateway. The bot's owner lets it go back
+(`forgetRegisteredBotRuns`). A service that takes such a token sends the
+run with its question to the policy service, and says so where it is
+registered: for one that does not, garam gives no token to a run that
+began by itself.
 
 ## The issuer
 

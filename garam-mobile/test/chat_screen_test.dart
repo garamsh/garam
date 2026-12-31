@@ -81,13 +81,15 @@ void main() {
     expect(find.text('1분 20초'), findsOneWidget);
 
     await tester.tap(find.text('작업 4개'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     expect(find.text('작업 기록'), findsOneWidget);
     expect(find.text('결제 기록 읽기'), findsOneWidget);
     expect(find.text('287'), findsNothing);
 
     await tester.tap(find.text('결제 기록 읽기'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     expect(find.text('287'), findsOneWidget);
   });
 
@@ -149,9 +151,10 @@ void main() {
     tester,
   ) async {
     usePhone(tester);
+    await openSteps(tester);
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearAllTestValues);
-    await openSteps(tester);
+    await tester.pump();
 
     final mark = tester.getRect(markOf('결제 기록 읽기'));
     final title = tester.getRect(find.text('결제 기록 읽기'));
@@ -209,7 +212,8 @@ void main() {
 
     // The top of the room is part of the button.
     await tester.tapAt(Offset(line.center.dx, line.top - 15));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     expect(find.text('작업 기록'), findsOneWidget);
   });
 

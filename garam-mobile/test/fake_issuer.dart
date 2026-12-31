@@ -221,8 +221,18 @@ class FakeIssuer {
         response.statusCode = HttpStatus.forbidden;
         response.write(jsonEncode({'reason': 'account_closing'}));
       } else {
-        response.write(jsonEncode({'grn': who, 'nickname': '샘'}));
+        response.write(
+          jsonEncode({
+            'grn': who,
+            'nickname': '샘',
+            if (signInChanges.isNotEmpty) 'signInChanges': signInChanges,
+          }),
+        );
       }
+    } else if (got.path == '/api/v1/me/sign-ins' && got.method == 'POST') {
+      final (status, reason) = addition;
+      response.statusCode = status;
+      if (reason != null) response.write(jsonEncode({'reason': reason}));
     } else if (got.path == '/api/v1/me/sign-ins') {
       response.statusCode = ways.$1;
       response.write(jsonEncode(ways.$2));
@@ -311,6 +321,12 @@ class FakeIssuer {
     },
   );
   (int, String?) removal = (HttpStatus.noContent, null);
+
+  /// The changes of the ways `/v1/me` tells of.
+  var signInChanges = <Map<String, Object?>>[];
+
+  /// What adding a way is answered with.
+  (int, String?) addition = (HttpStatus.created, null);
 
   /// Whether a deletion's request gets its connection cut and no answer.
   bool deletionDropped = false;

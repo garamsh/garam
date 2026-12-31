@@ -19,12 +19,12 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
 	"github.com/godbus/dbus/v5"
 	"github.com/wailsapp/wails/v3/pkg/application"
-	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"github.com/garamsh/garam/garam-desktop/frontend"
 	"github.com/garamsh/garam/garam-desktop/internal/account"
@@ -286,7 +286,7 @@ func main() {
 		// Signals are taken below, where no person is asked.
 		DisableDefaultSignalHandler: true,
 		// A quit that closes no window first is held the same way.
-		ShouldQuit: func() bool { return !closing.Hold() },
+		ShouldQuit: func() bool { return mayQuit(closing.Hold, func() { window.Show() }) },
 		Services: []application.Service{
 			app.Bound(app.NewPlaceService(local, personalBots, func(folder string) error {
 				return wails.Env.OpenFileManager(folder, false)
@@ -384,6 +384,21 @@ func main() {
 	if devices.runs != nil {
 		options.Services = append(options.Services, parts.of(devices.runs), *devices.screen)
 	}
+	// What ends once the window has.
+	end := sync.OnceFunc(func() {
+		// Work with no end of its own may be refreshing the session still.
+		signedIn.Close()
+		if err := files.Close(); err != nil {
+			log.Print(err)
+		}
+		if err := db.Close(); err != nil {
+			log.Print(err)
+		}
+	})
+	if runtime.GOOS == "darwin" {
+		// A quit ends the process inside Run.
+		options.PostShutdown = end
+	}
 	// An upload nothing has been sent to for a day goes.
 	go func() {
 		for range time.Tick(time.Hour) {
@@ -413,11 +428,7 @@ func main() {
 	}, func() { wails.Event.Emit(app.LinkOpened) })
 	// The address this launch was made with, if any.
 	links.Launched(os.Args)
-	window.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
-		if closing.Hold() {
-			e.Cancel()
-		}
-	})
+	keepWindow(runtime.GOOS, wails, window, links, closing)
 	go func() {
 		select {
 		case <-parts.ready:
@@ -447,14 +458,7 @@ func main() {
 		})
 	}
 	err = wails.Run()
-	// Work with no end of its own may be refreshing the session still.
-	signedIn.Close()
-	if closeErr := files.Close(); closeErr != nil {
-		log.Print(closeErr)
-	}
-	if closeErr := db.Close(); closeErr != nil {
-		log.Print(closeErr)
-	}
+	end()
 	if err != nil {
 		log.Fatal(err)
 	}

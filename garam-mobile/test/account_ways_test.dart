@@ -1,8 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:garam_mobile/auth/account.dart';
+import 'package:garam_mobile/auth/session_port.dart';
 import 'package:garam_mobile/auth/token_vault.dart';
+import 'package:garam_mobile/sign_ins/closed_changes.dart';
 import 'package:garam_mobile/sign_ins/ways_port.dart';
 
 import 'fake_issuer.dart';
@@ -14,7 +18,11 @@ void main() {
   late FakeIssuer issuer;
   final now = DateTime.utc(2027);
 
-  setUp(() async => issuer = await FakeIssuer.start());
+  setUp(() async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    issuer = await FakeIssuer.start();
+  });
   tearDown(() => issuer.stop());
 
   Future<Account> signedIn() async {
@@ -54,6 +62,46 @@ void main() {
     );
   });
 
+  Map<String, Object?> change(String id, String kind, String what, int day) => {
+    'id': id,
+    'kind': kind,
+    'change': what,
+    'at': '2026-12-${day}T03:00:00Z',
+  };
+
+  test('changes are told newest first until closed on the phone', () async {
+    issuer.signInChanges = [
+      change('one', 'apple', 'added', 10),
+      change('two', 'email', 'removed', 20),
+    ];
+    final phone = await signedIn();
+
+    final told = await phone.signInChanges();
+    expect(
+      [for (final it in told) (it.id, it.kind, it.added)],
+      [('two', 'email', false), ('one', 'apple', true)],
+    );
+
+    await phone.closeSignInChange(told.first);
+    expect([for (final it in await phone.signInChanges()) it.id], ['one']);
+  });
+
+  test('the latest closed changes are kept and no more', () async {
+    final phone = await signedIn();
+    for (var i = 0; i < 60; i++) {
+      await phone.closeSignInChange(
+        SignInChange(id: '$i', kind: 'email', added: true, at: now),
+      );
+    }
+
+    final kept = await const ClosedChanges().read();
+    expect((kept.length, kept.first, kept.last), (50, '10', '59'));
+  });
+
+  test('no change is told where garam names none', () async {
+    expect(await (await signedIn()).signInChanges(), isEmpty);
+  });
+
   test('the way taken off is the one named', () async {
     await (await signedIn()).removeSignInMethod('email');
 
@@ -81,6 +129,86 @@ void main() {
 
       await expectLater(
         (await signedIn()).removeSignInMethod('email'),
+        refused(why),
+      );
+    });
+  }
+
+  test('a way a provider proved is added with its token', () async {
+    final proven = await (await signedIn()).proveProvider(SignInWith.apple);
+    await proven!.add();
+
+    final asked = issuer.received.last;
+    expect((asked.method, asked.path), ('POST', '/api/v1/me/sign-ins'));
+    expect(asked.json, {
+      'apple': {'idToken': 'id-token'},
+    });
+  });
+
+  test('an address is added with the flow its code was mailed for', () async {
+    final mailed = await (await signedIn()).mailWayCode('sam@example.com');
+    await mailed.add('12345678', password: 'long enough for it');
+
+    expect(issuer.received.last.json, {
+      'email': {
+        'email': 'sam@example.com',
+        'flow': 'flow-1',
+        'code': '12345678',
+        'password': 'long enough for it',
+      },
+    });
+  });
+
+  for (final (status, reason, why) in const [
+    (400, null, MethodRefusal.notTaken),
+    (401, 'code_rejected', MethodRefusal.codeRejected),
+    (401, 'id_token_rejected', MethodRefusal.proof),
+    (403, 'sign_in_again', MethodRefusal.signInAgain),
+    (409, 'way_elsewhere', MethodRefusal.elsewhere),
+    (409, 'way_exists', MethodRefusal.exists),
+    (429, null, MethodRefusal.tooMany),
+    (500, null, MethodRefusal.unreachable),
+  ]) {
+    test('adding answered $status $reason is ${why.name}', () async {
+      issuer.addition = (status, reason);
+      final proven = await (await signedIn()).proveProvider(SignInWith.google);
+
+      await expectLater(proven!.add(), refused(why));
+    });
+  }
+
+  for (final (reason, sent) in const [
+    ('code_rejected', 1),
+    ('id_token_rejected', 1),
+    // The session's token ran out: it is renewed and sent once more.
+    (null, 2),
+  ]) {
+    test('a 401 of reason $reason is sent $sent times', () async {
+      issuer.addition = (HttpStatus.unauthorized, reason);
+      final proven = await (await signedIn()).proveProvider(SignInWith.google);
+
+      await expectLater(proven!.add(), throwsA(isA<MethodRefused>()));
+
+      expect(
+        issuer.received.where(
+          (got) => got.path == '/api/v1/me/sign-ins' && got.method == 'POST',
+        ),
+        hasLength(sent),
+      );
+    });
+  }
+
+  for (final (status, reason, why) in const [
+    (400, '', MethodRefusal.notAddress),
+    (409, 'mail_suppressed', MethodRefusal.mailSuppressed),
+    (429, '', MethodRefusal.tooMany),
+    (500, '', MethodRefusal.unreachable),
+  ]) {
+    test('mailing a code answered $status $reason is ${why.name}', () async {
+      issuer.codeRefused = (status, reason);
+
+      await expectLater(
+        (await signedIn()).mailWayCode('sam@example.com'),
         refused(why),
       );
     });

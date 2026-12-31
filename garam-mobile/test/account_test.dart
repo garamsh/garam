@@ -201,6 +201,24 @@ void main() {
     expect(forgot, 1);
   });
 
+  test('who the last session was is not kept for the next one', () async {
+    final phone = await signedIn();
+    issuer
+      ..people['Bearer access-app'] = 'grn:person:kim'
+      ..held.add('/api/v1/me');
+    final read = phone.deletion();
+    while (!issuer.received.any((got) => got.path == '/api/v1/me')) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+
+    await phone.signOut();
+    await phone.signIn('kim', 'a password');
+    issuer.release.complete();
+    await read;
+
+    await phone.signInAgain('kim', 'a password');
+  });
+
   test('a sign-out is told of as it is pressed, and as it ends', () async {
     final phone = await signedIn();
     issuer.held.add('/api/v1/auth/logout');

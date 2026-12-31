@@ -18680,11 +18680,14 @@ paths:
         (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the
         caller and `assignee` whoever they name, themselves where they name
         nobody. The caller draws `id`: the same request sent again by the
-        one who made the task answers the task there is, so a lost answer
-        makes no second one. Any other use of an `id` that a task has or
-        had, or that a page of the organization has, is 409 `task.id`, in
-        the same words whichever it is and whether or not the caller is in
-        that task.
+        one who made the task makes no second one, so a lost answer is
+        asked for again. It answers the task there is where the caller is
+        in it, and otherwise the task's first version, holding what the
+        request said and nothing written since. Any other use of an `id`
+        that a task has or had, or that a page of the organization has, is
+        409 `task.id`, in the same words whichever it is and whether or not
+        the caller is in that task: another request by the same maker is
+        refused too, at whatever version the task is.
 
         `ask` sends a question with it, which the assignee answers. The
         caller cannot ask themselves, which is 400 `task.to`. A link or an
@@ -18692,8 +18695,11 @@ paths:
         `accountable` outside the organization is 400 `task.org`. The
         answer's `unshared` names the linked pages the assignee cannot read;
         the task is given all the same. A bot that gives work to, asks or
-        mentions somebody the task does not name needs `iam:message.send`
-        beside it. A bot its organization runs asks for the one person of
+        mentions somebody the task does not name, or names them
+        `accountable`, needs `iam:message.send` beside it. A bot with
+        `forOwner` set is not in the task it gives, so its `ask` is refused
+        with 400 `task.question`: a bot that needs the answer makes the task
+        in its own name. A bot its organization runs asks for the one person of
         its turns, and where nobody in the task would be a person it is 400
         `task.no_person`. A bot past its hourly bound is 429.
 
@@ -18839,7 +18845,8 @@ paths:
         past its limits is 400 `task.title`, `task.text`, `task.text_long`
         or `task.due`, and a text that holds a file is 400 `task.text`. No
         earlier wording is kept. An `accountable` outside the organization
-        is 400 `task.org`.
+        is 400 `task.org`. A bot making accountable one not yet in the task
+        needs `iam:message.send` beside it, else 403.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/taskId'
@@ -19416,7 +19423,8 @@ paths:
         most 20 people and bots of the organization, else 400
         `task.readers`, or `task.org` for one outside it. A reader added
         reads, comments and answers what they are asked, and changes nothing
-        else.
+        else. A bot adding one not yet in the task needs `iam:message.send`
+        beside it, else 403.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/taskId'
@@ -28025,6 +28033,11 @@ components:
             and every other operation of it once its erasing has begun;
             `org.services_busy`, on the 409 that says a service has not
             erased it yet, so the same request may be sent again.
+            Changing an organization: `org.busy`, on the 409 that any
+            operation changing who is in it or what they may do answers
+            where others went on changing what the operation was decided
+            by; nothing was done, and the same request may be sent again
+            in a moment (garam-server ADR-0473 decision 7).
             Orders: `order.maker_deleted`, on the 409 that refuses
             writing to the maker of an order, or asking them for changes,
             once the maker organization was deleted.

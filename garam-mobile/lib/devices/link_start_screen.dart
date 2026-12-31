@@ -4,19 +4,38 @@ import '../design/measures.dart';
 import '../design/theme.dart';
 import '../design/wide_button.dart';
 import '../l10n/app_localizations.dart';
+import '../sign_ins/again_screen.dart';
+import '../sign_ins/ways_port.dart';
+import 'add_pc_page.dart';
+import 'devices_port.dart';
 import 'link_confirm_screen.dart';
 import 'link_done_screen.dart';
 import 'link_page.dart';
 import 'link_port.dart';
 import 'pc_drawing.dart';
 import 'scan_screen.dart';
+import 'start_done_screen.dart';
+import 'start_over_screen.dart';
 
 /// Where a phone that no device has approved is led: scan the code of a PC
 /// or phone, confirm which it is, and wait for it to allow this one too.
 class LinkStartScreen extends StatefulWidget {
-  const LinkStartScreen({super.key, required this.link});
+  const LinkStartScreen({
+    super.key,
+    required this.link,
+    required this.ways,
+    required this.devices,
+    required this.now,
+  });
 
   final LinkPort link;
+
+  /// Signing in again, which a new list in the place of another takes.
+  final WaysPort ways;
+
+  /// Null where no device can be added from here.
+  final DevicesPort? devices;
+  final DateTime Function() now;
 
   @override
   State<LinkStartScreen> createState() => _LinkStartScreenState();
@@ -25,6 +44,39 @@ class LinkStartScreen extends StatefulWidget {
 class _LinkStartScreenState extends State<LinkStartScreen> {
   var _busy = false;
   var _failed = false;
+
+  /// What a new list would find, null until it is looked at.
+  StartAsk? _ask;
+
+  @override
+  void initState() {
+    super.initState();
+    _look();
+  }
+
+  /// A look that fails leaves the screen without what it would add.
+  Future<void> _look() async {
+    try {
+      final ask = await widget.link.startAsk();
+      if (mounted) setState(() => _ask = ask);
+    } on Exception catch (error) {
+      debugPrint('not looked: ${error.runtimeType}');
+    }
+  }
+
+  Future<void> _giveUp() async {
+    setState(() => _busy = true);
+    try {
+      await widget.link.giveUp();
+      await _look();
+    } on Exception catch (error, stack) {
+      FlutterError.reportError(
+        FlutterErrorDetails(exception: error, stack: stack, library: 'garam'),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   Future<void> _scan() async {
     final navigator = Navigator.of(context);
@@ -69,6 +121,56 @@ class _LinkStartScreenState extends State<LinkStartScreen> {
     }
   }
 
+  /// A new list, for a person with no device of the old one, and then a
+  /// PC in it.
+  Future<void> _startOver() async {
+    final navigator = Navigator.of(context);
+    final begun = await navigator.push<bool>(
+      MaterialPageRoute(
+        builder: (_) => StartOverScreen(
+          link: widget.link,
+          signInAgain: (context) => signInOnceMore(context, widget.ways),
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (begun != true) return _look();
+    final devices = widget.devices;
+    final add = await navigator.push<bool>(
+      MaterialPageRoute(
+        builder: (_) => StartDoneScreen(
+          canAdd: devices != null,
+          openProfile: widget.ways.openProfile,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (add == true && devices != null) {
+      await navigator.pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => AddPcPage(port: devices, now: widget.now),
+        ),
+      );
+    } else {
+      navigator.pop();
+    }
+  }
+
+  Widget _said(String text) => Padding(
+    padding: const EdgeInsets.only(top: LinkMeasures.lineTop),
+    child: Text(
+      text,
+      textAlign: TextAlign.center,
+      style: LinkMeasures.line.style(paletteOf(context).foreground),
+    ),
+  );
+
+  Widget _press(String text, VoidCallback press) => LinkWords(
+    text,
+    onPressed: _busy ? null : press,
+    style: LinkMeasures.none.style(paletteOf(context).mutedForeground),
+  );
+
   @override
   Widget build(BuildContext context) {
     final words = Words.of(context);
@@ -76,6 +178,11 @@ class _LinkStartScreenState extends State<LinkStartScreen> {
       middle: const PcDrawing(),
       title: words.linkStartTitle,
       lines: [words.linkStartWhere],
+      // With what can be read, which scrolls at large text.
+      below: [
+        if (_ask?.lostApproval ?? false) _said(words.approvalLost),
+        if (_ask?.unknown ?? false) _said(words.startOverWaits),
+      ],
       foot: [
         if (_failed)
           Semantics(
@@ -92,6 +199,11 @@ class _LinkStartScreenState extends State<LinkStartScreen> {
           busy: _busy,
           onPressed: _scan,
         ),
+        if (_ask?.unknown ?? false) ...[
+          _press(words.startOverCheck, _startOver),
+          if (_ask!.mayGiveUp) _press(words.giveUp, _giveUp),
+        ] else
+          _press(words.startOverNone, _startOver),
       ],
     );
   }

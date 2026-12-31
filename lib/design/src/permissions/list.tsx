@@ -494,7 +494,7 @@ export function RuleList({
                       <input
                         type="checkbox"
                         aria-label={t("rules.selectAll")}
-                        className="size-4 accent-primary"
+                        className="block size-4 accent-primary"
                         disabled={pickable.length === 0}
                         checked={picked > 0 && picked === pickable.length}
                         ref={(box) => {
@@ -560,7 +560,7 @@ export function RuleList({
                           <input
                             type="checkbox"
                             aria-label={t("rules.select", { name: rule.name })}
-                            className="relative z-10 size-4 accent-primary"
+                            className="relative z-10 block size-4 accent-primary"
                             checked={chosen.has(rule.id)}
                             onChange={(event) =>
                               toggle([rule.id], event.target.checked)

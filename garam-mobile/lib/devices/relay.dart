@@ -3,9 +3,12 @@
 /// carries what the devices signed: nothing here is taken on its word.
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:garam_remote/garam_remote.dart';
+
+import 'phone_keys.dart';
 
 /// One request of the API as the person signed in.
 typedef ApiCall = Future<(int, Map<String, Object?>)> Function(
@@ -22,6 +25,16 @@ typedef RelayState = ({
   Hash? listHash,
   int sequence,
 });
+
+/// Whether [error] may be gone by the next try.
+bool relayMayPass(Exception error) =>
+    error is IOException ||
+    error is TimeoutException ||
+    // The screen may go off while the PC is waited for.
+    error is KeyRefused && error.why == KeyRefusal.locked ||
+    error is RelayRefused &&
+        (error.status >= HttpStatus.internalServerError ||
+            error.status == HttpStatus.tooManyRequests);
 
 /// garam answered other than the request asks for.
 class RelayRefused implements Exception {
@@ -122,6 +135,16 @@ class Relay {
       claim.json,
     );
     _expect(status, HttpStatus.noContent, body);
+  }
+
+  /// Begins a list with [entry] as its first. [replaces] is the last
+  /// entry of the list it takes the place of, null where there is none.
+  Future<void> begin(Signed entry, {Hash? replaces}) async {
+    final (status, body) = await _call('POST', '$_root/lists', {
+      'entry': entry.json,
+      if (replaces != null) 'replaces': replaces.text,
+    });
+    _expect(status, HttpStatus.created, body);
   }
 
   /// Adds [entry] to [list], which has to go on from what garam has.

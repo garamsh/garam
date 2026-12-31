@@ -346,10 +346,11 @@ func TestDelegation_NamesWhyGaramRefusesARun(t *testing.T) {
 }
 
 func TestDelegation_RefusesATokenOfAnotherRunThanItAskedFor(t *testing.T) {
+	const run = "run-1"
 	for name, test := range map[string]struct{ asked, answered string }{
-		"of none":          {"run-1", ""},
-		"of another":       {"run-1", "run-2"},
-		"of one not asked": {"", "run-1"},
+		"of none":          {run, ""},
+		"of another":       {run, "run-2"},
+		"of one not asked": {"", run},
 	} {
 		t.Run(name, func(t *testing.T) {
 			g := newGaramServer(t)

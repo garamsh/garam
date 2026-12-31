@@ -129,12 +129,13 @@ func TestService_TellsABotWhoseCallIsRefusedForItsRunThatItsRightStands(t *testi
 func TestService_AsksAnewForEachMessageCallOfNoRunAndTellsWhatGaramSaysOfIt(t *testing.T) {
 	d := &delegation{}
 	s := serve(t, refusing(machinetoken.ReasonNoRun), both(), d, &clock{now: time.Now()})
+	mail := map[string]any{"to": otherGRN, "text": "hi"}
 	calls := []struct {
 		name      string
 		arguments map[string]any
 	}{
-		{hubtool.SendMail, map[string]any{"to": otherGRN, "text": "hi"}},
-		{hubtool.SendMail, map[string]any{"to": otherGRN, "text": "hi"}},
+		{hubtool.SendMail, mail},
+		{hubtool.SendMail, mail},
 		{hubtool.SendChat, map[string]any{"to": kim, "text": "hi"}},
 		{hubtool.ListInbox, map[string]any{}},
 	}

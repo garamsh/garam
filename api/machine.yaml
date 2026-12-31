@@ -780,6 +780,11 @@ paths:
         derives from the sender's so a retried post is answered with
         the one refusal already stored.
 
+        A bot on a cluster keeps at most 1000 messages it has not taken.
+        A post past that is 429 and stores nothing, so the same key may
+        store it later; a key that already stores a message is answered
+        with it.
+
         A bot presents its execution token here, which it holds once
         its execution has been activated (ADR-0118), and the call is
         admitted against the current activation and credential lineage
@@ -810,6 +815,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '409':
+          $ref: '#/components/responses/Error'
+        '429':
           $ref: '#/components/responses/Error'
   /outbox-messages:
     post:
@@ -863,7 +870,9 @@ paths:
         stores nothing and a budget that has run out, which no later
         attempt changes. 409 `already_exists` is a key that stores a
         message to another recipient, or with another body while it
-        still holds one. A missing token is 401, one that is not current
+        still holds one. 429 `resource_exhausted` is a recipient with as
+        many messages waiting as may, as in `postMessage`: nothing is
+        stored, and a later attempt may be. A missing token is 401, one that is not current
         403, as is one presented for a bot never activated, and a
         bot access token outside the bot's lineage, epoch or dates 409
         `failed_precondition` (ADR-0080). A garam that predates this route answers 404, as it
@@ -895,6 +904,8 @@ paths:
         '409':
           $ref: '#/components/responses/DeliveryContractError'
         '410':
+          $ref: '#/components/responses/DeliveryContractError'
+        '429':
           $ref: '#/components/responses/DeliveryContractError'
   /messages/{message}:
     get:

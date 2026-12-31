@@ -35,10 +35,14 @@ Decided for garamsh/garam#4072. Not built.
 
 ### Secrets
 
-7. **No value of a secret is in the body's Pod, a model's key included.** Each container that reaches something holds a placeholder. The node's egress gateway puts the value in, as it does for a workspace today (ADR 0096, ADR 0108).
-   - **Each such container has a gateway socket of its own**, mounted in it alone, with an `EgressPolicy` of its own that names its destinations. MICA decided this door for a body in a cluster and has not built it (garamsh/mica at `57b8077230565b326a1dcbc49b71b8242932b628`, ADR 0219, "A body in a cluster uses the node's sluice").
+7. **The one secret whose value is in the body's Pod is the model's key, in the `brain` container alone.** Interface 2's own token, which opens the adapter and nothing else, is in the adapter's as at any workspace. Every other container that reaches something holds a placeholder. The node's egress gateway puts the value in, as it does for a workspace today (ADR 0108).
+   - **The brain holds the key** as Adam's ADR 0015 decides it, on its condition that nothing the model can ask for reads the brain's process or files. The condition holds here: the model's commands and files are on the computer, which is another Pod in another namespace, and no brain has a tool of its own that runs commands or reads files.
+   - **The administrator puts the key into the bodies' namespace** as a Secret, and gives the connector its name for each `ModelProvider` that bodies may use. The connector names the Secret in the Pod, as a file of the `brain` container. It has no right on a Secret, and neither reads nor copies the value. The namespace holds no other Secret, since who may make a Pod there may mount any of them.
+   - **The brain's door opens the model's address and nothing else.** The brain's TLS ends at the model's API, so the gateway sees no key there.
+   - **The brain keeps to the models of the bot's `ModelProvider`**, which the connector writes into the spec. It refuses another before a request, and turns on no tool that runs at the model's provider. The gateway keeps both today.
+   - **Money has no limit at the gateway today** (garamsh/sluice at `dca580c5ad3c0253c92b81d16e30417d037c5f19`, ADR 0021). A body has one for each task, which the brain keeps, where the administrator gives it with the prices. A limit for each key is the model provider's, as today.
+   - **Each container that has a door has a gateway socket of its own**, mounted in it alone, with an `EgressPolicy` of its own that names its destinations. MICA decided this door for a body in a cluster and has not built it (garamsh/mica at `57b8077230565b326a1dcbc49b71b8242932b628`, ADR 0219, "A body in a cluster uses the node's sluice").
    - **A token that changes is asked for and never handed over in advance.** The gateway asks the connector's token broker, which answers a box only for what the connector's own record gives that box. So a token is renewed because it is asked for again.
-   - The model's key stays the cluster administrator's, bound to the bot's model route.
 8. **What each part sees and can do:**
 
    | Part | Sees | Can do |
@@ -46,16 +50,18 @@ Decided for garamsh/garam#4072. Not built.
    | `core` | the body's folder: the spec, the conversation, the journal | tell each plugin what to do; no network |
    | `launcher` | the body's folder, each plugin's start socket | start and end plugins; no network |
    | `adapter` (new) | the body's folder; what the bot's process says to it; the placeholder of the computer's token; the token interface 2 is opened with, which opens nothing else | every call of the Body contract; reach the node API, for this one Sandbox, to end its processes |
-   | `brain` | the instructions, the conversation, the placeholder of the model's key | reach the bot's model route |
+   | `brain` | the instructions, the conversation, the model's key | reach the one address of the bot's model |
    | `computer` connection | the commands and their output, the placeholder of the computer's token | reach the node API, for this one Sandbox |
    | `tools` connection, one for each server | that server's calls and answers, its placeholder | reach that server at the tool proxy |
    | the computer (the workspace) | the bot's files, the placeholders of its services | what the bot's `EgressPolicy` opens, as today |
    | the bot's process | turns, answers, steps; its own token for garam, as today | speak interface 2 through the connector; it has no address of the body |
-   | the connector | the tokens it issues; never a model's key | make and delete the Pod, the Sandbox, the policies and the identity |
-   | the node's gateway | the values | put one in for the box and the destination it is bound to |
+   | the connector | the tokens it issues; the name of the model key's Secret and never its value | make and delete the Pod, the Sandbox, the policies and the identity |
+   | the node's gateway | the values of tokens; of the brain, the address it calls | put a value in for the box and the destination it is bound to |
 
    - `core`, `launcher` and `adapter` share a user and the body's folder, and are our programs. No plugin mounts that folder.
    - The adapter may change the spec. That gives it no destination and no key: both are bound to the containers by the connector.
+   - The model's key is in no other container, and in no environment variable, command line, log, error, event, record or saved state.
+   - The computer cannot reach the brain's container: the policy of the bodies' namespace lets nothing in, and the gateway opens the computer no address of a body.
 
 ### What must hold as it does today
 
@@ -99,6 +105,9 @@ Decided for garamsh/garam#4072. Not built.
 
 ## What is weaker than today
 
+- **The value of the model's key is in the body, in the `brain` container.** Today it is in no Pod of a bot. A fault of the brain can leak it, and so can whoever may run a command in the bodies' Pods, which the connector's right to write the adapter's files allows. The connector uses it for the adapter's container alone.
+- **The list of models is kept by the brain and not outside it**, so a faulty brain is not held to it.
+- **garam does not see what a bot on Adam uses of its model.** The gateway counts it today at its LLM listener, and reads nothing of the brain's connection. The body's own record has it.
 - **A bot on Adam talks with one person**, and does no work given by a task or a bot (decision 13). Deleting the chat does not delete the conversation from the body's volume; moving the bot away does.
 - **Neither engine knows the conversation of the other.** After a move the bot has its files and not what was said.
 - **The computer's file calls read as the node API does**, not as the user of the bot's commands. The computer holds no value of a secret, so what this adds is the bot's own files.
@@ -113,20 +122,21 @@ The first five are one pull request each. None of them needs a real model or tur
 | | What | What shows it |
 |---|---|---|
 | 1 | the adapter, and the program in the computer | interface 2's conformance suite against Adam's fake core; a task given twice, a core that ends in the middle, a process that leaves its group and clears its environment |
-| 2 | the provider | interface 3's conformance suite on a fake API server; a test that holds the Pod to the table of decision 8, so a container with a Secret, a second socket or the body's folder fails it |
-| 3 | the tokens | the broker's tests: each box asks for each other box's token and is refused; no token without an open way; a real sluice puts the value in and the Pod's files hold none |
+| 2 | the provider | interface 3's conformance suite on a fake API server; a test that holds the Pod to the table of decision 8, so it fails for a Secret in any container but `brain`, or as an environment variable or an argument, for a second Secret, for a socket of another container, and for the body's folder in a plugin's; the brain's policy names the model's address alone |
+| 3 | the tokens | the broker's tests: each box asks for each other box's token and is refused; no token without an open way; a real sluice puts the value in, and no file of the Pod holds a token of the computer or of a tool |
 | 4 | the change of engine | a fake garam that hands turns out again, with the bot's process, the connector and the manager each killed before and after each step, in both directions: each turn is done once and answered once |
-| 5 | the flags and the chart | the chart renders the same bytes as before with the setting off, and the suites there pass unchanged; in the kind suite one bot with a fake model is moved, runs a command, answers, and is moved back |
+| 5 | the flags and the chart | the chart renders the same bytes as before with the setting off, and the suites there pass unchanged; in the kind suite one bot with a fake model is moved, runs a command, answers, and is moved back. Its known key is then looked for in every other container, the environments, the command lines, the logs, the events and the body's folder, also after the model refused it and after the brain crashed; the computer tries the body's address and is refused, and so is the brain at any address but the model's |
 | 6 | a bot on a test cluster with a real model | the conditions of garamsh/garam#4072 |
 
-The sixth waits for what others have to build: MICA the socket for one container of a Pod, and Adam a brain that takes a placeholder for its key.
+The sixth waits for the socket for one container of a Pod, which MICA has to build.
 
 ## Rejected alternatives
 
 - **A second driver in the bot's process, on the Body contract.** Turns, answers, steps, redaction, stops and a restart in the middle of a task would each be written twice, in the package most others edit, and interface 7 would need a second dial.
 - **The body inside the bot's Sandbox.** All its containers leave by one address, so the gateway could not tell the brain from a tool, and the commands would run beside the core.
-- **A gateway of the bot's own beside the body.** The values would be in the Pod or in one more Pod for each bot, and the connector would need the model's key, which it has no right to read today.
-- **The model's key as a file in the brain's container**, as Adam's ADR 0015 has it. The value would be in the body, and garam would copy the administrator's key into another namespace.
+- **A gateway of the bot's own beside the body.** The values of every token would be in the Pod, or in one more Pod for each bot.
+- **The model's key as a placeholder too.** It guards against a reader that the split of brain and computer already keeps out, and the gateway would have to open the brain's connection. The owner decided so on 2026-12-26 (Adam ADR 0015), for a cluster's bots as well.
+- **The connector copying the key from where the gateway has it.** It would need a right on Secrets, and would hold the value.
 - **Tokens written into the Pod and renewed there.** A copy stays readable after its run, and each renewal races the end of one.
 - **The connector's own token for the node API, passed on.** It opens every bot's Sandbox.
 - **A computer of its own for the body.** Each move would leave the bot's files behind.
@@ -140,11 +150,12 @@ The sixth waits for what others have to build: MICA the socket for one container
 - All of the declaration's other changes wait with a change of engine.
 - A bot on Adam has two workloads to be placed, and costs the memory of both.
 - The adapter follows two contracts, and a release of Adam's Body contract may need one of the adapter.
-- Adam's ADR 0015, by which the brain holds the model's key, and decision 7 differ. A bot runs on Adam only once a brain can work with a placeholder.
+- An administrator who lets bots run on Adam keeps a model's key in two places, and changes it in both.
 
 ## Signs the decision was wrong
 
 - The adapter has to keep state of its own to make interface 2 true, or interface 2 grows members only Adam uses.
 - A turn is done twice, or answered by neither engine, around a change.
 - Bots wait for a change that never comes, and people delete Pods to get it.
+- The model's key is found outside the `brain` container.
 - The gateway cannot tell one container's socket from another's, so a policy for each container means nothing.

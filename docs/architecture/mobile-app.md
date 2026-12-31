@@ -240,6 +240,12 @@ until Cowork is read there.
   this phone is in no list, or signs nothing. A list on garam that is not
   this phone's is said in a line on the home, which the person presses
   (`specs/remote-devices` §5.8).
+- **The devices signed in are listed in the settings**
+  (`lib/sign_ins/sessions_screen.dart`), this phone first and with no way
+  to sign it out there, since that is the settings' own. Each other one
+  is signed out after the person is asked, one at a time or all of them,
+  and one that is not signed out stays with a line that says so. The end
+  of starting over leads there too, for a lost device.
 - **A change of the ways to sign in is told over every tab**
   (`lib/sign_ins/change_notice.dart`, garam ADR-0462 decision 16), the
   newest first, from what `GET /v1/me` names. It is read as the app
@@ -426,7 +432,7 @@ until Cowork is read there.
   A build with no `TasksPort` has no way to the task screen, which is
   every release until a port that reads them from garam is composed.
 - **A task with a question opens it** from its row: the buttons it came
-  with, a box for other words, what it was answered with once it has an
+  with, each by its kind and with its note, a box for other words, what it was answered with once it has an
   answer, and the titles of the linked documents. The port answers as
   `answerTaskQuestion` takes it, one button's place or words. There is
   no screen for a whole task, so nothing leads to one and a document's

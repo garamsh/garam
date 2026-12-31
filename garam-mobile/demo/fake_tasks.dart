@@ -43,7 +43,9 @@ class FakeTasks implements TasksPort {
       throw error;
     }
     answers.add((taskId, questionId, button, words));
-    replace(answeredDemoQuestion(words ?? _question.buttons[button!], by: '샘'));
+    replace(
+      answeredDemoQuestion(words ?? _question.buttons[button!].label, by: '샘'),
+    );
   }
 
   /// As another device or person changes it.
@@ -75,7 +77,10 @@ TaskQuestion _retryQuestion({bool yours = false, TaskAnswered? answered}) =>
       at: DateTime(demoNow.year, demoNow.month, demoNow.day, 14, 31),
       text: '재시도 간격을 2분으로 할까요?',
       detail: '결제사가 복구된 뒤라 성공할 가능성이 더 높습니다.',
-      buttons: const ['2분으로', '30초로'],
+      buttons: const [
+        TaskButton('2분으로', kind: ButtonKind.primary),
+        TaskButton('30초로'),
+      ],
       documents: const ['결제 실패 기록', '결제사 점검 안내'],
       yours: yours,
       answered: answered,

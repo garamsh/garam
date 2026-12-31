@@ -271,14 +271,26 @@ class _AnswerState extends State<_Answer> {
       spacing: ButtonMeasures.gap,
       children: [
         if (widget.question.buttons.isNotEmpty)
-          ChoiceButtons([
-            for (final (index, label) in widget.question.buttons.indexed)
-              (
-                label: label,
-                primary: index == 0,
-                onPressed: _sending ? null : () => _send(button: index),
-              ),
-          ]),
+          ChoiceButtons(
+            [
+              for (final (index, button) in widget.question.buttons.indexed)
+                (
+                  label: button.label,
+                  primary: button.kind == ButtonKind.primary,
+                  onPressed: _sending ? null : () => _send(button: index),
+                ),
+            ],
+            warned: {
+              for (final (index, button) in widget.question.buttons.indexed)
+                if (button.kind == ButtonKind.danger) index,
+            },
+          ),
+        for (final button in widget.question.buttons)
+          if (button.note case final note?)
+            Text(
+              '${button.label} · $note',
+              style: QuestionMeasures.answeredBy.style(palette.mutedForeground),
+            ),
         ConstrainedBox(
           constraints: const BoxConstraints(minHeight: QuestionMeasures.boxMin),
           child: TextField(

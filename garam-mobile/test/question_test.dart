@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/app/garam_app.dart';
 import 'package:garam_mobile/app/tab_shell.dart';
+import 'package:garam_mobile/design/theme.dart';
 import 'package:garam_mobile/host/host_port.dart' show Personal;
 import 'package:garam_mobile/tasks/question_screen.dart';
 import 'package:garam_mobile/tasks/tasks_port.dart';
@@ -133,12 +134,42 @@ void main() {
         space: const Personal(),
         at: demoNow,
         text: 'q',
-        buttons: const ['b'],
+        buttons: const [TaskButton('b')],
       ),
     );
     await _settle(tester);
     expect(find.text('b'), findsNothing);
     expect(find.byType(TextField), findsNothing);
+  });
+
+  testWidgets('a button is drawn by its kind, with its note under', (
+    tester,
+  ) async {
+    usePhone(tester);
+    final tasks = FakeTasks();
+    await _open(tester, tasks);
+    tasks.replace(
+      TaskQuestion(
+        id: 'kinds',
+        by: const TaskPerson('a'),
+        space: const Personal(),
+        at: demoNow,
+        text: 'q',
+        yours: true,
+        buttons: const [
+          TaskButton('keep'),
+          TaskButton('drop', kind: ButtonKind.danger, note: 'for good'),
+        ],
+      ),
+    );
+    await _settle(tester);
+    expect(find.text('drop · for good'), findsOneWidget);
+    final palette = paletteOf(tester.element(find.text('drop')));
+    expect(tester.widget<Text>(find.text('drop')).style?.color, palette.danger);
+    expect(
+      tester.widget<Text>(find.text('keep')).style?.color,
+      palette.foreground,
+    );
   });
 
   testWidgets('one taken back says so', (tester) async {

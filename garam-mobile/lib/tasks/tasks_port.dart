@@ -52,6 +52,21 @@ class TaskList {
   final int openCount, doneCount;
 }
 
+/// How much a button stands out.
+enum ButtonKind { primary, standard, danger }
+
+/// An answer a question offers. Pressing it picks that answer and does
+/// nothing else.
+class TaskButton {
+  const TaskButton(this.label, {this.kind = ButtonKind.standard, this.note});
+
+  final String label;
+  final ButtonKind kind;
+
+  /// What is said about it, read before it is pressed.
+  final String? note;
+}
+
 /// The one answer a question got.
 class TaskAnswered {
   const TaskAnswered({required this.said, required this.by, required this.at});
@@ -90,8 +105,8 @@ class TaskQuestion {
   final String text;
   final String? detail;
 
-  /// What the buttons say, in the order they were given.
-  final List<String> buttons;
+  /// In the order they were given.
+  final List<TaskButton> buttons;
 
   /// The titles of the documents the task links.
   final List<String> documents;

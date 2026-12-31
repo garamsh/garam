@@ -127,19 +127,16 @@ say 'names are asked again in a second, and of the server in use'
 
 # Told in full, and counted: a run in which every test skipped would otherwise read as one that passed.
 report=/tmp/garam-tests
-# This one asks whether a run is over the moment its processes are gone, before the provider may have
-# seen its runner end, and loses that race in a virtual machine.
-early=TestIsolate_EndsARunWithNoSandboxWhateverItsRecordHolds
 # The tests start units of their own, which get the manager's PATH: theirs is to find the copy of
 # bubblewrap that AppArmor lets make a user namespace, as the daemon's flag does.
 as_garam systemctl --user set-environment PATH=/usr/lib/garam:/usr/bin:/bin || fail 'the manager takes no PATH'
 as_garam systemd-run --user --pipe --quiet -p Delegate=yes -p "WorkingDirectory=$test_disk/pkg/hostworkspace" \
 	env PATH=/usr/lib/garam:/usr/bin:/bin GARAM_BOT_REQUIRE_USERNS=1 GARAM_BOT_REQUIRE_CGROUPS=1 \
 	"HOSTWORKSPACE_TEST_IMAGE=$test_disk/image" \
-	"$test_disk/hostworkspace.test" -test.skip="Browser|TestEngines|$early" -test.timeout=15m -test.v >$report 2>&1
+	"$test_disk/hostworkspace.test" -test.skip='Browser|TestEngines' -test.timeout=15m -test.v >$report 2>&1
 code=$?
 passed=$(grep -c -E '^ *--- PASS:' $report)
-say "tests of the host sandbox: $passed passed, $(grep -c -E '^ *--- FAIL:' $report) failed, $(grep -c -E '^ *--- SKIP:' $report) skipped, without the browser's, the engines' and $early"
+say "tests of the host sandbox: $passed passed, $(grep -c -E '^ *--- FAIL:' $report) failed, $(grep -c -E '^ *--- SKIP:' $report) skipped, without the browser's and the engines'"
 grep -E '^ *--- SKIP:' $report
 if [ "$code" != 0 ] || [ "$passed" = 0 ]; then
 	cat $report

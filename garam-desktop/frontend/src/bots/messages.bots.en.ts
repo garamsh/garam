@@ -439,6 +439,9 @@ export const botsEn = {
   "delete.noTrash": "This PC has no trash to use. Delete for good?",
   "delete.permanent": "Delete for good",
   "left.title": "Folders of deleted bots",
+  "left.keptTitle": "Bots with a second work folder",
+  "left.keptNote":
+    "Each works in the folder it used last. The other one is kept on this PC.",
   "left.toTrash": "Move to trash",
   "left.unread":
     "Couldn’t read the folders of deleted bots. Check the garam bot service.",

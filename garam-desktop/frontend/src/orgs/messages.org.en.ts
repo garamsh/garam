@@ -167,10 +167,10 @@ export const orgEn = {
   "invitations.copy": "Copy",
   "invitations.readFailed": "Couldn’t read the invitations: {reason}",
   "team.view": "View",
-  "team.view.dashboard": "Dashboard",
+  "team.view.dashboard": "Cards",
   "team.view.list": "List",
   "team.list": "Teams",
-  "team.find": "Find a team",
+  "team.find": "Search teams",
   "team.findMember": "Find a member",
   "team.noneFound": "Nothing matches.",
   "team.empty": "No members yet",
@@ -242,6 +242,8 @@ export const orgEn = {
     "The team is removed. Its members stay in the organization.",
   "team.delete.action": "Delete",
   "error.name.unseen": "The name has a character it can’t hold.",
+  "error.org.busy":
+    "The organization was being changed, so nothing was done. Try again in a moment.",
   "error.group.parent_beneath":
     "A team can’t go under itself or a team beneath it.",
   "error.group.too_deep": "Teams go no deeper than five levels.",

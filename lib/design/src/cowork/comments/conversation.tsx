@@ -162,6 +162,7 @@ export function Conversation({
       </>
     );
   const first = thread?.first;
+  const count = thread?.count ?? comments.length;
   const resolved = first?.resolved;
   const resolve = async () => {
     if (busy) return;
@@ -174,7 +175,7 @@ export function Conversation({
     <>
       <div className="flex items-center text-muted-foreground">
         <span className="flex-1">
-          {t("comment.count", { n: thread?.count ?? comments.length })}
+          {t(count === 1 ? "comment.countOne" : "comment.count", { n: count })}
           {thread?.unshared && `, ${t("comment.unshared")}`}
         </span>
         {makeTask && first && !first.deleted && (

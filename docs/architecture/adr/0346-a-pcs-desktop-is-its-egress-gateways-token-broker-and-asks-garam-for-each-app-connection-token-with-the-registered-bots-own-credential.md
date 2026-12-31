@@ -5,7 +5,10 @@
 > (decisions 2 and 3: every bot is named, and garam is asked with an
 > exchanged token) and by
 > [ADR-0374](./0374-the-desktop-calls-garam-as-a-bot-with-a-delegated-dpop-token-for-the-one-action-each-path-needs-and-keeps-and-reads-no-registered-bot-credential.md)
-> (the connection token is asked for with a delegated token)
+> (the connection token is asked for with a delegated token); decision 5
+> amended by
+> [ADR-0483](./0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)
+> (a stand-in is bound for a connection with no tools alone; not built)
 > Date: 2026-12-19
 
 Drafted for #2991. The issue asked for a PC section added to ADR-0344;

@@ -94,14 +94,14 @@ test("what was typed to find a team is there as Teams is come back to", async ()
   fireEvent.mouseDown(await screen.findByRole("tab", { name: "List" }), {
     button: 0,
   });
-  fireEvent.change(await screen.findByLabelText("Find a team"), {
+  fireEvent.change(await screen.findByLabelText("Search teams"), {
     target: { value: "de" },
   });
 
   leaveAndReturn("Teams");
 
   expect(
-    ((await screen.findByLabelText("Find a team")) as HTMLInputElement).value,
+    ((await screen.findByLabelText("Search teams")) as HTMLInputElement).value,
   ).toBe("de");
 });
 

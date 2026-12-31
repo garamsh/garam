@@ -54,13 +54,20 @@ class StepsReading {
     return WorkStep(
       id: step['id']! as String,
       title: said('title') ?? said('name') ?? said('tool') ?? '',
-      state: StepStatus.values.asNameMap()[step['state']] ?? StepStatus.unknown,
+      state: StepStatus.values.asNameMap()[step['state']] ?? StepStatus.running,
       nested: said('parent') != null,
       command: said('command'),
       output: output,
       outputCut:
           (step['outputBytes'] as int? ?? 0) > utf8.encode(output ?? '').length,
       exitCode: step['exitCode'] as int?,
+      lasted: _lasted(step['startedAt'], step['endedAt']),
     );
   }
+
+  /// From the milliseconds a PC tells; null where either is missing.
+  static Duration? _lasted(Object? started, Object? ended) =>
+      started is int && ended is int && started > 0 && ended >= started
+      ? Duration(milliseconds: ended - started)
+      : null;
 }

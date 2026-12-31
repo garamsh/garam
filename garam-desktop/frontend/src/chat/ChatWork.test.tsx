@@ -396,8 +396,8 @@ test("says an ended work in a line above its answer, and reads its steps once it
     }),
   );
 
-  const line = await screen.findByRole("button", { name: /Steps: 4/ });
-  expect(line.textContent).toContain("1 min 20 s");
+  const line = await screen.findByRole("button", { name: /4 steps/ });
+  expect(line.textContent).toContain("1 min 20 sec");
   // Above the answer, and not under the message it answers.
   expect(line.compareDocumentPosition(screen.getByText("All passed"))).toBe(
     Node.DOCUMENT_POSITION_FOLLOWING,

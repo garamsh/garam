@@ -1,0 +1,23 @@
+name: probe vm
+on:
+  push:
+    branches: [probe/mac-win-bots]
+permissions: read-all
+jobs:
+  mac:
+    strategy: { fail-fast: false, matrix: { on: [macos-26, macos-15] } }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 15
+    defaults: { run: { shell: bash, working-directory: garam-desktop } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: { go-version-file: tooling/go.mod, cache: false }
+      - run: |
+          go vet ./internal/holder ./internal/bridge
+          go test -count=1 ./internal/holder ./internal/bridge ./internal/thispc 2>&1 | tail -60
+          go test -c -o ../holder.test ./internal/holder/ && codesign -s - -f --entitlements packaging/garam-linux-holder.entitlements ../holder.test
+          (cd internal/holder; GARAM_TEST_ENTITLED=1 ../../../holder.test -test.timeout 1m -test.v -test.run "NewVM|Configure|PlaceOf|WaitRemoved|Console")
+          go test -count=1 -run '^Test(OffLimit|Console)' ./internal/holder
+          sh -n ../tooling/ci/desktop-os.sh

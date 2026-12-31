@@ -14,8 +14,9 @@ func TestProvider_RemovesNothingWhereTheDiskHasNoRoomToRewrite(t *testing.T) {
 	store := openCodeStore{root: t.TempDir(), under: "."}
 	database, err := os.Create(filepath.Join(store.root, openCodeDatabase))
 	require.NoError(t, err)
-	// Sparse, so it takes no room of its own.
-	require.NoError(t, database.Truncate(1<<50))
+	// Sparse, so it takes no room of its own, and below the 16 TiB a file of
+	// ext4 may have.
+	require.NoError(t, database.Truncate(1<<43))
 	require.NoError(t, database.Close())
 
 	assert.ErrorContains(t, roomToRewrite(store, t.TempDir()), "no room")

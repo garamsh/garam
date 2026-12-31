@@ -266,6 +266,30 @@ func TestMessageService_ReadsAClusterBotsChatBackPastItsLatestPage(t *testing.T)
 	assert.Empty(t, before.Next)
 }
 
+func TestMessageService_AClusterBotsAnswerSaysWhatItsTaskFailedFor(t *testing.T) {
+	failed := account.ChatMessage{
+		ID: "m-2", Sender: clusterHelper, Recipient: "grn:root/iam/user/u-1", Body: "I could not do this.",
+		Failure: &account.ChatFailure{Reason: "balanceEmpty", Alone: true},
+	}
+	chats := &platformChat{
+		said:    []account.ChatMessage{{ID: "m-1", Sender: "grn:root/iam/user/u-1", Recipient: clusterHelper, Body: "report"}, failed},
+		earlier: map[string][]account.ChatMessage{"older": {failed}},
+	}
+	s := app.WithClusterChat(app.NewMessageService(noHub{t: t}), chats)
+
+	got, err := s.Conversation(t.Context(), clusterHelper)
+	require.NoError(t, err)
+	before, err := s.EarlierChat(t.Context(), clusterHelper, "older")
+	require.NoError(t, err)
+
+	want := &message.Failure{Reason: "balanceEmpty", Alone: true}
+	require.Len(t, got, 2)
+	assert.Nil(t, got[0].Failure)
+	assert.Equal(t, want, got[1].Failure)
+	require.Len(t, before.Messages, 1)
+	assert.Equal(t, want, before.Messages[0].Failure)
+}
+
 func TestMessageService_AClusterBotsLatestAnswerCarriesTheSuggestion(t *testing.T) {
 	chats := &platformChat{suggestion: "run the tests", said: []account.ChatMessage{
 		{ID: "m-1", Sender: "grn:root/iam/user/u-1", Recipient: clusterHelper, Body: "report"},

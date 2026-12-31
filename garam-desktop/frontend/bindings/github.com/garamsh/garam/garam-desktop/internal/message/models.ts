@@ -258,6 +258,13 @@ export interface Entry {
      * instruction, which the owner did not say in the chat.
      */
     "byAutomation"?: boolean;
+
+    /**
+     * Failure is what the task that this answer of an organization's bot
+     * ends failed for, nil where it did not or the bot could not tell. A
+     * bot of this PC has it in the Reason of the message it was given.
+     */
+    "failure"?: Failure | null;
 }
 
 /**
@@ -321,6 +328,23 @@ export enum EventKind {
      */
     EventWorkerStart = "workerStart",
 };
+
+/**
+ * Failure is what an organization's bot's task failed for (ADR-0491).
+ */
+export interface Failure {
+    /**
+     * Reason is from an open enumeration. A reader says one it does not
+     * know with the message's Body.
+     */
+    "reason": string;
+
+    /**
+     * Alone says that the bot had said nothing before: Body is an English
+     * sentence of the reason alone.
+     */
+    "alone": boolean;
+}
 
 /**
  * FileInfo is what a message says of one file attached to it.

@@ -14740,6 +14740,14 @@ export interface components {
             contentFrom?: components["schemas"]["ContentSource"][];
             /** @description The identifier of the card this message answers, where it was made by `answerChatCard`. */
             card?: string;
+            failure?: components["schemas"]["ChatFailure"];
+        };
+        /** @description On a bot's answer, what its task failed for (ADR-0491). Absent where the task did not fail or the bot could not tell, and from a garam of before. */
+        ChatFailure: {
+            /** @description What stopped it, an open enumeration: `balanceEmpty` where the credit of the account the bot's model is paid from is spent, `credentialRefused` where the model's provider refused the key, and `usageLimit` where it takes no more requests for now. A screen shows it in the reader's language, and for one it does not know the message's `body`. */
+            reason: string;
+            /** @description True where the bot had said nothing before it failed: `body` is then an English sentence of the reason alone, and a screen that shows `reason` leaves it out. */
+            alone: boolean;
         };
         ChatCardDraft: {
             /** @enum {string} */

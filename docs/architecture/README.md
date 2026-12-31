@@ -3509,3 +3509,9 @@ ADRs:
   expired list; files, licences and sources are never overwritten; a
   person starts every publication; supersedes 0376 decision 6 in part;
   accepted, the app not built
+- [0491](./adr/0491-an-organizations-bot-names-what-its-task-failed-for-with-its-answer-and-a-screen-says-it-in-the-readers-language.md)
+  — `replyBotChat` takes what a bot's task failed for, `balanceEmpty`,
+  `credentialRefused` or `usageLimit`, told by the kind or the status of
+  the engine's error and never by its words, which are not sent; the
+  message keeps it, and a screen says it in the reader's language;
+  accepted

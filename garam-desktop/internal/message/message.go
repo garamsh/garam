@@ -388,6 +388,20 @@ type Entry struct {
 	// ByAutomation says that the words of the message are an automation's
 	// instruction, which the owner did not say in the chat.
 	ByAutomation bool `json:"byAutomation,omitempty"`
+	// Failure is what the task that this answer of an organization's bot
+	// ends failed for, nil where it did not or the bot could not tell. A
+	// bot of this PC has it in the Reason of the message it was given.
+	Failure *Failure `json:"failure,omitempty"`
+}
+
+// Failure is what an organization's bot's task failed for (ADR-0491).
+type Failure struct {
+	// Reason is from an open enumeration. A reader says one it does not
+	// know with the message's Body.
+	Reason string `json:"reason"`
+	// Alone says that the bot had said nothing before: Body is an English
+	// sentence of the reason alone.
+	Alone bool `json:"alone"`
 }
 
 // marked is e saying whether an automation's firing wrote it. A card's

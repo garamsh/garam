@@ -89,6 +89,23 @@ func TestPostChat_SaysItToTheBotAndChatMessagesReadsItBack(t *testing.T) {
 	assert.Equal(t, []account.ChatMessage{sent}, got)
 }
 
+func TestChatMessages_SaysWhatABotsTaskFailedFor(t *testing.T) {
+	f := newFake()
+	kept := chatPlatform(f)
+	*kept = append(*kept, map[string]any{
+		"id": "m-2", "kind": "chat", "sender": helperBot, "recipient": "grn:user:u-1", "toGroup": false,
+		"body": "I could not do this.", "sentAt": time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC),
+		"failure": map[string]any{"reason": "usageLimit", "alone": true},
+	})
+	c := signedIn(t, f)
+
+	got, _, _, err := c.ChatMessages(t.Context(), "acme", helperBot, "")
+
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	assert.Equal(t, &account.ChatFailure{Reason: "usageLimit", Alone: true}, got[0].Failure)
+}
+
 func TestPostChat_PassesOnTheRefusalOfABotThePersonMayNotChatWith(t *testing.T) {
 	f := newFake()
 	chatPlatform(f)

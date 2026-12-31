@@ -239,7 +239,13 @@ type servers struct {
 	down       map[string]bool
 	answer     connectors.Answer
 	calls      []called
+	// asks names the connectors whose calls ask first, and fails fails
+	// every call.
+	asks  map[string]bool
+	fails error
 }
+
+func (s *servers) Asks(_ context.Context, id, _ string) (bool, error) { return s.asks[id], nil }
 
 func (s *servers) List(context.Context) ([]connectors.Connector, error) {
 	return slices.Clone(s.connectors), nil
@@ -254,7 +260,7 @@ func (s *servers) Tools(_ context.Context, id string) ([]connectors.Tool, error)
 
 func (s *servers) Call(_ context.Context, id string, c connectors.Call) (connectors.Answer, error) {
 	s.calls = append(s.calls, called{id: id, call: c})
-	return s.answer, nil
+	return s.answer, s.fails
 }
 
 var objectSchema = json.RawMessage(`{"type":"object"}`)

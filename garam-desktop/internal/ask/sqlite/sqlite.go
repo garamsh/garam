@@ -53,8 +53,8 @@ func (r *Repository) Add(ctx context.Context, row ask.Row, withdraw bool) error 
 	err = r.write(ctx, func(tx *sql.Tx) error {
 		if withdraw {
 			if _, err := tx.ExecContext(ctx,
-				"UPDATE cards SET state = ? WHERE bot = ? AND state = ? AND kind <> ?",
-				card.StateWithdrawn, row.Bot, card.StateOpen, card.KindSend); err != nil {
+				"UPDATE cards SET state = ? WHERE bot = ? AND state = ? AND kind NOT IN (?, ?)",
+				card.StateWithdrawn, row.Bot, card.StateOpen, card.KindSend, card.KindCall); err != nil {
 				return err
 			}
 		}
@@ -179,6 +179,28 @@ func (r *Repository) Deferred(ctx context.Context) ([]ask.Row, error) {
 func (r *Repository) Drop(ctx context.Context, id string) error {
 	if _, err := r.db.ExecContext(ctx, "DELETE FROM cards WHERE id = ?", id); err != nil {
 		return errorx.Wrap(err, "drop the card")
+	}
+	return nil
+}
+
+// Purge implements ask.Repository.
+func (r *Repository) Purge(ctx context.Context, before time.Time) error {
+	const ended = "state <> 'open' AND COALESCE(NULLIF(answered_at, 0), asked_at) < ?"
+	err := r.write(ctx, func(tx *sql.Tx) error {
+		// What the service answered is in the message that told the bot.
+		if _, err := tx.ExecContext(ctx,
+			"UPDATE messages SET card_note = '' WHERE card_note <> '' AND card IN (SELECT id FROM cards WHERE task IN "+
+				"(SELECT task FROM cards WHERE kind = ? AND "+ended+"))",
+			card.KindCall, before.UnixMilli()); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx,
+			"UPDATE cards SET effect = '{}', facts = '[]' WHERE kind = ? AND effect <> '{}' AND "+ended,
+			card.KindCall, before.UnixMilli())
+		return err
+	})
+	if err != nil {
+		return errorx.Wrap(err, "delete the old calls")
 	}
 	return nil
 }

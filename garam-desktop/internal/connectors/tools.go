@@ -28,14 +28,23 @@ func (s *service) Call(ctx context.Context, id string, call Call) (Answer, error
 	if len(call.Arguments) > 0 {
 		var object map[string]json.RawMessage
 		if err := json.Unmarshal(call.Arguments, &object); err != nil || object == nil {
-			return Answer{}, ErrArguments
+			return Answer{}, errors.Join(ErrNotSent, ErrArguments)
 		}
 	}
 	var answer Answer
+	// handed is what the client answered last, nil before it was asked.
+	var handed error
+	asked := false
 	err := s.withToken(ctx, id, func(c Connector, token Token) (err error) {
 		answer, err = s.client.Call(ctx, c.ServerURL, token, call)
+		asked, handed = true, err
 		return err
 	})
+	// A failure before the client was asked, or in renewing the token it
+	// refused, handed nothing over.
+	if err != nil && (!asked || errors.Is(handed, ErrNotSent)) && !errors.Is(err, ErrNotSent) {
+		err = errors.Join(ErrNotSent, err)
+	}
 	return answer, err
 }
 

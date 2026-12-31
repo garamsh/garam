@@ -340,6 +340,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 			spent, err := secrets.Spent(ctx)
 			return spent[bot], err
 		}),
+		message.WithStopped(func(ctx context.Context, id string) error { return asking.stopped(ctx, id) }),
 		message.WithOpenCards(func(ctx context.Context, bot string) (bool, error) {
 			return cardask.HasOpen(ctx, cardRepository, bot)
 		}))

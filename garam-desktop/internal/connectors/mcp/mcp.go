@@ -12,7 +12,9 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
@@ -67,7 +69,7 @@ func (c Client) Tools(ctx context.Context, server string, token connectors.Token
 			})
 		}
 		return nil
-	})
+	}, &handover{})
 	if err != nil {
 		return nil, err
 	}
@@ -79,6 +81,7 @@ func (c Client) Call(
 	ctx context.Context, server string, token connectors.Token, call connectors.Call,
 ) (connectors.Answer, error) {
 	var answer connectors.Answer
+	var sent handover
 	err := c.session(ctx, server, token, func(ctx context.Context, session *sdk.ClientSession) error {
 		params := &sdk.CallToolParams{Name: call.Tool}
 		if len(call.Arguments) > 0 {
@@ -90,7 +93,10 @@ func (c Client) Call(
 		}
 		answer, err = answered(result)
 		return err
-	})
+	}, &sent)
+	if err != nil && sent.notRun(err) {
+		err = errors.Join(connectors.ErrNotSent, err)
+	}
 	return answer, err
 }
 
@@ -98,7 +104,7 @@ func (c Client) Call(
 // all within the Timeout and the MaxAnswer.
 func (c Client) session(
 	ctx context.Context, server string, token connectors.Token,
-	use func(context.Context, *sdk.ClientSession) error,
+	use func(context.Context, *sdk.ClientSession) error, sent *handover,
 ) error {
 	endpoint, err := url.Parse(server)
 	if err != nil {
@@ -106,7 +112,7 @@ func (c Client) session(
 	}
 	bounded, cancel := context.WithTimeout(ctx, c.Timeout)
 	defer cancel()
-	carrier := &carrier{origin: origin(endpoint), token: string(token), base: http.DefaultTransport}
+	carrier := &carrier{origin: origin(endpoint), token: string(token), base: http.DefaultTransport, sent: sent}
 	carrier.left.Store(c.MaxAnswer)
 	transport := &sdk.StreamableClientTransport{
 		Endpoint: server,
@@ -199,6 +205,7 @@ func (c *carrier) failed(caller, bounded context.Context, err error) error {
 	}
 	var refusal *jsonrpc.Error
 	if errors.As(err, &refusal) {
+		c.sent.code = refusal.Code
 		return fmt.Errorf("%w (%s)", connectors.ErrCallRefused, c.redact(refusal.Message))
 	}
 	return fmt.Errorf("%w (%s)", connectors.ErrUnreachable, c.redact(err.Error()))
@@ -207,4 +214,28 @@ func (c *carrier) failed(caller, bounded context.Context, err error) error {
 func timedOut(err error) bool {
 	var timeout interface{ Timeout() bool }
 	return errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &timeout) && timeout.Timeout())
+}
+
+// handover is what is known of one tools/call request.
+type handover struct {
+	// tried is set once the request was given to the network, and status
+	// is what its response bore.
+	tried  atomic.Bool
+	status atomic.Int64
+	code   int64
+}
+
+// The answers that can only come before a tool runs (ADR-0477 decision
+// 7, garam-server).
+var (
+	refusedStatuses = []int64{400, 401, 403, 404, 405, 413, 415, 422, 429}
+	refusedCodes    = []int64{jsonrpc.CodeParseError, jsonrpc.CodeInvalidRequest, jsonrpc.CodeMethodNotFound, jsonrpc.CodeInvalidParams}
+)
+
+// notRun says whether the call that failed with err certainly ran no
+// tool: its request was never given to the network, or the server
+// refused it.
+func (h *handover) notRun(err error) bool {
+	return !h.tried.Load() || slices.Contains(refusedStatuses, h.status.Load()) ||
+		errors.Is(err, connectors.ErrCallRefused) && slices.Contains(refusedCodes, h.code)
 }

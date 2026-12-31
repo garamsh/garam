@@ -22,7 +22,7 @@ type properties struct {
 
 // Schema is the answer c asks for as the flat schema of an MCP
 // elicitation: pick is one of the buttons and words is one's own. A
-// send takes no words.
+// send and a call take no words.
 func Schema(c Card) (json.RawMessage, error) {
 	var p properties
 	if len(c.Choices) > 0 {
@@ -31,7 +31,7 @@ func Schema(c Card) (json.RawMessage, error) {
 			p.Pick.OneOf = append(p.Pick.OneOf, oneOf{Const: choice.Const, Title: title(c, choice)})
 		}
 	}
-	if c.Kind != KindSend {
+	if c.Kind != KindSend && c.Kind != KindCall {
 		p.Words = &property{Type: "string"}
 	}
 	out, err := json.Marshal(struct {

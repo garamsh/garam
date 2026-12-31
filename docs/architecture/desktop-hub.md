@@ -1010,14 +1010,28 @@ The app around them is [desktop-app.md](./desktop-app.md).
   reads from the keyring, and hand the bot the answer; no token reaches
   the daemon, the list, the arguments or the answer by the hub's doing.
   `list_connectors` tells a bot which connectors it is given.
-- **Decided, not built: a connector of a bot asks before it sends or
-  changes anything, where its owner chose so**
+- **A connector of a bot asks before it sends or changes anything, where
+  its owner chose so**
   ([ADR-0483](./adr/0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)).
-  "Always allow" is the first value. The hub keeps what a server says of
-  a tool that only reads, and believes it for the services garam lists
-  alone. A call it cannot tell to be a read is kept whole, shown in the
-  Inbox and in its chat, and made by the hub itself on a press, once. One
-  that may have been sent is not sent again by itself.
+  The value is kept on the grant, "always allow" first, and only a bot
+  known to run isolated is told to ask. A read is a tool that says it
+  only reads, at a service garam lists.
+  - A call that waits is a card of kind `call` in the hub's database
+    with the connector, its address, the tool and the arguments, 64 KiB
+    at most and 20 to a bot. It is asked only from a task of the owner's
+    chat; elsewhere the call is refused. The bot goes on once the last
+    card of its turn is answered.
+  - A press is taken by the card's revision. The call is kept as handed
+    over before the server is dialled, and one cut short reads as not
+    known. It is "not sent" only where no tool call left or the server's
+    status or code says none ran; else "not known", sent again only by
+    that press.
+  - A call ends unanswered where the connector went, the bot lost it, a
+    rule blocks it, its turn was stopped or 7 days passed. Arguments and
+    answers are deleted 30 days after the end.
+  - What a connector answers marks the turn as outside words.
+  - No screen sets the value or draws the card, and no other device is
+    told of one.
 - **A bot asks its owner with one tool, `ask_in_chat`**
   ([ADR-0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)).
   `internal/ask/` keeps each question as a card in the hub's database.

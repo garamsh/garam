@@ -25,6 +25,8 @@ type Cards interface {
 	Ask(ctx context.Context, bot, task string, d card.Draft) error
 	Question(ctx context.Context, bot, task, page, question, text string, buttons []card.Choice) error
 	Held(ctx context.Context, bot string, ref ask.Ref, id string) error
+	// AskCall keeps a call of a connector to wait for a press.
+	AskCall(ctx context.Context, bot, task string, d ask.CallDraft) error
 }
 
 // WithCards lets bots ask their owner with c, and makes a card of what

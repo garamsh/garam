@@ -35,6 +35,9 @@ func note(r Row, e effect) string {
 		return "They refused the send you were held on, to the one named here, so nothing went:\n" +
 			message.Quote(fact(card.FactName))
 	}
+	if r.Kind == card.KindCall {
+		return callNote(e)
+	}
 	head := "This is their answer to the card you asked with. "
 	asked := "\nYour question, in your own words:\n" + message.Quote(r.Message)
 	switch {

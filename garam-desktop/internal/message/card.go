@@ -20,6 +20,12 @@ func WithOpenCards(open func(ctx context.Context, bot string) (bool, error)) Opt
 	return func(s *service) { s.openCard = open }
 }
 
+// WithStopped has told called with the ID of each turn whose work was
+// stopped.
+func WithStopped(told func(ctx context.Context, id string) error) Option {
+	return func(s *service) { s.stopped = told }
+}
+
 // Deciding implements Service.
 func (s *service) Deciding(f func() error) error {
 	s.deciding.Lock()

@@ -302,6 +302,8 @@ type service struct {
 	// openCard says whether a card the bot asked is open; nil says none
 	// is.
 	openCard func(ctx context.Context, bot string) (bool, error)
+	// stopped is WithStopped's; nil tells nobody.
+	stopped func(ctx context.Context, id string) error
 	// keySpent says whether the bot used up a model key's tokens of the
 	// day; nil says that none did.
 	keySpent func(ctx context.Context, bot string) (bool, error)

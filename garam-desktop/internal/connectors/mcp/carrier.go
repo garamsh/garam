@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -26,6 +27,8 @@ type carrier struct {
 
 	left                          atomic.Int64
 	refused, redirected, exceeded atomic.Bool
+	// sent notes what became of the session's tools/call request.
+	sent *handover
 }
 
 // RoundTrip implements http.RoundTripper.
@@ -38,9 +41,16 @@ func (c *carrier) RoundTrip(req *http.Request) (*http.Response, error) {
 		req = req.Clone(req.Context())
 		req.Header.Set("Authorization", "Bearer "+c.token)
 	}
+	calls := callsTool(req)
+	if calls {
+		c.sent.tried.Store(true)
+	}
 	resp, err := c.base.RoundTrip(req)
 	if err != nil {
 		return nil, err
+	}
+	if calls {
+		c.sent.status.Store(int64(resp.StatusCode))
 	}
 	// MCP's authorization answers an invalid token 401 and one short
 	// of a scope 403; signing in again answers both.
@@ -49,6 +59,26 @@ func (c *carrier) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 	resp.Body = &bounded{ReadCloser: resp.Body, carrier: c}
 	return resp, nil
+}
+
+// callsTool says whether req hands a tool call over. One whose body
+// cannot be read again counts as one, so no call is taken for unsent.
+func callsTool(req *http.Request) bool {
+	if req.Method != http.MethodPost {
+		return false
+	}
+	if req.GetBody == nil {
+		return true
+	}
+	body, err := req.GetBody()
+	if err != nil {
+		return true
+	}
+	defer func() { _ = body.Close() }()
+	var message struct {
+		Method string `json:"method"`
+	}
+	return json.NewDecoder(body).Decode(&message) != nil || message.Method == "tools/call"
 }
 
 // redirect is the http.Client's CheckRedirect. RoundTrip refuses one

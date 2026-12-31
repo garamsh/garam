@@ -2,6 +2,7 @@ package ask
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
@@ -21,6 +22,9 @@ type Messages interface {
 // Permissions checks a grant that is about to be given.
 type Permissions interface {
 	Grantable(ctx context.Context, g permission.Grant) (permission.Grant, error)
+	// Check asks whether principal may do action now, and files no
+	// request.
+	Check(ctx context.Context, principal string, action permission.Action, resource string, about permission.About) (permission.Answer, error)
 }
 
 // Scope is how far allowing a held send for good reaches.
@@ -77,6 +81,15 @@ func (e *Ended) Error() string { return e.Err.Error() }
 // Unwrap answers the refusal the owner is shown.
 func (e *Ended) Unwrap() error { return e.Err }
 
+// Outcome is how a call that was handed over ended. With neither Done
+// nor NotSent set it is not known whether it was done.
+type Outcome struct {
+	Done, NotSent bool
+	// Text is what the service answered, or why it was not sent or is not
+	// known, in words that are not garam's.
+	Text string
+}
+
 // World is what a card points at, kept outside the cards. Its reads can
 // wait on a server, so none is made first under the messages' lock.
 type World interface {
@@ -87,6 +100,11 @@ type World interface {
 	Name(ctx context.Context, id string) (string, error)
 	// Connector answers what the connector id is called, false for none.
 	Connector(ctx context.Context, id string) (string, bool, error)
+	// Server answers the address the connector id is called at, false for
+	// none.
+	Server(ctx context.Context, id string) (string, bool, error)
+	// Call calls tool of the connector id once.
+	Call(ctx context.Context, id, tool string, arguments json.RawMessage) Outcome
 	// Skill answers the skill id as it can be added to bot, false where
 	// it cannot be. It is read from this PC alone.
 	Skill(ctx context.Context, bot, id string) (Offer, bool, error)

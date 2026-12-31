@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -63,6 +64,32 @@ func (w cardWorld) Connector(ctx context.Context, id string) (string, bool, erro
 		}
 	}
 	return "", false, nil
+}
+
+// Server implements cardask.World.
+func (w cardWorld) Server(ctx context.Context, id string) (string, bool, error) {
+	all, err := w.connectors.List(ctx)
+	if err != nil {
+		return "", false, err
+	}
+	for _, c := range all {
+		if c.ID == id {
+			return c.ServerURL, true, nil
+		}
+	}
+	return "", false, nil
+}
+
+// Call implements cardask.World.
+func (w cardWorld) Call(ctx context.Context, id, tool string, arguments json.RawMessage) cardask.Outcome {
+	answer, err := w.connectors.Call(ctx, id, connectors.Call{Tool: tool, Arguments: arguments})
+	switch {
+	case errors.Is(err, connectors.ErrNotSent):
+		return cardask.Outcome{NotSent: true, Text: err.Error()}
+	case err != nil:
+		return cardask.Outcome{Text: err.Error()}
+	}
+	return cardask.Outcome{Done: !answer.Failed, Text: answer.Text}
 }
 
 // Skill implements cardask.World.
@@ -408,6 +435,14 @@ type lateWakes struct{ messages message.Service }
 
 // lateCards is the cards, which are made after the participants.
 type lateCards struct{ service *cardask.Service }
+
+// stopped ends the calls that the stopped turn left waiting.
+func (l *lateCards) stopped(ctx context.Context, task string) error {
+	if l.service == nil {
+		return nil
+	}
+	return l.service.Stopped(ctx, task)
+}
 
 // Retire implements participant.Service.
 func (p cardedParticipants) Retire(ctx context.Context, id string) error {

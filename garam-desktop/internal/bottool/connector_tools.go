@@ -4,10 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 
+	"github.com/garamsh/garam/garam-desktop/internal/ask"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors"
+	"github.com/garamsh/garam/garam-desktop/internal/message"
 )
 
 // connectorSummary is one connector as a bot sees it.
@@ -69,7 +72,10 @@ func (s *service) askForConnector(ctx context.Context, c Call) (any, error) {
 
 // callConnector calls tool of the connector id as the calling bot. The
 // check runs on every call, so a connector taken back or removed is
-// refused on the next one.
+// refused on the next one. Where the bot's calls of it ask first, one
+// that is no certain read waits for its owner's press. What a service
+// answers is outside words, and the turn is marked before it is given
+// them (ADR-0483 decision 12).
 func (s *service) callConnector(ctx context.Context, c Call, id, tool string) Answer {
 	if err := s.exists(ctx, id); err != nil {
 		return failed(err.Error())
@@ -77,15 +83,67 @@ func (s *service) callConnector(ctx context.Context, c Call, id, tool string) An
 	if err := s.messages.UseTool(ctx, c.Bot, id); err != nil {
 		return failed(err.Error())
 	}
-	answer, err := s.connectors.Call(ctx, id, connectors.Call{Tool: tool, Arguments: c.Arguments})
+	waits, read, err := s.waitsForPress(ctx, c, id, tool)
 	if err != nil {
-		return failed(fmt.Sprintf("the connector %s: %v", id, err))
+		return failed(err.Error())
 	}
-	a := Answer{Text: answer.Text, Failed: answer.Failed}
-	if isObject(answer.Structured) {
-		a.Structured = answer.Structured
+	if waits {
+		return s.askToCall(ctx, c, id, tool)
 	}
-	return a
+	answer, err := s.connectors.Call(ctx, id, connectors.Call{Tool: tool, Arguments: c.Arguments})
+	said := failed(fmt.Sprintf("the connector %s: %v", id, err))
+	switch {
+	case err == nil:
+		said = Answer{Text: answer.Text, Failed: answer.Failed}
+		if isObject(answer.Structured) {
+			said.Structured = answer.Structured
+		}
+	case !read && !errors.Is(err, connectors.ErrNotSent):
+		said.Text += "\nIt is not known whether it was done: look before you try again."
+	}
+	if err := s.gave(ctx, c, message.MarkOutside); err != nil {
+		return failed(err.Error())
+	}
+	return said
+}
+
+// waitsForPress says whether the call waits for the owner, and whether
+// the tool is a certain read. A bot that runs without isolation could
+// write the hub's own files, so nothing of it waits (ADR-0451).
+func (s *service) waitsForPress(ctx context.Context, c Call, id, tool string) (waits, read bool, err error) {
+	open, err := s.open(ctx, c)
+	if err != nil {
+		return false, false, err
+	}
+	asks := false
+	if !open {
+		if asks, err = s.connectors.Asks(ctx, id, c.Bot); err != nil {
+			return false, false, err
+		}
+	}
+	// A list that cannot be read now marks nothing as a read.
+	tools, err := s.connectors.Tools(ctx, id)
+	if err == nil {
+		read = slices.ContainsFunc(tools, func(t connectors.Tool) bool { return t.Name == tool && t.ReadOnly })
+	}
+	return asks && !read, read, nil
+}
+
+// askToCall keeps the call to wait for a press and tells the bot so.
+func (s *service) askToCall(ctx context.Context, c Call, id, tool string) Answer {
+	if s.cards == nil {
+		return failed("your owner has to allow this call, and there is no way to ask them here")
+	}
+	var object map[string]json.RawMessage
+	if len(c.Arguments) > 0 && (json.Unmarshal(c.Arguments, &object) != nil || object == nil) {
+		return failed(connectors.ErrArguments.Error())
+	}
+	err := s.cards.AskCall(ctx, c.Bot, c.Task, ask.CallDraft{Connector: id, Tool: tool, Arguments: c.Arguments})
+	if err != nil {
+		return failed(err.Error())
+	}
+	return Answer{Text: "It was not made yet: your owner is asked first. End your turn now, and how it ended " +
+		"comes to you. Do not make the call again."}
 }
 
 // exists answers connectors.ErrNotFound where the hub holds no

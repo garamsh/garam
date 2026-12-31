@@ -34,6 +34,8 @@ import (
 
 // hub is the app over the reference daemon, with the bot mira.
 type hub struct {
+	// stopped are the works told of as stopped.
+	stopped []string
 	// later is how far the clock has been moved on.
 	later time.Duration
 	// applications are what the owner sent at a bot's ask.
@@ -250,7 +252,10 @@ func (h *hub) start(t *testing.T) {
 			}
 			return h.isolated && !h.unwakeable[bot] && !h.unsandboxed[bot], nil
 		}),
-		message.WithKeySpent(func(_ context.Context, bot string) (bool, error) { return h.spent == bot, h.unknown }))
+		message.WithKeySpent(func(_ context.Context, bot string) (bool, error) { return h.spent == bot, h.unknown }), message.WithStopped(func(_ context.Context, id string) error {
+			h.stopped = append(h.stopped, id)
+			return nil
+		}))
 	all, err := participants.List(t.Context())
 	require.NoError(t, err)
 	if len(all) == 1 {

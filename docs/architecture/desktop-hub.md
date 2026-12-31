@@ -1930,15 +1930,20 @@ hub decides is how a bot reaches them:
   no personal task, and from then on `app.CoworkTaskService` refuses every
   write of one with 410 `app.update_needed`; an organization's are
   refused so by garam.
-- **Built: an organization's Tasks screen.** The menu's Tasks row under
-  an organization mounts `lib/design/task-pages` over that service
-  (`frontend/src/tasks`): its tasks alone, with the moves, comments, a
-  page to link and a bot of the person's to give one to. A task links a
-  page and shares nothing by itself; the person is asked for each page,
-  and a yes adds the assignee to that page's shares and leaves the
-  others. A task given to a bot of this PC wakes its errands. **Not
-  built:** personal tasks have no screen, and the screens over the pages
-  are still here.
+- **Built: the Tasks screen.** The menu's Tasks row mounts
+  `lib/design/task-pages` over that service (`frontend/src/tasks`): an
+  organization's tasks with the moves, comments, a page to link and a
+  bot of the person's to give one to. The person's own tasks are listed
+  among them in every organization, each marked and filterable as
+  theirs, and a new task is either. In no organization the row follows
+  the person's five and lists their own alone. The list is joined on
+  this PC: a call about one of their own tasks names no organization,
+  and finding is done over the tasks already read. A task links a page
+  and shares nothing by itself; the person is asked for each page, and a
+  yes adds the assignee to that page's shares and leaves the others. A
+  task given to a bot of this PC wakes its errands. **Not built:**
+  linking a page to a task of the person's own; and the screens over the
+  pages are still here.
 - **Built: the Inbox's core, which no screen calls yet.**
   `app.MyInboxService` answers garam's rows of the signed-in person and
   this PC's in one list, newest first, and sets the three marks: garam's

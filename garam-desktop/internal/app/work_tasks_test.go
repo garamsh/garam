@@ -136,6 +136,11 @@ func TestWorkTaskService_ListsBothSpacesAndActsOnAPersonalTask(t *testing.T) {
 	assert.Len(t, detail.Moves, 2)
 	require.Len(t, detail.Comments, 1)
 	assert.Equal(t, participant.OwnerID, detail.Comments[0].By.ID)
+
+	require.NoError(t, s.Delete(t.Context(), "", "t1"))
+	kept, _, err := own.Store.List(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, kept)
 }
 
 func TestWorkTaskService_AnswersThePersonalPartWhereTheOrganizationsAreNotRead(t *testing.T) {

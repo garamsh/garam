@@ -166,10 +166,14 @@ func (s *WorkTaskService) Comment(ctx context.Context, space, id, comment, body 
 	return err
 }
 
-// Delete deletes an organization's task for good. The four calls below
-// are of an organization's task alone.
-func (s *WorkTaskService) Delete(ctx context.Context, org, id string) error {
-	return s.orgs.OrgWorkDelete(ctx, org, id)
+// Delete deletes a task for good. The four calls below are of an
+// organization's task alone.
+func (s *WorkTaskService) Delete(ctx context.Context, space, id string) error {
+	if space != "" {
+		return s.orgs.OrgWorkDelete(ctx, space, id)
+	}
+	_, err := ofRecords(s, func() (struct{}, error) { return struct{}{}, s.own.Delete(ctx, id) })
+	return err
 }
 
 // Link links a page to a task, over the version of it the person read.

@@ -29,8 +29,12 @@ export interface TaskPort {
   answer(task: TaskDetail, question: string, answer: Answer): Promise<void>;
   comment(task: TaskDetail, body: string): Promise<void>;
   link(task: TaskDetail, link: string): Promise<void>;
-  // Who a task of this organization may be given to.
-  people(): Promise<readonly Sender[]>;
+  // The organization's name, where the reader's own tasks are listed
+  // beside its tasks and a new one may be either.
+  beside?: string;
+  // Who a task of this organization, or one of the reader's own, may be
+  // given to.
+  people(personal?: boolean): Promise<readonly Sender[]>;
   create(draft: Draft): Promise<readonly Unshared[]>;
   // The reader's own bots, and handing one a task.
   myBots(): Promise<readonly Sender[]>;

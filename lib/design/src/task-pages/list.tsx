@@ -46,12 +46,16 @@ const WIDE = "hidden @4xl:flex";
 
 export function TaskTable({
   tasks,
+  beside,
   busy,
   open,
   move,
   remove,
 }: {
   tasks: readonly TaskSummary[];
+  // The organization's name, where the reader's own tasks are among
+  // its tasks.
+  beside?: string;
   // The tasks a move of which is on its way.
   busy: ReadonlySet<string>;
   open: (id: string) => void;
@@ -178,6 +182,17 @@ export function TaskTable({
           options={people((task) => task.requestedBy)}
           onChange={(requester) => narrowBy({ requester })}
         />
+        {beside !== undefined && (
+          <Filter
+            label={t("taskPages.kind")}
+            value={narrow.kind}
+            options={[
+              ["org", beside],
+              ["personal", t("taskPages.personal")],
+            ]}
+            onChange={(kind) => narrowBy({ kind })}
+          />
+        )}
         <div className="ml-auto flex items-center gap-1 text-sm text-muted-foreground tabular-nums">
           <span>
             {t("taskPages.range", {
@@ -239,15 +254,20 @@ export function TaskTable({
             <div role="cell" className="min-w-0">
               <StageMark stage={task.stage} />
             </div>
-            <div role="cell" className="min-w-0">
+            <div role="cell" className="flex min-w-0 items-center gap-2">
               <button
                 type="button"
                 data-row={task.id}
                 onClick={() => open(task.id)}
-                className="block w-full truncate rounded-sm text-left font-choice outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="min-w-0 truncate rounded-sm text-left font-choice outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {task.title || t("taskPages.untitled")}
               </button>
+              {beside !== undefined && task.personal && (
+                <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+                  {t("taskPages.personal")}
+                </span>
+              )}
             </div>
             <Person person={task.assignee} />
             <Person person={task.requestedBy} className={WIDE} />

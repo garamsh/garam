@@ -41,11 +41,11 @@ export function Create(space: string, d: worktask$0.Draft): $CancellablePromise<
 }
 
 /**
- * Delete deletes an organization's task for good. The four calls below
- * are of an organization's task alone.
+ * Delete deletes a task for good. The four calls below are of an
+ * organization's task alone.
  */
-export function Delete(org: string, id: string): $CancellablePromise<void> {
-    return $Call.ByID(2014960294, org, id);
+export function Delete(space: string, id: string): $CancellablePromise<void> {
+    return $Call.ByID(2014960294, space, id);
 }
 
 /**

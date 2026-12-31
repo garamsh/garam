@@ -22,6 +22,8 @@ export interface TaskSummary {
   // The moves the reader may make, as garam says.
   moves: readonly string[];
   deletes: boolean;
+  // One of the reader's own, which no organization has.
+  personal?: boolean;
 }
 
 export interface Question {
@@ -83,4 +85,6 @@ export interface Draft {
   due?: string;
   links: readonly string[];
   buttons: readonly AskButton[];
+  // Whether it is made as one of the reader's own.
+  personal?: boolean;
 }

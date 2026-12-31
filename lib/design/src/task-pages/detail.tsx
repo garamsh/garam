@@ -280,7 +280,7 @@ function Assignee({
   if (!task.moves.includes("assign")) return <Who person={task.assignee} />;
   return (
     <Pick
-      load={() => port.people()}
+      load={() => port.people(task.personal)}
       none=""
       choose={(person) => move(task, "assign", person.id)}
     >

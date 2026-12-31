@@ -26,7 +26,8 @@ export const LOWER: readonly MenuKey[] = ["teams", "tasks", "cowork"];
 export const NESTS: ReadonlySet<MenuKey> = new Set(["chat", "documents"]);
 
 // The menu: the person's five, and under them the organization's three
-// where the person is in one.
+// where the person is in one. In none, the tasks are the person's own
+// and follow their five (ADR-0475).
 export function menuOf(inOrganization: boolean): MenuKey[] {
-  return inOrganization ? [...UPPER, ...LOWER] : [...UPPER];
+  return inOrganization ? [...UPPER, ...LOWER] : [...UPPER, "tasks"];
 }

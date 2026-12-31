@@ -12,35 +12,65 @@ import type { Person } from "../core/coworkCore";
 import type { WorkTaskCalls } from "../core/workTasks";
 import { call } from "../cowork/coworkRefusal";
 
-// The shared task screens' port over one organization's tasks. What a
-// change is made over, the task's last move and version, is kept from
-// the last read of it.
+// The shared task screens' port over one organization's tasks and the
+// person's own beside them (ADR-0475), or over their own alone where
+// `org` is empty. What is of their own goes to this PC's records alone:
+// no call that names an organization carries it. What a change is made
+// over, the task's last move and version, is kept from the last read of
+// it.
 export function taskPort(
   org: string,
   orgName: string,
   calls: WorkTaskCalls,
   people: () => Promise<Person[]>,
+  ownPeople: () => Promise<Person[]>,
+  // What the person's own tasks are called where they are not read.
+  ownName: string,
 ): TaskPort {
+  // Whose each task is: the organization's slug, or empty for their own.
+  const spaces = new Map<string, string>();
+  let listing: Promise<unknown> | undefined;
+  const spaceOf = async (id: string) => {
+    if (!org) return "";
+    // A page opened before the list is read waits for it.
+    if (!spaces.has(id)) await (listing ??= list()).catch(() => {});
+    return spaces.get(id) ?? org;
+  };
   const read = new Map<string, { over: string; version: number }>();
   const previews = new Map<string, readonly worktask.LinkPreview[]>();
   // Names and looks fall back to the ones a task carries.
-  let looks = new Map<string, Person["look"]>();
-  const everyone = async () => {
-    const all = await call(people());
-    looks = new Map(all.map((one) => [one.id, one.look]));
+  const looks = new Map<string, Person["look"]>();
+  // The person, as each side names them.
+  let here: Person | undefined;
+  let there: Person | undefined;
+  const readPeople = async (of: () => Promise<Person[]>) => {
+    const all = await call(of());
+    for (const one of all) if (one.look) looks.set(one.id, one.look);
     return all;
   };
+  const everyone = async () => {
+    const all = org ? await readPeople(people) : [];
+    there = all.find((one) => one.you);
+    return all;
+  };
+  // The person's own come first, so a new task of theirs is theirs.
+  const mine = async () => {
+    const all = await readPeople(ownPeople);
+    here = all.find((one) => one.you);
+    return [...all].sort((a, b) => Number(b.you) - Number(a.you));
+  };
 
-  const sender = ({ id, name, bot }: worktask.Person): Sender => ({
-    id,
-    name,
-    bot,
-    look: looks.get(id),
-  });
+  const sender = ({ id, name, bot }: worktask.Person): Sender => {
+    // One person is one in the filters, whichever side the task is of.
+    const said = id === here?.id && there ? there : { id, name };
+    return { id: said.id, name: said.name, bot, look: looks.get(id) };
+  };
   const summary = (task: worktask.Task): TaskSummary => {
     read.set(task.id, { over: task.last.id, version: task.version });
+    spaces.set(task.id, task.org);
     return {
       id: task.id,
+      personal: !task.org,
       title: task.title,
       stage: task.stage as TaskSummary["stage"],
       assignee: sender(task.assignee),
@@ -79,7 +109,7 @@ export function taskPort(
     previews.set(task.id, from.previews ?? []);
     return {
       ...summary(task),
-      space: { id: org, name: task.orgName },
+      space: { id: task.org, name: task.orgName },
       text: task.text || undefined,
       unreadable: task.unreadable,
       links: task.links ?? [],
@@ -100,32 +130,50 @@ export function taskPort(
         at: comment.at,
         body: comment.body,
       })),
-      writes: task.writes,
-      givable: task.mayErrand === "yes" && !task.errand,
+      // A task of their own takes no organization's page, and their
+      // bots are handed it by the assignee's menu.
+      writes: task.writes && !!task.org,
+      givable: !!task.org && task.mayErrand === "yes" && !task.errand,
+    };
+  };
+
+  const list = async () => {
+    const [open, done] = await Promise.all([
+      call(calls.list(false)),
+      call(calls.list(true)),
+      // Read first, so the person is named as one on both sides.
+      everyone().catch(() => []),
+      mine().catch(() => []),
+    ]);
+    const both = [open, done];
+    const unread: { id: string; name: string; why: "failed" }[] = [];
+    const state = both
+      .flatMap((one) => one.orgs ?? [])
+      .find((one) => one.org === org && one.state !== "read");
+    if (org && (state || both.some((one) => one.orgsUnread)))
+      unread.push({ id: org, name: state?.name || orgName, why: "failed" });
+    if (both.some((one) => one.locked || one.pcUnread || one.unopened))
+      unread.push({ id: "personal", name: ownName, why: "failed" });
+    return {
+      tasks: both
+        .flatMap((one) => one.tasks ?? [])
+        .filter((task) => !task.org || task.org === org)
+        .map(summary),
+      unread,
     };
   };
 
   return {
-    list: async () => {
-      const [open, done] = await Promise.all([
-        call(calls.list(false)),
-        call(calls.list(true)),
-        everyone().catch(() => []),
-      ]);
-      const state = [...(open.orgs ?? []), ...(done.orgs ?? [])].find(
-        (one) => one.org === org && one.state !== "read",
-      );
-      return {
-        tasks: [...(open.tasks ?? []), ...(done.tasks ?? [])]
-          .filter((task) => task.org === org)
-          .map(summary),
-        unread:
-          state || open.orgsUnread || done.orgsUnread
-            ? [{ id: org, name: state?.name || orgName, why: "failed" }]
-            : [],
-      };
+    beside: org ? orgName : undefined,
+    list: () => {
+      const reading = list();
+      listing = reading;
+      return reading;
     },
-    get: async (id) => detail(await call(calls.task(org, id))),
+    get: async (id) => {
+      const space = await spaceOf(id);
+      return detail(await call(calls.task(space, id)));
+    },
     documents: async (task) =>
       (previews.get(task.id) ?? []).map((one) => ({
         link: one.link,
@@ -135,35 +183,42 @@ export function taskPort(
     move: async (task, move, to) =>
       unshared(
         await call(
-          calls.move(org, task.id, {
+          calls.move(await spaceOf(task.id), task.id, {
             move,
             to,
             over: read.get(task.id)?.over ?? "",
           }),
         ),
       ),
-    remove: (task) => call(calls.remove(org, task.id)),
+    remove: async (task) => call(calls.remove(await spaceOf(task.id), task.id)),
     answer: async (task, question, answer) => {
-      await call(calls.answer(org, task.id, question, answer));
+      const space = await spaceOf(task.id);
+      await call(calls.answer(space, task.id, question, answer));
     },
-    comment: (task, body) =>
-      call(calls.comment(org, task.id, crypto.randomUUID(), body)),
+    comment: async (task, body) => {
+      const space = await spaceOf(task.id);
+      await call(calls.comment(space, task.id, crypto.randomUUID(), body));
+    },
     link: async (task, link) => {
       await call(
         calls.link(org, task.id, link, read.get(task.id)?.version ?? 0),
       );
     },
-    people: async () =>
-      (await everyone()).map(({ id, name, bot, look }) => ({
-        id,
-        name,
-        bot,
-        look,
-      })),
-    create: async (draft) =>
-      unshared(
+    people: async (personal) =>
+      (await (personal || !org ? mine() : everyone())).map(
+        ({ id, name, bot, look }) => ({
+          id,
+          name,
+          bot,
+          look,
+        }),
+      ),
+    create: async (draft) => {
+      const space = draft.personal ? "" : org;
+      spaces.set(draft.id, space);
+      return unshared(
         await call(
-          calls.create(org, {
+          calls.create(space, {
             id: draft.id,
             title: draft.title,
             text: draft.text,
@@ -177,7 +232,8 @@ export function taskPort(
               : undefined,
           }),
         ),
-      ),
+      );
+    },
     myBots: async () =>
       ((await call(calls.errandBots())) ?? [])
         .filter((bot) => !bot.off)

@@ -61,6 +61,7 @@ import 'package:garam_mobile/design/screen_header.dart';
 import 'package:garam_mobile/design/type.dart';
 import 'package:garam_mobile/host/host_port.dart';
 import 'package:garam_mobile/host/unlinked_host.dart';
+import 'package:garam_mobile/tasks/question_screen.dart';
 import 'package:garam_mobile/tasks/tasks_port.dart';
 
 import '../demo/fake_host.dart';
@@ -162,6 +163,7 @@ Future<void> _showTasks(
   Size? size,
   ThemeMode theme = ThemeMode.light,
   double textScale = 1,
+  TaskQuestion? question,
 }) async {
   await _show(
     tester,
@@ -170,7 +172,7 @@ Future<void> _showTasks(
     theme: theme,
     textScale: textScale,
     tab: AppTab.home,
-    tasks: FakeTasks(),
+    tasks: FakeTasks(null, question),
   );
   // Below the fold where the text is large.
   await tester.scrollUntilVisible(
@@ -211,6 +213,71 @@ Map<String, Finder> _taskParts() {
     'stage': inFirst(find.text('내 차례')),
   };
 }
+
+/// A task's question, opened from its row of the list.
+Future<void> _showQuestion(
+  WidgetTester tester,
+  Phone phone, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+  bool answered = false,
+}) async {
+  await _showTasks(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    question: answered ? answeredDemoQuestion('2분으로', by: '이지민') : null,
+  );
+  await tester.ensureVisible(find.text('결제 재시도 간격 정하기'));
+  await tester.pump();
+  await tester.tap(find.text('결제 재시도 간격 정하기'));
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+  await _loadImages(tester);
+}
+
+Map<String, Finder> _questionParts() {
+  final screen = find.byType(QuestionScreen);
+  Finder on(Finder finder) => _within(screen, finder);
+  Finder document(String title) => find
+      .ancestor(of: find.text(title), matching: find.byType(Container))
+      .first;
+  Finder button(String label) => find
+      .ancestor(of: find.text(label), matching: find.byType(Material))
+      .first;
+  return {
+    'header': find
+        .ancestor(
+          of: on(find.byType(BackArrow)),
+          matching: find.byType(Container),
+        )
+        .first,
+    'back': on(find.byType(BackArrow)),
+    'face': on(find.byType(BotAvatar)),
+    'name': on(find.textContaining('14:31', findRichText: true)).first,
+    'org': on(find.text('세움 개발팀')),
+    'question': find.text('재시도 간격을 2분으로 할까요?'),
+    'detail': find.text('결제사가 복구된 뒤라 성공할 가능성이 더 높습니다.'),
+    'first': button('2분으로'),
+    'second': button('30초로'),
+    'box': on(find.byType(TextField)),
+    'first document': document('결제 실패 기록'),
+    'second document': document('결제사 점검 안내'),
+    'document icon': _within(document('결제 실패 기록'), find.byType(Line)),
+  };
+}
+
+Map<String, Finder> _answeredParts() => {
+  'check': find.byWidgetPredicate((w) => w is Line && w.icon == LineIcon.check),
+  'said': find.text('2분으로'),
+  'by': find.text('이지민, 14:33'),
+  'first document': find
+      .ancestor(of: find.text('결제 실패 기록'), matching: find.byType(Container))
+      .first,
+};
 
 Future<void> _save(WidgetTester tester, String name) async {
   final boundary = tester.renderObject<RenderRepaintBoundary>(
@@ -1897,6 +1964,18 @@ void main() {
           await _showTasks(tester, phone, theme: theme, textScale: scale);
           expect(tester.takeException(), isNull);
           await _save(tester, '${phone.name}-tasks-${theme.name}$size');
+          for (final answered in [false, true]) {
+            await tester.pumpWidget(const SizedBox.shrink());
+            await _showQuestion(
+              tester,
+              phone,
+              theme: theme,
+              textScale: scale,
+              answered: answered,
+            );
+            final state = answered ? 'answered' : 'question';
+            await _save(tester, '${phone.name}-$state-${theme.name}$size');
+          }
         }
         for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
           await _show(
@@ -2336,6 +2415,20 @@ void main() {
       drawing.taskTexts,
       (phone) => _showTasks(tester, phone, size: framed),
       _taskParts,
+    );
+    await measure(
+      'task question',
+      [(_iphone, drawing.questionIos)],
+      drawing.questionTexts,
+      (phone) => _showQuestion(tester, phone, size: framed),
+      _questionParts,
+    );
+    await measure(
+      'task question answered',
+      [(_iphone, drawing.answeredIos)],
+      drawing.answeredTexts,
+      (phone) => _showQuestion(tester, phone, size: framed, answered: true),
+      _answeredParts,
     );
     await measure(
       'chat list',

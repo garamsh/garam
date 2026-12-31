@@ -27,6 +27,7 @@ enum LineIcon {
   bell,
   mail,
   key,
+  document,
 }
 
 class Line extends StatelessWidget {
@@ -233,6 +234,27 @@ class _LinePainter extends CustomPainter {
           ..close()
           ..moveTo(10, 21)
           ..lineTo(14, 21);
+      case LineIcon.document:
+        path
+          ..moveTo(15, 2)
+          ..lineTo(6, 2)
+          ..arcToPoint(const Offset(4, 4), radius: edge, clockwise: false)
+          ..lineTo(4, 20)
+          ..arcToPoint(const Offset(6, 22), radius: edge, clockwise: false)
+          ..lineTo(18, 22)
+          ..arcToPoint(const Offset(20, 20), radius: edge, clockwise: false)
+          ..lineTo(20, 7)
+          ..close()
+          ..moveTo(14, 2)
+          ..lineTo(14, 6)
+          ..arcToPoint(const Offset(16, 8), radius: edge, clockwise: false)
+          ..lineTo(20, 8)
+          ..moveTo(10, 9)
+          ..lineTo(8, 9)
+          ..moveTo(16, 13)
+          ..lineTo(8, 13)
+          ..moveTo(16, 17)
+          ..lineTo(8, 17);
       case LineIcon.check:
         path
           ..moveTo(5, 12.5)

@@ -1,17 +1,85 @@
+import 'dart:async';
+
 import 'package:garam_mobile/host/bot_look.dart';
+import 'package:garam_mobile/host/host_port.dart' show BotState, Organization;
 import 'package:garam_mobile/tasks/tasks_port.dart';
 
 import 'fake_host.dart';
 
 /// The tasks of the approved drawing.
 class FakeTasks implements TasksPort {
-  FakeTasks([this.list]);
+  FakeTasks([this.list, TaskQuestion? question])
+    : _question = question ?? demoTaskQuestion;
 
   final TaskList? list;
+  TaskQuestion _question;
+  final _changes = StreamController<TaskQuestion>.broadcast();
+
+  /// Every answer given, as the port took it.
+  final answers = <(String, String, int?, String?)>[];
+
+  /// Set to make the next answer fail.
+  Object? refuses;
 
   @override
   Stream<TaskList> watch() => Stream.value(list ?? demoTasks);
+
+  @override
+  Stream<TaskQuestion> question(String taskId) async* {
+    yield _question;
+    yield* _changes.stream;
+  }
+
+  @override
+  Future<void> answer(
+    String taskId,
+    String questionId, {
+    int? button,
+    String? words,
+  }) async {
+    final error = refuses;
+    if (error != null) {
+      refuses = null;
+      throw error;
+    }
+    answers.add((taskId, questionId, button, words));
+    replace(answeredDemoQuestion(words ?? _question.buttons[button!], by: '샘'));
+  }
+
+  /// As another device or person changes it.
+  void replace(TaskQuestion question) {
+    _question = question;
+    _changes.add(question);
+  }
 }
+
+/// The question of the approved drawing.
+final demoTaskQuestion = _retryQuestion(yours: true);
+
+/// The same once it has an answer.
+TaskQuestion answeredDemoQuestion(String said, {required String by}) =>
+    _retryQuestion(
+      answered: TaskAnswered(
+        said: said,
+        by: by,
+        at: DateTime(demoNow.year, demoNow.month, demoNow.day, 14, 33),
+      ),
+    );
+
+TaskQuestion _retryQuestion({bool yours = false, TaskAnswered? answered}) =>
+    TaskQuestion(
+      id: '$demoMarker retry question',
+      by: _jin,
+      byState: BotState.idle,
+      space: const Organization('세움 개발팀'),
+      at: DateTime(demoNow.year, demoNow.month, demoNow.day, 14, 31),
+      text: '재시도 간격을 2분으로 할까요?',
+      detail: '결제사가 복구된 뒤라 성공할 가능성이 더 높습니다.',
+      buttons: const ['2분으로', '30초로'],
+      documents: const ['결제 실패 기록', '결제사 점검 안내'],
+      yours: yours,
+      answered: answered,
+    );
 
 const _jin = TaskPerson(
   '진',
@@ -29,11 +97,13 @@ TaskSummary _task(
   int hour,
   int minute, {
   int daysAgo = 0,
+  bool asks = false,
 }) => TaskSummary(
   id: '$demoMarker $title',
   title: title,
   who: who,
   stage: stage,
+  asks: asks,
   at: DateTime(
     demoNow.year,
     demoNow.month,
@@ -47,7 +117,7 @@ final demoTasks = TaskList(
   openCount: 9,
   doneCount: 24,
   open: [
-    _task('결제 재시도 간격 정하기', _jin, TaskStage.yours, 14, 31),
+    _task('결제 재시도 간격 정하기', _jin, TaskStage.yours, 14, 31, asks: true),
     _task('신제품 소개 글 확인', _loa, TaskStage.doing, 13, 5),
     _task('결제 화면 문구 고치기', _jin, TaskStage.doing, 14, 28),
     _task('환불 기록 모으기', _jin, TaskStage.doing, 14, 25),

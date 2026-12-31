@@ -1439,6 +1439,44 @@ final taskTexts = <(String, double, int, int)>[
   ('stage', 14, 600, _foreground),
 ];
 
+// A task's question opened (phone-open-ask and phone-open-answered of the
+// inbox drawings), iPhone alone. The "open the task" button is not built,
+// there being no screen it could open.
+const questionIos = <Drawn>[
+  ('header', 0, 47, 500, 64),
+  ('back', 4, 56.5, 44, 44),
+  ('face', 48, 56.5, 44, 44),
+  ('name', 104, 57, null, 23),
+  ('org', 129, 79.5, null, 21),
+  ('question', 16, 133, null, 29.7),
+  ('detail', 16, 168.7, null, 24.8),
+  ('first', 16, 211.5, 229, 48),
+  ('second', 255, 211.5, 229, 48),
+  ('box', 16, 269.5, 468, 50),
+  ('first document', 16, 343.5, 468, 52),
+  ('second document', 16, 395.5, 468, 52),
+  ('document icon', 16, 360.5, 19, 19),
+];
+
+const answeredIos = <Drawn>[
+  ('check', 16, 214.8, 19, 19),
+  ('said', 44, 211.5, null, 25.5),
+  ('by', 107.4, 213, null, 22.5),
+  ('first document', 16, 261, 468, 52),
+];
+
+final questionTexts = <(String, double, int, int)>[
+  ('name', 17, 650, _foreground),
+  ('org', 14, 400, _muted),
+  ('question', 22, 680, _foreground),
+  ('detail', 16, 400, _foreground),
+];
+
+final answeredTexts = <(String, double, int, int)>[
+  ('said', 17, 600, _foreground),
+  ('by', 15, 400, _muted),
+];
+
 // Connecting a way (b-ways-ask, -email, -email-code, -elsewhere,
 // -added). Its words say connect where the drawings say add.
 

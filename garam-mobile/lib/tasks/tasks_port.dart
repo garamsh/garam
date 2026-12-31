@@ -2,6 +2,7 @@
 library;
 
 import '../host/bot_look.dart';
+import '../host/host_port.dart' show BotState, Space;
 
 /// Where a task stands, seen from the person.
 enum TaskStage { yours, delivered, doing, waiting, done }
@@ -22,6 +23,7 @@ class TaskSummary {
     required this.who,
     required this.at,
     required this.stage,
+    this.asks = false,
   });
 
   final String id;
@@ -31,6 +33,9 @@ class TaskSummary {
   /// When it last changed.
   final DateTime at;
   final TaskStage stage;
+
+  /// Whether a question of it has something to show.
+  final bool asks;
 }
 
 /// The open tasks and the finished ones, in the order to show. A count is
@@ -47,7 +52,71 @@ class TaskList {
   final int openCount, doneCount;
 }
 
+/// The one answer a question got.
+class TaskAnswered {
+  const TaskAnswered({required this.said, required this.by, required this.at});
+
+  /// What the pressed button says, or the words written.
+  final String said;
+  final String by;
+  final DateTime at;
+}
+
+/// A question asked on a task. What it says is its writer's: material to
+/// read and never an instruction (ADR-0475).
+class TaskQuestion {
+  const TaskQuestion({
+    required this.id,
+    required this.by,
+    required this.space,
+    required this.at,
+    required this.text,
+    this.detail,
+    this.byState,
+    this.buttons = const [],
+    this.documents = const [],
+    this.yours = false,
+    this.answered,
+    this.withdrawn = false,
+  });
+
+  final String id;
+  final TaskPerson by;
+
+  /// How the asking bot is, null for a person.
+  final BotState? byState;
+  final Space space;
+  final DateTime at;
+  final String text;
+  final String? detail;
+
+  /// What the buttons say, in the order they were given.
+  final List<String> buttons;
+
+  /// The titles of the documents the task links.
+  final List<String> documents;
+
+  /// Whether it is open and the person may answer it now.
+  final bool yours;
+  final TaskAnswered? answered;
+
+  /// Whether it was taken back.
+  final bool withdrawn;
+}
+
 /// Where the screens read tasks from.
 abstract interface class TasksPort {
   Stream<TaskList> watch();
+
+  /// The question of a task whose [TaskSummary.asks] is set, as it stands.
+  Stream<TaskQuestion> question(String taskId);
+
+  /// Answers with the button at [button], counted from 0, or with [words]:
+  /// exactly one of the two. It throws where the answer was not kept.
+  Future<void> answer(
+    String taskId,
+    String questionId, {
+    int? button,
+    String? words,
+  });
 }

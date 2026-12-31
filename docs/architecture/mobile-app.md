@@ -403,6 +403,12 @@ until Cowork is read there.
   ([ADR-0475](adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)).
   A build with no `TasksPort` has no way to the task screen, which is
   every release until a port that reads them from garam is composed.
+- **A task with a question opens it** from its row: the buttons it came
+  with, a box for other words, what it was answered with once it has an
+  answer, and the titles of the linked documents. The port answers as
+  `answerTaskQuestion` takes it, one button's place or words. There is
+  no screen for a whole task, so nothing leads to one and a document's
+  title opens nothing.
 
 ## Rationale
 

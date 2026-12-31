@@ -50,6 +50,8 @@
   "@tasksOpen": {"placeholders": {"count": {"type": "int"}}},
   "tasksDone": "Done {count}",
   "@tasksDone": {"placeholders": {"count": {"type": "int"}}},
+  "answerDifferently": "Answer differently",
+  "questionWithdrawn": "Withdrawn",
   "tasksNone": "No tasks",
   "stageDelivered": "Delivered",
   "stageDoing": "In progress",

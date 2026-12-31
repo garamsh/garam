@@ -145,15 +145,25 @@ func TestTokenSource_ObtainsANewTokenAtOnceWhenGaramRefusesTheOneHeld(t *testing
 	source, _ := running(t, c)
 	require.Eventually(t, func() bool { return source.Token() != "" }, eventually, tick)
 	held := source.Token()
+	obtained := source.Obtained()
 	credentials, _ := c.presented()
 
 	source.Refused("garam_bt_another")
 	require.Equal(t, held, source.Token(), "a token not held refuses nothing")
+	select {
+	case <-obtained:
+		require.Fail(t, "told of the token held")
+	default:
+	}
 	source.Refused(held)
 
 	assert.NotEqual(t, held, source.Token(), "the refused token is not answered")
-	require.Eventually(t, func() bool { return source.Token() != "" }, 2*time.Second, tick,
-		"a new token is obtained at once, not at two thirds of an hour")
+	select {
+	case <-obtained:
+	case <-time.After(2 * time.Second):
+		require.Fail(t, "a new token is obtained at once, not at two thirds of an hour")
+	}
+	require.NotEmpty(t, source.Token())
 	assert.NotEqual(t, held, source.Token())
 	again, _ := c.presented()
 	assert.Greater(t, len(again), len(credentials))

@@ -1384,12 +1384,25 @@ func (d *Driver) unheld(message string) {
 	d.cfg.Tasks.TaskEnded(TaskCancelled, nil)
 }
 
+// tokenWaiter is a source that asks with a token, which it may hold none of for a time.
+type tokenWaiter interface {
+	// TokenObtained is a channel closed once a token is obtained after this call.
+	TokenObtained() <-chan struct{}
+}
+
 // take answers the source's next message, waiting while the drain is set. While the source fails it is polled again after a back-off
 // from 1 second doubling to 60, and while it asks to be polled later, after the time it asks, at most
-// 60 seconds (REN-1).
+// 60 seconds (REN-1). One that has no token is polled again as soon as one is obtained, since that wait has a
+// back-off of its own, which the two would add up.
 func (d *Driver) take(ctx context.Context) (Message, error) {
 	d.setState(agent.SessionIdle)
+	waiter, _ := d.cfg.Messages.(tokenWaiter)
 	for {
+		var obtained <-chan struct{}
+		if waiter != nil {
+			// Taken before the poll, so a token obtained while it fails is not missed.
+			obtained = waiter.TokenObtained()
+		}
 		m, held, err := d.begun()
 		if err == nil && !held {
 			m, err = d.cfg.Drain.next(ctx, d.cfg.Messages, d.unheld)
@@ -1403,6 +1416,13 @@ func (d *Driver) take(ctx context.Context) (Message, error) {
 			return Message{}, err
 		}
 		d.setReason(ReasonSourceUnavailable)
+		if waiter != nil && errors.Is(err, errNoControllerToken) {
+			d.cfg.Logger.Warn("the bot holds no token to poll its messages with; polling as one is obtained")
+			if _, err := sleepUntil(ctx, d.cfg.Sleep, lastWait, obtained); err != nil {
+				return Message{}, err
+			}
+			continue
+		}
 		wait := d.source.next(err)
 		var later *RetryLater
 		if errors.As(err, &later) && later.After > 0 {

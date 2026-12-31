@@ -43,7 +43,7 @@ function asText(lines: Block[], titleOf: (id: string) => string): string {
         case "page":
           return titleOf(b.ref ?? "");
         case "table":
-          return (b.rows ?? []).map((r) => r.join("\t")).join("\n");
+          return (b.rows ?? []).map((r) => r.map(plain).join("\t")).join("\n");
         case "file":
           return b.file?.name ?? "";
         case "divider":

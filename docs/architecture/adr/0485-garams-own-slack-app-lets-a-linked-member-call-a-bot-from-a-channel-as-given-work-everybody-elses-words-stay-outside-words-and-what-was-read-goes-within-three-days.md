@@ -77,6 +77,8 @@ documents on 2026-12-31, and garam-server's ADR-0478 names each page.
    - **Nothing in Slack links anybody**: no code to type, no link the bot
      posts, no equal name or address. Whoever sends a member a link would
      otherwise have their own Slack account stand for that member.
+   - From the app it goes by the browser, in which the same member is
+     signed in to garam.
    - One Slack account is one member, and one member one account in that
      workspace. The member ends it, and so does their leaving or being
      suspended. Ended by the member, what they called for already goes on

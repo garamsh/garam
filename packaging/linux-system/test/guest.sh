@@ -81,6 +81,16 @@ for unit in garam-bot-daemon.service garam-bot-runner@test.service; do
 done
 say 'the bridge and the units are as the system says'
 
+# A clock that stood still, as while the PC slept, is set to the machine's own, which goes on.
+date -s '1 hour ago' >/dev/null
+tries=0
+until test $(($(cat /sys/class/rtc/rtc0/since_epoch) - $(date +%s))) -le 2; do
+	tries=$((tries + 1))
+	test "$tries" -lt 100 || fail 'the clock is an hour behind and is not set'
+	sleep 0.1
+done
+say 'the clock follows the PC'
+
 # Names are asked of the servers the network tells, by the file and not through resolved: a lost
 # question is asked again in a second, and a server that changed is followed.
 # A file of the test's, read before the system's, in which the network is what QEMU's is and tells the

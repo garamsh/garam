@@ -2,8 +2,9 @@
 """Opens the disk of the logins with the key the PC gives once in a start (ADR-0477 decisions 38 and 39).
 
 The initial RAM disk runs this in the system it opened, before any account or bot is there. The holder on the
-PC connects to vsock port 478, says HELLO and the key, and is answered "opened" or "unreadable" in one line.
-The port is closed after that. The key is in this process's memory and in the pipe to cryptsetup, and in the
+PC connects to vsock port 478, says HELLO and the key, and is answered in one line: "opened", "unreadable" where
+the key is not that of the disk or the disk holds no logins, and "failed" for anything else, which says nothing
+of the disk. The port is closed after that. The key is in this process's memory and in the pipe to cryptsetup, and in the
 kernel for as long as the disk is open.
 
 A disk whose last block says that it is new, which the holder wrote as it made it, is made ready for the key,
@@ -11,6 +12,7 @@ and garam-data makes its file system. Any other disk that the key does not open 
 """
 
 import glob
+import json
 import os
 import socket
 import subprocess
@@ -26,14 +28,32 @@ WAIT, SAY = 60, 5
 # What garam-data reads in the last block of a disk that never held data.
 MARK, BLOCK = b"garam-data: making", 4096
 
+# The form of the disk, which is held to it before it is opened: a header of another is not the holder's or
+# this system's, and one that uses no cipher is opened by any key.
+CIPHER, SIZE = "aes-xts-plain64", 64
+# Where LUKS2 may have the second copy of its header, and what the two begin with.
+FIRST, SECOND = b"LUKS\xba\xbe", b"SKUL\xba\xbe"
+SECONDS = [1 << n for n in range(14, 23)]
+# What cryptsetup says of a key that fits no slot. Its other codes say nothing of the key.
+NO_KEY = 2
+
 # Neither udev nor a folder for cryptsetup's locks is there yet, and nobody else opens a disk.
 CRYPTSETUP = ["/usr/sbin/cryptsetup", "--batch-mode", "--disable-locks"]
 QUIET = {"PATH": "/usr/sbin:/usr/bin", "DM_DISABLE_UDEV": "1"}
 
 
-def run(*command, key=None):
-    """Whether command did what it is for. It is given the key on its standard input."""
-    return subprocess.run(command, input=key or b"", env=QUIET, stdout=subprocess.DEVNULL).returncode == 0
+class Unreadable(Exception):
+    """The key is not that of the disk, or the disk holds no logins."""
+
+
+class Failed(Exception):
+    """What says nothing of the disk or the key."""
+
+
+def cryptsetup(*words, key=b""):
+    """The code cryptsetup ends with and what it says, given the key on its standard input."""
+    done = subprocess.run([*CRYPTSETUP, *words], input=key, env=QUIET, stdout=subprocess.PIPE)
+    return done.returncode, done.stdout
 
 
 def disk():
@@ -42,7 +62,7 @@ def disk():
         with open(serial) as f:
             if f.read().strip() == NAME:
                 return "/dev/" + serial.split("/")[3]
-    sys.exit("there is no disk " + NAME)
+    raise Failed("there is no disk " + NAME)
 
 
 def new(path):
@@ -54,16 +74,52 @@ def new(path):
         return f.read(BLOCK).rstrip(b"\0") == MARK
 
 
+def headless(path):
+    """Whether the disk was read and has neither copy of a LUKS header."""
+    with open(path, "rb") as f:
+        start = f.read(SECONDS[-1] + len(SECOND))
+    return not start.startswith(FIRST) and not any(start.startswith(SECOND, at) for at in SECONDS)
+
+
+def formed(path):
+    """Holds the disk's header to the form README.md fixes."""
+    code, said = cryptsetup("luksDump", "--type=luks2", "--dump-json-metadata", path)
+    if code != 0:
+        if headless(path):
+            raise Unreadable("the disk of the logins has no header")
+        raise Failed("the header of the logins' disk was not read: %d" % code)
+    try:
+        head = json.loads(said)
+        (slot,), (part,) = head["keyslots"].values(), head["segments"].values()
+        ours = (
+            (slot["type"], slot["key_size"]) == ("luks2", SIZE)
+            and (slot["area"]["encryption"], slot["area"]["key_size"]) == (CIPHER, SIZE)
+            and (part["type"], part["encryption"]) == ("crypt", CIPHER)
+            and "integrity" not in part
+            and not head["config"].get("requirements")
+        )
+    except (ValueError, KeyError, TypeError, AttributeError):
+        ours = False
+    if not ours:
+        raise Failed("the disk of the logins is in another form than this system makes")
+
+
 def open_with(key):
     path = disk()
     made = new(path)
     if made:
-        # The key is random and as long as the cipher's own, so nothing is won by making a guess slow.
-        if not run(*CRYPTSETUP, "luksFormat", "--type=luks2", "--cipher=aes-xts-plain64", "--key-size=512",
-                   "--sector-size=4096", "--pbkdf=pbkdf2", "--pbkdf-force-iterations=1000", "--key-file=-", path, key=key):
-            return False
-    if not run(*CRYPTSETUP, "open", "--type=luks2", "--key-file=-", path, NAME, key=key):
-        return False
+        # The key is random and as long as the cipher's own, so nothing is won by making a guess slow. The
+        # cipher's key stays for the life of the disk, and is drawn only once the kernel's randomness is ready.
+        code, _ = cryptsetup("luksFormat", "--type=luks2", "--cipher=" + CIPHER, "--key-size=%d" % (SIZE * 8), "--use-random",
+                             "--sector-size=4096", "--pbkdf=pbkdf2", "--pbkdf-force-iterations=1000", "--key-file=-", path, key=key)
+        if code != 0:
+            raise Failed("the disk of the logins was not made: %d" % code)
+    formed(path)
+    code, _ = cryptsetup("open", "--type=luks2", "--key-file=-", path, NAME, key=key)
+    if code == NO_KEY:
+        raise Unreadable("the key does not open the disk of the logins")
+    if code != 0:
+        raise Failed("the disk of the logins was not opened: %d" % code)
     if made:
         # The last block of the disk is that of what is in it: one write says it there, for garam-data,
         # and takes it from the disk itself.
@@ -73,8 +129,18 @@ def open_with(key):
             f.flush()
             os.fsync(f.fileno())
         if new(path):
-            sys.exit("the disk of the logins still says that it is new")
-    return True
+            raise Failed("the disk of the logins still says that it is new")
+
+
+def answer(key):
+    """What the PC is told, and why where the disk is not open."""
+    try:
+        open_with(key)
+    except Unreadable as e:
+        return b"unreadable\n", str(e)
+    except (Failed, OSError) as e:
+        return b"failed\n", str(e)
+    return b"opened\n", None
 
 
 def said(stream):
@@ -103,14 +169,13 @@ def main():
                     key = None
                 if key is None:
                     continue
-                opened = open_with(key)
-                stream.sendall(b"opened\n" if opened else b"unreadable\n")
-                return opened
+                word, why = answer(key)
+                stream.sendall(word)
+                return why
 
 
 if __name__ == "__main__":
     try:
-        if not main():
-            sys.exit("the key does not open the disk of the logins")
+        sys.exit(main())
     except OSError as e:
         sys.exit("the PC gave no key: %s" % e)

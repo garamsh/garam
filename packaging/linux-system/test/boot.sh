@@ -5,10 +5,12 @@
 #
 #   boot.sh pass <build>/macos <test disk>   the daemon answers and the tests pass
 #   boot.sh refused <build>/macos <disk>     a system that was changed does not start
-#   boot.sh locked <build>/macos <logins>    the logins are not opened by GARAM_KEY, and nothing starts
+#   boot.sh locked <build>/macos <logins>    the logins are not opened by GARAM_KEY, and nothing starts:
+#                                            the Linux answers GARAM_ANSWER, or else "unreadable"
 #
 # GARAM_KEY is the key of the logins, 64 bytes in hexadecimal, and GARAM_LOGINS the file `pass` has them
-# in, which is made where it is not there. GARAM_AGAIN has guest.sh look for what the first start left there.
+# in, which is made where it is not there. GARAM_BLKDEBUG is a file of QEMU's blkdebug, by which the disk
+# of `locked` fails. GARAM_AGAIN has guest.sh look for what the first start left there.
 # <disk> of `refused` is the system disk to start, and the root hash is that of <build>/macos/cmdline
 # unless GARAM_CMDLINE gives another.
 set -eu
@@ -62,7 +64,7 @@ locked)
 	before=$(sha256sum <"$disk")
 	set -- \
 		-drive "if=none,id=work,format=raw,file=$work/work.img" -device virtio-blk-pci,drive=work,serial=garam-work \
-		-drive "if=none,id=logins,format=raw,file=$disk" -device virtio-blk-pci,drive=logins,serial=garam-logins
+		-drive "if=none,id=logins,format=raw,file=${GARAM_BLKDEBUG:+blkdebug:$GARAM_BLKDEBUG:}$disk" -device virtio-blk-pci,drive=logins,serial=garam-logins
 	limit=120
 	;;
 *) echo "boot.sh: no mode $mode" >&2; exit 2 ;;
@@ -100,7 +102,7 @@ pass)
 	grep -q '^GARAM-TEST PASS' "$log"
 	;;
 locked)
-	grep -q 'the Linux says unreadable' "$work/key"
+	grep -q "the Linux says ${GARAM_ANSWER:-unreadable}\$" "$work/key"
 	grep -q 'garam: the logins were not opened' "$log"
 	! grep -qE 'systemd\[1\]|Welcome to' "$log"
 	test "$(sha256sum <"$disk")" = "$before" || { echo 'boot.sh: the disk of the logins was written' >&2; exit 1; }

@@ -107,8 +107,10 @@ open() {
 		fi
 		umount "$seen"
 		mount -t ext4 -o nosuid,nodev,discard "$disk" "$2"
-		# The PC may have made the disk larger.
-		test -n "$made" || resize2fs "$disk" "$(ends "$disk")" >/dev/null || fail "disk $1 cannot be grown"
+		# The PC may have made the disk larger. A file system that has an error on record is not grown, and
+		# is used at the size it has.
+		test -n "$made" || resize2fs "$disk" "$(ends "$disk")" >/dev/null ||
+			echo "garam-data: disk $1 cannot be grown, and is used at its size" >&2
 		chown 1000:1000 "$2"
 		chmod 0700 "$2"
 	else

@@ -57,10 +57,10 @@ A system that replaces another meets the work and the logins the other left
 | File system of each on macOS | ext4, labelled as its disk is named |
 | The disks on macOS, by their virtio identifier | `garam-work`, `garam-logins`; the system is the first disk, `/dev/vda` |
 | A new disk on macOS | says `garam-data: making` in its last 4096 bytes, zeros after it, which the holder writes as it makes one. The system gives it its file system, as the PC cannot make ext4. No other disk is given one, however empty it looks |
-| The last MiB of a disk on macOS | is never part of its file system, so that only the system and the holder write it, and `garam-data: making` stands there until the file system is made. A disk that says so and does not hold its form never held data and is made again; one that holds it is not. A disk that the PC made larger has its file system grown to that MiB |
+| The last MiB of a disk on macOS | is never part of its file system, so that only the system and the holder write it, and `garam-data: making` stands there until the file system is made. A disk that says so and does not hold its form never held data and is made again; one that holds it is not. A disk that the PC made larger has its file system grown to that MiB, or is used at its size where that fails. A disk that still says it is new is not made larger, as its mark would no longer be in its last block: the holder makes it anew at the new size |
 | What the PC tells | `/run/garam-pc/pc-addresses` and `/run/garam-pc/pc-memory` |
-| The disk of the logins on macOS | LUKS2, aes-xts-plain64 with a key of 512 bits, one key slot, opened by 64 random bytes. What is in it says `garam-data: making` in its own last 4096 bytes, by the write that takes this from the disk |
-| The key of the logins on macOS | virtio-vsock port 478, once in a start and to the initial RAM disk: `garam-logins 1` in a line and the 64 bytes, answered `opened` or `unreadable` in a line |
+| The disk of the logins on macOS | LUKS2, aes-xts-plain64 with a key of 512 bits, one key slot, opened by 64 random bytes. A header of another form is not opened. What is in it says `garam-data: making` in its own last 4096 bytes, by the write that takes this from the disk |
+| The key of the logins on macOS | virtio-vsock port 478, once in a start and to the initial RAM disk: `garam-logins 1` in a line and the 64 bytes, answered in a line: `opened`; `unreadable` where the key is not that of the disk or the disk has no LUKS header, so that the logins are lost to this PC; `failed` for anything else, which says nothing of the disk, so that the holder leaves the disk where it is. An answer that a holder does not know is read as `failed` |
 | The bridge on macOS | virtio-vsock port 477, held by the system manager ([ADR-0477](../../docs/architecture/adr/0477-on-macos-and-windows-garams-bots-work-in-a-linux-of-garams-own-on-the-pc-which-runs-the-linux-daemon-as-it-is.md)) |
 
 ## The signed list
@@ -132,5 +132,7 @@ another root hash or one changed byte must not start. A work disk that is
 newer, does not say its form, names it or the logins by a link or cannot be
 read is left as it was, and so is a system short of a disk and an empty disk
 that does not say it is new. A disk whose making was cut off is made again, and one
-that was used and still says it is being made is not. The Windows system is built and compared, and no test
+that was used and still says it is being made is not. One that cannot be
+grown is used at its size. A disk of the logins in another form, or whose
+reading fails, is answered `failed` and is not written. The Windows system is built and compared, and no test
 here imports it.

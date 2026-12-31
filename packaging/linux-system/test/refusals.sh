@@ -122,6 +122,20 @@ test "$(cat $work/kept)" = kept || fail 'a disk that was made larger lost its da
 ends
 echo 'GARAM-TEST grown: a disk that was made larger'
 
+# One whose file system has an error on record, which the kernel does not grow.
+closed
+mkfs.ext4 -q -F -L garam-work -E root_owner=1000:1000,nodiscard "$(realpath "$disk")" 256M
+on_work 'echo 1 >.garam-data && echo kept >kept'
+tune2fs -E force_fsck "$(realpath "$disk")" >/dev/null || fail 'no error was put on record'
+systemctl start garam-data.service || fail 'a disk that cannot be grown was not opened'
+journalctl -b --no-pager -u garam-data.service | grep -q 'disk garam-work cannot be grown' || fail 'it is not said that the disk was not grown'
+test "$(cat $work/kept)" = kept || fail 'a disk that cannot be grown lost its data'
+echo 'GARAM-TEST kept: a disk that cannot be grown'
+closed
+e2fsck -fy "$(realpath "$disk")" >/dev/null
+systemctl start garam-data.service || fail 'a disk that was repaired was not opened'
+ends
+
 # A disk that was made and used, and still says that it is being made, is never made again.
 closed
 on_work 'echo kept >kept'

@@ -7,15 +7,19 @@ package egress_test
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/ecdh"
 	"crypto/rand"
 	"errors"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"path/filepath"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -45,6 +49,7 @@ func inLinux(t *testing.T, linux string, instead ...func() bridge.Target) (f bri
 	}
 	require.NoError(t, os.MkdirAll(egresssocket.Sockets(linux), 0o700))
 	t.Cleanup(egress.LinuxAt(egresssocket.Sockets(linux)))
+	t.Cleanup(egress.ReleaseIs("")) // what the tests' gateway says of itself
 	f = bridge.Folder(gatewayDir(t))
 	quiet := slog.New(slog.DiscardHandler)
 	pc, there := net.Pipe()
@@ -432,4 +437,131 @@ func TestInLinux_FollowsEachStartOfTheGateway(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("it goes on")
 	}
+}
+
+// late puts a gateway's control socket behind one that holds the next table
+// back from it once held is called, as a Linux that stands still does. The
+// table arrives right before the one after it, or once arrives is called
+// where that is said to be later.
+func late(t *testing.T, gateway, linux string, later bool) (held func(), arrives func() int) {
+	t.Helper()
+	var mu sync.Mutex
+	var next bool
+	var waits []byte
+	to := by(egresssocket.Control(gateway))
+	send := func(method, path string, body []byte) (int, []byte) {
+		r, err := http.NewRequestWithContext(context.Background(), method, "http://gateway"+path, bytes.NewReader(body))
+		require.NoError(t, err)
+		a, err := to.Do(r)
+		require.NoError(t, err)
+		defer func() { _ = a.Body.Close() }()
+		said, err := io.ReadAll(a.Body)
+		require.NoError(t, err)
+		return a.StatusCode, said
+	}
+	arrive := func() int {
+		body := waits
+		waits = nil
+		status, _ := send(http.MethodPut, "/v1/table", body)
+		return status
+	}
+	require.NoError(t, os.MkdirAll(egresssocket.Sockets(linux), 0o700))
+	l, err := net.Listen("unix", egresssocket.Control(linux))
+	require.NoError(t, err)
+	s := &http.Server{ReadHeaderTimeout: time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		if r.Method == http.MethodPut && next {
+			next, waits = false, body
+			mu.Unlock()
+			<-r.Context().Done()
+			return
+		}
+		defer mu.Unlock()
+		if r.Method == http.MethodPut && waits != nil && !later {
+			assert.Equal(t, http.StatusNoContent, arrive())
+		}
+		status, said := send(r.Method, r.URL.RequestURI(), body)
+		w.WriteHeader(status)
+		_, _ = w.Write(said)
+	})}
+	go func() { _ = s.Serve(l) }()
+	t.Cleanup(func() { _ = s.Close() })
+	return func() { mu.Lock(); defer mu.Unlock(); next = true }, func() int { mu.Lock(); defer mu.Unlock(); return arrive() }
+}
+
+// A key that was taken back does not come back with a table that was given
+// up before, whichever of the two garam's Linux takes first.
+func TestInLinux_TakesNoTableThatWasGivenUpAfterOneThatCameLater(t *testing.T) {
+	for name, after := range map[string]bool{"after": true, "before": false} {
+		t.Run(name, func(t *testing.T) {
+			gateway, linux, copied := gatewayDir(t), gatewayDir(t), gatewayDir(t)
+			sluiceIn(t, gateway)
+			held, arrives := late(t, gateway, linux, after)
+			f, _ := inLinux(t, linux)
+			_, err := egress.NewLinux(copied, f, slog.New(slog.DiscardHandler))
+			require.NoError(t, err)
+			g := egress.NewInLinux(copied, f, confirmed)
+			key := modelKey("ann")
+
+			held()
+			egress.Limit(g, 500*time.Millisecond)
+			_, err = g.Set(t.Context(), []secret.Copy{key}, nil)
+			require.ErrorIs(t, err, egress.ErrUnreachable)
+			egress.Limit(g, 5*time.Second)
+			took, err := g.Drop(t.Context(), "claude", "ann")
+			require.NoError(t, err)
+			require.True(t, took)
+			if after {
+				assert.Equal(t, http.StatusPreconditionFailed, arrives())
+			}
+			assert.NoFileExists(t, egresssocket.LLM(linux, "ann"))
+			setAll(t, g, []secret.Copy{key})
+			assert.FileExists(t, egresssocket.ModelsFile(linux, "ann"))
+		})
+	}
+}
+
+// A gateway of another release than the app's goes on with what it has,
+// is given nothing more, and has what it has taken back.
+func TestInLinux_GivesAGatewayOfAnotherReleaseNothingNew(t *testing.T) {
+	linux, copied := gatewayDir(t), gatewayDir(t)
+	f, _ := inLinux(t, linux)
+	sluiceIn(t, linux)
+	_, err := egress.NewLinux(copied, f, slog.New(slog.DiscardHandler))
+	require.NoError(t, err)
+	g := egress.NewInLinux(copied, f, confirmed)
+	key, web := modelKey("ann"), httpSecret("web", "bob", "web.invalid")
+	setAll(t, g, []secret.Copy{key})
+
+	t.Cleanup(egress.ReleaseIs("v9"))
+	_, err = g.Set(t.Context(), []secret.Copy{key, web}, nil)
+	require.ErrorIs(t, err, egress.ErrOtherRelease)
+	assert.NoFileExists(t, egresssocket.HostsFile(linux, "bob"))
+	status, _ := ask(t, linux, "ann", key.Binding.Gateway, key.Binding.Placeholder)
+	assert.Equal(t, http.StatusBadGateway, status, "it goes on with its key")
+
+	setAll(t, g, []secret.Copy{key})
+	require.NoError(t, g.Pause(t.Context(), map[string]time.Time{key.Binding.Gateway: tomorrow}))
+	status, _ = ask(t, linux, "ann", key.Binding.Gateway, key.Binding.Placeholder)
+	assert.Equal(t, http.StatusTooManyRequests, status, "it is paused")
+	took, err := g.Drop(t.Context(), "claude", "ann")
+	require.NoError(t, err)
+	assert.True(t, took)
+	assert.NoFileExists(t, egresssocket.LLM(linux, "ann"))
+	_, err = g.Set(t.Context(), []secret.Copy{key}, nil)
+	require.ErrorIs(t, err, egress.ErrOtherRelease, "what was taken back is new")
+
+	// Nor is an address inside a network, which the owner confirms now.
+	var home []netip.Addr
+	g = egress.NewInLinux(copied, f, func(context.Context, string) ([]netip.Addr, error) { return home, nil })
+	egress.ReleaseIs("")
+	setAll(t, g, []secret.Copy{web})
+	egress.ReleaseIs("v9")
+	require.NoError(t, g.Again(t.Context()))
+	home = addresses("10.1.2.3")
+	require.ErrorIs(t, g.Again(t.Context()), egress.ErrOtherRelease)
+
+	// An app that knows nothing of what the Linux holds has it hold nothing.
+	require.NoError(t, egress.NewInLinux(gatewayDir(t), f, confirmed).Leave(t.Context(), nil, nil))
 }

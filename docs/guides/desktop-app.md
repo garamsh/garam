@@ -105,8 +105,9 @@ Cowork holds your own pages and, in an organization, its pages.
 
 ## Permissions
 
-- **In the app,** **Settings › Permissions** shows what you may do in
-  the organization and its rules. It changes nothing.
+- **The organization's permissions** are in the garam console. In the
+  app, searching Settings or the command palette for one of the console's
+  screens opens it in your browser.
 - **A bot's own permissions** (its profile) say which sites it can reach
   and who can reach it.
 - **A site inside your network.** Where a secret or a service of a bot

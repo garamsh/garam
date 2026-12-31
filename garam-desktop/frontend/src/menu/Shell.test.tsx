@@ -15,6 +15,7 @@ import { stubLocalStorage } from "@garam/design/testing/storage";
 import { App } from "../App";
 import { LanguageProvider } from "../i18n";
 import { Kind, type Participant } from "../core/hub";
+import type { Core } from "../core/place";
 import {
   leaveMenu,
   spaceMenu,
@@ -25,7 +26,7 @@ import {
 } from "../testing/shellTesting";
 import { orgColor, orgInitial } from "@garam/design/lib/org-color";
 import { stubCore } from "../testing/stubCore";
-import { TASK_WAIT, taskCalls } from "../core/tasks";
+import { taskCalls } from "../core/tasks";
 import { coworkNode, fakeCowork } from "../testing/stubCowork";
 import { NodeType } from "../core/coworkCore";
 import { organizationsOf } from "../testing/stubOrganization";
@@ -996,23 +997,128 @@ test("Ctrl+K on a Cowork page offers its views, and runs the one chosen", async 
   expect(await screen.findByRole("tab", { name: "Table" })).toBeTruthy();
 });
 
-test("says an administrator's role could not be read where the core never answers", async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
+test("reads a role that could not be read again on coming back to the window", async () => {
+  const organizationRole = vi
+    .fn<(org: string) => Promise<string>>()
+    .mockRejectedValue(new Error("unreachable"));
+  await show(stubCore({ ...organizationsOf(orgs, "o1"), organizationRole }));
+  await waitFor(() => expect(organizationRole).toHaveBeenCalled());
+  await act(async () => {});
+  expect(consoleRow()).toBeNull();
+
+  organizationRole.mockResolvedValue("admin");
+  await act(async () => {
+    window.dispatchEvent(new Event("focus"));
+  });
+
+  expect(consoleRow()).not.toBeNull();
+});
+
+const consoleRow = () =>
+  screen.queryByRole("button", { name: "Garam Console" });
+
+test("opens the console's screen for each organization screen the app leaves to it", async () => {
+  const openLink = vi.fn();
   await show(
     stubCore({
       ...organizationsOf(orgs, "o1"),
-      organizationRole: () => new Promise<string>(() => {}),
+      organizationRole: async () => "admin",
+      web: async () => "https://garam.test",
+      openLink,
     }),
   );
-  click("Settings");
+  await waitFor(() => expect(consoleRow()).not.toBeNull());
 
-  await act(() => vi.advanceTimersByTimeAsync(TASK_WAIT));
-  fireEvent.click(await screen.findByRole("button", { name: "General" }));
+  fireEvent.click(consoleRow()!);
+  await waitFor(() =>
+    expect(openLink).toHaveBeenCalledWith("https://garam.test/console/orgs/o1"),
+  );
+  for (const [name, section] of [
+    ["General", "settings"],
+    ["Members", "members"],
+    ["Permissions", "permissions"],
+    ["Access", "audit"],
+    ["Connectors", "connectors"],
+  ]) {
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    const palette = await screen.findByRole("dialog");
+    fireEvent.change(within(palette).getByRole("combobox"), {
+      target: { value: name },
+    });
+    fireEvent.click(
+      within(palette).getByRole("option", {
+        name: new RegExp(`${name}.*Garam Console`),
+      }),
+    );
+    await waitFor(() =>
+      expect(openLink).toHaveBeenLastCalledWith(
+        `https://garam.test/console/orgs/o1/${section}`,
+      ),
+    );
+  }
+});
 
+test("offers a member who may apply skills the console's skills alone", async () => {
+  const openLink = vi.fn();
+  await show(
+    stubCore({
+      ...organizationsOf(orgs, "o1", "member"),
+      web: async () => "https://garam.test",
+      openLink,
+      skills: {
+        list: async () => ({ mayApply: true, items: [] }),
+      } as unknown as Core["skills"],
+    }),
+  );
+  await waitFor(() => expect(consoleRow()).not.toBeNull());
+
+  fireEvent.click(consoleRow()!);
+
+  await waitFor(() =>
+    expect(openLink).toHaveBeenCalledWith(
+      "https://garam.test/console/orgs/o1/skills",
+    ),
+  );
+});
+
+test("offers a member the organization does not deny its products the console's products", async () => {
+  const openLink = vi.fn();
+  await show(
+    stubCore({
+      ...organizationsOf(orgs, "o1", "member"),
+      checkPermissions: async (_org, checks) =>
+        checks.map((check) => ({
+          ...check,
+          decision: check.action === "iam:product.work" ? "allow" : "deny",
+        })),
+      web: async () => "https://garam.test",
+      openLink,
+    }),
+  );
+  await waitFor(() => expect(consoleRow()).not.toBeNull());
+
+  fireEvent.click(consoleRow()!);
+
+  await waitFor(() =>
+    expect(openLink).toHaveBeenCalledWith(
+      "https://garam.test/console/orgs/o1/products",
+    ),
+  );
+});
+
+test("offers a member who may apply no skills no way to the console", async () => {
+  await show(stubCore({ ...organizationsOf(orgs, "o1", "member") }));
+  await waitFor(() => expect(rows()).toContain("Teams"));
+
+  expect(consoleRow()).toBeNull();
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+  const palette = await screen.findByRole("dialog");
+  fireEvent.change(within(palette).getByRole("combobox"), {
+    target: { value: "Members" },
+  });
   expect(
-    screen.getByText("Couldn’t read your role: no answer in time"),
-  ).toBeDefined();
-  expect(screen.getByRole("button", { name: "Try again" })).toBeDefined();
+    within(palette).queryByRole("option", { name: /Garam Console/ }),
+  ).toBeNull();
 });
 
 test("Ctrl+K shows nothing of the space left behind while the one shown is read", async () => {

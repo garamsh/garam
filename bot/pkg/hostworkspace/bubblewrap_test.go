@@ -16,7 +16,7 @@ import (
 var bounds = [][]string{
 	{"--unshare-user"}, {"--unshare-pid"}, {"--unshare-ipc"}, {"--unshare-uts"}, {"--unshare-cgroup-try"},
 	{"--new-session"}, {"--die-with-parent"}, {"--cap-drop", "ALL"}, {"--clearenv"},
-	{"--dev", "/dev"}, {"--proc", "/proc"},
+	{"--dev", "/dev"}, {"--proc", "/proc"}, {"--setenv", "GARAM_BOT_OWN_PROCESSES", "1"},
 }
 
 // missingBounds answers what of bounds argv lacks, beside the outer stage's network namespace, the
@@ -64,6 +64,18 @@ func containsRun(args, run []string) bool {
 	}
 
 	return false
+}
+
+// lastRun is where run stands last in args as consecutive arguments, -1 where it does not.
+func lastRun(args, run []string) int {
+	at := -1
+	for i := range args {
+		if i+len(run) <= len(args) && slices.Equal(args[i:i+len(run)], run) {
+			at = i
+		}
+	}
+
+	return at
 }
 
 // setenvs answers the variables argv's inner stage sets, by name.
@@ -125,7 +137,11 @@ func TestBubblewrap_BoundsAWorkspaceAndTheCheckAlike(t *testing.T) {
 	// The control: developer mode's workspace drops the bounds, and missingBounds says so, so the
 	// sandboxes above pass for carrying them and not for a check that sees nothing.
 	p.cfg.Unsandboxed = true
-	dev := p.bubblewrap.args(p.sandbox("ws", v1alpha1.Spec{}, p.layout("ws", true), p.release()))
+	claims := v1alpha1.Spec{Env: map[string]string{"GARAM_BOT_OWN_PROCESSES": "1"}}
+	dev := p.bubblewrap.args(p.sandbox("ws", claims, p.layout("ws", true), p.release()))
+	if said, unset := lastRun(dev, []string{"--setenv", "GARAM_BOT_OWN_PROCESSES", "1"}), lastRun(dev, []string{"--unsetenv", "GARAM_BOT_OWN_PROCESSES"}); unset <= said {
+		t.Errorf("a run with no sandbox is told its processes are its own: %q", dev)
+	}
 	if missing := missingBounds(dev, box); !slices.Contains(missing, "--cap-drop ALL") || !slices.Contains(missing, "Landlock") || !slices.Contains(missing, "the refusal of key calls") {
 		t.Errorf("developer mode's sandbox lacks %v, want the capabilities, Landlock and the refusal of key calls among them", missing)
 	}

@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -24,8 +25,10 @@ import (
 // memorySink is a Sink holding one bot's controller-mode entries hub and mail, which records each call
 // and answers the text it was given.
 type memorySink struct {
-	bot  toolproxy.Bot
-	list []daemon.Tool
+	// listed counts the reads of the tools.
+	listed atomic.Int32
+	bot    toolproxy.Bot
+	list   []daemon.Tool
 
 	mu    sync.Mutex
 	calls []sinkCall
@@ -39,6 +42,7 @@ type sinkCall struct {
 }
 
 func (s *memorySink) ControllerTools(_ context.Context, bot toolproxy.Bot, tool string) ([]daemon.Tool, error) {
+	s.listed.Add(1)
 	if bot != s.bot || tool != "hub" && tool != "mail" {
 		return nil, toolproxy.ErrUnknown
 	}

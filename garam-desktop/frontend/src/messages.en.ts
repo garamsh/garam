@@ -18,7 +18,6 @@ import { commentWordsEn } from "./cowork/messages.comments.en";
 // The app's words in English, the language every other is written from.
 // A key is where the word is used; {name} is filled in by the caller.
 export const en = {
-  "admin.roleFailed": "Couldn’t read your role: {reason}",
   "menu.chat": "Chat",
   "menu.products": "Products",
   "menu.mybots": "My bots",
@@ -263,17 +262,6 @@ export const en = {
     "The daemon still runs in developer mode: its settings file in /etc/garam-bot/daemon.env gives the flag.",
   "advanced.developerNotRead":
     "The daemon didn’t answer after the restart. Read again in a moment.",
-  "permissions.canUpdate": "Change the organization",
-  "permissions.canInvite": "Invite people",
-  "permissions.canGroup": "Create groups",
-  "permissions.canRule": "Write permission rules",
-  "permissions.canCluster": "Register clusters",
-  "permissions.canBot": "Create bots",
-  "permissions.canAudit": "Read the audit log",
-  "computers.failed": "Couldn’t read the computers: {reason}",
-  "computers.noClusters":
-    "No cluster yet. Register one under Bot clusters in the organization’s Connectors on garam.sh.",
-  "computers.registered": "Registered {date}",
 
   "profile.signIn": "Sign in",
   "profile.disconnectedUnreached":
@@ -350,29 +338,6 @@ export const en = {
   "groups.chooseWho": "Choose who",
   "groups.participants": "Participants",
   "groups.leadShort": "A group acts through its lead.",
-  "members.owner": "Owner",
-  "members.admin": "Admin",
-  "members.member": "Member",
-  "members.roleTitle": "Change the role of {name}",
-  "members.roleAsk":
-    "Make {name} {role}? What they may do in the organization changes at once.",
-  "members.roleConfirm": "Change role",
-  "members.noName": "No name on record",
-  "members.remove": "Remove {name}",
-  "members.removeAsk":
-    "Remove {name} from the organization? They lose their place in every team and project here at once. Their other organizations stay as they are.",
-  "members.removeConfirm": "Remove member",
-  "members.transfer": "Hand over ownership to {name}",
-  "members.transferAsk":
-    "Hand your ownership to {name}? They become an owner and you take the role they hold now. Other owners stay as they are.",
-  "members.transferConfirm": "Hand over ownership",
-  "members.team": "Team",
-  "members.addToTeam": "Add to a team…",
-  "members.addTitle": "Add {name} to a team",
-  "members.add": "Add",
-  "members.cancel": "Cancel",
-  "members.readFailed": "Couldn’t read the members: {reason}",
-  "members.changeFailed": "Couldn’t change the members: {reason}",
   "error.app.unanswered": "no answer in time",
   "error.skill.changed": "The text changed since you saw it. Read it again.",
   "error.skill.tooMany": "You keep as many skills as can be kept.",

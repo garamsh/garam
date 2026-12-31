@@ -7,6 +7,7 @@ import 'package:garam_mobile/design/initial_avatar.dart';
 import 'package:garam_mobile/tasks/task_list_screen.dart';
 import 'package:garam_mobile/tasks/tasks_port.dart';
 
+import '../demo/fake_cowork.dart';
 import '../demo/fake_host.dart';
 import '../demo/fake_lock.dart';
 import '../demo/fake_session.dart';
@@ -16,6 +17,7 @@ import 'pumped_app.dart';
 Future<void> _home(WidgetTester tester, {TasksPort? tasks}) async {
   await tester.pumpWidget(
     GaramApp(
+      cowork: FakeCowork(),
       host: FakeHost(),
       lock: FakeLock(on: false),
       session: FakeSession(),

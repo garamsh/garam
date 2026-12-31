@@ -45,7 +45,7 @@ const DOORS = {
     "Inbox|OrgFilter|SiteAddress|applications|messages.inbox.en|messages.inbox.ko|waiting",
   store: "OProducts|Store|messages.store.en|messages.store.ko",
   settings:
-    "InSettings|Settings|messages.settings.en|messages.settings.ko|theme",
+    "InSettings|Settings|consoleScreens|messages.settings.en|messages.settings.ko|theme",
   testing: "",
 };
 // What opens the app, and the words every folder draws from.

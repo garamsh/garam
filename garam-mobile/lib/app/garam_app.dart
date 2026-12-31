@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../auth/lock_gate.dart';
+import '../cowork/cowork_port.dart';
 import '../auth/lock_port.dart';
 import '../auth/session_gate.dart';
 import '../design/theme.dart';
@@ -24,7 +25,7 @@ class GaramApp extends StatelessWidget {
     this.notices,
     this.tasks,
     this.startTab = AppTab.home,
-    this.cowork = true,
+    required this.cowork,
     this.now = DateTime.now,
     this.locale,
     this.themeMode = ThemeMode.system,
@@ -50,8 +51,8 @@ class GaramApp extends StatelessWidget {
   final TasksPort? tasks;
   final AppTab startTab;
 
-  /// Whether the menu has Cowork.
-  final bool cowork;
+  /// Where Cowork is read from.
+  final CoworkPort cowork;
   final DateTime Function() now;
 
   /// Null follows the phone.

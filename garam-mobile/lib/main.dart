@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/garam_app.dart';
 import 'auth/account.dart';
+import 'cowork/garam_cowork.dart';
 import 'auth/device_key.dart';
 import 'auth/first_run.dart';
 import 'auth/device_lock.dart';
@@ -47,8 +48,7 @@ void main() {
             )
           : null,
       devices: remoteBuilt ? phoneDevices(account.callApi) : null,
-      // With a PC linked, Cowork has nothing to show until it is read.
-      cowork: !remoteBuilt,
+      cowork: GaramCowork((method, path) => account.callApi(method, path)),
       notices: push,
     ),
   );

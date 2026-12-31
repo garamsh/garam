@@ -70,13 +70,13 @@ type RemoteFarItem struct {
 	Kept   bool
 	Quoted string
 	Card   *RemoteFarCard
+	// SendWaits says that a send asked under it waits to be let go,
+	// which is allowed on that PC alone and has nothing else of it here.
+	SendWaits bool
 }
 
-// RemoteFarCard is what a bot asks under a message. Send is one that
-// waits to be let send something, which is allowed on that PC alone and
-// has nothing else of it here.
+// RemoteFarCard is what a bot asks under a message.
 type RemoteFarCard struct {
-	Send    bool
 	ID      string
 	Title   string
 	Text    string
@@ -246,7 +246,7 @@ func farChatOf(chat remote.FarChat, err error) (RemoteFarChat, error) {
 	for _, one := range chat.Items {
 		item := RemoteFarItem{
 			ID: one.ID, Place: int(one.Place), Mine: one.From == farOwner, At: one.At, Files: int(one.Files),
-			Kept: one.Line == format.StaysOnHost,
+			Kept: one.Line == format.StaysOnHost, SendWaits: one.SendWaits,
 		}
 		if item.Kept {
 			// A line has no ID; its place tells it from the others.
@@ -273,15 +273,10 @@ func farChatOf(chat remote.FarChat, err error) (RemoteFarChat, error) {
 }
 
 func farCardOf(one format.WaitingEntry) *RemoteFarCard {
+	// An item says of a send by SendWaits alone, so that what one sends,
+	// and to whom, cannot reach this page.
 	if one.Kind == string(card.KindSend) {
-		// What it sends, and to whom, stays off this page.
-		if one.State != remote.EntryOpen {
-			return nil
-		}
-		return &RemoteFarCard{
-			ID: one.ID, Send: true, Open: true,
-			Facts: []RemoteFarFact{}, Buttons: []RemoteFarButton{},
-		}
+		return nil
 	}
 	out := &RemoteFarCard{
 		ID: one.ID, Title: one.Title, Text: one.Text, Digest: one.Digest, Open: one.State == remote.EntryOpen, Here: one.Here,

@@ -7,6 +7,7 @@ export const commentWordsKo: Record<CommentWord, string> = {
   "comment.reply": "답글 쓰기",
   "comment.send": "보내기",
   "comment.count": "댓글 {n}개",
+  "comment.countOne": "댓글 1개",
   "comment.all": "댓글",
   "comment.none": "아직 댓글이 없습니다.",
   "comment.unread": "댓글을 읽지 못했습니다.",

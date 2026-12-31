@@ -169,14 +169,18 @@ func (s *Session) drop(bearer string) {
 	if now.Sub(s.refused.at) < dropApart {
 		return
 	}
-	_ = s.Store.Update(func(f *File) (bool, error) {
+	dropped := false
+	err := s.Store.Update(func(f *File) (bool, error) {
 		e := f.Endpoints[s.Endpoint]
 		if e == nil || e.AccessToken != bearer {
 			return false, nil
 		}
-		e.AccessToken, s.refused.at = "", now
+		e.AccessToken, dropped = "", true
 		return true, nil
 	})
+	if dropped && err == nil {
+		s.refused.at = now
+	}
 }
 
 // Ended says whether garam ended the session, which the person did not
@@ -282,6 +286,8 @@ func (s *Session) Bearer(ctx context.Context) (string, error) {
 		started = true
 		if err := s.renew(ctx, e, now); err != nil {
 			// garam refused the token: the entry says so from now on.
+			// An entry with no device key is refused without asking,
+			// since the issuer would answer the same.
 			if errorx.IsKind(err, errorx.KindUnauthenticated) {
 				e.Ended, e.AccessToken, over = true, "", err
 				return true, nil

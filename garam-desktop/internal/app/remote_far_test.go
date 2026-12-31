@@ -40,7 +40,7 @@ func TestFarChatOf_SaysWhatIsNotWholeAndWhatStaysThere(t *testing.T) {
 		{ID: "m3", Place: 3, From: "haru", Card: &format.WaitingEntry{
 			ID: "k", State: remote.EntryOpen, Here: true, Buttons: []format.Button{{Const: "yes", Title: "Allow"}},
 		}},
-		{ID: "m4", Place: 4, From: "haru", Card: &format.WaitingEntry{
+		{ID: "m4", Place: 4, From: "haru", SendWaits: true, Card: &format.WaitingEntry{
 			ID: "l", State: remote.EntryAnswered, Answer: &format.EntryAnswer{Pick: "yes"},
 		}},
 		{ID: "m5", Place: 5, From: "haru", Card: &format.WaitingEntry{
@@ -54,9 +54,11 @@ func TestFarChatOf_SaysWhatIsNotWholeAndWhatStaysThere(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Len(t, got.Items, 6)
-	assert.Equal(t, &RemoteFarCard{ID: "s", Send: true, Open: true, Facts: []RemoteFarFact{}, Buttons: []RemoteFarButton{}},
-		got.Items[4].Card, "a send that waits says nothing of itself")
-	assert.Nil(t, got.Items[5].Card, "one that was decided waits no more")
+	assert.Nil(t, got.Items[4].Card, "a send has no card here")
+	assert.Nil(t, got.Items[5].Card)
+	assert.True(t, got.Items[3].SendWaits)
+	assert.NotNil(t, got.Items[3].Card, "beside the card of its message")
+	assert.False(t, got.Items[2].SendWaits)
 	assert.True(t, got.Items[0].Mine)
 	assert.True(t, got.Items[0].Cut)
 	assert.True(t, got.Items[1].Kept)

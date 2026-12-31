@@ -634,7 +634,7 @@ func (s *service) pageOf(ctx context.Context, h *heard, v served, bot string, da
 	if err != nil {
 		return format.ChatPageData{}, err
 	}
-	cards, err := v.under(ctx, bot, ids)
+	cards, sends, err := v.under(ctx, bot, ids)
 	if err != nil {
 		return format.ChatPageData{}, err
 	}
@@ -655,6 +655,9 @@ func (s *service) pageOf(ctx context.Context, h *heard, v served, bot string, da
 			if card, ok := cards[message.ID]; ok {
 				data := card.given(h.from)
 				item = carded(item, &data)
+			}
+			if sends[message.ID] {
+				item = sendWaiting(item)
 			}
 			for size := textBytes; ; size /= 2 {
 				grown.Items = append(slices.Clone(page.Items), item(size))
@@ -732,27 +735,41 @@ func bared(page format.ChatPageData) format.ChatPageData {
 	return page
 }
 
+// sendWaiting is item with a send that waits under it.
+func sendWaiting(item func(int) format.Item) func(int) format.Item {
+	return func(size int) format.Item {
+		one := item(size)
+		one.SendWaits = true
+		return one
+	}
+}
+
 // under are the cards of the chat with bot that are shown under one of
 // ids, one to a message: a message's item carries one, so the one that
-// waits stands before those that were answered, and then the latest.
-func (v served) under(ctx context.Context, bot string, ids []string) (map[string]entry, error) {
+// waits stands before those that were answered, and then the latest. A
+// send is no such card: sends are the messages under which one waits.
+func (v served) under(ctx context.Context, bot string, ids []string) (under map[string]entry, sends map[string]bool, err error) {
 	open, err := v.entries(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	all, err := v.hub.Cards(ctx, bot)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	past, err := v.told(ctx, all)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	waits := func(one entry) bool { return one.data.State == EntryOpen }
-	under := map[string]entry{}
+	under, sends = map[string]entry{}, map[string]bool{}
 	for _, one := range append(open, past...) {
 		at := one.of.Under
 		if at == "" || one.of.Bot != bot || !slices.Contains(ids, at) {
+			continue
+		}
+		if one.of.Kind == kindSend {
+			sends[at] = sends[at] || waits(one)
 			continue
 		}
 		had, ok := under[at]
@@ -760,7 +777,7 @@ func (v served) under(ctx context.Context, bot string, ids []string) (map[string
 			under[at] = one
 		}
 	}
-	return under, nil
+	return under, sends, nil
 }
 
 // cut is the beginning of text of at most size bytes, at a character,

@@ -827,13 +827,15 @@ test("a message that waits for a usage limit says when it goes on, with the day 
   at.setHours(23, 5, 0, 0);
 
   draw(at);
-  expect(screen.getByText("Usage limit reached. Goes on: 23:05")).toBeDefined();
+  expect(
+    screen.getByText("Usage limit reached. Goes on: 11:05 PM"),
+  ).toBeDefined();
   cleanup();
   at.setDate(at.getDate() + 2);
   draw(at);
   const day = at.toLocaleDateString("en", { weekday: "long" });
   expect(
-    screen.getByText(`Usage limit reached. Goes on: ${day} 23:05`),
+    screen.getByText(`Usage limit reached. Goes on: ${day} 11:05 PM`),
   ).toBeDefined();
 });
 
@@ -1196,7 +1198,8 @@ test("says the day a limit ends on another day than this", async () => {
   const day = (at: Date) => at.toLocaleDateString("en", { weekday: "long" });
   const date = (at: Date) =>
     at.toLocaleDateString("en", { month: "short", day: "numeric" });
-  const text = (words: string) => new RegExp(`${words},? \\d\\d:\\d\\d$`);
+  const text = (words: string) =>
+    new RegExp(`${words},? \\d{1,2}:\\d\\d\\s[AP]M$`);
   expect(screen.getByText(text(`^Back at ${day(later)}`))).toBeDefined();
   expect(screen.getByText(text(`^Back at ${date(days(7))}`))).toBeDefined();
   expect(screen.getByTitle(text(`^As of ${date(days(-8))}`))).toBeDefined();

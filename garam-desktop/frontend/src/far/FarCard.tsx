@@ -21,14 +21,6 @@ export function FarCard({
 }) {
   const t = useT();
   const chosen = (card.Buttons ?? []).find((one) => one.Const === card.Pick);
-  if (card.Send)
-    return (
-      <section className="mt-3 flex w-full min-w-0 flex-col items-start gap-2 rounded-xl border p-3 break-keep">
-        <p className="text-sm text-muted-foreground">
-          <Named word="far.allowThere" name={name} />
-        </p>
-      </section>
-    );
   return (
     <section className="mt-3 flex w-full min-w-0 flex-col items-start gap-2 rounded-xl border p-3 break-keep">
       {card.Title && <p className="text-sm font-semibold">{card.Title}</p>}
@@ -74,5 +66,15 @@ export function FarCard({
         </div>
       )}
     </section>
+  );
+}
+
+// A send that waits under a message: it is allowed on that PC alone, so
+// the line says where and nothing of what would be sent.
+export function SendWaits({ name }: { name: string }) {
+  return (
+    <p className="mt-3 w-full min-w-0 rounded-xl border p-3 text-sm break-keep text-muted-foreground">
+      <Named word="far.allowThere" name={name} />
+    </p>
   );
 }

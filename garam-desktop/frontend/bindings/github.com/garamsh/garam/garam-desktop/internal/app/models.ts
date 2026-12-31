@@ -830,6 +830,23 @@ export interface NewerSkill {
 }
 
 /**
+ * NoBots says why this PC runs no bot of its own.
+ */
+export enum NoBots {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The reasons a PC runs no bot.
+     *
+     * NoBotsNotYet is a system the app does not run bots on yet.
+     */
+    NoBotsNotYet = "notYet",
+};
+
+/**
  * Offer is what the owner gives to register a bot: its name and the
  * SOUL text, and nothing else of it.
  */
@@ -998,6 +1015,27 @@ export interface PersonalBotTrouble {
      * Undeleted are the deleted bots whose record garam still holds.
      */
     "undeleted": string[] | null;
+}
+
+/**
+ * Platform is what the page is told of the system it runs on, so that it
+ * guesses neither from the browser.
+ */
+export interface Platform {
+    /**
+     * OS is "linux", "darwin" or "windows".
+     */
+    "os": string;
+
+    /**
+     * BotsHere says whether this PC runs bots of its own.
+     */
+    "botsHere": boolean;
+
+    /**
+     * NoBots is why it runs none, and empty where it does.
+     */
+    "noBots": NoBots;
 }
 
 /**
@@ -1221,12 +1259,9 @@ export interface RemoteFarButton {
 }
 
 /**
- * RemoteFarCard is what a bot asks under a message. Send is one that
- * waits to be let send something, which is allowed on that PC alone and
- * has nothing else of it here.
+ * RemoteFarCard is what a bot asks under a message.
  */
 export interface RemoteFarCard {
-    "Send": boolean;
     "ID": string;
     "Title": string;
     "Text": string;
@@ -1296,6 +1331,12 @@ export interface RemoteFarItem {
     "Kept": boolean;
     "Quoted": string;
     "Card": RemoteFarCard | null;
+
+    /**
+     * SendWaits says that a send asked under it waits to be let go,
+     * which is allowed on that PC alone and has nothing else of it here.
+     */
+    "SendWaits": boolean;
 }
 
 /**

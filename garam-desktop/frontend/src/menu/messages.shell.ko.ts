@@ -48,6 +48,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "shell.checking": "확인하는 중…",
   "shell.tryAgain": "다시 시도",
   "shell.checkingBots": "이 PC의 봇을 확인하는 중입니다",
+  "shell.noBots.notYetMac": "이 Mac에서는 아직 봇을 켤 수 없습니다.",
+  "shell.noBots.notYetPc": "이 PC에서는 아직 봇을 켤 수 없습니다.",
   "shell.reading": "읽는 중",
 
   "toast.undo": "되돌리기",
@@ -117,6 +119,7 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "signIn.ended": "로그인이 끝났습니다. 다시 로그인해 주세요.",
   "signIn.why":
     "로그인하면 속한 조직이 보이고 봇을 조직에 등록할 수 있습니다. 봇은 이 PC에서 실행되며, PC가 켜져 있는 동안 CPU와 메모리를 사용합니다.",
+  "signIn.whyNoBots": "로그인하면 속한 조직이 보입니다.",
   "signIn.failed": "로그인하지 못했습니다: {reason}",
   "signIn.starting": "시작하는 중…",
   "signIn.signIn": "로그인",

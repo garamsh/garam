@@ -351,7 +351,8 @@
         "quoted": {"type": "object", "required": ["from", "text"], "properties": {"from": {"type": "string"}, "text": {"type": "string"}}},
         "files": {"$ref": "#/$defs/integer", "description": "How many files it has."},
         "work": {"$ref": "#/$defs/work"},
-        "card": {"$ref": "#/$defs/entry"},
+        "card": {"$ref": "#/$defs/entry", "description": "Never an entry of the kind `send`."},
+        "sendWaits": {"type": "boolean", "description": "Whether a send asked under it waits to be allowed. Absent is false."},
         "state": {
           "type": "string",
           "description": "Of the owner's message: whether its bot has begun it.",

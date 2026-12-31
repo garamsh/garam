@@ -231,7 +231,7 @@ A browser is void at a host 30 days after the last `opened` word ([Section 10.7]
 
 ### 5.8 Beginning anew
 
-With every device lost, the owner begins a new list on a new device. The relay takes the first entry of a new list only from a session signed in within the last 10 minutes, and only where the request names the last entry of the list it takes the place of. The 10 minutes count from when the person signed in, and not from when the session was made of that sign-in. The session is one that is bound to a key of an app's, so a page begins no list. Another device joins it by an approval, with new keys, and then leaves its old list. A device MUST NOT open a window, show a notice or offer a button because the relay says that there is a new list.
+With every device lost, the owner begins a new list on a new device. The relay takes the first entry of a new list only from a session signed in within the last 10 minutes, and only where the request names the last entry of the list it takes the place of. The 10 minutes count from when the person signed in, and not from when the session was made of that sign-in. The session is one that is bound to a key of an app's, so a page begins no list. Another device joins it by an approval, with new keys, and then leaves its old list. A device MUST NOT open a window, show a notice or offer a button because the relay says that there is a new list. A phone's home has one exception: it may say that the account's list is not the one the phone is in, in a line the person presses to see the ways on. That line changes no screen by itself and deletes no key; the relay's word alone does neither.
 
 ## 6. Approving a device
 
@@ -513,6 +513,7 @@ A device MUST read a reason it does not know as `unavailable`.
 - A name in a word, of a bot, a space, a sender or the recipient of a send, may hold characters that turn the direction of a text. They are no reason to refuse the word. A viewer MUST show each such name set apart from what stands beside it, so that it turns nothing but itself, and no character of the name may end that.
 - `view.open` says that the list is on the screen. `chat.open` says so of a chat. Each is said again every 30 seconds, and holds for 60 seconds. While one holds, the host sends changes, gathered for half a second.
 - A chat's items have a `place`, in the order they are shown, and a `change` that rises over the chat with each change of an item. `chat.get` asks for items with a higher `change` than `after`, lowest first, or for those before the place `before`, latest first. A page has at most 50 items and `more` where there are further ones. `gone` names items that were deleted.
+- An item's `card` is what was asked under it and is never of the kind `send`. `sendWaits` is true while a send asked under it waits to be allowed, beside a `card` or without one, and says nothing of the send: not whom it is to, what it says or a file's name. The host gives the item again, without it, once the send is allowed, rejected or taken back.
 - A page holds as many items as fit in one word, and at least one. A text of more than 16,384 bytes of UTF-8, or one that does not fit, is cut at a character, and its item has `textBytes`, the size of the whole. `message.get` reads on from the byte `from`.
 - A step of a work is given for a chat that is open and at no other time.
 

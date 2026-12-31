@@ -196,6 +196,16 @@ func (d dropDoer) Do(req *http.Request) (*http.Response, error) {
 	return resp, err
 }
 
+// Do sends req, which presents bearer, and drops bearer where garam
+// refuses it, as a call of a SignedIn client does. It is for a caller
+// that writes its own requests; one that presents none passes "".
+func (s *Session) Do(req *http.Request, bearer string) (*http.Response, error) {
+	if bearer == "" {
+		return s.HTTP.Do(req)
+	}
+	return dropDoer{next: s.HTTP, drop: func() { s.drop(bearer) }}.Do(req)
+}
+
 // resourceProof is the DPoP proof (RFC 9449 §4) of key for method at
 // target, presenting token: it names the request, the token's hash, a
 // jti no other proof shares and the time it was made.

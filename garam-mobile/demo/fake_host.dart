@@ -209,11 +209,13 @@ const demoSteps = [
     state: StepStatus.done,
     command: 'grep "payment failed" logs/pay.log | wc -l',
     output: '287',
+    lasted: Duration(seconds: 2),
   ),
   WorkStep(
     id: '$demoMarker step 2',
     title: '결제사 공지 확인',
     state: StepStatus.done,
+    lasted: Duration(seconds: 14),
   ),
   WorkStep(
     id: '$demoMarker step 3',
@@ -223,6 +225,7 @@ const demoSteps = [
     output: '1 failed',
     outputCut: true,
     exitCode: 2,
+    lasted: Duration(minutes: 1, seconds: 5),
   ),
   WorkStep(
     id: '$demoMarker step 4',

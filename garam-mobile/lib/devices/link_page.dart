@@ -122,3 +122,27 @@ class LinkPage extends StatelessWidget {
     );
   }
 }
+
+/// What can be done besides the screen's button, as words alone.
+class LinkWords extends StatelessWidget {
+  const LinkWords(
+    this.label, {
+    super.key,
+    required this.onPressed,
+    required this.style,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+    onPressed: onPressed,
+    style: TextButton.styleFrom(
+      minimumSize: const Size.fromHeight(FormMeasures.linkHeight),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    ),
+    child: Text(label, textAlign: TextAlign.center, style: style),
+  );
+}

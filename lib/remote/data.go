@@ -218,7 +218,10 @@ type Item struct {
 	Files     int64         `json:"files,omitempty"`
 	Work      *Work         `json:"work,omitempty"`
 	Card      *WaitingEntry `json:"card,omitempty"`
-	State     string        `json:"state,omitempty"`
+	// SendWaits says that a send asked under the message waits to be
+	// allowed. Card is never that send.
+	SendWaits bool   `json:"sendWaits,omitempty"`
+	State     string `json:"state,omitempty"`
 }
 
 // Step is one step of a work, as the host's own screen shows it.

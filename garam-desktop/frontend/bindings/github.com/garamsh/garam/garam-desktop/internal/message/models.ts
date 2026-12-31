@@ -657,6 +657,15 @@ export interface Step {
 }
 
 /**
+ * SwitchedWait is a wait that a switch of isolation ended: what it was
+ * for, empty for a time alone, and its time or deadline.
+ */
+export interface SwitchedWait {
+    "for"?: string;
+    "at": string;
+}
+
+/**
  * TaskState says how far a bot's task has come.
  */
 export enum TaskState {
@@ -743,6 +752,12 @@ export interface Woke {
      * Page is that meeting's page.
      */
     "page"?: string;
+
+    /**
+     * Switched are the bot's waits that ended with no wake, as how it is
+     * isolated was switched. A line that holds them gives no task.
+     */
+    "switched"?: SwitchedWait[] | null;
 
     /**
      * Stopped says the bot started on none of it, as the owner's stop

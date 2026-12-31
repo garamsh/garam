@@ -164,7 +164,7 @@ test("answers a card only where this PC may", async () => {
   expect(here.answer).toHaveBeenCalledWith("pc1", "k1", "d", "yes");
 });
 
-test("says where a send that waits is allowed, and no more of it", async () => {
+test("says where a send that waits is allowed, beside its message's card", async () => {
   const held = chat({
     Items: [
       {
@@ -179,16 +179,16 @@ test("says where a send that waits is allowed, and no more of it", async () => {
         Quoted: "",
         Card: {
           ID: "k1",
-          Send: true,
           Title: "",
-          Text: "",
+          Text: "Which one?",
           Facts: [],
-          Buttons: [],
-          Digest: "",
+          Buttons: [{ Const: "yes", Title: "Allow", Note: "" }],
+          Digest: "d",
           Open: true,
-          Here: false,
+          Here: true,
           Pick: "",
         },
+        SendWaits: true,
       } as unknown as app.RemoteFarItem,
     ],
   });
@@ -201,7 +201,8 @@ test("says where a send that waits is allowed, and no more of it", async () => {
     />,
   );
   expect(await screen.findByText(said("Allow this on Study PC"))).toBeDefined();
-  expect(screen.queryByText(said("Answer this on Study PC"))).toBeNull();
+  expect(screen.getByText("Which one?")).toBeDefined();
+  expect(screen.getByRole("button", { name: "Allow" })).toBeDefined();
 });
 
 // The core says "" of a bot at no work.

@@ -17,31 +17,10 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as administration$0 from "../administration/models.js";
 
 /**
- * ActivateRule is administration.Service's ActivateRule.
- */
-export function ActivateRule(id: string, rule: string): $CancellablePromise<void> {
-    return $Call.ByID(2210490904, id, rule);
-}
-
-/**
  * ApproveBot accepts a member's offer, naming the SOUL version read.
  */
 export function ApproveBot(id: string, slug: string, soulVersion: number): $CancellablePromise<administration$0.Registration> {
     return $Call.ByID(1049199493, id, slug, soulVersion);
-}
-
-/**
- * Audit answers a page of the organization's audit records.
- */
-export function Audit(id: string, token: string): $CancellablePromise<administration$0.AuditPage> {
-    return $Call.ByID(4064781978, id, token);
-}
-
-/**
- * BotAccess answers every time a registered bot of the organization was opened.
- */
-export function BotAccess(id: string): $CancellablePromise<administration$0.AccessLog> {
-    return $Call.ByID(635298434, id);
 }
 
 /**
@@ -53,31 +32,10 @@ export function Check(id: string, checks: administration$0.Check[] | null): $Can
 }
 
 /**
- * CheckRule is administration.Service's CheckRule.
- */
-export function CheckRule(id: string, draft: administration$0.Draft): $CancellablePromise<administration$0.Checked> {
-    return $Call.ByID(632281571, id, draft);
-}
-
-/**
  * Computers answers the clusters and bots of the organization.
  */
 export function Computers(id: string): $CancellablePromise<administration$0.Computers> {
     return $Call.ByID(1436254747, id);
-}
-
-/**
- * CreateRule is administration.Service's CreateRule.
- */
-export function CreateRule(id: string, name: string, kind: string, text: string): $CancellablePromise<string> {
-    return $Call.ByID(468620733, id, name, kind, text);
-}
-
-/**
- * DeleteRule is administration.Service's DeleteRule.
- */
-export function DeleteRule(id: string, rule: string): $CancellablePromise<void> {
-    return $Call.ByID(1681753102, id, rule);
 }
 
 /**
@@ -95,20 +53,6 @@ export function Invitations(id: string): $CancellablePromise<administration$0.In
 }
 
 /**
- * Invite makes an invitation to join the organization as admin or member.
- */
-export function Invite(id: string, role: string): $CancellablePromise<administration$0.Invited> {
-    return $Call.ByID(2546243694, id, role);
-}
-
-/**
- * Policies answers the permission rules of the organization.
- */
-export function Policies(id: string): $CancellablePromise<administration$0.Policy[] | null> {
-    return $Call.ByID(690378345, id);
-}
-
-/**
  * Registration answers one registration with the SOUL it carries.
  */
 export function Registration(id: string, slug: string): $CancellablePromise<administration$0.Registration> {
@@ -120,53 +64,4 @@ export function Registration(id: string, slug: string): $CancellablePromise<admi
  */
 export function Registrations(id: string): $CancellablePromise<administration$0.Registration[] | null> {
     return $Call.ByID(4121581511, id);
-}
-
-/**
- * Revoke deletes an invitation nobody used.
- */
-export function Revoke(id: string, invitation: string): $CancellablePromise<void> {
-    return $Call.ByID(2739728953, id, invitation);
-}
-
-/**
- * Rule is administration.Service's Rule.
- */
-export function Rule(id: string, rule: string): $CancellablePromise<administration$0.Rule> {
-    return $Call.ByID(44889485, id, rule);
-}
-
-/**
- * RuleHistory is administration.Service's RuleHistory.
- */
-export function RuleHistory(id: string, rule: string, token: string): $CancellablePromise<administration$0.AuditPage> {
-    return $Call.ByID(2409410583, id, rule, token);
-}
-
-/**
- * RuleNames is administration.Service's RuleNames.
- */
-export function RuleNames(id: string): $CancellablePromise<administration$0.Names> {
-    return $Call.ByID(3708949223, id);
-}
-
-/**
- * SaveRuleVersion is administration.Service's SaveRuleVersion.
- */
-export function SaveRuleVersion(id: string, rule: string, kind: string, text: string): $CancellablePromise<void> {
-    return $Call.ByID(861685284, id, rule, kind, text);
-}
-
-/**
- * TryRule is administration.Service's TryRule.
- */
-export function TryRule(id: string, trial: administration$0.Trial): $CancellablePromise<administration$0.Tried> {
-    return $Call.ByID(2872335162, id, trial);
-}
-
-/**
- * UseRuleVersion is administration.Service's UseRuleVersion.
- */
-export function UseRuleVersion(id: string, rule: string, version: number): $CancellablePromise<void> {
-    return $Call.ByID(3210351544, id, rule, version);
 }

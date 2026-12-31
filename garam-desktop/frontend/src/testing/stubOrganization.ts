@@ -17,14 +17,8 @@ export const stubOrganization: Pick<
   | "leaveOrganization"
   | "leaveMembership"
   | "organizationRole"
-  | "orgProfile"
-  | "renameOrganization"
-  | "setErrands"
   | "botUsage"
   | "members"
-  | "setMemberRole"
-  | "removeMember"
-  | "transferOwnership"
 > = {
   ...stubAdministration,
   ...stubSeatAdmin,
@@ -42,14 +36,8 @@ export const stubOrganization: Pick<
   leaveOrganization: async () => {},
   leaveMembership: async () => {},
   organizationRole: async () => "",
-  orgProfile: async (id) => ({ name: id, errands: null }),
-  renameOrganization: async () => {},
-  setErrands: async () => {},
   botUsage: async () => ({ period: "2026-12-01", notices: [] }),
   members: async () => [],
-  setMemberRole: async () => {},
-  removeMember: async () => {},
-  transferOwnership: async () => {},
 };
 
 // A core whose PC joined these organizations and works in current, where

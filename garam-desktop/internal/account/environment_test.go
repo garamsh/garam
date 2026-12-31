@@ -7,8 +7,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/garamsh/garam/garam-desktop/internal/account"
 )
 
 // TestFromEnvironment_SignsInWithTheClientItBuilds: the client the app
@@ -17,13 +15,11 @@ import (
 func TestFromEnvironment_SignsInWithTheClientItBuilds(t *testing.T) {
 	server := httptest.NewServer(newFake())
 	t.Cleanup(server.Close)
-	env := map[string]string{"GARAM_ENDPOINT": server.URL, "XDG_CONFIG_HOME": t.TempDir()}
-	client, err := account.FromEnvironment(func(key string) string { return env[key] },
-		func() (string, error) { return t.TempDir(), nil }, newRing(true))
-	require.NoError(t, err)
+	getenv, _ := sessionEnvironment(t, server.URL)
+	client := fromEnvironment(t, getenv, newRing(true))
 
 	signIn(t, client, server)
 	assert.True(t, client.SignedIn(context.Background()))
-	_, err = client.SignOut(context.Background())
+	_, err := client.SignOut(context.Background())
 	require.NoError(t, err)
 }

@@ -13,12 +13,12 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"path/filepath"
 	"sort"
 	"strings"
 	"sync/atomic"
 	"time"
 
+	"github.com/garamsh/garam/garam-desktop/internal/folders"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
 	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/grn"
@@ -29,16 +29,6 @@ import (
 // App is how the desktop app names itself to the platform and to the
 // person: the native client the deployment registers (ADR-0340).
 var App = session.App{SignIn: "sign in from the app", Client: "desktop"}
-
-// credentialsDir is the folder under garam's config folder that holds
-// the app's own credentials file, apart from the CLI's.
-const credentialsDir = "desktop"
-
-// SessionPath is the app's credentials file under configHome, which
-// is $XDG_CONFIG_HOME.
-func SessionPath(configHome string) (string, error) {
-	return session.Path(configHome, credentialsDir)
-}
 
 // Place is an instance of the account, where bots are declared.
 type Place struct {
@@ -724,27 +714,13 @@ func refusal(resp *http.Response, body []byte) error {
 }
 
 // The environment the app reads, as the CLI reads it.
-const (
-	envEndpoint = "GARAM_ENDPOINT"
-	envConfig   = "XDG_CONFIG_HOME"
-)
-
-// lockPath is the file two instances of the app lock around a refresh
-// of the session they share in the keyring: under $XDG_RUNTIME_DIR,
-// which is the person's and cleared at logout, or in the
-// credentials folder where that is unset or relative.
-func lockPath(getenv func(string) string, credentials string) string {
-	if runtime := getenv("XDG_RUNTIME_DIR"); filepath.IsAbs(runtime) {
-		return filepath.Join(runtime, "garam-desktop-session.lock")
-	}
-	return filepath.Join(filepath.Dir(credentials), "session.lock")
-}
+const envEndpoint = "GARAM_ENDPOINT"
 
 // FromEnvironment is the app's client of the garam GARAM_ENDPOINT
 // names (session.DefaultEndpoint where unset), keeping its session in
 // the vault NewVault makes of ring: the keyring, or memory where none
-// answers. The credentials file an earlier release kept it in,
-// $XDG_CONFIG_HOME/garam/desktop/credentials, is deleted.
+// answers. The credentials file an earlier release kept it in
+// (folders.Credentials) is deleted.
 func FromEnvironment(getenv func(string) string, userHome func() (string, error), ring secret.Keyring) (*Client, error) {
 	raw := getenv(envEndpoint)
 	if raw == "" {
@@ -754,17 +730,14 @@ func FromEnvironment(getenv func(string) string, userHome func() (string, error)
 	if err != nil {
 		return nil, err
 	}
-	config := getenv(envConfig)
-	if config == "" {
-		home, err := userHome()
-		if err != nil {
-			return nil, errorx.Wrap(err, "find the home folder")
-		}
-		config = filepath.Join(home, ".config")
-	}
-	path, err := SessionPath(config)
+	env := folders.Env{Getenv: getenv, Home: userHome}
+	path, err := folders.Credentials(env)
 	if err != nil {
-		return nil, err
+		return nil, errorx.Wrap(err, "find the config folder")
+	}
+	lock, err := folders.SessionLock(env)
+	if err != nil {
+		return nil, errorx.Wrap(err, "find the folder of locks")
 	}
 	// A file left behind is never read, so failing to remove it stops
 	// nothing.
@@ -773,6 +746,6 @@ func FromEnvironment(getenv func(string) string, userHome func() (string, error)
 	}
 	s := session.New(App, endpoint, path, nil)
 	s.Store.Vault = NewVault(context.Background(), ring)
-	s.Store.LockPath = lockPath(getenv, path)
+	s.Store.LockPath = lock
 	return New(s), nil
 }

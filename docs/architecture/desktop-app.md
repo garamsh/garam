@@ -1255,6 +1255,21 @@ the value from other accounts only: any program the same account runs
 can open the files. A value that is kept and cannot be opened is said to
 be so and is not written over until the person signs in again.
 
+**Where the app's files are follows the system too** (ADR-0477), and
+`internal/folders` alone says where. What this document writes as an XDG
+path is Linux's:
+
+| Holds | Linux | macOS | Windows |
+| --- | --- | --- | --- |
+| the hub's database, Cowork, what lies beside them | `$XDG_DATA_HOME/garam/desktop` | `~/Library/Application Support/garam/desktop` | `%LOCALAPPDATA%\garam\desktop` |
+| the sign-in's credentials path | `$XDG_CONFIG_HOME/garam/desktop` | `~/Library/Application Support/garam/config` | `%LOCALAPPDATA%\garam\config` |
+| the session's lock | `$XDG_RUNTIME_DIR` | `~/Library/Caches/garam/run` | `%LOCALAPPDATA%\garam\run` |
+
+On Windows the secrets lie in the database's folder too, so that
+nothing removes one and leaves the other. Only Linux reads an XDG variable. Windows keeps no mode that says who may
+open a folder, so where Linux and macOS ask that the folder of a socket
+be its owner's alone, Windows asks that the signed-in account own it.
+
 The local hub changes this: it keeps its own records
 in the person's data directory and its connectors' tokens in the
 keyring, and calls the connectors' servers itself.

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -53,8 +54,7 @@ func signingIn(t *testing.T) *account.Client {
 		}
 	}))
 	t.Cleanup(srv.Close)
-	path, err := account.SessionPath(t.TempDir())
-	require.NoError(t, err)
+	path := filepath.Join(t.TempDir(), "credentials")
 	client := account.New(session.New(account.App, srv.URL, path, srv.Client()))
 	shown, err := client.StartSignIn(t.Context())
 	require.NoError(t, err)

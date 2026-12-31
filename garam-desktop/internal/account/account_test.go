@@ -7,8 +7,6 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -22,7 +20,6 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/grn"
-	"github.com/garamsh/garam/lib/session"
 	"github.com/garamsh/garam/lib/session/issuertest"
 )
 
@@ -298,15 +295,13 @@ func (f *fake) preferences() map[string]any {
 	return map[string]any{"notifications": on, "language": language}
 }
 
-func signedIn(t *testing.T, f *fake) (*account.Client, string) {
+func signedIn(t *testing.T, f *fake) *account.Client {
 	t.Helper()
 	srv := httptest.NewServer(f)
 	t.Cleanup(srv.Close)
-	path, err := account.SessionPath(t.TempDir())
-	require.NoError(t, err)
-	c := account.New(session.New(account.App, srv.URL, path, srv.Client()))
+	c := account.New(newSession(t, srv.URL, srv.Client()))
 	signIn(t, c, srv)
-	return c, path
+	return c
 }
 
 // signIn signs c in through srv's issuer, approving in a browser at
@@ -322,7 +317,7 @@ func signIn(t *testing.T, c *account.Client, srv *httptest.Server) {
 }
 
 func TestMe_NamesThePersonAndTheirOrganizations(t *testing.T) {
-	c, _ := signedIn(t, newFake())
+	c := signedIn(t, newFake())
 
 	got, err := c.Me(t.Context())
 
@@ -331,7 +326,7 @@ func TestMe_NamesThePersonAndTheirOrganizations(t *testing.T) {
 }
 
 func TestOrgs_ListsThePersonsOrganizations(t *testing.T) {
-	c, _ := signedIn(t, newFake())
+	c := signedIn(t, newFake())
 
 	got, err := c.Orgs(t.Context())
 
@@ -340,7 +335,7 @@ func TestOrgs_ListsThePersonsOrganizations(t *testing.T) {
 }
 
 func TestRole_IsTheOneTheOrganizationListsForThePerson(t *testing.T) {
-	c, _ := signedIn(t, newFake())
+	c := signedIn(t, newFake())
 
 	got, err := c.Role(t.Context(), "acme")
 
@@ -351,7 +346,7 @@ func TestRole_IsTheOneTheOrganizationListsForThePerson(t *testing.T) {
 func TestRole_IsEmptyWhileTheOrganizationDoesNotListThePerson(t *testing.T) {
 	f := newFake()
 	f.unlisted = true
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 
 	got, err := c.Role(t.Context(), "acme")
 
@@ -361,7 +356,7 @@ func TestRole_IsEmptyWhileTheOrganizationDoesNotListThePerson(t *testing.T) {
 
 func TestRole_AnswersARefusalOfTheMembersAndNeverARole(t *testing.T) {
 	f := newFake()
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 	f.mu.Lock()
 	f.refuse = http.StatusForbidden
 	f.mu.Unlock()
@@ -374,7 +369,7 @@ func TestRole_AnswersARefusalOfTheMembersAndNeverARole(t *testing.T) {
 }
 
 func TestMembers_ListTheOrganizationsPeopleAndMarkThePerson(t *testing.T) {
-	c, _ := signedIn(t, newFake())
+	c := signedIn(t, newFake())
 
 	got, err := c.Members(t.Context(), "acme")
 
@@ -390,7 +385,7 @@ func TestMembers_ListTheOrganizationsPeopleAndMarkThePerson(t *testing.T) {
 
 func TestStartWorkspace_PostsTheWordToTheBotsStartRoute(t *testing.T) {
 	f := newFake()
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 
 	require.NoError(t, c.StartWorkspace(t.Context(), "acme", "rev"))
 
@@ -405,7 +400,7 @@ func TestStartWorkspace_AnswersARefusalWithItsKind(t *testing.T) {
 		http.StatusConflict:  errorx.KindFailedPrecondition,
 	} {
 		f := newFake()
-		c, _ := signedIn(t, f)
+		c := signedIn(t, f)
 		f.mu.Lock()
 		f.refuse = status
 		f.mu.Unlock()
@@ -418,7 +413,7 @@ func TestStartWorkspace_AnswersARefusalWithItsKind(t *testing.T) {
 }
 
 func TestBotUsage_IsTheMonthsStops(t *testing.T) {
-	c, _ := signedIn(t, newFake())
+	c := signedIn(t, newFake())
 
 	got, err := c.BotUsage(t.Context(), "acme")
 
@@ -436,7 +431,7 @@ func TestBotUsage_AnswersARefusalAndNeverNumbers(t *testing.T) {
 		http.StatusServiceUnavailable: errorx.KindUnavailable,
 	} {
 		f := newFake()
-		c, _ := signedIn(t, f)
+		c := signedIn(t, f)
 		f.refuse = status
 
 		got, err := c.BotUsage(t.Context(), "acme")
@@ -449,7 +444,7 @@ func TestBotUsage_AnswersARefusalAndNeverNumbers(t *testing.T) {
 
 func TestPlaces_WalkEveryOrganizationAndInstallationAsThePerson(t *testing.T) {
 	f := newFake()
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 
 	places, err := c.Places(context.Background())
 
@@ -470,7 +465,7 @@ func TestPlaces_PageThroughOrganizationsBeyondOnePage(t *testing.T) {
 		f.orgs = append(f.orgs, "org"+strconv.Itoa(i))
 	}
 	f.places["org249/connector"] = []string{"z9"}
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 
 	places, err := c.Places(context.Background())
 
@@ -486,7 +481,7 @@ func TestBots_ListOnlyDeclaredBotsSortedByNamespaceAndName(t *testing.T) {
 		declaration("decl-9", "Secret", "team-a", "key"),
 		declaration("decl-1", "Bot", "team-a", "reviewer"),
 	}
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 	place := account.Place{Org: "acme", Installation: "connector", Instance: "a1"}
 
 	bots, err := c.Bots(context.Background(), place)
@@ -501,7 +496,7 @@ func TestBots_ListOnlyDeclaredBotsSortedByNamespaceAndName(t *testing.T) {
 
 func TestAvailability_ReadsAtOnceThenHoldsForTheNextVersion(t *testing.T) {
 	f := newFake()
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 	bot := account.Bot{ID: "decl-1", Place: account.Place{Org: "acme"}}
 
 	first, err := c.Availability(context.Background(), bot, nil)
@@ -541,7 +536,7 @@ func TestAvailability_ReadsAtOnceThenHoldsForTheNextVersion(t *testing.T) {
 func TestAvailability_ReadsAStatusItDoesNotKnowAsUnknown(t *testing.T) {
 	f := newFake()
 	f.status = "Degraded"
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 
 	got, err := c.Availability(context.Background(), account.Bot{ID: "decl-1", Place: account.Place{Org: "acme"}}, nil)
 
@@ -556,7 +551,7 @@ func TestAccount_AnswersARefusalWithItsKind(t *testing.T) {
 		http.StatusTooManyRequests: errorx.KindResourceExhausted,
 	} {
 		f := newFake()
-		c, _ := signedIn(t, f)
+		c := signedIn(t, f)
 		f.refuse = status
 
 		_, err := c.Availability(context.Background(), account.Bot{ID: "decl-1", Place: account.Place{Org: "acme"}}, nil)
@@ -570,11 +565,9 @@ func TestAccount_AnswersARefusalWithItsKind(t *testing.T) {
 func TestAccount_WithoutASessionTellsThePersonHowToSignIn(t *testing.T) {
 	srv := httptest.NewServer(newFake())
 	t.Cleanup(srv.Close)
-	path, err := account.SessionPath(t.TempDir())
-	require.NoError(t, err)
-	c := account.New(session.New(account.App, srv.URL, path, srv.Client()))
+	c := account.New(newSession(t, srv.URL, srv.Client()))
 
-	_, err = c.Places(context.Background())
+	_, err := c.Places(context.Background())
 
 	assert.Equal(t, errorx.KindUnauthenticated, errorx.KindOf(err))
 	assert.Contains(t, err.Error(), account.App.SignIn)
@@ -584,9 +577,8 @@ func TestAccount_WithoutASessionTellsThePersonHowToSignIn(t *testing.T) {
 func TestSignIn_OpensTheIssuersPageAndKeepsTheVerifierInTheCore(t *testing.T) {
 	srv := httptest.NewServer(newFake())
 	t.Cleanup(srv.Close)
-	path, err := account.SessionPath(t.TempDir())
-	require.NoError(t, err)
-	c := account.New(session.New(account.App, srv.URL, path, srv.Client()))
+	held := newSession(t, srv.URL, srv.Client())
+	c := account.New(held)
 
 	assert.Equal(t, errorx.KindFailedPrecondition, errorx.KindOf(c.FinishSignIn(context.Background())), "nothing to finish before one is started")
 
@@ -604,9 +596,10 @@ func TestSignIn_OpensTheIssuersPageAndKeepsTheVerifierInTheCore(t *testing.T) {
 	assert.Equal(t, http.StatusOK, status)
 	require.NoError(t, c.FinishSignIn(context.Background()))
 	assert.True(t, c.SignedIn(context.Background()))
-	info, err := os.Stat(path)
+	kept, err := held.Store.Vault.Get("credentials")
 	require.NoError(t, err)
-	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+	assert.Contains(t, string(kept), "refreshToken", "the session is in the vault, as the app keeps it")
+	assert.NoFileExists(t, held.Store.Path, "and in no file")
 
 	_, err = c.SignOut(context.Background())
 	require.NoError(t, err)
@@ -616,9 +609,7 @@ func TestSignIn_OpensTheIssuersPageAndKeepsTheVerifierInTheCore(t *testing.T) {
 func TestSignIn_StartingAgainEndsTheSignInBefore(t *testing.T) {
 	srv := httptest.NewServer(newFake())
 	t.Cleanup(srv.Close)
-	path, err := account.SessionPath(t.TempDir())
-	require.NoError(t, err)
-	c := account.New(session.New(account.App, srv.URL, path, srv.Client()))
+	c := account.New(newSession(t, srv.URL, srv.Client()))
 	first, err := c.StartSignIn(t.Context())
 	require.NoError(t, err)
 
@@ -634,22 +625,17 @@ func TestSignIn_StartingAgainEndsTheSignInBefore(t *testing.T) {
 	assert.True(t, c.SignedIn(t.Context()))
 }
 
-func TestFromEnvironment_KeepsTheSessionUnderTheDesktopFolderOfTheConfigHome(t *testing.T) {
-	env := map[string]string{"XDG_CONFIG_HOME": "/cfg", "GARAM_ENDPOINT": "http://127.0.0.1:9"}
+func TestFromEnvironment_RefusesHTTPToAHostThatIsNotLoopback(t *testing.T) {
+	env := map[string]string{"GARAM_ENDPOINT": "http://example.com"}
 	home := func() (string, error) { return "/home/ada", nil }
 
 	_, err := account.FromEnvironment(func(k string) string { return env[k] }, home, newRing(true))
-	require.NoError(t, err)
-	path, err := account.SessionPath("/cfg")
-	require.NoError(t, err)
-	assert.Equal(t, filepath.Join("/cfg", "garam", "desktop", "credentials"), path)
 
-	_, err = account.FromEnvironment(func(k string) string { return map[string]string{"GARAM_ENDPOINT": "http://example.com"}[k] }, home, newRing(true))
-	assert.Equal(t, errorx.KindInvalidArgument, errorx.KindOf(err), "http to a host that is not loopback is refused")
+	assert.Equal(t, errorx.KindInvalidArgument, errorx.KindOf(err))
 }
 
 func TestRename_KeepsWhatThePlatformKeptAndMeReadsItBack(t *testing.T) {
-	c, _ := signedIn(t, newFake())
+	c := signedIn(t, newFake())
 
 	got, err := c.Rename(t.Context(), "  Sam L.  ")
 
@@ -669,7 +655,7 @@ func TestRename_KeepsWhyANameIsRefusedAsTheCode(t *testing.T) {
 			"detail": "a name holds no such character", "reason": "name.unseen",
 		})
 	}
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 	_, err := c.Rename(t.Context(), "Sam\u202e")
 	code, _, ok := errorx.CodeOf(err)
 	require.True(t, ok)
@@ -683,7 +669,7 @@ func TestRename_AnswersARefusalAndChangesNothing(t *testing.T) {
 		http.StatusForbidden:  errorx.KindPermissionDenied,
 	} {
 		f := newFake()
-		c, _ := signedIn(t, f)
+		c := signedIn(t, f)
 		f.refuse = status
 
 		got, err := c.Rename(t.Context(), "Sam L.")
@@ -696,7 +682,7 @@ func TestRename_AnswersARefusalAndChangesNothing(t *testing.T) {
 }
 
 func TestNotifications_AreKeptWithTheAccountAndReadBack(t *testing.T) {
-	c, _ := signedIn(t, newFake())
+	c := signedIn(t, newFake())
 
 	before, err := c.Notifications(t.Context())
 	require.NoError(t, err)
@@ -714,7 +700,7 @@ func TestNotifications_AreKeptWithTheAccountAndReadBack(t *testing.T) {
 
 func TestNotifications_AnswerARefusalAndKeepNothing(t *testing.T) {
 	f := newFake()
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 	f.refuse = http.StatusForbidden
 
 	_, err := c.SetNotification(t.Context(), account.KindChats, false)
@@ -725,7 +711,7 @@ func TestNotifications_AnswerARefusalAndKeepNothing(t *testing.T) {
 }
 
 func TestSetNotification_RefusesAKindThatDoesNotExist(t *testing.T) {
-	c, _ := signedIn(t, newFake())
+	c := signedIn(t, newFake())
 
 	_, err := c.SetNotification(t.Context(), "weather", true)
 
@@ -733,7 +719,7 @@ func TestSetNotification_RefusesAKindThatDoesNotExist(t *testing.T) {
 }
 
 func TestLanguage_IsKeptWithTheAccountAndReadBack(t *testing.T) {
-	c, _ := signedIn(t, newFake())
+	c := signedIn(t, newFake())
 
 	before, err := c.Language(t.Context())
 	require.NoError(t, err)
@@ -749,7 +735,7 @@ func TestLanguage_IsKeptWithTheAccountAndReadBack(t *testing.T) {
 
 func TestLanguage_AnswersARefusalAndKeepsNothing(t *testing.T) {
 	f := newFake()
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 	f.refuse = http.StatusBadRequest
 
 	got, err := c.SetLanguage(t.Context(), "fr")
@@ -761,7 +747,7 @@ func TestLanguage_AnswersARefusalAndKeepsNothing(t *testing.T) {
 }
 
 func TestCheckPermissions_AnswersEachDecisionInTheOrderAsked(t *testing.T) {
-	c, _ := signedIn(t, newFake())
+	c := signedIn(t, newFake())
 	checks := []account.Check{{Action: "iam:org.invite"}, {Action: "iam:group.delete", ResourceType: "group", Resource: "eng"}}
 
 	got, err := c.CheckPermissions(t.Context(), "acme", checks)
@@ -779,7 +765,7 @@ func TestAdministrationReads_AnswerARefusalAndNeverARecord(t *testing.T) {
 		http.StatusNotFound:  errorx.KindNotFound,
 	} {
 		f := newFake()
-		c, _ := signedIn(t, f)
+		c := signedIn(t, f)
 		f.refuse = status
 
 		decisions, err := c.CheckPermissions(t.Context(), "acme", []account.Check{{Action: "iam:org.read"}})
@@ -800,7 +786,7 @@ func TestBotRecords_WalkEveryPage(t *testing.T) {
 	for i := range 101 {
 		f.records = append(f.records, "a"+strconv.Itoa(1000+i))
 	}
-	c, _ := signedIn(t, f)
+	c := signedIn(t, f)
 
 	got, err := c.BotRecords(t.Context(), "acme")
 
@@ -811,7 +797,7 @@ func TestBotRecords_WalkEveryPage(t *testing.T) {
 }
 
 func TestOperators_AreTheClustersWithWhetherTheyAreControlled(t *testing.T) {
-	c, _ := signedIn(t, newFake())
+	c := signedIn(t, newFake())
 
 	got, err := c.Operators(t.Context(), "acme")
 

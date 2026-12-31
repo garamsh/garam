@@ -1,3 +1,9 @@
+//go:build linux
+
+// What runs here needs the Secret Service over D-Bus, which Linux alone
+// has; the Keychain and DPAPI are tested where they are (package
+// secretservice).
+
 package account_test
 
 import (

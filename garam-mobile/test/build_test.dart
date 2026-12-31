@@ -12,7 +12,7 @@ void main() {
     ];
 
     expect(builds, [
-      'FLUTTER_BUILD := rm -rf .dart_tool/flutter_build && flutter build',
+      r'FLUTTER_BUILD := rm -rf .dart_tool/flutter_build && $(RETRY) flutter build',
     ]);
   });
 }

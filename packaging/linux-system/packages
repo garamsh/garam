@@ -1,0 +1,32 @@
+# What garam's Linux is made of, beside Ubuntu's essential set and apt: one package a line, a comment
+# saying what needs it. Every package that ends up in the system, these and what they depend on, is in
+# lock-<arch> by name, version and SHA-256.
+
+# The daemon and its runners are units of the person's systemd manager, as on a Linux PC.
+systemd
+systemd-sysv
+udev
+dbus
+dbus-user-session
+libpam-systemd
+# The host sandbox, and the profile that lets it make namespaces.
+bubblewrap
+apparmor
+# What a bot works with.
+git
+curl
+ca-certificates
+python3-minimal
+ripgrep
+less
+openssh-client
+iproute2
+procps
+# The system itself: its disks, its modules, its names, and the signatures of Ubuntu's archive.
+e2fsprogs
+kmod
+systemd-resolved
+ubuntu-keyring
+# The initial RAM disk, which opens the system through dm-verity.
+busybox-static
+cryptsetup-bin

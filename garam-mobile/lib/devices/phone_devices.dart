@@ -127,7 +127,20 @@ class PhoneDevices implements DevicesPort {
         state = ListState.behind;
       case Standing.forked:
         state = ListState.forked;
-      case Standing.otherAccount || Standing.otherList || Standing.off:
+      case Standing.otherList:
+        return (
+          devices: [
+            for (final device in devicesOf(
+              followed.list,
+              followed.own,
+              const {},
+              const {},
+            ))
+              if (device.isThis) device,
+          ],
+          state: ListState.other,
+        );
+      case Standing.otherAccount || Standing.off:
         return nothing;
     }
     var connected = const <String>{};

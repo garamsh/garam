@@ -704,6 +704,20 @@ abstract final class WaysMeasures {
 }
 
 /// The task list.
+/// The word that the account's list is another (b-differ).
+abstract final class DifferMeasures {
+  static const margin = EdgeInsets.fromLTRB(16, 4, 16, 10);
+  static const dockedMargin = EdgeInsets.fromLTRB(12, 8, 12, 10);
+  static const padding = EdgeInsets.fromLTRB(16, 12, 12, 12);
+  static const double radius = 16;
+  static const double gap = 12;
+  static const double tint = 0.13;
+  static const words = TextSpec(size: 15.5, weight: 600, height: 1.45);
+
+  /// Past this scale of text the button goes under the words.
+  static const double stackAt = 1.5;
+}
+
 abstract final class SessionsMeasures {
   /// Above the press that reads the list again.
   static const double retryTop = 22;

@@ -222,8 +222,14 @@ class _TabShellState extends State<TabShell> {
     }
   }
 
-  void _open(String chatId) =>
-      _push(ChatScreen(host: widget.host, chatId: chatId, now: widget.now));
+  void _open(String chatId) => _push(
+    ChatScreen(
+      host: widget.host,
+      chatId: chatId,
+      now: widget.now,
+      onRelink: _relink,
+    ),
+  );
 
   void _openSend(String cardId) =>
       _push(SendScreen(host: widget.host, cardId: cardId, now: widget.now));
@@ -244,8 +250,14 @@ class _TabShellState extends State<TabShell> {
       devices: widget.devices,
       notices: widget.notices,
       now: widget.now,
+      onRelink: _relink,
     ),
   );
+
+  VoidCallback? get _relink => switch (widget.link) {
+    null => null,
+    final link => () => _openLink(link),
+  };
 
   void _push(Widget screen) =>
       Navigator.of(context)
@@ -297,10 +309,7 @@ class _TabShellState extends State<TabShell> {
                         scroll: _scrolls[AppTab.home]!,
                         onOpenChat: _open,
                         onOpenSend: _openSend,
-                        onLink: switch (widget.link) {
-                          null => null,
-                          final link => () => _openLink(link),
-                        },
+                        onLink: _relink,
                         onOpenSettings: _openSettings,
                         onOpenTasks: switch (widget.tasks) {
                           final tasks? => () => _openTasks(tasks),
@@ -312,6 +321,8 @@ class _TabShellState extends State<TabShell> {
                         now: widget.now,
                         scroll: _scrolls[AppTab.chat]!,
                         onOpen: _open,
+                        differs: home is OtherListHome,
+                        onRelink: _relink,
                       ),
                       if (widget.cowork) CoworkScreen(chats: chats),
                     ],

@@ -44,6 +44,9 @@ enum ListState {
 
   /// The two have parted, and nothing is added or taken away.
   forked,
+
+  /// garam's list is another. This phone alone is shown.
+  other,
 }
 
 typedef Devices = ({List<Device> devices, ListState state});

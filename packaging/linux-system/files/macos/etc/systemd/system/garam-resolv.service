@@ -1,0 +1,11 @@
+[Unit]
+Description=Write the name servers for what looks a name up
+After=systemd-resolved.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/garam/resolv.sh
+
+[Install]
+WantedBy=multi-user.target

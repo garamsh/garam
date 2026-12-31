@@ -2204,7 +2204,10 @@ hub decides is how a bot reaches them:
   finished by the next sync); a carrier
   (every 30 seconds, in the app's delivery loop) lists, takes and
   delivers the organization's mail to the bot's inbox as the
-  correspondent participant `org:<org>` and carries its reply back.
+  correspondent participant `org:<org>` and carries its reply back. A
+  reply garam refuses with 403, 404 or 409 is not sent again and holds
+  up no other: garam's words reach the bot's inbox the same way, and the
+  owner is told of it as of any mail there.
   `internal/app/`'s `RegisteredBotService` binds request, invitations,
   answering, listing, refreshing and ending; `internal/account/`'s
   `RegisteredBots` speaks to garam, with the owner's session for the

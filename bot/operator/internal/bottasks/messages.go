@@ -2,10 +2,12 @@ package bottasks
 
 import (
 	"context"
-	"errors"
+	"encoding/json"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/garamsh/garam/bot/api/hubtool"
 )
@@ -54,8 +56,18 @@ type sentMail struct {
 	ReceivedBy *hubtool.ContactName `json:"receivedBy"`
 }
 
-// teamPages is how many pages of a hundred the mail of the teams a bot receives for is read from.
-const teamPages = 10
+const (
+	// mailListed is how many mails a page answers: with bodies of 65536 characters, each written in at most 6
+	// bytes, a page is within maxAnswerBytes, so one that is long hides no other.
+	mailListed = 20
+	// inboxPages is how many pages of a bot's own mail are read at once. The oldest come first and what is read
+	// is listed no more, so the rest come after them.
+	inboxPages = 5
+	// teamPages is how many pages the mail of the teams a bot receives for is read from.
+	teamPages = 50
+	// takingLimit is how long a call waits for the mail before it to be taken.
+	takingLimit = 3 * time.Second
+)
 
 // Send implements hubtool.Messages.
 func (m messages) Send(ctx context.Context, d hubtool.Message) (hubtool.Sent, error) {
@@ -111,7 +123,7 @@ func (m messages) writer(ctx context.Context, id string) (string, error) {
 	if who := m.as.service.writer(m.as.grn, id); who != "" {
 		return who, nil
 	}
-	if _, err := m.Inbox(ctx); err != nil {
+	if _, _, err := m.Inbox(ctx); err != nil {
 		return "", err
 	}
 	if who := m.as.service.writer(m.as.grn, id); who != "" {
@@ -130,29 +142,38 @@ func (m messages) writer(ctx context.Context, id string) (string, error) {
 }
 
 // Inbox implements hubtool.Messages: the mail the bot has not read, which is what garam lists.
-func (m messages) Inbox(ctx context.Context) ([]hubtool.Mail, error) {
-	listed, err := m.list(ctx, nil)
+func (m messages) Inbox(ctx context.Context) ([]hubtool.Mail, bool, error) {
+	listed, more, err := m.pages(ctx, url.Values{}, inboxPages)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	out := make([]hubtool.Mail, 0, len(listed.Mail))
-	for _, one := range listed.Mail {
+	out := make([]hubtool.Mail, 0, len(listed))
+	for _, one := range listed {
 		out = append(out, one.Mail())
 	}
 	m.as.service.wrote(m.as.grn, out)
-	return out, nil
+	return out, more, nil
 }
 
 // TeamMail implements hubtool.Messages. A garam of before a team's mail lists the bot's own alone.
 func (m messages) TeamMail(ctx context.Context) ([]hubtool.Mail, bool, error) {
-	var out []hubtool.Mail
-	query := url.Values{"teamMail": {"true"}}
-	for range teamPages {
+	listed, more, err := m.pages(ctx, url.Values{"teamMail": {"true"}}, teamPages)
+	if err != nil {
+		return nil, false, err
+	}
+	return hubtool.Received(listed), more, nil
+}
+
+// pages answers what up to most pages of query list, and whether there is more.
+func (m messages) pages(ctx context.Context, query url.Values, most int) ([]hubtool.OrgMail, bool, error) {
+	var out []hubtool.OrgMail
+	query.Set(pageSize, strconv.Itoa(mailListed))
+	for range most {
 		listed, err := m.list(ctx, query)
 		if err != nil {
 			return nil, false, err
 		}
-		out = append(out, hubtool.Received(listed.Mail)...)
+		out = append(out, listed.Mail...)
 		if listed.Next == "" {
 			return out, false, nil
 		}
@@ -177,16 +198,50 @@ func (m messages) list(ctx context.Context, query url.Values) (mailPage, error) 
 	return page, err
 }
 
-// MarkRead implements hubtool.Messages. Mail that may have been taken is read as taken: one that was is
-// listed no more, so the bot would never see it, and one that was not stays listed.
-func (m messages) MarkRead(ctx context.Context, id string) error {
-	path, err := m.as.path("/registered-bots/"+m.as.slug+"/mail/{}/taking", id)
+// MarkRead implements hubtool.Messages. The mail is not taken yet: once it is, garam keeps its text no more, and
+// the answer that holds it may be lost on its way to the bot. The bot's next call takes it (takeRead).
+func (m messages) MarkRead(_ context.Context, id string) error {
+	m.as.service.gave(m.as.grn, id)
+	return nil
+}
+
+// takeRead takes the mail the bot was given by the calls before this one, of the tool name. A bot whose answer was
+// lost lists its inbox or reads the mail again, so the first takes none and the second not the one it names. What
+// could not be taken is left for the next call, and this one goes on: a bot reads mail twice rather than never.
+func (t tasks) takeRead(ctx context.Context, name string, arguments json.RawMessage) {
+	if name == hubtool.ListInbox {
+		return
+	}
+	var again struct {
+		ID string `json:"id"`
+	}
+	if name == hubtool.ReadMail {
+		_ = json.Unmarshal(arguments, &again)
+	}
+	ctx, cancel := context.WithTimeout(ctx, takingLimit)
+	defer cancel()
+	for _, id := range t.service.toTake(t.grn) {
+		if id == again.ID {
+			continue
+		}
+		if err := t.take(ctx, id); err != nil {
+			t.service.cfg.Log.WarnContext(ctx, "mail a bot read could not be taken yet", "bot", t.grn, "error", err)
+			return
+		}
+		t.service.took(t.grn, id)
+	}
+}
+
+// take takes the mail id. One that is not there, or not the bot's to take, is done with.
+func (t tasks) take(ctx context.Context, id string) error {
+	path, err := t.path("/registered-bots/"+t.slug+"/mail/{}/taking", id)
 	if err != nil {
 		return err
 	}
-	err = m.as.send(ctx, call{method: http.MethodPost, path: path, scope: []string{scopeSend}, by: garamItself}, nil)
-	if errors.Is(err, hubtool.ErrUnsure) {
-		return nil
-	}
-	return err
+	return t.send(ctx, call{
+		method: http.MethodPost, path: path, scope: []string{scopeSend}, by: garamItself,
+		told: func(status int) (error, bool) {
+			return nil, status == http.StatusNotFound || status == http.StatusConflict
+		},
+	}, nil)
 }

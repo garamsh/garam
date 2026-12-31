@@ -363,7 +363,7 @@ func main() {
 				app.WithMoved(moving.Moved))),
 			app.Bound(app.NewWorkTaskService(worktask.Personal{
 				Store: cowork.TaskRecords(), People: hub.Participants, Pages: bottool.PersonalCowork{Nodes: cowork},
-			}, signedIn, moving.Moved)),
+			}, signedIn, moving)),
 			app.Bound(app.NewCoworkUnsentService(unsent)),
 			app.Bound(shares),
 			app.Bound(comments),

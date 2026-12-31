@@ -44,7 +44,7 @@ func (s *Store) TaskSources(_ context.Context) ([]personaltask.Page, error) {
 const moveBatch = 50
 
 // TasksMoved says a move of this run made the tasks, so the records
-// hold them.
+// hold them. Single pages it left without one do not take that back.
 func (s *Store) TasksMoved() bool { return s.tasksMoved.Load() }
 
 // MoveTasks makes a personal task of each page of the personal Cowork
@@ -54,17 +54,15 @@ func (s *Store) TasksMoved() bool { return s.tasksMoved.Load() }
 // version wrote. It can be run again, as after the keychain opens. It
 // lets the store go between batches.
 func (s *Store) MoveTasks(ctx context.Context) (_ personaltask.Copied, err error) {
-	defer func() {
-		if err == nil {
-			s.tasksMoved.Store(true)
-		}
-	}()
 	ids, failed, unread, err := s.moveList(ctx)
 	if err != nil {
 		return personaltask.Copied{}, err
 	}
 	done := personaltask.Copied{Failed: failed}
 	errs := []error{unread}
+	// whole stays while what fails is single pages (ADR-0475 decision
+	// 20): one that never reads must not keep every other task shut.
+	whole := true
 	for first := true; first || len(ids) > 0; first = false {
 		n := min(len(ids), moveBatch)
 		some := ids[:n]
@@ -76,6 +74,7 @@ func (s *Store) MoveTasks(ctx context.Context) (_ personaltask.Copied, err error
 		done.Failed = append(done.Failed, batch.Failed...)
 		if err != nil {
 			errs = append(errs, err)
+			whole = whole && errors.Is(err, personaltask.ErrLeft)
 			// A batch that wrote nothing would fail the rest alike.
 			if len(batch.Failed) == 0 {
 				copied := append(slices.Clone(batch.Made), batch.Again...)
@@ -90,6 +89,9 @@ func (s *Store) MoveTasks(ctx context.Context) (_ personaltask.Copied, err error
 		if s.between != nil {
 			s.between()
 		}
+	}
+	if whole {
+		s.tasksMoved.Store(true)
 	}
 	return done, errors.Join(errs...)
 }

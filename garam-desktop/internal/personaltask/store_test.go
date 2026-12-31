@@ -574,3 +574,47 @@ const (
 	goldenTask   = `{"format":1,"id":"p1","title":"write the report","text":"words","status":"review","assignee":"bot","accountable":"lead","next":"owner","requestedBy":"asker","due":{"start":"2027-01-05T09:00:00+09:00","end":"2027-01-06T09:00:00+09:00"},"origin":"chat/m1","links":["page/p1"],"moves":[{"id":"m1","move":"ask","by":"bot","at":"2026-12-28T09:00:00Z","status":"review","to":"owner","note":"which","question":"q1"}],"questions":[{"id":"q1","question":{"text":"which?","buttons":[{"label":"yes","kind":"primary","note":"go on"}]},"by":"bot","at":"2026-12-28T09:00:00Z","answer":{"button":0,"by":"owner","at":"2026-12-28T09:01:00Z"}},{"id":"q2","question":{"text":"and this?"},"by":"bot","at":"2026-12-28T09:00:00Z","withdrawnAt":"2026-12-28T09:03:00Z","answer":{"words":"no","by":"owner","at":"2026-12-28T09:03:00Z"}}],"later":{"owner":"2026-12-28T10:00:00Z"},"notices":{"owner":{"id":"n1","kind":"review","by":"bot","at":"2026-12-28T09:00:00Z","readAt":"2026-12-28T09:02:00Z"}},"doneAt":"2026-12-28T09:03:00Z","version":1,"written":1,"createdAt":"2026-12-28T08:00:00Z","changedAt":"2026-12-28T08:59:00Z","source":{"page":3,"digest":"bcd1d180be5b6ee53577528d5746e40b2eb7977e14bb32932c788dc1f5d9aa7f","version":1}}`
 	goldenDigest = "bcd1d180be5b6ee53577528d5746e40b2eb7977e14bb32932c788dc1f5d9aa7f"
 )
+
+func TestChange_HoldsToTheLimitsOnlyWhatItWrites(t *testing.T) {
+	f := newFolder(t)
+	long := taskPage("p1", "words")
+	long.Title = ""
+	f.copy(t, long)
+	change := func(edit func(*personaltask.Task)) error {
+		_, err := f.Change(t.Context(), "p1", 0, func(got *personaltask.Task) error {
+			edit(got)
+			return nil
+		})
+		return err
+	}
+	readers := make([]string, task.MaxReaders+1)
+	for i := range readers {
+		readers[i] = string(rune('a' + i))
+	}
+
+	require.NoError(t, change(func(got *personaltask.Task) { got.Status = task.StatusDoing }))
+	assert.ErrorIs(t, change(func(got *personaltask.Task) { got.Title = "two\nlines" }), task.ErrTitle)
+	assert.ErrorIs(t, change(func(got *personaltask.Task) { got.Text = strings.Repeat("x", task.MaxTextRunes+1) }), task.ErrTextLong)
+	assert.ErrorIs(t, change(func(got *personaltask.Task) { got.Due = &personaltask.Due{Start: "soon"} }), task.ErrDue)
+	assert.ErrorIs(t, change(func(got *personaltask.Task) { got.Links = []string{"a", "a"} }), task.ErrLinks)
+	assert.ErrorIs(t, change(func(got *personaltask.Task) { got.Readers = readers }), task.ErrReaders)
+}
+
+func TestListed_WaitsForTheTasksLock(t *testing.T) {
+	f := newFolder(t)
+	p := taskPage("p1", "words")
+	f.copy(t, p)
+	release, err := f.vault.Lock(t.Context(), "tasks")
+	require.NoError(t, err)
+	p.Title = "written"
+	listed := make(chan error)
+	go func() { listed <- f.Listed(t.Context(), nil, p, false) }()
+
+	select {
+	case <-listed:
+		t.Fatal("it listed while another held the tasks")
+	case <-time.After(50 * time.Millisecond):
+	}
+	require.NoError(t, release())
+	require.NoError(t, <-listed)
+}

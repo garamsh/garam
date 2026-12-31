@@ -379,6 +379,20 @@ func (v *Vault) SetCommentsAside(id, stamp string) error {
 	return v.removeFile(name)
 }
 
+// SetBlobAside renames the record name, as it is, to a name nothing
+// opens.
+func (v *Vault) SetBlobAside(name, stamp string) error {
+	file := name + ".blob" + ext
+	data, err := v.read(file)
+	if err != nil {
+		return err
+	}
+	if err := v.write(file+"."+stamp+asideExt, data); err != nil {
+		return err
+	}
+	return v.removeFile(file)
+}
+
 // Remove deletes every file of the page id: its page, versions, file,
 // log and comments, and no file of another ID.
 func (v *Vault) Remove(id string) error {

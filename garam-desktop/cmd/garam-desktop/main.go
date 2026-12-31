@@ -227,13 +227,14 @@ func main() {
 	accountService = app.WithOrganizationList(app.WithKeyringRead(
 		app.WithKeyringAsk(app.NewAccountServiceWith(signedIn, gate, speech, hub.Decisions, hooks), ask), keyringLocked),
 		hub.Organizations)
+	moving := app.NewTaskMoving(working, parts.ready, cowork, place.ClockSleep)
 	pages := app.WithKeyringAsk(app.WithUnlocked(app.NewCoworkPageService(cowork, signedIn, coworkNodes,
 		disk.OpenMenus(disk.MenusPath(cowork.Location())), hub.Messages),
 		func(ctx context.Context) error {
 			// A locked Cowork took none of the hub's documents at start.
-			return errors.Join(app.MoveDocuments(ctx, hub.Documents, cowork),
-				app.MoveTasks(ctx, parts.ready, cowork))
+			return errors.Join(app.MoveDocuments(ctx, hub.Documents, cowork), moving.Move(ctx))
 		}), ask)
+	pages = app.WithRestored(pages, moving.Move)
 	closing := app.NewClosingService(func(quiet bool) { wails.Event.Emit(app.AppClosing, quiet) }, func() { wails.Quit() },
 		app.WithRun(follow))
 	handed := follow.handed()
@@ -420,7 +421,7 @@ func main() {
 		}
 		// A keyring still locked leaves it to the unlock above.
 		if cowork.Locked() == nil {
-			if err := app.MoveTasks(working, parts.ready, cowork); err != nil {
+			if err := moving.Move(working); err != nil {
 				slog.Error("the personal tasks were not all moved", "error", err)
 			}
 		}

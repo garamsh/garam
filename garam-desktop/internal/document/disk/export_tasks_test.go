@@ -54,3 +54,36 @@ func (s *Store) StopList() {
 		return nil
 	}
 }
+
+// Between runs f between two batches of a move.
+func (s *Store) Between(f func()) { s.between = f }
+
+// MoveBatch is how many pages a move copies at a hold.
+const MoveBatch = moveBatch
+
+// StopPage refuses the writes of the page id's file.
+func (s *Store) StopPage(id string) {
+	s.vault.Fault = func(_, file string) error {
+		if file == id+".cw" {
+			return errors.New("stopped")
+		}
+		return nil
+	}
+}
+
+// ReservedIDs are the IDs of the bots' memory and of the trash.
+func (s *Store) ReservedIDs() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return []string{s.reservedID("memory"), s.reservedID("trash")}
+}
+
+// Reparent keeps the page id under parent.
+func (s *Store) Reparent(t *testing.T, id, parent string) {
+	t.Helper()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p := s.pages[id]
+	p.Parent = parent
+	require.NoError(t, s.seal(p))
+}

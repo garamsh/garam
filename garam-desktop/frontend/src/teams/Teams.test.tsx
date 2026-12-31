@@ -341,7 +341,7 @@ test("lays 200 teams out as a tree opened team by team, past five deep", async (
   expect(fold("f")).toBeNull();
 
   // Found by name from anywhere in the tree.
-  fireEvent.change(screen.getByLabelText("Find a team"), {
+  fireEvent.change(screen.getByLabelText("Search teams"), {
     target: { value: "f" },
   });
   expect(named("f")).toBeDefined();
@@ -632,7 +632,7 @@ test("keeps what was unfolded and searched after a team is opened and left", asy
 
   expect(within(list()).getByRole("button", { name: "web" })).toBeDefined();
 
-  const find = () => screen.getByRole("searchbox", { name: "Find a team" });
+  const find = () => screen.getByRole("searchbox", { name: "Search teams" });
   fireEvent.change(find(), { target: { value: "web" } });
   fireEvent.click(within(list()).getByRole("button", { name: "web" }));
   fireEvent.click(await screen.findByRole("button", { name: "Teams" }));

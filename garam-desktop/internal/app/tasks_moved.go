@@ -15,6 +15,7 @@ import (
 type TaskMover interface {
 	MoveTasks(ctx context.Context) (personaltask.Copied, error)
 	UnopenedTasks(ctx context.Context) ([]string, error)
+	TasksMoved() bool
 }
 
 // The waits before a move that failed is tried again.
@@ -95,7 +96,7 @@ func (m *TaskMoving) move(ctx context.Context) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.unmoved, m.unopened = done.Failed, unopened
-	m.moved = m.moved || err == nil
+	m.moved = m.moved || m.cowork.TasksMoved()
 	return err
 }
 

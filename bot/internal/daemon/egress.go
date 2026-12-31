@@ -61,25 +61,26 @@ type egressEntry struct {
 	err      error
 	attempts int
 	retryAt  time.Time
-	// pc are the addresses of the PC around this Linux it was resolved with.
+	// pc are the PC's addresses it was resolved with.
 	pc []netip.Prefix
 }
 
 // stands reports whether the entry is still what hosts resolve to at now: one that failed is until its
-// backoff has passed, and one that left a host out, which could be for an address of the PC around this
-// Linux, until the PC has others.
-func (e egressEntry) stands(hosts []string, now time.Time) bool {
+// backoff has passed, one that left a host out, which could be for an address of the PC's networks, until
+// the PC has others, and one with an address that is in a network of the PC's by now is not.
+func (e egressEntry) stands(hosts []string, now time.Time, pcs func() ([]netip.Prefix, error)) bool {
 	switch {
 	case !slices.Equal(e.hosts, hosts):
 		return false
 	case len(e.failed) > 0:
 		return now.Before(e.retryAt)
-	case len(e.dropped) > 0:
-		pc, err := pcaddress.FromEnvironment().Networks()
-		return err != nil || slices.Equal(pc, e.pc)
+	}
+	pc, err := pcs()
+	if err != nil || slices.Equal(pc, e.pc) {
+		return true
 	}
 
-	return true
+	return len(e.dropped) == 0 && !slices.ContainsFunc(e.rules, func(r workspace.EgressRule) bool { return !placeAllows(r.Prefix.Addr(), pc) })
 }
 
 // attemptsFor are the resolutions of hosts that failed one after another.
@@ -119,7 +120,7 @@ func (s *service) egressLocked(bot *declaration.Bot) egressEntry {
 	hosts := egressHosts(bot.Spec.Permissions.Egress)
 	previous := 0
 	if held, ok := s.egress[bot.Name]; ok {
-		if held.stands(hosts, s.opts.Now()) {
+		if held.stands(hosts, s.opts.Now(), s.pcAddresses) {
 			return held
 		}
 		previous = held.attemptsFor(hosts)
@@ -155,7 +156,7 @@ func (s *service) prepareEgress(name string, body []byte) {
 	held, ok := s.egress[name]
 	s.mu.Unlock()
 	if ok {
-		if held.stands(hosts, s.opts.Now()) {
+		if held.stands(hosts, s.opts.Now(), s.pcAddresses) {
 			return
 		}
 		previous = held.attemptsFor(hosts)
@@ -169,7 +170,7 @@ func (s *service) prepareEgress(name string, body []byte) {
 // resolveEntry resolves a declaration, scheduling the retry of a failure.
 func (s *service) resolveEntry(egress []declaration.EgressPermission, previous int) egressEntry {
 	entry := egressEntry{hosts: egressHosts(egress)}
-	entry.pc, entry.err = pcaddress.FromEnvironment().Networks()
+	entry.pc, entry.err = s.pcAddresses()
 	if entry.err != nil {
 		entry.failed = entry.hosts
 	} else {
@@ -209,10 +210,9 @@ func egressHosts(egress []declaration.EgressPermission) []string {
 }
 
 // resolveEgress resolves each declared host and keeps only the addresses the place's rule allows,
-// answering one rule per kept address (TCP, every port), the hosts that yielded none, and the hosts
-// that did not resolve. pc are the addresses of a PC around this Linux, which are refused with their networks.
+// answering one rule per kept address (TCP, every port), the hosts that yielded none, with why where
+// it is for the PC's networks, and the hosts that did not resolve. pc are the PC's addresses, which are refused with their networks.
 func (s *service) resolveEgress(egress []declaration.EgressPermission, pc []netip.Prefix) ([]workspace.EgressRule, []string, []string, error) {
-	host := hostAddresses()
 	resolve := s.egressResolver()
 	var rules []workspace.EgressRule
 	var dropped, failed []string
@@ -226,18 +226,23 @@ func (s *service) resolveEgress(egress []declaration.EgressPermission, pc []neti
 			}
 			continue
 		}
-		kept := 0
+		kept, ofPC := 0, false
 		for _, address := range addresses {
 			// Go answers an IPv4 address of /etc/hosts in its IPv6 form.
 			address = address.Unmap()
 			prefix := netip.PrefixFrom(address, address.BitLen())
-			if !placeAllows(address, host) || pcaddress.LeadsInto(pc, address) || slices.ContainsFunc(rules, func(r workspace.EgressRule) bool { return r.Prefix == prefix }) {
+			ofPC = ofPC || placeAllows(address, nil) && !placeAllows(address, pc)
+			if !placeAllows(address, pc) || slices.ContainsFunc(rules, func(r workspace.EgressRule) bool { return r.Prefix == prefix }) {
 				continue
 			}
 			rules = append(rules, workspace.EgressRule{Prefix: prefix, Protocol: workspace.ProtocolTCP})
 			kept++
 		}
-		if kept == 0 {
+		switch {
+		case kept > 0:
+		case ofPC:
+			dropped = append(dropped, e.Host+" (an address of this PC or of a network it is on)")
+		default:
 			dropped = append(dropped, e.Host)
 		}
 	}
@@ -246,34 +251,29 @@ func (s *service) resolveEgress(egress []declaration.EgressPermission, pc []neti
 }
 
 // placeAllows reports whether the place's rule lets a workspace reach addr: a public IPv4 address
-// (publicaddr.Is) that is none of the host's own. IPv6 is outside the rule whole: the place has no
+// (publicaddr.Is) that is none of the PC's own and in none of their networks, pc. IPv6 is outside the rule whole: the place has no
 // IPv6 rule, as the container provider's filter refuses every IPv6 destination.
-func placeAllows(addr netip.Addr, host []netip.Addr) bool {
-	return addr.Is4() && publicaddr.Is(addr) && !slices.Contains(host, addr)
+func placeAllows(addr netip.Addr, pc []netip.Prefix) bool {
+	return addr.Is4() && publicaddr.Is(addr) && !pcaddress.LeadsInto(pc, addr)
 }
 
-// hostAddresses are the host's own non-loopback IPv4 addresses, which the place's rule refuses.
-func hostAddresses() []netip.Addr {
-	addresses, err := net.InterfaceAddrs()
+// pcAddresses are the PC's IPv4 addresses now, which are all that placeAllows asks for, each with its network's
+// prefix length: those of this machine and, in a Linux of garam's own, those told of the PC around it.
+func (s *service) pcAddresses() ([]netip.Prefix, error) {
+	told, err := pcaddress.FromEnvironment().Networks()
 	if err != nil {
-		return nil
+		return nil, err
 	}
-	var host []netip.Addr
-	for _, address := range addresses {
-		ipnet, ok := address.(*net.IPNet)
-		if !ok {
-			continue
-		}
-		v4 := ipnet.IP.To4()
-		if v4 == nil || v4.IsLoopback() {
-			continue
-		}
-		if addr, ok := netip.AddrFromSlice(v4); ok {
-			host = append(host, addr)
-		}
+	read := s.opts.HostAddresses
+	if read == nil {
+		read = pcaddress.Here
+	}
+	here, err := read()
+	if err != nil {
+		return nil, err
 	}
 
-	return host
+	return slices.DeleteFunc(slices.Concat(told, here), func(p netip.Prefix) bool { return !p.Addr().Is4() }), nil
 }
 
 // egressConditionLocked is the Bot's EgressNarrowed condition, and whether the daemon writes one:

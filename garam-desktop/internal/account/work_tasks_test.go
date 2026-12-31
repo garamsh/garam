@@ -28,6 +28,8 @@ const newTask = "7b0c6c1e-2f63-4a55-9a3d-4c2f9c6b1a10"
 type workAPI struct {
 	signIn shopAPI
 	asked  []string
+	// endless answers a next page of the questions every time.
+	endless bool
 }
 
 func workTask(id string) map[string]any {
@@ -85,8 +87,13 @@ func (a *workAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case path == "/v1/orgs/acme/tasks/t/moves" && r.Method == http.MethodGet:
 		answer(http.StatusOK, map[string]any{"moves": []any{move("m2"), move("m1")}})
 	case path == "/v1/orgs/acme/tasks/t/questions":
-		answer(http.StatusOK, map[string]any{"questions": []any{map[string]any{"id": "q", "text": "Which?",
-			"buttons": []any{}, "by": apiPerson("u-9"), "at": placedAt, "yours": true}}})
+		id := map[bool]string{true: "q", false: "q2"}[first]
+		out := map[string]any{"questions": []any{map[string]any{"id": id, "text": "Which?",
+			"buttons": []any{}, "by": apiPerson("u-9"), "at": placedAt, "yours": true}}}
+		if first || a.endless {
+			out["nextPageToken"] = "q"
+		}
+		answer(http.StatusOK, out)
 	case path == "/v1/orgs/acme/tasks/t/comments" && r.Method == http.MethodGet:
 		out := map[string]any{"comments": []any{comment("c2")}}
 		if first {
@@ -99,7 +106,9 @@ func (a *workAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		answer(http.StatusOK, map[string]any{"previews": []any{
 			map[string]any{"link": "page:acme/d", "state": "read", "kind": "page", "title": "Draft"}}})
 	case path == "/v1/orgs/acme/tasks" && r.Method == http.MethodPost:
-		answer(http.StatusCreated, workTask("n"))
+		out := workTask("n")
+		out["unshared"] = []any{map[string]any{"link": "page:acme/d", "mayShare": true}}
+		answer(http.StatusCreated, out)
 	case path == "/v1/orgs/acme/tasks/t/moves":
 		w.Header().Set("Content-Type", "application/problem+json")
 		w.WriteHeader(http.StatusConflict)
@@ -145,8 +154,10 @@ func TestOrgWorkTask_ReadsItWithWhatHappenedTheEarliestFirst(t *testing.T) {
 	assert.Equal(t, []string{"start"}, got.Task.Moves)
 	require.Len(t, got.Moves, 2)
 	assert.Equal(t, "m1", got.Moves[0].ID)
-	require.Len(t, got.Questions, 1)
+	require.Len(t, got.Questions, 2)
 	assert.True(t, got.Questions[0].Yours)
+	assert.Equal(t, "q2", got.Questions[1].ID)
+	assert.False(t, got.MoreQuestions)
 	require.Len(t, got.Comments, 2)
 	assert.Equal(t, "c2", got.Comments[1].ID)
 	assert.False(t, got.MoreComments)
@@ -205,4 +216,22 @@ func TestOrgInbox_ReadsEveryPageAndMarksRows(t *testing.T) {
 	assert.Equal(t, 2, got.Yours)
 	require.Len(t, api.asked, 1)
 	assert.Contains(t, api.asked[0], `{"ids":["r1"],"read":true}`)
+}
+
+func TestOrgWorkTask_SaysThereAreMoreQuestionsThanItRead(t *testing.T) {
+	c := (&workAPI{endless: true}).client(t)
+
+	got, err := c.OrgWorkTask(t.Context(), "acme", "t")
+
+	require.NoError(t, err)
+	assert.True(t, got.MoreQuestions)
+}
+
+func TestOrgWorkCreate_AnswersWhatTheAssigneeCannotRead(t *testing.T) {
+	c := (&workAPI{}).client(t)
+
+	got, err := c.OrgWorkCreate(t.Context(), "acme", worktask.Draft{ID: newTask, Title: "Plans"})
+
+	require.NoError(t, err)
+	assert.Equal(t, []worktask.Unshared{{Link: "page:acme/d", MayShare: true}}, got.Unshared)
 }

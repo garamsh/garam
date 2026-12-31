@@ -21,6 +21,9 @@ import (
 // tasksListed each.
 const listPages = 10
 
+// questionPages is how many pages of a task's questions are read.
+const questionPages = 10
+
 // OrgWorkList reads the open or the done tasks that name the person in
 // every organization, or in only where it is given.
 func (c *Client) OrgWorkList(ctx context.Context, only string, done bool) (worktask.List, error) {
@@ -108,15 +111,25 @@ func (c *Client) OrgWorkTask(ctx context.Context, org, id string) (worktask.Deta
 	out.MoreMoves = moves.JSON200.NextPageToken != nil
 
 	records := platformsdk.PageSize(recordsRead)
-	asked, err := api.ListTaskQuestionsWithResponse(ctx, org, id, &platformsdk.ListTaskQuestionsParams{PageSize: &records})
-	if err != nil {
-		return worktask.Detail{}, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
+	asking := &platformsdk.ListTaskQuestionsParams{PageSize: &records}
+	// The earliest asked come first, so the open one is often past the
+	// first page.
+	for range questionPages {
+		resp, err := api.ListTaskQuestionsWithResponse(ctx, org, id, asking)
+		if err != nil {
+			return worktask.Detail{}, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
+		}
+		page, err := taskAnswer[worktask.Detail](nil, resp.HTTPResponse, resp.Body, resp.JSON200, resp.JSON200 != nil)
+		if err != nil {
+			return worktask.Detail{}, err
+		}
+		out.Questions = append(out.Questions, page.Questions...)
+		out.MoreQuestions = resp.JSON200.NextPageToken != nil
+		if !out.MoreQuestions {
+			break
+		}
+		asking.PageToken = resp.JSON200.NextPageToken
 	}
-	questions, err := taskAnswer[worktask.Detail](nil, asked.HTTPResponse, asked.Body, asked.JSON200, asked.JSON200 != nil)
-	if err != nil {
-		return worktask.Detail{}, err
-	}
-	out.Questions = append(out.Questions, questions.Questions...)
 
 	params := &platformsdk.ListTaskCommentsParams{PageSize: &records}
 	for range commentPages {

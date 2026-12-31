@@ -166,11 +166,13 @@ func Received(listed []OrgMail) []Mail {
 // Messages is the messages of one bot.
 type Messages interface {
 	Send(ctx context.Context, m Message) (Sent, error)
-	// Inbox answers the bot's mail, the oldest first.
-	Inbox(ctx context.Context) ([]Mail, error)
+	// Inbox answers the bot's mail, the oldest first, and whether there is more than it read.
+	Inbox(ctx context.Context) ([]Mail, bool, error)
 	// TeamMail answers what was written to the teams the bot receives for and nobody has answered, the oldest
 	// first, and whether there may be more than it read. Reading one marks nothing: it is taken by answering it.
 	TeamMail(ctx context.Context) ([]Mail, bool, error)
+	// MarkRead marks the mail id, which the bot is about to be answered with. A place that cannot tell whether an
+	// answer arrived marks it at the bot's next call, and lists it until then.
 	MarkRead(ctx context.Context, id string) error
 }
 

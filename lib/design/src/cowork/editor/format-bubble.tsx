@@ -21,6 +21,7 @@ import { createPortal } from "react-dom";
 import { safeHref } from "./caret";
 import { composing } from "./composing";
 import { keyLabel } from "../page/more";
+import { ariaKeys } from "../../lib/keys";
 
 // The words the bubble says, in the reader's language.
 export type FormatWord =
@@ -273,7 +274,7 @@ export function FormatBubble({
             <button
               type="button"
               onClick={beginComment}
-              aria-keyshortcuts="Control+Alt+C"
+              aria-keyshortcuts={ariaKeys("Control+Alt+C")}
               title={`${comment.label} (${keyLabel("c")})`}
               className="flex h-8 items-center gap-1.5 rounded-md px-2 text-sm hover:bg-muted touch:h-11"
             >

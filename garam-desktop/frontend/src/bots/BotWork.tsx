@@ -12,7 +12,7 @@ import { useFormat, useT } from "../i18n";
 import { RowsLoading } from "../components/Loading";
 import type { Bot, FinishedTask, WorkItem } from "../core/place";
 import { dayClock } from "../lib/dayClock";
-import { clock, stateOf } from "./state";
+import { clock, stateOf, taskName } from "./state";
 import { TaskSummary } from "./TaskSummary";
 import { wokeWords } from "../core/wokeWords";
 import { usePolled } from "../lib/usePolled";
@@ -59,7 +59,7 @@ export function BotWork({
   const done: Done[] = [
     ...(finished ?? []).map((task) => ({
       key: `${task.finishedAt} ${task.summary}`,
-      summary: task.summary,
+      summary: taskName(task.summary, t),
       at: task.finishedAt,
       failed: task.outcome === "failed",
       links: task.links,
@@ -68,7 +68,7 @@ export function BotWork({
       .filter((item) => item.state !== RUNNING && item.endedAt)
       .map((item) => ({
         key: item.id,
-        summary: item.summary,
+        summary: taskName(item.summary, t),
         at: item.endedAt ?? "",
         failed: item.state === "failed",
         links: undefined,
@@ -115,7 +115,7 @@ export function BotWork({
       (new Date(when).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) /
         86_400_000,
     );
-    const time = format.time(at, { hour: "2-digit", minute: "2-digit" });
+    const time = format.time(at, { hour: "numeric", minute: "2-digit" });
     if (days === 0) return `${t("work.today")} ${time}`;
     if (days === 1) return `${t("work.tomorrow")} ${time}`;
     return format.date(at, { month: "short", day: "numeric" });
@@ -159,7 +159,7 @@ export function BotWork({
                 >
                   <Dot kind={state.kind} />
                   <span className="min-w-0 flex-1 truncate">
-                    {current.summary}
+                    {taskName(current.summary, t)}
                   </span>
                   {open ? (
                     <ChevronDownIcon
@@ -173,7 +173,10 @@ export function BotWork({
                     />
                   )}
                 </button>
-                <QuoteButton words={current.summary} quote={quote} />
+                <QuoteButton
+                  words={taskName(current.summary, t)}
+                  quote={quote}
+                />
               </div>
               {open && steps.length > 0 && (
                 <ol

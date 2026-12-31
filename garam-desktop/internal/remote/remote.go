@@ -215,13 +215,6 @@ type device struct {
 // self is the device as its entry has it.
 func (d device) self() (format.Device, bool) { return d.list.Device(d.Device) }
 
-// reachable is the listed device of id that this PC speaks with. It speaks
-// with no browser, whoever added one to the list (ADR-0476).
-func (d device) reachable(id format.Hash) (format.Device, bool) {
-	one, ok := d.list.Reachable(id)
-	return one, ok && one.Kind != format.KindBrowser
-}
-
 // document is the newest key document of a listed device: the last one
 // taken, else the one of its entry.
 func (d device) document(id format.Hash, of format.Device) format.Signed {

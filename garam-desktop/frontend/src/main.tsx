@@ -10,10 +10,12 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { restore, unpack } from "@garam/design/hooks/use-handed";
 import { TitleHints } from "@garam/design/ui/title-hints";
+import { macKeys } from "@garam/design/lib/keys";
 
 import { App } from "./App";
 import { CloseGuard } from "./computer/CloseGuard";
-import { LanguageProvider } from "./i18n";
+import { LanguageProvider, nameComputer } from "./i18n";
+import { LINUX, PlatformContext } from "./lib/platform";
 import { core } from "./core/place";
 import { refuseDrop } from "./refuse-drop";
 import { undoWriting } from "./undo-writing";
@@ -37,14 +39,25 @@ const { page, missed } = await core.takeHanded().catch((error: unknown) => {
 });
 if (page) restore(unpack(page));
 
+// Asked once, ahead of the first screen: what this computer runs stands
+// for the run.
+const platform = await core.platform().catch((error: unknown) => {
+  console.error("what this computer runs is not known", error);
+  return LINUX;
+});
+nameComputer(platform.os);
+macKeys(platform.os === "darwin");
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <LanguageProvider core={core}>
-      <VersionChange core={core} missed={missed}>
-        <App core={core} />
-      </VersionChange>
-      <CloseGuard core={core} />
-      <TitleHints />
-    </LanguageProvider>
+    <PlatformContext.Provider value={platform}>
+      <LanguageProvider core={core}>
+        <VersionChange core={core} missed={missed}>
+          <App core={core} />
+        </VersionChange>
+        <CloseGuard core={core} />
+        <TitleHints />
+      </LanguageProvider>
+    </PlatformContext.Provider>
   </StrictMode>,
 );

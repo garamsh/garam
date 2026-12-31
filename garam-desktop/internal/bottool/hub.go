@@ -216,8 +216,8 @@ func (m messagesAs) TeamMail(ctx context.Context) ([]hubtool.Mail, bool, error) 
 	return mail, more, m.service.took(ctx, m.call, len(mail) > 0)
 }
 
-// Inbox implements hubtool.Messages.
-func (m messagesAs) Inbox(ctx context.Context) ([]hubtool.Mail, error) {
+// Inbox implements hubtool.Messages. It reads the whole inbox.
+func (m messagesAs) Inbox(ctx context.Context) ([]hubtool.Mail, bool, error) {
 	all, err := m.service.messages.Inbox(ctx, m.call.Bot)
 	out := make([]hubtool.Mail, 0, len(all))
 	given, marks := m.gives(), message.Marks(0)
@@ -226,7 +226,7 @@ func (m messagesAs) Inbox(ctx context.Context) ([]hubtool.Mail, error) {
 		// Of an isolated bot nothing more is read.
 		is, failed := m.service.open(ctx, m.call)
 		if failed != nil {
-			return nil, failed
+			return nil, false, failed
 		}
 		open = is
 	}
@@ -234,14 +234,14 @@ func (m messagesAs) Inbox(ctx context.Context) ([]hubtool.Mail, error) {
 		for i, one := range all {
 			started, failed := m.service.messages.PressedFor(ctx, m.call.Bot, m.call.Task, one.ID)
 			if failed != nil {
-				return nil, failed
+				return nil, false, failed
 			}
 			if pressed[i] = started; started {
 				continue
 			}
 			no, failed := m.notAsked(ctx, one)
 			if failed != nil {
-				return nil, failed
+				return nil, false, failed
 			}
 			refused[i] = no
 		}
@@ -266,7 +266,7 @@ func (m messagesAs) Inbox(ctx context.Context) ([]hubtool.Mail, error) {
 		default:
 			instead, err := m.service.stands(ctx, m.call, one.Marks)
 			if err != nil {
-				return nil, err
+				return nil, false, err
 			}
 			if instead != "" {
 				body = instead
@@ -279,9 +279,9 @@ func (m messagesAs) Inbox(ctx context.Context) ([]hubtool.Mail, error) {
 		})
 	}
 	if err != nil {
-		return out, err
+		return out, false, err
 	}
-	return out, m.service.tookMarked(ctx, m.call, marks)
+	return out, false, m.service.tookMarked(ctx, m.call, marks)
 }
 
 // notAsked says whether one is mail that a bot with no sandbox is not
@@ -494,7 +494,7 @@ func (a coworkAs) linked(id string) bool {
 	}
 	// hubtool refused arguments it cannot read before it asked.
 	_ = json.Unmarshal(a.call.Arguments, &args)
-	return a.call.Name == hubtool.ReadNode && args.ID != id
+	return a.call.Name == hubtool.ReadNode && tasktool.PageOf(args.ID) != id
 }
 
 // keyed is d under the ID its node is to take.
@@ -512,6 +512,8 @@ func (a coworkAs) Children(ctx context.Context, parent string) ([]hubtool.Node, 
 
 // Node implements hubtool.Cowork.
 func (a coworkAs) Node(ctx context.Context, id string) (hubtool.Node, error) {
+	// A task answers a page by a link to it.
+	id = tasktool.PageOf(id)
 	n, err := a.cowork.Node(ctx, a.call.Bot, id)
 	if err == nil && !a.limited && a.linked(id) {
 		shown, err := a.shownPath(ctx, hubNode(n), map[string][]document.Node{})

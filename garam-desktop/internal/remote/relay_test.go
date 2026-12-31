@@ -243,7 +243,7 @@ func (r sessionOf) Begin(ctx context.Context, entry format.Signed, replaces *for
 			return remote.ErrSignInAgain
 		}
 	}
-	list, err := format.ReadList(r.account, []format.Signed{entry}, nil)
+	list, err := format.ReadList(r.account, []format.Signed{entry})
 	if err != nil {
 		return err
 	}
@@ -474,11 +474,11 @@ func (r sessionOf) Send(_ context.Context, e format.Envelope, wake bool) error {
 	if err != nil {
 		return err
 	}
-	from, ok := r.list.Reachable(head.From)
+	from, ok := r.list.Device(head.From)
 	if !ok || r.claimed[r.session] != head.From {
 		return errorx.New(errorx.KindPermissionDenied, "other device")
 	}
-	if _, ok := r.list.Reachable(head.To); !ok {
+	if _, ok := r.list.Device(head.To); !ok {
 		return errorx.New(errorx.KindInvalidArgument, "recipient")
 	}
 	if head.To == r.full {

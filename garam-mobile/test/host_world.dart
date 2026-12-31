@@ -117,7 +117,7 @@ class _Own {
     keys: [
       for (final (number, key) in keys)
         ReceivingKey(key: key.publicKey, number: number, suites: const [1]),
-      // The browser's suite, which a PC opens and a phone does not.
+      // P-256, which a PC opens and a phone does not.
       if (kind == Kind.pc)
         ReceivingKey(key: _p256.publicKey, number: 2, suites: const [2]),
     ],

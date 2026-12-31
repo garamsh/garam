@@ -15,6 +15,10 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // @ts-ignore: Unused imports
 import * as automation$0 from "../automation/models.js";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as $models from "./models.js";
+
 /**
  * Automation answers one automation.
  */
@@ -31,10 +35,10 @@ export function AutomationFolder(): $CancellablePromise<string> {
 }
 
 /**
- * AutomationUnusable is the word for why a request from outside cannot
- * start an automation of bot, empty where one can.
+ * AutomationUnusable is why a request from outside cannot start an
+ * automation of bot, empty where one can.
  */
-export function AutomationUnusable(bot: string): $CancellablePromise<string> {
+export function AutomationUnusable(bot: string): $CancellablePromise<$models.RequestBarrier> {
     return $Call.ByID(2152894810, bot);
 }
 

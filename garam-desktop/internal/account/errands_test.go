@@ -1,6 +1,7 @@
 package account_test
 
 import (
+	"cmp"
 	"encoding/base64"
 	"encoding/json"
 	"io"
@@ -38,6 +39,8 @@ var errandRoutes = regexp.MustCompile(`^(PUT|POST) /v1/me/errands/[^/]+/(keep|as
 // errandGaram answers an errand's routes, and keeps which exchange each
 // request's token came of, by the number the token names.
 type errandGaram struct {
+	// holder is the errand the task names, the run's own where empty.
+	holder string
 	mu     sync.Mutex
 	calls  []errandCall
 	bodies map[string]string
@@ -108,7 +111,7 @@ func (g *errandGaram) handle(w http.ResponseWriter, r *http.Request, path string
 			task["previews"] = g.previews
 		}
 		task["errand"] = map[string]any{
-			"id": errandID, "state": "working", "bot": map[string]any{"id": errandBot, "name": "Scout", "bot": true}, "owner": kim,
+			"id": cmp.Or(g.holder, errandID), "state": "working", "bot": map[string]any{"id": errandBot, "name": "Scout", "bot": true}, "owner": kim,
 			"question": map[string]any{
 				"id": "eq", "kind": "copy", "length": 90, "at": "2026-12-22T09:00:00Z", "yours": false,
 				"by":     map[string]any{"id": errandBot, "name": "Scout", "bot": true},
@@ -242,6 +245,17 @@ func TestErrands_ReadsWhatGaramRefusesARun(t *testing.T) {
 		bots.issuer.Refuses = func(string) bool { return true }
 		require.ErrorIs(t, run.Keep(t.Context()), errand.ErrOver)
 	})
+}
+
+// A question another errand holds is not this run's to read.
+func TestErrands_ReadsNoQuestionOfAnotherErrandAsItsOwn(t *testing.T) {
+	run, g, _, _ := errandRun(t)
+	g.holder = "another"
+
+	_, asked, err := run.Task(t.Context())
+
+	require.NoError(t, err)
+	assert.Nil(t, asked)
 }
 
 // A passage goes with the question the errand holds now: that of another

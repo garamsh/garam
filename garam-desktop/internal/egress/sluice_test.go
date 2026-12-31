@@ -1,3 +1,7 @@
+//go:build unix
+
+// These tests run sluice, which is not built for Windows.
+
 package egress_test
 
 import (
@@ -20,6 +24,9 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/egress"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
 )
+
+// tomorrow is when a day ends whose tokens are used up.
+var tomorrow = time.Now().UTC().Truncate(24 * time.Hour).Add(24 * time.Hour)
 
 // sluice starts the gateway of the release the app ships in a folder of
 // its own.
@@ -74,21 +81,6 @@ func ask(t *testing.T, dir, bot, name, placeholder string) (int, string) {
 	said, err := io.ReadAll(a.Body)
 	require.NoError(t, err)
 	return a.StatusCode, string(said)
-}
-
-// modelSite is a site no name server resolves, so that a request the
-// gateway carries ends there.
-const modelSite = "model.invalid"
-
-func modelKey(bot string) secret.Copy {
-	return secret.Copy{Bot: bot, Value: "made-up", LLM: &secret.LLM{Provider: secret.ProviderAnthropic, AllowedModels: []string{"m"}},
-		Binding: secret.Binding{Secret: "claude", Gateway: secret.GatewayName("claude", bot), Model: secret.ProviderAnthropic,
-			Placeholder: secret.StandIn("claude", bot), Sites: []string{modelSite}}}
-}
-
-func httpSecret(id, bot string, sites ...string) secret.Copy {
-	return secret.Copy{Bot: bot, Value: "other", Binding: secret.Binding{Secret: id, Gateway: secret.GatewayName(id, bot),
-		Placeholder: secret.StandIn(id, bot), Sites: sites}}
 }
 
 // The gateway carries a model key's request only to a host its workspace

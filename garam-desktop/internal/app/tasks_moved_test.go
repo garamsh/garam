@@ -17,11 +17,13 @@ import (
 // mover fails its moves with fails, in turn, and then makes them.
 type mover struct {
 	moves int
-	fails []error
+	fails  []error
+	failed bool
 }
 
 func (m *mover) MoveTasks(context.Context) (personaltask.Copied, error) {
 	m.moves++
+	m.failed = len(m.fails) > 0
 	if len(m.fails) == 0 {
 		return personaltask.Copied{}, nil
 	}
@@ -29,6 +31,9 @@ func (m *mover) MoveTasks(context.Context) (personaltask.Copied, error) {
 	m.fails = m.fails[1:]
 	return personaltask.Copied{Failed: []string{"p1"}}, err
 }
+
+// A mover that failed has moved nothing.
+func (m *mover) TasksMoved() bool { return m.moves > 0 && len(m.fails) == 0 && !m.failed }
 
 func (m *mover) UnopenedTasks(context.Context) ([]string, error) { return []string{"t1"}, nil }
 

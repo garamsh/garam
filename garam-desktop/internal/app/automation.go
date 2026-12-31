@@ -5,7 +5,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/garam-desktop/internal/automation"
+	"github.com/garamsh/garam/garam-desktop/internal/errand"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 )
 
@@ -69,10 +71,37 @@ func (s *AutomationService) ReplaceAutomationSecret(ctx context.Context, id stri
 	return s.automations.ReplaceSecret(ctx, id)
 }
 
-// AutomationUnusable is the word for why a request from outside cannot
-// start an automation of bot, empty where one can.
-func (s *AutomationService) AutomationUnusable(ctx context.Context, bot string) (string, error) {
-	return s.automations.Unusable(ctx, bot)
+// RequestBarrier is why a request from outside cannot start an
+// automation of a bot. The page words each one, so that a reason added
+// here does not build until it has its words.
+type RequestBarrier string
+
+// The reasons this PC's core and its daemon give. The daemon may give
+// one not listed, which the page says no more of.
+const (
+	BarrierSignedOut         RequestBarrier = automation.ReasonSignedOut
+	BarrierOrganization      RequestBarrier = automation.ReasonOrganization
+	BarrierSubscription      RequestBarrier = automation.ReasonSubscription
+	BarrierUnisolated        RequestBarrier = automation.ReasonUnisolated
+	BarrierDeveloperMode     RequestBarrier = automation.ReasonDeveloperMode
+	BarrierChecking          RequestBarrier = automation.ReasonChecking
+	BarrierDaemonOlder       RequestBarrier = RequestBarrier(errand.ReasonDaemonOlder)
+	BarrierPaused            RequestBarrier = RequestBarrier(errand.ReasonPaused)
+	BarrierWorkspace         RequestBarrier = RequestBarrier(errand.ReasonWorkspace)
+	BarrierKeyGiven          RequestBarrier = RequestBarrier(errand.ReasonKeyGiven)
+	BarrierKeyLimit          RequestBarrier = RequestBarrier(errand.ReasonKeyLimit)
+	BarrierEngineUnanswered  RequestBarrier = RequestBarrier(errand.ReasonUnanswered)
+	BarrierEngineNotConfined RequestBarrier = v1alpha1.ReasonEngineNotConfined
+	BarrierEngineManaged     RequestBarrier = v1alpha1.ReasonEngineManaged
+	BarrierPlanNotPersonal   RequestBarrier = v1alpha1.ReasonPlanNotPersonal
+	BarrierSignInNeeded      RequestBarrier = v1alpha1.ReasonSignInNeeded
+)
+
+// AutomationUnusable is why a request from outside cannot start an
+// automation of bot, empty where one can.
+func (s *AutomationService) AutomationUnusable(ctx context.Context, bot string) (RequestBarrier, error) {
+	reason, err := s.automations.Unusable(ctx, bot)
+	return RequestBarrier(reason), err
 }
 
 // fireEvery is how often the due automations are looked for, and

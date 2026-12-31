@@ -496,3 +496,16 @@ from the code each touches.
 - 2026-12-28 — decision 15 reads out a pressed request in the turn the
   press started, which is what the tools read out: the text stays in the
   conversation of that chat, and a later turn of it bears no mark.
+- 2026-12-28 — decision 3 says the system's window shows the bots'
+  names as the app gave them, which was wrong when written: the words of
+  a command are its caller's to choose. The window shows a fixed
+  sentence, and the app names the bots on its own screen before it.
+- 2026-12-28 — decision 4 says turning isolation on asks for no
+  password, which read alone was wrong of one case when written: from a
+  session that is not the active one at the PC it asks for an
+  administrator's.
+- 2026-12-31 — decision 27 says an earlier version of garam knows no
+  entry of this ADR and runs every bot isolated, which was wrong when
+  written of a version that reads the entries and has no way to remove
+  them: a bot stays without isolation under it. Every bot's isolation is
+  turned on before going back to such a version.

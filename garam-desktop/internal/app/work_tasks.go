@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"slices"
 
 	"github.com/garamsh/garam/garam-desktop/internal/document/page"
 	"github.com/garamsh/garam/garam-desktop/internal/worktask"
@@ -27,20 +28,27 @@ type OrgWorkTasks interface {
 type WorkTaskService struct {
 	own  worktask.Personal
 	orgs OrgWorkTasks
-	// moved says the personal tasks have left the pages.
-	moved func() bool
+	move PersonalMove
+}
+
+// PersonalMove is how far the personal tasks' move off the pages is.
+// TaskMoving is it.
+type PersonalMove interface {
+	// Moved says the personal tasks have left the pages.
+	Moved() bool
+	Left() (unmoved, unopened []string)
 }
 
 // NewWorkTaskService returns the service. It answers no personal task
-// until moved does.
-func NewWorkTaskService(own worktask.Personal, orgs OrgWorkTasks, moved func() bool) *WorkTaskService {
-	return &WorkTaskService{own: own, orgs: orgs, moved: moved}
+// until move says they have moved.
+func NewWorkTaskService(own worktask.Personal, orgs OrgWorkTasks, move PersonalMove) *WorkTaskService {
+	return &WorkTaskService{own: own, orgs: orgs, move: move}
 }
 
 // ofRecords runs a call on the personal tasks.
 func ofRecords[T any](s *WorkTaskService, call func() (T, error)) (T, error) {
 	var none T
-	if !s.moved() {
+	if !s.move.Moved() {
 		return none, worktask.ErrNotMoved
 	}
 	out, err := call()
@@ -54,13 +62,22 @@ func ofRecords[T any](s *WorkTaskService, call func() (T, error)) (T, error) {
 // every space. Where one part cannot be read it answers the other and
 // says so.
 func (s *WorkTaskService) List(ctx context.Context, done bool) (worktask.List, error) {
-	out := worktask.List{Tasks: []worktask.Task{}, Orgs: []worktask.OrgRead{}, Moving: !s.moved()}
-	if !out.Moving {
-		own, err := s.own.List(ctx, done)
-		if err != nil && !page.IsLocked(err) {
+	out := worktask.List{Tasks: []worktask.Task{}, Orgs: []worktask.OrgRead{}, Moving: !s.move.Moved()}
+	out.Locked = page.IsLocked(s.own.Store.Locked())
+	if !out.Moving && !out.Locked {
+		own, unopened, err := s.own.List(ctx, done)
+		switch {
+		case page.IsLocked(err):
+			out.Locked = true
+		case err != nil:
 			return worktask.List{}, refusedOwn(err)
 		}
 		out.Tasks = append(out.Tasks, own...)
+		unmoved, _ := s.move.Left()
+		// A record that does not open fails its page's move too.
+		lacking := slices.Concat(unmoved, unopened)
+		slices.Sort(lacking)
+		out.Unopened = len(slices.Compact(lacking))
 	}
 	waiting, cancel := context.WithTimeout(ctx, orgListWait)
 	defer cancel()

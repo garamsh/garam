@@ -39,6 +39,7 @@ import * as OrganizationService from "./organizationservice.js";
 import * as ParticipantService from "./participantservice.js";
 import * as PersonalBotService from "./personalbotservice.js";
 import * as PlaceService from "./placeservice.js";
+import * as PlatformService from "./platformservice.js";
 import * as RegisteredBotService from "./registeredbotservice.js";
 import * as RemoteScreenService from "./remotescreenservice.js";
 import * as ScreenService from "./screenservice.js";
@@ -93,6 +94,7 @@ export {
     ParticipantService,
     PersonalBotService,
     PlaceService,
+    PlatformService,
     RegisteredBotService,
     RemoteScreenService,
     ScreenService,
@@ -119,7 +121,9 @@ export {
     ListingState,
     LoginState,
     MemoryState,
+    NoBots,
     PackageReason,
+    RequestBarrier,
     SecretState,
     StartOutcome
 } from "./models.js";
@@ -161,6 +165,7 @@ export type {
     OwnSkill,
     PersonalBotSwitch,
     PersonalBotTrouble,
+    Platform,
     PreparedUpdate,
     PublicRef,
     PublicSkill,

@@ -101,7 +101,7 @@ func (c *Client) WatchScreen(ctx context.Context, bot, target string, frame func
 	transport := &http.Transport{
 		DisableKeepAlives: true,
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			return (&net.Dialer{}).DialContext(ctx, "unix", socket)
+			return dial(ctx, socket)
 		},
 	}
 	defer transport.CloseIdleConnections()

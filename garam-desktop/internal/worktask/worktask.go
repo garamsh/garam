@@ -52,6 +52,16 @@ type Task struct {
 	Last      Move       `json:"last"`
 	CreatedAt time.Time  `json:"createdAt"`
 	DoneAt    *time.Time `json:"doneAt,omitempty"`
+	// Unshared are the linked pages the assignee cannot read. Only the
+	// answer to the request that gave the task carries it.
+	Unshared []Unshared `json:"unshared,omitempty"`
+}
+
+// Unshared is a linked page the assignee cannot read, and whether the
+// person may share it with them.
+type Unshared struct {
+	Link     string `json:"link"`
+	MayShare bool   `json:"mayShare"`
 }
 
 // Move is one thing that happened to a task.
@@ -122,9 +132,11 @@ type Detail struct {
 	Moves     []Move        `json:"moves"`
 	Questions []Question    `json:"questions"`
 	Comments  []Comment     `json:"comments"`
-	// MoreMoves and MoreComments say that not all of them are here.
-	MoreMoves    bool `json:"moreMoves"`
-	MoreComments bool `json:"moreComments"`
+	// MoreMoves, MoreQuestions and MoreComments say that not all of them
+	// are here.
+	MoreMoves     bool `json:"moreMoves"`
+	MoreQuestions bool `json:"moreQuestions"`
+	MoreComments  bool `json:"moreComments"`
 }
 
 // OrgRead is how reading one organization went: `read`, or `slow` or
@@ -146,6 +158,11 @@ type List struct {
 	Moving bool `json:"moving"`
 	// More says there are tasks the list leaves out.
 	More bool `json:"more"`
+	// Unopened is how many personal tasks do not open or were not made
+	// of their pages, so the list lacks them.
+	Unopened int `json:"unopened"`
+	// Locked says the keychain keeps the personal tasks shut.
+	Locked bool `json:"locked"`
 }
 
 // Ask is a question to send with a task or a move.

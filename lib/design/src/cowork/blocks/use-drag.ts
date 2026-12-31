@@ -149,7 +149,8 @@ export function useDrag({
     const field = elementOf(node)?.closest<HTMLElement>(
       '[role="textbox"][contenteditable="true"]',
     );
-    if (!field) return null;
+    // A table's cell is no line: its words are not dragged as one's.
+    if (!field || field.closest("table")) return null;
     if (field === title?.ref.current) return { field, line: null };
     const id = field.closest<HTMLElement>("[data-block]")?.dataset.block;
     return id && root.current?.contains(field) ? { field, line: id } : null;

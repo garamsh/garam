@@ -237,6 +237,7 @@ test("says where an engine keeps its record of a deleted chat", async () => {
   expect(
     await within(dialog).findByText(/codex still keeps its record/),
   ).toBeDefined();
+  within(dialog).getByText("Chat deleted");
   fireEvent.click(within(dialog).getByRole("button", { name: "OK" }));
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
 });

@@ -99,6 +99,10 @@ func TestUnisolated_StaysIsolated(t *testing.T) {
 			change(t, kept)
 
 			assert.False(t, kept.Unisolated(place.uid))
+			entry, err := kept.Object(v1alpha1.KindBot, "ada")
+			require.NoError(t, err)
+			assert.Equal(t, name == "nothing was turned off at this PC", entry.Unisolatable,
+				"only an owner who has not turned it off leaves the Bot one that could run so")
 		})
 	}
 }
@@ -153,12 +157,14 @@ func TestUnisolated_ShowsOnTheBotsEntryAndOnThePlace(t *testing.T) {
 	entry, err := kept.Object(v1alpha1.KindBot, "ada")
 	require.NoError(t, err)
 	assert.True(t, entry.Unisolated)
+	assert.True(t, entry.Unisolatable)
 	assert.True(t, kept.Place().DeveloperMode)
 
 	kept.opts.Unisolates = func(string) bool { return false }
 	entry, err = kept.Object(v1alpha1.KindBot, "ada")
 	require.NoError(t, err)
 	assert.False(t, entry.Unisolated, "control")
+	assert.True(t, entry.Unisolatable, "before its owner turned it off")
 	assert.False(t, kept.Place().DeveloperMode, "control")
 }
 

@@ -19,7 +19,7 @@ type Begin struct {
 	Name string
 	Role format.Role
 	// Anew begins a new list where the account has one already, for a
-	// person who lost every device of it (Section 5.8).
+	// person who lost every device of it (Section 5.6).
 	Anew bool
 }
 
@@ -248,7 +248,7 @@ func (s *service) kept(ctx context.Context) (device, error) {
 	for i, entry := range f.Entries {
 		signed[i] = entry.Signed
 	}
-	if d.list, err = format.ReadList(d.Account, signed, nil); err != nil {
+	if d.list, err = format.ReadList(d.Account, signed); err != nil {
 		return device{}, errorx.Wrap(err, "read the list of devices that is kept here")
 	}
 	documents, err := s.repository.Documents(ctx, d.Folder)
@@ -576,7 +576,7 @@ func (s *service) adopt(ctx context.Context, at Standing) (bool, error) {
 			}
 			continue
 		}
-		list, err := format.ReadList(one.Account, []format.Signed{*one.Entry}, nil)
+		list, err := format.ReadList(one.Account, []format.Signed{*one.Entry})
 		if err != nil {
 			return false, err
 		}

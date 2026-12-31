@@ -97,23 +97,14 @@ class _AddConfirmScreenState extends State<AddConfirmScreen> {
       canPop: !_busy,
       child: LinkPage(
         middle: PageTile(deviceIcon(ask.kind)),
-        title: ask.kind == DeviceKind.browser
-            ? words.addAskBrowser
-            : words.addAsk(ask.name, objectParticle(ask.name)),
-        // A browser is named in a line of its own, as what it calls itself
-        // is nothing the owner chose.
-        named: ask.kind == DeviceKind.browser ? ask.name : null,
+        title: words.addAsk(ask.name, objectParticle(ask.name)),
         lines: [
           switch (ask.kind) {
-            DeviceKind.browser => words.addViewerBrowser,
             DeviceKind.phone => words.addViewerPhone,
             DeviceKind.computer =>
               ask.hostsBots ? words.addBotPc : words.addViewerPc,
           },
-          if (ask.kind == DeviceKind.browser)
-            words.addGivesBrowser
-          else
-            ask.seesChats ? words.addGives : words.addGivesHost,
+          ask.seesChats ? words.addGives : words.addGivesHost,
           words.addUnasked,
         ],
         foot: [

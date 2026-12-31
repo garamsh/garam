@@ -151,6 +151,19 @@ func (s *service) Remote(ctx context.Context, bot, message string) (string, erro
 	return remote, nil
 }
 
+// ReplyRefused is garam taking no answer to a mail, for good.
+type ReplyRefused struct{ Err error }
+
+func (e *ReplyRefused) Error() string { return e.Err.Error() }
+
+func (e *ReplyRefused) Unwrap() error { return e.Err }
+
+// told is what the hub keeps of e for the bot whose answer to message it
+// refused, garam being who wrote it.
+func (e *ReplyRefused) told(message string) string {
+	return "garam:\nYour answer to " + message + " was not delivered and will not be sent again: " + e.Error()
+}
+
 // reply tells the organization of what the bot answered to its mail. A
 // mail of the bot that answers none of the organization's crosses
 // nowhere: the organization's mail is answered, not started.
@@ -174,7 +187,13 @@ func (s *service) reply(ctx context.Context, r Registration, from string) error 
 		if !ok || told {
 			continue
 		}
-		if err := s.platform.Reply(ctx, r.Organization, r.Slug, remote, m.Body); err != nil {
+		err = s.platform.Reply(ctx, r.Organization, r.Slug, remote, m.Body)
+		if refused, ok := errors.AsType[*ReplyRefused](err); ok {
+			// It waits for no other try, which would hold the replies after
+			// it. The bot is told, and with it the owner, as of any mail.
+			_, err = s.hub.Receive(ctx, r.Bot, from, refused.told(m.RepliedTo), "")
+		}
+		if err != nil {
 			return err
 		}
 		if err := s.repository.AddMail(ctx, r.ID, m.ID, remote, false); err != nil {

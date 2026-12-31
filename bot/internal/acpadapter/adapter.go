@@ -539,6 +539,7 @@ func (s *session) workingDir() string {
 // when it starts, so a task's is given by starting one (ENV-1), and a variable taken back leaves with
 // the agent that held it.
 func (s *session) Run(ctx context.Context, task v1alpha1.TaskRequest, emit func(v1alpha1.Event)) (v1alpha1.Outcome, string) {
+	defer harnessproxy.BeginRun(s.tools)()
 	outcome, reason := s.run(ctx, task, emit)
 
 	// A reason is shown in the chat, and may hold what the agent printed.

@@ -68,7 +68,8 @@ They confirmed the drawings.
    are suspended. There is one file: a new one that is ready takes the
    place of the one before. 3 a day are prepared.
    - The page says how many things could not be put in, where there are
-     any.
+     any, and "See which" lists them: the kind and a link of each, and its
+     title only where that owner may read it.
    - The form of the file has a version, and other programs may rely on
      it.
 
@@ -86,7 +87,9 @@ They confirmed the drawings.
    1, 3 or 7 days. There is none without an end.
    - **A team or project opens its documents and the settings and records
      of its bots. A task is picked by itself**, since a task has no team
-     and its people are of several.
+     and its people are of several. It is found by its title among those
+     the owner may read, or by its link. One they may not read is shown as
+     "Not shared with you", with the last six letters of the link.
    - It is allowed in person, in a browser, after signing in again, and no
      bot allows it. Every owner and administrator is told. An owner ends
      it at once, with no new sign-in, and what is being read then is cut.
@@ -112,9 +115,13 @@ They confirmed the drawings.
     | Who is told | 누군가 준비하거나 내려받으면 모든 소유자와 관리자에게 알립니다. | Every owner and admin is told when someone prepares or downloads it. |
     | Waiting | 차례를 기다립니다 | Waiting to start |
     | Not all of it | 3개를 넣지 못했습니다 | 3 items could not be included |
+    | Beside it | 어떤 것인지 보기 | See which |
     | The other page | 가람 직원의 접근 | Garam staff access |
     | Its rule | 허락하지 않으면 가람 직원은 내용을 열 수 없습니다. 읽기만 할 수 있고 때가 되면 저절로 끝납니다. | Garam staff cannot open your content unless you allow it. They can only read, and access ends by itself. |
-    | Beside it | 이름과 설정, 권한 규칙은 가람 직원이 볼 수 있습니다. | Garam staff can see names, settings and permission rules. |
+    | Beside it | 허락하지 않아도 이름, 설정, 권한 규칙은 가람 직원이 볼 수 있습니다. | Without access, they can still see names, settings and permission rules. |
+    | Under a team | 문서와 봇 설정이 열립니다. 태스크는 들어가지 않습니다. | Opens its documents and bot settings. Tasks are not included. |
+    | Picking tasks | 태스크: 제목으로 찾거나 태스크 링크를 붙여 넣으세요 | Tasks: Find by title or paste a task link |
+    | A task they may not read | 나에게 공유되지 않음 | Not shared with you |
 
 ## What earlier ADRs keep
 

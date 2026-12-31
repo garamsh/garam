@@ -2893,7 +2893,7 @@ ADRs:
   registered to one; supersedes 0368 decision 3 in part; decision 10
   superseded in part by 0395 and
   decision 2 by 0399, itself superseded
-  by 0443; accepted
+  by 0443; decision 6 superseded in part by 0487; accepted
 - [0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)
   — everything said about a Cowork page is a comment, in a conversation
   on some of its words or on the page; no page has a room beside it; the
@@ -3501,3 +3501,11 @@ ADRs:
   allow or always ask and mention nobody; a private channel's name is for
   who is in it; what was read goes within 3 days with its conversation;
   amends 0450 and 0481; accepted, not built
+- [0487](./adr/0487-the-signed-list-of-garams-linux-is-one-file-replaced-in-place-numbered-and-expiring-with-its-files-licences-and-sources-at-paths-of-its-own.md)
+  — the signed list of garam's Linux is one file,
+  `garam/linux-system/list.json`, holding the list and its signature and
+  replaced in place; the list is numbered and expires after 45 days, the
+  app keeping to the higher number and taking no new system from an
+  expired list; files, licences and sources are never overwritten; a
+  person starts every publication; supersedes 0376 decision 6 in part;
+  accepted, the app not built

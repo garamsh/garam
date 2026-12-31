@@ -31,10 +31,12 @@ func TestCardWorldCall_SaysNotSentOnlyOfWhatRanNoTool(t *testing.T) {
 		"done":               {ending{answer: connectors.Answer{Text: "7"}}, cardask.Outcome{Done: true, Text: "7"}},
 		"the tool's isError": {ending{answer: connectors.Answer{Text: "no", Failed: true}}, cardask.Outcome{Text: "no"}},
 		"no answer in time":  {ending{err: connectors.ErrTimeout}, cardask.Outcome{Text: connectors.ErrTimeout.Error()}},
+		"no text, only an object": {ending{answer: connectors.Answer{Structured: json.RawMessage(`{"id":7}`)}},
+			cardask.Outcome{Done: true, Text: `{"id":7}`}},
 		"refused, never run": {ending{err: refused}, cardask.Outcome{NotSent: true, Text: refused.Error()}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			got := cardWorld{connectors: c.ending}.Call(t.Context(), "github", "add_comment", json.RawMessage(`{}`))
+			got := cardWorld{connectors: c.ending}.Call(t.Context(), "github", cardask.Place{}, "add_comment", json.RawMessage(`{}`))
 
 			assert.Equal(t, c.want, got)
 		})

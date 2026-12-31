@@ -77,56 +77,66 @@ func (s *service) askForConnector(ctx context.Context, c Call) (any, error) {
 // answers is outside words, and the turn is marked before it is given
 // them (ADR-0483 decision 12).
 func (s *service) callConnector(ctx context.Context, c Call, id, tool string) Answer {
-	if err := s.exists(ctx, id); err != nil {
-		return failed(err.Error())
-	}
-	if err := s.messages.UseTool(ctx, c.Bot, id); err != nil {
-		return failed(err.Error())
-	}
-	waits, read, err := s.waitsForPress(ctx, c, id, tool)
+	k, err := s.connector(ctx, id)
 	if err != nil {
 		return failed(err.Error())
 	}
-	if waits {
+	// What is allowed is asked after the list, which may take as long as
+	// a call, so that what its owner changed meanwhile holds. A connector
+	// the bot was not given is not listed for it.
+	read := slices.Contains(k.Bots, c.Bot) && s.certainRead(ctx, id, tool)
+	if err := s.messages.UseTool(ctx, c.Bot, id); err != nil {
+		return failed(err.Error())
+	}
+	waits, err := s.waitsForPress(ctx, c, id)
+	if err != nil {
+		return failed(err.Error())
+	}
+	if waits && !read {
 		return s.askToCall(ctx, c, id, tool)
 	}
 	answer, err := s.connectors.Call(ctx, id, connectors.Call{Tool: tool, Arguments: c.Arguments})
+	// Whether a tool that changes something may have run and did not say
+	// that it was done.
+	unknown := !read && !errors.Is(err, connectors.ErrNotSent)
 	said := failed(fmt.Sprintf("the connector %s: %v", id, err))
-	switch {
-	case err == nil:
+	if err == nil {
 		said = Answer{Text: answer.Text, Failed: answer.Failed}
 		if isObject(answer.Structured) {
 			said.Structured = answer.Structured
 		}
-	case !read && !errors.Is(err, connectors.ErrNotSent):
-		said.Text += "\nIt is not known whether it was done: look before you try again."
+	}
+	if unknown && (err != nil || answer.Failed) {
+		said.Text += notKnown
 	}
 	if err := s.gave(ctx, c, message.MarkOutside); err != nil {
+		if unknown {
+			return failed(err.Error() + notKnown)
+		}
 		return failed(err.Error())
 	}
 	return said
 }
 
-// waitsForPress says whether the call waits for the owner, and whether
-// the tool is a certain read. A bot that runs without isolation could
-// write the hub's own files, so nothing of it waits (ADR-0451).
-func (s *service) waitsForPress(ctx context.Context, c Call, id, tool string) (waits, read bool, err error) {
-	open, err := s.open(ctx, c)
-	if err != nil {
-		return false, false, err
-	}
-	asks := false
-	if !open {
-		if asks, err = s.connectors.Asks(ctx, id, c.Bot); err != nil {
-			return false, false, err
-		}
-	}
-	// A list that cannot be read now marks nothing as a read.
+const notKnown = "\nIt is not known whether it was done: look before you try again."
+
+// certainRead says whether tool is one garam knows only reads. A list
+// that cannot be read now marks nothing as a read.
+func (s *service) certainRead(ctx context.Context, id, tool string) bool {
 	tools, err := s.connectors.Tools(ctx, id)
-	if err == nil {
-		read = slices.ContainsFunc(tools, func(t connectors.Tool) bool { return t.Name == tool && t.ReadOnly })
+	return err == nil && slices.ContainsFunc(tools, func(t connectors.Tool) bool { return t.Name == tool && t.ReadOnly })
+}
+
+// waitsForPress says whether the bot's calls of the connector id that
+// are no certain read wait for the owner. A bot that runs without
+// isolation could write the hub's own files, so nothing of it waits
+// (ADR-0451).
+func (s *service) waitsForPress(ctx context.Context, c Call, id string) (bool, error) {
+	open, err := s.open(ctx, c)
+	if err != nil || open {
+		return false, err
 	}
-	return asks && !read, read, nil
+	return s.connectors.Asks(ctx, id, c.Bot)
 }
 
 // askToCall keeps the call to wait for a press and tells the bot so.
@@ -147,18 +157,25 @@ func (s *service) askToCall(ctx context.Context, c Call, id, tool string) Answer
 }
 
 // exists answers connectors.ErrNotFound where the hub holds no
-// connector id, so a call of one removed asks the owner nothing.
+// connector id.
 func (s *service) exists(ctx context.Context, id string) error {
+	_, err := s.connector(ctx, id)
+	return err
+}
+
+// connector answers the connector id, or connectors.ErrNotFound where
+// the hub holds none, so a call of one removed asks the owner nothing.
+func (s *service) connector(ctx context.Context, id string) (connectors.Connector, error) {
 	all, err := s.connectors.List(ctx)
 	if err != nil {
-		return err
+		return connectors.Connector{}, err
 	}
 	for _, k := range all {
 		if k.ID == id {
-			return nil
+			return k, nil
 		}
 	}
-	return fmt.Errorf("%w: %q", connectors.ErrNotFound, id)
+	return connectors.Connector{}, fmt.Errorf("%w: %q", connectors.ErrNotFound, id)
 }
 
 // isObject reports whether data is a JSON object, the one structured

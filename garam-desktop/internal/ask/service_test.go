@@ -79,10 +79,11 @@ type world struct {
 	// gone removes the connector, outcome is how the next call of it
 	// ends, calls are those made, and calling is told of each while it is
 	// made.
-	gone    bool
-	outcome ask.Outcome
-	calls   []string
-	calling func()
+	gone      bool
+	connected string
+	outcome   ask.Outcome
+	calls     []string
+	calling   func()
 }
 
 func (w *world) read(what string) {
@@ -129,11 +130,11 @@ func (w *world) Connector(_ context.Context, id string) (string, bool, error) {
 	return "GitHub", id == "github" && !w.gone, nil
 }
 
-func (w *world) Server(_ context.Context, id string) (string, bool, error) {
-	return "https://mcp.example", id == "github" && !w.gone, nil
+func (w *world) Server(_ context.Context, id string) (ask.Place, bool, error) {
+	return ask.Place{Server: "https://mcp.example", Connected: w.connected}, id == "github" && !w.gone, nil
 }
 
-func (w *world) Call(_ context.Context, id, tool string, arguments json.RawMessage) ask.Outcome {
+func (w *world) Call(_ context.Context, id string, _ ask.Place, tool string, arguments json.RawMessage) ask.Outcome {
 	w.calls = append(w.calls, id+" "+tool+" "+string(arguments))
 	if w.calling != nil {
 		w.calling()
@@ -255,6 +256,9 @@ func (h *hub) start() {
 	cards := asksqlite.New(h.db)
 	h.messages = message.NewService(kept, h.people, h.granted, bots, time.Now, message.WithEngines(bots),
 		message.WithWaking(func(context.Context, string) (bool, error) { return h.wakes.Load(), nil }),
+		message.WithUntold(func(ctx context.Context, bot, body string) (message.Untold, error) {
+			return h.Untold(ctx, bot, body)
+		}),
 		message.WithOpenCards(func(ctx context.Context, bot string) (bool, error) { return ask.HasOpen(ctx, cards, bot) }))
 	h.Service = ask.NewService(cards, h.messages, h.granted, h.world,
 		func() time.Time { return time.Now().Add(time.Duration(h.ahead.Load())) })

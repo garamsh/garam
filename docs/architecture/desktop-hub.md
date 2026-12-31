@@ -645,8 +645,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
   A newer sign-in cancels one still waiting. The access and refresh
   tokens are in the keyring alone; `hub.db` keeps only which service a
   connector was signed in to. A server that refuses the token gets
-  it refreshed once, one refresh at a time, and the call is made
-  again; where no refresh token is kept or GitHub no longer accepts
+  it refreshed once, one refresh at a time, and the listing, or a call
+  the refusal shows ran no tool, is made again; where no refresh token is kept or GitHub no longer accepts
   it, the connector needs signing in again, which its card offers, and
   signing in again keeps its identifier and the bots given it.
 - The hub lists a connector's tools (name, description and the JSON
@@ -1022,16 +1022,26 @@ The app around them is [desktop-app.md](./desktop-app.md).
   - A call that waits is a card of kind `call` in the hub's database
     with the connector, its address, the tool and the arguments, 64 KiB
     at most and 20 to a bot. It is asked only from a task of the owner's
-    chat; elsewhere the call is refused. The bot goes on once the last
-    card of its turn is answered.
-  - A press is taken by the card's revision. The call is kept as handed
-    over before the server is dialled, and one cut short reads as not
-    known. It is "not sent" only where no tool call left or the server's
-    status or code says none ran; else "not known", sent again only by
-    that press.
-  - A call ends unanswered where the connector went, the bot lost it, a
-    rule blocks it, its turn was stopped or 7 days passed. Arguments and
-    answers are deleted 30 days after the end.
+    chat that nobody asked to stop; elsewhere the call is refused. A
+    tool's name is 128 characters at most, of letters, digits and
+    `_ . / -`. The bot goes on once the last card of its turn is
+    answered, told of every call in as much of each answer as an input
+    holds.
+  - A press is taken by the card's revision, and none is taken while the
+    call is being made. The call is kept as handed over before the server
+    is dialled, and one cut short reads as not known. It goes only to the
+    address shown, and not where the connector was added or signed in to
+    again since. It is "not sent" only where no tool call left or the
+    server's status or code says none ran; else "not known", sent again
+    only by that press. One press sends one tool call: the client answers
+    no server that asks for more, and a refused token is renewed and the
+    call made again only where no tool can have run.
+  - A call ends unanswered where the connector went, moved or was signed
+    in to again, the bot lost it, a rule blocks it, its turn was stopped
+    or 7 days passed. It begins no turn: the bot is told it was denied as
+    not answered with the next answer or the owner's next message.
+  - Arguments, answers and what a message told of them are deleted 30
+    days after the call ended.
   - What a connector answers marks the turn as outside words.
   - No screen sets the value or draws the card, and no other device is
     told of one.

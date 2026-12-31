@@ -105,3 +105,34 @@ func TestCall_SaysAChangeThatFailedIsNotKnownUnlessItWasNeverSent(t *testing.T) 
 		})
 	}
 }
+
+func TestCall_HoldsWhatItsOwnerChoseWhileTheToolsWereListed(t *testing.T) {
+	s, servers, cards, _ := asksFirst()
+	servers.asks = map[string]bool{}
+	servers.listing = func() { servers.asks["github"] = true }
+
+	answer := s.Call(t.Context(), call("github__add_comment", `{}`))
+
+	require.False(t, answer.Failed, answer.Text)
+	assert.Empty(t, servers.calls)
+	assert.Len(t, cards.asked, 1)
+}
+
+func TestCall_SaysAChangeTheToolFailedIsNotKnown(t *testing.T) {
+	s, servers, _, _ := asksFirst()
+	servers.asks, servers.answer = nil, connectors.Answer{Text: "half done", Failed: true}
+
+	answer := s.Call(t.Context(), call("github__add_comment", `{}`))
+
+	assert.Contains(t, answer.Text, "not known")
+}
+
+func TestCall_SaysAChangeThatCouldNotBeMarkedIsNotKnown(t *testing.T) {
+	s, servers, _, checks := asksFirst()
+	servers.asks, checks.turnFails = nil, errors.New("disk full")
+
+	answer := s.Call(t.Context(), call("github__add_comment", `{}`))
+
+	require.Len(t, servers.calls, 1)
+	assert.Contains(t, answer.Text, "not known")
+}

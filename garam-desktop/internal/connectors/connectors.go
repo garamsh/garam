@@ -28,6 +28,9 @@ type Connector struct {
 	// Asking are the bots of Bots that ask before a call that is no
 	// certain read: "always ask" (ADR-0483).
 	Asking []string `json:"asking,omitempty"`
+	// Connected changes each time a person adds the connector or signs
+	// in to it, and with no renewal of its token.
+	Connected string `json:"-"`
 }
 
 // NewConnector is what the owner gives to add a connector. Token is
@@ -68,6 +71,15 @@ type Call struct {
 	Tool string `json:"tool"`
 	// Arguments is a JSON object, or empty for none.
 	Arguments json.RawMessage `json:"arguments"`
+	// Shown is what a person was shown of the connector as they allowed
+	// this call, nil for a call nobody was asked of. A call of a
+	// connector that is no longer as shown is not sent.
+	Shown *Shown `json:"-"`
+}
+
+// Shown is a Connector's server and Connected as a person was shown them.
+type Shown struct {
+	ServerURL, Connected string
 }
 
 // Answer is what a connector's tool answered. Failed is a call the
@@ -110,6 +122,8 @@ var (
 	ErrSignInAgain = errorx.NewWithCode(errorx.KindUnauthenticated, "connector.sign_in_again",
 		"the connector needs signing in again: its server refused its token, or the keyring holds none", nil)
 	// ErrNotSent is a call that certainly ran no tool.
+	ErrChangedSince = errorx.New(errorx.KindFailedPrecondition,
+		"the connector is at another address or was signed in to again since it was allowed")
 	ErrNotSent = errorx.New(errorx.KindFailedPrecondition, "it was not sent")
 	// ErrArguments is a call whose arguments are not a JSON object.
 	ErrArguments = errorx.New(errorx.KindInvalidArgument, "a tool's arguments are a JSON object")

@@ -106,8 +106,8 @@ type Repository interface {
 	Of(ctx context.Context, bot string) ([]Row, error)
 	// Change keeps r's choices, facts, effect and revision.
 	Change(ctx context.Context, r Row) error
-	// Withdraw takes back the card id, whose target is gone.
-	Withdraw(ctx context.Context, id string) error
+	// Withdraw takes back the card id at at, whose target is gone.
+	Withdraw(ctx context.Context, id string, at time.Time) error
 	// Commit makes w, or answers false where the card is not open.
 	Commit(ctx context.Context, w Writes) (bool, error)
 	// Delete drops bot's cards, but for those deferred.
@@ -120,8 +120,10 @@ type Repository interface {
 	// Drop drops the card id.
 	Drop(ctx context.Context, id string) error
 	// Purge deletes the arguments and answers of the calls that ended
-	// before.
+	// before, and has none of them left to tell.
 	Purge(ctx context.Context, before time.Time) error
+	// Told records that message told the bot of the cards ids.
+	Told(ctx context.Context, ids []string, message string) error
 }
 
 // The refusals of a card.
@@ -163,4 +165,8 @@ var (
 		"you have 20 calls waiting for your owner: end your turn until they answer")
 	// ErrSaid is an answer with nothing to say in the chat.
 	ErrSaid = errorx.New(errorx.KindInvalidArgument, "an answer says in the chat what was answered")
+	// ErrCallTool is a tool's name no card shows.
+	ErrCallTool = errorx.New(errorx.KindInvalidArgument, "that is no tool's name")
+	// ErrCallStopped is a call of a turn a person asked to stop.
+	ErrCallStopped = errorx.New(errorx.KindFailedPrecondition, "your work was stopped, so nothing is asked")
 )

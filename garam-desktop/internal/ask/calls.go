@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -39,6 +41,17 @@ const (
 	FactReason = "reason"
 )
 
+// toolName is the form of a tool's name a card shows: one that could
+// pass for other words is refused.
+var toolName = regexp.MustCompile(`^[A-Za-z0-9_./-]{1,128}$`)
+
+// Place is where a connector's calls go: its server, and Connected,
+// which changes each time a person adds it or signs in to it, so that
+// with it changes the account called.
+type Place struct {
+	Server, Connected string
+}
+
 // Where a call stands.
 const (
 	callWaiting  = "waiting"
@@ -55,6 +68,7 @@ const (
 type call struct {
 	Connector string          `json:"connector"`
 	Server    string          `json:"server"`
+	Connected string          `json:"connected,omitempty"`
 	Tool      string          `json:"tool"`
 	Arguments json.RawMessage `json:"arguments,omitempty"`
 	State     string          `json:"state"`
@@ -77,7 +91,10 @@ func (s *Service) AskCall(ctx context.Context, bot, task string, d CallDraft) er
 	if len(d.Arguments) > maxArguments {
 		return ErrCallLarge
 	}
-	server, ok, err := s.world.Server(ctx, d.Connector)
+	if !toolName.MatchString(d.Tool) {
+		return ErrCallTool
+	}
+	at, ok, err := s.world.Server(ctx, d.Connector)
 	if err != nil || !ok {
 		if err != nil {
 			return err
@@ -92,6 +109,13 @@ func (s *Service) AskCall(ctx context.Context, bot, task string, d CallDraft) er
 		}
 		if !ok || task == "" || m.ID != task || !message.OfOwnersChat(m, bot) {
 			return ErrCallElsewhere
+		}
+		stopping, err := s.messages.StopAsked(ctx, task)
+		if err != nil {
+			return err
+		}
+		if stopping {
+			return ErrCallStopped
 		}
 		all, err := s.repository.Of(ctx, bot)
 		if err != nil {
@@ -108,7 +132,8 @@ func (s *Service) AskCall(ctx context.Context, bot, task string, d CallDraft) er
 		}
 		r := s.row(bot, task, card.KindCall, "")
 		err = s.keep(ctx, world, r, effect{Call: &call{
-			Connector: d.Connector, Server: server, Tool: d.Tool, Arguments: d.Arguments, State: callWaiting,
+			Connector: d.Connector, Server: at.Server, Connected: at.Connected,
+			Tool: d.Tool, Arguments: d.Arguments, State: callWaiting,
 		}}, false)
 		if errors.Is(err, errGone) {
 			return ErrNoConnector
@@ -129,7 +154,7 @@ func (s *Service) Stopped(ctx context.Context, task string) error {
 			if r.Kind != card.KindCall || r.Task != task || s.handing[r.ID] {
 				continue
 			}
-			if err := s.repository.Withdraw(ctx, r.ID); err != nil {
+			if err := s.repository.Withdraw(ctx, r.ID, s.now()); err != nil {
 				return err
 			}
 		}
@@ -138,7 +163,8 @@ func (s *Service) Stopped(ctx context.Context, task string) error {
 }
 
 // callFacts is the whole of the call. It is gone where it may no longer
-// be made: the connector went or is at another address, the bot lost it
+// be made: the connector went, is at another address or was signed in to
+// again, the bot lost it
 // or a rule blocks it, or nobody answered in time. One being made now
 // is left to end.
 func callFacts(s *Service, ctx context.Context, w World, r Row, e effect) ([]card.Fact, error) {
@@ -148,7 +174,7 @@ func callFacts(s *Service, ctx context.Context, w World, r Row, e effect) ([]car
 		return nil, err
 	}
 	if c.State != callHanding {
-		server, _, err := w.Server(ctx, c.Connector)
+		at, _, err := w.Server(ctx, c.Connector)
 		if err != nil {
 			return nil, err
 		}
@@ -156,7 +182,7 @@ func callFacts(s *Service, ctx context.Context, w World, r Row, e effect) ([]car
 		if err != nil {
 			return nil, err
 		}
-		if !ok || server != c.Server || !may || s.now().Sub(r.AskedAt) > callWaits {
+		if !ok || at != c.at() || !may || s.now().Sub(r.AskedAt) > callWaits {
 			return nil, errGone
 		}
 	}
@@ -172,6 +198,8 @@ func callFacts(s *Service, ctx context.Context, w World, r Row, e effect) ([]car
 	}
 	return facts, nil
 }
+
+func (c *call) at() Place { return Place{Server: c.Server, Connected: c.Connected} }
 
 func (s *Service) may(ctx context.Context, bot, connector string) (bool, error) {
 	answer, err := s.permissions.Check(ctx, bot, permission.ActionToolCall, connector, permission.About{})
@@ -216,6 +244,10 @@ func (s *Service) answerCall(
 		}
 		out = r.Card
 		a.By, a.At = participant.OwnerID, s.now().UTC()
+		// The call may be running: nothing is said of it until it ends.
+		if r.State == card.StateOpen && e.Call.State == callHanding {
+			return card.ErrChanged
+		}
 		answered, err := card.Answered(r.Card.Card, revision, a)
 		if err != nil {
 			return err
@@ -228,6 +260,14 @@ func (s *Service) answerCall(
 			}
 			r.Card.Card = answered
 			out, err = s.closeCall(ctx, r, e, said)
+			return err
+		}
+		// The message that will tell of it is tried before the call goes.
+		turn, err := s.messages.Turn(ctx, r.Task)
+		if err != nil {
+			return err
+		}
+		if _, err := s.messages.Following(turn, said, r.ID, ""); err != nil {
 			return err
 		}
 		e.Call.State, e.Call.Reason = callHanding, ""
@@ -246,7 +286,7 @@ func (s *Service) answerCall(
 	// The press is taken, so neither the screen's going nor the app's
 	// closing cuts off the call or the keeping of how it ended.
 	ctx = context.WithoutCancel(ctx)
-	ended := s.world.Call(ctx, hand.Connector, hand.Tool, hand.Arguments)
+	ended := s.world.Call(ctx, hand.Connector, hand.at(), hand.Tool, hand.Arguments)
 	err = s.locked(func() error {
 		delete(s.handing, id)
 		r, err := s.repository.Get(ctx, id)
@@ -263,21 +303,37 @@ func (s *Service) answerCall(
 		}
 		switch {
 		case ended.Done:
-			e.Call.State, e.Call.Answer = callDone, cut(ended.Text)
+			e.Call.State, e.Call.Answer = callDone, cut(ended.Text, maxAnswer)
 			a.By, a.At = participant.OwnerID, s.now().UTC()
 			r.Card.Card.State, r.Answer = card.StateAnswered, &a
-			out, err = s.closeCall(ctx, r, e, said)
-			return err
+			if out, err = s.closeCall(ctx, r, e, said); err != nil {
+				return s.keepDone(ctx, r, e, err)
+			}
+			return nil
 		case ended.NotSent:
 			e.Call.State = callNotSent
 		default:
 			e.Call.State = callNotKnown
 		}
-		e.Call.Reason = cut(ended.Text)
+		e.Call.Reason = cut(ended.Text, maxAnswer)
 		out, err = s.changeCall(ctx, r, e)
 		return err
 	})
 	return out, err
+}
+
+// keepDone records that r's call was done where the bot cannot be told
+// of it now, for failed: it is told with what next reaches it.
+func (s *Service) keepDone(ctx context.Context, r Row, e effect, failed error) error {
+	data, err := encoded(e)
+	if err != nil {
+		return errors.Join(failed, err)
+	}
+	if _, err := s.repository.Commit(ctx, Writes{Card: r.ID, Answer: *r.Answer, Bot: r.Bot, Effect: data}); err != nil {
+		return errors.Join(failed, err)
+	}
+	slog.WarnContext(ctx, "a call was done and is told of later", "bot", r.Bot, "error", failed)
+	return nil
 }
 
 // changeCall keeps r, which stays open, as e now stands.
@@ -341,26 +397,39 @@ func heard(e effect) message.Marks {
 	return 0
 }
 
-// callNote is garam's line to the bot on how its call ended.
-func callNote(e effect) string {
+// callNote is garam's line to the bot on how its call ended, with limit
+// bytes at the most of what the service answered. An unanswered one
+// ended with no press of the owner's.
+func callNote(e effect, unanswered bool, limit int) string {
 	c := e.Call
+	// Its arguments and answer were deleted: there is nothing to say.
+	if c == nil {
+		return ""
+	}
 	of := " your call of " + c.Tool + " at the connector " + c.Connector
-	switch c.State {
-	case callDone:
-		return "They allowed" + of + ", and it was done. The service answered:\n" + message.Quote(c.Answer)
-	case callEnded:
+	switch {
+	case unanswered && c.State == callNotKnown:
+		return "It is not known whether" + of + " was done, and it ended with no answer of theirs. " +
+			"Look before you try again."
+	case unanswered:
+		return "No answer of theirs came to" + of + ", so it is denied as not answered and nothing was done."
+	case c.State == callDone && limit == 0:
+		return "They allowed" + of + ", and it was done. What the service answered is too long to pass on."
+	case c.State == callDone:
+		return "They allowed" + of + ", and it was done. The service answered:\n" + message.Quote(cut(c.Answer, limit))
+	case c.State == callEnded:
 		return "It is not known whether" + of + " was done, and they ended it without sending it again. " +
 			"Look before you try again."
 	}
 	return "They denied" + of + ", so nothing was done."
 }
 
-// cut is text as far as maxAnswer, said cut where there was more.
-func cut(text string) string {
-	if len(text) <= maxAnswer {
+// cut is text as far as limit, said cut where there was more.
+func cut(text string, limit int) string {
+	if len(text) <= limit {
 		return text
 	}
-	end := maxAnswer
+	end := limit
 	for end > 0 && !utf8.RuneStart(text[end]) {
 		end--
 	}

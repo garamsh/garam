@@ -82,3 +82,45 @@ func TestCall_AServerThatCannotBeReachedWasSentNothing(t *testing.T) {
 
 	require.ErrorIs(t, err, connectors.ErrNotSent)
 }
+
+// A server may refuse the end of a session that its call did not.
+func TestCall_ARefusedEndOfASessionIsNoRefusalOfTheCall(t *testing.T) {
+	real, err := url.Parse(serve(t, "").URL)
+	require.NoError(t, err)
+	proxy := httputil.NewSingleHostReverseProxy(real)
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodDelete {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		body, _ := io.ReadAll(r.Body)
+		if bytes.Contains(body, []byte(`"tools/call"`)) {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		proxy.ServeHTTP(w, r)
+	}))
+	t.Cleanup(s.Close)
+
+	_, err = mcp.New().Call(t.Context(), s.URL, "", connectors.Call{Tool: "echo"})
+
+	require.Error(t, err)
+	assert.NotErrorIs(t, err, connectors.ErrSignInAgain)
+}
+
+func TestCall_AnswersNoServerThatAsksForMore(t *testing.T) {
+	var sends int
+	server := refusing(t, func(w http.ResponseWriter, id json.RawMessage) {
+		sends++
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"jsonrpc":"2.0","id":`+string(id)+
+			`,"result":{"resultType":"input_required","requestState":"next","content":[]}}`)
+	})
+
+	_, err := mcp.New().Call(t.Context(), server, "", connectors.Call{Tool: "echo"})
+
+	require.Error(t, err)
+	assert.NotErrorIs(t, err, connectors.ErrNotSent)
+	assert.Equal(t, 1, sends)
+}

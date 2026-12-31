@@ -133,6 +133,7 @@ func TestAnswer_ACallTheBotMayNoLongerMakeIsRefused(t *testing.T) {
 	for name, take := range map[string]func(t *testing.T, h *hub){
 		"the connector taken back": func(t *testing.T, h *hub) { require.NoError(t, h.granted.Revoke(t.Context(), github)) },
 		"the connector removed":    func(_ *testing.T, h *hub) { h.world.gone = true },
+		"signed in to again":       func(_ *testing.T, h *hub) { h.world.connected = "another" },
 		"a week unanswered":        func(_ *testing.T, h *hub) { h.ahead.Store(int64(8 * 24 * time.Hour)) },
 		"its turn stopped": func(t *testing.T, h *hub) {
 			require.NoError(t, h.Stopped(t.Context(), h.onlyTask(t)))
@@ -199,4 +200,152 @@ func TestCards_DeletesTheArgumentsAndAnswerOfACallEndedAMonthAgo(t *testing.T) {
 		"SELECT count(*) FROM messages WHERE card_note LIKE '%comment 7%' OR sender = ? AND card_note <> ''",
 		participant.OwnerID).Scan(&left))
 	assert.Zero(t, left)
+}
+
+func TestAnswer_AnswersACardAfterAnUntoldCallWasDeleted(t *testing.T) {
+	h, turn, first := asking(t)
+	require.NoError(t, h.AskCall(t.Context(), "mira", turn.ID, comment("Bye")))
+	h.end(t, turn)
+	// The first is answered; the second lapses, so the first stays untold.
+	require.NoError(t, h.press(t, first, card.RejectOnce))
+	for _, days := range []int{8, 40} {
+		h.ahead.Store(int64(time.Duration(days) * 24 * time.Hour))
+		_, err := h.OpenCards(t.Context())
+		require.NoError(t, err)
+	}
+	var left int
+	require.NoError(t, h.db.QueryRowContext(t.Context(),
+		"SELECT count(*) FROM cards WHERE effect = '{}' AND told = 0").Scan(&left))
+	assert.Zero(t, left, "a deleted call has nothing left to tell")
+	later := h.turn(t, "Once more", true)
+	require.NoError(t, h.AskCall(t.Context(), "mira", later.ID, comment("Again")))
+	h.end(t, later)
+
+	require.NoError(t, h.press(t, h.only(t), card.RejectOnce))
+}
+
+func TestAnswer_TakesNoAnswerWhileACallIsBeingMade(t *testing.T) {
+	h, _, c := asking(t)
+	var during error
+	h.world.outcome = ask.Outcome{Done: true}
+	h.world.calling = func() {
+		now := h.only(t)
+		_, during = h.Answer(t.Context(), now.ID, now.Revision, card.Answer{Action: card.Decline}, "Deny")
+	}
+
+	require.NoError(t, h.press(t, c, card.AllowOnce))
+
+	require.ErrorIs(t, during, card.ErrChanged)
+}
+
+func TestUntold_TellsOfACallThatEndedWithNoAnswerWithTheNextMessage(t *testing.T) {
+	for name, take := range map[string]func(t *testing.T, h *hub){
+		"the connector taken back": func(t *testing.T, h *hub) { require.NoError(t, h.granted.Revoke(t.Context(), github)) },
+		"the connector removed":    func(_ *testing.T, h *hub) { h.world.gone = true },
+		"a week unanswered":        func(_ *testing.T, h *hub) { h.ahead.Store(int64(8 * 24 * time.Hour)) },
+		"its turn stopped": func(t *testing.T, h *hub) {
+			require.NoError(t, h.Stopped(t.Context(), h.onlyTask(t)))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, turn, _ := asking(t)
+			h.end(t, turn)
+			take(t, h)
+
+			next := h.turn(t, "How did it go?", true)
+
+			assert.Contains(t, h.input(next.ID), "denied as not answered")
+			h.end(t, next)
+			assert.NotContains(t, h.input(h.turn(t, "And now?", true).ID), "denied as not answered", "told once")
+		})
+	}
+}
+
+func TestUntold_TellsWhatWasDoneThoughItsSiblingLapsed(t *testing.T) {
+	h, turn, first := asking(t)
+	require.NoError(t, h.AskCall(t.Context(), "mira", turn.ID, comment("Bye")))
+	h.end(t, turn)
+	h.world.outcome = ask.Outcome{Done: true, Text: "comment 7"}
+	require.NoError(t, h.press(t, first, card.AllowOnce))
+	h.ahead.Store(int64(8 * 24 * time.Hour))
+
+	next := h.turn(t, "How did it go?", true)
+
+	assert.Contains(t, h.input(next.ID), "comment 7")
+	assert.Contains(t, h.input(next.ID), "denied as not answered")
+	assert.True(t, next.Marks.Outside(), "what the service answered is outside words")
+
+	// A month after the calls ended, what the message told of them goes.
+	h.ahead.Store(int64(40 * 24 * time.Hour))
+	_, err := h.OpenCards(t.Context())
+	require.NoError(t, err)
+	var note string
+	require.NoError(t, h.db.QueryRowContext(t.Context(), "SELECT card_note FROM messages WHERE id = ?", next.ID).Scan(&note))
+	assert.Empty(t, note)
+}
+
+func TestCards_CountsTheMonthFromWhenACallEnded(t *testing.T) {
+	h, _, c := asking(t)
+	h.ahead.Store(int64(20 * 24 * time.Hour))
+	_, err := h.OpenCards(t.Context())
+	require.NoError(t, err)
+
+	h.ahead.Store(int64(40 * 24 * time.Hour))
+
+	assert.NotEmpty(t, h.card(t, c.ID).Facts, "it ended 20 days ago")
+}
+
+func TestAnswer_KeepsACallDoneThoughTheBotCannotBeToldAtOnce(t *testing.T) {
+	h, turn, c := asking(t)
+	h.end(t, turn)
+	h.world.outcome = ask.Outcome{Done: true, Text: "comment 7"}
+	h.world.calling = func() {
+		_, err := h.db.ExecContext(t.Context(), "UPDATE messages SET sender = 'noor' WHERE id = ?", turn.ID)
+		require.NoError(t, err)
+	}
+
+	require.NoError(t, h.press(t, c, card.AllowOnce))
+
+	assert.Equal(t, card.StateAnswered, h.card(t, c.ID).State)
+}
+
+func TestAnswer_TellsHowEachCallEndedHoweverLongTheAnswers(t *testing.T) {
+	h, turn, first := asking(t)
+	for range 4 {
+		require.NoError(t, h.AskCall(t.Context(), "mira", turn.ID, comment("more")))
+	}
+	h.end(t, turn)
+	h.world.outcome = ask.Outcome{Done: true, Text: strings.Repeat("<", 300<<10)}
+
+	require.NoError(t, h.press(t, first, card.AllowOnce))
+	for range 4 {
+		all, err := h.OpenCards(t.Context())
+		require.NoError(t, err)
+		require.NoError(t, h.press(t, all[0], card.AllowOnce))
+	}
+	h.deliver(t)
+
+	next, ok := h.next(t)
+	require.True(t, ok)
+	assert.Equal(t, 5, strings.Count(h.input(next.ID), "and it was done"))
+}
+
+func TestAskCall_RefusesAToolNameThatCouldPassForOtherWords(t *testing.T) {
+	h, turn, _ := asking(t)
+	for _, tool := range []string{"", "add comment", "add\u202ecomment", strings.Repeat("a", 129)} {
+		d := comment("x")
+		d.Tool = tool
+
+		require.ErrorIs(t, h.AskCall(t.Context(), "mira", turn.ID, d), ask.ErrCallTool, tool)
+	}
+}
+
+func TestAskCall_RefusesATurnAskedToStop(t *testing.T) {
+	h, turn, _ := asking(t)
+	_, err := h.db.ExecContext(t.Context(), "UPDATE tasks SET stop = 1 WHERE message = ?", turn.ID)
+	require.NoError(t, err)
+
+	err = h.AskCall(t.Context(), "mira", turn.ID, comment("x"))
+
+	require.ErrorIs(t, err, ask.ErrCallStopped)
 }

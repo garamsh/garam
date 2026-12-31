@@ -17,6 +17,8 @@ type Messages interface {
 	Following(asked message.Message, body, card, note string) (message.Message, error)
 	UseTool(ctx context.Context, bot, tool string) error
 	Requests(ctx context.Context) ([]message.Request, error)
+	StopAsked(ctx context.Context, id string) (bool, error)
+	Fits(body string) bool
 }
 
 // Permissions checks a grant that is about to be given.
@@ -102,9 +104,9 @@ type World interface {
 	Connector(ctx context.Context, id string) (string, bool, error)
 	// Server answers the address the connector id is called at, false for
 	// none.
-	Server(ctx context.Context, id string) (string, bool, error)
+	Server(ctx context.Context, id string) (Place, bool, error)
 	// Call calls tool of the connector id once.
-	Call(ctx context.Context, id, tool string, arguments json.RawMessage) Outcome
+	Call(ctx context.Context, id string, at Place, tool string, arguments json.RawMessage) Outcome
 	// Skill answers the skill id as it can be added to bot, false where
 	// it cannot be. It is read from this PC alone.
 	Skill(ctx context.Context, bot, id string) (Offer, bool, error)

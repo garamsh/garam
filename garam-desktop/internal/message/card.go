@@ -20,6 +20,30 @@ func WithOpenCards(open func(ctx context.Context, bot string) (bool, error)) Opt
 	return func(s *service) { s.openCard = open }
 }
 
+// Untold is what garam has yet to tell a bot of the cards it asked with.
+type Untold struct {
+	// Note goes before the message, and is empty where there is nothing.
+	Note  string
+	Marks Marks
+	// Told records that the message id told it.
+	Told func(ctx context.Context, id string) error
+}
+
+// WithUntold has the owner's message to a bot carry what untold answers,
+// which is given the message's words.
+func WithUntold(untold func(ctx context.Context, bot, body string) (Untold, error)) Option {
+	return func(s *service) { s.untold = untold }
+}
+
+// StopAsked implements Service.
+func (s *service) StopAsked(ctx context.Context, id string) (bool, error) {
+	task, err := s.repository.Task(ctx, id)
+	if errors.Is(err, ErrUnknown) {
+		return false, nil
+	}
+	return task.StopAsked, err
+}
+
 // WithStopped has told called with the ID of each turn whose work was
 // stopped.
 func WithStopped(told func(ctx context.Context, id string) error) Option {

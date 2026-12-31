@@ -116,6 +116,8 @@ type client struct {
 	tokens  []connectors.Token
 	calls   []connectors.Call
 	refused map[connectors.Token]bool
+	// ran has a refused call be one whose tool may have run.
+	ran bool
 }
 
 func (c *client) Tools(_ context.Context, server string, token connectors.Token) ([]connectors.Tool, error) {
@@ -134,7 +136,10 @@ func (c *client) Call(
 	c.tokens = append(c.tokens, token)
 	c.calls = append(c.calls, call)
 	if c.refused[token] {
-		return connectors.Answer{}, connectors.ErrSignInAgain
+		if c.ran {
+			return connectors.Answer{}, connectors.ErrSignInAgain
+		}
+		return connectors.Answer{}, errors.Join(connectors.ErrNotSent, connectors.ErrSignInAgain)
 	}
 	return connectors.Answer{Text: "found"}, nil
 }
@@ -197,8 +202,9 @@ func TestAdd_IsListedRemovedAndSurvivesARestart(t *testing.T) {
 
 	assert.Equal(t, connectors.Connector{
 		ID: "github", Name: "GitHub", ServerURL: "https://api.githubcopilot.com/mcp/",
-		KeyringRef: "connector/github", Bots: []string{},
+		KeyringRef: "connector/github", Bots: []string{}, Connected: github.Connected,
 	}, github)
+	assert.NotEmpty(t, github.Connected)
 	assert.Equal(t, "github-2", plain.ID)
 	assert.Empty(t, plain.KeyringRef)
 	assert.Equal(t, map[string]string{"connector/github": token}, h.keyring.tokens)

@@ -284,7 +284,7 @@ func (s *Service) read(ctx context.Context, w World, r Row) (Row, effect, error)
 	facts, err := kinds[r.Kind].facts(s, ctx, w, r, e)
 	if errors.Is(err, errGone) {
 		r.State, r.Gone = card.StateWithdrawn, true
-		return r, e, s.repository.Withdraw(ctx, r.ID)
+		return r, e, s.repository.Withdraw(ctx, r.ID, s.now())
 	}
 	if err != nil {
 		return r, e, err
@@ -589,14 +589,13 @@ func (s *Service) following(
 	if err != nil {
 		return nil, err
 	}
-	var lines []string
-	var told []string
+	var tell []telling
 	for _, one := range all {
 		switch {
 		case one.ID == r.ID:
 		case one.Task == r.Task && one.State == card.StateOpen:
 			return nil, nil
-		case one.State == card.StateAnswered && !one.Told && one.Answer != nil:
+		case untold(one):
 			var other effect
 			if err := json.Unmarshal(one.Effect, &other); err != nil {
 				return nil, err
@@ -609,23 +608,23 @@ func (s *Service) following(
 			if err != nil {
 				return nil, err
 			}
-			asked.Marks |= turn.Marks | one.away().Marks()
-			asked.Marks |= heard(other)
-			lines, told = append(lines, note(one, other)), append(told, one.ID)
+			asked.Marks |= turn.Marks | one.away().Marks() | heard(other)
+			tell = append(tell, telling{one, other})
 		}
 	}
-	asked.Marks |= r.away().Marks()
-	lines, told = append(lines, note(r, e)), append(told, r.ID)
-	asked.Marks |= heard(e)
+	asked.Marks |= r.away().Marks() | heard(e)
+	tell = append(tell, telling{r, e})
 	body := said
 	if w.Answer.Words != "" {
 		body = w.Answer.Words
 	}
-	next, err := s.messages.Following(asked, body, r.ID, strings.Join(lines, "\n\n"))
+	next, err := s.messages.Following(asked, body, r.ID, s.noted(tell, body))
 	if err != nil {
 		return nil, err
 	}
-	w.Told = told
+	for _, t := range tell {
+		w.Told = append(w.Told, t.row.ID)
+	}
 	return &next, nil
 }
 

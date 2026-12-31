@@ -43,7 +43,7 @@ func (c *carrier) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 	calls := callsTool(req)
 	if calls {
-		c.sent.tried.Store(true)
+		c.sent.sends.Add(1)
 	}
 	resp, err := c.base.RoundTrip(req)
 	if err != nil {

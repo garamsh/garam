@@ -369,16 +369,20 @@ func (s *service) content(ctx context.Context, m Message, unread int) (string, e
 		return "", err
 	}
 	said := m.Body
-	if m.CardNote != "" {
-		body, said = m.CardNote+"\n\n"+body, m.CardNote+"\n\n"+m.Body
-	} else if s.openCard != nil && m.Kind == KindChat && m.Sender == participant.OwnerID && m.Own {
+	note := m.CardNote
+	// A message that answers no card may carry garam's line on earlier
+	// ones, and is still told of the card that is open.
+	if m.Card == "" && s.openCard != nil && m.Kind == KindChat && m.Sender == participant.OwnerID && m.Own {
 		open, err := s.openCard(ctx, m.Recipient)
 		if err != nil {
 			return "", err
 		}
 		if open {
-			body, said = OpenCardNote+"\n\n"+body, OpenCardNote+"\n\n"+m.Body
+			note = strings.TrimPrefix(note+"\n\n"+OpenCardNote, "\n\n")
 		}
+	}
+	if note != "" {
+		body, said = note+"\n\n"+body, note+"\n\n"+m.Body
 	}
 	sender := m.Sender
 	if m.Woke != nil {

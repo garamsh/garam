@@ -76,6 +76,10 @@ func (c Client) Tools(ctx context.Context, server string, token connectors.Token
 	return tools, nil
 }
 
+// errMoreInput is a server that answers a call by asking for more, which
+// garam gives to none: the call may have done a part.
+var errMoreInput = errors.New("the server asked for more before it would answer")
+
 // Call implements connectors.Client.
 func (c Client) Call(
 	ctx context.Context, server string, token connectors.Token, call connectors.Call,
@@ -90,6 +94,9 @@ func (c Client) Call(
 		result, err := session.CallTool(ctx, params)
 		if err != nil {
 			return err
+		}
+		if result.NeedsInput() {
+			return errMoreInput
 		}
 		answer, err = answered(result)
 		return err
@@ -122,19 +129,24 @@ func (c Client) session(
 		MaxRetries:           -1,
 		DisableStandaloneSSE: true,
 	}
-	client := sdk.NewClient(&sdk.Implementation{Name: "garam-desktop", Version: "1"}, nil)
+	// A call is sent once: the SDK is not to answer a server and send it
+	// again.
+	client := sdk.NewClient(&sdk.Implementation{Name: "garam-desktop", Version: "1"},
+		&sdk.ClientOptions{MultiRoundTrip: &sdk.MultiRoundTripOptions{Disabled: true}})
 	session, err := client.Connect(bounded, transport, nil)
 	if err != nil {
 		return carrier.failed(ctx, bounded, err)
 	}
 	err = use(bounded, session)
+	// Read before the session ends: what a server answers to that is not
+	// what it answered the call.
+	if err != nil {
+		err = carrier.failed(ctx, bounded, err)
+	}
 	// The answer is in hand: a session the server fails to end is the
 	// server's to expire, and a call that ran is not failed for it.
 	_ = session.Close()
-	if err != nil {
-		return carrier.failed(ctx, bounded, err)
-	}
-	return nil
+	return err
 }
 
 // answered reads what a tool answered: its text, and a note of each
@@ -218,9 +230,9 @@ func timedOut(err error) bool {
 
 // handover is what is known of one tools/call request.
 type handover struct {
-	// tried is set once the request was given to the network, and status
-	// is what its response bore.
-	tried  atomic.Bool
+	// sends counts the requests given to the network, and status is what
+	// the last response bore.
+	sends  atomic.Int64
 	status atomic.Int64
 	code   int64
 }
@@ -236,6 +248,11 @@ var (
 // tool: its request was never given to the network, or the server
 // refused it.
 func (h *handover) notRun(err error) bool {
-	return !h.tried.Load() || slices.Contains(refusedStatuses, h.status.Load()) ||
+	sends := h.sends.Load()
+	if sends > 1 {
+		// An earlier one may have run whatever the last was answered.
+		return false
+	}
+	return sends == 0 || slices.Contains(refusedStatuses, h.status.Load()) ||
 		errors.Is(err, connectors.ErrCallRefused) && slices.Contains(refusedCodes, h.code)
 }

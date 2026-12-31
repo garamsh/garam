@@ -10,6 +10,8 @@
 > [ADR-0429](./0429-an-organizations-skill-is-a-cowork-page-whose-text-reaches-its-bots-only-as-an-administrator-applied-it-and-a-seats-bot-only-as-its-owner-accepted-it.md)
 > (decisions 3 and 5, that no bot applies or switches a skill);
 > decision 5 amended by
+> [ADR-0482](./0482-a-bot-may-have-an-address-on-its-organizations-own-email-domain-what-comes-to-it-is-outside-words-and-what-it-sends-goes-at-once-or-by-a-persons-press.md)
+> (what of a bot's email is a person's alone) and
 > [ADR-0484](./0484-an-owner-downloads-what-the-company-made-together-after-signing-in-again-and-garams-staff-read-only-what-a-company-allowed-for-a-few-days.md)
 > (downloading the company's data and letting garam's staff read are the
 > owner's own acts);

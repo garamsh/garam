@@ -37,7 +37,7 @@ func TestTold_RefusesThePCsOwnAddressesAndTheirNetworks(t *testing.T) {
 	pc := told(t, holding(t, 20*time.Second, `["93.184.216.34/24","2606:2800:220:1::5/64"]`))
 	for _, own := range []string{"93.184.216.34", "::ffff:93.184.216.34", "2606:2800:220:1::5", "2606:2800:220:1::5%eth0", "64:ff9b::5db8:d822", "2002:5db8:d822::1",
 		"93.184.216.35", "::ffff:93.184.216.35", "2606:2800:220:1::6", "2606:2800:220:1::6%eth0", "64:ff9b::5db8:d823", "2002:5db8:d823::1"} {
-		require.ErrorContains(t, pc.Refuses(netip.MustParseAddr(own)), "the PC's own", own)
+		require.ErrorContains(t, pc.Refuses(netip.MustParseAddr(own)), "blocked as an address of this PC", own)
 	}
 	for _, other := range []string{"93.184.217.34", "2606:2800:220:2::5", "64:ff9b::5db8:d922", "2002:5db8:d922::1", "2606:2800:5db8:d822::1"} {
 		assert.NoError(t, pc.Refuses(netip.MustParseAddr(other)), other)
@@ -52,6 +52,19 @@ func TestTold_RefusesTheAddressAloneWhereItsPrefixLengthIsNoNetworks(t *testing.
 	pc = told(t, holding(t, 20*time.Second, `["93.184.216.34/8","2606:2800:220:1::5/16"]`))
 	for _, addr := range []string{"93.1.2.3", "2606::1"} {
 		require.Error(t, pc.Refuses(netip.MustParseAddr(addr)), addr)
+	}
+}
+
+// Every address of this machine is given, loopback among them, with the length its interface has.
+func TestHere_GivesTheMachinesAddresses(t *testing.T) {
+	here, err := pcaddress.Here()
+	require.NoError(t, err)
+	require.NotEmpty(t, here)
+	for addr, own := range map[string]bool{
+		"127.0.0.1": true, "127.0.0.2": true, "64:ff9b::7f00:1": true, "2002:7f00:1::1": true,
+		"93.184.216.34": false, "64:ff9b::5db8:d822": false,
+	} {
+		assert.Equal(t, own, pcaddress.LeadsInto(here, netip.MustParseAddr(addr)), addr)
 	}
 }
 

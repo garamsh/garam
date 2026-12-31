@@ -1899,6 +1899,26 @@ void main() {
           await _save(tester, '${phone.name}-tasks-${theme.name}$size');
         }
         for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
+          await _show(
+            tester,
+            phone,
+            tab: AppTab.home,
+            session: FakeSession()
+              ..changes = [
+                SignInChange(
+                  id: 'one',
+                  kind: 'apple',
+                  added: true,
+                  at: DateTime(2026, 12, 20),
+                ),
+              ],
+            theme: theme,
+            textScale: scale,
+          );
+          expect(tester.takeException(), isNull);
+          await _save(tester, '${phone.name}-way-changed-${theme.name}$size');
+        }
+        for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
           await _showSend(tester, phone, theme: theme, textScale: scale);
           expect(tester.takeException(), isNull);
           await _save(tester, '${phone.name}-send-${theme.name}$size');

@@ -5238,6 +5238,48 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "listWorkBots", Method: "GET", Path: "/v1/orgs/{org}/work/bots",
+		Words: []string{"work", "bots"}, Verb: "list", Short: "List the organization's bots with their state and how much each finished. Requires `iam:bot.read`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"bot.id", "bot.name", "bot.bot", "provisioningState", "runtimeState", "finished"},
+		Rows:    "bots",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListWorkBotsRequest(server, path[0], nil)
+		},
+	},
+	{
+		ID: "listWorkWaiting", Method: "GET", Path: "/v1/orgs/{org}/work/waiting",
+		Words: []string{"work", "waiting"}, Verb: "list", Short: "List the tasks of the organization's bots that wait for a person. Requires `iam:bot.read`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"bot.id", "bot.name", "bot.bot", "at", "task.org", "task.orgName", "task.id", "task.version", "task.title", "task.text", "task.unreadable", "task.status", "task.stage", "task.due", "task.origin", "task.questions", "task.comments", "task.writes", "task.deletes", "task.mayErrand", "task.outside", "task.createdAt", "task.doneAt", "said"},
+		Rows:    "tasks",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListWorkWaitingRequest(server, path[0], nil)
+		},
+	},
+	{
+		ID: "listBotFinishedTasks", Method: "GET", Path: "/v1/orgs/{org}/bots/{bot}/finished-tasks",
+		Words: []string{"bots", "finished-tasks"}, Verb: "list", Short: "List the tasks a bot of the organization finished. Requires `iam:bot.read` on the bot.",
+		Args: []string{"bot"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"bot.id", "bot.name", "bot.bot", "at", "task.org", "task.orgName", "task.id", "task.version", "task.title", "task.text", "task.unreadable", "task.status", "task.stage", "task.due", "task.origin", "task.questions", "task.comments", "task.writes", "task.deletes", "task.mayErrand", "task.outside", "task.createdAt", "task.doneAt", "said"},
+		Rows:    "tasks",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListBotFinishedTasksRequest(server, path[0], path[1], nil)
+		},
+	},
+	{
 		ID: "listMyTasks", Method: "GET", Path: "/v1/me/tasks",
 		Words: []string{"me", "tasks"}, Verb: "list", Short: "List the caller's tasks in every organization.",
 		Args: []string(nil), FromOrg: false,

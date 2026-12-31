@@ -78,6 +78,14 @@ How garam-server stores, wakes and judges these is garam-server's
   follow the connector's value, and what it read goes within 3 days. A
   private channel is given to a bot by somebody who is in it, and its
   name is shown to nobody else.
+- **Decided, not built: every member sees what the organization's bots
+  finished and what waits**
+  ([ADR-0490](./adr/0490-every-member-sees-how-much-the-organizations-bots-finished-and-that-one-waits-for-a-person-and-what-a-task-is-stays-with-who-is-in-it.md)):
+  each bot with its state and how many tasks it finished in 30 days, and
+  that a task of one waits for a person or was finished, and when. What
+  the task is stays with who is in it, an administrator among everybody
+  else. The reads are in the contract and garam-server serves none of
+  them yet.
 - **Decided, not built: every bot shows which AI runs it and where**
   ([ADR-0394](./adr/0394-an-organization-keeps-a-seat-for-a-members-bot-that-either-side-may-start-and-both-agree-to-and-every-bot-shows-which-ai-runs-it-and-where.md) decision 19):
   the model, and this PC or an organization's cluster. A cluster's is

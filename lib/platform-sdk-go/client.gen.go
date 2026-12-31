@@ -15814,6 +15814,29 @@ type WebhookSecret struct {
 // WebhookSecretValue What requests are signed with. garam answers it once and keeps it sealed.
 type WebhookSecretValue = string
 
+// WorkBot One of the organization's bots and how much it finished.
+type WorkBot struct {
+	// Bot A person, a bot, or the seat of a member's bot, as a task names one.
+	Bot TaskPerson `json:"bot"`
+
+	// Finished How many tasks it finished in the last 30 days.
+	Finished int `json:"finished"`
+
+	// ProvisioningState What the operator reports about the bot's pod. `pending` is a bot no operator has reported on yet. `provisioned` is a bot whose workload an operator built and which reports no ready replica: it says the pod was built and nothing about its health. `ready` is a bot whose workload reports a ready replica, so its containers are running; it says nothing about whether the bot inside them works. `failed` is a bot an operator observed cannot start, which is a stricter observation than an absent ready replica: an operator with only a replica count reports `provisioned`, so a state other than `failed` is not evidence the pod can start. What an operator may report, and when, is `api/machine.yaml`'s — the specification the reporting party holds, not this one.
+	ProvisioningState BotProvisioningState `json:"provisioningState"`
+
+	// RuntimeState What the bot reports about itself. `unknown` is a bot that has not reported since it was created. `connected` and `disconnected` are what the bot last reported about whether it is running: garam records the report and checks nothing behind it, so each names what the bot last said rather than what is true now.
+	RuntimeState BotRuntimeState `json:"runtimeState"`
+}
+
+// WorkBotList defines model for WorkBotList.
+type WorkBotList struct {
+	Bots []WorkBot `json:"bots"`
+
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
+}
+
 // WorkChange defines model for WorkChange.
 type WorkChange struct {
 	State WorkState `json:"state"`
@@ -15848,6 +15871,28 @@ type WorkItemList struct {
 
 // WorkState defines model for WorkState.
 type WorkState string
+
+// WorkTask A task of one of the organization's bots, as this reader may know it. Who is not in the task is answered `bot` and `at` alone, so neither its title, what was said, its people nor its ID, and nothing says why (ADR-0490).
+type WorkTask struct {
+	// At When it began to wait or was done.
+	At time.Time `json:"at"`
+
+	// Bot A person, a bot, or the seat of a member's bot, as a task names one.
+	Bot TaskPerson `json:"bot"`
+
+	// Said Of a task that waits, what it waits with: the question that is open, the one asked last where there are several, and else the note of its last move. Of a finished one, the note it was finished with. Its writer's words, material to read. Absent where `task` is, and where nothing was said.
+	Said *string `json:"said,omitempty"`
+
+	// Task The task, without `text`; absent for who is not in it, and a screen then says "Not shared with you".
+	Task *Task `json:"task,omitempty"`
+}
+
+// WorkTaskList defines model for WorkTaskList.
+type WorkTaskList struct {
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string    `json:"nextPageToken,omitempty"`
+	Tasks         []WorkTask `json:"tasks"`
+}
 
 // AppSlug defines model for app.
 type AppSlug = string
@@ -16570,6 +16615,15 @@ type GetBotEmailThreadParams struct {
 
 // ListBotEventsParams defines parameters for ListBotEvents.
 type ListBotEventsParams struct {
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
+// ListBotFinishedTasksParams defines parameters for ListBotFinishedTasks.
+type ListBotFinishedTasksParams struct {
 	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
 	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 
@@ -17378,6 +17432,24 @@ type ListUnownedEmailParams struct {
 type ListWorkItemsParams struct {
 	// Assignee The GRN of the member or bot.
 	Assignee string `form:"assignee" json:"assignee"`
+}
+
+// ListWorkBotsParams defines parameters for ListWorkBots.
+type ListWorkBotsParams struct {
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
+// ListWorkWaitingParams defines parameters for ListWorkWaiting.
+type ListWorkWaitingParams struct {
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
 // DescribeGrnParams defines parameters for DescribeGrn.
@@ -20576,6 +20648,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/events (the `ListBotEvents` operationId).
 	ListBotEvents(ctx context.Context, org Org, botSlug BotSlug, params *ListBotEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListBotFinishedTasks List the tasks a bot of the organization finished. Requires `iam:bot.read` on the bot.
+	//
+	// The tasks the bot was the assignee of as they were done, of the last 30 days, so as many as `listWorkBots` counts, the latest done first and at most 100 to a page. Who is told what is as `listWorkWaiting` says. A bot `listWorkBots` does not answer the caller is 404.
+	//
+	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/finished-tasks (the `ListBotFinishedTasks` operationId).
+	ListBotFinishedTasks(ctx context.Context, org Org, botSlug BotSlug, params *ListBotFinishedTasksParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListBotInbox List a bot's Inbox. Requires `iam:task.read`.
 	//
@@ -25661,6 +25740,20 @@ type ClientInterface interface {
 	// Corresponds with PATCH /v1/orgs/{org}/work-items/{item} (the `ChangeWorkItem` operationId).
 	ChangeWorkItem(ctx context.Context, org Org, item string, body ChangeWorkItemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListWorkBots List the organization's bots with their state and how much each finished. Requires `iam:bot.read`.
+	//
+	// The bots `listBots` answers the caller, by its rule for a page, each with the two states that list has and how many tasks it finished in the last 30 days. Every member is told the number, and it says nothing of which tasks they are (ADR-0490). A bot of a member's PC is not here.
+	//
+	// Corresponds with GET /v1/orgs/{org}/work/bots (the `ListWorkBots` operationId).
+	ListWorkBots(ctx context.Context, org Org, params *ListWorkBotsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListWorkWaiting List the tasks of the organization's bots that wait for a person. Requires `iam:bot.read`.
+	//
+	// The tasks in `review` whose assignee is a bot `listWorkBots` answers the caller, the one that waited last first, at most 100 to a page. Every member is told that a task waits, of which bot and since when. What the task is, is told only to who is in it and holds `iam:task.read`, an owner and an administrator among everybody else (ADR-0475 decision 5, ADR-0490).
+	//
+	// Corresponds with GET /v1/orgs/{org}/work/waiting (the `ListWorkWaiting` operationId).
+	ListWorkWaiting(ctx context.Context, org Org, params *ListWorkWaitingParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetPhoto Read a person's photo.
 	//
 	// Answered to the person themself and to a signed-in user who is a member of an organization the person is a member of. Anything else, whether or not the photo exists, is one 404. The address is one a `User` or a `Member` carries; it cannot be worked out from who the person is, and each new photo has a new one.
@@ -30451,6 +30544,23 @@ func (c *Client) GetBotEmailThread(ctx context.Context, org Org, botSlug BotSlug
 // Corresponds with GET /v1/orgs/{org}/bots/{bot}/events (the `ListBotEvents` operationId).
 func (c *Client) ListBotEvents(ctx context.Context, org Org, botSlug BotSlug, params *ListBotEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListBotEventsRequest(c.Server, org, botSlug, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListBotFinishedTasks List the tasks a bot of the organization finished. Requires `iam:bot.read` on the bot.
+//
+// The tasks the bot was the assignee of as they were done, of the last 30 days, so as many as `listWorkBots` counts, the latest done first and at most 100 to a page. Who is told what is as `listWorkWaiting` says. A bot `listWorkBots` does not answer the caller is 404.
+//
+// Corresponds with GET /v1/orgs/{org}/bots/{bot}/finished-tasks (the `ListBotFinishedTasks` operationId).
+func (c *Client) ListBotFinishedTasks(ctx context.Context, org Org, botSlug BotSlug, params *ListBotFinishedTasksParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListBotFinishedTasksRequest(c.Server, org, botSlug, params)
 	if err != nil {
 		return nil, err
 	}
@@ -41201,6 +41311,40 @@ func (c *Client) ChangeWorkItem(ctx context.Context, org Org, item string, body 
 	return c.Client.Do(req)
 }
 
+// ListWorkBots List the organization's bots with their state and how much each finished. Requires `iam:bot.read`.
+//
+// The bots `listBots` answers the caller, by its rule for a page, each with the two states that list has and how many tasks it finished in the last 30 days. Every member is told the number, and it says nothing of which tasks they are (ADR-0490). A bot of a member's PC is not here.
+//
+// Corresponds with GET /v1/orgs/{org}/work/bots (the `ListWorkBots` operationId).
+func (c *Client) ListWorkBots(ctx context.Context, org Org, params *ListWorkBotsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListWorkBotsRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListWorkWaiting List the tasks of the organization's bots that wait for a person. Requires `iam:bot.read`.
+//
+// The tasks in `review` whose assignee is a bot `listWorkBots` answers the caller, the one that waited last first, at most 100 to a page. Every member is told that a task waits, of which bot and since when. What the task is, is told only to who is in it and holds `iam:task.read`, an owner and an administrator among everybody else (ADR-0475 decision 5, ADR-0490).
+//
+// Corresponds with GET /v1/orgs/{org}/work/waiting (the `ListWorkWaiting` operationId).
+func (c *Client) ListWorkWaiting(ctx context.Context, org Org, params *ListWorkWaitingParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListWorkWaitingRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetPhoto Read a person's photo.
 //
 // Answered to the person themself and to a signed-in user who is a member of an organization the person is a member of. Anything else, whether or not the photo exists, is one 404. The address is one a `User` or a `Member` carries; it cannot be worked out from who the person is, and each new photo has a new one.
@@ -50293,6 +50437,86 @@ func NewListBotEventsRequest(server string, org Org, botSlug BotSlug, params *Li
 	}
 
 	operationPath := "/v1/orgs/" + pathParam0 + "/bots/" + pathParam1 + "/events"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListBotFinishedTasksRequest constructs an http.Request for the ListBotFinishedTasks method
+func NewListBotFinishedTasksRequest(server string, org Org, botSlug BotSlug, params *ListBotFinishedTasksParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", botSlug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/bots/" + pathParam1 + "/finished-tasks"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -72131,6 +72355,152 @@ func NewChangeWorkItemRequestWithBody(server string, org Org, item string, conte
 	return req, nil
 }
 
+// NewListWorkBotsRequest constructs an http.Request for the ListWorkBots method
+func NewListWorkBotsRequest(server string, org Org, params *ListWorkBotsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/work/bots"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListWorkWaitingRequest constructs an http.Request for the ListWorkWaiting method
+func NewListWorkWaitingRequest(server string, org Org, params *ListWorkWaitingParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/work/waiting"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetPhotoRequest constructs an http.Request for the GetPhoto method
 func NewGetPhotoRequest(server string, photo string) (*http.Request, error) {
 	var err error
@@ -75379,6 +75749,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/events (the `ListBotEvents` operationId).
 	ListBotEventsWithResponse(ctx context.Context, org Org, botSlug BotSlug, params *ListBotEventsParams, reqEditors ...RequestEditorFn) (*ListBotEventsResponse, error)
+
+	// ListBotFinishedTasksWithResponse List the tasks a bot of the organization finished. Requires `iam:bot.read` on the bot.
+	//
+	// The tasks the bot was the assignee of as they were done, of the last 30 days, so as many as `listWorkBots` counts, the latest done first and at most 100 to a page. Who is told what is as `listWorkWaiting` says. A bot `listWorkBots` does not answer the caller is 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/finished-tasks (the `ListBotFinishedTasks` operationId).
+	ListBotFinishedTasksWithResponse(ctx context.Context, org Org, botSlug BotSlug, params *ListBotFinishedTasksParams, reqEditors ...RequestEditorFn) (*ListBotFinishedTasksResponse, error)
 
 	// ListBotInboxWithResponse List a bot's Inbox. Requires `iam:task.read`.
 	//
@@ -80943,6 +81322,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PATCH /v1/orgs/{org}/work-items/{item} (the `ChangeWorkItem` operationId).
 	ChangeWorkItemWithResponse(ctx context.Context, org Org, item string, body ChangeWorkItemJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeWorkItemResponse, error)
+
+	// ListWorkBotsWithResponse List the organization's bots with their state and how much each finished. Requires `iam:bot.read`.
+	//
+	// The bots `listBots` answers the caller, by its rule for a page, each with the two states that list has and how many tasks it finished in the last 30 days. Every member is told the number, and it says nothing of which tasks they are (ADR-0490). A bot of a member's PC is not here.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/work/bots (the `ListWorkBots` operationId).
+	ListWorkBotsWithResponse(ctx context.Context, org Org, params *ListWorkBotsParams, reqEditors ...RequestEditorFn) (*ListWorkBotsResponse, error)
+
+	// ListWorkWaitingWithResponse List the tasks of the organization's bots that wait for a person. Requires `iam:bot.read`.
+	//
+	// The tasks in `review` whose assignee is a bot `listWorkBots` answers the caller, the one that waited last first, at most 100 to a page. Every member is told that a task waits, of which bot and since when. What the task is, is told only to who is in it and holds `iam:task.read`, an owner and an administrator among everybody else (ADR-0475 decision 5, ADR-0490).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/work/waiting (the `ListWorkWaiting` operationId).
+	ListWorkWaitingWithResponse(ctx context.Context, org Org, params *ListWorkWaitingParams, reqEditors ...RequestEditorFn) (*ListWorkWaitingResponse, error)
 
 	// GetPhotoWithResponse Read a person's photo.
 	//
@@ -93091,6 +93488,89 @@ func (r ListBotEventsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListBotEventsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ListBotFinishedTasksResponse200Headers the declared response headers of an HTTP 200 response for ListBotFinishedTasks
+type ListBotFinishedTasksResponse200Headers struct {
+	GaramOutsideLeftOut *int
+}
+
+type ListBotFinishedTasksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WorkTaskList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *ListBotFinishedTasksResponse200Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListBotFinishedTasksResponse) GetJSON200() *WorkTaskList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListBotFinishedTasksResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListBotFinishedTasksResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListBotFinishedTasksResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListBotFinishedTasksResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListBotFinishedTasksResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListBotFinishedTasksResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListBotFinishedTasksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListBotFinishedTasksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListBotFinishedTasksResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -124006,6 +124486,165 @@ func (r ChangeWorkItemResponse) ContentType() string {
 	return ""
 }
 
+type ListWorkBotsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WorkBotList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListWorkBotsResponse) GetJSON200() *WorkBotList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListWorkBotsResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListWorkBotsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListWorkBotsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListWorkBotsResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListWorkBotsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListWorkBotsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListWorkBotsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListWorkBotsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListWorkBotsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ListWorkWaitingResponse200Headers the declared response headers of an HTTP 200 response for ListWorkWaiting
+type ListWorkWaitingResponse200Headers struct {
+	GaramOutsideLeftOut *int
+}
+
+type ListWorkWaitingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WorkTaskList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *ListWorkWaitingResponse200Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListWorkWaitingResponse) GetJSON200() *WorkTaskList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListWorkWaitingResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListWorkWaitingResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListWorkWaitingResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListWorkWaitingResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListWorkWaitingResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListWorkWaitingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListWorkWaitingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListWorkWaitingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListWorkWaitingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetPhotoResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -129098,6 +129737,21 @@ func (c *ClientWithResponses) ListBotEventsWithResponse(ctx context.Context, org
 		return nil, err
 	}
 	return ParseListBotEventsResponse(rsp)
+}
+
+// ListBotFinishedTasksWithResponse List the tasks a bot of the organization finished. Requires `iam:bot.read` on the bot.
+//
+// The tasks the bot was the assignee of as they were done, of the last 30 days, so as many as `listWorkBots` counts, the latest done first and at most 100 to a page. Who is told what is as `listWorkWaiting` says. A bot `listWorkBots` does not answer the caller is 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/bots/{bot}/finished-tasks (the `ListBotFinishedTasks` operationId).
+func (c *ClientWithResponses) ListBotFinishedTasksWithResponse(ctx context.Context, org Org, botSlug BotSlug, params *ListBotFinishedTasksParams, reqEditors ...RequestEditorFn) (*ListBotFinishedTasksResponse, error) {
+	rsp, err := c.ListBotFinishedTasks(ctx, org, botSlug, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListBotFinishedTasksResponse(rsp)
 }
 
 // ListBotInboxWithResponse List a bot's Inbox. Requires `iam:task.read`.
@@ -138070,6 +138724,36 @@ func (c *ClientWithResponses) ChangeWorkItemWithResponse(ctx context.Context, or
 		return nil, err
 	}
 	return ParseChangeWorkItemResponse(rsp)
+}
+
+// ListWorkBotsWithResponse List the organization's bots with their state and how much each finished. Requires `iam:bot.read`.
+//
+// The bots `listBots` answers the caller, by its rule for a page, each with the two states that list has and how many tasks it finished in the last 30 days. Every member is told the number, and it says nothing of which tasks they are (ADR-0490). A bot of a member's PC is not here.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/work/bots (the `ListWorkBots` operationId).
+func (c *ClientWithResponses) ListWorkBotsWithResponse(ctx context.Context, org Org, params *ListWorkBotsParams, reqEditors ...RequestEditorFn) (*ListWorkBotsResponse, error) {
+	rsp, err := c.ListWorkBots(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListWorkBotsResponse(rsp)
+}
+
+// ListWorkWaitingWithResponse List the tasks of the organization's bots that wait for a person. Requires `iam:bot.read`.
+//
+// The tasks in `review` whose assignee is a bot `listWorkBots` answers the caller, the one that waited last first, at most 100 to a page. Every member is told that a task waits, of which bot and since when. What the task is, is told only to who is in it and holds `iam:task.read`, an owner and an administrator among everybody else (ADR-0475 decision 5, ADR-0490).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/work/waiting (the `ListWorkWaiting` operationId).
+func (c *ClientWithResponses) ListWorkWaitingWithResponse(ctx context.Context, org Org, params *ListWorkWaitingParams, reqEditors ...RequestEditorFn) (*ListWorkWaitingResponse, error) {
+	rsp, err := c.ListWorkWaiting(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListWorkWaitingResponse(rsp)
 }
 
 // GetPhotoWithResponse Read a person's photo.
@@ -148020,6 +148704,80 @@ func ParseListBotEventsResponse(rsp *http.Response) (*ListBotEventsResponse, err
 		}
 		response.ApplicationproblemJSON404 = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseListBotFinishedTasksResponse parses an HTTP response from a ListBotFinishedTasksWithResponse call
+func ParseListBotFinishedTasksResponse(rsp *http.Response) (*ListBotFinishedTasksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListBotFinishedTasksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WorkTaskList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers ListBotFinishedTasksResponse200Headers
+		if values := rsp.Header.Values("Garam-Outside-Left-Out"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Garam-Outside-Left-Out", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.GaramOutsideLeftOut = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil
@@ -173472,6 +174230,141 @@ func ParseChangeWorkItemResponse(rsp *http.Response) (*ChangeWorkItemResponse, e
 		}
 		response.ApplicationproblemJSON503 = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseListWorkBotsResponse parses an HTTP response from a ListWorkBotsWithResponse call
+func ParseListWorkBotsResponse(rsp *http.Response) (*ListWorkBotsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListWorkBotsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WorkBotList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListWorkWaitingResponse parses an HTTP response from a ListWorkWaitingWithResponse call
+func ParseListWorkWaitingResponse(rsp *http.Response) (*ListWorkWaitingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListWorkWaitingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WorkTaskList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers ListWorkWaitingResponse200Headers
+		if values := rsp.Header.Values("Garam-Outside-Left-Out"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Garam-Outside-Left-Out", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.GaramOutsideLeftOut = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil

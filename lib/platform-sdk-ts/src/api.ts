@@ -9051,6 +9051,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/work/bots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the organization's bots with their state and how much each finished. Requires `iam:bot.read`.
+         * @description The bots `listBots` answers the caller, by its rule for a page, each with the two states that list has and how many tasks it finished in the last 30 days. Every member is told the number, and it says nothing of which tasks they are (ADR-0490). A bot of a member's PC is not here.
+         */
+        get: operations["listWorkBots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/work/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the tasks of the organization's bots that wait for a person. Requires `iam:bot.read`.
+         * @description The tasks in `review` whose assignee is a bot `listWorkBots` answers the caller, the one that waited last first, at most 100 to a page. Every member is told that a task waits, of which bot and since when. What the task is, is told only to who is in it and holds `iam:task.read`, an owner and an administrator among everybody else (ADR-0475 decision 5, ADR-0490).
+         */
+        get: operations["listWorkWaiting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bots/{bot}/finished-tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the tasks a bot of the organization finished. Requires `iam:bot.read` on the bot.
+         * @description The tasks the bot was the assignee of as they were done, of the last 30 days, so as many as `listWorkBots` counts, the latest done first and at most 100 to a page. Who is told what is as `listWorkWaiting` says. A bot `listWorkBots` does not answer the caller is 404.
+         */
+        get: operations["listBotFinishedTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/tasks": {
         parameters: {
             query?: never;
@@ -16537,6 +16597,37 @@ export interface components {
             /** @description Of `listMyTasks` and `listBotTasks`. */
             counts?: components["schemas"]["TaskCounts"];
             orgs?: components["schemas"]["OrgReads"];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        /** @description One of the organization's bots and how much it finished. */
+        WorkBot: {
+            bot: components["schemas"]["TaskPerson"];
+            provisioningState: components["schemas"]["BotProvisioningState"];
+            runtimeState: components["schemas"]["BotRuntimeState"];
+            /** @description How many tasks it finished in the last 30 days. */
+            finished: number;
+        };
+        WorkBotList: {
+            bots: components["schemas"]["WorkBot"][];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        /** @description A task of one of the organization's bots, as this reader may know it. Who is not in the task is answered `bot` and `at` alone, so neither its title, what was said, its people nor its ID, and nothing says why (ADR-0490). */
+        WorkTask: {
+            bot: components["schemas"]["TaskPerson"];
+            /**
+             * Format: date-time
+             * @description When it began to wait or was done.
+             */
+            at: string;
+            /** @description The task, without `text`; absent for who is not in it, and a screen then says "Not shared with you". */
+            task?: components["schemas"]["Task"];
+            /** @description Of a task that waits, what it waits with: the question that is open, the one asked last where there are several, and else the note of its last move. Of a finished one, the note it was finished with. Its writer's words, material to read. Absent where `task` is, and where nothing was said. */
+            said?: string;
+        };
+        WorkTaskList: {
+            tasks: components["schemas"]["WorkTask"][];
             /** @description Reads the next page; absent at the end. */
             nextPageToken?: string;
         };
@@ -35246,6 +35337,109 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listWorkBots: {
+        parameters: {
+            query?: {
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the bots. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkBotList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listWorkWaiting: {
+        parameters: {
+            query?: {
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of what waits. */
+            200: {
+                headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkTaskList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listBotFinishedTasks: {
+        parameters: {
+            query?: {
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of what the bot finished. */
+            200: {
+                headers: {
+                    "Garam-Outside-Left-Out": components["headers"]["OutsideLeftOut"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkTaskList"];
+                };
+            };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];

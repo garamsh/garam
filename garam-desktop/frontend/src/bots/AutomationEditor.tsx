@@ -11,7 +11,6 @@ import {
 import { Input } from "@garam/design/ui/input";
 import { Textarea } from "@garam/design/ui/textarea";
 import {
-  ClockIcon,
   EllipsisIcon,
   Trash2Icon,
   TriangleAlertIcon,
@@ -45,6 +44,7 @@ import {
   shortWeekday,
   whenWords,
 } from "./automationRows";
+import { TIME_OF_DAY, TimeField } from "./TimeField";
 
 // Why a request from outside cannot start an automation of a bot, by
 // the core's word: beside the bot in the list, and as a sentence's
@@ -219,7 +219,8 @@ export function Editor({
   const starts = {
     time: byInterval
       ? /^[1-9]\d*$/.test(interval)
-      : at !== "" && (every === Every.EveryDay || weekdays.length > 0),
+      : TIME_OF_DAY.test(at) &&
+        (every === Every.EveryDay || weekdays.length > 0),
     github:
       fields.repository !== "" && (fields.pullRequest > 0 || fields.ref !== ""),
     request: bot === keptBot || unusable?.[bot] === "",
@@ -551,20 +552,7 @@ export function Editor({
                           className="h-9 w-28"
                         />
                       ) : (
-                        <Input
-                          type="time"
-                          value={at}
-                          onChange={(event) =>
-                            change({ at: event.target.value })
-                          }
-                          className="h-9 w-44 pr-8"
-                        />
-                      )}
-                      {!byInterval && (
-                        <ClockIcon
-                          aria-hidden
-                          className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground"
-                        />
+                        <TimeField value={at} change={(at) => change({ at })} />
                       )}
                     </span>
                   </label>

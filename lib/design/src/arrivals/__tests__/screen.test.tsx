@@ -71,6 +71,61 @@ const line = (name: RegExp) => screen.findByRole("button", { name });
 const pane = () => within(screen.getByRole("main"));
 
 describe("InboxScreen", () => {
+  it("writes a new message to one it reaches, once", async () => {
+    const send = vi.fn(async () => {});
+    show([], {
+      compose: {
+        recipients: async () => [sender("Kai", true), sender("Yuna")],
+        send,
+      },
+    });
+    const user = userEvent.setup();
+    await user.click(await line(/^arrivals\.new$/));
+    const window = within(await screen.findByRole("dialog"));
+    const submit = window.getByRole("button", {
+      name: "arrivals.new.send",
+    });
+    await user.type(
+      window.getByRole("textbox", { name: "arrivals.new.text" }),
+      "Sort the questions",
+    );
+    expect(submit).toHaveProperty("disabled", true);
+
+    await user.click(window.getByRole("combobox", { name: "arrivals.new.to" }));
+    await user.click(await screen.findByRole("option", { name: /Yuna/ }));
+    expect(window.queryByText(/botReadsLater/)).toBeNull();
+    await user.click(window.getByRole("combobox", { name: "arrivals.new.to" }));
+    await user.click(await screen.findByRole("option", { name: /Kai/ }));
+    expect(window.getByText("arrivals.new.botReadsLater Kai")).toBeTruthy();
+
+    await user.click(submit);
+    expect(send).toHaveBeenCalledExactlyOnceWith("Kai", "Sort the questions");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("keeps what was written where the send fails", async () => {
+    show([], {
+      compose: {
+        recipients: async () => [sender("Kai", true)],
+        send: async () => {
+          throw new Error("not sent");
+        },
+      },
+    });
+    const user = userEvent.setup();
+    await user.click(await line(/^arrivals\.new$/));
+    const window = within(await screen.findByRole("dialog"));
+    await user.click(window.getByRole("combobox", { name: "arrivals.new.to" }));
+    await user.click(await screen.findByRole("option", { name: /Kai/ }));
+    const text = window.getByRole("textbox", { name: "arrivals.new.text" });
+    await user.type(text, "Later{Enter}");
+    expect(await window.findByRole("alert")).toHaveProperty(
+      "textContent",
+      "not sent",
+    );
+    expect(text).toHaveProperty("value", "Later");
+  });
+
   it("opens a line and sends one of its answers once", async () => {
     let finish = () => {};
     const port = show([question], {

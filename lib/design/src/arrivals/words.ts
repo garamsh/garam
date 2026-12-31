@@ -4,6 +4,13 @@ import type { RowWhat } from "./model";
 
 export type Word =
   | "arrivals.title"
+  | "arrivals.new"
+  | "arrivals.new.to"
+  | "arrivals.new.text"
+  | "arrivals.new.noOne"
+  | "arrivals.new.botReadsLater"
+  | "arrivals.new.cancel"
+  | "arrivals.new.send"
   | "arrivals.yours"
   | "arrivals.doing"
   | "arrivals.news"

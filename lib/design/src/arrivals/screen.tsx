@@ -10,6 +10,7 @@ import type { InboxRow } from "./model";
 import type { Answering, InboxPort, Marks } from "./port";
 import { type Group, groupsOf, sectionsOf, settled } from "./group";
 import { InboxLines } from "./list";
+import { NewMessage } from "./new-message";
 import { InboxPane } from "./pane";
 import { type Lists, useInbox } from "./use-inbox";
 
@@ -112,7 +113,9 @@ export function InboxScreen({ port }: { port: InboxPort }) {
         className="flex w-80 shrink-0 flex-col border-r @4xl:w-105"
       >
         <div className="px-2">
-          <InboxHeading title={t("arrivals.title")} lead={menu} />
+          <InboxHeading title={t("arrivals.title")} lead={menu}>
+            {port.compose && <NewMessage compose={port.compose} />}
+          </InboxHeading>
           {lists && (
             <div className="px-3 pb-1 empty:hidden">
               <OrgFilter

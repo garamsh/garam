@@ -295,8 +295,9 @@ func (r *run) createPage(ctx context.Context, arguments json.RawMessage) (hubtoo
 	if strings.TrimSpace(a.Title) == "" {
 		return hubtool.Answer{}, fmt.Errorf("%w: title is missing", tasktool.ErrArguments)
 	}
+	// A task is no page, so none goes under it (ADR-0475 decision 18).
 	if a.Parent == "" {
-		a.Parent = r.workspace.Page
+		return hubtool.Answer{}, fmt.Errorf("%w: parent is missing", tasktool.ErrArguments)
 	}
 	if err := r.may(ctx, a.Title, a.Body); err != nil {
 		return hubtool.Answer{}, err

@@ -26,7 +26,7 @@ const pageArgument = `"page":{"type":"string","description":"The page's id"}`
 var own = []tasktool.Tool{
 	{
 		Name: tasktool.AskAboutTask,
-		Description: "Ask your owner a question you cannot go on without. Whoever reads the task's page can read it. " +
+		Description: "Ask your owner a question you cannot go on without. Whoever reads the task can read it. " +
 			"It ends this run: you are started again with their answer.",
 		Schema: json.RawMessage(`{"type":"object","properties":{` +
 			`"question":{"type":"string","minLength":1,"maxLength":200,"description":"What you ask them, in a sentence or two"},` +
@@ -60,12 +60,12 @@ var own = []tasktool.Tool{
 	},
 	{
 		Name:        createPage,
-		Description: "Make a page, under the task's page where parent is left out.",
+		Description: "Make a page under a page the task links, or under one of those.",
 		Schema: json.RawMessage(`{"type":"object","properties":{` +
 			`"title":{"type":"string","minLength":1,"maxLength":100,"description":"Its title"},` +
 			`"body":{"type":"string","description":"What it says, in markdown"},` +
 			`"parent":{"type":"string","description":"The id of the page it goes under"}},` +
-			`"required":["title","body"],"additionalProperties":false}`),
+			`"required":["title","body","parent"],"additionalProperties":false}`),
 	},
 	{
 		Name: editPage,

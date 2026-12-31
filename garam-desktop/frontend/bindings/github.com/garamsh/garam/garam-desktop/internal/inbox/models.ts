@@ -35,6 +35,11 @@ export interface List {
     "orgsUnread": boolean;
 
     /**
+     * HereUnread says a part of what waits on this PC could not be read.
+     */
+    "hereUnread": boolean;
+
+    /**
      * Moving says the personal tasks are not in the list yet.
      */
     "moving": boolean;
@@ -129,4 +134,11 @@ export interface Subject {
     "move"?: string;
     "event"?: string;
     "mentioned"?: boolean;
+
+    /**
+     * Source says which of this PC's waiting things ID names, empty on
+     * any other row. The app draws what the thing says before it takes an
+     * answer: the row holds no button.
+     */
+    "source"?: string;
 }

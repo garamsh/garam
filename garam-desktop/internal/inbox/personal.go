@@ -65,13 +65,13 @@ func (t Tasks) moved(ctx context.Context, kept personaltask.Task, m personaltask
 	out := t.row(ctx, kept, m.By, m.At)
 	out.ID = own + "task:" + kept.ID + ":" + m.ID
 	out.Of = Subject{Type: "move", ID: m.ID, Move: m.Move}
-	out.Line = firstLine(m.Note)
+	out.Line = FirstLine(m.Note)
 	rules := kept.Rules()
 	i := slices.IndexFunc(kept.Questions, func(q personaltask.Question) bool { return q.ID == m.Question })
 	if i >= 0 {
 		q := kept.Questions[i]
 		if out.Line == "" {
-			out.Line = firstLine(q.Question.Text)
+			out.Line = FirstLine(q.Question.Text)
 		}
 		switch {
 		case q.Answer != nil:
@@ -103,7 +103,7 @@ func (t Tasks) commented(ctx context.Context, kept personaltask.Task, c personal
 	out := t.row(ctx, kept, c.By, c.At)
 	out.ID = own + "comment:" + kept.ID + ":" + c.ID
 	out.Of = Subject{Type: "comment", ID: c.ID, Mentioned: mentioned}
-	out.Line, out.Edited = firstLine(c.Body), c.EditedAt != nil
+	out.Line, out.Edited = FirstLine(c.Body), c.EditedAt != nil
 	return out
 }
 
@@ -119,7 +119,8 @@ func (t Tasks) sender(ctx context.Context, id string) *Sender {
 // lineRunes is how long the one line of a row may be.
 const lineRunes = 200
 
-func firstLine(s string) string {
+// FirstLine is the one line a row says of s.
+func FirstLine(s string) string {
 	line, _, _ := strings.Cut(strings.TrimSpace(s), "\n")
 	if r := []rune(line); len(r) > lineRunes {
 		line = string(r[:lineRunes])

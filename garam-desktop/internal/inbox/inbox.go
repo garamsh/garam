@@ -41,6 +41,17 @@ type Sender struct {
 	Standing string `json:"standing"`
 }
 
+// What of this PC's waits for the owner, as Subject.Source names it.
+const (
+	SourceMessage = "held_message"
+	SourceTask    = "held_task"
+	SourceComment = "held_comment"
+	SourceGrant   = "grant"
+	SourceAsk     = "owner_ask"
+	SourceCard    = "card"
+	SourceAddress = "site_address"
+)
+
 // Subject is the move, comment, question or other thing a row is of.
 type Subject struct {
 	Type      string `json:"type"`
@@ -48,6 +59,10 @@ type Subject struct {
 	Move      string `json:"move,omitempty"`
 	Event     string `json:"event,omitempty"`
 	Mentioned bool   `json:"mentioned,omitempty"`
+	// Source says which of this PC's waiting things ID names, empty on
+	// any other row. The app draws what the thing says before it takes an
+	// answer: the row holds no button.
+	Source string `json:"source,omitempty"`
 }
 
 // Ask is the question of a row, while it is open.
@@ -105,6 +120,8 @@ type List struct {
 	// OrgsUnread says garam's part could not be read, so the list holds
 	// this PC's rows alone.
 	OrgsUnread bool `json:"orgsUnread"`
+	// HereUnread says a part of what waits on this PC could not be read.
+	HereUnread bool `json:"hereUnread"`
 	// Moving says the personal tasks are not in the list yet.
 	Moving bool `json:"moving"`
 	// More says there are rows the list leaves out.

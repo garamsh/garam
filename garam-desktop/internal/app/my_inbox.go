@@ -27,58 +27,73 @@ type MyInboxService struct {
 	// moved says the personal tasks have left the pages.
 	moved func() bool
 	now   func() time.Time
+	// waiting is what of this PC's waits for the owner, nil for none.
+	waiting *OwnerWaiting
 }
+
+// MyInboxOption sets what a MyInboxService may be without.
+type MyInboxOption func(*MyInboxService)
 
 // NewMyInboxService returns the service. It has no row of a personal
 // task until moved does.
 func NewMyInboxService(
 	own inbox.Tasks, marks inbox.Repository, orgs OrgInboxRows, moved func() bool, now func() time.Time,
+	opts ...MyInboxOption,
 ) *MyInboxService {
-	return &MyInboxService{own: own, marks: marks, orgs: orgs, moved: moved, now: now}
+	s := &MyInboxService{own: own, marks: marks, orgs: orgs, moved: moved, now: now}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
-// ownRows are this PC's rows with their marks.
-func (s *MyInboxService) ownRows(ctx context.Context) ([]inbox.Row, error) {
-	if !s.moved() {
-		return nil, nil
+// ownRows are this PC's rows with their marks, and whether a part of
+// what waits here could not be read.
+func (s *MyInboxService) ownRows(ctx context.Context) ([]inbox.Row, bool, error) {
+	var rows []inbox.Row
+	if s.moved() {
+		var err error
+		rows, err = s.own.Rows(ctx)
+		if err != nil && !page.IsLocked(err) {
+			return nil, false, err
+		}
 	}
-	rows, err := s.own.Rows(ctx)
-	if page.IsLocked(err) {
-		return nil, nil
-	}
+	waiting, unread, err := s.waitingRows(ctx)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
+	rows = append(rows, waiting...)
 	marks, err := s.marks.Marks(ctx)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	for i := range rows {
 		m := marks[rows[i].ID]
-		rows[i].Read, rows[i].Done = m.Read, m.Done
+		// One that has ended is put away, whatever was marked before.
+		rows[i].Read, rows[i].Done = m.Read || rows[i].Done, m.Done || rows[i].Done
 		if !m.Later.IsZero() {
 			rows[i].Later = &m.Later
 		}
 	}
-	return rows, nil
+	return rows, unread, nil
 }
 
 // List answers the rows of the Inbox, the newest first: those put away
 // where done, and otherwise the rest. Where garam cannot be read it
 // answers this PC's rows and says so.
 func (s *MyInboxService) List(ctx context.Context, done bool) (inbox.List, error) {
-	mine, err := s.ownRows(ctx)
+	mine, hereUnread, err := s.ownRows(ctx)
 	if err != nil {
 		return inbox.List{}, refusedOwn(err)
 	}
-	waiting, cancel := context.WithTimeout(ctx, orgListWait)
+	bounded, cancel := context.WithTimeout(ctx, orgListWait)
 	defer cancel()
-	out, err := s.orgs.OrgInboxRows(waiting, done)
+	out, err := s.orgs.OrgInboxRows(bounded, done)
 	unread := orgsUnread(err)
 	if err != nil {
 		out = inbox.List{}
 	}
-	out.OrgsUnread, out.Moving = unread, !s.moved()
+	out.OrgsUnread, out.Moving, out.HereUnread = unread, !s.moved(), hereUnread
 	out.Rows = append([]inbox.Row{}, out.Rows...)
 	if out.Orgs == nil {
 		out.Orgs = []worktask.OrgRead{}
@@ -138,7 +153,7 @@ func (s *MyInboxService) markOwn(ctx context.Context, ids []string, m inbox.Mark
 			return errorx.Wrap(err, "read the time to put the row off until", errorx.KindInvalidArgument)
 		}
 	}
-	rows, err := s.ownRows(ctx)
+	rows, _, err := s.ownRows(ctx)
 	if err != nil {
 		return err
 	}
@@ -148,7 +163,7 @@ func (s *MyInboxService) markOwn(ctx context.Context, ids []string, m inbox.Mark
 		if i < 0 {
 			return inbox.ErrUnknown
 		}
-		if m.Done != nil && *m.Done && rows[i].Ask != nil {
+		if m.Done != nil && *m.Done && (rows[i].Ask != nil || waits(rows[i])) {
 			return inbox.ErrYourTurn
 		}
 		kept = append(kept, rows[i])

@@ -1,0 +1,147 @@
+package app_test
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/garam-desktop/internal/app"
+	cardask "github.com/garamsh/garam/garam-desktop/internal/ask"
+	"github.com/garamsh/garam/garam-desktop/internal/bottool"
+	"github.com/garamsh/garam/garam-desktop/internal/inbox"
+	inboxsqlite "github.com/garamsh/garam/garam-desktop/internal/inbox/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/siteaddress"
+	"github.com/garamsh/garam/garam-desktop/internal/store"
+	"github.com/garamsh/garam/lib/card"
+	"github.com/garamsh/garam/lib/errorx"
+)
+
+// ownerAsked answers what it holds as waiting, and fails the held tasks
+// with tasksErr.
+type ownerAsked struct {
+	messages []message.Message
+	tasks    []bottool.HeldTask
+	cards    []cardask.Card
+	tasksErr error
+}
+
+func (o *ownerAsked) HeldMessages(context.Context) ([]message.Message, error) { return o.messages, nil }
+
+func (o *ownerAsked) HeldTasks(context.Context) ([]bottool.HeldTask, error) {
+	return o.tasks, o.tasksErr
+}
+
+func (o *ownerAsked) HeldComments(context.Context) ([]bottool.HeldComment, error) { return nil, nil }
+
+func (o *ownerAsked) GrantRequests(context.Context) ([]message.Request, error) { return nil, nil }
+
+func (o *ownerAsked) OwnerAsks(context.Context) ([]message.Ask, error) { return nil, nil }
+
+func (o *ownerAsked) OpenCards(context.Context) ([]cardask.Card, error) { return o.cards, nil }
+
+type siteNames []siteaddress.Name
+
+func (s siteNames) List(context.Context) ([]siteaddress.Name, error) { return s, nil }
+
+func inboxOfWaiting(t *testing.T, asked *ownerAsked, sites siteNames, now func() time.Time) *app.MyInboxService {
+	t.Helper()
+	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, db.Close()) })
+	return app.NewMyInboxService(inbox.Tasks{Store: ownRecords(t).Store, People: ownerAndBots{}},
+		inboxsqlite.New(db), &orgInbox{}, moved(true), now,
+		app.WithWaiting(app.OwnerWaiting{Asked: asked, Sites: sites, People: ownerAndBots{}}))
+}
+
+func inboxList(t *testing.T, s *app.MyInboxService, done bool) inbox.List {
+	t.Helper()
+	list, err := s.List(t.Context(), done)
+	require.NoError(t, err)
+	return list
+}
+
+func rowIDs(rows []inbox.Row) []string {
+	out := []string{}
+	for _, r := range rows {
+		out = append(out, r.ID)
+	}
+	return out
+}
+
+func TestMyInboxService_WhatWaitsHereIsARowOfItsOwnAndTheOwnersTurn(t *testing.T) {
+	at := time.Date(2027, 1, 1, 9, 0, 0, 0, time.UTC)
+	open := func(id string, ref cardask.Ref, unread bool) cardask.Card {
+		return cardask.Card{Card: card.Card{ID: id, Message: "shall I?", AskedAt: at}, Bot: "rex", RefKind: ref, Unread: unread}
+	}
+	asked := &ownerAsked{
+		messages: []message.Message{{ID: "m1", Sender: "rex", Body: "the words\nand more", SentAt: at}},
+		tasks:    []bottool.HeldTask{{ID: "h1", Bot: "rex", Title: "a task", HeldAt: at}},
+		cards: []cardask.Card{
+			open("c1", "", false),
+			open("c2", cardask.RefQuestion, false),
+			open("c3", cardask.RefHeldTask, true),
+		},
+	}
+	s := inboxOfWaiting(t, asked, siteNames{{Host: "a.local", Taken: true}, {Host: "b.local"}}, time.Now)
+
+	list := inboxList(t, s, false)
+
+	assert.ElementsMatch(t, []string{"pc:held_message:m1", "pc:held_task:h1", "pc:card:c1", "pc:site_address:a.local"},
+		rowIDs(list.Rows))
+	assert.Equal(t, 4, list.Yours)
+	for _, r := range list.Rows {
+		assert.Equal(t, inbox.TurnYours, r.Turn, r.ID)
+		assert.Nil(t, r.Ask, "a row of what waits holds no button: %s", r.ID)
+		if r.ID == "pc:held_message:m1" {
+			assert.Equal(t, "the words", r.Line)
+			assert.Equal(t, inbox.SourceMessage, r.Of.Source)
+		}
+	}
+	err := s.Mark(t.Context(), inbox.Marks{IDs: []string{"pc:held_task:h1"}, Done: yes()})
+	require.Error(t, err)
+	code, _, _ := errorx.CodeOf(err)
+	assert.Equal(t, "inbox.your_turn", code)
+}
+
+func TestMyInboxService_WhatWasAnsweredStaysAmongThosePutAway(t *testing.T) {
+	now := time.Date(2027, 1, 1, 9, 0, 0, 0, time.UTC)
+	held := []bottool.HeldTask{{ID: "h1", Bot: "rex", Title: "a secret title", HeldAt: now}}
+	asked := &ownerAsked{tasks: held}
+	s := inboxOfWaiting(t, asked, nil, func() time.Time { return now })
+	require.Len(t, inboxList(t, s, false).Rows, 1)
+
+	asked.tasks = nil
+	open, done := inboxList(t, s, false), inboxList(t, s, true)
+
+	assert.Empty(t, open.Rows)
+	require.Equal(t, []string{"pc:held_task:h1"}, rowIDs(done.Rows))
+	assert.Equal(t, &inbox.Outcome{At: now}, done.Rows[0].Outcome)
+	assert.Empty(t, done.Rows[0].Title, "no words are kept of what waited")
+	assert.Zero(t, done.Yours+open.Yours)
+
+	asked.tasks = held
+	assert.Equal(t, []string{"pc:held_task:h1"}, rowIDs(inboxList(t, s, false).Rows), "it waits again")
+
+	asked.tasks = nil
+	inboxList(t, s, false)
+	now = now.Add(31 * 24 * time.Hour)
+	assert.Empty(t, inboxList(t, s, true).Rows)
+}
+
+func TestMyInboxService_WhatCannotBeReadIsSaidAndNotTakenAsAnswered(t *testing.T) {
+	asked := &ownerAsked{tasks: []bottool.HeldTask{{ID: "h1", Bot: "rex", HeldAt: time.Now()}}}
+	s := inboxOfWaiting(t, asked, nil, time.Now)
+	require.Len(t, inboxList(t, s, false).Rows, 1)
+
+	asked.tasks, asked.tasksErr = nil, errors.New("no")
+
+	open := inboxList(t, s, false)
+	assert.True(t, open.HereUnread)
+	assert.Empty(t, inboxList(t, s, true).Rows)
+}

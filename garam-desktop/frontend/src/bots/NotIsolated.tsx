@@ -3,6 +3,7 @@ import { useCallback } from "react";
 
 import type { Core } from "../core/place";
 import { useT } from "../i18n";
+import { useBotsHere } from "../lib/platform";
 import { usePolled } from "../lib/usePolled";
 
 const EVERY_MS = 5_000;
@@ -13,9 +14,14 @@ const NONE: ReadonlySet<string> = new Set();
 export function useUnisolated(
   core: Pick<Core, "daemonStatus">,
 ): ReadonlySet<string> {
+  // A computer that runs no bot has no daemon to ask.
+  const botsHere = useBotsHere();
   const read = useCallback(
-    async () => new Set((await core.daemonStatus()).status?.unisolated ?? []),
-    [core],
+    async () =>
+      botsHere
+        ? new Set((await core.daemonStatus()).status?.unisolated ?? [])
+        : NONE,
+    [core, botsHere],
   );
   return usePolled(read, EVERY_MS).data ?? NONE;
 }

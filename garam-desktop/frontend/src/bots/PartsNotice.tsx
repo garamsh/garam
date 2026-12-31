@@ -15,25 +15,27 @@ export function PartsNotice({ bot }: { bot: string }) {
   if (!failed.length) return null;
   const names = failed.map((part) => part.name).join(", ");
   return (
-    <Banner
-      tone="warn"
-      title={t("newBot.partFailed", {
-        names,
-        particle: objectParticle(names),
-      })}
-      className="items-center"
-      action={
-        <Button
-          variant="outline"
-          disabled={busy}
-          onClick={() => {
-            setBusy(true);
-            void giveParts(bot, failed).finally(() => setBusy(false));
-          }}
-        >
-          {t("shell.tryAgain")}
-        </Button>
-      }
-    />
+    <div className="px-4 pb-3">
+      <Banner
+        tone="warn"
+        title={t("newBot.partFailed", {
+          names,
+          particle: objectParticle(names),
+        })}
+        className="items-center"
+        action={
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true);
+              void giveParts(bot, failed).finally(() => setBusy(false));
+            }}
+          >
+            {t("shell.tryAgain")}
+          </Button>
+        }
+      />
+    </div>
   );
 }

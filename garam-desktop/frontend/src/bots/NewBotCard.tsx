@@ -360,16 +360,19 @@ export function NewBotCard({
   );
   return (
     <div className="flex flex-col gap-3.5">
-      <form id={form} onSubmit={submit} />
+      {/* Hidden, so that it takes no gap of its own. */}
+      <form id={form} onSubmit={submit} className="hidden" />
       {/* Create stays in sight at the window's top. */}
-      <div className="sticky -top-8 z-10 -mt-2 flex flex-col gap-1.5 bg-background py-2">
+      <div className="sticky -top-8 z-10 -my-2 flex flex-col gap-1.5 bg-background py-2">
         <nav className="flex items-center gap-1.5 text-sm text-muted-foreground">
           <span>{t("menu.mybots")}</span>
           <ChevronRightIcon aria-hidden className="size-3.5" />
           <span>{t("newBot.titleNew")}</span>
         </nav>
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <h1 className="screen-title mr-auto">{t("newBot.titleNew")}</h1>
+          <h1 className="screen-title mr-auto leading-8.5">
+            {t("newBot.titleNew")}
+          </h1>
           {missing && !busy && (
             <p className="text-xs text-muted-foreground">{missing}</p>
           )}
@@ -389,7 +392,7 @@ export function NewBotCard({
             type="submit"
             form={form}
             size="lg"
-            className="px-3.5"
+            className="px-3.5 font-semibold"
             disabled={busy || !ready}
           >
             {busy ? t("newBot.creating") : t("newBot.create")}
@@ -442,7 +445,7 @@ export function NewBotCard({
           <Button
             type="button"
             variant="ghost"
-            className="-ml-2 self-start"
+            className="-ml-2 self-start font-normal"
             aria-expanded={more}
             onClick={() => setMore(!more)}
           >

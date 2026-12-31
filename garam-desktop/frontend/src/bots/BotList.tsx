@@ -8,7 +8,6 @@ import { type ReactNode, useContext, useState } from "react";
 
 import { declaredAI, useAIWords } from "./botAI";
 import { BotProfile } from "./BotProfile";
-import { PartsNotice } from "./PartsNotice";
 import { type BotSkillsSource, SkillsOfBot } from "../skills/botSkills";
 import { PersonalBotNotice } from "./PersonalBotNotice";
 import { type BotRow, BotTable } from "./BotTable";
@@ -175,13 +174,7 @@ export function BotList({
   );
   // A bot that is no longer listed is said so in a panel beside the
   // list.
-  if (opened)
-    return (
-      <PageScroll name={opened.name}>
-        <PartsNotice bot={opened.name} />
-        {profile}
-      </PageScroll>
-    );
+  if (opened) return <PageScroll name={opened.name}>{profile}</PageScroll>;
   return (
     <>
       {notice}

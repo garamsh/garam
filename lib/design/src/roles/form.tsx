@@ -70,7 +70,7 @@ export function FormRow({
 }) {
   const Name = htmlFor ? "label" : "span";
   return (
-    <div className="grid gap-x-5 gap-y-1 px-5 py-3.5 @xl:grid-cols-[7.5rem_minmax(0,1fr)]">
+    <div className="grid gap-x-5 gap-y-1 px-5 py-3.5 @xl:grid-cols-[8rem_minmax(0,1fr)]">
       <Name
         htmlFor={htmlFor}
         className="text-sm leading-8 text-muted-foreground"
@@ -151,7 +151,7 @@ function ChoiceRows({ choices }: { choices: Choices }) {
           <span className="col-start-2 row-start-2 text-muted-foreground @2xl:col-start-auto @2xl:row-start-auto">
             {one.line}
           </span>
-          <span className="col-start-3 row-start-1 @2xl:col-start-auto">
+          <span className="col-start-3 row-start-1 @2xl:col-start-auto @2xl:row-start-auto">
             {one.trailing}
           </span>
         </li>

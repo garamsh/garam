@@ -20,7 +20,8 @@ export async function giveParts(bot: string, parts: readonly Part[]) {
   for (const part of parts) {
     try {
       await part.give();
-    } catch {
+    } catch (error) {
+      console.error(error);
       failed.push(part);
     }
   }

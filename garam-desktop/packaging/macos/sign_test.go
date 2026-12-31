@@ -28,7 +28,7 @@ esac`,
 *--verify*) exit "${VERIFY_STATUS:-0}" ;;
 esac`,
 	// Plists without a key are written alike, as plutil writes them.
-	"plutil": `if grep -q "<key>" "$5"; then cp "$5" "$4"; else echo empty >"$4"; fi`,
+	"plutil":  `if grep -q "<key>" "$5"; then cp "$5" "$4"; else echo empty >"$4"; fi`,
 	"uuidgen": `echo 00000000`,
 	"hdiutil": `case $1 in
 create) for a; do d=$a; done; echo image >"$d" ;;
@@ -192,8 +192,8 @@ func TestStaple_Refuses(t *testing.T) {
 		env  map[string]string
 		says string
 	}{
-		"no ticket in time":    {map[string]string{"NO_TICKET": "9", "GARAM_STAPLE_TRIES": "2"}, "not notarized in time"},
-		"what Gatekeeper does": {map[string]string{"SPCTL_STATUS": "3"}, "Gatekeeper refuses"},
+		"no ticket in time":        {map[string]string{"NO_TICKET": "9", "GARAM_STAPLE_TRIES": "2"}, "not notarized in time"},
+		"what Gatekeeper does":     {map[string]string{"SPCTL_STATUS": "3"}, "Gatekeeper refuses"},
 		"a Gatekeeper that is off": {map[string]string{"ASSESSMENTS": "assessments disabled"}, "Gatekeeper is off"},
 		"what is not notarized":    {map[string]string{"SOURCE": "Developer ID"}, "as notarized"},
 	} {

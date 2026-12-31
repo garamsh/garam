@@ -3,8 +3,10 @@
 // service's log. It reads the App Store Connect API key from a file whose
 // path it is given, and prints none of it, nor any token made from it.
 //
-// Usage: notarize -dmg garam.dmg -key AuthKey.p8
-//        notarize -id <submission> -key AuthKey.p8
+// Usage:
+//
+//	notarize -dmg garam.dmg -key AuthKey.p8
+//	notarize -id <submission> -key AuthKey.p8
 //
 // GARAM_NOTARY_KEY (the file's path) stands in for -key. The key's ID and
 // the issuer's ID are read from GARAM_NOTARY_KEY_ID and

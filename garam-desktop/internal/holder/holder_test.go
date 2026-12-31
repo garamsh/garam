@@ -405,8 +405,15 @@ func TestRun_HasTheLinuxHoldNoAddressesWhileThePCSleeps(t *testing.T) {
 	}
 	quiet := func() {
 		t.Helper()
-		for len(m.told) > 0 {
-			<-m.told
+		// What was on its way as the PC paused still comes.
+		for settled := time.After(500 * time.Millisecond); ; {
+			select {
+			case line := <-m.told:
+				require.NotEqual(t, bridge.PCAddresses, line, "a PC that sleeps tells its addresses")
+				continue
+			case <-settled:
+			}
+			break
 		}
 		select {
 		case line := <-m.told:

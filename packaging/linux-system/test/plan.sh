@@ -58,6 +58,7 @@ plan workflow_dispatch tag v1.0.0 $date || fail 'a publication from a release ta
 said "$sha" $date 'a publication does not build its own commit'
 refused 'a date with a second line' workflow_dispatch tag v1.0.0 "$date
 ref=refs/pull/1/head"
+grep -q 'is not YYYYMMDDTHHMMSSZ' "$work/log" || fail 'a second line was not refused for the form'
 refused 'a date with a line before it' workflow_dispatch tag v1.0.0 "x
 $date"
 refused 'no date' workflow_dispatch tag v1.0.0 latest

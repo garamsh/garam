@@ -24,8 +24,8 @@ if [ -n "${PUBLISH:-}" ]; then
 	"$release_version" "$REF_NAME" >/dev/null || die "$REF_NAME is no release tag"
 	# The whole value is compared: a second line would be read as another line of the answer.
 	d='[0-9]'
-	case $PUBLISH in
 	# shellcheck disable=SC2254
+	case $PUBLISH in
 	$d$d$d$d$d$d$d$d'T'$d$d$d$d$d$d'Z') ;;
 	*) die "the snapshot's date is not YYYYMMDDTHHMMSSZ" ;;
 	esac

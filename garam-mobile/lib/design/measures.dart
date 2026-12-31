@@ -703,7 +703,6 @@ abstract final class WaysMeasures {
   static const sheetText = TextSpec(size: 15.5, height: 1.5);
 }
 
-/// The task list.
 /// The word that the account's list is another (b-differ).
 abstract final class DifferMeasures {
   static const margin = EdgeInsets.fromLTRB(16, 4, 16, 10);
@@ -729,6 +728,7 @@ abstract final class SessionsMeasures {
   static const double retrySide = 24;
 }
 
+/// The task list.
 abstract final class TaskMeasures {
   static const double side = 16;
   static const double row = 68;

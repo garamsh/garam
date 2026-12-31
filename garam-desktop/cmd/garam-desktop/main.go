@@ -255,7 +255,7 @@ func main() {
 		inboxsqlite.New(db), signedIn, moving, time.Now,
 		app.WithWaiting(app.OwnerWaiting{Asked: chats, Sites: hub.Addresses, People: hub.Participants,
 			Seats: registeredBots}),
-		app.WithAnnouncements(signedIn))
+		app.WithAnnouncements(signedIn), app.WithPageNotices(hub.Tasks))
 	moving.Then(myInbox.Settle)
 	pages := app.WithKeyringAsk(app.WithUnlocked(app.NewCoworkPageService(cowork, signedIn, coworkNodes,
 		disk.OpenMenus(disk.MenusPath(cowork.Location())), hub.Messages),

@@ -11,6 +11,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/document/page"
 	"github.com/garamsh/garam/garam-desktop/internal/inbox"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/worktask"
 	"github.com/garamsh/garam/lib/errorx"
 )
@@ -33,6 +34,8 @@ type MyInboxService struct {
 	waiting *OwnerWaiting
 	// mail is the organizations' mail to every member, nil for none.
 	mail OrgMails
+	// pages tells the comments on this PC's pages, nil for none.
+	pages PageNotices
 }
 
 // MyInboxOption sets what a MyInboxService may be without.
@@ -74,6 +77,14 @@ func (s *MyInboxService) ownRows(ctx context.Context) (own ownRead) {
 		own.failed = errors.Join(own.failed, err)
 	}
 	own.rows, own.unread = append(own.rows, waiting...), unread
+	noticed, err := s.noticeRows(ctx, s.now().AddDate(-inboxKept, 0, 0))
+	switch {
+	case page.IsLocked(err):
+		own.locked = err
+	case err != nil:
+		own.failed = errors.Join(own.failed, err)
+	}
+	own.rows = append(own.rows, noticed...)
 	mail, err := s.mailRows(ctx, s.now().AddDate(-inboxKept, 0, 0))
 	if err != nil {
 		own.failed = errors.Join(own.failed, err)
@@ -284,7 +295,7 @@ func (s *MyInboxService) markOwn(ctx context.Context, ids []string, m inbox.Mark
 	}
 	rows := mine.rows
 	// A mail already read stays read where only another mark is set.
-	read, mails := map[string]inbox.Mark{}, []string{}
+	read, mails, noticed := map[string]inbox.Mark{}, []string{}, []string{}
 	for _, id := range ids {
 		i := slices.IndexFunc(rows, func(r inbox.Row) bool { return r.ID == id })
 		if i < 0 {
@@ -297,6 +308,10 @@ func (s *MyInboxService) markOwn(ctx context.Context, ids []string, m inbox.Mark
 			read[id] = inbox.Mark{Read: rows[i].Read}
 			mails = append(mails, rows[i].Of.ID)
 		}
+		if notice, ok := inbox.NoticeOf(id); ok {
+			read[id] = inbox.Mark{Read: rows[i].Read}
+			noticed = append(noticed, notice)
+		}
 	}
 	if err := s.marks.Start(ctx, read); err != nil {
 		return err
@@ -304,6 +319,12 @@ func (s *MyInboxService) markOwn(ctx context.Context, ids []string, m inbox.Mark
 	if m.Read != nil && *m.Read {
 		for _, id := range mails {
 			if err := s.waiting.Asked.MarkRead(ctx, id); err != nil {
+				return err
+			}
+		}
+		// The page's own count of what is unread follows.
+		if len(noticed) > 0 {
+			if err := s.pages.ReadNotices(ctx, participant.OwnerID, noticed, ""); err != nil {
 				return err
 			}
 		}

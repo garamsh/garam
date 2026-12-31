@@ -29,6 +29,15 @@ func Own(id string) bool { return strings.HasPrefix(id, own) }
 // MailID is the ID of the row of this PC's mail id.
 func MailID(id string) string { return own + "mail:" + id }
 
+// noticed starts the ID of a row of a comment on a page of this PC's.
+const noticed = own + "notice:"
+
+// NoticeID is the ID of the row of the page notice id.
+func NoticeID(id string) string { return noticed + id }
+
+// NoticeOf is the ID of the page notice whose row id is.
+func NoticeOf(id string) (string, bool) { return strings.CutPrefix(id, noticed) }
+
 // announcement starts the ID of a row of an organization's mail to
 // every member. This PC keeps its marks and nothing else of it.
 const announcement = own + "orgmail:"
@@ -76,7 +85,7 @@ const (
 	// SourceOrgCard is a card of a chat with a bot on a cluster.
 	SourceOrgCard = "org_card"
 	// SourceSeat is a seat that waits for the owner's answer.
-	SourceSeat = "seat"
+	SourceSeat    = "seat"
 	SourceAddress = "site_address"
 )
 
@@ -117,12 +126,12 @@ type Row struct {
 	OrgName string    `json:"orgName,omitempty"`
 	At      time.Time `json:"at"`
 	// Kind is `task`, `question`, `mail`, `request` or `event`.
-	Kind    string   `json:"kind"`
-	Link    string   `json:"link"`
-	Of      Subject  `json:"of"`
-	From    *Sender  `json:"from,omitempty"`
-	Title   string   `json:"title,omitempty"`
-	Line    string   `json:"line,omitempty"`
+	Kind  string  `json:"kind"`
+	Link  string  `json:"link"`
+	Of    Subject `json:"of"`
+	From  *Sender `json:"from,omitempty"`
+	Title string  `json:"title,omitempty"`
+	Line  string  `json:"line,omitempty"`
 	// Body is the whole text of an organization's mail, which this PC
 	// reads nowhere else.
 	Body    string   `json:"body,omitempty"`

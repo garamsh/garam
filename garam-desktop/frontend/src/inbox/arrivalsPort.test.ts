@@ -151,6 +151,26 @@ describe("arrivalsPort", () => {
     expect(calls.mark).toHaveBeenCalledWith({ ids: ["r1"], done: true });
   });
 
+  it("opens and answers a comment on a page of this PC", async () => {
+    const { port: p, calls } = port([
+      row({
+        id: "pc:notice:n1",
+        link: "page/p1#comment=t1",
+        of: { type: "comment", id: "c1", mentioned: true },
+        kind: "event",
+        reply: "page",
+        turn: "none",
+        org: undefined,
+      }),
+    ]);
+
+    const [first] = (await p.read({ done: false })).rows;
+    expect(first).toMatchObject({ what: "mention", opens: "page" });
+    await p.reply(first!, "a line");
+
+    expect(calls.replyPage).toHaveBeenCalledWith("", "p1", "t1", "a line");
+  });
+
   it("reads an announcement whole, with no reply", async () => {
     const { port: p } = port([announcement]);
     const [first] = (await p.read({ done: false })).rows;

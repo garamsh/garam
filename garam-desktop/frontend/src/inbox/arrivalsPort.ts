@@ -50,7 +50,8 @@ export type HeldWord = `inbox.row.${string}`;
 const EVERY = 5_000;
 
 const TASK = /^(?:task:|grn:[^/]+\/iam\/task\/)([^#]+)/;
-const COMMENT = /\/iam\/document\/([^#]+)#comment=(.+)$/;
+// A page of this PC's own is linked with no organization.
+const COMMENT = /(?:^page\/|\/iam\/document\/)([^#]+)#comment=(.+)$/;
 const MOVES: readonly string[] = ["assign", "return", "reopen"];
 
 function whatOf(row: inbox.Row): RowWhat {
@@ -69,7 +70,8 @@ function whatOf(row: inbox.Row): RowWhat {
 
 function opensOf(row: inbox.Row): InboxRow["opens"] {
   if (TASK.test(row.link)) return "task";
-  if (row.link.includes("/iam/document/")) return "page";
+  if (row.link.startsWith("page/") || row.link.includes("/iam/document/"))
+    return "page";
   if (row.link.includes("/iam/bot/")) return "chat";
   return undefined;
 }

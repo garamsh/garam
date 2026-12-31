@@ -17,8 +17,8 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/inbox"
 	inboxsqlite "github.com/garamsh/garam/garam-desktop/internal/inbox/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
-	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	"github.com/garamsh/garam/garam-desktop/internal/siteaddress"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
 	"github.com/garamsh/garam/lib/card"
@@ -231,7 +231,7 @@ func TestMyInboxService_AMailToTheOwnerIsARowThatKeepsItsReadMark(t *testing.T) 
 func TestMyInboxService_ACardOfABotOnAClusterIsARowOfItsOrganization(t *testing.T) {
 	at := time.Date(2027, 1, 1, 9, 0, 0, 0, time.UTC)
 	asked := &ownerAsked{cluster: []account.OrgCard{{
-		Card: cardask.Card{Card: card.Card{ID: "k1", Message: "deploy?", AskedAt: at}, Bot: "grn:acme/iam/bot/ops"},
+		Card:    cardask.Card{Card: card.Card{ID: "k1", Message: "deploy?", AskedAt: at}, Bot: "grn:acme/iam/bot/ops"},
 		OrgName: "Acme", BotName: "Ops",
 	}}}
 

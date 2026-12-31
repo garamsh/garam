@@ -137,11 +137,12 @@ package-deps:
 # the egress gateway the app runs (garam-bot ADR 0096 decision 5), is
 # built from the release go.mod names as a tool, the one whose
 # egressapi and sealed modules the app links, as that release builds
-# its own: static, trimmed, with no VCS stamp. The `garam` bundle takes
+# its own: static, trimmed, with no VCS stamp and with its release's tag,
+# by which the app knows that they are one. The `garam` bundle takes
 # both binaries from here (the root's `package-files`).
 package-build: package-deps
 	mkdir -p $(OUT)
 	@$(MAKE) --no-print-directory -C frontend install
 	@$(MAKE) --no-print-directory -C frontend build
 	go build -tags production -trimpath -buildvcs=false -ldflags='-w -s -X github.com/garamsh/garam/garam-desktop/internal/app.Version=$(VERSION)' -o $(OUT)/garam-desktop ./cmd/garam-desktop
-	CGO_ENABLED=0 GOOS=linux go build -trimpath -buildvcs=false -ldflags='-s -w' -o $(OUT)/sluice github.com/garamsh/sluice/cmd/sluice
+	CGO_ENABLED=0 GOOS=linux go build -trimpath -buildvcs=false -ldflags="-s -w -X main.version=$$(go list -m -f '{{.Version}}' github.com/garamsh/sluice)" -o $(OUT)/sluice github.com/garamsh/sluice/cmd/sluice

@@ -26,9 +26,7 @@ test("offers the devices screen only where garam offers remote use", async () =>
   const has = remoteThat(async () => true);
   const yes = renderHook(() => useRemoteOffered(has));
   await waitFor(() => expect(yes.result.current).toBe(true));
-  expect(settingsScreens(undefined, undefined, false, true)).toContain(
-    "devices",
-  );
+  expect(settingsScreens(undefined, true)).toContain("devices");
 
   // What a system without remote use answers: it binds no such service.
   const refused = vi.fn(async (): Promise<boolean> => {
@@ -36,8 +34,13 @@ test("offers the devices screen only where garam offers remote use", async () =>
   });
   const without = remoteThat(refused);
   const no = renderHook(() => useRemoteOffered(without));
-  await waitFor(() => expect(no.result.current).toBe(false));
-  expect(settingsScreens(undefined, undefined)).not.toContain("devices");
+  await waitFor(() => expect(refused).toHaveBeenCalled());
+  // Read only once the refusal was taken.
+  await act(async () => {
+    await refused.mock.results[0]?.value.catch(() => {});
+  });
+  expect(no.result.current).toBe(false);
+  expect(settingsScreens(undefined)).not.toContain("devices");
 });
 
 test("remote use is closed as the account changes, and an answer about the one before says nothing", async () => {

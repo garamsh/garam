@@ -3,12 +3,15 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -205,6 +208,55 @@ func TestTaskTools_TakeATokenOfTheBotAtTheRelayedPathAndSurviveARestart(t *testi
 	delete(declarations.applied, brokerBot)
 	assert.Equal(t, http.StatusForbidden, listed(t, restarted, path, again.Token).Code,
 		"a token left of a Bot removed is refused at once")
+}
+
+func TestTaskTools_TakeAWaysTokenUntilTheWayEnds(t *testing.T) {
+	declarations, bots := declaredMira()
+	tasks := started(t, declarations, bots)
+	path := interface8.ControllerPath + bottasks.Tool
+	of := func(tasks *taskTools, way string) string {
+		token, err := tasks.WayToken(t.Context(), mira, brokerBotUID, bottasks.Tool, way)
+		require.NoError(t, err)
+		assert.Equal(t, int64(600), token.ExpiresIn)
+		return token.Token
+	}
+	one, two := of(tasks, "one"), of(tasks, "two")
+	require.Equal(t, http.StatusOK, listed(t, tasks, path, one).Code)
+
+	tasks.EndWay(brokerBotUID, "one")
+	assert.Equal(t, http.StatusUnauthorized, listed(t, tasks, path, one).Code)
+	assert.Equal(t, http.StatusOK, listed(t, tasks, path, two).Code, "the run beside it goes on")
+
+	restarted := started(t, declarations, bots)
+	of(restarted, "one")
+	assert.NotEqual(t, http.StatusOK, listed(t, restarted, path, one).Code, "a start revives no way that ended")
+
+	tasks.EndWays(brokerBotUID)
+	assert.Equal(t, http.StatusUnauthorized, listed(t, tasks, path, two).Code)
+}
+
+func TestTaskTools_AskABotWithTooManyWaysToTryAgain(t *testing.T) {
+	declarations, bots := declaredMira()
+	tasks := started(t, declarations, bots)
+	var err error
+	for i := 0; err == nil && i < 100; i++ {
+		_, err = tasks.WayToken(t.Context(), mira, brokerBotUID, bottasks.Tool, fmt.Sprint("way-", i))
+	}
+
+	later, ok := errors.AsType[workspaceaccess.RetryError](err)
+	require.True(t, ok, "%v", err)
+	assert.Equal(t, time.Minute, later.Wait)
+}
+
+// A connector with no garam has no way to open, and none to end.
+func TestTaskTools_WithoutGaramOpenNoWay(t *testing.T) {
+	tasks := &taskTools{}
+
+	_, err := tasks.WayToken(t.Context(), mira, brokerBotUID, bottasks.Tool, "one")
+
+	require.Error(t, err)
+	tasks.EndWay(brokerBotUID, "one")
+	tasks.EndWays(brokerBotUID)
 }
 
 // alwaysLoaded are the names of a tools/list answer's tools that ask to be sent with every request.

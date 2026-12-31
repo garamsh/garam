@@ -24,6 +24,8 @@ type tokenClaims struct {
 	Namespace string `json:"ns"`
 	Name      string `json:"name"`
 	Tool      string `json:"tool"`
+	// Way is the opening of the way the token is of, empty for a token of none.
+	Way string `json:"way,omitempty"`
 }
 
 // tokens signs tool tokens with one key, and takes those of it and of the keys it replaced (TOKEN-2).
@@ -32,7 +34,7 @@ type tokens struct {
 	previous []*ecdsa.PublicKey
 }
 
-func (k *tokens) issue(bot Bot, tool string, now time.Time, life time.Duration) (string, error) {
+func (k *tokens) issue(bot Bot, tool, way string, now time.Time, life time.Duration) (string, error) {
 	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.ES256, Key: k.signing}, (&jose.SignerOptions{}).WithType("JWT"))
 	if err != nil {
 		return "", err
@@ -42,7 +44,7 @@ func (k *tokens) issue(bot Bot, tool string, now time.Time, life time.Duration) 
 			Subject: bot.UID, Audience: jwt.Audience{tokenAudience},
 			IssuedAt: jwt.NewNumericDate(now), Expiry: jwt.NewNumericDate(now.Add(life)),
 		},
-		Namespace: bot.Namespace, Name: bot.Name, Tool: tool,
+		Namespace: bot.Namespace, Name: bot.Name, Tool: tool, Way: way,
 	}).Serialize()
 }
 
@@ -61,15 +63,15 @@ func formedAsToolToken(token string) bool {
 		claims.Audience.Contains(tokenAudience) && claims.Subject != "" && claims.Tool != ""
 }
 
-// verify answers the bot and tool of token, where one of the keys signed it, it is of tokenAudience,
+// verify answers the bot, the tool and the way of token, where one of the keys signed it, it is of tokenAudience,
 // has not expired and lives at most an hour (CALL-2).
-func (k *tokens) verify(token string, now time.Time) (Bot, string, error) {
+func (k *tokens) verify(token string, now time.Time) (_ Bot, tool, way string, _ error) {
 	if token == "" || len(token) > maxToken {
-		return Bot{}, "", errors.New("the token is missing or too long")
+		return Bot{}, "", "", errors.New("the token is missing or too long")
 	}
 	parsed, err := jwt.ParseSigned(token, []jose.SignatureAlgorithm{jose.ES256})
 	if err != nil {
-		return Bot{}, "", err
+		return Bot{}, "", "", err
 	}
 	var claims tokenClaims
 	err = parsed.Claims(&k.signing.PublicKey, &claims)
@@ -80,14 +82,14 @@ func (k *tokens) verify(token string, now time.Time) (Bot, string, error) {
 		err = parsed.Claims(key, &claims)
 	}
 	if err != nil {
-		return Bot{}, "", err
+		return Bot{}, "", "", err
 	}
 	if err := claims.ValidateWithLeeway(jwt.Expected{AnyAudience: jwt.Audience{tokenAudience}, Time: now}, 0); err != nil {
-		return Bot{}, "", err
+		return Bot{}, "", "", err
 	}
 	if claims.Expiry == nil || claims.IssuedAt == nil || !now.Before(claims.Expiry.Time()) ||
 		claims.Expiry.Time().Sub(claims.IssuedAt.Time()) > toolproxy.MaxTokenLife {
-		return Bot{}, "", errors.New("the token has expired, or lives past an hour")
+		return Bot{}, "", "", errors.New("the token has expired, or lives past an hour")
 	}
-	return Bot{Namespace: claims.Namespace, Name: claims.Name, UID: claims.Subject}, claims.Tool, nil
+	return Bot{Namespace: claims.Namespace, Name: claims.Name, UID: claims.Subject}, claims.Tool, claims.Way, nil
 }

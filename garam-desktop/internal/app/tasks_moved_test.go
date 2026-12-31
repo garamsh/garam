@@ -16,7 +16,7 @@ import (
 
 // mover fails its moves with fails, in turn, and then makes them.
 type mover struct {
-	moves int
+	moves  int
 	fails  []error
 	failed bool
 }
@@ -98,4 +98,20 @@ func TestTaskMoving_LeavesALockedCoworkToItsOpening(t *testing.T) {
 		t.Fatal("it waits to try a locked Cowork again")
 	case <-time.After(50 * time.Millisecond):
 	}
+}
+
+func TestTaskMoving_SettlesWhatWasMovedBeforeItSaysSo(t *testing.T) {
+	m, ready := &mover{}, make(chan struct{})
+	close(ready)
+	moving := app.NewTaskMoving(t.Context(), ready, m, nil)
+	said := []bool{}
+	moving.Then(func(context.Context, []string) error {
+		said = append(said, moving.Moved())
+		return nil
+	})
+
+	require.NoError(t, moving.Move(t.Context()))
+
+	assert.Equal(t, []bool{false}, said)
+	assert.True(t, moving.Moved())
 }

@@ -32,6 +32,7 @@ type TaskMoving struct {
 	ready  <-chan struct{}
 	cowork TaskMover
 	sleep  func(context.Context, time.Duration) error
+	then   func(context.Context, []string) error
 
 	mu                sync.Mutex
 	unmoved, unopened []string
@@ -45,6 +46,10 @@ func NewTaskMoving(life context.Context, ready <-chan struct{}, cowork TaskMover
 ) *TaskMoving {
 	return &TaskMoving{life: life, ready: ready, cowork: cowork, sleep: sleep}
 }
+
+// Then has f run after each move that leaves the tasks moved, given the
+// tasks it made, before Moved says so. It is set before the first Move.
+func (m *TaskMoving) Then(f func(ctx context.Context, made []string) error) { m.then = f }
 
 // Move makes the tasks once ready is closed and not before: only then is
 // this version the one that stays (ADR-0475 decision 20, ADR-0395). One
@@ -92,6 +97,11 @@ func (m *TaskMoving) move(ctx context.Context) error {
 	unopened, lerr := m.cowork.UnopenedTasks(ctx)
 	if lerr != nil {
 		slog.WarnContext(ctx, "the personal tasks were not listed", "error", lerr)
+	}
+	if m.then != nil && m.cowork.TasksMoved() {
+		if terr := m.then(ctx, done.Made); terr != nil {
+			slog.WarnContext(ctx, "the Inbox was not settled after the tasks moved", "error", terr)
+		}
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()

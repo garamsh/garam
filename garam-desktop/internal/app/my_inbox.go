@@ -3,6 +3,8 @@ package app
 import (
 	"cmp"
 	"context"
+	"log/slog"
+	"maps"
 	"slices"
 	"time"
 
@@ -24,34 +26,32 @@ type MyInboxService struct {
 	own   inbox.Tasks
 	marks inbox.Repository
 	orgs  OrgInboxRows
-	// moved says the personal tasks have left the pages.
-	moved func() bool
+	move  PersonalMove
 	now   func() time.Time
 }
 
 // NewMyInboxService returns the service. It has no row of a personal
-// task until moved does.
+// task until move says they have moved.
 func NewMyInboxService(
-	own inbox.Tasks, marks inbox.Repository, orgs OrgInboxRows, moved func() bool, now func() time.Time,
+	own inbox.Tasks, marks inbox.Repository, orgs OrgInboxRows, move PersonalMove, now func() time.Time,
 ) *MyInboxService {
-	return &MyInboxService{own: own, marks: marks, orgs: orgs, moved: moved, now: now}
+	return &MyInboxService{own: own, marks: marks, orgs: orgs, move: move, now: now}
 }
 
-// ownRows are this PC's rows with their marks.
-func (s *MyInboxService) ownRows(ctx context.Context) ([]inbox.Row, error) {
-	if !s.moved() {
-		return nil, nil
-	}
-	rows, err := s.own.Rows(ctx)
-	if page.IsLocked(err) {
-		return nil, nil
-	}
+// inboxKept is how many years a row that waits for nothing is kept, as
+// garam keeps its own.
+const inboxKept = 1
+
+// ownRows are this PC's rows with their marks, and the tasks whose
+// record does not open.
+func (s *MyInboxService) ownRows(ctx context.Context) ([]inbox.Row, []string, error) {
+	rows, unopened, err := s.own.Rows(ctx, s.now().AddDate(-inboxKept, 0, 0))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	marks, err := s.marks.Marks(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for i := range rows {
 		m := marks[rows[i].ID]
@@ -60,16 +60,48 @@ func (s *MyInboxService) ownRows(ctx context.Context) ([]inbox.Row, error) {
 			rows[i].Later = &m.Later
 		}
 	}
-	return rows, nil
+	return rows, unopened, nil
 }
 
-// List answers the rows of the Inbox, the newest first: those put away
-// where done, and otherwise the rest. Where garam cannot be read it
-// answers this PC's rows and says so.
-func (s *MyInboxService) List(ctx context.Context, done bool) (inbox.List, error) {
-	mine, err := s.ownRows(ctx)
+// Settle marks the rows of the tasks just made of pages, and forgets the
+// marks of tasks that are gone. TaskMoving runs it after a move.
+func (s *MyInboxService) Settle(ctx context.Context, made []string) error {
+	starts, err := s.own.Settle(ctx, made)
 	if err != nil {
-		return inbox.List{}, refusedOwn(err)
+		return err
+	}
+	if err := s.marks.Start(ctx, starts); err != nil {
+		return err
+	}
+	marks, err := s.marks.Marks(ctx)
+	if err != nil {
+		return err
+	}
+	gone, err := s.own.Gone(ctx, slices.Collect(maps.Keys(marks)))
+	if err != nil {
+		return err
+	}
+	return s.marks.Drop(ctx, gone)
+}
+
+// List answers the rows of the Inbox, the rows of a link together and
+// the newest first: those put away where done, and otherwise the rest.
+// Where one side cannot be read it answers the other and says so.
+func (s *MyInboxService) List(ctx context.Context, done bool) (inbox.List, error) {
+	var mine []inbox.Row
+	var unopened []string
+	var locked, pcUnread bool
+	moving := !s.move.Moved()
+	if !moving {
+		var err error
+		mine, unopened, err = s.ownRows(ctx)
+		switch {
+		case page.IsLocked(err):
+			locked = true
+		case err != nil:
+			slog.WarnContext(ctx, "this PC's rows of the Inbox were not read", "error", err)
+			pcUnread = true
+		}
 	}
 	waiting, cancel := context.WithTimeout(ctx, orgListWait)
 	defer cancel()
@@ -78,7 +110,13 @@ func (s *MyInboxService) List(ctx context.Context, done bool) (inbox.List, error
 	if err != nil {
 		out = inbox.List{}
 	}
-	out.OrgsUnread, out.Moving = unread, !s.moved()
+	out.OrgsUnread, out.Moving, out.Locked, out.PCUnread = unread, moving, locked, pcUnread
+	if !moving {
+		unmoved, _ := s.move.Left()
+		lacking := slices.Concat(unmoved, unopened)
+		slices.Sort(lacking)
+		out.Unopened = len(slices.Compact(lacking))
+	}
 	out.Rows = append([]inbox.Row{}, out.Rows...)
 	if out.Orgs == nil {
 		out.Orgs = []worktask.OrgRead{}
@@ -100,10 +138,23 @@ func (s *MyInboxService) List(ctx context.Context, done bool) (inbox.List, error
 		}
 	}
 	out.Yours += len(waits)
-	slices.SortStableFunc(out.Rows, func(a, b inbox.Row) int {
-		return cmp.Or(b.At.Compare(a.At), cmp.Compare(a.ID, b.ID))
-	})
+	together(out.Rows)
 	return out, nil
+}
+
+// together puts rows newest first with the rows of one link side by
+// side, the link with the newest row first (ADR-0475 decision 9).
+func together(rows []inbox.Row) {
+	newest := map[string]time.Time{}
+	for _, r := range rows {
+		if r.At.After(newest[r.Link]) {
+			newest[r.Link] = r.At
+		}
+	}
+	slices.SortStableFunc(rows, func(a, b inbox.Row) int {
+		return cmp.Or(newest[b.Link].Compare(newest[a.Link]), cmp.Compare(a.Link, b.Link),
+			b.At.Compare(a.At), cmp.Compare(a.ID, b.ID))
+	})
 }
 
 // Mark sets the reader's marks on rows, each where it is kept. A row of
@@ -130,19 +181,32 @@ func (s *MyInboxService) Mark(ctx context.Context, m inbox.Marks) error {
 	return s.orgs.OrgMarkInbox(ctx, m)
 }
 
+// errLaterFar refuses a time further off than garam takes one.
+var errLaterFar = errorx.NewWithCode(errorx.KindInvalidArgument, "inbox.later",
+	"a row is put off for a year at most", nil)
+
 func (s *MyInboxService) markOwn(ctx context.Context, ids []string, m inbox.Marks) error {
-	var later time.Time
-	if m.Later != nil && *m.Later != "" {
-		var err error
-		if later, err = time.Parse(time.RFC3339, *m.Later); err != nil {
-			return errorx.Wrap(err, "read the time to put the row off until", errorx.KindInvalidArgument)
+	change := inbox.Change{Read: m.Read, Done: m.Done}
+	if m.Later != nil {
+		var later time.Time
+		if *m.Later != "" {
+			var err error
+			if later, err = time.Parse(time.RFC3339, *m.Later); err != nil {
+				return errorx.Wrap(err, "read the time to put the row off until", errorx.KindInvalidArgument)
+			}
+			if later.After(s.now().AddDate(1, 0, 0)) {
+				return errLaterFar
+			}
 		}
+		change.Later = &later
 	}
-	rows, err := s.ownRows(ctx)
+	if !s.move.Moved() {
+		return worktask.ErrNotMoved
+	}
+	rows, _, err := s.ownRows(ctx)
 	if err != nil {
 		return err
 	}
-	kept := make([]inbox.Row, 0, len(ids))
 	for _, id := range ids {
 		i := slices.IndexFunc(rows, func(r inbox.Row) bool { return r.ID == id })
 		if i < 0 {
@@ -151,25 +215,6 @@ func (s *MyInboxService) markOwn(ctx context.Context, ids []string, m inbox.Mark
 		if m.Done != nil && *m.Done && rows[i].Ask != nil {
 			return inbox.ErrYourTurn
 		}
-		kept = append(kept, rows[i])
 	}
-	for _, r := range kept {
-		mark := inbox.Mark{Read: r.Read, Done: r.Done}
-		if r.Later != nil {
-			mark.Later = *r.Later
-		}
-		if m.Read != nil {
-			mark.Read = *m.Read
-		}
-		if m.Done != nil {
-			mark.Done = *m.Done
-		}
-		if m.Later != nil {
-			mark.Later = later
-		}
-		if err := s.marks.Keep(ctx, r.ID, mark); err != nil {
-			return err
-		}
-	}
-	return nil
+	return s.marks.Set(ctx, ids, change)
 }

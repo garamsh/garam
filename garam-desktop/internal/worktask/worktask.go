@@ -163,6 +163,9 @@ type List struct {
 	Unopened int `json:"unopened"`
 	// Locked says the keychain keeps the personal tasks shut.
 	Locked bool `json:"locked"`
+	// PCUnread says the personal tasks could not be read for another
+	// reason.
+	PCUnread bool `json:"pcUnread"`
 }
 
 // Ask is a question to send with a task or a move.

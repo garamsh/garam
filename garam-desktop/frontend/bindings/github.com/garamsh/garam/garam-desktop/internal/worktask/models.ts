@@ -125,6 +125,12 @@ export interface List {
      * Locked says the keychain keeps the personal tasks shut.
      */
     "locked": boolean;
+
+    /**
+     * PCUnread says the personal tasks could not be read for another
+     * reason.
+     */
+    "pcUnread": boolean;
 }
 
 /**

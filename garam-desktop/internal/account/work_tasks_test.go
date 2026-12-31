@@ -66,9 +66,12 @@ func (a *workAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				"of": map[string]any{"type": "move", "id": "m", "move": "assign"}, "turn": "yours", "reply": "comment",
 				"from": map[string]any{"id": "u-9", "name": "u-9", "bot": false, "standing": "in_org"}}
 		}
-		out := map[string]any{"rows": []any{row("r2")}, "yours": 2, "unread": 1}
+		// The contract's `more` is the links with older rows.
+		out := map[string]any{"rows": []any{row("r2")}, "yours": 2, "unread": 1,
+			"more": []any{"grn:acme/iam/task/r2"}, "outsideOrgs": "slow"}
 		if first {
 			out["rows"], out["nextPageToken"] = []any{row("r1")}, "r1"
+			out["more"], out["outsideOrgs"] = []any{"grn:acme/iam/task/r1"}, "read"
 		}
 		answer(http.StatusOK, out)
 	case path == "/v1/me/inbox" || path == "/v1/me/inbox/marks":
@@ -214,6 +217,9 @@ func TestOrgInbox_ReadsEveryPageAndMarksRows(t *testing.T) {
 	assert.Equal(t, "assign", got.Rows[0].Of.Move)
 	assert.Equal(t, "in_org", got.Rows[0].From.Standing)
 	assert.Equal(t, 2, got.Yours)
+	assert.Equal(t, []string{"grn:acme/iam/task/r1", "grn:acme/iam/task/r2"}, got.More)
+	assert.Equal(t, "slow", got.OutsideOrgs)
+	assert.False(t, got.Truncated)
 	require.Len(t, api.asked, 1)
 	assert.Contains(t, api.asked[0], `{"ids":["r1"],"read":true}`)
 }

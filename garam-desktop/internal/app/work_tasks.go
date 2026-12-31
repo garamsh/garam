@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"log/slog"
 	"slices"
 
 	"github.com/garamsh/garam/garam-desktop/internal/document/page"
@@ -70,7 +71,8 @@ func (s *WorkTaskService) List(ctx context.Context, done bool) (worktask.List, e
 		case page.IsLocked(err):
 			out.Locked = true
 		case err != nil:
-			return worktask.List{}, refusedOwn(err)
+			slog.WarnContext(ctx, "the personal tasks were not listed", "error", err)
+			out.PCUnread = true
 		}
 		out.Tasks = append(out.Tasks, own...)
 		unmoved, _ := s.move.Left()

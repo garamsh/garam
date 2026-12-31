@@ -16,9 +16,9 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as inbox$0 from "../inbox/models.js";
 
 /**
- * List answers the rows of the Inbox, the newest first: those put away
- * where done, and otherwise the rest. Where garam cannot be read it
- * answers this PC's rows and says so.
+ * List answers the rows of the Inbox, the rows of a link together and
+ * the newest first: those put away where done, and otherwise the rest.
+ * Where one side cannot be read it answers the other and says so.
  */
 export function List(done: boolean): $CancellablePromise<inbox$0.List> {
     return $Call.ByID(205908931, done);
@@ -31,4 +31,12 @@ export function List(done: boolean): $CancellablePromise<inbox$0.List> {
  */
 export function Mark(m: inbox$0.Marks): $CancellablePromise<void> {
     return $Call.ByID(3641754702, m);
+}
+
+/**
+ * Settle marks the rows of the tasks just made of pages, and forgets the
+ * marks of tasks that are gone. TaskMoving runs it after a move.
+ */
+export function Settle(made: string[] | null): $CancellablePromise<void> {
+    return $Call.ByID(2033471228, made);
 }

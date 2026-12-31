@@ -49,7 +49,7 @@ func askedRow(t *testing.T, orgs *orgInbox) (*app.MyInboxService, worktask.Perso
 	}))
 	require.NoError(t, err)
 	s := app.NewMyInboxService(inbox.Tasks{Store: own.Store, People: ownerAndBots{}}, inboxsqlite.New(db), orgs,
-		moved(true), time.Now)
+		movedTo{is: true}, time.Now)
 	list, err := s.List(t.Context(), false)
 	require.NoError(t, err)
 	i := slices.IndexFunc(list.Rows, func(r inbox.Row) bool { return inbox.Own(r.ID) })
@@ -97,7 +97,7 @@ func TestMyInboxService_JoinsBothAndMarksEachRowWhereItIsKept(t *testing.T) {
 
 	list, err := s.List(t.Context(), false)
 	require.NoError(t, err)
-	later := "2099-01-02T00:00:00Z"
+	later := time.Now().Add(48 * time.Hour).UTC().Format(time.RFC3339)
 	require.NoError(t, s.Mark(t.Context(), inbox.Marks{IDs: []string{"r1", row.ID}, Read: yes(), Later: &later}))
 	after, err := s.List(t.Context(), false)
 	require.NoError(t, err)

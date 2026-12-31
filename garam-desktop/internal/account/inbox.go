@@ -3,6 +3,7 @@ package account
 import (
 	"context"
 	"net/http"
+	"slices"
 
 	"github.com/garamsh/garam/garam-desktop/internal/inbox"
 	"github.com/garamsh/garam/garam-desktop/internal/worktask"
@@ -37,12 +38,20 @@ func (c *Client) OrgInboxRows(ctx context.Context, done bool) (inbox.List, error
 		// The counts are of the whole list on every page.
 		out.Rows, out.Yours, out.Unread = append(out.Rows, page.Rows...), page.Yours, page.Unread
 		out.Orgs = worseReads(out.Orgs, page.Orgs)
+		for _, link := range page.More {
+			if !slices.Contains(out.More, link) {
+				out.More = append(out.More, link)
+			}
+		}
+		if page.OutsideOrgs != "" && (out.OutsideOrgs == "" || page.OutsideOrgs != orgRead) {
+			out.OutsideOrgs = page.OutsideOrgs
+		}
 		if resp.JSON200.NextPageToken == nil {
 			return out, nil
 		}
 		params.PageToken = resp.JSON200.NextPageToken
 	}
-	out.More = true
+	out.Truncated = true
 	return out, nil
 }
 

@@ -76,13 +76,20 @@ void main() {
     expect(position.pixels, 0);
   });
 
-  testWidgets('a phone with no PC says so on every screen', (tester) async {
+  testWidgets('a phone with no PC says so on every screen of one', (
+    tester,
+  ) async {
     usePhone(tester);
     await pumpApp(tester, host: const UnlinkedHost());
-    for (final tab in AppTab.values) {
+    for (final tab in [AppTab.home, AppTab.chat]) {
       await tapTab(tester, tab);
       expect(find.text('연결한 PC가 없습니다.'), findsOneWidget);
     }
+    // Cowork is garam's, and is read with no PC.
+    await tapTab(tester, AppTab.cowork);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('임대 계약서 초안'), findsOneWidget);
+    expect(find.text('연결한 PC가 없습니다.'), findsNothing);
   });
 
   testWidgets('nothing overflows at the largest text', (tester) async {
@@ -178,13 +185,5 @@ void main() {
     await settle(tester);
 
     expect(find.textContaining('Google 로그인 연결을 해제'), findsOneWidget);
-  });
-
-  testWidgets('a menu without Cowork has no screen of it', (tester) async {
-    usePhone(tester);
-    await pumpApp(tester, cowork: false);
-
-    expect(find.text('Cowork', skipOffstage: false), findsNothing);
-    expect(find.byKey(const ValueKey(AppTab.chat)), findsOneWidget);
   });
 }

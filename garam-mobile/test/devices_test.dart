@@ -16,6 +16,7 @@ import 'package:garam_mobile/devices/pc_words.dart';
 import 'package:garam_mobile/host/unlinked_host.dart';
 import 'package:zxing2/qrcode.dart';
 
+import '../demo/fake_cowork.dart';
 import '../demo/fake_devices.dart';
 import '../demo/fake_host.dart';
 import '../demo/fake_lock.dart';
@@ -24,6 +25,7 @@ import '../demo/fake_session.dart';
 Future<void> open(WidgetTester tester, FakeDevices? devices) async {
   await tester.pumpWidget(
     GaramApp(
+      cowork: FakeCowork(),
       host: const UnlinkedHost(),
       lock: FakeLock(on: false),
       session: FakeSession(),

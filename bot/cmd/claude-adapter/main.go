@@ -19,6 +19,7 @@ import (
 
 	"github.com/garamsh/garam/bot/internal/agentserver"
 	"github.com/garamsh/garam/bot/internal/claudeadapter"
+	"github.com/garamsh/garam/bot/internal/runleft"
 )
 
 func main() {
@@ -43,9 +44,13 @@ func run(ctx context.Context, log *slog.Logger) error {
 
 		return claudeadapter.WriteConfinement(ctx, command, os.Args[2], os.Stdout)
 	}
+	// Before any other process starts, so that what one detaches stays this one's to end.
+	if err := runleft.Adopt(); err != nil {
+		return fmt.Errorf("be the parent of what the harness detaches: %w", err)
+	}
 	socket := agentserver.TakeSocket()
 	srv := &http.Server{
-		Handler:           claudeadapter.New(claudeadapter.Config{Command: command, Version: version(ctx, command), Log: log}),
+		Handler:           claudeadapter.New(claudeadapter.Config{Command: command, Version: version(ctx, command), EndAll: runleft.EndAll(), Log: log}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	listener, err := agentserver.Listen(ctx, socket)

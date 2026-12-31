@@ -4,8 +4,6 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/google/uuid"
-
 	"github.com/garamsh/garam/garam-desktop/internal/administration"
 	"github.com/garamsh/garam/lib/errorx"
 	platformsdk "github.com/garamsh/garam/lib/platform-sdk-go"
@@ -90,74 +88,6 @@ func (c *Client) EndOrgRegistration(ctx context.Context, org, slug string) error
 	return nil
 }
 
-// BotAccess lists who opened any of org's registered bots, newest
-// first, at most limit, in one call.
-func (c *Client) BotAccess(ctx context.Context, org string, limit int) ([]administration.BotAccess, error) {
-	api, err := c.session.SignedIn(ctx)
-	if err != nil {
-		return nil, err
-	}
-	size := platformsdk.PageSize(limit)
-	resp, err := api.ListOrgRegisteredBotAccessWithResponse(ctx, org, &platformsdk.ListOrgRegisteredBotAccessParams{PageSize: &size})
-	if err != nil {
-		return nil, errorx.Wrap(err, "read who opened the bots", errorx.KindUnavailable)
-	}
-	if resp.JSON200 == nil {
-		return nil, refusal(resp.HTTPResponse, resp.Body)
-	}
-	all := make([]administration.BotAccess, 0, len(resp.JSON200.Entries))
-	for _, e := range resp.JSON200.Entries {
-		all = append(all, administration.BotAccess{
-			ID: e.Id, Bot: lastSegment(e.Bot), BotName: e.BotName, Actor: string(e.Actor), Target: string(e.Target), OpenedAt: e.OpenedAt,
-		})
-	}
-	return all, nil
-}
-
-// AuditRecords reads one page of org's audit records.
-func (c *Client) AuditRecords(ctx context.Context, org, token string) (administration.AuditPage, error) {
-	return c.auditRecords(ctx, org, "", token)
-}
-
-// RuleHistory reads one page of the records of one rule's writes.
-func (c *Client) RuleHistory(ctx context.Context, org, rule, token string) (administration.AuditPage, error) {
-	return c.auditRecords(ctx, org, rule, token)
-}
-
-func (c *Client) auditRecords(ctx context.Context, org, rule, token string) (administration.AuditPage, error) {
-	api, err := c.session.SignedIn(ctx)
-	if err != nil {
-		return administration.AuditPage{}, err
-	}
-	params := &platformsdk.ListAuditRecordsParams{}
-	if token != "" {
-		params.PageToken = &token
-	}
-	if rule != "" {
-		params.Policy = &rule
-	}
-	resp, err := api.ListAuditRecordsWithResponse(ctx, org, params)
-	if err != nil {
-		return administration.AuditPage{}, errorx.Wrap(err, "read the audit records", errorx.KindUnavailable)
-	}
-	if resp.JSON200 == nil {
-		return administration.AuditPage{}, refusal(resp.HTTPResponse, resp.Body)
-	}
-	page := administration.AuditPage{Records: make([]administration.AuditRecord, 0, len(resp.JSON200.Records))}
-	if resp.JSON200.NextPageToken != nil {
-		page.Next = *resp.JSON200.NextPageToken
-	}
-	for _, r := range resp.JSON200.Records {
-		page.Records = append(page.Records, administration.AuditRecord{
-			ID: r.Id, Action: r.Action, Subject: r.Subject, Resource: r.Resource,
-			Outcome: r.Outcome, Kind: string(r.Kind), Count: r.Count, LastAt: r.LastAt, FirstAt: r.FirstAt,
-			VersionFrom: int(r.VersionFrom), VersionTo: int(r.VersionTo),
-			NameFrom: text(r.NameFrom), NameTo: text(r.NameTo),
-		})
-	}
-	return page, nil
-}
-
 // Invitations lists every invitation to org nobody used, page by page.
 func (c *Client) Invitations(ctx context.Context, org string) ([]administration.Invitation, error) {
 	api, err := c.session.SignedIn(ctx)
@@ -184,47 +114,6 @@ func (c *Client) Invitations(ctx context.Context, org string) ([]administration.
 		}
 		params.PageToken = resp.JSON200.NextPageToken
 	}
-}
-
-// Invite makes an invitation to join org with role.
-func (c *Client) Invite(ctx context.Context, org, role string) (administration.Invited, error) {
-	api, err := c.session.SignedIn(ctx)
-	if err != nil {
-		return administration.Invited{}, err
-	}
-	resp, err := api.CreateInvitationWithResponse(ctx, org, platformsdk.InvitationCreate{Role: platformsdk.InvitationCreateRole(role)})
-	if err != nil {
-		return administration.Invited{}, errorx.Wrap(err, "invite", errorx.KindUnavailable)
-	}
-	if resp.JSON201 == nil {
-		return administration.Invited{}, refusal(resp.HTTPResponse, resp.Body)
-	}
-	// An invitation made with no address always carries its token; one
-	// without it is not a link this screen can show.
-	if resp.JSON201.Token == nil {
-		return administration.Invited{}, errorx.New(errorx.KindInternal, "the platform answered an invitation with no link")
-	}
-	return administration.Invited{Token: *resp.JSON201.Token, Role: string(resp.JSON201.Role), ExpiresAt: resp.JSON201.ExpiresAt}, nil
-}
-
-// Revoke deletes an invitation nobody used.
-func (c *Client) Revoke(ctx context.Context, org, id string) error {
-	api, err := c.session.SignedIn(ctx)
-	if err != nil {
-		return err
-	}
-	parsed, err := uuid.Parse(id)
-	if err != nil {
-		return errorx.Wrap(err, "the invitation is not one the platform issued", errorx.KindInvalidArgument)
-	}
-	resp, err := api.RevokeInvitationWithResponse(ctx, org, parsed)
-	if err != nil {
-		return errorx.Wrap(err, "revoke the invitation", errorx.KindUnavailable)
-	}
-	if resp.HTTPResponse.StatusCode/100 != 2 {
-		return refusal(resp.HTTPResponse, resp.Body)
-	}
-	return nil
 }
 
 func adminRegistration(b platformsdk.RegisteredBot) (administration.Registration, error) {

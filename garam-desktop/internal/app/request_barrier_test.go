@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// The page words a RequestBarrier by its type, so a reason the core adds
-// reaches it only once the type lists it.
+// The page words a RequestBarrier by its type, so a reason the core
+// adds reaches it only once the type lists it.
 func TestRequestBarrier_ListsEveryReasonTheCoreGives(t *testing.T) {
 	listed := map[string]bool{}
 	for _, name := range reasonsIn(t, "automation.go", "Barrier") {

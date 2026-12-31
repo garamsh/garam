@@ -22,24 +22,47 @@ const (
 // App is the app a holder belongs to. macOS tells nobody that a person
 // removed an app, so the holder looks.
 type App struct {
-	// bundle is where the app is.
-	bundle string
-	// now is where the app that this process was started from is now. It is
-	// fs.ErrNotExist once that was deleted.
-	now func() (string, error)
+	// bundle is where the app is, and program this process's in it.
+	bundle, program string
+	// file is the program that this process was started from, and place says
+	// where such a file is now. It is fs.ErrNotExist once that was deleted.
+	file  *os.File
+	place func(*os.File) (string, error)
 
 	look, removedFor time.Duration
 }
 
+// bundleOf is the app that program is in, and "" where it is in none. An app
+// inside another, as one that starts at sign-in is, goes with the outer one.
+func bundleOf(program string) string {
+	at := strings.Index(program+"/", ".app/")
+	if at < 0 {
+		return ""
+	}
+	return program[:at+len(".app")]
+}
+
 // WaitRemoved returns nil once the person removed the app: it was away from
-// its place for a minute, and what this process was started from is in the
-// Trash or deleted. A folder that cannot be read, as that of a disk that
-// was taken out, says nothing, and the minute begins anew.
+// its place for a minute, and what was there last is in the Trash or
+// deleted. A folder that cannot be read, as that of a disk that was taken
+// out, says nothing, and the minute begins anew.
 func (a App) WaitRemoved(ctx context.Context) error {
+	file := a.file
+	follow := func(next *os.File) {
+		if file != a.file {
+			_ = file.Close()
+		}
+		file = next
+	}
+	defer func() { follow(nil) }()
 	var since time.Time
 	for {
+		// An update puts another in its place, and deletes the one before.
+		if next, err := os.Open(a.program); err == nil {
+			follow(next)
+		}
 		switch {
-		case !a.away():
+		case !a.away(file):
 			since = time.Time{}
 		case since.IsZero():
 			since = time.Now()
@@ -54,14 +77,14 @@ func (a App) WaitRemoved(ctx context.Context) error {
 	}
 }
 
-// away says that the app was seen not to be in its place, nor anywhere else
-// a person may start it from.
-func (a App) away() bool {
+// away says that the app was seen not to be in its place, and what was there
+// last, file, not to be where a person may start it from.
+func (a App) away(file *os.File) bool {
 	names, err := os.ReadDir(filepath.Dir(a.bundle))
 	if err != nil || slices.ContainsFunc(names, func(e fs.DirEntry) bool { return e.Name() == filepath.Base(a.bundle) }) {
 		return false
 	}
-	now, err := a.now()
+	now, err := a.place(file)
 	if errors.Is(err, fs.ErrNotExist) {
 		return true
 	}

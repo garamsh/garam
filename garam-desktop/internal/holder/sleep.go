@@ -9,8 +9,9 @@ import (
 )
 
 // sleepLimit is how long the PC waits for the Linux before it sleeps. macOS
-// waits 30 seconds for a program and sleeps then.
-const sleepLimit = 5 * time.Second
+// waits 30 seconds for a program and sleeps then. It is a variable for the
+// tests.
+var sleepLimit = 5 * time.Second
 
 // sleeper has the Linux hold no addresses of a PC that sleeps, over
 // whichever bridge there is.
@@ -23,23 +24,25 @@ type sleeper struct {
 // joined takes b for the one before it, before b tells anything.
 func (s *sleeper) joined(ctx context.Context, b *bridge.Bridge) error {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	s.b = b
-	if !s.asleep {
+	asleep := s.asleep
+	s.mu.Unlock()
+	if !asleep {
 		return nil
 	}
-	return pause(ctx, b)
+	return s.pause(ctx, b)
 }
 
 // sleeps returns once the Linux holds none, or did not say so in time.
 func (s *sleeper) sleeps(ctx context.Context) error {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	s.asleep = true
-	if s.b == nil {
+	b := s.b
+	s.mu.Unlock()
+	if b == nil {
 		return nil
 	}
-	return pause(ctx, s.b)
+	return s.pause(ctx, b)
 }
 
 func (s *sleeper) woke() {
@@ -51,8 +54,30 @@ func (s *sleeper) woke() {
 	}
 }
 
-func pause(ctx context.Context, b *bridge.Bridge) error {
+// pause returns at the limit also where the Linux reads nothing, which holds
+// a write of the bridge for longer.
+func (s *sleeper) pause(ctx context.Context, b *bridge.Bridge) error {
 	ctx, cancel := context.WithTimeout(ctx, sleepLimit)
-	defer cancel()
-	return b.Pause(ctx)
+	paused := make(chan error, 1)
+	go func() {
+		defer cancel()
+		err := b.Pause(ctx)
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if !s.asleep { // the PC woke before it was paused
+			b.Resume()
+		}
+		paused <- err
+	}()
+	select {
+	case err := <-paused:
+		return err
+	case <-ctx.Done():
+	}
+	select {
+	case err := <-paused:
+		return err
+	default:
+		return ctx.Err()
+	}
 }

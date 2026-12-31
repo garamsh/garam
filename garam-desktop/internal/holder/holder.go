@@ -4,6 +4,7 @@
 package holder
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -18,10 +19,17 @@ import (
 var ErrStopped = errors.New("garam's Linux ended by itself")
 
 const (
-	// offLimit is how long a Linux that was told to turn off has for it. It
-	// ends each bot and waits for a login's renewal under way, for which
-	// systemd gives a unit 90 seconds.
-	offLimit = 2 * time.Minute
+	// offLimit is how long a Linux that was told to turn off has for it. Its
+	// daemon has 210 seconds, for the bots' tool calls in hand and a login's
+	// renewal under way (garam-bot-daemon.service), and the manager of the
+	// daemon a little longer (packaging/linux-system).
+	offLimit = 4 * time.Minute
+	// pressAgain is how long the next press of the power button waits. A
+	// Linux that has just started hears none yet.
+	pressAgain = 5 * time.Second
+	// stopSettles is how long a machine that would not be stopped may take
+	// to say that it runs no more.
+	stopSettles = time.Second
 	// joinLimit is how long one try to reach the bridge may take. macOS may
 	// never answer a call to a port that nobody listens at yet.
 	joinLimit = time.Second
@@ -57,9 +65,9 @@ type Holder struct {
 	Sleeps func(will, woke func()) (stop func(), err error)
 	Log    *slog.Logger
 
-	// offLimit is offLimit where it is not set.
-	offLimit time.Duration
-	sleep    sleeper
+	// offLimit and pressAgain are those above where they are not set.
+	offLimit, pressAgain time.Duration
+	sleep                sleeper
 }
 
 // Run runs the Linux in m until ctx ends, and then ends it in order. It
@@ -118,32 +126,45 @@ func gone(m Machine) bool {
 	case <-m.Done():
 		return true
 	default:
-		return m.Stop() == nil
+		return stopped(m) == nil
+	}
+}
+
+// stopped stops m. One that ended by itself just before refuses that, and
+// says so a moment later.
+func stopped(m Machine) error {
+	err := m.Stop()
+	if err == nil {
+		return nil
+	}
+	select {
+	case <-m.Done():
+		return nil
+	case <-time.After(stopSettles):
+		return err
 	}
 }
 
 // end turns m off, and stops it where it takes too long.
 func (h *Holder) end(m Machine) error {
-	limit := h.offLimit
-	if limit == 0 {
-		limit = offLimit
-	}
-	asked := m.TurnOff()
-	if asked == nil {
+	limit, again := cmp.Or(h.offLimit, offLimit), cmp.Or(h.pressAgain, pressAgain)
+	late := time.After(limit)
+	var last error
+	for {
+		if err := m.TurnOff(); err != nil {
+			last = err
+		}
 		select {
 		case <-m.Done():
 			return nil
-		case <-time.After(limit):
-			asked = fmt.Errorf("it went on for %s", limit)
+		case <-time.After(again):
+			continue
+		case <-late:
 		}
+		break
 	}
-	select {
-	case <-m.Done():
-		return nil
-	default:
-	}
-	h.Log.Warn("garam's Linux did not turn off and is stopped", "error", asked)
-	if err := m.Stop(); err != nil {
+	h.Log.Warn("garam's Linux did not turn off and is stopped", "after", limit, "error", last)
+	if err := stopped(m); err != nil {
 		return fmt.Errorf("stop garam's Linux: %w", err)
 	}
 	return nil

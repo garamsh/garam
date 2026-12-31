@@ -248,7 +248,8 @@ reach the site, and then a package `main.go` calls
   again, takes the PC's addresses back before a sleep, and turns it off
   in order. One runs at a time, by `linux.lock` in that folder and by the
   machine's own lock of the disk of the work, and the Linux is off once
-  both are free. `internal/thispc` reads the addresses and the memory. No
+  both are free. macOS caches the disks, since uncached reads can give a
+  Linux wrong bytes while memory is short. `internal/thispc` reads the addresses and the memory. No
   program starts either yet.
 - **`garam-launch/`**: `garam-launch/cmd/garam-launch/main.go`.
 - **`garam-mobile/`**: `garam-mobile/lib/main.dart`.

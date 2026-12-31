@@ -14,9 +14,11 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -40,6 +42,13 @@ type linux struct {
 	start       error
 	hangs       bool
 	unstoppable bool
+	// lateBy is after how long it says that it ended, which it had as Stop
+	// was called.
+	lateBy time.Duration
+	// deaf is how many presses of the power button it does not hear.
+	deaf atomic.Int32
+	// frozen has the Linux read nothing of the bridge any more.
+	frozen atomic.Bool
 
 	mu     sync.Mutex
 	joined *bridge.Bridge
@@ -73,7 +82,8 @@ func (l *linux) Connect(ctx context.Context, port uint32) (net.Conn, error) {
 	if l.refuses.Add(-1) >= 0 {
 		return nil, errors.New("nobody listens yet")
 	}
-	pc, there := net.Pipe()
+	pc, end := net.Pipe()
+	there := &freezes{Conn: end, frozen: &l.frozen}
 	assert.Equal(l.t, uint32(bridge.Port), port)
 	go func() {
 		b, err := bridge.Join(context.Background(), there, bridge.Linux, map[string]bridge.Target{
@@ -126,7 +136,7 @@ func (l *linux) Connect(ctx context.Context, port uint32) (net.Conn, error) {
 
 func (l *linux) TurnOff() error {
 	l.saw("turn off")
-	if !l.hangs {
+	if l.deaf.Add(-1) < 0 && !l.hangs {
 		l.ends()
 	}
 	return nil
@@ -134,6 +144,10 @@ func (l *linux) TurnOff() error {
 
 func (l *linux) Stop() error {
 	l.saw("stop")
+	if l.lateBy > 0 {
+		time.AfterFunc(l.lateBy, l.ends)
+		return errors.New("it runs no more")
+	}
 	if l.unstoppable {
 		return errors.New("it does not stop")
 	}
@@ -142,6 +156,36 @@ func (l *linux) Stop() error {
 }
 
 func (l *linux) Done() <-chan struct{} { return l.done }
+
+// hears waits until the Linux was told want, and forgets what came before.
+func (l *linux) hears(want string) {
+	l.t.Helper()
+	limit := time.After(soon)
+	for {
+		select {
+		case name := <-l.told:
+			if name == want {
+				return
+			}
+		case <-limit:
+			require.Fail(l.t, "the Linux did not hear it", want)
+		}
+	}
+}
+
+// freezes is a Conn that reads nothing while frozen.
+type freezes struct {
+	net.Conn
+	frozen *atomic.Bool
+}
+
+func (f *freezes) Read(p []byte) (int, error) {
+	n, err := f.Conn.Read(p)
+	for f.frozen.Load() {
+		time.Sleep(time.Millisecond)
+	}
+	return n, err
+}
 
 func holds(t *testing.T) *Holder {
 	t.Helper()
@@ -243,6 +287,54 @@ func TestRun_StopsALinuxThatDoesNotTurnOff(t *testing.T) {
 	assert.True(t, h.Folder.Off())
 }
 
+// A Linux that has just started hears no power button yet.
+func TestRun_PressesThePowerButtonUntilItIsHeard(t *testing.T) {
+	h, m := holds(t), newLinux(t)
+	m.deaf.Store(2)
+	h.pressAgain = 10 * time.Millisecond
+	end, over := run(t, h, m)
+	answers(t, h)
+	end()
+	require.NoError(t, <-over)
+	assert.Equal(t, []string{"start", "turn off", "turn off", "turn off"}, m.seen())
+}
+
+// macOS holds the console of a machine that is over for minutes.
+func TestConsole_ClosesWhileMacOSHoldsIt(t *testing.T) {
+	c, err := NewConsole()
+	require.NoError(t, err)
+	held, err := syscall.Dup(int(c.in.Fd()))
+	require.NoError(t, err)
+	defer func() { _ = syscall.Close(held) }()
+	_, err = c.in.WriteString("the end")
+	require.NoError(t, err)
+	at := time.Now()
+	require.NoError(t, c.Close())
+	assert.Less(t, time.Since(at), 2*time.Second)
+	assert.Equal(t, "the end", c.Last())
+}
+
+// Each of them has a login's renewal under way be done before what holds it
+// ends it.
+func TestOffLimit_IsLongerThanTheLinuxsOwn(t *testing.T) {
+	limit := func(path string) time.Duration {
+		t.Helper()
+		unit, err := os.ReadFile(filepath.Join("..", "..", "..", path)) //nolint:gosec // the repository's own
+		require.NoError(t, err)
+		_, rest, ok := strings.Cut(string(unit), "\nTimeoutStopSec=")
+		require.True(t, ok, path)
+		value, _, _ := strings.Cut(rest, "\n")
+		seconds, err := strconv.Atoi(value)
+		require.NoError(t, err)
+		return time.Duration(seconds) * time.Second
+	}
+	manager := limit("packaging/linux-system/files/both/etc/systemd/system/user@1000.service.d/zz-garam-stop.conf")
+	for _, unit := range []string{"garam-bot-daemon.service", "garam-bot-runner@.service"} {
+		assert.Greater(t, manager, limit("bot/packaging/"+unit), unit)
+	}
+	assert.Greater(t, offLimit, manager)
+}
+
 // An app that took it for off would count a key as taken back.
 func TestRun_SaysOffOfNoLinuxThatMayRun(t *testing.T) {
 	t.Run("it does not stop", func(t *testing.T) {
@@ -253,6 +345,22 @@ func TestRun_SaysOffOfNoLinuxThatMayRun(t *testing.T) {
 		end()
 		require.Error(t, <-over)
 		assert.False(t, h.Folder.Off())
+	})
+	t.Run("it ended by itself as it was stopped", func(t *testing.T) {
+		h, m := holds(t), newLinux(t)
+		m.hangs, m.lateBy, h.offLimit = true, 50*time.Millisecond, 50*time.Millisecond
+		end, over := run(t, h, m)
+		answers(t, h)
+		end()
+		require.NoError(t, <-over)
+		assert.True(t, h.Folder.Off())
+	})
+	t.Run("it was over before it was stopped", func(t *testing.T) {
+		h, m := holds(t), newLinux(t)
+		m.start, m.lateBy = errors.New("no"), 50*time.Millisecond
+		_, over := run(t, h, m)
+		require.ErrorIs(t, <-over, m.start)
+		assert.True(t, h.Folder.Off(), "the next start would wait for it")
 	})
 	t.Run("it started halfway", func(t *testing.T) {
 		h, m := holds(t), newLinux(t)
@@ -295,20 +403,6 @@ func TestRun_HasTheLinuxHoldNoAddressesWhileThePCSleeps(t *testing.T) {
 		will, woke = before, after
 		return func() { stopped = true }, nil
 	}
-	hears := func(want string) {
-		t.Helper()
-		limit := time.After(soon)
-		for {
-			select {
-			case name := <-m.told:
-				if name == want {
-					return
-				}
-			case <-limit:
-				require.Fail(t, "the Linux did not hear it", want)
-			}
-		}
-	}
 	quiet := func() {
 		t.Helper()
 		for len(m.told) > 0 {
@@ -327,9 +421,9 @@ func TestRun_HasTheLinuxHoldNoAddressesWhileThePCSleeps(t *testing.T) {
 	will() // before there is a bridge
 	woke()
 	m.refuses.Store(0)
-	hears(bridge.PCAddresses)
+	m.hears(bridge.PCAddresses)
 	will()
-	hears("no " + bridge.PCAddresses)
+	m.hears("no " + bridge.PCAddresses)
 	quiet()
 
 	// A bridge that is joined anew before the PC is asleep.
@@ -337,24 +431,59 @@ func TestRun_HasTheLinuxHoldNoAddressesWhileThePCSleeps(t *testing.T) {
 	first := m.joined
 	m.mu.Unlock()
 	require.NoError(t, first.Close())
-	hears("no " + bridge.PCAddresses)
+	m.hears("no " + bridge.PCAddresses)
 	answers(t, h)
 	quiet()
 	woke()
-	hears(bridge.PCAddresses)
+	m.hears(bridge.PCAddresses)
 	m.mu.Lock()
 	second := m.joined
 	m.mu.Unlock()
 	require.NoError(t, second.Close())
-	hears(bridge.PCAddresses)
+	m.hears(bridge.PCAddresses)
 
 	end()
 	require.Eventually(t, func() bool { return len(m.seen()) == 2 }, soon, time.Millisecond)
 	will() // while it ends in order
-	hears("no " + bridge.PCAddresses)
+	m.hears("no " + bridge.PCAddresses)
 	m.ends()
 	require.NoError(t, <-over)
 	assert.True(t, stopped)
+}
+
+// The PC sleeps on time also where the Linux reads nothing, and the Linux is
+// told again once the PC woke.
+func TestRun_HoldsTheSleepForNoLinuxThatReadsNothing(t *testing.T) {
+	was := sleepLimit
+	sleepLimit = 200 * time.Millisecond
+	t.Cleanup(func() { sleepLimit = was })
+	h, m := holds(t), newLinux(t)
+	var will, woke func()
+	h.Sleeps = func(before, after func()) (func(), error) {
+		will, woke = before, after
+		return func() {}, nil
+	}
+	end, over := run(t, h, m)
+	answers(t, h)
+	m.frozen.Store(true)
+	at := time.Now()
+	will()
+	assert.Less(t, time.Since(at), 2*time.Second)
+	at = time.Now()
+	woke()
+	assert.Less(t, time.Since(at), time.Second)
+	for len(m.told) > 0 {
+		<-m.told
+	}
+	m.frozen.Store(false)
+	m.hears(bridge.PCAddresses)
+
+	// A PC that woke before the bridge was paused.
+	require.NoError(t, h.sleep.pause(t.Context(), h.sleep.b))
+	m.hears("no " + bridge.PCAddresses)
+	m.hears(bridge.PCAddresses)
+	end()
+	require.NoError(t, <-over)
 }
 
 func TestRun_StartsNoLinuxWhereItIsNotToldOfThePCsSleep(t *testing.T) {

@@ -60,7 +60,8 @@ fi
 # no other.
 app=$out/garam.app
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp -R packaging/licenses "$app/Contents/Resources/"
 go build -tags production -trimpath -buildvcs=false -ldflags='-w -s' -o "$app/Contents/MacOS/garam-desktop" ./cmd/garam-desktop
 printf '%s' '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>sh.garam.desktop</string><key>CFBundleName</key><string>garam</string><key>CFBundleExecutable</key><string>garam-desktop</string><key>CFBundlePackageType</key><string>APPL</string><key>NSHighResolutionCapable</key><true/></dict></plist>' >"$app/Contents/Info.plist"
 codesign -s - -f "$app"

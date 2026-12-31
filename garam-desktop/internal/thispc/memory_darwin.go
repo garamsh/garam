@@ -2,6 +2,7 @@ package thispc
 
 import (
 	"context"
+	"encoding/binary"
 	"fmt"
 
 	"golang.org/x/sys/unix"
@@ -21,11 +22,11 @@ func Memory(context.Context) (bridge.Memory, error) {
 	}
 	var pages uint64
 	for _, name := range []string{"vm.page_free_count", "vm.page_pageable_external_count", "vm.page_purgeable_count"} {
-		n, err := unix.SysctlUint32(name)
+		n, err := count(name)
 		if err != nil {
 			return bridge.Memory{}, fmt.Errorf("read the PC's memory, %s: %w", name, err)
 		}
-		pages += uint64(n)
+		pages += n
 	}
 	pressure, err := unix.SysctlUint32("kern.memorystatus_vm_pressure_level")
 	if err != nil {
@@ -33,6 +34,22 @@ func Memory(context.Context) (bridge.Memory, error) {
 	}
 	size := uint64(unix.Getpagesize()) //nolint:gosec // it is positive
 	return memoryOf(total, pages*size, pressure), nil
+}
+
+// count is a number of the system's, which one macOS gives in 32 bits and
+// another in 64.
+func count(name string) (uint64, error) {
+	raw, err := unix.SysctlRaw(name)
+	if err != nil {
+		return 0, err
+	}
+	switch len(raw) {
+	case 4:
+		return uint64(binary.NativeEndian.Uint32(raw)), nil
+	case 8:
+		return binary.NativeEndian.Uint64(raw), nil
+	}
+	return 0, fmt.Errorf("it is of %d bytes", len(raw))
 }
 
 // normal is DISPATCH_MEMORYPRESSURE_NORMAL; the levels above it are that

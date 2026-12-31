@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"os"
 	"sync"
 
 	"github.com/Code-Hex/vz/v4"
@@ -27,6 +28,9 @@ func NewVM(s Spec) (*VM, error) {
 	c, err := configure(s)
 	if err != nil {
 		return nil, fmt.Errorf("make the machine of garam's Linux: %w", err)
+	}
+	if ok, err := c.Validate(); !ok || err != nil {
+		return nil, fmt.Errorf("make the machine of garam's Linux: macOS does not take it: %w", err)
 	}
 	vm, err := vz.NewVirtualMachine(c)
 	if err != nil {
@@ -61,7 +65,9 @@ func configure(s Spec) (*vz.VirtualMachineConfiguration, error) {
 	}
 	c.SetStorageDevicesVirtualMachineConfiguration(disks)
 
-	// The system's own address translation: nothing comes in by it.
+	// The system's own address translation: nothing comes in by it from
+	// the network the PC is on. The PC itself, and its other machines on
+	// that translation, may reach the Linux, where nothing listens.
 	nat, err := vz.NewNATNetworkDeviceAttachment()
 	if err != nil {
 		return nil, err
@@ -86,7 +92,11 @@ func configure(s Spec) (*vz.VirtualMachineConfiguration, error) {
 		return nil, err
 	}
 	c.SetMemoryBalloonDevicesVirtualMachineConfiguration([]vz.MemoryBalloonDeviceConfiguration{balloon})
-	console, err := vz.NewFileHandleSerialPortAttachment(nil, s.Console)
+	var said *os.File
+	if s.Console != nil {
+		said = s.Console.in
+	}
+	console, err := vz.NewFileHandleSerialPortAttachment(nil, said)
 	if err != nil {
 		return nil, err
 	}
@@ -95,17 +105,16 @@ func configure(s Spec) (*vz.VirtualMachineConfiguration, error) {
 		return nil, err
 	}
 	c.SetSerialPortsVirtualMachineConfiguration([]*vz.VirtioConsoleDeviceSerialPortConfiguration{serial})
-	if ok, err := c.Validate(); !ok || err != nil {
-		return nil, fmt.Errorf("macOS does not take it: %w", err)
-	}
 	return c, nil
 }
 
 // diskOf is the disk image at path. What the Linux was told is on the disk
-// is there after a power cut too.
+// is there after a power cut too. The PC caches it, whatever macOS would
+// choose: uncached reads have given a Linux wrong bytes while memory was
+// short, and broke its file system (lima-vm/lima#1957, utmapp/UTM#4840).
 func diskOf(path, name string, readOnly bool) (*vz.VirtioBlockDeviceConfiguration, error) {
 	image, err := vz.NewDiskImageStorageDeviceAttachmentWithCacheAndSync(path, readOnly,
-		vz.DiskImageCachingModeAutomatic, vz.DiskImageSynchronizationModeFull)
+		vz.DiskImageCachingModeCached, vz.DiskImageSynchronizationModeFull)
 	if err != nil {
 		return nil, err
 	}
@@ -129,7 +138,7 @@ func (m *VM) follow() {
 	defer m.forget()
 	for {
 		// The state and not the word of a change, which may be of one before.
-		if s := m.vm.State(); s == vz.VirtualMachineStateStopped || s == vz.VirtualMachineStateError {
+		if m.over() {
 			return
 		}
 		<-m.changed
@@ -158,8 +167,18 @@ func (m *VM) TurnOff() error {
 	return err
 }
 
-// Stop implements Machine.
-func (m *VM) Stop() error { return m.vm.Stop() }
+// Stop implements Machine. macOS refuses to stop one that runs no more.
+func (m *VM) Stop() error {
+	if m.over() {
+		return nil
+	}
+	return m.vm.Stop()
+}
+
+func (m *VM) over() bool {
+	s := m.vm.State()
+	return s == vz.VirtualMachineStateStopped || s == vz.VirtualMachineStateError
+}
 
 // Done implements Machine.
 func (m *VM) Done() <-chan struct{} { return m.done }

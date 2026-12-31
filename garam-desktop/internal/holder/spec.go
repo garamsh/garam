@@ -1,7 +1,5 @@
 package holder
 
-import "os"
-
 // The names by which the Linux finds the two disks that are the person's
 // (packaging/linux-system/README.md). The system has none: it is the first
 // disk.
@@ -24,7 +22,7 @@ type Spec struct {
 	CPUs   int
 	// Console takes what the Linux writes before its own log runs. nil has
 	// it lost.
-	Console *os.File
+	Console *Console
 }
 
 // mebibyte is what a machine's memory is counted in.

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"strings"
 	"syscall"
 	"unsafe"
@@ -17,17 +16,15 @@ func ThisApp() (App, error) {
 	if err != nil {
 		return App{}, fmt.Errorf("find the app of this program: %w", err)
 	}
-	bundle := program
-	for !strings.HasSuffix(bundle, ".app") {
-		if bundle = filepath.Dir(bundle); bundle == filepath.Dir(bundle) {
-			return App{}, fmt.Errorf("%s is in no app", program)
-		}
+	bundle := bundleOf(program)
+	if bundle == "" {
+		return App{}, fmt.Errorf("%s is in no app", program)
 	}
 	f, err := os.Open(program) //nolint:gosec // this program
 	if err != nil {
 		return App{}, fmt.Errorf("follow the app of this program: %w", err)
 	}
-	return App{bundle: bundle, now: func() (string, error) { return placeOf(f) }, look: removedLook, removedFor: removedFor}, nil
+	return App{bundle: bundle, program: program, file: f, place: placeOf, look: removedLook, removedFor: removedFor}, nil
 }
 
 // placeOf is the path f has now, wherever it was moved.

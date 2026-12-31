@@ -66,6 +66,26 @@ func TestOff_IsNotSaidOfAMachineThatHasItsDiskStill(t *testing.T) {
 	}
 }
 
+// A holder writes over its lock, so a link there would lose what it is to.
+func TestRuns_WritesOverNothingInPlaceOfItsLock(t *testing.T) {
+	work := disk(t)
+	for name, put := range map[string]func(at string) error{
+		"a link":        func(at string) error { return os.Symlink(work, at) },
+		"a link to one": func(at string) error { return os.Symlink(filepath.Join(filepath.Dir(at), "gone"), at) },
+		"a pipe":        func(at string) error { return syscall.Mkfifo(at, 0o600) },
+	} {
+		f := bridge.Folder(folder(t))
+		require.NoError(t, put(filepath.Join(string(f), "linux.lock")), name)
+		_, err := f.Runs(t.Context(), work)
+		require.Error(t, err, name)
+		assert.False(t, f.Off(), name)
+		assert.NoFileExists(t, filepath.Join(string(f), "gone"), name)
+	}
+	kept, err := os.ReadFile(work) //nolint:gosec // the test's own
+	require.NoError(t, err)
+	assert.Equal(t, "work", string(kept))
+}
+
 func TestOff_IsKnownOnceTheHolderSaysSo(t *testing.T) {
 	f, work := bridge.Folder(folder(t)), disk(t)
 	assert.False(t, f.Off(), "no Linux ran here yet, or the folder was emptied under one")

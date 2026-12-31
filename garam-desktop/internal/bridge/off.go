@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sync"
@@ -60,7 +61,7 @@ func (f Folder) Runs(ctx context.Context, work string) (release func() error, er
 
 // lock waits until file is this holder's alone.
 func (f Folder) lock(ctx context.Context) (*os.File, error) {
-	file, err := os.OpenFile(filepath.Join(string(f), lockName), os.O_CREATE|os.O_RDWR, 0o600)
+	file, err := f.open(os.O_CREATE | os.O_RDWR)
 	if err != nil {
 		return nil, err
 	}
@@ -81,6 +82,23 @@ func (f Folder) lock(ctx context.Context) (*os.File, error) {
 		_ = file.Close()
 		return nil, err
 	}
+}
+
+// open opens the lock, which a holder writes over: a link in its place, or
+// anything that is no file, is refused.
+func (f Folder) open(how int) (*os.File, error) {
+	file, err := os.OpenFile(filepath.Join(string(f), lockName), how|itself, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	info, err := file.Stat()
+	if err == nil && !info.Mode().IsRegular() {
+		err = fmt.Errorf("%s is no file", lockName)
+	}
+	if err != nil {
+		return nil, errors.Join(err, file.Close())
+	}
+	return file, nil
 }
 
 // keep has file, or one that takes its place, locked in f until ctx ends,
@@ -133,7 +151,7 @@ func machineGone(ctx context.Context, work string) error {
 	ctx, cancel := context.WithTimeoutCause(ctx, lingers, ErrRuns)
 	defer cancel()
 	for {
-		free, err := unlocked(work)
+		free, err := freeAt(work)
 		if free || err != nil {
 			return err
 		}
@@ -145,9 +163,9 @@ func machineGone(ctx context.Context, work string) error {
 	}
 }
 
-// unlocked says whether nobody has the file at path locked.
-func unlocked(path string) (bool, error) {
-	file, err := os.Open(path) //nolint:gosec // a lock of the holder's, or the disk it names
+// freeAt says whether nobody has the file at path locked.
+func freeAt(path string) (bool, error) {
+	file, err := os.Open(path) //nolint:gosec // the disk that the holder's lock names
 	if err != nil {
 		return false, err
 	}
@@ -159,18 +177,26 @@ func unlocked(path string) (bool, error) {
 // any app gave it is left there. It is false where that is not known, as
 // in a folder with no lock, which may have been emptied while the Linux
 // ran.
+//
+// It is of that moment: a Linux may start right after, with nothing of the
+// one before in its memory. Whoever changes a disk of the Linux's has Runs
+// for as long as that takes.
 func (f Folder) Off() bool {
 	if Ours(string(f), 0o077) != nil {
 		return false
 	}
-	lock := filepath.Join(string(f), lockName)
-	if free, err := unlocked(lock); err != nil || !free {
-		return false
-	}
-	work, err := os.ReadFile(lock) //nolint:gosec // the lock in the person's own folder
+	lock, err := f.open(os.O_RDONLY)
 	if err != nil {
 		return false
 	}
-	free, err := unlocked(string(work))
+	defer func() { _ = lock.Close() }()
+	if free, err := tryLock(lock, together); err != nil || !free {
+		return false
+	}
+	work, err := io.ReadAll(lock)
+	if err != nil {
+		return false
+	}
+	free, err := freeAt(string(work))
 	return err == nil && free
 }

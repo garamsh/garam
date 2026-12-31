@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/netip"
 	"slices"
 	"time"
@@ -38,6 +39,20 @@ type addresses struct {
 	Networks []string `json:"networks"`
 }
 
+// word is what the PC tells of itself as it goes over the bridge.
+type word struct {
+	// PC is the PC's time since 1970, in seconds.
+	PC float64 `json:"pc"`
+	// Told is a Memory or addresses.
+	Told json.RawMessage `json:"told"`
+}
+
+// apart is how far the Linux's clock may be from the PC's. A Linux whose
+// clock stood still would send with it what goes by the time, a login's end
+// and a certificate among it, so until its clock is set it knows no address
+// of the PC's and reaches nothing (ADR-0477 decision 31).
+const apart = 5 * time.Second
+
 // until is to when a file holds, by both clocks of the Linux.
 type until struct {
 	Until float64 `json:"until"`
@@ -51,8 +66,16 @@ type clocks struct {
 	up, wall time.Duration
 }
 
-// stamp is content as what the PC told of name since c.
-func (c clocks) stamp(name string, content []byte) ([]byte, error) {
+// stamp is what the PC said of name as it holds from c on.
+func (c clocks) stamp(name string, said []byte) ([]byte, error) {
+	var w word
+	if err := strictly(said, &w); err != nil {
+		return nil, fmt.Errorf("the bridge takes no %s: %w", name, err)
+	}
+	if behind := w.PC - c.wall.Seconds(); math.Abs(behind) > apart.Seconds() {
+		return nil, fmt.Errorf("the bridge takes no %s: this clock is %.0f seconds behind the PC's", name, behind)
+	}
+	content := []byte(w.Told)
 	to := until{(c.up + holds).Seconds(), (c.wall + holds).Seconds()}
 	var stamped []byte
 	var err error
@@ -137,8 +160,8 @@ type Told struct {
 //
 // The PC's clocks and the Linux's stop as it sleeps, so what it told would
 // hold after it woke on another network. Before the PC sleeps, Pause
-// takes that back. After it wakes, and once the Linux's clock is set to the
-// PC's, Resume has it told at once.
+// takes that back. After it wakes, Resume has it told at once, which the
+// Linux takes once its clock is set to the PC's.
 func (b *Bridge) Tell(ctx context.Context, t Told) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -291,8 +314,11 @@ func (b *Bridge) tell(ctx context.Context, name string, read func(context.Contex
 		if paused {
 			return list{}, errPaused
 		}
-		said, err = read(ctx)
-		return list{name: name, number: number, content: said}, err
+		if said, err = read(ctx); err != nil {
+			return list{}, err
+		}
+		content, err := json.Marshal(word{PC: wall().Seconds(), Told: said})
+		return list{name: name, number: number, content: content}, err
 	})
 	return said, err
 }

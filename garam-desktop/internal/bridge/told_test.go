@@ -32,6 +32,11 @@ type told struct {
 	Total, Available uint64
 }
 
+// says is content as the PC says it when its clock is ahead by so much.
+func says(content string, ahead time.Duration) []byte {
+	return fmt.Appendf(nil, `{"pc":%f,"told":%s}`, time.Now().Add(ahead).Sub(time.Unix(0, 0)).Seconds(), content)
+}
+
 // own are the addresses of a PC on no network.
 var own = []netip.Prefix{netip.MustParsePrefix("127.0.0.1/8")}
 
@@ -162,7 +167,7 @@ func TestFiles_CountsHowLongAnAnswerTook(t *testing.T) {
 	c, err := b.Dial(t.Context(), bridge.Lists)
 	require.NoError(t, err)
 	defer func() { _ = c.Close() }()
-	const said = `{"networks":["192.0.2.7/24"]}`
+	said := says(`{"networks":["192.0.2.7/24"]}`, 0)
 	for _, words := range []string{bridge.PCAddresses + "\n", fmt.Sprintf("1 %d\n%s", len(said), said)} {
 		_, err = io.WriteString(c, words)
 		require.NoError(t, err)
@@ -186,14 +191,46 @@ func TestFiles_TakesNothingElseOfThePC(t *testing.T) {
 		bridge.PCMemory:    {``, `{}`, `{"total":0,"available":0}`, `{"total":1,"available":2}`, `{"total":-1,"available":0}`, `{"total":2,"available":1,"wall":1}`},
 	} {
 		for _, content := range all {
-			require.Error(t, b.Put(t.Context(), name, []byte(content)), content)
+			require.Error(t, b.Put(t.Context(), name, says(content, 0)), content)
 		}
 	}
+	require.Error(t, b.Put(t.Context(), bridge.PCAddresses, []byte(`{"networks":[]}`)), "with no time")
+	more := append(says(`{"networks":[]}`, 0), "{}"...)
+	require.Error(t, b.Put(t.Context(), bridge.PCAddresses, more), "with something after it")
 	assert.Empty(t, names(t, dir))
-	require.NoError(t, b.Put(t.Context(), bridge.PCAddresses, []byte(`{"networks":[]}`)))
-	require.NoError(t, b.Put(t.Context(), bridge.PCMemory, []byte(`{"total":2,"available":1}`)))
+	require.NoError(t, b.Put(t.Context(), bridge.PCAddresses, says(`{"networks":[]}`, 0)))
+	require.NoError(t, b.Put(t.Context(), bridge.PCMemory, says(`{"total":2,"available":1}`, 0)))
 	require.NoError(t, b.Remove(t.Context(), bridge.PCAddresses), "as before the PC sleeps")
 	assert.Equal(t, []string{bridge.PCMemory}, names(t, dir))
+}
+
+// A Linux whose clock stood still while the PC slept reaches nothing until
+// its clock is set.
+func TestFiles_TakesNothingFromAPCOfAnotherTime(t *testing.T) {
+	dir := t.TempDir()
+	pc, linux := pipes(t)
+	b, _ := join(t, pc, linux, nil, map[string]bridge.Target{bridge.Lists: bridge.Files(dir, t.TempDir())})
+	for _, ahead := range []time.Duration{time.Hour, 6 * time.Second, -6 * time.Second, 1 << 62} {
+		require.ErrorIs(t, b.Put(t.Context(), bridge.PCAddresses, says(`{"networks":[]}`, ahead)), bridge.ErrNotTaken, ahead)
+	}
+	assert.Empty(t, names(t, dir))
+	for _, ahead := range []time.Duration{3 * time.Second, -3 * time.Second} {
+		require.NoError(t, b.Put(t.Context(), bridge.PCAddresses, says(`{"networks":[]}`, ahead)), ahead)
+	}
+}
+
+func TestTell_GoesOnOnceTheLinuxsClockIsSet(t *testing.T) {
+	var behind atomic.Int64
+	behind.Store(int64(time.Hour))
+	t.Cleanup(bridge.SetWall(func() time.Duration { return time.Duration(behind.Load()) }))
+	_, holds := tells(t, bridge.Told{
+		Addresses: func(context.Context) ([]netip.Prefix, error) { return own, nil },
+		Memory:    unknown,
+	})
+	time.Sleep(200 * time.Millisecond)
+	assert.Empty(t, holds())
+	behind.Store(0)
+	soon(t, "the addresses are told", func() bool { return holds() != "" })
 }
 
 // tells has a bridge tell what t says, and answers what the Linux holds of
@@ -343,11 +380,12 @@ func TestPause_AsksTheLinuxForNothingMeanwhile(t *testing.T) {
 // A PC that slept, or whose clock was set, tells at once what did not
 // change: how long ago it last did is not known.
 func TestTell_TellsAgainWhereThePCsClockWentOnOrBack(t *testing.T) {
+	t.Cleanup(bridge.SetTellAddresses(3 * time.Second))
 	var ahead atomic.Int64
 	t.Cleanup(bridge.SetWall(func() time.Duration { return time.Duration(ahead.Load()) }))
 	_, holds := tells(t, bridge.Told{Memory: unknown, Addresses: func(context.Context) ([]netip.Prefix, error) { return own, nil }})
 	soon(t, "it is told", func() bool { return holds() != "" })
-	for _, jump := range []time.Duration{time.Hour, -time.Hour} {
+	for _, jump := range []time.Duration{4 * time.Second, -8 * time.Second} {
 		before := holds()
 		time.Sleep(1200 * time.Millisecond)
 		require.Equal(t, before, holds(), "it did not change")

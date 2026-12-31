@@ -1660,6 +1660,20 @@ developer-mode on|off` under a polkit action of its own, which asks
   ([ADR-0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)).
 - The package's updates come from the repositories of ADR-0376.
   AppImage, Flatpak and Snap are not built.
+- **The Mac disk image is signed by hand.**
+  `.github/workflows/desktop-signing.yml` runs on `dev` alone. The job
+  that builds the app is given no secret; the job that holds the
+  Developer ID certificate, from the environment `desktop-signing`,
+  builds nothing, takes only the app whose SHA-256 the build job named,
+  refuses a bundle that holds any file but garam's own, and signs with
+  the hardened runtime and the entitlements of
+  `garam-desktop/packaging/macos/entitlements.plist`, which are none
+  until the app has code that needs one. A last job deletes the unsigned
+  artifacts, and the run keeps nothing unless `keep_locked` is chosen.
+  Then a person opens the locked image and sends it to Apple's notary
+  with `garam-desktop/packaging/notarize`, whose API key never reaches
+  GitHub, while the job waits, staples the ticket and requires that
+  Gatekeeper is on and reads the image and the app as notarized.
 - **Decided, not built:** macOS has a signed and notarized app in a disk
   image, which updates itself, and Windows an MSIX package in the
   Microsoft Store, which updates it. Neither carries the Linux bots work

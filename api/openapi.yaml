@@ -19904,6 +19904,8 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
   /v1/orgs/{org}/tasks/{task}/confirm:
@@ -20362,6 +20364,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '429':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
@@ -32355,11 +32359,16 @@ components:
             `task.to`, `task.note`, `task.no_assignee`, `task.question`,
             `task.answer`, `task.title`, `task.text`, `task.text_long`,
             `task.due`, `task.links`, `task.readers`, `task.comment`,
-            `task.mention`, `task.origin` and `task.org` on 400s;
-            `task.party` and
-            `task.comment_author` on 403s; `task.changed`, `task.moved`,
-            `task.id`, `task.answered` and `task.question_withdrawn` on 409s; and
-            `task.comments` on the 429 past the comments a task holds.
+            `task.mention`, `task.origin`, `task.owner_question` and
+            `task.org` on 400s; `task.party`, `task.message` and
+            `task.comment_author` on 403s; `task.unknown`,
+            `task.unknown_question`, `task.unknown_comment` and
+            `task.reference`, for a link or an origin the caller may not
+            read, on 404s; `task.changed`, `task.moved`, `task.id`,
+            `task.answered`, `task.question_withdrawn` and
+            `task.unreadable`, for a write to what does not open, on 409s;
+            `task.comments` on the 429 past the comments a task holds; and
+            `cowork.bot_writes` on the 429 past a bot's writes in a minute.
             `task.no_person`, on the 400 that refuses a task no person
             would be in; `task.errand_off` and `task.errand_forbidden`
             on 403s, and `task.errand_bot_off` and `task.errand_live` on
@@ -36697,6 +36706,11 @@ components:
           type: string
           format: date-time
           description: When its writer last changed it; absent where they did not.
+        unreadable:
+          type: boolean
+          description: >-
+            True where the comment does not open: `body` is then empty, which
+            says nothing of what was written. Absent on any other.
     TaskCommentList:
       type: object
       required: [comments]

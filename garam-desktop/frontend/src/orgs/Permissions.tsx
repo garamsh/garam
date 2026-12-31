@@ -12,7 +12,7 @@ import { TryRules } from "@garam/design/permissions/try-rules";
 import { useRead } from "@garam/design/skills/env";
 import { useCallback, useMemo, useState } from "react";
 
-import { useLanguage, useT } from "../i18n";
+import { useLocale, useT } from "../i18n";
 import type { Word } from "../messages.en";
 import {
   checkRule,
@@ -39,11 +39,11 @@ const LABEL = {
 
 function usePermissionsEnv(): PermissionsEnv {
   const t = useT();
-  const { spoken } = useLanguage();
+  const locale = useLocale();
   return useMemo(
     () => ({
       // Dates are written in the app's language, not the computer's.
-      locale: spoken,
+      locale,
       t: (word, values) => t(`permissions.${word}` as Word, values),
       // An identifier no word is written for is said as it is.
       label: (what, id) => {
@@ -53,7 +53,7 @@ function usePermissionsEnv(): PermissionsEnv {
       why: (error) =>
         error instanceof Error ? error.message : String(error ?? ""),
     }),
-    [t, spoken],
+    [t, locale],
   );
 }
 

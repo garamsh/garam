@@ -26,7 +26,7 @@ export function Face({ person, size }: { person: Person; size: FaceSize }) {
   const { t, looks, seed } = useEnv();
   const drawn = person.bot && seed ? seed(person) : person.id;
   const face = person.bot ? (
-    <span className="overflow-hidden rounded-full bg-muted">
+    <span className="flex overflow-hidden rounded-full bg-muted">
       <BotAvatar
         botId={drawn}
         look={

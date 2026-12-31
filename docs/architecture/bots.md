@@ -151,6 +151,33 @@ How garam-server stores, wakes and judges these is garam-server's
   last under the ID `garam` and reads it with `read_skill`, which asks
   no store or server. **Decided, not built: the measurement that says
   whether it is kept** (decision 6).
+- **Decided, not built: a bot of an organization may have an email
+  address on a domain the organization connected**
+  ([ADR-0482](./adr/0482-a-bot-may-have-an-address-on-its-organizations-own-email-domain-what-comes-to-it-is-outside-words-and-what-it-sends-goes-at-once-or-by-a-persons-press.md)),
+  off until a person who may configure the bot turns it on.
+  - The organization connects a name such as `agents.company.com` in the
+    console, by a value in its DNS that garam looks at every hour. A
+    domain that is lost stops, and another organization that proves it
+    begins with nothing. garam lends no domain. An address in use
+    already is given to a bot by forwarding, and answered as where its
+    domain is connected for sending too.
+  - One person is responsible for a bot's email, a registered bot's
+    owner or a member named for a cluster's bot. They read what came and
+    went, and press what waits. An administrator does not by their role.
+  - An email is outside words. It is a row of the bot's Inbox and of
+    that person's, and starts work only by an automation on new email,
+    as a restricted task for each thread. Beside its own thread that
+    task reads the pages a person picked in the automation by hand.
+  - A send goes at once ("always allow", the first value) or by the
+    press ("always ask"). In work that began in outside words, one to
+    anybody but a known sender, one whose reply address differs and one
+    with an attachment always wait. `iam:email.send` and
+    `iam:email.read` say who may, and a guardrail wins over either
+    value. `iam:email-domain.manage` connects a domain.
+  - What a bot, an organization and the deployment send in 24 hours is
+    limited, and garam stops one organization whose email comes back or
+    is reported. How it is received, kept and sent is garam-server's
+    `agent-email.md`.
 - **Decided, not built: a bot is online, working or offline**, by what
   runs it: a PC for its bots, a process for a cluster's. That tells a
   change and a sign of life, and without the sign the bot is offline

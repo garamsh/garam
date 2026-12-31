@@ -13,7 +13,11 @@
 > (a pull request's title is shown to the owner who picks one);
 > decisions 10, 12 and 14 superseded in part by
 > [ADR-0475](./0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)
-> (the mark is on the task, and a restricted one opens no page)
+> (the mark is on the task, and a restricted one opens no page);
+> decisions 3 and 10 amended for email by
+> [ADR-0482](./0482-a-bot-may-have-an-address-on-its-organizations-own-email-domain-what-comes-to-it-is-outside-words-and-what-it-sends-goes-at-once-or-by-a-persons-press.md)
+> (each thread is started apart, and a restricted task may read the
+> documents a person picked for it)
 > Date: 2026-12-27
 
 ## Contents

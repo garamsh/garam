@@ -1687,7 +1687,11 @@ hub decides is how a bot reaches them:
 - Automations are chat from the owner on a schedule, kept as markdown
   files whose head is the spec, held to an allow list (ADR-0320, which
   supersedes decision 17). No message starts one in the first release
-  (ADR-0320 §Errata). A wake by a change in the Inbox or the end of a
+  (ADR-0320 §Errata). New email of a registered bot's address may start
+  one in place of a schedule, as a restricted task that reads the pages
+  the owner picked in it, decided and not built
+  ([ADR-0482](./adr/0482-a-bot-may-have-an-address-on-its-organizations-own-email-domain-what-comes-to-it-is-outside-words-and-what-it-sends-goes-at-once-or-by-a-persons-press.md)).
+  A wake by a change in the Inbox or the end of a
   wait is decided and not built (§Chat, mail and permission).
 - **A request from outside is read by a confined Bot**
   ([ADR-0428](./adr/0428-an-automation-may-be-started-by-a-signed-request-from-outside-that-garam-holds-sealed-for-the-pc-and-a-confined-bot-reads-as-material.md)).

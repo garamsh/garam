@@ -264,7 +264,7 @@ export function TaskTable({
                 {task.title || t("taskPages.untitled")}
               </button>
               {beside !== undefined && task.personal && (
-                <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+                <span className="shrink-0 rounded-md bg-muted px-2 text-caption leading-5 font-medium text-muted-foreground">
                   {t("taskPages.personal")}
                 </span>
               )}

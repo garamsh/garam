@@ -319,9 +319,7 @@ describe("picked lines", () => {
       ["h1", "bravo"],
       ["bullet", "charlie"],
       ["todo", "delta"],
-      ["p", "| th |"],
-      ["p", "| --- |"],
-      ["p", "| td |"],
+      ["table", ""],
     ]);
     expect(new Set(now.map((b) => b.id)).size).toBe(now.length);
     ctrlZ();

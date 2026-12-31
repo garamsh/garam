@@ -12,6 +12,7 @@ import { BotBlock, type BotBlockActions } from "../bot/bot-block";
 import { plain } from "../editor/blocks";
 import { safeHref } from "../editor/caret";
 import { Editable } from "../editor/editable";
+import { TableBlock } from "./table-block";
 import { pageOf } from "../editor/inline";
 import { useEnv, useName } from "../env/env";
 import { FileCard, FileLine } from "../files/file-line";
@@ -141,35 +142,16 @@ export function BlockLine({
         said={b.file?.onPC ? t("file.onPC") : undefined}
       />
     );
-  if (b.type === "table" && b.rows?.length) {
-    const [head, ...rows] = b.rows;
+  if (b.type === "table" && b.rows?.length)
     return (
-      <div className="my-2 overflow-x-auto rounded-lg border border-border">
-        <table className="w-full border-collapse text-left text-sm">
-          <thead>
-            <tr className="bg-muted/50">
-              {head.map((c, i) => (
-                <th key={i} className="px-3 py-1.5 font-semibold">
-                  {c}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r, i) => (
-              <tr key={i} className="border-t border-border">
-                {r.map((c, j) => (
-                  <td key={j} className="px-3 py-1.5">
-                    {c}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <TableBlock
+        b={b}
+        readOnly={readOnly}
+        setRef={setRef}
+        set={(rows) => patch({ rows })}
+        onLine={onKey}
+      />
     );
-  }
   // A link in a line opens on a click, and in a tab on Ctrl+click; the
   // words of a link are changed from the keyboard.
   const follow = (e: MouseEvent) => {

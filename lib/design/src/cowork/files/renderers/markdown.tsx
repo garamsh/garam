@@ -31,6 +31,27 @@ function Words({ html }: { html: string }) {
   return <span ref={el} className="min-w-0 break-words" />;
 }
 
+function Table({ rows }: { rows: string[][] }) {
+  return (
+    <table className="my-2 w-full border-collapse text-left text-sm">
+      <tbody>
+        {rows.map((cells, r) => (
+          <tr key={r} className="border-b border-border">
+            {cells.map((html, c) => {
+              const Cell = r === 0 ? "th" : "td";
+              return (
+                <Cell key={c} className="px-2 py-1 align-top">
+                  <Words html={html} />
+                </Cell>
+              );
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 // The editor's own box, which here only shows what the file says.
 function Box({ b }: { b: Block }) {
   return (
@@ -49,6 +70,7 @@ function Box({ b }: { b: Block }) {
 
 function Line({ b, number }: { b: Block; number: number }) {
   if (b.type === "divider") return <hr className="my-3 border-border" />;
+  if (b.type === "table") return <Table rows={b.rows ?? []} />;
   const mark =
     b.type === "number" ? `${number}.` : b.type === "bullet" ? "•" : "";
   return (

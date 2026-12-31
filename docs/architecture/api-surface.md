@@ -72,6 +72,16 @@ one to an organization and give a member the applied text for a personal
 bot
 ([ADR-0431](./adr/0431-a-skill-reaches-a-bot-through-hub-a-persons-own-are-kept-on-their-pc-and-a-public-one-is-text-pinned-to-the-version-a-person-added.md)).
 
+**Decided, not built:** the runs of an organization's bot, which is
+started by the work given to it. `api/openapi.yaml` describes the
+routes, under the tag `bot`: a run a PC begins, renews and ends for a
+registered bot, the runs a person reads, stops and starts again, who may
+give a bot work, its automations and its waits. `api/machine.yaml` says
+how a cluster's place takes a turn of given work by `pollBotChat`, and
+that a bot's delegated token names its run. garam-server serves none of
+it yet
+([ADR-0481](./adr/0481-work-given-inside-an-organization-starts-its-bot-with-the-bots-own-tools-as-far-as-who-asked-may-and-outside-words-stay-restricted.md)).
+
 **Decided, not built:** the cards a bot asks a person with in a chat.
 `api/openapi.yaml` describes the routes, under the tag `chat`, for a
 cluster bot to ask by and for the person asked to read and answer by,

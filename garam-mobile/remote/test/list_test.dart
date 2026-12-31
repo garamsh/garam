@@ -43,25 +43,6 @@ void main() {
     }
   });
 
-  group('leaving', () {
-    final file = vectors<Json>('leaving.json');
-    for (final one in casesOf(file['cases'])) {
-      test(one['name'], () async {
-        final list = DeviceList.read(
-          file['account']! as String,
-          signedOf(file['entries']),
-        );
-        await expectRefused(
-          one['refused'],
-          () => list.leave(Signed.of(one['leaving'])),
-        );
-        final id = Hash.read(one['device']);
-        expect(list.hasLeft(id), one['refused'] == null);
-        expect(list.devices, hasLength(3), reason: 'a leaving is no entry');
-      });
-    }
-  });
-
   group('the next key document', () {
     final file = vectors<Json>('key-documents.json');
     final device = Device.of(file['device']);
@@ -97,51 +78,12 @@ void main() {
     }
   });
 
-  test('a browser begins no list', () async {
-    final c = await newCast();
-    await expectThrows(
-      Refusal.signerKind,
-      () => DeviceList.begin(account, now, c.browser.device, c.phone.approval),
-    );
-  });
-
-  test('a browser that left is removed by an entry', () async {
-    final c = await newCast();
-    final list = await listed(c.pc, [c.browser]);
-    final leaving = await signLeaving(c.browser, list.newest);
-    list.leave(leaving);
-    expect(list.device(c.browser.id), isNotNull, reason: 'it is still listed');
-    expect(list.reachable(c.browser.id), isNull);
-    expect(list.reachable(c.pc.id), isNotNull);
-    expect(list.reachable(c.phone.id), isNull);
-    final again = DeviceList.read(account, list.entries, list.leavings);
-    expect(again.hasLeft(c.browser.id), isTrue);
-    final wrong = Signed(leaving.document, list.entries.first.signature);
-    await expectThrows(
-      Refusal.signature,
-      () => DeviceList.read(account, list.entries, [wrong]),
-    );
-
-    list.take(await list.signRemove(c.browser.id, now, c.pc.id, c.pc.approval));
-    expect([for (final device in list.devices) device.id], [c.pc.id]);
-    expect(list.hasLeft(c.browser.id), isFalse);
-    expect(list.leavings, isEmpty);
-    // The leaving of a browser that was removed since is passed over.
-    DeviceList.read(account, list.entries, [leaving]);
-    final never = await signLeaving(c.phone, list.id);
-    await expectThrows(
-      Refusal.deviceUnknown,
-      () => DeviceList.read(account, list.entries, [never]),
-    );
-  });
-
   test('nothing that a list gives out changes it', () async {
     final c = await newCast();
-    final list = await listed(c.pc, [c.browser]);
+    final list = await listed(c.pc, [c.tablet]);
     expect(() => list.entries.clear(), throwsUnsupportedError);
     expect(() => list.devices.clear(), throwsUnsupportedError);
-    expect(() => list.leavings.clear(), throwsUnsupportedError);
-    final device = list.device(c.browser.id)!;
+    final device = list.device(c.tablet.id)!;
     expect(() => device.suites.clear(), throwsUnsupportedError);
     expect(() => device.identityKey[1] ^= 1, throwsUnsupportedError);
     for (final signed in [list.entries.first, device.keyDocument]) {

@@ -85,6 +85,9 @@ export interface ChatListWords {
   save: string;
   deleteTitle: (name: string) => string;
   deleteTitleMany: (count: number) => string;
+  // Said over what stayed, once the chats asked for are gone.
+  deletedTitle: string;
+  deletedTitleMany: (count: number) => string;
   deleting: string;
   ok: string;
   // The organizations' choice: what it is called, every one, and short.
@@ -531,6 +534,10 @@ export function ChatList<C extends ListedChat>({
               removing.length === 1
                 ? words.deleteTitle(removing[0].name)
                 : words.deleteTitleMany(removing.length),
+            deleted:
+              removing.length === 1
+                ? words.deletedTitle
+                : words.deletedTitleMany(removing.length),
             line: port.removeLine(removing),
             action: words.remove,
             working: words.deleting,

@@ -56,8 +56,8 @@ Every claim about another repository below holds at the revision it names:
 - **Every connection is opened by the place** (ADR 0036). garam opens no connection to a place, and a place opens no port that garam, or anything outside the cluster, connects to for this protocol; the listeners of interfaces 6 and 7 are in-cluster and admit only what the place's own policy admits (garam-bot-operator ADR 0087, ADR 0091; the protocol's T-1).
 - **Declarations** are long-polled with a cursor, tombstones and a purge point (the protocol's DECL-1 to DECL-6; garam ADR-0187).
 - **Reports** are pushed by the place, as its whole view, within 10 seconds of a change and every 5 minutes (the protocol's REP-1 to REP-9). garam keeps the latest as untrusted display data (garam ADR-0188).
-- **Messages to a bot** reach its process by the long poll the bot's process opens itself with its token, garam's `pollBotMailbox` (garam ADR-0194), and not through its connector. `garam-bot run` polls it as its message source (ADR 0043 decision 7, `runtime.md`).
-- **A2A** reaches a bot where its messages already arrive (ADR 0049, after goal ④, garam-bot#1359, garam#2131). garam serves it for each bot with a garam identity, an A2A message becoming a mailbox message under garam's send policy. `garam-bot a2a` serves it for a host's bots without garam, through their inboxes. No place opens a port for it, and both serve interface 10, one profile of A2A 1.0.
+- **Messages to a bot** wait in its mailbox at garam and start nothing (ADR 0148). The bot reads them by its garam tools. What starts it is a chat turn, which its process takes by the long poll it opens itself with its token, garam's `pollBotChat` (garam-server ADR-0360), and not through its connector (ADR 0043 decision 7, `runtime.md`).
+- **A2A** is to reach a bot where its messages already arrive (ADR 0049, after goal ④, garam-bot#1359, garam#2131). garam serves it for each bot with a garam identity, an A2A message becoming a mailbox message under garam's send policy. `garam-bot a2a` serves it for a host's bots without garam, through their inboxes. No place opens a port for it, and both serve interface 10, one profile of A2A 1.0.
 - **naru** is reached the same way. garam declares and never calls naru's Machine API (garam#2042). The Machine API's caller is garam-bot's naru Machine provider, at the place (naru#409, naru#378).
 
 ### Availability
@@ -77,8 +77,9 @@ Whether a bot can take a message now, and why not, the same at every place and w
 - **garam decides a silent place by its own clock** (interface 4 REP-11). A place past its `contactInterval` plus 60 seconds from `lastContactAt`, 300 seconds where it sends none, is `Unknown` `PlaceUnreachable`. A report older than 360 seconds is `ReportStale`, and a bot the report omits is `NotReported`. A place's `observedAt` and `lastTransitionTime` are shown and never compared.
 - **Readers.** People of the bot's organization, and its bots and agents as the organization's policy allows, read it in garam's API and watch it by a long poll that answers on a change. Each change of `status` or `reason` is one event.
 - **Messages to an unavailable bot wait** in its mailbox, or in its inbox without a garam identity:
-  - **Bounds.** The mailbox keeps its 65536 characters a body, 30 days and 3 attempts. garam adds a bound on one bot's pending messages, past which a post is refused 429. An unavailable bot polls nothing, so it spends no attempt.
+  - **Bounds.** The mailbox keeps its 65536 characters a body, 30 days and 3 attempts. It holds 1000 messages at most, and garam refuses a post past them with 429. No process polls it, so no attempt is spent.
   - **Order.** Oldest stored first.
+  - **At least once.** The connector answers the bot with a message's text and takes the message at the bot's next tool call but `list_inbox`, and one that reads the same message again. A bot whose answer was lost finds it listed still, and one that ends after reading may read it twice (ADR 0148).
   - **The sender** reads `pending`, beside the recipient's availability.
 - **Without garam** the same condition shows in `kubectl get bot` and in the daemon's local API. `garam-bot status` prints the file's `availability`, `garam-bot probe --available` serves any other manager, and the inbox is the queue.
 
@@ -192,7 +193,7 @@ The standards are ADR 0037's.
 - **The agent interface** (ADR 0035) is the HTTP protocol `agent/v1alpha1`, `api/agent/v1alpha1/` (garam-bot#1206):
   - an adapter in the workspace image serves it on port 7700, and the bot's process reaches it through interface 7's dial at its connector, which carries interface 3's `Dial`;
   - a session runs one harness: Claude Code, Codex or another adapter. Interface 2 is not ACP, and the ACP bridge, an adapter that drives any ACP agent as its harness, runs Codex through codex-acp, opencode and Antigravity (ADR 0048, garam-bot#1235, garam#2477);
-  - tasks carry the bot's mailbox, and events are long-polled. The bot's process keeps the bot's memory from them.
+  - tasks carry the bot's chat turns, and events are long-polled. The bot's process keeps the bot's memory from them.
 - **A bot's process reaches its workspace through its place's connector** (ADR 0043). Interface 7, workspace access, `api/workspace-access/v1alpha1/`, is how:
   - **Who holds the rights.** The connector links the providers and holds their rights and credentials: the naru caller certificate, and at a cluster the Pod provider's rights in one dedicated workspace namespace (garam-bot-operator ADR 0099).
   - **What the process may do.** It acquires the workspace of one of its own attachments, writes files under `/run/garam-bot/`, dials port 7700, and obtains the session's model and tool tokens. No exec, no read of a file and no delete.

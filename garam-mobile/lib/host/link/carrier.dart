@@ -253,7 +253,7 @@ class Carrier {
   Future<void> _on(ServerEvent event) async {
     if (_stop) return;
     switch (event.name) {
-      case 'list' || 'leaving':
+      case 'list':
         await _listMoved();
       case 'envelope' || 'ended':
         await _take(event.data);

@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../deletion/deletion_port.dart';
 import '../sign_ins/closed_changes.dart';
+import '../sign_ins/sessions_port.dart';
 import '../sign_ins/ways_port.dart';
 import 'device_key.dart';
 import 'dpop.dart';
@@ -790,8 +791,11 @@ class Account extends ChangeNotifier implements WaysPort {
       } on FormatException {
         json = null;
       }
+      // A list is answered under `items`.
       final answered = json is Map<String, Object?>
           ? json
+          : json is List<Object?>
+          ? <String, Object?>{'items': json}
           : const <String, Object?>{};
       final wait = int.tryParse(response.headers.value('retry-after') ?? '');
       return (
@@ -962,6 +966,65 @@ class Account extends ChangeNotifier implements WaysPort {
       HttpStatus.tooManyRequests => MethodRefusal.tooMany,
       _ => MethodRefusal.unreachable,
     });
+  }
+
+  @override
+  Future<List<SignedInDevice>> signedInDevices() async {
+    final (status, body) = await _sessionsCall('GET', '/v1/me/sessions');
+    final listed = body['items'];
+    if (status != HttpStatus.ok || listed is! List<Object?>) {
+      throw const SessionsFailed();
+    }
+    final devices = <SignedInDevice>[];
+    for (final one in listed) {
+      if (one case {
+        'id': final String id,
+        'kind': final String kind,
+        'createdAt': final String created,
+        'current': final bool current,
+      }) {
+        final at = DateTime.tryParse(created);
+        if (at == null) throw const SessionsFailed();
+        final name = one['name'];
+        final used = one['lastUsedAt'];
+        devices.add(
+          SignedInDevice(
+            id: id,
+            browser: kind == 'browser',
+            name: name is String ? name : '',
+            createdAt: at,
+            usedAt: used is String ? DateTime.tryParse(used) : null,
+            current: current,
+          ),
+        );
+      } else {
+        throw const SessionsFailed();
+      }
+    }
+    return devices;
+  }
+
+  @override
+  Future<void> signOutDevice(String id) async {
+    final (status, _) = await _sessionsCall(
+      'DELETE',
+      '/v1/me/sessions/${Uri.encodeComponent(id)}',
+    );
+    if (status != HttpStatus.noContent && status != HttpStatus.notFound) {
+      throw const SessionsFailed();
+    }
+  }
+
+  Future<(int, Map<String, Object?>)> _sessionsCall(
+    String method,
+    String path,
+  ) async {
+    try {
+      return await callApi(method, path);
+    } on Exception catch (error) {
+      debugPrint('sessions unanswered: ${error.runtimeType}');
+      throw const SessionsFailed();
+    }
   }
 
   Future<(int, Map<String, Object?>)> _wayCall(

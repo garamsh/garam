@@ -51,7 +51,7 @@ connector:
   # without the other, and a proxy with garam off.
   garamURL: ""
   # garamAudience is garam's issuer identifier (GARAM_IDENTITY_ISSUER, https://<host>/api): the audience of
-  # the token a bot's process presents to garam's mailbox. Required with garamURL.
+  # the token a bot's process presents to garam. Required with garamURL.
   garamAudience: ""
   # garamRoot is the ConfigMap holding the PEM root garam's certificate chains to, under key.
   garamRoot:
@@ -64,8 +64,8 @@ connector:
   # set it where that range is narrowed to garamURL's address and the issuer's is another.
   garamAPIEgressCIDR: ""
   # garamMachine is garam's machine listener, where a Bot of garam's controller binding, named garam,
-  # long-polls its mailbox for its tasks (garam's pollBotMailbox): url as a Bot's Pod dials it, and origin
-  # garam's machine origin, which every proof and message signature names. Set, the chart renders garam's
+  # long-polls its chat turns for its tasks (garam's pollBotChat): url as a Bot's Pod dials it, and origin
+  # garam's machine origin, which every proof names. Set, the chart renders garam's
   # binding beside controllers, its trust garamRoot and its proxy proxy.url, and the manager gives it to
   # each Bot garam's connector applied (operator ADR 0113). The chart refuses one set without the other,
   # and either with garam or the connector off. origin is https://<lowercase host>[:<port>], with no path
@@ -360,7 +360,7 @@ toolProxy:
       memory: 512Mi
 
 # proxy is the forward proxy the connector reaches garam through. Where url is set, the connector's
-# egress to garam goes to cidr:port alone, and the Pod of a Bot of garam's binding reaches garam's mailbox
+# egress to garam goes to cidr:port alone, and the Pod of a Bot of garam's binding reaches garam
 # through it too, and the connector's Service and the cluster's own names directly.
 proxy:
   url: ""

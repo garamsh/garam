@@ -1,0 +1,117 @@
+name: linux-system
+
+# garam's Linux, the one its bots run in on macOS and Windows (ADR-0477):
+# it is built for both architectures, built again to see that the same
+# inputs make the same files, and the x86-64 one is booted on KVM. It reads
+# no secret and publishes nothing.
+#
+# It runs where what goes into the system changes. The daemon's tests run
+# inside it here, and a change to the daemon alone runs them in bot-ci.
+on:
+  pull_request:
+    branches: [main, dev, "goal/**"]
+    # A draft is not checked (ci.yml states why).
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+    paths:
+      - .github/workflows/linux-system.yml
+      - packaging/linux-system/**
+      - packaging/apparmor/garam-bwrap
+      - packaging/apparmor/garam-bot-daemon-bwrap.conf
+      - packaging/packages-key.asc
+      - bot/packaging/**
+  push:
+    branches: [dev]
+    paths:
+      - .github/workflows/linux-system.yml
+      - packaging/linux-system/**
+      - packaging/apparmor/garam-bwrap
+      - packaging/apparmor/garam-bot-daemon-bwrap.conf
+      - packaging/packages-key.asc
+      - bot/packaging/**
+  workflow_dispatch:
+
+permissions: read-all
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    if: ${{ !github.event.pull_request.draft }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # From the runner image's Ubuntu, whose versions apt says in this log.
+      - name: Install the build's tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mmdebstrap squashfs-tools cryptsetup-bin cpio zstd
+      - run: make -C packaging/linux-system build
+      - run: make -C packaging/linux-system reproducible
+      # The packages it was made of, also where they are not the ones written down.
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lock-${{ matrix.arch }}
+          path: packaging/linux-system/out/lock
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-${{ matrix.arch }}
+          path: |
+            packaging/linux-system/out/macos
+            packaging/linux-system/out/windows
+          retention-days: 7
+          compression-level: 0
+
+      # GitHub's arm64 runners give no KVM, so the x86-64 system is the one booted.
+      - if: matrix.arch == 'amd64'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: bot/go.mod
+          cache: false
+      - if: matrix.arch == 'amd64'
+        uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6 # v1.7.0
+        with:
+          setup_only: true
+          version: "1.72.0"
+      - name: Install QEMU and open KVM to this account
+        if: matrix.arch == 'amd64'
+        run: |
+          sudo apt-get install -y --no-install-recommends qemu-system-x86
+          sudo chmod 666 /dev/kvm
+      - if: matrix.arch == 'amd64'
+        run: make -C bot proto
+      - if: matrix.arch == 'amd64'
+        run: make -C packaging/linux-system test
+      - name: Pack the test's disk
+        if: matrix.arch == 'amd64'
+        run: zstd -q packaging/linux-system/out/test-disk.img -o test-disk.img.zst
+      - if: matrix.arch == 'amd64'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-disk
+          path: test-disk.img.zst
+          retention-days: 7
+          compression-level: 0
+
+  # The one check to require, green where both builds are.
+  linux-system-ok:
+    name: ${{ github.event.pull_request.draft && 'draft, not checked (linux-system-ok)' || 'linux-system-ok' }}
+    needs: build
+    if: ${{ !cancelled() && !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          RESULT: ${{ needs.build.result }}
+        run: test "$RESULT" = success

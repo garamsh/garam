@@ -120,6 +120,7 @@ export {
     MemoryState,
     NoBots,
     PackageReason,
+    RequestBarrier,
     SecretState,
     StartOutcome,
     SwitchOutcome

@@ -130,7 +130,7 @@ personal Cowork
 ([ADR-0300](./adr/0300-documents-become-cowork-pages-canvases-and-drawers-keeping-their-ids-and-history-and-the-documents-screens-go.md)).
 Every icon is Lucide's (ADR-0292 decision 5), the robot on My bots
 alone. Teams' people lists who is in the organization with the person's
-own membership, and Settings holds the members' management. What is
+own membership, and the console holds the members' management. What is
 hidden from a member is
 a courtesy of the page:
 the platform refuses a member the administrator's routes whatever the
@@ -529,44 +529,42 @@ cluster bot's profile holds its name, place and state, Chat and Check
 tasks now;
 Its people lists who is in it, people and bots together (the registered
 bots of this PC and the bots on its clusters, ADR-0365),
-with the person's own membership and leaving. In Settings, general
-holds the name, the identifier and leaving; members the people with the
-invitations to the organization; connectors its bot clusters; and the
-access log is read from the platform in one call for every registered
-bot ([ADR-0282](./adr/0282-an-organization-lists-what-happened-in-it-beyond-the-audit-an-administrator-mails-every-member-and-reads-every-registered-bots-access-log-in-one-call.md),
-[ADR-0273](./adr/0273-the-desktops-admin-reads-and-decides-an-organizations-bot-requests-access-log-and-invitations-and-its-bots-detail-embeds-the-registered-bots-screen.md)). The role is read through `OrganizationService.Role`,
-which asks `/v1/me` and the organization's members; one the organization does
-not list, or the core could not read, is a member's. The hub holds the groups
+with the person's own membership and leaving. The organization's general
+settings, members and invitations, permissions, access log, computers
+and skills are the console's
+([ADR-0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)):
+Settings' find, the command palette, the menu's **garam console** row
+and the team screen open the console's page for each in the browser. The
+row and the commands are shown to whom has something to do there: an
+administrator, whoever the organization says may apply skills, and
+whoever it does not deny making or working on its products. The role is
+read through `OrganizationService.Role`, which asks `/v1/me` and the
+organization's members; one the organization does not list, or the core
+could not read, is a member's, and it is read again on coming back to
+the window. The hub holds the groups
 on this PC, under no organization, so they stand under This computer
 ([ADR-0397](./adr/0397-the-desktop-keeps-this-pcs-groups-in-settings-and-its-manage-invites-and-confirms-in-dialogs.md)).
 The Inbox's Notifications hold the mail an administrator sent to every
-member, read through `OrgMailService`, as notices that only inform, with no reply
-and no mark ([ADR-0308](./adr/0308-a-member-reads-the-mail-an-administrator-sent-to-every-member-in-the-desktop-inbox-as-a-notification-and-in-a-console-screen-under-people.md)). Settings' members lists the organization's people with their roles
-(`OrganizationService.Members`) and changes a role, removes a member or
-hands the owner's ownership over, each through the platform's member
-calls ([ADR-0241](./adr/0241-an-organization-changes-its-members-by-role-change-removal-leave-and-ownership-transfer-and-always-keeps-an-owner.md)).
-Each person's teams are read through `TeamService`, which also adds
-one to a team;
-an admin is not offered an owner's row or the owner role, and the
-platform refuses what the role does not allow. Leaving an organization
-is `OrganizationService.LeaveMembership`
-(`POST /v1/orgs/{org}/leave`), after which the screen calls
-`OrganizationService.Leave`, which takes it off this PC and ends this
-PC's registrations with it through the ended path
+member, read through `OrgMailService`, as notices that only inform, with
+no reply and no mark
+([ADR-0308](./adr/0308-a-member-reads-the-mail-an-administrator-sent-to-every-member-in-the-desktop-inbox-as-a-notification-and-in-a-console-screen-under-people.md)).
+`OrganizationService.Members` reads the organization's people with their
+roles, and each person's teams are read through `TeamService`, which
+also adds one to a team. Leaving an organization is
+`OrganizationService.LeaveMembership` (`POST /v1/orgs/{org}/leave`),
+after which the screen calls `OrganizationService.Leave`, which takes it
+off this PC and ends this PC's registrations with it through the ended
+path
 ([ADR-0270](./adr/0270-an-organization-space-has-a-chat-with-its-registered-bots-and-a-table-of-the-documents-they-made-and-the-lists-show-the-organization-of-an-item-the-scope-of-a-folder-and-who-is-editing.md),
 [ADR-0434](./adr/0434-the-desktop-lists-every-organization-of-the-signed-in-account-and-a-person-neither-joins-nor-takes-one-off-on-a-pc.md)).
 A refusal (the last owner must hand ownership over first) stops before
 `Leave`, and a `Leave` that fails is taken again by the next read of the
-list, never leaving again. Permissions and computers
-are read through `AdministrationService`:
-the organization's permission rules, what the person may do in it as
-`permission-checks` answers (a fixed list of organization-level actions),
-and its clusters (the platform's operators) and bots; those screens change
-nothing. The same service reads and decides the organization's bot
-requests and registrations, the access of its registered bots, its audit
-records and its invitations, each checked by the organization's own
-server. Usage has no screen: the core binds none of what it reads, and
-it is not listed.
+list, never leaving again. `AdministrationService` reads what the person
+may do in the organization as `permission-checks` answers, its clusters
+(the platform's operators) and bots, and the invitations nobody used,
+and it reads and decides the organization's bot requests and
+registrations, each checked by the organization's own server. Usage has
+no screen: the core binds none of what it reads, and it is not listed.
 
 `TeamService` reads and changes an organization's teams, the platform's
 groups: the teams with the team each is under

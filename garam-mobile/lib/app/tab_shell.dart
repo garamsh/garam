@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../auth/lock_port.dart';
 import '../chat/chat_list_screen.dart';
 import '../chat/chat_screen.dart';
+import '../cowork/cowork_port.dart';
 import '../cowork/cowork_screen.dart';
 import '../design/measures.dart';
 import '../devices/devices_port.dart';
@@ -39,7 +40,7 @@ class TabShell extends StatefulWidget {
     required this.session,
     required this.startTab,
     required this.now,
-    this.cowork = true,
+    required this.cowork,
     this.link,
     this.devices,
     this.notices,
@@ -57,7 +58,7 @@ class TabShell extends StatefulWidget {
   final DateTime Function() now;
 
   /// Whether the menu has Cowork.
-  final bool cowork;
+  final CoworkPort cowork;
 
   @override
   State<TabShell> createState() => _TabShellState();
@@ -324,7 +325,13 @@ class _TabShellState extends State<TabShell> {
                         differs: home is OtherListHome,
                         onRelink: _relink,
                       ),
-                      if (widget.cowork) CoworkScreen(chats: chats),
+                      CoworkScreen(
+                        port: widget.cowork,
+                        now: widget.now,
+                        scroll: _scrolls[AppTab.cowork]!,
+                        shown: _tab == AppTab.cowork,
+                        onOpenSettings: _openSettings,
+                      ),
                     ],
                   ),
                 ),
@@ -333,7 +340,7 @@ class _TabShellState extends State<TabShell> {
                 labels: {
                   AppTab.home: words.tabHome,
                   AppTab.chat: words.tabChat,
-                  if (widget.cowork) AppTab.cowork: words.tabCowork,
+                  AppTab.cowork: words.tabCowork,
                 },
                 selected: _tab,
                 onChoose: _choose,

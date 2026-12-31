@@ -142,6 +142,7 @@ func readsUnknownState(t *testing.T, c Caller) {
 		{"paused", v1alpha1.SessionUnknown},
 		{"idle", v1alpha1.SessionIdle}, // controls: a caller that reads every state as unknown is wrong
 		{"working", v1alpha1.SessionWorking},
+		{"ending", v1alpha1.SessionEnding},
 	} {
 		got, err := c.ReadState(t.Context(), script(t, tc.answered, `{"events":[],"next":0}`), "s1")
 		if err != nil {

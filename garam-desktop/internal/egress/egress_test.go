@@ -59,7 +59,9 @@ func serve(t *testing.T, dir string, key *ecdh.PrivateKey) *control {
 		}
 		_ = json.NewEncoder(w).Encode(egressapi.Authority{Certificate: ca})
 	})
-	mux.HandleFunc("GET /v1/health", func(w http.ResponseWriter, _ *http.Request) { _ = json.NewEncoder(w).Encode(egressapi.Health{}) })
+	mux.HandleFunc("GET /v1/health", func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(egressapi.Health{Instance: "this"})
+	})
 	mux.HandleFunc("GET /v1/keys", func(w http.ResponseWriter, _ *http.Request) {
 		pub := key.PublicKey().Bytes()
 		_ = json.NewEncoder(w).Encode(egressapi.Keys{Keys: []egressapi.Key{{ID: sealed.KeyID(pub), PublicKey: pub}}})

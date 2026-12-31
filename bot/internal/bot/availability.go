@@ -89,7 +89,7 @@ func availabilityReason(status Status, hasSource bool) AvailabilityReason {
 		return AvailabilityWaitingForWorkspace
 	case ReasonHarnessMismatch:
 		return AvailabilityHarnessMismatch
-	case ReasonAdapterUnavailable:
+	case ReasonAdapterUnavailable, ReasonRunEnding:
 		return AvailabilityAdapterUnavailable
 	case ReasonSourceUnavailable:
 		return AvailabilityMessageSourceUnavailable

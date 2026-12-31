@@ -103,6 +103,10 @@ var (
 	// ErrUnreachable is a gateway that did not answer, or whose answer
 	// could not be read.
 	ErrUnreachable = errorx.NewWithCode(errorx.KindUnavailable, "egress.unreachable", "the egress gateway did not answer", nil)
+	// ErrOtherRelease is a gateway in garam's Linux of another release than
+	// the app's, which is given nothing it did not have.
+	ErrOtherRelease = errorx.NewWithCode(errorx.KindUnavailable, "egress.other_release",
+		"the egress gateway is of another release than the app", nil)
 	// ErrNoKey is a gateway that answers no key to seal a value to.
 	ErrNoKey = errorx.NewWithCode(errorx.KindFailedPrecondition, "egress.no_key",
 		"the egress gateway holds no key to seal a secret to", nil)
@@ -456,6 +460,9 @@ func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, err
 		}
 	}
 	grants, addresses := grantsOf(table), addressesOf(table)
+	if err := g.mayGive(ctx, grants, addresses); err != nil {
+		return nil, err
+	}
 	if err := errors.Join(g.willHold(grantedFile, grants), g.willHold(addressesFile, addresses)); err != nil {
 		return nil, err
 	}
@@ -510,6 +517,9 @@ func (g *Gateway) keys(ctx context.Context) ([]egressapi.Key, error) {
 func (g *Gateway) put(ctx context.Context, table egressapi.Table) error {
 	ctx, cancel := context.WithTimeout(ctx, g.limit)
 	defer cancel()
+	if g.linux != "" {
+		return g.replace(ctx, table)
+	}
 	return g.client.SetTable(ctx, table)
 }
 

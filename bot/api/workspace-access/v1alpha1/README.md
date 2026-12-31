@@ -25,7 +25,8 @@ The normative specification of garam-bot's interface 7, workspace access, at ver
   - acquiring a workspace for one of the bot's declared attachments, and reading its state;
   - writing files under the token directory;
   - connections to interface 2's port;
-  - the session's model key, the egress gateway's placeholder, and its short-lived tool tokens.
+  - the session's model key, the egress gateway's placeholder, and its short-lived tool tokens;
+  - a run's way to the place's own tools, and its end.
 
   It carries nothing else of interface 3: no exec, no read of a file, no snapshot and no delete. REACH-1 keeps it so.
 - **A host of Bots** (interface 9, ADR 0047) is a client too: one process for several bots, whose credential names the host instance, and each of whose parts names its bot in `Garam-Bot` (BOT-2).
@@ -53,15 +54,18 @@ The normative specification of garam-bot's interface 7, workspace access, at ver
 | `PUT .../workspaces/{attachment}/files` | Write one or more files under the token directory (FILE-1) |
 | `GET .../workspaces/{attachment}/dial` with `Upgrade` | One connection to interface 2's port (DIAL-1) |
 | `POST .../workspaces/{attachment}/session-tokens` | The session's model key and tool tokens (TOK-1) |
+| `PUT .../workspaces/{attachment}/ways/{way}` | Open a run's way, or keep it open, and answer its tool tokens (WAY-1) |
+| `DELETE .../workspaces/{attachment}/ways/{way}` | End that way (WAY-2) |
+| `DELETE .../workspaces/{attachment}/ways` | End every way of the bot (WAY-2) |
 
 ## Answers and refusals
 
 | Status | Code | Meaning |
 |---|---|---|
-| 200 | — | `Workspace` (WS-1, WS-2) or `SessionTokens` (TOK-1) |
-| 204 | — | The files are written (FILE-1) |
+| 200 | — | `Workspace` (WS-1, WS-2) or `SessionTokens` (TOK-1, WAY-1) |
+| 204 | — | The files are written (FILE-1), or the ways are ended (WAY-2) |
 | 101 | — | The dial is open (DIAL-1) |
-| 400 | `invalid` | A body, member, path or header the specification refuses, a path that passes through a link, or a subject TOK-1 does not take (T-2, FILE-1, DIAL-1, TOK-1) |
+| 400 | `invalid` | A body, member, path or header the specification refuses, a path that passes through a link, or a subject TOK-1 does not take (T-2, FILE-1, DIAL-1, TOK-1), or a name that is no way's (WAY-1) |
 | 401 | `invalid_credential` | The place's credential is missing, does not verify, has expired, names another audience or more than one, lives longer than an hour, was issued before the server began to keep its pins, or is not bound to a running instance of the bot (CRED-2) |
 | 401 | `invalid_dpop_proof` | The proof is missing, does not verify, names another method, URL or credential, is outside the clock window, or replays a `jti` (PROOF-1) |
 | 401 | `invalid_key` | The proof's key is not the key pinned to the instance, or to the host's bot (PIN-1) |
@@ -155,6 +159,7 @@ Interface 3's errors reach the client so:
     - `trust` is the roots the tool proxy's certificate chains to, where TRUST-1 asks for them.
     - `socket` is the absolute, clean path in the workspace of the Unix socket a controller-mode tool is served at, its MCP endpoint at the socket's root, as interface 8's controller mode serves it (CTRL-2). The place binds the socket's directory into the workspace (interface 3's SOCK-1), so a workspace with no network reaches it. Such a tool has no `url`, `trust` or `federated`, and its token is TOK-1's as any tool's. Added in release 0.7.0. A place whose tool proxy relays the entry (interface 8's CTRL-4) answers it with `url` and `trust` instead, as any tool at the proxy (release 0.15.0).
     - `federated` is present only for a tool whose token the place obtains by an exchange of the bot's own token at the tool's issuer. Its `audience` is the audience that token is issued for, which TOK-1's subject carries.
+    - `way` is `true` on a tool that is reached by a run's way: WAY-1 answers its tokens, and WAY-3 says which of them the client writes (release 0.20.0).
   - `services`: an object of each declared service's name (interface 1's SVC-1) to the placeholder the workspace's client sends where it takes a token, absent where the place reaches none. The place binds the placeholder to a route of its egress gateway that obtains the bot's token for the service (interface 3's GATE-2); the workspace holds no token. At a cluster the route is the app connection of the service's name in the workspace's `EgressPolicy`, and its placeholder `{sandbox-route:<name>}`; at a PC it is `{{connection:<name>}}`. **A service the place reaches by no route is absent**, and a place MUST NOT answer a token file, a token or another stand-in for it, so a client holds the service unavailable instead of sending a request that fails with a 401 (release 0.14.0, bot ADR 0108).
   - **A tool the place holds unavailable is absent** from `tools`, so TOK-1 waits on none of them. Among them are:
   - **An entry the place serves every bot.** A place MAY answer a controller-mode entry, relayed or at a socket, for bots that do not declare it, and holds its name for itself: a bot's declared tool with a `server` of that name is then absent, and `tools` names the entry once (release 0.16.0, garam ADR-0386).
@@ -235,11 +240,33 @@ Interface 3's errors reach the client so:
 - **TOK-2.** The client MUST write the tokens into the workspace's token files with FILE-1, and MUST obtain and write new ones before two thirds of the shortest `expiresIn` have passed. So none in the workspace is more than an hour old (interface 2's CRED-1).
 - **TRUST-2.** A client that gives its harness a tool's `trust` MUST write it into one file for each tool under `TokenDir` in each of TOK-2's writes, from a read of the workspace (WS-2) made for that write. Where the answer carries no trust, it writes none. A trust `CheckTrust` refuses MUST NOT be written, and the client writes no tokens with it. The trust is no secret, and interface 2's `tools[].trustFile` names its file to the adapter. The model's trust of releases 0.3.0 to 0.10.0, which interface 2's `model.trustFile` named, is removed (TRUST-1).
 
+### A run's way
+
+A **way** is the reach of one of a bot's runs to the place's own tools, those WS-1 marks `way`. The client names it, and its tokens are taken until it ends.
+
+- **WAY-1.** `PUT .../ways/{way}` opens the way of that name, or keeps it open, and answers `SessionTokens` with `tools` alone: a token of the way for each tool WS-1's answer marks `way`, each as TOK-1 says of a tool's token, a shorter `expiresIn` among it.
+  - **The name** is 1 to `MaxWay`, 64, letters, digits and `-`, drawn by the client. Any other is 400 `invalid`. The call carries no body.
+  - **Several may be open,** as where a bot runs more than one task at a time. The server MAY bound them, at no fewer than 16 for each bot, and answers one more 503 `temporarily_unavailable` with `Retry-After`. A way whose last token has expired is ended.
+  - **The refusals** are TOK-1's, in its order, but for those of a subject and of the model's key, and the name's comes with the body's. It takes from the bot's limit as TOK-1 does (LIMIT-1).
+- **WAY-2.** `DELETE .../ways/{way}` ends that way and no other, and `DELETE .../ways` ends every way of the calling bot. Both answer 204, for one that is not open too.
+  - **What an end does.** From the answer on, each token the way was answered is refused at the tool, 401 `invalid_token` (interface 8's CTRL-1), the latest and the ones before alike. A call the tool was asked to make before is answered. One whose body comes after it is not made, whatever was checked of its head.
+  - **A name opened again** is another way: it MUST NOT have the tokens of before taken again. Nor does a start of the server, after which no way of before is open.
+  - **No limit keeps a way open.** Neither call takes from the bot's limit, and LIMIT-2 alone bounds them.
+- **WAY-3.** A client that has each run reach the tools marked `way` by one of its own:
+  - MUST draw a name for each run that no run had before, and write that way's token for each such tool in place of the one TOK-1 answers;
+  - MUST NOT write them before nothing of the run before is left in the workspace (interface 2's LEFT-1), and MUST end the way once its run has ended, trying again where that fails, before it opens another there;
+  - MUST end every way with `DELETE .../ways` before it opens its first, and at the end of a run that a process before it gave, since it knows none that one left;
+  - MUST open none for a run in a workspace whose adapter cannot tell what is left of a run (interface 2's `seesLeft`), and writes TOK-1's token there;
+  - calls neither where WS-1 marks no tool, as at a server of an earlier release, but to end a way it opened, for which a 404 there says that none is open.
+
+  Any other client, one of an earlier release among them, writes TOK-1's token of the tool, which is of no way and ends as every other tool's does.
+- **A server that marks no tool `way`** need not serve these calls, and answers them 404 `not_found`.
+
 ## Limits
 
-- **LIMIT-1.** The server MUST limit, for each bot, the calls that reach a provider or an issuer: acquire, a write of files, a dial, and session tokens. A call past the limit MUST be answered 429 `temporarily_unavailable` with `Retry-After`, to that bot alone.
+- **LIMIT-1.** The server MUST limit, for each bot, the calls that reach a provider or an issuer: acquire, a write of files, a dial, session tokens, and a way's opening. A call past the limit MUST be answered 429 `temporarily_unavailable` with `Retry-After`, to that bot alone.
   - **What takes from it.** A call refused before a provider or an issuer is asked takes nothing, and no bot's calls take from another bot's. A read of the workspace (WS-2) takes nothing from it.
-  - **Its size.** The limit is the server's to choose, and MUST leave room for a client's course: a renewal is one session tokens call and one write of files, and a reconnect one dial.
+  - **Its size.** The limit is the server's to choose, and MUST leave room for a client's course: a renewal is one session tokens call and one write of files, a run and each renewal of its way one opening and one write, and a reconnect one dial.
 - **LIMIT-2.** The server MUST limit, for each workload instance, every request it takes; for a host instance, for each bot assigned to it, and once more for every request naming none of them, so the limits of one instance stay bounded (BOT-2). The check comes right after the credential verifies against keys the server holds, and before anything else is read for it. A request past the limit is answered 429 `temporarily_unavailable` with `Retry-After`, refused, 404 and 401 requests among them. So a process that sends refused requests costs no one but itself.
 - **LIMIT-3.** DIAL-3's bounds are limits too.
 - **REN-1.** A 429 or 503 carrying `Retry-After` MUST be waited at least that long, at most 60 seconds. A 503 `waiting_for_gateway` alone MAY be asked again sooner, where interface 9 says that the Bot's login came back (its ASSIGN-4).
@@ -287,6 +314,7 @@ Interface 3's errors reach the client so:
 - **Pins kept across a restart** are release 0.17.0 (garam operator ADR 0131): a server that keeps them takes the credentials issued before it started, and one that holds them in memory answers as before. A client signs a proof for each request, so one refused for being signed before the server started, or up to 5 seconds after, is followed by one that is taken: within 7 seconds by AUTH-2's back-off, and later by as much as the client's clock is behind.
 - **A model's `runs`** is release 0.18.0 (bot ADR 0137), an added member of WS-1's answer. A client of an earlier release ignores it and asks for the declared model, which the route's gateway then refuses where it is none of them.
 - **`no-room`** is release 0.19.0 (bot ADR 0143): a value of WS-1's `reason`, which a client of an earlier release reads as text.
+- **A run's way** is release 0.20.0 (bot ADR 0149): `way` on a tool of WS-1's answer, and WAY-1 and WAY-2's calls, which reach nothing in a workspace. A client of an earlier release ignores the member and writes TOK-1's token as before, and one of this release meets a server of an earlier one as a server that marks no tool.
 - **VER-1.** Each release has a number, `SpecRelease` in this package, from `0.1.0`, and the `api/` module's tag moves with every release.
 - **A deprecated element** is marked so here and in its Go doc comment, stays in its version, and is removed only by a new version.
 - **The first stable version, `v1`,** needs two production implementations passing the suite: the cluster connector and the daemon.

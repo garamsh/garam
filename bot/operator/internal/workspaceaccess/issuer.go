@@ -75,6 +75,13 @@ type ControllerIssuer interface {
 	Unread(ctx context.Context, bot Bot, uid string) bool
 	// ControllerToken is a token of bot's entry tool, for it alone.
 	ControllerToken(ctx context.Context, bot Bot, uid, tool string) (access.Token, error)
+	// WayToken is a ControllerToken of bot's way, which it opens where it is not open (WAY-1). It answers a
+	// RetryError for a Bot that has as many open as it may.
+	WayToken(ctx context.Context, bot Bot, uid, tool, way string) (access.Token, error)
+	// EndWay ends the way, and EndWays every way, of the Bot of uid: their tokens are refused from then on
+	// (WAY-2).
+	EndWay(uid, way string)
+	EndWays(uid string)
 }
 
 // ErrToolsNotKnown is a Tools answer for a Bot whose tools the place holds no view of yet: TOK-1 waits

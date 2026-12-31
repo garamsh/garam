@@ -344,3 +344,24 @@ together.
 | A connector's answer as the organization's own words | a customer's words in a form would start other bots with all their tools |
 | No connector for work that starts by itself | most of what it is for would stop |
 | Slack's MCP server | it takes only an app in Slack's directory, which asks for ten active workspaces first |
+
+## Errata
+
+- 2027-01-01 — decision 3 says that a bot which runs without isolation
+  has no value to choose, because it could write the hub's own files.
+  That reason holds where a PC keeps the ask, which is a personal
+  connector. garam-server keeps the ask of an organization's connection,
+  so such a bot has a value like any other and "Always ask" asks:
+  otherwise a member could turn an administrator's choice off on their
+  own PC.
+- 2027-01-01 — the decision has no rule of attribution. A service can ask
+  to be named wherever its content is shown. garam fills the line
+  "Content from" from its own record of the calls, for what was read in
+  a run or in an earlier one of the same conversation.
+- 2027-01-01 — the decision lets every run of a bot use its connectors.
+  A service can say that its server is not for an integration that runs
+  with no person behind it, so a deployment can take a service for work a
+  person asked for alone. Its connections are then used in a person's
+  chat turn, in given work of a task a person asked for, and in the run
+  that follows an ask of such a run. On a PC the desktop says that the
+  owner sent the turn's words, which garam cannot check.

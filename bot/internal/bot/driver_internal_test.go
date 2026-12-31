@@ -74,7 +74,7 @@ func (k caller) ReadState(ctx context.Context, c conformance.Conn, session strin
 		return "", err
 	}
 	switch answered.State {
-	case agent.SessionIdle, agent.SessionWorking:
+	case agent.SessionIdle, agent.SessionWorking, agent.SessionEnding:
 		return answered.State, nil
 	default:
 		return agent.SessionUnknown, nil

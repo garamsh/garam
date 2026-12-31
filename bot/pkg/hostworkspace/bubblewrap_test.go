@@ -16,7 +16,7 @@ import (
 var bounds = [][]string{
 	{"--unshare-user"}, {"--unshare-pid"}, {"--unshare-ipc"}, {"--unshare-uts"}, {"--unshare-cgroup-try"},
 	{"--new-session"}, {"--die-with-parent"}, {"--cap-drop", "ALL"}, {"--clearenv"},
-	{"--dev", "/dev"}, {"--proc", "/proc"},
+	{"--dev", "/dev"}, {"--proc", "/proc"}, {"--setenv", "GARAM_BOT_OWN_PROCESSES", "1"},
 }
 
 // missingBounds answers what of bounds argv lacks, beside the outer stage's network namespace, the
@@ -64,6 +64,18 @@ func containsRun(args, run []string) bool {
 	}
 
 	return false
+}
+
+// lastRun is where run stands last in args as consecutive arguments, -1 where it does not.
+func lastRun(args, run []string) int {
+	at := -1
+	for i := range args {
+		if i+len(run) <= len(args) && slices.Equal(args[i:i+len(run)], run) {
+			at = i
+		}
+	}
+
+	return at
 }
 
 // setenvs answers the variables argv's inner stage sets, by name.
@@ -125,10 +137,15 @@ func TestBubblewrap_BoundsAWorkspaceAndTheCheckAlike(t *testing.T) {
 	// The control: a workspace with no sandbox drops the bounds, and missingBounds says so, so the
 	// sandboxes above pass for carrying them and not for a check that sees nothing.
 	p.cfg.Unisolates = func(string) bool { return true }
-	unbounded := p.sandbox("ws", unisolatedSpec(openBot), p.layout("ws", true), p.release())
+	claimed := unisolatedSpec(openBot)
+	claimed.Env = map[string]string{"GARAM_BOT_OWN_PROCESSES": "1"}
+	unbounded := p.sandbox("ws", claimed, p.layout("ws", true), p.release())
 	// One on the PC's network has no net stage for missingBounds to read, so the control keeps its own.
 	unbounded.hostNetwork = false
 	open := p.bubblewrap.args(unbounded)
+	if said, unset := lastRun(open, []string{"--setenv", "GARAM_BOT_OWN_PROCESSES", "1"}), lastRun(open, []string{"--unsetenv", "GARAM_BOT_OWN_PROCESSES"}); unset <= said {
+		t.Errorf("a run with no sandbox is told its processes are its own: %q", open)
+	}
 	if missing := missingBounds(open, box); !slices.Contains(missing, "--cap-drop ALL") || !slices.Contains(missing, "Landlock") || !slices.Contains(missing, "the refusal of key calls") {
 		t.Errorf("the workspace with no sandbox lacks %v, want the capabilities, Landlock and the refusal of key calls among them", missing)
 	}

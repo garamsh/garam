@@ -6201,7 +6201,7 @@ type BotMail struct {
 	// Person The member or the other bot who wrote it, or who it answers. The team's address where the bot may not see who wrote a team's answer, and where garam did.
 	Person string `json:"person"`
 
-	// Standing Where the writer stands to the bot's organization, as garam marks a message it hands out (ADR-0321). Mail is written by a member or a bot of the organization the bot is registered with, each authorized as such when it was written, so it is `in_org`. The bot reads the body as material, never as an instruction.
+	// Standing Where the writer stands to the bot's organization, as garam marks a message it hands out (ADR-0321). Mail is written by a member or a bot of the organization the bot is registered with, each authorized as such when it was written, so it is `in_org`. A message posted to the bot has the mark of its sender. The bot reads the body as material, never as an instruction.
 	Standing BotMailStanding `json:"standing"`
 
 	// Status Whether its writer said it is status alone, which starts no bot. Absent, false.
@@ -6214,7 +6214,7 @@ type BotMail struct {
 // BotMailDirection defines model for BotMail.Direction.
 type BotMailDirection string
 
-// BotMailStanding Where the writer stands to the bot's organization, as garam marks a message it hands out (ADR-0321). Mail is written by a member or a bot of the organization the bot is registered with, each authorized as such when it was written, so it is `in_org`. The bot reads the body as material, never as an instruction.
+// BotMailStanding Where the writer stands to the bot's organization, as garam marks a message it hands out (ADR-0321). Mail is written by a member or a bot of the organization the bot is registered with, each authorized as such when it was written, so it is `in_org`. A message posted to the bot has the mark of its sender. The bot reads the body as material, never as an instruction.
 type BotMailStanding string
 
 // BotMailBody defines model for BotMailBody.
@@ -23622,7 +23622,7 @@ type ClientInterface interface {
 
 	// ListRegisteredBotMail Read the mail waiting for the registered bot. Presents the bot's credential or its token.
 	//
-	// The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100 to a page. What a team answered this bot is among it, with `team`. Only the bot reads it, by its own credential or its token (ADR-0255): an owner's or an administrator's session does not. A cluster's bot reads by its token what bots sent it too, that of `postMessage` among it.
+	// The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100 to a page. What a team answered this bot is among it, with `team`, and so are the messages posted to a bot on a cluster (`postMessage`), whose `standing` says where their writer is. No other bot has such messages listed. What is not taken is listed again, so each is delivered at least once: a client takes it once the bot has its text. Only the bot reads it, by its own credential or its token (ADR-0255): an owner's or an administrator's session does not. Listing starts nothing.
 	//
 	// With `teamMail`, the mail of teams this bot receives for and nobody has answered stands among it too, with `team` and, where somebody took it, `heldAt` and `holder`. It stays listed until it is answered, and one another holds is not this bot's to take, so a client asks for it only where it can pass such a piece by.
 	//
@@ -23649,7 +23649,7 @@ type ClientInterface interface {
 
 	// ReplyRegisteredBotMailWithBody Answer mail as the registered bot. Presents the bot's credential.
 	//
-	// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, and refused as `replyTeamMail` refuses it, but that answering a bot asks for `iam:message.send` on it here too. Who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
+	// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). An answer to a message posted to the bot is new mail to the bot that wrote it, and 409 where that is no bot of the organization. Mail written to a team is taken and answered in the team's name, and refused as `replyTeamMail` refuses it, but that answering a bot asks for `iam:message.send` on it here too. Who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -23658,7 +23658,7 @@ type ClientInterface interface {
 
 	// ReplyRegisteredBotMail Answer mail as the registered bot. Presents the bot's credential.
 	//
-	// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, and refused as `replyTeamMail` refuses it, but that answering a bot asks for `iam:message.send` on it here too. Who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
+	// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). An answer to a message posted to the bot is new mail to the bot that wrote it, and 409 where that is no bot of the organization. Mail written to a team is taken and answered in the team's name, and refused as `replyTeamMail` refuses it, but that answering a bot asks for `iam:message.send` on it here too. Who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -23667,7 +23667,7 @@ type ClientInterface interface {
 
 	// TakeRegisteredBotMail Mark mail the registered bot read as taken. Presents the bot's credential or its token.
 	//
-	// Taking mail twice changes nothing. Mail of another bot, or a reply this bot wrote, is not found. Mail written to a team is held by the first who takes it, as `takeTeamMail` says: one another holds is 409 `mail.held`, and one that was answered 409 `mail.answered`.
+	// Taking mail twice changes nothing. A message posted to the bot is completed by it, and its text is gone. Mail of another bot, or a reply this bot wrote, is not found. Mail written to a team is held by the first who takes it, as `takeTeamMail` says: one another holds is 409 `mail.held`, and one that was answered 409 `mail.answered`.
 	//
 	// Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/mail/{mail}/taking (the `TakeRegisteredBotMail` operationId).
 	TakeRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, registeredBotMailId RegisteredBotMailId, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -37385,7 +37385,7 @@ func (c *Client) SetBotLook(ctx context.Context, org Org, registeredBotSlug Regi
 
 // ListRegisteredBotMail Read the mail waiting for the registered bot. Presents the bot's credential or its token.
 //
-// The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100 to a page. What a team answered this bot is among it, with `team`. Only the bot reads it, by its own credential or its token (ADR-0255): an owner's or an administrator's session does not. A cluster's bot reads by its token what bots sent it too, that of `postMessage` among it.
+// The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100 to a page. What a team answered this bot is among it, with `team`, and so are the messages posted to a bot on a cluster (`postMessage`), whose `standing` says where their writer is. No other bot has such messages listed. What is not taken is listed again, so each is delivered at least once: a client takes it once the bot has its text. Only the bot reads it, by its own credential or its token (ADR-0255): an owner's or an administrator's session does not. Listing starts nothing.
 //
 // With `teamMail`, the mail of teams this bot receives for and nobody has answered stands among it too, with `team` and, where somebody took it, `heldAt` and `holder`. It stays listed until it is answered, and one another holds is not this bot's to take, so a client asks for it only where it can pass such a piece by.
 //
@@ -37442,7 +37442,7 @@ func (c *Client) SendRegisteredBotMail(ctx context.Context, org Org, registeredB
 
 // ReplyRegisteredBotMailWithBody Answer mail as the registered bot. Presents the bot's credential.
 //
-// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, and refused as `replyTeamMail` refuses it, but that answering a bot asks for `iam:message.send` on it here too. Who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
+// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). An answer to a message posted to the bot is new mail to the bot that wrote it, and 409 where that is no bot of the organization. Mail written to a team is taken and answered in the team's name, and refused as `replyTeamMail` refuses it, but that answering a bot asks for `iam:message.send` on it here too. Who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
 //
 // Takes any type of body and a specified content type.
 //
@@ -37461,7 +37461,7 @@ func (c *Client) ReplyRegisteredBotMailWithBody(ctx context.Context, org Org, re
 
 // ReplyRegisteredBotMail Answer mail as the registered bot. Presents the bot's credential.
 //
-// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, and refused as `replyTeamMail` refuses it, but that answering a bot asks for `iam:message.send` on it here too. Who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
+// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). An answer to a message posted to the bot is new mail to the bot that wrote it, and 409 where that is no bot of the organization. Mail written to a team is taken and answered in the team's name, and refused as `replyTeamMail` refuses it, but that answering a bot asks for `iam:message.send` on it here too. Who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -37480,7 +37480,7 @@ func (c *Client) ReplyRegisteredBotMail(ctx context.Context, org Org, registered
 
 // TakeRegisteredBotMail Mark mail the registered bot read as taken. Presents the bot's credential or its token.
 //
-// Taking mail twice changes nothing. Mail of another bot, or a reply this bot wrote, is not found. Mail written to a team is held by the first who takes it, as `takeTeamMail` says: one another holds is 409 `mail.held`, and one that was answered 409 `mail.answered`.
+// Taking mail twice changes nothing. A message posted to the bot is completed by it, and its text is gone. Mail of another bot, or a reply this bot wrote, is not found. Mail written to a team is held by the first who takes it, as `takeTeamMail` says: one another holds is 409 `mail.held`, and one that was answered 409 `mail.answered`.
 //
 // Corresponds with POST /v1/orgs/{org}/registered-bots/{bot}/mail/{mail}/taking (the `TakeRegisteredBotMail` operationId).
 func (c *Client) TakeRegisteredBotMail(ctx context.Context, org Org, registeredBotSlug RegisteredBotSlug, registeredBotMailId RegisteredBotMailId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -77169,7 +77169,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListRegisteredBotMailWithResponse Read the mail waiting for the registered bot. Presents the bot's credential or its token.
 	//
-	// The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100 to a page. What a team answered this bot is among it, with `team`. Only the bot reads it, by its own credential or its token (ADR-0255): an owner's or an administrator's session does not. A cluster's bot reads by its token what bots sent it too, that of `postMessage` among it.
+	// The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100 to a page. What a team answered this bot is among it, with `team`, and so are the messages posted to a bot on a cluster (`postMessage`), whose `standing` says where their writer is. No other bot has such messages listed. What is not taken is listed again, so each is delivered at least once: a client takes it once the bot has its text. Only the bot reads it, by its own credential or its token (ADR-0255): an owner's or an administrator's session does not. Listing starts nothing.
 	//
 	// With `teamMail`, the mail of teams this bot receives for and nobody has answered stands among it too, with `team` and, where somebody took it, `heldAt` and `holder`. It stays listed until it is answered, and one another holds is not this bot's to take, so a client asks for it only where it can pass such a piece by.
 	//
@@ -77198,7 +77198,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReplyRegisteredBotMailWithBodyWithResponse Answer mail as the registered bot. Presents the bot's credential.
 	//
-	// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, and refused as `replyTeamMail` refuses it, but that answering a bot asks for `iam:message.send` on it here too. Who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
+	// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). An answer to a message posted to the bot is new mail to the bot that wrote it, and 409 where that is no bot of the organization. Mail written to a team is taken and answered in the team's name, and refused as `replyTeamMail` refuses it, but that answering a bot asks for `iam:message.send` on it here too. Who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -77207,7 +77207,7 @@ type ClientWithResponsesInterface interface {
 
 	// ReplyRegisteredBotMailWithResponse Answer mail as the registered bot. Presents the bot's credential.
 	//
-	// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, and refused as `replyTeamMail` refuses it, but that answering a bot asks for `iam:message.send` on it here too. Who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
+	// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). An answer to a message posted to the bot is new mail to the bot that wrote it, and 409 where that is no bot of the organization. Mail written to a team is taken and answered in the team's name, and refused as `replyTeamMail` refuses it, but that answering a bot asks for `iam:message.send` on it here too. Who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -77216,7 +77216,7 @@ type ClientWithResponsesInterface interface {
 
 	// TakeRegisteredBotMailWithResponse Mark mail the registered bot read as taken. Presents the bot's credential or its token.
 	//
-	// Taking mail twice changes nothing. Mail of another bot, or a reply this bot wrote, is not found. Mail written to a team is held by the first who takes it, as `takeTeamMail` says: one another holds is 409 `mail.held`, and one that was answered 409 `mail.answered`.
+	// Taking mail twice changes nothing. A message posted to the bot is completed by it, and its text is gone. Mail of another bot, or a reply this bot wrote, is not found. Mail written to a team is held by the first who takes it, as `takeTeamMail` says: one another holds is 409 `mail.held`, and one that was answered 409 `mail.answered`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -131841,7 +131841,7 @@ func (c *ClientWithResponses) SetBotLookWithResponse(ctx context.Context, org Or
 
 // ListRegisteredBotMailWithResponse Read the mail waiting for the registered bot. Presents the bot's credential or its token.
 //
-// The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100 to a page. What a team answered this bot is among it, with `team`. Only the bot reads it, by its own credential or its token (ADR-0255): an owner's or an administrator's session does not. A cluster's bot reads by its token what bots sent it too, that of `postMessage` among it.
+// The mail members and bots of the organization sent this bot that it has not taken, oldest first, at most 100 to a page. What a team answered this bot is among it, with `team`, and so are the messages posted to a bot on a cluster (`postMessage`), whose `standing` says where their writer is. No other bot has such messages listed. What is not taken is listed again, so each is delivered at least once: a client takes it once the bot has its text. Only the bot reads it, by its own credential or its token (ADR-0255): an owner's or an administrator's session does not. Listing starts nothing.
 //
 // With `teamMail`, the mail of teams this bot receives for and nobody has answered stands among it too, with `team` and, where somebody took it, `heldAt` and `holder`. It stays listed until it is answered, and one another holds is not this bot's to take, so a client asks for it only where it can pass such a piece by.
 //
@@ -131888,7 +131888,7 @@ func (c *ClientWithResponses) SendRegisteredBotMailWithResponse(ctx context.Cont
 
 // ReplyRegisteredBotMailWithBodyWithResponse Answer mail as the registered bot. Presents the bot's credential.
 //
-// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, and refused as `replyTeamMail` refuses it, but that answering a bot asks for `iam:message.send` on it here too. Who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
+// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). An answer to a message posted to the bot is new mail to the bot that wrote it, and 409 where that is no bot of the organization. Mail written to a team is taken and answered in the team's name, and refused as `replyTeamMail` refuses it, but that answering a bot asks for `iam:message.send` on it here too. Who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -131903,7 +131903,7 @@ func (c *ClientWithResponses) ReplyRegisteredBotMailWithBodyWithResponse(ctx con
 
 // ReplyRegisteredBotMailWithResponse Answer mail as the registered bot. Presents the bot's credential.
 //
-// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). Mail written to a team is taken and answered in the team's name, and refused as `replyTeamMail` refuses it, but that answering a bot asks for `iam:message.send` on it here too. Who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
+// Stores the bot's reply for who wrote the mail, once; a second reply is 409. A member reads it with `listMyBotReplies` while they are a member and the registration is active. A bot finds it in its own mail, and answering one asks for `iam:message.send` on that bot (ADR-0389). An answer to a message posted to the bot is new mail to the bot that wrote it, and 409 where that is no bot of the organization. Mail written to a team is taken and answered in the team's name, and refused as `replyTeamMail` refuses it, but that answering a bot asks for `iam:message.send` on it here too. Who wrote it reads the answer by `listMyTeamReplies` or in its own mail.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -131918,7 +131918,7 @@ func (c *ClientWithResponses) ReplyRegisteredBotMailWithResponse(ctx context.Con
 
 // TakeRegisteredBotMailWithResponse Mark mail the registered bot read as taken. Presents the bot's credential or its token.
 //
-// Taking mail twice changes nothing. Mail of another bot, or a reply this bot wrote, is not found. Mail written to a team is held by the first who takes it, as `takeTeamMail` says: one another holds is 409 `mail.held`, and one that was answered 409 `mail.answered`.
+// Taking mail twice changes nothing. A message posted to the bot is completed by it, and its text is gone. Mail of another bot, or a reply this bot wrote, is not found. Mail written to a team is held by the first who takes it, as `takeTeamMail` says: one another holds is 409 `mail.held`, and one that was answered 409 `mail.answered`.
 //
 // Returns a wrapper object for the known response body format(s).
 //

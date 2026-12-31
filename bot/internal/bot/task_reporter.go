@@ -79,8 +79,8 @@ const maxSummary = 200
 // the inbox does not, gives a bare "Message".
 func summaryOf(m Message) string {
 	summary := "Message"
-	if received, ok := m.Content.(Received); ok {
-		if sender := oneLine(received.Sender, maxSummary); sender != "" {
+	if turn, ok := m.Content.(Chat); ok {
+		if sender := oneLine(turn.Sender, maxSummary); sender != "" {
 			summary += " from " + sender
 		}
 	}

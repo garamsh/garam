@@ -197,8 +197,6 @@ class _Offline extends StatelessWidget {
   }
 }
 
-/// A PC that the phone has to be added to again, where one that is off is
-/// named.
 /// Pressed, it leads to joining the account's list. Nothing opens by
 /// itself on garam's word that there is another (specs/remote-devices
 /// §5.8).
@@ -248,6 +246,8 @@ class _OtherList extends StatelessWidget {
   }
 }
 
+/// A PC that the phone has to be added to again, where one that is off is
+/// named.
 class _Lost extends StatelessWidget {
   const _Lost(this.pc);
 

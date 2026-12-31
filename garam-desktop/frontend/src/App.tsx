@@ -65,6 +65,7 @@ import {
   type ConsoleScreen,
   consolePath,
   consoleScreens,
+  useMakesProducts,
 } from "./settings/consoleScreens";
 import { useSkills } from "./skills/skillsPort";
 import { message } from "./lib/message";
@@ -313,7 +314,11 @@ function Screens({ core }: { core: Core }) {
     signedIn && org && screenOrgId === orgId
       ? consoleScreens(admin, mayApplySkills)
       : [];
-  const openInConsole = (of: string, screen?: ConsoleScreen) =>
+  const makesProducts = useMakesProducts(
+    core,
+    signedIn && !admin && screenOrgId === orgId ? orgId : undefined,
+  );
+  const openInConsole = (of: string, screen?: ConsoleScreen | "products") =>
     void core.web().then((web) => core.openLink(web + consolePath(of, screen)));
   // With no organization there is nothing of one to be on.
   const shown = ofOrganization(view) && !screenOrg ? "bots" : view;
@@ -836,11 +841,15 @@ function Screens({ core }: { core: Core }) {
                       }
                       settingsCurrent={settingsMenu}
                       openConsole={
-                        org && managed.length
+                        org && (managed.length || makesProducts)
                           ? () =>
                               openInConsole(
                                 org.id,
-                                admin ? undefined : "skills",
+                                admin
+                                  ? undefined
+                                  : mayApplySkills
+                                    ? "skills"
+                                    : "products",
                               )
                           : undefined
                       }

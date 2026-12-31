@@ -1,4 +1,7 @@
 import type { OrganizationKey } from "@garam/design/settings/sections";
+import { useEffect, useState } from "react";
+
+import type { Core } from "../core/place";
 
 // The console's section for each of an organization's screens that the
 // app leaves to it (ADR-0476).
@@ -28,9 +31,46 @@ export function consoleScreens(
   );
 }
 
+// Making and working on the organization's products (ADR-0476).
+const MAKING = ["iam:product.manage", "iam:product.work"].map((action) => ({
+  action,
+  resourceType: "",
+  resource: "",
+}));
+
+// Whether org's server does not deny the person making its products,
+// which gives them something to do in the console whatever their role.
+// Read again on coming back to the window; a read that failed says no.
+export function useMakesProducts(
+  core: Pick<Core, "checkPermissions">,
+  org: string | undefined,
+): boolean {
+  const [read, setRead] = useState<{ org: string; makes: boolean }>();
+  const [asked, setAsked] = useState(0);
+  useEffect(() => {
+    const again = () => setAsked((n) => n + 1);
+    window.addEventListener("focus", again);
+    return () => window.removeEventListener("focus", again);
+  }, []);
+  useEffect(() => {
+    if (!org) return;
+    let current = true;
+    core.checkPermissions(org, MAKING).then(
+      (answers) =>
+        current &&
+        setRead({ org, makes: answers.some((one) => one.decision !== "deny") }),
+      () => current && setRead({ org, makes: false }),
+    );
+    return () => {
+      current = false;
+    };
+  }, [core, org, asked]);
+  return read !== undefined && read.org === org && read.makes;
+}
+
 // Where the console draws the screen, or the organization's first
 // without one, below the web's address.
-export const consolePath = (org: string, screen?: ConsoleScreen) =>
+export const consolePath = (org: string, screen?: ConsoleScreen | "products") =>
   `/console/orgs/${encodeURIComponent(org)}${
-    screen ? `/${SECTIONS[screen]}` : ""
+    screen ? `/${screen === "products" ? screen : SECTIONS[screen]}` : ""
   }`;

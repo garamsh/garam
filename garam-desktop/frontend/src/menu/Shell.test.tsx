@@ -1077,6 +1077,31 @@ test("offers a member who may apply skills the console's skills alone", async ()
   );
 });
 
+test("offers a member the organization does not deny its products the console's products", async () => {
+  const openLink = vi.fn();
+  await show(
+    stubCore({
+      ...organizationsOf(orgs, "o1", "member"),
+      checkPermissions: async (_org, checks) =>
+        checks.map((check) => ({
+          ...check,
+          decision: check.action === "iam:product.work" ? "allow" : "deny",
+        })),
+      web: async () => "https://garam.test",
+      openLink,
+    }),
+  );
+  await waitFor(() => expect(consoleRow()).not.toBeNull());
+
+  fireEvent.click(consoleRow()!);
+
+  await waitFor(() =>
+    expect(openLink).toHaveBeenCalledWith(
+      "https://garam.test/console/orgs/o1/products",
+    ),
+  );
+});
+
 test("offers a member who may apply no skills no way to the console", async () => {
   await show(stubCore({ ...organizationsOf(orgs, "o1", "member") }));
   await waitFor(() => expect(rows()).toContain("Teams"));

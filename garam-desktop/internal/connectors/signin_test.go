@@ -117,6 +117,9 @@ func TestSignIn_KeepsTheProvidersConnectorWithItsTokensInTheKeyring(t *testing.T
 		ID: "github", Name: "GitHub", ServerURL: "https://api.githubcopilot.com/mcp/",
 		KeyringRef: "connector/github", Provider: "github", Bots: []string{},
 	}
+	require.NotNil(t, progress.Connector)
+	assert.NotEmpty(t, progress.Connector.Connected)
+	want.Connected = progress.Connector.Connected
 	assert.Equal(t, connectors.SignInProgress{State: connectors.SignInDone, Connector: &want}, progress)
 	assert.Equal(t, map[string]string{"connector/github": access, "connector/github/refresh": refresh},
 		h.keyring.tokens)
@@ -297,4 +300,48 @@ func TestWithToken_KeepsARenewedTokenThoughTheAppClosesMeanwhile(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, h.keyring.tokens, signedIn.Connector.KeyringRef)
 	assert.Equal(t, "gho_new", h.keyring.tokens[signedIn.Connector.KeyringRef])
+}
+
+func TestCall_AToolThatMayHaveRunIsNotCalledAgainWithARenewedToken(t *testing.T) {
+	h, _ := seeded(t)
+	signedIn := signIn(t, h, connectors.Tokens{Access: access, Refresh: refresh})
+	h.authorizer.refreshed = result{tokens: connectors.Tokens{Access: "gho_new", Refresh: "ghr_new"}}
+	h.client.refused[access], h.client.ran = true, true
+
+	_, err := h.connectors.Call(t.Context(), signedIn.Connector.ID, connectors.Call{Tool: "search"})
+
+	require.ErrorIs(t, err, connectors.ErrSignInAgain)
+	assert.Len(t, h.client.calls, 1)
+}
+
+func TestCall_SendsNothingToAConnectorSignedInToSinceItWasShown(t *testing.T) {
+	h, _ := seeded(t)
+	first := signIn(t, h, connectors.Tokens{Access: access, Refresh: refresh}).Connector
+	listed := func() connectors.Connector {
+		all, err := h.connectors.List(t.Context())
+		require.NoError(t, err)
+		require.Len(t, all, 1)
+		return all[0]
+	}
+	shown := &connectors.Shown{ServerURL: first.ServerURL, Connected: listed().Connected}
+	call := connectors.Call{Tool: "search", Shown: shown}
+
+	// A renewal of the token is the same account.
+	h.client.refused[access] = true
+	h.authorizer.refreshed = result{tokens: connectors.Tokens{Access: "gho_new", Refresh: "ghr_new"}}
+	_, err := h.connectors.Call(t.Context(), first.ID, call)
+	require.NoError(t, err)
+
+	signIn(t, h, connectors.Tokens{Access: "gho_other", Refresh: "ghr_other"})
+	calls := len(h.client.calls)
+	_, err = h.connectors.Call(t.Context(), first.ID, call)
+
+	require.ErrorIs(t, err, connectors.ErrNotSent)
+	require.ErrorIs(t, err, connectors.ErrChangedSince)
+	assert.Len(t, h.client.calls, calls)
+
+	_, err = h.connectors.Call(t.Context(), first.ID, connectors.Call{
+		Tool: "search", Shown: &connectors.Shown{ServerURL: "https://other.example/mcp", Connected: listed().Connected},
+	})
+	require.ErrorIs(t, err, connectors.ErrChangedSince)
 }

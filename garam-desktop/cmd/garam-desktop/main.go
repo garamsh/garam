@@ -247,12 +247,14 @@ func main() {
 		app.WithKeyringAsk(app.NewAccountServiceWith(signedIn, gate, speech, hub.Decisions, hooks), ask), keyringLocked),
 		hub.Organizations)
 	app.FinishSignOut(working, accountService)
+	moving := app.NewTaskMoving(working, parts.ready, cowork, place.ClockSleep)
 	pages := app.WithKeyringAsk(app.WithUnlocked(app.NewCoworkPageService(cowork, signedIn, coworkNodes,
 		disk.OpenMenus(disk.MenusPath(cowork.Location())), hub.Messages),
 		func(ctx context.Context) error {
 			// A locked Cowork took none of the hub's documents at start.
-			return app.MoveDocuments(ctx, hub.Documents, cowork)
+			return errors.Join(app.MoveDocuments(ctx, hub.Documents, cowork), moving.Move(ctx))
 		}), ask)
+	pages = app.WithRestored(pages, moving.Move)
 	closing := app.NewClosingService(func(quiet bool) { wails.Event.Emit(app.AppClosing, quiet) }, func() { wails.Quit() },
 		app.WithRun(follow))
 	handed := follow.handed()
@@ -290,7 +292,7 @@ func main() {
 	stops := stoppedsqlite.New(db)
 	switcher := app.NewIsolationSwitchService(runner, local, hub.Registered,
 		hub.Participants, hub.Messages, hub.Automations.Purge, stops)
-	daemonService := app.NewDaemonService(runner, app.UserDaemonFolders(), hub.Registered)
+	daemonService := app.NewDaemonService(runner, app.UserDaemonFolders())
 	options := application.Options{
 		Name: "garam",
 		// Wails logs a bound call's arguments at debug, and the Claude
@@ -308,6 +310,7 @@ func main() {
 				return wails.Env.OpenFileManager(folder, false)
 			}, hub.Registered, app.WithChats(chats), app.WithPauses(hub.Errands), app.WithSpent(hub.Secrets.Spent), app.WithSecrets(hub.Secrets), app.WithStops(stops))),
 			app.Bound(app.NewBotStatusService(local, hub.Participants, hub.Board, hub.Material)),
+			app.Bound(switcher),
 			app.Bound(app.NewMaterialService(hub.Material)),
 			app.Bound(app.NewLoginService(local)),
 			app.Bound(app.NewEngineAccountService(local, func(folder string) error {
@@ -432,6 +435,7 @@ func main() {
 		go app.StartUnrunDaemon(working, daemonService)
 		// What a switch of isolation left stopped in an earlier run is started.
 		go app.ResumeStopped(working, switcher)
+		go app.WatchKept(working, switcher)
 	}
 	options.KeyBindings = pageKeys(runtime.GOOS)
 	handKey := fileserve.Shut(&options, files.Origin())
@@ -455,6 +459,12 @@ func main() {
 		case <-parts.ready:
 		case <-working.Done():
 			return
+		}
+		// A keyring still locked leaves it to the unlock above.
+		if cowork.Locked() == nil {
+			if err := moving.Move(working); err != nil {
+				slog.Error("the personal tasks were not all moved", "error", err)
+			}
 		}
 		app.WhenUnlocked(working, keyringLocked, place.ClockSleep, keyringWatch,
 			app.CoworkWaiter(pages), app.GatewayWaiter(hub.Secrets))

@@ -27,12 +27,23 @@ var (
 	ErrUnknownComment = errors.New(words["cowork.unknown_comment"])
 	ErrThreadResolved = errors.New(words["cowork.thread_resolved"])
 	ErrRepeated       = errors.New(words[codeRepeated])
+	// ErrRunOver and ErrNoRun are garam's refusals of a call for the run it is of. ErrNoWay is a bot's words
+	// for ErrNoRun where nothing in its place ever names one, so that no later message mends it.
+	ErrRunOver = errors.New("nothing was done: the work this belongs to has ended. You are not refused the right to do it")
+	ErrNoRun   = errors.New("nothing was done: garam cannot tell which message this belongs to. You are not refused " +
+		"the right to do it, and it works again from the next message")
+	ErrNoWay = errors.New("nothing was done: garam cannot tell which message your work here belongs to, and trying " +
+		"again does not help. You are not refused the right to do it. Tell whoever runs this cluster that its garam " +
+		"tools need an update")
 )
 
 const (
 	// codeMoved is garam's refusal of a write over a move that is no longer the task's last.
 	codeMoved    = "cowork.task_moved"
 	codeRepeated = "cowork.place_repeated"
+	// codeRunOver and codeNoRun are garam's refusals of the run a call is of.
+	codeRunOver = "bot.run_over"
+	codeNoRun   = "bot.no_run"
 )
 
 // words are what a bot is told of each refusal garam codes.
@@ -125,6 +136,10 @@ func Codes() []string {
 // who refused it, as the organization's Cowork.
 func Refused(what string, status int, reason, detail string) error {
 	switch reason {
+	case codeRunOver:
+		return ErrRunOver
+	case codeNoRun:
+		return ErrNoRun
 	case codeMoved:
 		return tasktool.ErrMoved
 	case codeRepeated:

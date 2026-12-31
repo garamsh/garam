@@ -8,6 +8,7 @@ import "context"
 type Client interface {
 	// Tools answers the tools server offers.
 	Tools(ctx context.Context, server string, token Token) ([]Tool, error)
-	// Call calls one tool of server.
+	// Call calls one tool of server. An error that says the tool was
+	// certainly not run wraps ErrNotSent.
 	Call(ctx context.Context, server string, token Token, c Call) (Answer, error)
 }

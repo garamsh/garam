@@ -451,7 +451,7 @@ func (s *Session) refreshClient(ctx context.Context, refresh string, key *ecdsa.
 // none and the session lasts until a refresh is refused.
 func keepClient(e *Entry, t *platformsdk.ClientTokenResponse, now time.Time) {
 	e.AccessToken, e.AccessExpiresAt = t.AccessToken, now.Add(time.Duration(t.ExpiresIn)*time.Second)
-	e.RefreshToken, e.RefreshExpiresAt = *t.RefreshToken, time.Time{}
+	e.RefreshToken, e.RefreshExpiresAt, e.Ended = *t.RefreshToken, time.Time{}, false
 }
 
 // randomToken is 32 random bytes, base64url: a PKCE verifier of RFC

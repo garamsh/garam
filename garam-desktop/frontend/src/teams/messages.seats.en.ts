@@ -9,7 +9,8 @@ export const seatsEn = {
   "seat.accept.bot": "Bot",
   "seat.accept.codex":
     "With a Codex subscription the sign-in stays on the bot's computer. An API key is recommended",
-  "seat.accept.developer": "You cannot accept in developer mode",
+  "seat.accept.developer":
+    "You cannot accept while a bot on this PC has isolation off",
   "seat.accept.login": "The AI sign-in is kept on this PC only",
   "seat.accept.model": "Model",
   "seat.accept.modelDefault": "Default model",
@@ -30,7 +31,8 @@ export const seatsEn = {
     "This PC has no AI account for it. Add an account first",
   "seat.bring.title": "Move it to this PC?",
   "seat.bring.action": "Move",
-  "seat.bring.developer": "You cannot move it in developer mode",
+  "seat.bring.developer":
+    "You cannot move it while a bot on this PC has isolation off",
   "seat.bring.line":
     "The bot on the other PC stops once that PC connects. Its memory there does not come along.",
   "seat.away": "On another PC",
@@ -103,7 +105,7 @@ export const seatsEn = {
   "error.registeredbot.seat_changed": "The seat changed. Open it again",
   "error.registeredbot.seat_engine": "A seat’s bot runs on Claude or Codex",
   "error.registeredbot.developer_mode":
-    "A PC in developer mode accepts no seat",
+    "A PC with a bot without isolation accepts no seat",
   "error.registeredbot.personal": "That bot can’t be connected to the seat",
   "seat.accept.seen":
     "The organization sees this bot's name, owner, AI, whether it is on, and what it writes there",

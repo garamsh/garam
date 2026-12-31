@@ -221,6 +221,8 @@ export const NOT_WRITES: Uncounted<Calls> = {
   botMixed: true,
   listBots: true,
   daemonStatus: true,
+  previewIsolationOff: true,
+  earlierMode: true,
   accessTrouble: true,
   takeLink: true,
   checkDelete: true,

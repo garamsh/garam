@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -19,7 +20,7 @@ import (
 // wayToken is a token of hub of the rig's bot's way.
 func (g *controllerRig) wayToken(t *testing.T, way string) string {
 	t.Helper()
-	token, life, err := g.mode.IssueOf(t.Context(), g.sink.bot, "hub", way)
+	token, life, err := g.mode.IssueOf(t.Context(), g.sink.bot, "hub", way, "")
 	require.NoError(t, err)
 	require.Equal(t, toolproxyapi.MaxTokenLife, life)
 	return token
@@ -108,7 +109,7 @@ func TestController_BoundsTheWaysOfABotOpenAtATime(t *testing.T) {
 	mode, err := toolproxy.NewController(toolproxy.ControllerConfig{Sink: sink, SigningKey: newKey(t), Now: func() time.Time { return now }})
 	require.NoError(t, err)
 	open := func(way string) error {
-		_, _, err := mode.IssueOf(t.Context(), sink.bot, "hub", way)
+		_, _, err := mode.IssueOf(t.Context(), sink.bot, "hub", way, "")
 		return err
 	}
 	for i := range 16 {
@@ -129,7 +130,7 @@ func TestController_BoundsTheWaysOfABotOpenAtATime(t *testing.T) {
 func TestController_OpensNoWayOfABotTheSinkDoesNotHold(t *testing.T) {
 	g := newControllerRig(t)
 
-	_, _, err := g.mode.IssueOf(t.Context(), toolproxy.Bot{Name: "ada", UID: "uid-other"}, "hub", "one")
+	_, _, err := g.mode.IssueOf(t.Context(), toolproxy.Bot{Name: "ada", UID: "uid-other"}, "hub", "one", "")
 
 	require.ErrorIs(t, err, toolproxy.ErrUnknown)
 }
@@ -199,4 +200,93 @@ func TestController_RefusesACallWhoseWayEndedWhileItWaited(t *testing.T) {
 
 	assert.Equal(t, http.StatusUnauthorized, g.statusOf(t, ended))
 	assert.Equal(t, http.StatusOK, g.statusOf(t, other))
+}
+
+// echo calls hub's echo under token, and answers what the call is told and whether as an error.
+func (g *controllerRig) echo(t *testing.T, token string) (string, bool) {
+	t.Helper()
+	session, err := g.connect(t, "hub", token)
+	require.NoError(t, err)
+	got, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: "echo", Arguments: map[string]any{"text": "hi", "run": "said"}})
+	require.NoError(t, err)
+	require.Len(t, got.Content, 1)
+	text, ok := got.Content[0].(*mcp.TextContent)
+	require.True(t, ok)
+	return text.Text, got.IsError
+}
+
+func (g *controllerRig) runToken(t *testing.T, way, run string) string {
+	t.Helper()
+	token, _, err := g.mode.IssueOf(t.Context(), g.sink.bot, "hub", way, run)
+	require.NoError(t, err)
+	return token
+}
+
+func TestController_TellsTheSinkTheRunOfTheCallsWay(t *testing.T) {
+	g := newControllerRig(t)
+	one, two := g.runToken(t, "one", "run-1"), g.runToken(t, "two", "run-2")
+
+	for _, token := range []string{one, two} {
+		_, failed := g.echo(t, token)
+		require.False(t, failed)
+	}
+
+	calls := g.sink.taken()
+	require.Len(t, calls, 2)
+	assert.Equal(t, []string{"run-1", "run-2"}, []string{calls[0].run, calls[1].run},
+		"the run is the way's, whatever an argument says")
+}
+
+func TestController_PassesACallOfNoRunOnAsOneAfterARunWasNamed(t *testing.T) {
+	g := newControllerRig(t)
+	none, _, err := g.mode.Issue(t.Context(), g.sink.bot, "hub")
+	require.NoError(t, err)
+	unnamed := g.runToken(t, "unnamed", "")
+	g.runToken(t, "named", "run-1")
+
+	for _, token := range []string{none, unnamed} {
+		_, failed := g.echo(t, token)
+		require.False(t, failed)
+	}
+
+	calls := g.sink.taken()
+	require.Len(t, calls, 2)
+	assert.Equal(t, []string{"", ""}, []string{calls[0].run, calls[1].run})
+	assert.Equal(t, []bool{false, true}, []bool{calls[0].way, calls[1].way})
+}
+
+func TestController_KeepsAWayOfTheRunItWasOpenedFor(t *testing.T) {
+	g := newControllerRig(t)
+	g.runToken(t, "one", "run-1")
+
+	for _, run := range []string{"run-2", ""} {
+		_, _, err := g.mode.IssueOf(t.Context(), g.sink.bot, "hub", "one", run)
+		require.ErrorIs(t, err, toolproxy.ErrOtherRun, run)
+	}
+	g.runToken(t, "one", "run-1")
+}
+
+func TestController_TellsTheRunABotIsAtByItsOpenWays(t *testing.T) {
+	g := newControllerRig(t)
+	uid := g.sink.bot.UID
+	is := func(run string, ok bool, why string) {
+		t.Helper()
+		got, told := g.mode.RunOf(uid)
+		assert.Equal(t, run, got, why)
+		assert.Equal(t, ok, told, why)
+	}
+
+	is("", true, "no run was named yet")
+	g.wayToken(t, "unnamed")
+	is("", true, "nor is by a way of none")
+	g.runToken(t, "one", "run-1")
+	is("", false, "one of none and one named cannot be told apart")
+	g.mode.EndWay(uid, "unnamed")
+	is("run-1", true, "the one named")
+	g.runToken(t, "two", "run-2")
+	is("", false, "one of two cannot be told")
+	g.mode.EndWay(uid, "one")
+	is("run-2", true, "the one left")
+	g.mode.EndWays(uid)
+	is("", true, "garam judges a bot at none")
 }

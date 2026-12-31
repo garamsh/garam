@@ -193,4 +193,6 @@ func TestCarded_ACardThatCannotBeReadLeavesWhatItPointsAtWaiting(t *testing.T) {
 	assert.Empty(t, got)
 }
 
+func (o *oneCard) Purge(context.Context, time.Time) error { return nil }
+
 func (o *oneCard) Change(context.Context, cardask.Row) error { return nil }

@@ -71,9 +71,11 @@ func (c Conversation) code(session string) string {
 
 // Session is the harness's session the conversation continues, empty where the home holds no record of
 // one or one this conversation did not write.
-func (c Conversation) Session() string {
+func (c Conversation) Session() string { return c.sessionAt(c.recordPath()) }
+
+func (c Conversation) sessionAt(path string) string {
 	var raw bytes.Buffer
-	if err := guestfile.Read(c.recordPath(), maxRecord, &raw); err != nil {
+	if err := guestfile.Read(path, maxRecord, &raw); err != nil {
 		return ""
 	}
 	var r record

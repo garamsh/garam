@@ -12,7 +12,6 @@ import {
   type ReactNode,
   Fragment,
   useCallback,
-  useEffect,
   useMemo,
   useState,
 } from "react";
@@ -36,7 +35,7 @@ import { Look } from "./Look";
 import { Notifications } from "./Notifications";
 import { OProducts } from "../store/OProducts";
 import { type Joined, type Overview } from "../core/organization";
-import { type Core, ListingState } from "../core/place";
+import { type Core } from "../core/place";
 import { Profile } from "../auth/Profile";
 import { Secrets } from "./Secrets";
 import { useRemoteOffered } from "../lib/useRemoteOffered";
@@ -155,14 +154,6 @@ export function Settings({
     reached?.();
   }, [reached]);
   const page = useShownRow(row ?? sought, found);
-  // Developer mode is a row only where the bot service answers.
-  const [developer, setDeveloper] = useState(false);
-  useEffect(() => {
-    if (!finding || !botsHere) return;
-    void core
-      .daemonStatus()
-      .then((s) => setDeveloper(s.state === ListingState.ListingRead));
-  }, [core, finding, botsHere]);
   // The menu's press on the screen already shown leads back from what
   // was opened on it: the screen is drawn anew, and the automation left
   // open, which is held past that, is closed.
@@ -196,8 +187,6 @@ export function Settings({
         return !!account.person?.orgs?.length;
       case "delete-account":
         return signedIn;
-      case "developer":
-        return developer;
       default:
         return true;
     }

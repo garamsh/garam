@@ -230,6 +230,7 @@ function Screens({ core }: { core: Core }) {
     accountFailure,
     setAccountFailure,
     unreached,
+    ended,
     person,
     personFailure,
     readPerson,
@@ -527,6 +528,11 @@ function Screens({ core }: { core: Core }) {
   useEffect(() => {
     if (unreached) enter(screenOf("settings"));
   }, [unreached]);
+  // A sign-in that garam ended asks for the next one at once.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, as it happens
+  useEffect(() => {
+    if (ended) setSigningIn(true);
+  }, [ended]);
   // Where remote use is offered and no other PC is connected, a PC with
   // no bot says how to use another's.
   const openDevices =
@@ -1058,6 +1064,7 @@ function Screens({ core }: { core: Core }) {
                   {signingIn ? (
                     <SignIn
                       core={core}
+                      ended={ended}
                       done={() => {
                         signedInNow();
                         // Another account may have signed in with no sign-out,

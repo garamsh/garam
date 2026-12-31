@@ -18,10 +18,15 @@
 set -eu
 
 # The packages whose tests are each system's own, apart by a space.
-packages='./internal/secretservice/ ./internal/folders/ ./internal/instance/ ./internal/store/ ./internal/account/ ./internal/tokenbroker/ ./internal/document/disk/ ./internal/bridge/ ./internal/egress/'
+packages='./internal/secretservice/ ./internal/folders/ ./internal/instance/ ./internal/store/ ./internal/account/ ./internal/tokenbroker/ ./internal/document/disk/ ./internal/bridge/ ./internal/egress/ ./internal/thispc/ ./internal/holder/'
 
 fail() { echo "desktop-os: $*" >&2; exit 1; }
 
+# VERSION goes into the linker's flags: a space or a line break in it
+# would add a flag.
+case ${VERSION:-} in
+*[!0-9.]*) fail "VERSION holds more than digits and dots" ;;
+esac
 test -f garam-desktop/frontend/dist/index.html ||
 	fail "no page in garam-desktop/frontend/dist — build it first: make -C garam-desktop/frontend install build"
 os=$(go env GOOS)
@@ -47,6 +52,14 @@ echo "desktop-os: testing $(echo "$packages" | wc -w | tr -d ' ') packages on $o
 go test -count=1 -timeout 6m $packages
 # Cowork's files are written over one another by a rename.
 go test -count=1 -timeout 3m -run '^TestCoworkFiles' ./internal/app/
+
+# macOS makes the machine of garam's Linux for a program that is signed for
+# it alone, so that test is signed as the program is.
+if test "$os" = darwin; then
+	go test -c -o "$out/holder.test" ./internal/holder/
+	codesign -s - -f --entitlements packaging/garam-linux-holder.entitlements "$out/holder.test"
+	GARAM_TEST_ENTITLED=1 "$out/holder.test" -test.count=1 -test.timeout 1m -test.v -test.run '^TestNewVM_IsOneThatMacOSTakes$'
+fi
 
 if test "$os" = windows; then
 	GOARCH=amd64 CGO_ENABLED=0 go build -tags production -trimpath -buildvcs=false -ldflags="-w -s -H windowsgui $stamp" \
@@ -81,6 +94,7 @@ mkdir -p "$app/Contents/MacOS"
 GOARCH=arm64 go build -tags production -trimpath -buildvcs=false -ldflags="-w -s $stamp" -o "$app/Contents/MacOS/garam-desktop" ./cmd/garam-desktop
 mkdir -p "$app/Contents/Resources"
 cp "$out/icons/garam.icns" "$app/Contents/Resources/"
+cp -R packaging/licenses "$app/Contents/Resources/"
 sed "s/@VERSION@/$version/g" packaging/macos/Info.plist >"$app/Contents/Info.plist"
 codesign -s - -f "$app"
 echo "desktop-os: built $app"

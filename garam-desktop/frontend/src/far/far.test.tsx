@@ -165,6 +165,47 @@ test("answers a card only where this PC may", async () => {
   expect(here.answer).toHaveBeenCalledWith("pc1", "k1", "d", "yes");
 });
 
+test("says where a send that waits is allowed, beside its message's card", async () => {
+  const held = chat({
+    Items: [
+      {
+        ID: "m1",
+        Place: 1,
+        Mine: false,
+        At: 1,
+        Text: "I asked.",
+        Cut: false,
+        Files: 0,
+        Kept: false,
+        Quoted: "",
+        Card: {
+          ID: "k1",
+          Title: "",
+          Text: "Which one?",
+          Facts: [],
+          Buttons: [{ Const: "yes", Title: "Allow", Note: "" }],
+          Digest: "d",
+          Open: true,
+          Here: true,
+          Pick: "",
+        },
+        SendWaits: true,
+      } as unknown as app.RemoteFarItem,
+    ],
+  });
+  render(
+    <FarConversation
+      calls={calls(held)}
+      of={of(true)}
+      draft=""
+      setDraft={() => {}}
+    />,
+  );
+  expect(await screen.findByText(said("Allow this on Study PC"))).toBeDefined();
+  expect(screen.getByText("Which one?")).toBeDefined();
+  expect(screen.getByRole("button", { name: "Allow" })).toBeDefined();
+});
+
 // The core says "" of a bot at no work.
 test("names the PC of a bot that is at no work", () => {
   render(<FarPlace of={of(true)} doing="" />);

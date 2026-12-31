@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/bot/api/tasktool"
 )
 
@@ -30,18 +31,22 @@ type tasks struct {
 	tokens tokens
 }
 
-// as is the tasks of the bot grn names, for one tool call.
-func (s *Service) as(grn string) (tasks, error) {
+// as is the tasks of the bot grn names, for one tool call of run.
+func (s *Service) as(grn, run string, way bool) (tasks, error) {
 	org, slug, ok := strings.Cut(strings.TrimPrefix(grn, "grn:"), "/iam/bot/")
 	if !ok || org == "" || slug == "" || strings.Contains(slug, "/") {
 		return tasks{}, fmt.Errorf("the bot's name at garam %q is no bot's", grn)
 	}
-	return tasks{service: s, grn: grn, org: url.PathEscape(org), slug: url.PathEscape(slug), tokens: tokens{}}, nil
+	return tasks{service: s, grn: grn, org: url.PathEscape(org), slug: url.PathEscape(slug), tokens: tokens{run: run, way: way, of: map[string]string{}}}, nil
 }
 
 // send makes c as the bot.
 func (t tasks) send(ctx context.Context, c call, out any) error {
-	return t.service.send(ctx, t.grn, t.tokens, c, out)
+	err := t.service.send(ctx, t.grn, t.tokens, c, out)
+	if !t.tokens.way && errors.Is(err, hubtool.ErrNoRun) {
+		return hubtool.ErrNoWay
+	}
+	return err
 }
 
 // person, move, task and the answers below are what garam's task routes answer.

@@ -61,7 +61,7 @@ test("shows what the PC cannot close and the notice of mixed organizations", asy
   );
   await waitFor(() => screen.getByText(/OS sandbox: it shares this PC/));
   screen.getByText(/shares this PC’s kernel/);
-  screen.getByText(/Developer mode is on/);
+  screen.getByText(/Isolation is off: it can see/);
   expect(screen.getByRole("status").textContent).toContain("3 organizations");
 });
 
@@ -106,7 +106,9 @@ test("shows a container's gap and the daemon's silence on developer mode", async
       bot="ada"
     />,
   );
-  await waitFor(() => screen.getByText(/doesn’t say whether developer mode/));
+  await waitFor(() =>
+    screen.getByText(/doesn’t say whether its isolation is off/),
+  );
 });
 
 test("shows the host sandbox as an OS sandbox", async () => {

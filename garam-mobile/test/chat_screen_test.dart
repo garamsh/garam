@@ -9,6 +9,7 @@ import 'package:garam_mobile/chat/chat_row.dart';
 import 'package:garam_mobile/chat/chat_screen.dart';
 import 'package:garam_mobile/chat/owner_words.dart';
 import 'package:garam_mobile/chat/reply.dart';
+import 'package:garam_mobile/chat/send_line.dart';
 import 'package:garam_mobile/chat/work_line.dart';
 import 'package:garam_mobile/host/host_port.dart';
 
@@ -20,10 +21,19 @@ Future<void> _open(
   WidgetTester tester,
   HostPort host, {
   String chatId = 'c',
+  List<String>? led,
 }) async {
   await tester.pumpWidget(const SizedBox());
   await tester.pumpWidget(
-    appOn(ChatScreen(host: host, chatId: chatId, now: () => demoNow)),
+    appOn(
+      ChatScreen(
+        host: host,
+        chatId: chatId,
+        now: () => demoNow,
+        onOpenSend: (card) => led?.add('send $card'),
+        onHome: () => led?.add('home'),
+      ),
+    ),
   );
   await tester.pump();
   await tester.pump();
@@ -442,5 +452,127 @@ void main() {
     await tester.tap(find.text('더 보기'));
 
     expect(host.asked, ['loadRest w']);
+  });
+
+  Entry send(String id, {bool here = true, String chat = 'c'}) => Entry(
+    id,
+    kind: EntryKind.send,
+    botId: 'b',
+    chatId: chat,
+    text: 'a send',
+    at: demoNow,
+    here: here,
+  );
+
+  HostHome holding(List<Entry> entries) => HostHome(
+    pcs: [PcView('샘의 PC', at: demoNow, entries: entries)],
+  );
+
+  testWidgets('a waiting send leads to the screen that allows it', (
+    tester,
+  ) async {
+    usePhone(tester);
+    final led = <String>[];
+    final host = ScriptedHost(const [
+      SendLine('send a'),
+    ], home: holding([send('mine'), send('other', chat: 'd')]));
+    await _open(tester, host, led: led);
+
+    await tester.tap(find.text('메시지를 보내도 될까요?'));
+
+    expect(led, ['send mine']);
+
+    // Which of two it is cannot be told, and Home lists both.
+    host.showHome(holding([send('mine'), send('next')]));
+    await tester.pump();
+    await tester.tap(find.text('메시지를 보내도 될까요?'));
+
+    // Nor is one that is not held yet.
+    host.showHome(holding(const []));
+    await tester.pump();
+    await tester.tap(find.text('메시지를 보내도 될까요?'));
+
+    expect(led, ['send mine', 'home', 'home']);
+  });
+
+  testWidgets('a send this phone cannot allow names the PC', (tester) async {
+    usePhone(tester);
+    final led = <String>[];
+    const named = '\u2068샘의 PC\u2069에서 답해 주세요';
+    for (final host in [
+      ScriptedHost(const [
+        SendLine('send a'),
+      ], home: holding([send('mine', here: false)])),
+      ScriptedHost(
+        const [SendLine('send a')],
+        pcOn: false,
+        home: holding([send('mine')]),
+      ),
+    ]) {
+      await _open(tester, host, led: led);
+
+      await tester.tap(find.text(named));
+
+      expect(find.byType(InkWell).hitTestable(), isNot(findsNothing));
+      expect(
+        find.descendant(
+          of: find.byType(SendLineView),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Line && widget.icon == LineIcon.chevronForward,
+          ),
+        ),
+        findsNothing,
+      );
+    }
+    expect(led, isEmpty);
+  });
+
+  testWidgets('the line of a waiting send stands as it is drawn', (
+    tester,
+  ) async {
+    usePhone(tester);
+    for (final here in [true, false]) {
+      await _open(
+        tester,
+        ScriptedHost(const [
+          WorkLine('w', work: 'w', state: WorkState.done, steps: 3),
+          SendLine('send a'),
+          OwnerWords('o', 'next'),
+        ], home: holding([send('mine', here: here)])),
+      );
+      final work = tester.getRect(find.byType(WorkLineView));
+      final line = tester.getRect(
+        find.descendant(
+          of: find.byType(SendLineView),
+          matching: find.byType(InkWell),
+        ),
+      );
+      final asked = tester.getRect(find.text('메시지를 보내도 될까요?'));
+      final next = tester.getRect(find.byType(OwnerWordsView));
+
+      expect(asked.left, 43);
+      // The work's line reaches 2 under what is seen of it.
+      expect(line.top - work.bottom, here ? -2 : 8);
+      expect(line.height, here ? 44 : closeTo(46.8, 0.5));
+      expect(next.top - line.bottom, 16);
+    }
+  });
+
+  testWidgets('words after a work stand as far from it as after a reply', (
+    tester,
+  ) async {
+    usePhone(tester);
+    await _open(
+      tester,
+      ScriptedHost(const [
+        WorkLine('w', work: 'w', state: WorkState.done, steps: 3),
+        OwnerWords('o', 'next'),
+      ]),
+    );
+
+    // The line is centred in its 26, which end 16 above the words.
+    final seen = tester.getRect(find.text('작업 3개')).center.dy + 13;
+    expect(tester.getTopLeft(find.byType(OwnerWordsView)).dy - seen, 16);
   });
 }

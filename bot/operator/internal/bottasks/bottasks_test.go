@@ -43,8 +43,8 @@ var (
 const secret = "s3cret"
 
 type exchange struct {
-	bot, audience, jkt string
-	scope              []string
+	bot, run, audience, jkt string
+	scope                   []string
 }
 
 // delegation signs a token named for its exchange, or refuses with err.
@@ -54,13 +54,13 @@ type delegation struct {
 	err  error
 }
 
-func (d *delegation) Exchange(_ context.Context, bot string, _ any, jkt, audience string, scope []string) (machinetoken.Delegated, error) {
+func (d *delegation) Exchange(_ context.Context, bot, run string, _ any, jkt, audience string, scope []string) (machinetoken.Delegated, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.err != nil {
 		return machinetoken.Delegated{}, d.err
 	}
-	d.took = append(d.took, exchange{bot: bot, audience: audience, jkt: jkt, scope: scope})
+	d.took = append(d.took, exchange{bot: bot, run: run, audience: audience, jkt: jkt, scope: scope})
 	return machinetoken.Delegated{AccessToken: secret + "." + base64.RawURLEncoding.EncodeToString([]byte(bot+" "+strings.Join(scope, " ")))}, nil
 }
 

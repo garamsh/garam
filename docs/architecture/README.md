@@ -2893,7 +2893,7 @@ ADRs:
   registered to one; supersedes 0368 decision 3 in part; decision 10
   superseded in part by 0395 and
   decision 2 by 0399, itself superseded
-  by 0443; accepted
+  by 0443; decision 6 superseded in part by 0487; accepted
 - [0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)
   — everything said about a Cowork page is a comment, in a conversation
   on some of its words or on the page; no page has a room beside it; the
@@ -3325,7 +3325,7 @@ ADRs:
   no other device and not to garam; the phone's app lock is on from the
   start; supersedes 0398, 0447 and 0451 in part; superseded in part by
   0459 and 0468; accepted, not built;
-  superseded in part by 0476
+  superseded in part by 0476; amended by an erratum (§Errata)
 - [0458](./adr/0458-the-phone-app-is-a-flutter-app-in-garam-mobile.md)
   — the phone app is a Flutter app in `garam-mobile/`, for iOS 17 and
   Android 11, as `sh.garam.mobile`; made-up data stays outside `lib/`;
@@ -3501,6 +3501,14 @@ ADRs:
   allow or always ask and mention nobody; a private channel's name is for
   who is in it; what was read goes within 3 days with its conversation;
   amends 0450 and 0481; accepted, not built
+- [0487](./adr/0487-the-signed-list-of-garams-linux-is-one-file-replaced-in-place-numbered-and-expiring-with-its-files-licences-and-sources-at-paths-of-its-own.md)
+  — the signed list of garam's Linux is one file,
+  `garam/linux-system/list.json`, holding the list and its signature and
+  replaced in place; the list is numbered and expires after 45 days, the
+  app keeping to the higher number and taking no new system from an
+  expired list; files, licences and sources are never overwritten; a
+  person starts every publication; supersedes 0376 decision 6 in part;
+  accepted, the app not built
 - [0488](./adr/0488-a-release-holds-remote-use-garams-answer-says-who-uses-it-and-no-answer-is-a-no.md)
   — a release holds remote use, on Linux alone; garam's answer says who
   uses it, and no answer is a no; supersedes 0447 in part; accepted,

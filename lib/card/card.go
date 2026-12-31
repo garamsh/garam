@@ -21,6 +21,9 @@ const (
 	// KindSend is a held send, which garam makes a card of and no bot
 	// asks for.
 	KindSend Kind = "send"
+	// KindCall is one call of a connector that waits for a press, which
+	// garam makes a card of (ADR-0483).
+	KindCall Kind = "call"
 )
 
 // State is where a card stands.
@@ -39,6 +42,12 @@ const (
 	AllowOnce   = "allow_once"
 	AllowAlways = "allow_always"
 	RejectOnce  = "reject_once"
+)
+
+// The buttons of a call that may or may not have been done.
+const (
+	SendAgain = "send_again"
+	EndCall   = "end"
 )
 
 // FactName is the name of the fact that holds what a button's target

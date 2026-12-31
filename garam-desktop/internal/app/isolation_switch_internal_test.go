@@ -3,8 +3,11 @@ package app
 import (
 	"context"
 	"errors"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -116,6 +119,12 @@ func (s *switching) Run(ctx context.Context, _ string, args ...string) ([]byte, 
 		s.unisolated = []string{"ada"}
 	default:
 		s.unisolated = nil
+		for bot, facts := range s.facts {
+			if slices.ContainsFunc(args, func(a string) bool { return strings.HasSuffix(a, "="+facts.Identity) }) {
+				facts.KeptOff = false
+				s.facts[bot] = facts
+			}
+		}
 	}
 	return nil, nil
 }
@@ -126,6 +135,17 @@ func (s *switching) SwitchFacts(_ context.Context, bot string) (place.SwitchFact
 
 func (s *switching) Daemon(context.Context) (place.DaemonStatus, error) {
 	return place.DaemonStatus{Unisolated: s.unisolated}, nil
+}
+
+func (s *switching) KeptWithoutEffect(context.Context) ([]string, error) {
+	var bots []string
+	for bot, facts := range s.facts {
+		if facts.KeptOff && !facts.Unisolatable {
+			bots = append(bots, bot)
+		}
+	}
+	slices.Sort(bots)
+	return bots, nil
 }
 
 func (s *switching) Stop(_ context.Context, bot string, _ place.StopMode) (place.Bot, error) {
@@ -260,7 +280,7 @@ func TestIsolationSwitch_OffAsksForNoPasswordWhereItMayNotSwitch(t *testing.T) {
 	}{
 		"a registered bot": {func(s *switching) { s.registered = true }, SwitchNotAllowed},
 		"a confined bot": {func(s *switching) {
-			s.facts["ada"] = place.SwitchFacts{Identity: "id-ada", Confined: true, APIKey: true, Unisolatable: true}
+			s.facts["ada"] = place.SwitchFacts{Identity: "id-ada", APIKey: true}
 		}, SwitchNotAllowed},
 		"no login of its own": {func(s *switching) { s.accounts = s.accounts[:1] }, SwitchNeedsSignIn},
 		"a task in hand": {func(s *switching) {
@@ -330,6 +350,55 @@ func TestIsolationSwitch_OnSaysWhichLoginItLeft(t *testing.T) {
 	got := service.On(t.Context(), []string{"ada"})
 
 	assert.Equal(t, IsolationSwitch{Outcome: Switched, LoginLeft: []string{"ada"}}, got)
+}
+
+func TestIsolationSwitch_PreviewSaysWhatHoldsItAndDoesNothing(t *testing.T) {
+	for name, c := range map[string]struct {
+		harness string
+		change  func(*switching)
+		want    SwitchOutcome
+	}{
+		"nothing":         {"claude-code", func(*switching) {}, SwitchReady},
+		"a login to make": {"claude-code", func(s *switching) { s.accounts = nil }, SwitchNeedsSignIn},
+		"a bot the daemon cannot unisolate": {"opencode", func(s *switching) {
+			s.facts["ada"] = place.SwitchFacts{Identity: "id-ada", APIKey: true}
+		}, SwitchNotAllowed},
+		"a turn that waits": {"claude-code", func(s *switching) { s.turns = map[string][]string{"ada": {"waiting"}} }, SwitchBusy},
+	} {
+		t.Run(name, func(t *testing.T) {
+			pc, service := aSwitch()
+			pc.facts["ada"] = place.SwitchFacts{Identity: "id-ada", Harness: c.harness, Unisolatable: true}
+			c.change(pc)
+
+			got := service.Preview(t.Context(), "ada")
+
+			assert.Equal(t, c.want, got.Outcome)
+			assert.Empty(t, pc.did)
+		})
+	}
+}
+
+func TestIsolationSwitch_PreviewNamesTheSeatsBotsItStops(t *testing.T) {
+	pc, service := aSwitch()
+
+	got := service.Preview(t.Context(), "ada")
+
+	assert.Equal(t, []string{"Ada\nLovelace"}, got.Stops)
+	assert.Empty(t, pc.did)
+}
+
+func TestEarlierMode_SaysWhetherTheOldSettingIsStillThere(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "developer-mode")
+	s := &IsolationSwitchService{earlierFile: file}
+
+	kept, err := s.EarlierMode()
+	require.NoError(t, err)
+	assert.False(t, kept)
+
+	require.NoError(t, os.WriteFile(file, nil, 0o600))
+	kept, err = s.EarlierMode()
+	require.NoError(t, err)
+	assert.True(t, kept)
 }
 
 func TestIsolationSwitch_OffTakesBackASettingItCannotSayWasNotWritten(t *testing.T) {
@@ -502,4 +571,76 @@ func TestIsolationSwitch_APasswordWindowHoldsItsOwnBotAlone(t *testing.T) {
 	close(asked.answered)
 	switches.Wait()
 	assert.Contains(t, asked.did(), "isolation-on AdaLovelace=id-ada")
+}
+
+// A kept choice comes back into effect when its bot changes back, so it is
+// taken back while it takes none.
+func TestIsolationSwitch_TakesBackAChoiceThatTakesNoEffect(t *testing.T) {
+	pc, service := aSwitch()
+	pc.facts["ada"] = place.SwitchFacts{Identity: "id-ada", Harness: "codex", KeptOff: true}
+
+	refused, err := service.takeBackKept(t.Context(), nil)
+
+	require.NoError(t, err)
+	assert.Empty(t, refused)
+	assert.Contains(t, pc.did, "isolation-on")
+	assert.False(t, pc.facts["ada"].KeptOff)
+}
+
+func TestIsolationSwitch_LeavesAChoiceThatTakesEffect(t *testing.T) {
+	pc, service := aSwitch()
+	pc.facts["ada"] = place.SwitchFacts{Identity: "id-ada", Harness: "claude-code", Unisolatable: true, KeptOff: true}
+
+	_, err := service.takeBackKept(t.Context(), nil)
+
+	require.NoError(t, err)
+	assert.NotContains(t, pc.did, "isolation-on")
+}
+
+func TestIsolationSwitch_DoesNotAskAgainOfARefusedWindow(t *testing.T) {
+	pc, service := aSwitch()
+	pc.facts["ada"] = place.SwitchFacts{Identity: "id-ada", KeptOff: true}
+	service.runner = closedWindow{}
+
+	refused, err := service.takeBackKept(t.Context(), nil)
+	require.NoError(t, err)
+	require.Equal(t, []string{"ada"}, refused)
+
+	service.runner = pc
+	_, err = service.takeBackKept(t.Context(), map[string]bool{"ada": true})
+	require.NoError(t, err)
+	assert.NotContains(t, pc.did, "isolation-on")
+}
+
+// closedWindow is a window the person closed.
+type closedWindow struct{}
+
+func (closedWindow) Run(context.Context, string, ...string) ([]byte, error) {
+	return nil, exitCode(126)
+}
+
+func TestIsolationSwitch_OnSaysSoWhileTheDaemonStillKeepsTheChoice(t *testing.T) {
+	pc, service := aSwitch()
+	pc.facts["ada"] = place.SwitchFacts{Identity: "id-ada", KeptOff: true}
+	pc.deaf = true
+
+	assert.Equal(t, SwitchFailed, service.On(t.Context(), []string{"ada"}).Outcome)
+}
+
+func TestIsolationSwitch_OnNamingNoBotWaitsForNoDaemon(t *testing.T) {
+	pc, service := aSwitch()
+	pc.deaf, pc.unisolated = true, []string{"ada"}
+
+	assert.Equal(t, Switched, service.On(t.Context(), nil).Outcome)
+}
+
+func TestIsolationSwitch_DropOwnLoginRemovesTheCurrentEnginesAlone(t *testing.T) {
+	pc, service := aSwitch()
+
+	require.NoError(t, service.DropOwnLogin(t.Context(), "ada"))
+	assert.Equal(t, []string{"remove own"}, pc.did)
+
+	pc.did, pc.unisolated = nil, []string{"ada"}
+	require.NoError(t, service.DropOwnLogin(t.Context(), "ada"))
+	assert.Empty(t, pc.did, "a bot without isolation runs on it")
 }

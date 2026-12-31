@@ -424,7 +424,7 @@ type delegation struct {
 	subject *atomic.Value
 }
 
-func (d *delegation) Exchange(_ context.Context, bot string, _ any, _, _ string, _ []string) (machinetoken.Delegated, error) {
+func (d *delegation) Exchange(_ context.Context, bot, _ string, _ any, _, _ string, _ []string) (machinetoken.Delegated, error) {
 	d.subject.Store(bot)
 	return machinetoken.Delegated{AccessToken: "garam_dt_1", TokenType: "DPoP", ExpiresIn: 10 * time.Minute}, nil
 }

@@ -33,9 +33,10 @@ type Page struct {
 	Origin  string
 	Record  Record
 	Version int
-	// Trashed is a page in the trash, which gives no task and leaves one
-	// it gave as it stands.
-	Trashed bool
+	// Trashed is a page put in the trash itself, which leaves a task it
+	// gave as it stands. InTrash is one in the trash with a page above
+	// it, which gives no task and is no write of the page.
+	Trashed, InTrash bool
 
 	CreatedAt time.Time
 	ChangedAt time.Time
@@ -49,11 +50,15 @@ type Copied struct {
 	// Diverged are those written again since the last copy and left as
 	// their task stands.
 	Diverged []string
+	// Failed are those whose task could not be copied.
+	Failed []string
 }
 
 type moved struct {
 	Format int              `json:"format"`
 	Pages  map[string]entry `json:"pages"`
+	// kept is that the list is on the disk: pages were moved before.
+	kept bool
 }
 
 // entry is one page on the list: its version and the digest of what it
@@ -63,6 +68,12 @@ type entry struct {
 	Page   int    `json:"page"`
 	Digest string `json:"digest"`
 	Task   int    `json:"task"`
+	// Before is the digest of the page this version last wrote over,
+	// which it still holds where that write failed.
+	Before string `json:"before,omitempty"`
+	// MaybeDeleted is a page listed anew, after the list was lost, with
+	// no task: its task may have been deleted.
+	MaybeDeleted bool `json:"maybeDeleted,omitempty"`
 	// Diverged is when the page was last found written and left behind
 	// its task.
 	Diverged *time.Time `json:"diverged,omitempty"`
@@ -78,18 +89,30 @@ func (m *moved) recover(t Task) bool {
 	return true
 }
 
+// ErrList is a list of the pages moved that does not open or does not
+// read, which Rebuild replaces.
+var ErrList = errorx.NewWithCode(errorx.KindInternal, "task.list",
+	"the list of the pages that were moved does not open", nil)
+
 func (s *Store) moved() (moved, error) {
+	if err := s.records.Locked(); err != nil {
+		return moved{}, err
+	}
 	out := moved{Format: format, Pages: map[string]entry{}}
 	data, err := s.records.Blob(movedName)
 	if errors.Is(err, fs.ErrNotExist) {
 		return out, nil
 	}
+	if err == nil {
+		err = decode(data, &out)
+	}
+	if errors.Is(err, ErrNewer) {
+		return moved{}, errorx.Wrap(err, "read the pages that were moved")
+	}
 	if err != nil {
-		return moved{}, errorx.Wrap(err, "read the pages that were moved")
+		return moved{}, errorx.Wrap(errors.Join(ErrList, err), "read the pages that were moved")
 	}
-	if err := decode(data, &out); err != nil {
-		return moved{}, errorx.Wrap(err, "read the pages that were moved")
-	}
+	out.kept = true
 	if out.Pages == nil {
 		out.Pages = map[string]entry{}
 	}
@@ -133,10 +156,12 @@ func (s *Store) Diverged(_ context.Context) (map[string]time.Time, error) {
 //     the trash, the task stays as it is and the page is listed as
 //     diverged, once for each time it is found written.
 //
-// A page whose task does not open is left and answered in the error; the
+// The tasks are written first and the list once after them, both under
+// the lock: a caller with many pages gives them a batch at a time. A
+// page whose task does not open is left and answered in the error; the
 // others are copied.
 func (s *Store) Copy(ctx context.Context, pages []Page) (done Copied, err error) {
-	release, err := s.records.Lock(ctx, lockName)
+	release, err := s.lock(ctx)
 	if err != nil {
 		return Copied{}, err
 	}
@@ -146,73 +171,182 @@ func (s *Store) Copy(ctx context.Context, pages []Page) (done Copied, err error)
 		return Copied{}, err
 	}
 	var failed []error
+	changed := false
 	for _, p := range pages {
 		if err := ctx.Err(); err != nil {
-			return done, errorx.Wrap(err, "copy the tasks")
+			failed = append(failed, errorx.Wrap(err, "copy the tasks"))
+			break
 		}
-		if err := s.copyPage(&list, p, &done); err != nil {
+		wrote, err := s.copyPage(&list, p, &done)
+		changed = changed || wrote
+		if err != nil {
+			done.Failed = append(done.Failed, p.ID)
 			failed = append(failed, errorx.Wrap(err, "copy the task of page "+p.ID))
+		}
+	}
+	// An empty list says too that the pages were moved, which Listed
+	// reads.
+	if changed || !list.kept && len(list.Pages) == 0 && len(failed) == 0 {
+		if err := s.putMoved(list); err != nil {
+			failed = append(failed, err)
 		}
 	}
 	return done, errors.Join(failed...)
 }
 
-// copyPage writes the task before the list: stopped between the two, the
-// task says what it was copied from. The other order would list a page
-// whose task was never made, which would read as deleted.
-func (s *Store) copyPage(list *moved, p Page, done *Copied) error {
-	held, err := s.get(p.ID)
-	exists := err == nil
-	if err != nil && !errors.Is(err, ErrUnknown) {
+// lockWait is how long a copy, or a write of a page, waits for another
+// program to let the tasks go.
+const lockWait = 10 * time.Second
+
+func (s *Store) lock(ctx context.Context) (func() error, error) {
+	ctx, cancel := context.WithTimeout(ctx, lockWait)
+	defer cancel()
+	return s.records.Lock(ctx, lockName)
+}
+
+// Listed records on the list that this version is about to write p over
+// before, nil where there was no page to copy, so that Copy passes over
+// what it wrote (ADR-0475 decision 20). Before the first Copy there is
+// no list and it records nothing. A listed page that holds something an
+// earlier version wrote and no Copy has seen stays as it is listed, so
+// the next Copy still finds it. made is a write that makes the page one
+// to copy, which puts it on the list: a page not copied yet stays off it
+// until Copy takes it.
+func (s *Store) Listed(ctx context.Context, before *Page, p Page, made bool) (err error) {
+	release, err := s.lock(ctx)
+	if err != nil {
 		return err
 	}
-	if exists && list.recover(held) {
-		if err := s.putMoved(*list); err != nil {
+	defer func() { err = errors.Join(err, release()) }()
+	list, err := s.moved()
+	if err != nil {
+		return err
+	}
+	e, listed := list.Pages[p.ID]
+	if !list.kept || !listed && !made {
+		return nil
+	}
+	was := ""
+	if before != nil {
+		if was, err = digestOf(*before); err != nil {
 			return err
+		}
+		if listed && was != e.Digest && was != e.Before {
+			return nil
 		}
 	}
 	digest, err := digestOf(p)
 	if err != nil {
 		return err
 	}
+	if listed && e.Digest == digest {
+		return nil
+	}
+	e.Page, e.Digest, e.Before = p.Version, digest, was
+	list.Pages[p.ID] = e
+	return s.putMoved(list)
+}
+
+// Rebuild replaces a list that does not open: the old one is set aside
+// under a name nothing opens, and the new one is made of what each task
+// says it was copied from. A page that holds something else than its
+// task was copied from is left and listed as diverged. A page with no
+// task is listed as one whose task may have been deleted, so none is made
+// of it again; it answers how many those are. A list that opens is left.
+func (s *Store) Rebuild(ctx context.Context, pages []Page, setAside func(name string) error) (lost int, err error) {
+	release, err := s.lock(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { err = errors.Join(err, release()) }()
+	if _, err := s.moved(); !errors.Is(err, ErrList) {
+		return 0, err
+	}
+	list := moved{Format: format, Pages: map[string]entry{}}
+	at := s.now().UTC()
+	for _, p := range pages {
+		digest, err := digestOf(p)
+		if err != nil {
+			return 0, err
+		}
+		e := entry{Page: p.Version, Digest: digest}
+		t, err := s.get(p.ID)
+		switch {
+		case err == nil && t.Source != nil:
+			e.Task = t.Source.Version
+			if t.Source.Digest != digest {
+				e.Diverged = &at
+			}
+		case err != nil:
+			e.MaybeDeleted = true
+			lost++
+		}
+		list.Pages[p.ID] = e
+	}
+	if err := setAside(movedName); err != nil {
+		return 0, errorx.Wrap(err, "set aside the pages that were moved")
+	}
+	return lost, s.putMoved(list)
+}
+
+// copyPage writes the task and notes it on list, which the caller keeps,
+// and says whether it changed list. Stopped before that, the task says
+// what it was copied from; the other order would list a page whose task
+// was never made, which would read as deleted.
+func (s *Store) copyPage(list *moved, p Page, done *Copied) (changed bool, err error) {
+	held, err := s.get(p.ID)
+	exists := err == nil
+	if err != nil && !errors.Is(err, ErrUnknown) {
+		return false, err
+	}
+	changed = exists && list.recover(held)
+	digest, err := digestOf(p)
+	if err != nil {
+		return changed, err
+	}
 	e, listed := list.Pages[p.ID]
 	// A task made again under a deleted one's ID was copied from nothing,
 	// and may stand at the same version.
 	unchanged := exists && held.Version == e.Task && held.Source != nil && held.Source.Version == held.Version
 	switch {
-	case !listed && (exists || p.Trashed || p.Task.Assignee == ""):
-		return nil
+	case !listed && (exists || p.Trashed || p.InTrash || p.Task.Assignee == ""):
+		return changed, nil
 	case listed && e.Digest == digest:
-		return nil
+		// The write the list was made for is on the disk.
+		if e.Before == "" {
+			return changed, nil
+		}
+		e.Before = ""
+		list.Pages[p.ID] = e
+		return true, nil
+	case listed && e.Before == digest:
+		return changed, nil
 	case listed && p.Trashed && !exists:
 		// The task and its page are both gone.
-		e.Page, e.Digest = p.Version, digest
+		e.Page, e.Digest, e.Before = p.Version, digest, ""
 		list.Pages[p.ID] = e
-		return s.putMoved(*list)
+		return true, nil
 	case listed && (!unchanged || p.Trashed || p.Task.Assignee == ""):
 		at := s.now().UTC()
-		e.Page, e.Digest, e.Diverged = p.Version, digest, &at
+		e.Page, e.Digest, e.Before, e.Diverged = p.Version, digest, "", &at
 		done.Diverged = append(done.Diverged, p.ID)
 		list.Pages[p.ID] = e
-		return s.putMoved(*list)
+		return true, nil
 	}
 	t := taskFrom(p)
 	t.Version = held.Version + 1
 	t.Written = t.Version
 	t.Source = &Source{Page: p.Version, Digest: digest, Version: t.Version}
 	if _, err := s.put(t); err != nil {
-		return err
+		return changed, err
 	}
 	list.Pages[p.ID] = entry{Page: p.Version, Digest: digest, Task: t.Version}
-	if err := s.putMoved(*list); err != nil {
-		return err
-	}
 	if exists {
 		done.Again = append(done.Again, p.ID)
 	} else {
 		done.Made = append(done.Made, p.ID)
 	}
-	return nil
+	return true, nil
 }
 
 // digestOf is the digest of what p holds but for the readers' own marks,

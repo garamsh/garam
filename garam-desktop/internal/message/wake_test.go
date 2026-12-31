@@ -752,3 +752,20 @@ func TestUnended_IsTrueUntilAnAutomationsTaskEnds(t *testing.T) {
 
 	assert.False(t, queued("a1"))
 }
+
+// A letter that wakes nobody wakes nobody also where the daemon did not
+// answer as it was first looked at.
+func TestDeliver_AQuietLetterNotJudgedAtOnceWakesNobody(t *testing.T) {
+	h, start := working(t)
+	h.grant(t, "mira", permission.ActionMailSend, "noor")
+	_, err := h.Send(t.Context(), message.Draft{
+		Kind: message.KindMail, Sender: "mira", Recipient: "noor", Body: "done", Task: start.ID, StatusOnly: true,
+	})
+	require.NoError(t, err)
+	h.unanswered = 1
+
+	h.deliver(t)
+	h.deliver(t)
+
+	assert.Empty(t, h.wakes(t, "noor"))
+}

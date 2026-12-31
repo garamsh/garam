@@ -747,7 +747,16 @@ abstract final class WorkMeasures {
   static const title = TextSpec(size: 18, weight: 700);
   static const step = TextSpec(size: 15);
   static const code = TextSpec(size: 13, height: 1.45);
-  static const double stepTop = 10;
+  static const time = TextSpec(size: 13, tabular: true);
+
+  /// Above and below a step, so that 16 is between one and the next.
+  static const double stepTop = 8;
+
+  /// Between the name of a step, its command and what it put out.
+  static const double lineGap = 2;
+
+  /// From this text scale the time of a step is under its name.
+  static const double timeBelowFrom = 1.6;
   static const double nest = 24;
 
   /// The most of the screen the sheet of steps takes.

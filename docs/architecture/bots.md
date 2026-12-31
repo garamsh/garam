@@ -62,7 +62,10 @@ How garam-server stores, wakes and judges these is garam-server's
   who asked an organization's bot, is asked once whether it goes on.
   Nobody, person or bot, gives a right they do not hold or loosens a
   guardrail that is on them. Only the owner, a person, deletes the
-  organization or hands it over. A secret an operation issues is fetched
+  organization or hands it over, downloads the company's data or lets
+  garam's staff read any of it
+  ([ADR-0484](./adr/0484-an-owner-downloads-what-the-company-made-together-after-signing-in-again-and-garams-staff-read-only-what-a-company-allowed-for-a-few-days.md)).
+  A secret an operation issues is fetched
   by a person. Each change stands in the access records beside people's,
   with whose bot it was, and is undone there by who may do that.
   What it does to other bots stays by the switches above.

@@ -532,6 +532,12 @@ export interface IsolationSwitch {
      * alone says them.
      */
     "changes"?: place$0.BotChange[] | null;
+
+    /**
+     * Record says whether the record of them was read, which an empty
+     * Changes alone does not. Preview alone says it.
+     */
+    "record"?: RecordState;
 }
 
 /**
@@ -1129,6 +1135,27 @@ export interface PublicSkills {
     "readAt": string;
     "state": catalog$0.State;
 }
+
+/**
+ * RecordState says whether a bot's recorded changes were read.
+ */
+export enum RecordState {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The states of the record.
+     */
+    RecordRead = "read",
+
+    /**
+     * RecordUnsupported is a daemon that keeps no record.
+     */
+    RecordUnsupported = "unsupported",
+    RecordFailed = "failed",
+};
 
 /**
  * ReferredSkill is an organization's skill turned on for bots of the

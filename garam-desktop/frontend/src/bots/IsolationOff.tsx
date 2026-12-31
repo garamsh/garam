@@ -11,7 +11,7 @@ import {
 import { KeySetting } from "./KeySetting";
 import { OwnSignIn } from "./OwnSignIn";
 import { useFormat, useT } from "../i18n";
-import { type Bot, type Core, SwitchOutcome } from "../core/place";
+import { type Bot, type Core, RecordState, SwitchOutcome } from "../core/place";
 import { message } from "../lib/message";
 
 type Answer = Awaited<ReturnType<Core["previewIsolationOff"]>>;
@@ -221,38 +221,46 @@ export function IsolationOff({
           <p>{t("unisolate.offDetail")}</p>
           <p>{t("unisolate.onlyHere")}</p>
         </Part>
-        {!!preview?.changes?.length && (
+        {preview?.record && (
           <Part title={t("unisolate.recent")}>
             <p className="text-muted-foreground">{t("unisolate.recentNote")}</p>
-            <ul className="flex flex-col gap-1">
-              {preview.changes.map((one) => (
-                <li key={`${one.at} ${one.change} ${one.fields?.join()}`}>
-                  {[
-                    format.dateTime(one.at, {
-                      dateStyle: "medium",
-                      timeStyle: "short",
-                    }),
-                    one.change === "changed"
-                      ? t("unisolate.changed", {
-                          fields: one.fields?.join(", ") ?? "",
-                        })
-                      : one.change === "deleted"
-                        ? t("unisolate.deleted")
-                        : t("unisolate.created"),
-                    one.byBot
-                      ? t("unisolate.byBot", { name: one.byBot })
-                      : one.owner === "cluster"
-                        ? t("unisolate.byAccount")
-                        : t("unisolate.byController", { name: one.owner }),
-                    one.count > 1
-                      ? t("unisolate.times", { count: String(one.count) })
-                      : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </li>
-              ))}
-            </ul>
+            {preview.record === RecordState.RecordUnsupported ? (
+              <p>{t("unisolate.recordUnsupported")}</p>
+            ) : preview.record === RecordState.RecordFailed ? (
+              <p>{t("unisolate.recordFailed")}</p>
+            ) : !preview.changes?.length ? (
+              <p>{t("unisolate.recordEmpty")}</p>
+            ) : (
+              <ul className="flex flex-col gap-1">
+                {preview.changes.map((one) => (
+                  <li key={`${one.at} ${one.change} ${one.fields?.join()}`}>
+                    {[
+                      format.dateTime(one.at, {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      }),
+                      one.change === "created"
+                        ? t("unisolate.created")
+                        : one.change === "deleted"
+                          ? t("unisolate.deleted")
+                          : one.fields?.length
+                            ? t("unisolate.changed", {
+                                fields: one.fields.join(", "),
+                              })
+                            : t("unisolate.changedSome"),
+                      one.byBot
+                        ? t("unisolate.byBot", { name: one.byBot })
+                        : t("unisolate.byUnknown"),
+                      one.count > 1
+                        ? t("unisolate.times", { count: String(one.count) })
+                        : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </li>
+                ))}
+              </ul>
+            )}
           </Part>
         )}
         {((preview?.stops?.length ?? 0) > 0 || webhooks > 0) && (

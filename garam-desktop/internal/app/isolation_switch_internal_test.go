@@ -50,7 +50,8 @@ type switching struct {
 	// left is called once the program has written, as a caller leaving.
 	left func()
 	// changed is the daemon's record of changes, newest first.
-	changed []place.BotChange
+	changed    []place.BotChange
+	changedErr error
 	// unkept is a repository that keeps nothing.
 	unkept error
 }
@@ -151,7 +152,7 @@ func (s *switching) KeptWithoutEffect(context.Context) ([]string, error) {
 }
 
 func (s *switching) BotChanges(context.Context, string) ([]place.BotChange, error) {
-	return slices.Clone(s.changed), nil
+	return slices.Clone(s.changed), s.changedErr
 }
 
 func (s *switching) Stop(_ context.Context, bot string, _ place.StopMode) (place.Bot, error) {
@@ -397,6 +398,22 @@ func TestIsolationSwitch_PreviewSaysTheLatestChangesWithTheBotsNames(t *testing.
 	assert.Equal(t, 1, got.Changes[0].Count)
 	assert.Equal(t, "Ada\nLovelace", got.Changes[0].ByBot)
 	assert.Empty(t, got.Changes[1].ByBot)
+}
+
+func TestIsolationSwitch_PreviewSaysWhetherTheRecordWasRead(t *testing.T) {
+	for want, err := range map[RecordState]error{
+		RecordRead:        nil,
+		RecordUnsupported: place.ErrUnsupported,
+		RecordFailed:      errors.New("the record is a folder"),
+	} {
+		pc, service := aSwitch()
+		pc.changedErr = err
+
+		got := service.Preview(t.Context(), "ada")
+
+		assert.Equal(t, want, got.Record)
+		assert.Empty(t, got.Changes)
+	}
 }
 
 func TestIsolationSwitch_PreviewNamesTheSeatsBotsItStops(t *testing.T) {

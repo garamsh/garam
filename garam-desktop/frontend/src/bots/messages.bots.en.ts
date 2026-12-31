@@ -463,15 +463,19 @@ export const botsEn = {
   "unisolate.changes": "What changes",
   "unisolate.onlyHere":
     "It can be used on this PC only. It leaves your other devices, and the chats they took are deleted.",
-  "unisolate.recent": "Recent changes to this bot",
+  "unisolate.recent": "Recent changes of this bot's settings",
   "unisolate.recentNote":
-    "For reference only. A bot without isolation can change this record.",
+    "The latest 5. Memory, starts and stops, turning isolation off or on, and declaration files are not recorded. For reference only: a bot without isolation can change this record or have another bot named.",
+  "unisolate.recordUnsupported": "This version keeps no record of changes.",
+  "unisolate.recordFailed": "The record of changes could not be read.",
+  "unisolate.recordEmpty":
+    "Nothing is recorded. Changes from before this version are not in it.",
   "unisolate.created": "Made",
   "unisolate.changed": "Changed {fields}",
+  "unisolate.changedSome": "Changed",
   "unisolate.deleted": "Deleted",
   "unisolate.byBot": "by {name}'s run",
-  "unisolate.byController": "by {name}",
-  "unisolate.byAccount": "by this PC's account",
+  "unisolate.byUnknown": "not known who asked",
   "unisolate.times": "{count} times",
   "unisolate.stops": "What stops",
   "unisolate.seats": "The organization bots on this PC ({names}) stop.",

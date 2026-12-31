@@ -281,6 +281,10 @@ const BY_REASON: Record<string, () => string> = {
     "No device is being approved right now. Start on a device you already use.",
   "remote.unlisted": () => "That device is no longer one of your devices.",
   sign_in_again: () => "Sign in again to do this.",
+  "automation.email_off": () => "Turn on this bot's email first.",
+  "automation.email_on": () =>
+    "Another automation on new email is on. Turn it off first.",
+  "automation.trigger": () => "Choose either a schedule or new email.",
   "automation.changed": () =>
     "The automation changed meanwhile. Read what's there now.",
   "automation.maker": () => "Only who made an automation can change it.",

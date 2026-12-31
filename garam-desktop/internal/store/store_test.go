@@ -156,8 +156,6 @@ var mayBeRead = map[string]string{
 	"0110_pressed_requests.sql": "its trigger refuses no delete, and drops rows of a table that version reads none of",
 	"0111_wait_isolation.sql":   "it sets a column that version neither reads nor writes",
 	"0112_turn_isolation.sql":   "it sets a column that version neither reads nor writes",
-	"0114_connector_asks.sql": "no screen of the release that adds it sets the value, so no card of a call is made " +
-		"for that version to read; the release that adds the screen raises oldestReader to this form (ADR-0395)",
 }
 
 // unnoticedNot are the statements that do more than add a table, an
@@ -1020,25 +1018,18 @@ func TestOpen_NumbersWhatTheChatsHeldBeforeTheirChangesWereNumbered(t *testing.T
 	assert.Equal(t, []string{"message m1", "message m2", "work m1", "chat mira", "card c1"}, got)
 }
 
-// An app of the form before the changes were numbered opens the database
-// without running a migration, and writes on it.
-func TestOpen_NumbersWhatAVersionBeforeTheNumbersWrites(t *testing.T) {
+// What is written with no number of its own, as a version from before the
+// numbers writes it, is numbered by the database.
+func TestOpen_NumbersWhatIsWrittenWithoutANumber(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "hub.db")
 	db, err := store.Open(t.Context(), path)
 	require.NoError(t, err)
 	require.NoError(t, db.Close())
-	files, err := filepath.Glob("migrations/*.sql")
-	require.NoError(t, err)
-	before := slices.Index(files, filepath.Join("migrations", "0088_chat_changes.sql"))
-	require.Positive(t, before)
 
 	db, err = sql.Open("sqlite", path+"?_pragma=foreign_keys(1)")
 	require.NoError(t, err)
 	db.SetMaxOpenConns(1)
 	t.Cleanup(func() { _ = db.Close() })
-	var oldest int
-	require.NoError(t, db.QueryRow("SELECT form FROM oldest_reader").Scan(&oldest))
-	require.LessOrEqual(t, oldest, before, "that version opens it")
 	_, err = db.Exec(`INSERT OR IGNORE INTO participants (id, kind, name, role) VALUES ('owner', 'bot', 'owner', 'x'), ('mira', 'bot', 'mira', 'x')`)
 	require.NoError(t, err)
 	repository := messagesqlite.New(db)

@@ -26,12 +26,22 @@ export const botsEn = {
   "usage.readFailed": "Couldn’t read the bot stops: {reason}",
 
   "botConnectors.add": "Add",
+  "botConnectors.allow": "Always allow",
+  "botConnectors.allowNote": "Uses it without asking",
+  "botConnectors.ask": "Always ask",
+  "botConnectors.askNote": "Asks before it sends or changes anything",
   "botConnectors.blocked":
     "Your organization blocks this, so this bot cannot use it.",
+  "botConnectors.byHand":
+    "You added this server yourself, so every call of it is asked.",
+  "botConnectors.chatOnly":
+    "A bot asks only in work begun in your chat with it. In other work such a call is refused.",
   "botConnectors.github": "Reads and writes repositories and issues",
   "botConnectors.notIsolated":
     "This bot is not isolated, so it uses this without asking. Turn on isolation to make it ask.",
+  "botConnectors.setFailed": "Couldn’t change it: {reason}",
   "botConnectors.signInAgain": "Sign in again to use it.",
+  "botConnectors.valueNamed": "{name}: allow or ask",
   "botConnectors.takeBack": "Take back",
   "botConnectors.title": "Connectors",
   "botConnectors.none": "No connectors yet.",

@@ -420,6 +420,9 @@ export const hubCore = {
   giveConnector: async (id: string, bot: string) => {
     await ConnectorService.Give(id, bot);
   },
+  setConnectorAsks: async (id: string, bot: string, asks: boolean) => {
+    await ConnectorService.SetAsks(id, bot, asks);
+  },
   takeBackConnector: async (id: string, bot: string) => {
     await ConnectorService.TakeBack(id, bot);
   },

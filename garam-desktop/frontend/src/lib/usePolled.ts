@@ -15,6 +15,8 @@ export function usePolled<T>(read: () => Promise<T>, every = REFRESH_MS) {
   const [failure, setFailure] = useState<string>();
   // Counted up to read at once.
   const [asked, setAsked] = useState(0);
+  // Which asking the last answer was of.
+  const [answered, setAnswered] = useState(0);
 
   useEffect(() => {
     let current = true;
@@ -25,6 +27,7 @@ export function usePolled<T>(read: () => Promise<T>, every = REFRESH_MS) {
           (answer) => {
             if (!current) return;
             setData(() => answer);
+            setAnswered(asked);
             setFailure(undefined);
           },
           (error) => current && setFailure(message(error)),
@@ -41,5 +44,7 @@ export function usePolled<T>(read: () => Promise<T>, every = REFRESH_MS) {
   }, [read, every, asked]);
 
   const refresh = useCallback(() => setAsked((n) => n + 1), []);
-  return { data, failure, refresh };
+  // Nothing was answered since refresh was last called.
+  const stale = answered !== asked;
+  return { data, failure, refresh, stale };
 }

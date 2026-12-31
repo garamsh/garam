@@ -146,6 +146,15 @@ func (r *Repository) Waits(ctx context.Context, bot string) ([]message.Wait, err
 	return r.waits(ctx, "bot = ? AND ", bot)
 }
 
+// KeepWaitUnder implements message.Repository.
+func (r *Repository) KeepWaitUnder(ctx context.Context, bot, id, isolation string) error {
+	if _, err := r.db.ExecContext(ctx,
+		"UPDATE wake_events SET isolation = ? WHERE bot = ? AND ref = ? AND due > 0", isolation, bot, id); err != nil {
+		return errorx.Wrap(err, "keep the wait's isolation")
+	}
+	return nil
+}
+
 // HeldWaits implements message.Repository.
 func (r *Repository) HeldWaits(ctx context.Context) ([]message.Wait, error) {
 	return r.waits(ctx, "")

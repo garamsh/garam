@@ -263,7 +263,7 @@ func (r *Repository) Untaken(ctx context.Context) ([]message.Task, error) {
 // tasks answers the tasks where holds, oldest first.
 func (r *Repository) tasks(ctx context.Context, where string, args ...any) (all []message.Task, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT "+columns+", t.bot, t.state, t.started_at IS NOT NULL, t.reason, t.moved_to, t.restarted, t.began, t.stop, COALESCE(t.news_at, 0), t.marks, t.stopped_for_memory FROM tasks t JOIN messages m ON m.id = t.message "+
+		"SELECT "+columns+", t.bot, t.state, t.started_at IS NOT NULL, t.reason, t.moved_to, t.restarted, t.began, t.stop, COALESCE(t.news_at, 0), t.marks, t.stopped_for_memory, t.isolation FROM tasks t JOIN messages m ON m.id = t.message "+
 			"WHERE "+where+" ORDER BY m.seq", args...)
 	if err != nil {
 		return nil, fmt.Errorf("list the tasks: %w", err)
@@ -272,9 +272,11 @@ func (r *Repository) tasks(ctx context.Context, where string, args ...any) (all 
 	for rows.Next() {
 		var t message.Task
 		var news int64
-		if err := scan(rows, &t.Message, &t.Bot, &t.State, &t.Started, &t.Reason, &t.MovedTo, &t.Restarted, &t.Began, &t.StopAsked, &news, &t.Marks, &t.StoppedForMemory); err != nil {
+		var under sql.NullString
+		if err := scan(rows, &t.Message, &t.Bot, &t.State, &t.Started, &t.Reason, &t.MovedTo, &t.Restarted, &t.Began, &t.StopAsked, &news, &t.Marks, &t.StoppedForMemory, &under); err != nil {
 			return nil, fmt.Errorf("list the tasks: %w", err)
 		}
+		t.Under, t.UnderKept = under.String, under.Valid
 		if news != 0 {
 			t.NewsAt = time.UnixMilli(news).UTC()
 		}
@@ -294,6 +296,14 @@ func (r *Repository) Given(ctx context.Context, id string) error {
 	})
 	if err != nil {
 		return fmt.Errorf("record the given task: %w", err)
+	}
+	return nil
+}
+
+// KeepTurnUnder implements message.Repository.
+func (r *Repository) KeepTurnUnder(ctx context.Context, id, isolation string) error {
+	if _, err := r.db.ExecContext(ctx, "UPDATE tasks SET isolation = ? WHERE message = ? AND isolation IS NULL", isolation, id); err != nil {
+		return fmt.Errorf("record the isolation of the turn: %w", err)
 	}
 	return nil
 }

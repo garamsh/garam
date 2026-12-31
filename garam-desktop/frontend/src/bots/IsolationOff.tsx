@@ -38,10 +38,7 @@ export function IsolationOff({
   const [working, setWorking] = useState(false);
   const [said, setSaid] = useState<string>();
 
-  const fail = useCallback(
-    (error: unknown) => setSaid(message(error, t)),
-    [t],
-  );
+  const fail = useCallback((error: unknown) => setSaid(message(error, t)), [t]);
   const look = useCallback(
     () => core.previewIsolationOff(bot).then(setPreview, fail),
     [core, bot, fail],
@@ -56,9 +53,8 @@ export function IsolationOff({
     }, fail);
     core.automationRows().then((rows) => {
       setWebhooks(
-        rows.filter(
-          (row) => row.bot === bot && row.automation?.spec.webhook,
-        ).length,
+        rows.filter((row) => row.bot === bot && row.automation?.spec.webhook)
+          .length,
       );
     }, fail);
   }, [core, bot, look, fail]);
@@ -158,9 +154,7 @@ export function IsolationOff({
         {((preview?.stops?.length ?? 0) > 0 || webhooks > 0) && (
           <Part title={t("unisolate.stops")}>
             {!!preview?.stops?.length && (
-              <p>
-                {t("unisolate.seats", { names: preview.stops.join(", ") })}
-              </p>
+              <p>{t("unisolate.seats", { names: preview.stops.join(", ") })}</p>
             )}
             {webhooks > 0 && (
               <p>{t("unisolate.webhooks", { count: String(webhooks) })}</p>

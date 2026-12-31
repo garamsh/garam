@@ -17,9 +17,10 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
- * Off turns the isolation of bots off behind one password. A bot with a
- * task in hand is stopped only where stop says the owner chose so.
- * Where a step fails each bot goes on as it was.
+ * Off turns the isolation of bots off behind one password, once no turn
+ * of theirs is given or waits. A bot with such a turn is stopped only
+ * where stop says the owner chose so, and none is given one until the
+ * switch is over. Where a step fails each bot goes on as it was.
  */
 export function Off(bots: string[] | null, stop: boolean): $CancellablePromise<$models.IsolationSwitch> {
     return $Call.ByID(2305490782, bots, stop);

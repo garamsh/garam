@@ -228,6 +228,12 @@ type Service interface {
 	// DeleteChat deletes the owner's chat with a participant: the words,
 	// their files and the engine's records. The bot and its memory stay.
 	DeleteChat(ctx context.Context, with string) (Deletion, error)
+	// Turns answers the identifiers of bot's tasks that have not ended,
+	// given or waiting.
+	Turns(ctx context.Context, bot string) ([]string, error)
+	// HoldTurns has no task of bots given until release is called. It
+	// is for one switch at a time.
+	HoldTurns(bots []string) (release func())
 	// Deliver moves every bot's task one step on and answers the replies
 	// it kept. A daemon that cannot be asked is no error: the tasks wait.
 	// Only one call may run at a time.
@@ -274,6 +280,8 @@ type service struct {
 	// done with it, so that a chat is not deleted while a task of it is
 	// being given: a bot's id to its *sync.Mutex.
 	delivering sync.Map
+	// switching holds the bots that are given no task (HoldTurns).
+	switching sync.Map
 	// refused holds why a stop kept for later was refused, a message's
 	// id to the error's code, until another stop is asked of it. The
 	// page is told of it while the work runs, so it is not stored.

@@ -1187,11 +1187,19 @@ for. No webhook is made for such a bot, and one there
 is deleted. In developer mode, where the daemon runs every bot so and
 names none, a webhook is refused and kept, and its requests wait until
 the mode is off. A wait of its own wakes it, as a meeting of the owner's
-does. A wait is kept with how its bot's isolation stood when it was
-made, the bot's identity and when it was last switched, and is dropped
-once that reads otherwise; while it cannot be read the wait wakes
-nobody. An errand's call is refused where the owner's bot runs without
-isolation by then. Owner-made GitHub automations are not in ADR 0451 decision 11's
+does. A wait is kept with how its bot's isolation stood when the turn
+that asked for it was first given, the bot's identity and when it was
+last switched, and that value is empty for a bot never switched; where
+the daemon did not tell it then, it is read when the wait is asked for. A
+wait is dropped once it reads otherwise, and one line in the bot's chat says which waits ended and
+why; the line gives no task. While it cannot be read the wait wakes
+nobody, and so it is at a daemon that says a bot runs without isolation
+and not since when. A wait kept before waits held the value counts as
+switched only where its bot runs without isolation. The daemon is asked
+once a pass for each bot that holds a wait, outside the lock that sends
+and tool calls take, and after one it does not answer for no other is
+asked until the next pass. An errand's call is refused where the owner's
+bot runs without isolation by then. Owner-made GitHub automations are not in ADR 0451 decision 11's
 table: they carry no outside text, and outside events decide only when
 they run. They do not reach what the bot itself
 once answered, which a new conversation of its engine is given again.
@@ -1234,9 +1242,10 @@ refuse such a bot when they are built (decision 16).
   asks once which should not be.
 - One service switches a bot's isolation, so every way of switching
   takes the same steps. Turning it off asks for no password where the
-  bot may not run so or has neither a login of its own nor a key, and
-  stops a bot with a task in hand only on the owner's word. It holds the
-  seats' bots stopped before the password, runs the package's program
+  bot may not run so or has neither a login of its own nor a key, or
+  while a turn of it is given or waits: those are stopped, and a bot with
+  a task in hand with them, only on the owner's word. No turn of it is
+  given until the switch is over. It holds the seats' bots stopped before the password, runs the package's program
   under it, waits for the daemon to say the bot runs so, and then ends
   the bot's webhooks. A step that fails leaves each bot as it was.
   Turning it on asks for nothing, then signs out and removes the bot's

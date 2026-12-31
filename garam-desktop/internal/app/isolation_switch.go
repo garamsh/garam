@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
@@ -91,6 +92,13 @@ type switchedSeats interface {
 	HoldSeats(ctx context.Context) (release func(resume bool) error, err error)
 }
 
+// switchedTurns is what the switch asks of the hub's tasks.
+type switchedTurns interface {
+	HoldTurns(bots []string) (release func())
+	Turns(ctx context.Context, bot string) ([]string, error)
+	StopWork(ctx context.Context, id string) error
+}
+
 // IsolationSwitchService turns bots' isolation off and on, in the order
 // of ADR-0451 decisions 21 and 22. Every way of switching goes through
 // it.
@@ -98,6 +106,7 @@ type IsolationSwitchService struct {
 	runner Runner
 	place  switchedPlace
 	seats  switchedSeats
+	turns  switchedTurns
 	// name is what the system's window shows of a bot.
 	name func(ctx context.Context, bot string) (string, error)
 	// purge ends what a bot without isolation may not have, webhooks
@@ -112,10 +121,10 @@ type IsolationSwitchService struct {
 // isolation may not have.
 func NewIsolationSwitchService(
 	runner Runner, client *place.Client, registered registeredbot.Service,
-	participants participant.Service, purge func(),
+	participants participant.Service, messages message.Service, purge func(),
 ) *IsolationSwitchService {
 	return &IsolationSwitchService{
-		runner: runner, place: client, seats: registered, purge: purge,
+		runner: runner, place: client, seats: registered, turns: messages, purge: purge,
 		name: func(ctx context.Context, bot string) (string, error) {
 			one, err := participants.Resolve(ctx, bot)
 			return one.Name, err
@@ -131,6 +140,10 @@ func (s *IsolationSwitchService) Preview(ctx context.Context, bot string) Isolat
 	if refused != nil && refused.Outcome != SwitchNeedsSignIn {
 		return *refused
 	}
+	unended, err := s.unended(ctx, []string{bot})
+	if err != nil {
+		return IsolationSwitch{Outcome: SwitchFailed, Bot: bot, Detail: err.Error()}
+	}
 	running, err := s.runningSeats(ctx)
 	if err != nil {
 		return IsolationSwitch{Outcome: SwitchFailed, Bot: bot, Detail: err.Error()}
@@ -139,7 +152,7 @@ func (s *IsolationSwitchService) Preview(ctx context.Context, bot string) Isolat
 	switch {
 	case refused != nil:
 		answer = *refused
-	case len(busy) > 0:
+	case len(busy) > 0 || len(unended) > 0:
 		answer.Outcome = SwitchBusy
 	}
 	for _, one := range running {
@@ -152,9 +165,10 @@ func (s *IsolationSwitchService) Preview(ctx context.Context, bot string) Isolat
 	return answer
 }
 
-// Off turns the isolation of bots off behind one password. A bot with a
-// task in hand is stopped only where stop says the owner chose so.
-// Where a step fails each bot goes on as it was.
+// Off turns the isolation of bots off behind one password, once no turn
+// of theirs is given or waits. A bot with such a turn is stopped only
+// where stop says the owner chose so, and none is given one until the
+// switch is over. Where a step fails each bot goes on as it was.
 func (s *IsolationSwitchService) Off(ctx context.Context, bots []string, stop bool) IsolationSwitch {
 	s.one.Lock()
 	defer s.one.Unlock()
@@ -165,8 +179,21 @@ func (s *IsolationSwitchService) Off(ctx context.Context, bots []string, stop bo
 	if refused != nil {
 		return *refused
 	}
-	if len(busy) > 0 && !stop {
-		return IsolationSwitch{Outcome: SwitchBusy, Bot: busy[0]}
+	release := s.turns.HoldTurns(bots)
+	defer release()
+	unended, err := s.unended(ctx, bots)
+	if err != nil {
+		return IsolationSwitch{Outcome: SwitchFailed, Detail: err.Error()}
+	}
+	if !stop {
+		for _, bot := range bots {
+			if slices.Contains(busy, bot) || len(unended[bot]) > 0 {
+				return IsolationSwitch{Outcome: SwitchBusy, Bot: bot}
+			}
+		}
+	}
+	if err := s.endTurns(ctx, bots, unended); err != nil {
+		return IsolationSwitch{Outcome: SwitchFailed, Detail: err.Error()}
 	}
 	running, err := s.runningSeats(ctx)
 	if err != nil {
@@ -188,7 +215,7 @@ func (s *IsolationSwitchService) Off(ctx context.Context, bots []string, stop bo
 		}
 		stopped = append(stopped, bot)
 	}
-	release, err := s.seats.HoldSeats(ctx)
+	resume, err := s.seats.HoldSeats(ctx)
 	if err != nil {
 		stopped = append(stopped, running...)
 		return IsolationSwitch{Outcome: SwitchFailed, Detail: err.Error()}
@@ -198,7 +225,7 @@ func (s *IsolationSwitchService) Off(ctx context.Context, bots []string, stop bo
 	// deferred last, to end before what was stopped is started.
 	switched := false
 	defer func() {
-		if err := release(!switched); err != nil {
+		if err := resume(!switched); err != nil {
 			slog.ErrorContext(ctx, "the seats' bots were not all taken off their pause", "error", err)
 		}
 		if !switched {
@@ -252,6 +279,45 @@ func (s *IsolationSwitchService) On(ctx context.Context, bots []string) Isolatio
 		}
 	}
 	return answer
+}
+
+// unended are the turns of each of bots that have not ended.
+func (s *IsolationSwitchService) unended(ctx context.Context, bots []string) (map[string][]string, error) {
+	turns := map[string][]string{}
+	for _, bot := range bots {
+		ids, err := s.turns.Turns(ctx, bot)
+		if err != nil {
+			return nil, err
+		}
+		if len(ids) > 0 {
+			turns[bot] = ids
+		}
+	}
+	return turns, nil
+}
+
+// endTurns stops turns and waits until no turn of bots has not ended.
+func (s *IsolationSwitchService) endTurns(ctx context.Context, bots []string, turns map[string][]string) error {
+	for _, ids := range turns {
+		for _, id := range ids {
+			if err := s.turns.StopWork(ctx, id); err != nil && !errors.Is(err, message.ErrEnded) {
+				return fmt.Errorf("stop a turn: %w", err)
+			}
+		}
+	}
+	ctx, cancel := context.WithTimeout(ctx, s.wait)
+	defer cancel()
+	for {
+		left, err := s.unended(ctx, bots)
+		if err == nil && len(left) == 0 {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return errors.Join(errors.New("a turn of the bot has not ended"), err)
+		case <-time.After(s.look):
+		}
+	}
 }
 
 // runningSeats are the seats' bots that run now.
@@ -384,7 +450,7 @@ func (s *IsolationSwitchService) removeLogin(ctx context.Context, identity strin
 
 // run has the packaged program write, or remove, the entries of args.
 func (s *IsolationSwitchService) run(ctx context.Context, verb string, args []string) IsolationSwitch {
-	output, err := s.runner.Run(ctx, "pkexec", append([]string{daemonCommand, verb}, args...)...)
+	output, err := s.runner.Run(ctx, "pkexec", append([]string{daemonCommand, verb, "--"}, args...)...)
 	result, detail := classify(output, err)
 	switch result {
 	case askRan:

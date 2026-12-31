@@ -380,6 +380,7 @@ export function BotProfile({
     <BotSettings
       core={core}
       bot={bot}
+      called={called}
       now={now}
       changed={changed}
       restart={() => setAsking("restart")}

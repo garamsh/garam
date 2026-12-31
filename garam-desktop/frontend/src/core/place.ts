@@ -2,7 +2,6 @@ import { Browser, Clipboard, Events } from "@wailsio/runtime";
 
 import type * as daemon from "../../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import {
-  SwitchOutcome,
   CloudService,
   DaemonService,
   EngineService,

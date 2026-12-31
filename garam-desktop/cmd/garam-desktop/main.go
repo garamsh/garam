@@ -62,6 +62,10 @@ func main() {
 		fmt.Println(update.VersionLine(versions.App, cmp.Or(app.Version, "none")))
 		return
 	}
+	// The app never runs as root, whatever started it.
+	if os.Geteuid() == 0 {
+		log.Fatal("garam-desktop does not run as root")
+	}
 	if len(os.Args) > 1 && os.Args[1] == egress.KeeperCommand {
 		if err := keepEgress(os.Args[2:]); err != nil {
 			log.Fatal(err)
@@ -289,7 +293,7 @@ func main() {
 			}, hub.Registered, app.WithChats(chats), app.WithPauses(hub.Errands), app.WithSpent(hub.Secrets.Spent), app.WithSecrets(hub.Secrets))),
 			app.Bound(app.NewBotStatusService(local, hub.Participants, hub.Board, hub.Material)),
 			app.Bound(app.NewIsolationSwitchService(app.ExecRunner{}, local, hub.Registered,
-				hub.Participants, hub.Automations.Purge)),
+				hub.Participants, hub.Messages, hub.Automations.Purge)),
 			app.Bound(app.NewMaterialService(hub.Material)),
 			app.Bound(app.NewLoginService(local)),
 			app.Bound(app.NewEngineAccountService(local, func(folder string) error {

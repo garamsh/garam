@@ -94,6 +94,8 @@ jobs:
     timeout-minutes: 90
     env:
       SNAPSHOT: ${{ needs.plan.outputs.snapshot }}
+      # Where the publication puts the packages' sources, which the system's list of them says.
+      SOURCES: ${{ vars.RELEASES_PUBLIC }}/garam/linux-system/sources
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -107,8 +109,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends mmdebstrap squashfs-tools cryptsetup-bin cpio zstd
       - if: matrix.arch == 'amd64'
         run: make -C packaging/linux-system check
-      - run: make -C packaging/linux-system build SNAPSHOT="$SNAPSHOT"
-      - run: make -C packaging/linux-system reproducible SNAPSHOT="$SNAPSHOT"
+      - run: make -C packaging/linux-system build SNAPSHOT="$SNAPSHOT" SOURCES="$SOURCES"
+      - run: make -C packaging/linux-system reproducible SNAPSHOT="$SNAPSHOT" SOURCES="$SOURCES"
       # The packages it was made of, also where they are not the ones written down.
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -198,6 +200,11 @@ jobs:
         with:
           pattern: linux-*
           path: builds
+      # Before the key is read: it fetches what others publish (ADR-0493).
+      - name: Fetch the sources of the packages
+        env:
+          SNAPSHOT: ${{ needs.plan.outputs.snapshot }}
+        run: packaging/linux-system/sources.sh "$SNAPSHOT" builds
       - name: Sign the list
         env:
           PACKAGES_SIGNING_KEY: ${{ secrets.PACKAGES_SIGNING_KEY }}

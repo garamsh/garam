@@ -3,23 +3,26 @@
 # needs Go, KVM and QEMU. SNAPSHOT builds from that date in place of the one written down. `check`
 # holds the signing and publishing of the list, and the plan of a run, to what they refuse.
 SNAPSHOT ?=
+# The address the packages' sources are published at, which <out>/source/sources says.
+SOURCES ?= https://dl.garam.sh/garam/linux-system/sources
 OUT ?= out
 TEST_DISK ?= $(OUT)/test-disk.img
 
 .PHONY: build reproducible test-disk test check
 
 build:
-	sudo ./build.sh $(OUT) $(SNAPSHOT)
+	sudo SOURCES=$(SOURCES) ./build.sh $(OUT) $(SNAPSHOT)
 	sudo chown -R "$$(id -u):$$(id -g)" $(OUT)
 
 # The same inputs make the same files: a second build, compared with the one in OUT.
 reproducible:
-	sudo ./build.sh $(OUT)/again $(SNAPSHOT)
+	sudo SOURCES=$(SOURCES) ./build.sh $(OUT)/again $(SNAPSHOT)
 	cd $(OUT) && sha256sum macos/* windows/* source/* >sums && cd again && sha256sum -c ../sums
 	sudo rm -rf $(OUT)/again
 
 check:
 	./test/list.sh
+	./test/sources.sh
 	./test/plan.sh
 
 test-disk:

@@ -166,8 +166,19 @@ const BY_REASON: Record<string, () => string> = {
   change_refused: () =>
     "Your change is saved but the policy service refused it, so it will not take effect on its own. Don't repeat the request; ask whoever runs garam to look at it.",
   "chat.answered": () => "This was already answered.",
+  "chat.call_card": () => "Answer this with the buttons on the card itself.",
   "chat.card_changed": () => "What this asks has changed. Look at it again.",
   "chat.card_withdrawn": () => "The bot asked again and took this one back.",
+  "connection.blocked": () => "Blocked by a rule.",
+  "connection.call_changed": () =>
+    "What this asks has changed. Look at it again.",
+  "connection.no_value": () =>
+    "garam cannot ask before this bot uses this connection.",
+  "connection.not_allowed": () =>
+    "This connection is not open to this bot. An administrator can change that.",
+  "connection.reconnect_needed": () => "Connect this app again first.",
+  "connection.same_service": () =>
+    "This bot already has this service another way. Remove that one first.",
   cluster_subscription: () =>
     "A bot that runs on a cluster reaches its model with an API key. Set it to sign in with an API key.",
   cluster_update_needed: () =>
@@ -197,6 +208,55 @@ const BY_REASON: Record<string, () => string> = {
   "name.unseen": () => "The name has a character it can't hold.",
   no_model_route: () =>
     "Register a model route and its key on the cluster first. The bot reaches its model through them, so it isn't made without one.",
+  org_export_busy: () =>
+    "There is no room to prepare another file right now. Try again later.",
+  "email.address_reserved": () => "This name is reserved. Choose another.",
+  "email.address_used": () =>
+    "This address was already given out. Choose another.",
+  "email.confirmation_limit": () =>
+    "Too many confirmation emails today. Try again tomorrow.",
+  "email.domain_in_use": () =>
+    "This domain already receives mail. Use a subdomain so that mail is not interrupted.",
+  "email.domain_limit": () =>
+    "No more domains can be added now. Remove one, or try again later.",
+  "email.attachment": () => "Attach a page or a file of this organization.",
+  "email.domain_name": () => "This domain can't be connected. Check the name.",
+  "email.domain_state": () =>
+    "The domain isn't ready for this. Check its records.",
+  "email.has_responsible": () =>
+    "Someone is responsible for this email. Only they can change it.",
+  "email.looked_recently": () =>
+    "The records were just checked. Try again in a minute.",
+  "email.off": () => "Email is off for this bot.",
+  "email.registration_ended": () =>
+    "This bot's registration ended. An administrator names who reads its email.",
+  "email.reader": () => "Only active members and teams can be added.",
+  "email.recipient_reported": () =>
+    "This address reported an email as spam. It can't be written to again.",
+  "email.recipient_returned": () =>
+    "An email to this address came back. An administrator can allow it again.",
+  "email.recipient_self": () => "This address forwards to the bot itself.",
+  "email.responsible": () =>
+    "This person can't be responsible for the bot's email.",
+  "email.send_changed": () =>
+    "This email changed. Read it again before you answer.",
+  "email.send_limit": () => "Too many emails in 24 hours. Try again later.",
+  "email.send_state": () => "This email was already answered.",
+  "email.settings_changed": () =>
+    "Someone changed these settings. Look at them again.",
+  "email.sending_stopped": () =>
+    "Sending is stopped for your organization. Contact support.",
+  "email.too_large": () =>
+    "Too many recipients, or the attachments are too large.",
+  email_unconfigured: () => "Email isn't set up here.",
+  org_export_limit: () =>
+    "3 files were already started in the last 24 hours. Try again later.",
+  org_export_preparing: () =>
+    "A file is already being prepared. Wait for it, or cancel it first.",
+  org_export_state: () =>
+    "This file has changed meanwhile. Look at the list again.",
+  org_export_unconfigured: () =>
+    "This garam can't make a file of the company's data: it keeps no files. Whoever runs garam sets it up.",
   preview_unconfigured: () =>
     "This garam doesn't serve previews of a bot's ports. Whoever runs garam sets it up.",
   "order.maker_deleted": () =>
@@ -228,6 +288,8 @@ const BY_REASON: Record<string, () => string> = {
     "Choose a time that comes round at most every five minutes.",
   "automation.too_many": () =>
     "You have 20 automations with this bot. Delete one first.",
+  "bot.answerer": () =>
+    "Choose an active member. A registered bot's owner answers for it.",
   "bot.run_over": () => "This work ended already.",
   "bot.run_state": () =>
     "Only work that was cut off or set aside can be started again.",
@@ -247,6 +309,8 @@ const BY_REASON: Record<string, () => string> = {
   "skill.text": () =>
     "The bots can't be given this text. Make sure it isn't empty or too long and has no hidden characters.",
   "skill.too_many": () => "50 skills are on. Switch one off first.",
+  staff_grant_over: () =>
+    "This access has ended. Allow it again if it is still needed.",
   suspend_self: () =>
     "You can't suspend yourself. Ask another owner or admin to do it.",
   "cowork.tasks_moving": () =>
@@ -311,7 +375,14 @@ export const MAPPED_REASONS: readonly string[] = Object.keys(BY_REASON);
  * and `chat.asked` refuse a bot's card, and no screen is told.
  * `bot.no_asker`, `bot.no_run`, `bot.outside_words`, `bot.started`,
  * `bot.too_deep`, `wait.time` and `wait.too_many` refuse a bot, or the
- * place that runs it, and no screen is told.
+ * place that runs it, and no screen is told. So do
+ * `connection.arguments_too_large`, `connection.call_limit`,
+ * `connection.no_token`, `connection.nobody_answers`,
+ * `connection.not_given`, `connection.person_only`,
+ * `connection.request_reused` and
+ * `connection.too_many_asks`, which refuse a bot or its gateway.
+ * `email.send_reused` refuses a bot's send, and no screen is told.
+ * `bot.run_restricted` refuses a bot's run, and no screen is told.
  * `other_site` refuses a cookie's write made from another origin, which
  * a screen of garam's own does not make.
  *
@@ -336,11 +407,21 @@ export const MAPPED_REASONS: readonly string[] = Object.keys(BY_REASON);
 export const UNMAPPED_REASONS: readonly string[] = [
   "bot.no_asker",
   "bot.no_run",
+  "bot.run_restricted",
   "bot.outside_words",
   "bot.started",
   "bot.too_deep",
   "chat.asked",
   "chat.no_turn",
+  "connection.arguments_too_large",
+  "connection.call_limit",
+  "connection.no_token",
+  "connection.nobody_answers",
+  "connection.person_only",
+  "connection.not_given",
+  "connection.request_reused",
+  "connection.too_many_asks",
+  "email.send_reused",
   "id_token_rejected",
   "invalid_dpop_proof",
   "other_site",

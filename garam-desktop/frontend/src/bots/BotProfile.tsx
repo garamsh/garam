@@ -15,6 +15,7 @@ import { MessageSquareIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useDropDraftsTo } from "../chat/drafts";
 
+import { PartsNotice } from "./PartsNotice";
 import { declaredAI, useAIWords } from "./botAI";
 import { BotScreen } from "./BotScreen";
 import { BotSettings } from "./BotSettings";
@@ -493,6 +494,7 @@ export function BotProfile({
           show={setTab}
           doing={
             <div className="flex flex-col">
+              <PartsNotice bot={name} />
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 pb-3 text-[13px] text-muted-foreground">
                 {head}
                 <PlaceTag />

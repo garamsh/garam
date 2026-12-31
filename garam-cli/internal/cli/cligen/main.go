@@ -62,6 +62,9 @@ type config struct {
 	Headers map[string]string   `yaml:"headers"`
 	Rows    map[string]string   `yaml:"rows"`
 	Pending []string            `yaml:"pending"`
+	// Withheld names the parameters of an operation that its command has
+	// no flag for.
+	Withheld map[string][]string `yaml:"withheld"`
 }
 
 func main() {
@@ -387,6 +390,8 @@ type command struct {
 	FromOrg bool
 	Secrets []string
 	Headers map[string]string
+	// Withheld are the parameters it has no flag for.
+	Withheld []string
 }
 
 var camel = regexp.MustCompile(`^[a-z]+`)
@@ -405,6 +410,7 @@ func (t target) place(ops []operation, cfg config) ([]command, error) {
 	for list, names := range map[string][]string{
 		"exclude": keys(cfg.Exclude), "hand": keys(cfg.Hand), "secrets": keys(cfg.Secrets),
 		"names": keys(cfg.Names), "rows": keys(cfg.Rows), "pending": cfg.Pending,
+		"withheld": keys(cfg.Withheld),
 	} {
 		for _, id := range names {
 			if !known[id] {
@@ -430,6 +436,12 @@ func (t target) place(ops []operation, cfg config) ([]command, error) {
 			continue
 		}
 		c := derive(o, cfg)
+		c.Withheld = cfg.Withheld[o.ID]
+		for _, name := range c.Withheld {
+			if !slices.ContainsFunc(o.Params, func(f field) bool { return f.Name == name }) {
+				return nil, fmt.Errorf("%s withholds %s of %s, which it does not take", t.configPath, name, o.ID)
+			}
+		}
 		if t.noun != "" {
 			c.Words = append([]string{t.noun}, c.Words...)
 		}
@@ -537,7 +549,7 @@ var %s = []apiOperation{
 		fmt.Fprintf(&b, "\t\tArgs: %#v, FromOrg: %v,\n", c.Args, c.FromOrg)
 		var fields []field
 		for _, p := range c.Params {
-			if p.In == "query" || (p.In == "header" && c.Headers[p.Name] == "") {
+			if !contains(c.Withheld, p.Name) && (p.In == "query" || (p.In == "header" && c.Headers[p.Name] == "")) {
 				fields = append(fields, p)
 			}
 		}

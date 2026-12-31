@@ -160,7 +160,7 @@ export function SharedPageScreen({
   return (
     <article className="mx-auto w-full max-w-3xl px-9 py-8">
       <div className="flex items-start justify-between gap-3">
-        <h1 className="text-3xl font-bold break-words">{name}</h1>
+        <h1 className="page-title break-words">{name}</h1>
         <Button variant="outline" onClick={() => setExporting(true)}>
           {t("cowork.export")}
         </Button>

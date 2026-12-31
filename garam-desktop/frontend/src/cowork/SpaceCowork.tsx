@@ -37,6 +37,7 @@ import { withoutFiles, withoutTasks } from "./coworkModel";
 import { useT } from "../i18n";
 import { InColumn } from "../menu/ListColumn";
 import { Toast, type Undoable } from "../components/Toast";
+import { SharedGroup, SharedPageScreen, useSharedWithMe } from "./SharedWithMe";
 import { useRead } from "../lib/useRead";
 import { type Place, keptFor, type CoworkOpening } from "./coworkKept";
 import { useFavorites } from "./useFavorites";
@@ -237,6 +238,7 @@ export function SpaceCowork({
   const plain = Object.fromEntries(
     withoutFiles(withoutTasks(Object.values(pages))).map((p) => [p.id, p]),
   );
+  const shared = useSharedWithMe(core, space, plain);
   // A skill's page: one under the skills' page, or one applied before,
   // wherever it was moved since.
   const skillOf = (id: string) => {
@@ -342,55 +344,73 @@ export function SpaceCowork({
               </MenuProvider>
             )}
             {listed(
-              <PageTree
-                pages={plain}
-                current={starting ? null : current}
-                skills={
-                  skills.data && { current: starting, onOpen: startSkills }
-                }
-                roleOn={(p) => (port.stored(p.id)?.role as never) ?? null}
-                rules={{ owner: space === "" ? OWNER : "", orgDefault: "edit" }}
-                onOpen={go}
-                onNewPage={(parent) => void newPage(parent)}
-                iconOf={(p) => kindIcon(port.stored(p.id)?.kind)}
-                onMove={(to) => moveAndSay(to.id, to.parent, to.before)}
-                onTrash={(id) => void trashFromTree(id)}
-                onFolder={folders ? setFolder : undefined}
-                mayBeFolder={mayBeFolder}
-                sections={{
-                  menu: menu ?? EMPTY_MENU,
-                  onMenu: changeMenu,
-                  mayCreate: true,
-                  onNewTop: () => void newPage(null),
-                  onNewFolder: folders
-                    ? (parent) => void newFolder(parent)
-                    : undefined,
-                  onRename: (id) => {
-                    setMade(id);
-                    go(id);
-                  },
-                }}
-                onPickMove={(child) =>
-                  openPalette(
-                    (picked) => {
-                      if (typeof picked === "string")
-                        moveAndSay(child, picked, null);
+              <>
+                <PageTree
+                  pages={shared.tree}
+                  current={starting ? null : current}
+                  skills={
+                    skills.data && { current: starting, onOpen: startSkills }
+                  }
+                  roleOn={(p) => (port.stored(p.id)?.role as never) ?? null}
+                  rules={{
+                    owner: space === "" ? OWNER : "",
+                    orgDefault: "edit",
+                  }}
+                  onOpen={go}
+                  onNewPage={(parent) => void newPage(parent)}
+                  iconOf={(p) => kindIcon(port.stored(p.id)?.kind)}
+                  onMove={(to) => moveAndSay(to.id, to.parent, to.before)}
+                  onTrash={(id) => void trashFromTree(id)}
+                  onFolder={folders ? setFolder : undefined}
+                  mayBeFolder={mayBeFolder}
+                  sections={{
+                    menu: menu ?? EMPTY_MENU,
+                    onMenu: changeMenu,
+                    mayCreate: true,
+                    onNewTop: () => void newPage(null),
+                    onNewFolder: folders
+                      ? (parent) => void newFolder(parent)
+                      : undefined,
+                    onRename: (id) => {
+                      setMade(id);
+                      go(id);
                     },
-                    {
-                      allow: moveTargets(pages, child, (to) =>
-                        canEdit((port.stored(to.id)?.role as Role) ?? null),
-                      ),
-                      top: () => moveAndSay(child, null, null),
-                    },
-                  )
-                }
-                onDuplicate={duplicateFromTree}
-                mayDuplicate={(p) => port.stored(p.id)?.kind !== "file"}
-                onFiles={(id, files, directory) => {
-                  if (directory) setFailure(env.t("folder.noDirectories"));
-                  sendToFolder(env, id, files);
-                }}
-              />,
+                  }}
+                  onPickMove={(child) =>
+                    openPalette(
+                      (picked) => {
+                        if (typeof picked === "string")
+                          moveAndSay(child, picked, null);
+                      },
+                      {
+                        allow: moveTargets(pages, child, (to) =>
+                          canEdit((port.stored(to.id)?.role as Role) ?? null),
+                        ),
+                        top: () => moveAndSay(child, null, null),
+                      },
+                    )
+                  }
+                  onDuplicate={duplicateFromTree}
+                  mayDuplicate={(p) => port.stored(p.id)?.kind !== "file"}
+                  onFiles={(id, files, directory) => {
+                    if (directory) setFailure(env.t("folder.noDirectories"));
+                    sendToFolder(env, id, files);
+                  }}
+                />
+                ,
+                <SharedGroup
+                  rows={shared.rows}
+                  failure={shared.failure}
+                  current={
+                    current ?? (place.at === "shared" ? place.share : null)
+                  }
+                  open={(row) =>
+                    row.node
+                      ? go(row.node)
+                      : move({ at: "shared", share: row.share })
+                  }
+                />
+              </>,
             )}
           </Listed>
         </InColumn>
@@ -479,6 +499,17 @@ export function SpaceCowork({
               openAt={openAt?.page === place.id ? openAt : undefined}
               unread={unread?.page === place.id ? unread : undefined}
               canvasImages={canvasImages}
+            />
+          ) : place.at === "shared" && core.sharedWithMe ? (
+            <SharedPageScreen
+              key={place.share}
+              calls={core.sharedWithMe}
+              share={place.share}
+              go={go}
+              gone={() => {
+                shared.refresh();
+                move({ at: "home" });
+              }}
             />
           ) : place.at === "trash" ? (
             <div className="px-9 py-8">

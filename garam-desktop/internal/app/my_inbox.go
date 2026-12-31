@@ -31,6 +31,8 @@ type MyInboxService struct {
 	now   func() time.Time
 	// waiting is what of this PC's waits for the owner, nil for none.
 	waiting *OwnerWaiting
+	// mail is the organizations' mail to every member, nil for none.
+	mail OrgMails
 }
 
 // MyInboxOption sets what a MyInboxService may be without.
@@ -162,6 +164,12 @@ func (s *MyInboxService) List(ctx context.Context, done bool) (inbox.List, error
 	if out.Orgs == nil {
 		out.Orgs = []worktask.OrgRead{}
 	}
+	announced, err := s.announcements(ctx)
+	if err != nil {
+		out.OrgsUnread = out.OrgsUnread || orgsUnread(err)
+		slog.WarnContext(ctx, "the organizations' mail was not read", "error", err)
+	}
+	mine.rows = append(mine.rows, announced...)
 	now := s.now()
 	yours := map[string]bool{}
 	for _, r := range mine.rows {
@@ -202,9 +210,11 @@ func together(rows []inbox.Row) {
 // this PC whose question is open is not put away, and then none of this
 // PC's rows of the call is marked.
 func (s *MyInboxService) Mark(ctx context.Context, m inbox.Marks) error {
-	var mine, theirs []string
+	var mine, theirs, announced []string
 	for _, id := range m.IDs {
-		if inbox.Own(id) {
+		if inbox.OfAnnouncement(id) {
+			announced = append(announced, id)
+		} else if inbox.Own(id) {
 			mine = append(mine, id)
 		} else {
 			theirs = append(theirs, id)
@@ -212,6 +222,16 @@ func (s *MyInboxService) Mark(ctx context.Context, m inbox.Marks) error {
 	}
 	if len(mine) > 0 {
 		if err := s.markOwn(ctx, mine, m); err != nil {
+			return refusedOwn(err)
+		}
+	}
+	if len(announced) > 0 {
+		// Nothing of such a row is asked, so its mark needs no read of it.
+		change, err := s.change(m)
+		if err == nil {
+			err = s.marks.Set(ctx, announced, change)
+		}
+		if err != nil {
 			return refusedOwn(err)
 		}
 	}
@@ -226,20 +246,30 @@ func (s *MyInboxService) Mark(ctx context.Context, m inbox.Marks) error {
 var errLaterFar = errorx.NewWithCode(errorx.KindInvalidArgument, "inbox.later",
 	"a row is put off for a year at most", nil)
 
-func (s *MyInboxService) markOwn(ctx context.Context, ids []string, m inbox.Marks) error {
+// change is what m sets on a row this PC keeps the marks of.
+func (s *MyInboxService) change(m inbox.Marks) (inbox.Change, error) {
 	change := inbox.Change{Read: m.Read, Done: m.Done}
 	if m.Later != nil {
 		var later time.Time
 		if *m.Later != "" {
 			var err error
 			if later, err = time.Parse(time.RFC3339, *m.Later); err != nil {
-				return errorx.Wrap(err, "read the time to put the row off until", errorx.KindInvalidArgument)
+				return inbox.Change{}, errorx.Wrap(err, "read the time to put the row off until",
+					errorx.KindInvalidArgument)
 			}
 			if later.After(s.now().AddDate(1, 0, 0)) {
-				return errLaterFar
+				return inbox.Change{}, errLaterFar
 			}
 		}
 		change.Later = &later
+	}
+	return change, nil
+}
+
+func (s *MyInboxService) markOwn(ctx context.Context, ids []string, m inbox.Marks) error {
+	change, err := s.change(m)
+	if err != nil {
+		return err
 	}
 	// What waits on this PC is marked whether the tasks have moved or not.
 	if !s.move.Moved() && slices.ContainsFunc(ids, inbox.OfTask) {

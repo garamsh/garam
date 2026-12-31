@@ -60,6 +60,8 @@ export function ArrivalsPage({
           ...myInboxCalls,
           tasks: workTaskCalls,
           sendMail: core.sendMail,
+          participants: core.participants,
+          exchanged: core.exchanged,
           replyPage: async (org, page, thread, body) => {
             await cowork.comments!.add({ space: org, page }, { body, thread });
           },

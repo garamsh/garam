@@ -7,9 +7,11 @@ import type {
 import type { InboxPort } from "@garam/design/arrivals/port";
 
 import { MyInboxService } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
+import { Kind } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
 import type * as inbox from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/inbox";
 import type * as worktask from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/worktask";
 import type { WorkTaskCalls } from "../core/workTasks";
+import { type HubCore, OWNER } from "../core/hub";
 import { call } from "../cowork/coworkRefusal";
 
 export interface ArrivalsCalls {
@@ -17,6 +19,9 @@ export interface ArrivalsCalls {
   mark: (marks: inbox.Marks) => Promise<void>;
   tasks: Pick<WorkTaskCalls, "list" | "task" | "answer" | "comment" | "move">;
   sendMail: (to: string, body: string, repliedTo: string) => Promise<void>;
+  participants: HubCore["participants"];
+  // The mail a participant sent or received, oldest first.
+  exchanged: HubCore["exchanged"];
   // Replies to a comment of a page of an organization.
   replyPage: (
     org: string,
@@ -50,6 +55,7 @@ function whatOf(row: inbox.Row): RowWhat {
   if (type === "event")
     return (event === "mentioned" ? "mention" : event) as RowWhat;
   if (type === "mail") return "mail";
+  if (type === "announcement") return "announcement";
   if (type === "request") return "permission";
   return "question";
 }
@@ -66,6 +72,13 @@ const sender = (from: inbox.Sender): Sender => ({
   name: from.name,
   bot: from.bot,
 });
+
+// The words of the mark on a sender from outside the organization, or
+// one the server could not tell, whose message shows folded.
+const STANDINGS: Record<string, string> = {
+  out_of_org: "inbox.outOfOrg",
+  unknown: "inbox.unknownSender",
+};
 
 // The shared Inbox's port over the core's list of garam's rows and this
 // PC's. `word` says a title or a name in the app's words.
@@ -239,6 +252,45 @@ export function arrivalsPort(
       await call(
         calls.tasks.move(space, id, { move: "finish", over: task.last.id }),
       );
+    },
+    thread: async (row) => {
+      const of = raw(row);
+      if (row.what === "announcement")
+        return [
+          {
+            id: of.id,
+            from: row.from!,
+            at: row.at,
+            text: of.body ?? "",
+          },
+        ];
+      const other = row.from!;
+      const mails = await call(calls.exchanged(OWNER));
+      return mails
+        .filter((one) => one.sender === other.id || one.recipient === other.id)
+        .map((one) => {
+          const mine = one.sender === OWNER;
+          const mark = mine ? undefined : STANDINGS[one.standing ?? ""];
+          return {
+            id: one.id,
+            from: mine
+              ? { id: OWNER, name: word("arrivals.ownSpace"), bot: false }
+              : other,
+            at: one.sentAt,
+            text: one.body,
+            mark: mark && word(mark),
+            folded: !!mark,
+          };
+        });
+    },
+    // A new message goes to a bot of this PC, which reads it when it
+    // next works.
+    compose: {
+      recipients: async () =>
+        (await call(calls.participants()))
+          .filter((one) => one.kind === Kind.KindBot)
+          .map((one) => ({ id: one.id, name: one.name, bot: true })),
+      send: (to, body) => call(calls.sendMail(to, body, "")),
     },
     mark: (ids, marks) => call(calls.mark({ ids: [...ids], ...marks })),
     subscribe: (changed) => {

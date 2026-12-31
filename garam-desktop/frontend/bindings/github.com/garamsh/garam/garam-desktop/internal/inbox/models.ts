@@ -113,6 +113,12 @@ export interface Row {
     "from"?: Sender | null;
     "title"?: string;
     "line"?: string;
+
+    /**
+     * Body is the whole text of an organization's mail, which this PC
+     * reads nowhere else.
+     */
+    "body"?: string;
     "turn": string;
     "ask"?: Ask | null;
     "outcome"?: Outcome | null;

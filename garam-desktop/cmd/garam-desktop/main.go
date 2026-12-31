@@ -253,7 +253,8 @@ func main() {
 	moving := app.NewTaskMoving(working, parts.ready, cowork, place.ClockSleep)
 	myInbox := app.NewMyInboxService(inbox.Tasks{Store: cowork.TaskRecords(), People: hub.Participants},
 		inboxsqlite.New(db), signedIn, moving, time.Now,
-		app.WithWaiting(app.OwnerWaiting{Asked: chats, Sites: hub.Addresses, People: hub.Participants}))
+		app.WithWaiting(app.OwnerWaiting{Asked: chats, Sites: hub.Addresses, People: hub.Participants}),
+		app.WithAnnouncements(signedIn))
 	moving.Then(myInbox.Settle)
 	pages := app.WithKeyringAsk(app.WithUnlocked(app.NewCoworkPageService(cowork, signedIn, coworkNodes,
 		disk.OpenMenus(disk.MenusPath(cowork.Location())), hub.Messages),

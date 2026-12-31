@@ -29,6 +29,16 @@ func Own(id string) bool { return strings.HasPrefix(id, own) }
 // MailID is the ID of the row of this PC's mail id.
 func MailID(id string) string { return own + "mail:" + id }
 
+// announcement starts the ID of a row of an organization's mail to
+// every member. This PC keeps its marks and nothing else of it.
+const announcement = own + "orgmail:"
+
+// AnnouncementID is the ID of the row of the organizations' mail id.
+func AnnouncementID(id string) string { return announcement + id }
+
+// OfAnnouncement says whether the row id is one of such a mail's.
+func OfAnnouncement(id string) bool { return strings.HasPrefix(id, announcement) }
+
 // OfTask says whether the row id is one of a personal task's.
 func OfTask(id string) bool { _, ok := taskOf(id); return ok }
 
@@ -109,6 +119,9 @@ type Row struct {
 	From    *Sender  `json:"from,omitempty"`
 	Title   string   `json:"title,omitempty"`
 	Line    string   `json:"line,omitempty"`
+	// Body is the whole text of an organization's mail, which this PC
+	// reads nowhere else.
+	Body    string   `json:"body,omitempty"`
 	Turn    string   `json:"turn"`
 	Ask     *Ask     `json:"ask,omitempty"`
 	Outcome *Outcome `json:"outcome,omitempty"`

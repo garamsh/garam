@@ -29,6 +29,31 @@ const held = row({
   org: undefined,
 });
 
+const mail = (
+  id: string,
+  sender: string,
+  recipient: string,
+  body: string,
+  standing?: string,
+) => ({
+  id,
+  sender,
+  recipient,
+  body,
+  standing,
+  sentAt: "2027-01-01T09:00:00Z",
+});
+
+const announcement = row({
+  id: "pc:orgmail:a1",
+  link: "pc:orgmail:a1",
+  kind: "mail",
+  of: { type: "announcement", id: "a1" },
+  reply: "none",
+  from: { id: "orgmail:acme", name: "Kim", bot: false },
+  body: "We are closed.\nSee you.",
+});
+
 function port(rows: object[], over: object = {}) {
   const calls = {
     list: vi.fn(async () => ({
@@ -51,6 +76,15 @@ function port(rows: object[], over: object = {}) {
       move: vi.fn(async () => ({})),
     },
     sendMail: vi.fn(async () => {}),
+    participants: vi.fn(async () => [
+      { id: "kim", name: "Kim", kind: "person" },
+      { id: "rex", name: "Rex", kind: "bot" },
+    ]),
+    exchanged: vi.fn(async () => [
+      mail("m1", "rex", "owner", "hello", "out_of_org"),
+      mail("m2", "owner", "rex", "hi"),
+      mail("m3", "kim", "owner", "other"),
+    ]),
     replyPage: vi.fn(async () => {}),
   };
   return {
@@ -115,5 +149,44 @@ describe("arrivalsPort", () => {
     await p.reply(first!, "ok");
     expect(calls.sendMail).toHaveBeenCalledWith("kim", "ok", "x");
     expect(calls.mark).toHaveBeenCalledWith({ ids: ["r1"], done: true });
+  });
+
+  it("reads an announcement whole, with no reply", async () => {
+    const { port: p } = port([announcement]);
+    const [first] = (await p.read({ done: false })).rows;
+    expect(first).toMatchObject({ what: "announcement", reply: "none" });
+    expect(await p.thread!(first!)).toMatchObject([
+      { text: "We are closed.\nSee you." },
+    ]);
+  });
+
+  it("tells a bot's exchange apart and folds one from outside", async () => {
+    const from = row({
+      kind: "mail",
+      link: "pc:mail:m1",
+      of: { type: "mail", id: "m1" },
+      from: { id: "rex", name: "Rex", bot: true },
+    });
+    const { port: p } = port([from]);
+    const [first] = (await p.read({ done: false })).rows;
+    const messages = await p.thread!(first!);
+    expect(messages.map((one) => [one.text, one.from.name])).toEqual([
+      ["hello", "Rex"],
+      ["hi", "arrivals.ownSpace"],
+    ]);
+    expect(messages[0]).toMatchObject({
+      mark: "inbox.outOfOrg",
+      folded: true,
+    });
+    expect(messages[1]!.folded).toBe(false);
+  });
+
+  it("writes a new message to a bot of this PC", async () => {
+    const { port: p, calls } = port([]);
+    expect(await p.compose!.recipients()).toEqual([
+      { id: "rex", name: "Rex", bot: true },
+    ]);
+    await p.compose!.send("rex", "do this");
+    expect(calls.sendMail).toHaveBeenCalledWith("rex", "do this", "");
   });
 });

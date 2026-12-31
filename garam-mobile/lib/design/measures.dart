@@ -536,6 +536,8 @@ abstract final class LinkMeasures {
   static const double tileIcon = 40;
   static const double tileBottom = 26;
   static const double crewBottom = 30;
+  static const none = TextSpec(size: 14.5, weight: 500);
+  static const later = TextSpec(size: 16, weight: 600);
 }
 
 /// Asking whether to be told of new messages.
@@ -722,6 +724,16 @@ abstract final class TaskMeasures {
   static const yours = TextSpec(size: 14, weight: 600);
 }
 
+/// The question before a new list of devices is begun.
+abstract final class StartOverMeasures {
+  static const double textTop = 6;
+  static const double listTop = 28;
+  static const double rowHeight = 52;
+  static const double icon = 22;
+  static const double iconGap = 14;
+  static const line = TextSpec(size: 16.5, height: 1.4);
+}
+
 /// The line of what a bot did for a message, and the sheet of its steps.
 abstract final class WorkMeasures {
   static const double height = 26;
@@ -735,7 +747,16 @@ abstract final class WorkMeasures {
   static const title = TextSpec(size: 18, weight: 700);
   static const step = TextSpec(size: 15);
   static const code = TextSpec(size: 13, height: 1.45);
-  static const double stepTop = 10;
+  static const time = TextSpec(size: 13, tabular: true);
+
+  /// Above and below a step, so that 16 is between one and the next.
+  static const double stepTop = 8;
+
+  /// Between the name of a step, its command and what it put out.
+  static const double lineGap = 2;
+
+  /// From this text scale the time of a step is under its name.
+  static const double timeBelowFrom = 1.6;
   static const double nest = 24;
 
   /// The most of the screen the sheet of steps takes.

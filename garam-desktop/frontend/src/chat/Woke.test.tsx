@@ -72,6 +72,19 @@ test("a wake by the bot's own wait says its wait ended", () => {
   expect(screen.getByText("기다림이 끝나 시작했습니다")).toBeTruthy();
 });
 
+test("a switch of isolation says which waits it ended", () => {
+  korean({
+    messages: 0,
+    tasks: 0,
+    names: null,
+    switched: [{ for: "PR 7", at: "2026-12-14T01:00:00Z" }, { for: "PR 8" }],
+  });
+
+  expect(
+    screen.getByText("격리가 바뀌어 깨우지 않고 끝난 기다림: PR 7, PR 8"),
+  ).toBeTruthy();
+});
+
 test("what an automation sent is one line, not the owner's words", () => {
   localStorage.setItem("garam-desktop:language", "ko");
   const entry = {

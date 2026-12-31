@@ -59,8 +59,11 @@ dpkg -r garam
 [ ! -e /usr/lib/garam ] && [ ! -e /usr/lib/garam-previous ] && [ ! -e /var/lib/garam ] || fail "the removal left a version"
 [ ! -e /usr/lib/garam/bwrap ] || fail "the removal left garam's copy of bubblewrap"
 [ ! -e /etc/systemd/user/default.target.wants/garam-bot-daemon.service ] && [ ! -L /etc/systemd/user/default.target.wants/garam-bot-daemon.service ] || fail "the daemon is still enabled after the removal"
+# What an older package's removal would leave behind.
+mkdir -p /var/lib/garam/isolation/1000
 apt-get install -y -q --no-install-recommends "$bundle"
 dpkg -s garam >/dev/null 2>&1 || fail "the fresh install did not take"
+[ ! -e /var/lib/garam/isolation ] || fail "the fresh install kept a setting of an earlier one"
 [ -L /etc/systemd/user/default.target.wants/garam-bot-daemon.service ] || fail "the fresh install did not enable the daemon"
 
 # A purge takes the profiles away.

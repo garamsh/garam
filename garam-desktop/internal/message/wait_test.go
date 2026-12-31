@@ -2,6 +2,7 @@ package message_test
 
 import (
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -115,6 +116,203 @@ func TestDeliver_AWaitOfABotNoLongerWokenWakesNobody(t *testing.T) {
 	h.deliver(t)
 
 	assert.Empty(t, h.wakes(t, "mira"))
+}
+
+// A wait is good for the isolation its bot made it under (ADR-0451).
+func TestDeliver_AWaitMadeUnderAnotherIsolationIsDropped(t *testing.T) {
+	h, start := working(t)
+	h.switched = map[string]string{"mira": "first"}
+	_, err := h.AddWait(t.Context(), "mira", start.ID, after(time.Hour))
+	require.NoError(t, err)
+	h.end(t, "mira", start.ID, v1alpha1.OutcomeDone)
+
+	h.deliver(t)
+	held, err := h.HeldWaits(t.Context())
+	require.NoError(t, err)
+	require.Len(t, held, 1, "not switched")
+
+	h.switched["mira"] = "second"
+	h.deliver(t)
+
+	held, err = h.HeldWaits(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, held, "before its time")
+	h.later = 2 * time.Hour
+	h.deliver(t)
+	wakes := h.wakes(t, "mira")
+	require.Len(t, wakes, 1, "the line that says so, and no wake")
+	assert.Empty(t, wakes[0].Task, "which gives no task")
+}
+
+func TestDeliver_SaysOneLineOfTheWaitsASwitchEnded(t *testing.T) {
+	h, start := working(t)
+	first, err := h.AddWait(t.Context(), "mira", start.ID, after(time.Hour))
+	require.NoError(t, err)
+	second, err := h.AddWait(t.Context(), "mira", start.ID, message.When{
+		After: 2 * time.Hour, Note: "the bot's own words",
+		Watch: &message.Watched{About: "the pull request 7", Data: "{}"},
+	})
+	require.NoError(t, err)
+	h.end(t, "mira", start.ID, v1alpha1.OutcomeDone)
+
+	h.switched = map[string]string{"mira": "second"}
+	h.deliver(t)
+	h.deliver(t)
+
+	wakes := h.wakes(t, "mira")
+	require.Len(t, wakes, 1)
+	assert.Equal(t, "[From garam, not the owner] "+
+		"Your wait for the time "+first.At.Format(time.RFC3339)+
+		" ended with no wake: how you are isolated was switched. "+
+		"Your wait for the pull request 7 ended with no wake: how you are isolated was switched.",
+		wakes[0].Body)
+	assert.Equal(t, &message.Woke{Switched: []message.SwitchedWait{
+		{At: first.At}, {For: "the pull request 7", At: second.At},
+	}}, wakes[0].Woke)
+}
+
+// Nothing says how a bot stood when it made a wait of before waits held
+// that (migration 0111).
+func TestDeliver_AWaitOfBeforeIsKeptForAnIsolatedBot(t *testing.T) {
+	h, start := working(t)
+	wait, err := h.AddWait(t.Context(), "mira", start.ID, after(time.Hour))
+	require.NoError(t, err)
+	require.NoError(t, h.kept.KeepWaitUnder(t.Context(), "mira", wait.ID, "before"))
+	h.switched = map[string]string{"mira": "first"}
+	h.end(t, "mira", start.ID, v1alpha1.OutcomeDone)
+
+	h.deliver(t)
+	held, err := h.HeldWaits(t.Context())
+	require.NoError(t, err)
+	require.Len(t, held, 1)
+	assert.Equal(t, "first", held[0].Isolation, "judged as any other from here on")
+
+	h.switched["mira"] = "second"
+	h.deliver(t)
+	held, err = h.HeldWaits(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, held)
+}
+
+func TestDeliver_AWaitOfBeforeIsDroppedForABotWithoutIsolation(t *testing.T) {
+	h, start := working(t)
+	wait, err := h.AddWait(t.Context(), "mira", start.ID, after(time.Hour))
+	require.NoError(t, err)
+	require.NoError(t, h.kept.KeepWaitUnder(t.Context(), "mira", wait.ID, "before"))
+	h.unsandboxed = map[string]bool{"mira": true}
+	h.end(t, "mira", start.ID, v1alpha1.OutcomeDone)
+
+	h.later = 2 * time.Hour
+	h.deliver(t)
+
+	held, err := h.HeldWaits(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, held)
+	wakes := h.wakes(t, "mira")
+	require.Len(t, wakes, 1)
+	assert.Empty(t, wakes[0].Task)
+}
+
+func TestDeliver_AsksEachBotsIsolationOnceAndNoneAfterOneUnreached(t *testing.T) {
+	cases := []struct {
+		name  string
+		fails error
+		asked int
+	}{
+		{name: "answered", asked: 2},
+		{name: "unreached", fails: message.ErrUnreachable, asked: 1},
+		{name: "one bot's not told", fails: message.ErrIsolationUnstated, asked: 2},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			h, start := working(t)
+			noor, err := h.ask(t, "noor", "start")
+			require.NoError(t, err)
+			h.deliver(t)
+			for range 3 {
+				_, err = h.AddWait(t.Context(), "mira", start.ID, after(time.Hour))
+				require.NoError(t, err)
+			}
+			_, err = h.AddWait(t.Context(), "noor", noor.ID, after(time.Hour))
+			require.NoError(t, err)
+			asked := 0
+			h.isolationIs = func(string) (string, error) { asked++; return "", tc.fails }
+
+			h.deliver(t)
+
+			assert.Equal(t, tc.asked, asked)
+			held, err := h.HeldWaits(t.Context())
+			require.NoError(t, err)
+			assert.Len(t, held, 4)
+		})
+	}
+}
+
+func TestDeliver_HoldsNoLockWhileItAsksABotsIsolation(t *testing.T) {
+	h, start := working(t)
+	wait, err := h.AddWait(t.Context(), "mira", start.ID, after(time.Hour))
+	require.NoError(t, err)
+	asked, answer := make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	h.isolationIs = func(string) (string, error) {
+		once.Do(func() { close(asked) })
+		<-answer
+		return "", nil
+	}
+	passed := make(chan error, 1)
+	go func() {
+		_, err := h.Deliver(t.Context())
+		passed <- err
+	}()
+	<-asked
+
+	dropped := make(chan error, 1)
+	go func() { dropped <- h.DropWait(t.Context(), "mira", wait.ID) }()
+
+	select {
+	case err := <-dropped:
+		assert.NoError(t, err)
+	case <-time.After(5 * time.Second):
+		t.Error("the drop waited for the daemon")
+	}
+	close(answer)
+	require.NoError(t, <-passed)
+}
+
+func TestDeliver_AWaitsWakeSwitchedBeforeItIsGivenIsTakenBack(t *testing.T) {
+	h, start := working(t)
+	_, err := h.AddWait(t.Context(), "mira", start.ID, after(time.Hour))
+	require.NoError(t, err)
+	h.end(t, "mira", start.ID, v1alpha1.OutcomeDone)
+
+	// The pass reads it once, and the give once more.
+	h.later, h.reads, h.sameFor = 2*time.Hour, 0, 1
+	h.deliver(t)
+	h.deliver(t)
+
+	wakes := h.wakes(t, "mira")
+	require.Len(t, wakes, 1, "the line that says so alone")
+	assert.Empty(t, wakes[0].Task)
+	require.NotNil(t, wakes[0].Woke)
+	assert.Len(t, wakes[0].Woke.Switched, 1)
+}
+
+func TestDeliver_AWaitWhoseBotsIsolationCannotBeReadWaits(t *testing.T) {
+	h, start := working(t)
+	_, err := h.AddWait(t.Context(), "mira", start.ID, after(time.Hour))
+	require.NoError(t, err)
+	h.noIsolation = true
+	_, err = h.AddWait(t.Context(), "mira", start.ID, after(time.Hour))
+	require.Error(t, err)
+	h.end(t, "mira", start.ID, v1alpha1.OutcomeDone)
+
+	h.later = 2 * time.Hour
+	h.deliver(t)
+	assert.Empty(t, h.wakes(t, "mira"))
+
+	h.noIsolation = false
+	h.deliver(t)
+	assert.Len(t, h.wakes(t, "mira"), 1)
 }
 
 func TestEndWatch_WakesTheBotWithHowItsWaitEnded(t *testing.T) {

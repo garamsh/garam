@@ -995,6 +995,14 @@ The app around them is [desktop-app.md](./desktop-app.md).
   reads from the keyring, and hand the bot the answer; no token reaches
   the daemon, the list, the arguments or the answer by the hub's doing.
   `list_connectors` tells a bot which connectors it is given.
+- **Decided, not built: a connector of a bot asks before it sends or
+  changes anything, where its owner chose so**
+  ([ADR-0483](./adr/0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)).
+  "Always allow" is the first value. The hub keeps what a server says of
+  a tool that only reads, and believes it for the services garam lists
+  alone. A call it cannot tell to be a read is kept whole, shown in the
+  Inbox and in its chat, and made by the hub itself on a press, once. One
+  that may have been sent is not sent again by itself.
 - **A bot asks its owner with one tool, `ask_in_chat`**
   ([ADR-0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)).
   `internal/ask/` keeps each question as a card in the hub's database.
@@ -1187,7 +1195,18 @@ for. No webhook is made for such a bot, and one there
 is deleted. In developer mode, where the daemon runs every bot so and
 names none, a webhook is refused and kept, and its requests wait until
 the mode is off. A wait of its own wakes it, as a meeting of the owner's
-does. Owner-made GitHub automations are not in ADR 0451 decision 11's
+does. A wait is kept with how its bot's isolation stood when it was
+made, the bot's identity and when it was last switched, and that value is
+empty for a bot never switched. A wait is dropped once it reads
+otherwise, and one line in the bot's chat says which waits ended and
+why; the line gives no task. While it cannot be read the wait wakes
+nobody, and so it is at a daemon that says a bot runs without isolation
+and not since when. A wait kept before waits held the value counts as
+switched only where its bot runs without isolation. The daemon is asked
+once a pass for each bot that holds a wait, outside the lock that sends
+and tool calls take, and after one it does not answer for no other is
+asked until the next pass. An errand's call is refused where the owner's
+bot runs without isolation by then. Owner-made GitHub automations are not in ADR 0451 decision 11's
 table: they carry no outside text, and outside events decide only when
 they run. They do not reach what the bot itself
 once answered, which a new conversation of its engine is given again.
@@ -1250,8 +1269,11 @@ refuse such a bot when they are built (decision 16).
     and all a turn writes by a hub tool once one gave it outside
     content, comments and meetings among them. Only the owner's own
     written words lift it.
-  - A bot registered with an organization is not woken in the first
-    build. A message between the owner's bots goes with no allow
+  - A bot registered with an organization is not woken yet. Decided:
+    what its own organization gives it starts it, once its owner turns
+    that on here for the senders they choose
+    ([ADR-0481](./adr/0481-work-given-inside-an-organization-starts-its-bot-with-the-bots-own-tools-as-far-as-who-asked-may-and-outside-words-stay-restricted.md)).
+    A message between the owner's bots goes with no allow
     ([ADR-0453](./adr/0453-a-letter-between-the-owners-bots-on-one-pc-goes-with-no-allow.md)).
   - A wait is one wake for a time, a pull request or a CI run: 7 days,
     30 at most, 30 a bot. The PC asks GitHub's REST API with the
@@ -1294,7 +1316,10 @@ refuse such a bot when they are built (decision 16).
     marks were kept (migration 0093) has none, though the turn read
     outside content.
   - A connector's or a web answer is no hub tool's and marks nothing,
-    and what a shell writes is not marked.
+    and what a shell writes is not marked. **Decided, not built: a
+    connector's answer marks the turn as a hub's tool does**
+    ([ADR-0483](./adr/0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)
+    decision 12), and the turn keeps its tools.
   - A message between the owner's bots wakes its recipient, where both
     are of this PC, registered with no organization and isolated, and
     the message has no mark, and the recipient's owner has not turned
@@ -1687,7 +1712,11 @@ hub decides is how a bot reaches them:
 - Automations are chat from the owner on a schedule, kept as markdown
   files whose head is the spec, held to an allow list (ADR-0320, which
   supersedes decision 17). No message starts one in the first release
-  (ADR-0320 §Errata). A wake by a change in the Inbox or the end of a
+  (ADR-0320 §Errata). New email of a registered bot's address may start
+  one in place of a schedule, as a restricted task that reads the pages
+  the owner picked in it, decided and not built
+  ([ADR-0482](./adr/0482-a-bot-may-have-an-address-on-its-organizations-own-email-domain-what-comes-to-it-is-outside-words-and-what-it-sends-goes-at-once-or-by-a-persons-press.md)).
+  A wake by a change in the Inbox or the end of a
   wait is decided and not built (§Chat, mail and permission).
 - **A request from outside is read by a confined Bot**
   ([ADR-0428](./adr/0428-an-automation-may-be-started-by-a-signed-request-from-outside-that-garam-holds-sealed-for-the-pc-and-a-confined-bot-reads-as-material.md)).
@@ -2210,6 +2239,13 @@ hub decides is how a bot reaches them:
   routes; a seat that answers the bot is in it connects it again.
   A registered bot is served the messaging, board and Cowork tools alone
   (`bottool.Restricted`, a required argument of `bottool.NewService`; its list holds those tools alone).
+- **Decided, not built: an organization's connection whose service has
+  an MCP server is called by garam-server, and its tools stand in the
+  `hub` list of a registered bot**
+  ([ADR-0483](./adr/0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)).
+  The hub passes a call on with its run. No stand-in is bound for such a
+  connection, and garam-server asks where the bot's value says so. What
+  follows is for a connection with no MCP server.
 - A registered bot uses its organization's app connections through
   the PC's egress gateway, and never sees a token
   ([ADR-0346](./adr/0346-a-pcs-desktop-is-its-egress-gateways-token-broker-and-asks-garam-for-each-app-connection-token-with-the-registered-bots-own-credential.md)).

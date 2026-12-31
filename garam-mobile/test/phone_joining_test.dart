@@ -68,4 +68,50 @@ void main() {
     expect(moment.running, const Duration(seconds: 90));
     expect(moment.wall, greaterThanOrEqualTo(before));
   });
+
+  test('the keys held are those of the list, in use or next', () async {
+    var approval = true;
+    system((call) {
+      final arguments = call.arguments as Map<Object?, Object?>?;
+      final next = arguments?['next'] == true;
+      return switch (call.method) {
+        'owner' => 'mine',
+        'publicKey' when arguments!['key'] == 'identity' => point(next ? 2 : 1),
+        'publicKey' => approval ? point(3) : null,
+        _ => null,
+      };
+    });
+
+    expect(await keys.holds('mine', point(1)), isTrue);
+    expect(await keys.holds('mine', point(2)), isTrue);
+    expect(await keys.holds('mine', point(4)), isFalse);
+    expect(await keys.approves('mine'), isTrue);
+
+    approval = false;
+    expect(await keys.approves('mine'), isFalse);
+    // New keys that cannot sign are not held.
+    expect(await keys.holds('mine', point(2)), isFalse);
+  });
+
+  test(
+    'the keys of a new list are made, taken up and dropped beside',
+    () async {
+      final asked = system(
+        (call) => switch (call.method) {
+          'makeReceiving' => true,
+          'publicKey' => point(1),
+          'receiving' => {'public': Uint8List(32), 'held': true},
+          _ => null,
+        },
+      );
+
+      await keys.makeNext('mine');
+      await keys.adoptNext('mine', point(1));
+      await keys.discardNext();
+
+      expect(asked, containsAllInOrder(['beginNext', 'adopt', 'discardNext']));
+      // None of it touches the keys in use.
+      expect(asked, isNot(contains('destroy')));
+    },
+  );
 }

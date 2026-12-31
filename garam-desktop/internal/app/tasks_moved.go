@@ -35,6 +35,7 @@ type TaskMoving struct {
 	mu                sync.Mutex
 	unmoved, unopened []string
 	retrying          bool
+	moved             bool
 }
 
 // NewTaskMoving returns a TaskMoving that retries until life ends.
@@ -66,6 +67,14 @@ func (m *TaskMoving) Move(ctx context.Context) error {
 	return err
 }
 
+// Moved says a move has made the tasks. From then on the records are
+// what is written and the pages are not (ADR-0475 decision 20).
+func (m *TaskMoving) Moved() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.moved
+}
+
 // Left are the pages whose task was not made and the tasks whose record
 // does not open, as the last move found them.
 func (m *TaskMoving) Left() (unmoved, unopened []string) {
@@ -86,6 +95,7 @@ func (m *TaskMoving) move(ctx context.Context) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.unmoved, m.unopened = done.Failed, unopened
+	m.moved = m.moved || err == nil
 	return err
 }
 

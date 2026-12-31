@@ -38,10 +38,12 @@ func TestTaskMoving_WaitsForTheVersionToBeReady(t *testing.T) {
 
 	require.NoError(t, moving.Move(t.Context()))
 	assert.Zero(t, m.moves)
+	assert.False(t, moving.Moved())
 
 	close(ready)
 	require.NoError(t, moving.Move(t.Context()))
 	assert.Equal(t, 1, m.moves)
+	assert.True(t, moving.Moved())
 }
 
 func TestTaskMoving_TriesAgainLaterAndLaterWhatFailed(t *testing.T) {
@@ -60,6 +62,7 @@ func TestTaskMoving_TriesAgainLaterAndLaterWhatFailed(t *testing.T) {
 	})
 
 	require.ErrorIs(t, moving.Move(t.Context()), full)
+	assert.False(t, moving.Moved())
 	unmoved, unopened := moving.Left()
 	assert.Equal(t, []string{"p1"}, unmoved)
 	assert.Equal(t, []string{"t1"}, unopened)

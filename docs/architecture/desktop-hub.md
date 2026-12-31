@@ -1854,7 +1854,20 @@ hub decides is how a bot reaches them:
   its questions and answers, each participant's "later" and notices, by
   `lib/task`'s rules; whom a call names, its caller checks. A move or an
   answer sent again under its key or to its question is kept once. The
-  screens and the bots' tools still read and write the pages' tasks.
+  bots' tools write the records, and the screens still read the pages'
+  tasks.
+- **Built: the service over both spaces' tasks, which no screen calls
+  yet.** `app.WorkTaskService` answers an organization's tasks by garam's
+  task operations as the signed-in person, and the personal ones from
+  `personaltask.Store` in the same shape, `internal/worktask`'s. It lists
+  both together, and where the organizations are not read it says so and
+  answers the personal ones. None of its organization calls falls back to
+  the Cowork's task operations, so one whose tasks are not moved answers
+  404. **No task is written by both services:** until a copy of this PC's
+  pages has been made whole (`app.TaskMoving.Moved`) the new one answers
+  no personal task, and from then on `app.CoworkTaskService` refuses every
+  write of one with 410 `app.update_needed`; an organization's are
+  refused so by garam.
 - **The tools for messages, contacts, the Cowork, comments and a bot's
   memory are `bot/api/hubtool`'s**, which a cluster's connector serves
   too

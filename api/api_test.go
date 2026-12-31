@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"maps"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -331,9 +332,10 @@ func TestEmailSaysWhoSentItAndWhyASendWaits(t *testing.T) {
 // credential cannot (ADR-0483 decisions 3, 9, 10 and 12).
 func TestEveryConnectionOperationSaysWhoseItIs(t *testing.T) {
 	const (
-		person = ""
-		bot    = "      security:\n        - botToken: []\n"
-		pc     = "      security:\n        - registeredBotCredential: []\n"
+		person  = ""
+		browser = "      security:\n        - sessionCookie: []\n"
+		bot     = "      security:\n        - botToken: []\n"
+		pc      = "      security:\n        - registeredBotCredential: []\n"
 	)
 	want := map[string]string{
 		"listConnectionProviders": person, "listConnections": person, "startConnection": person,
@@ -343,6 +345,12 @@ func TestEveryConnectionOperationSaysWhoseItIs(t *testing.T) {
 		"answerConnectionCall":   person,
 		"listBotConnectionTools": bot, "callBotConnectionTool": bot, "readConnectionCall": bot,
 		"issueRegisteredBotConnectionToken": pc,
+		// A Slack account is linked where the member who signs in is seen to
+		// be who started it: in one browser, by one session (ADR-0485
+		// decision 3).
+		"startSlackLink": browser, "completeSlackLink": browser,
+		"getMySlackLink": person, "endSlackLink": person, "listSlackChannels": person,
+		"giveBotSlackChannel": person, "takeBotSlackChannel": person, "setSlackChannelUnnamed": person,
 	}
 	all := operations(t, api.OpenAPI)
 	for id, op := range all {
@@ -563,5 +571,92 @@ func TestARunOfEmailCallsItsListAloneAndNoBotPicksItsPages(t *testing.T) {
 	want := "getBotEmailThread getBotEmailAttachment sendBotEmail createTask listBotEmailRunPages getBotEmailRunPage"
 	if strings.Join(got, " ") != want {
 		t.Errorf("a run of email may call %q, want %q", got, want)
+	}
+}
+
+// A channel is answered in one form everywhere, which can leave its name
+// out: a private channel's is told to nobody who is not in it (ADR-0485
+// decision 13).
+func TestASlackChannelHasOneFormThatCanLeaveItsNameOut(t *testing.T) {
+	all := components(t)
+	if !strings.Contains(all["schemas/SlackChannelLabel"], "      required: [private]\n") {
+		t.Error("a channel's name is required, so a private one's is told to who is not in it")
+	}
+	channel := regexp.MustCompile(`(?m)^        channel:\n((?:          .*\n)+)`)
+	for _, name := range []string{"schemas/SlackChannel", "schemas/SlackCall"} {
+		m := channel.FindStringSubmatch(all[name])
+		if m == nil || !strings.Contains(m[1], "          $ref: '#/components/schemas/SlackChannelLabel'\n") {
+			t.Errorf("%s does not name its channel by SlackChannelLabel", name)
+		}
+	}
+	argument := all["schemas/ConnectionCallArgument"]
+	if !strings.Contains(argument, "        slackChannel:\n          $ref: '#/components/schemas/SlackChannelLabel'\n") {
+		t.Error("who approves a post is not told its channel by SlackChannelLabel")
+	}
+	if !strings.Contains(argument, "      required: [name, value, text]\n") {
+		t.Error("an argument that names no channel of Slack requires one")
+	}
+}
+
+// Who linked no account is no member, and what they said is given once
+// decision 5's last part is built, by the same form.
+func TestAMessageOfSlackCanBeOfNobodyGaramKnows(t *testing.T) {
+	if !strings.Contains(components(t)["schemas/SlackMessage"], "      required: [at, text, asks]\n") {
+		t.Error("a message requires who wrote it, which a later release could not loosen")
+	}
+}
+
+// What was said in Slack is in one place, which a run and an Inbox row can
+// leave out, so that who did not call is told that there was a call and no
+// word of it (ADR-0485 decision 13).
+func TestTheWordsOfASlackCallAreWhereWhoDidNotCallIsAnsweredNone(t *testing.T) {
+	all := components(t)
+	holders := func(schema string) map[string]bool {
+		found := map[string]bool{}
+		for name, text := range all {
+			if strings.Contains(text, "'#/components/"+schema+"'") {
+				found[name] = true
+			}
+		}
+		return found
+	}
+	if got, want := holders("schemas/SlackMessage"), map[string]bool{"schemas/SlackCall": true}; !maps.Equal(got, want) {
+		t.Errorf("the words of a call are in %v, want %v", got, want)
+	}
+	want := map[string]bool{"schemas/BotRun": true, "schemas/InboxRow": true}
+	if got := holders("schemas/SlackCall"); !maps.Equal(got, want) {
+		t.Errorf("a call is in %v, want %v", got, want)
+	}
+	required := regexp.MustCompile(`(?m)^      required: \[(.*)\]$`)
+	for name, member := range map[string]string{
+		"schemas/BotRun": "slack", "schemas/InboxRow": "slack", "schemas/SlackCall": "messages",
+	} {
+		m := required.FindStringSubmatch(all[name])
+		if m == nil || slices.Contains(strings.Split(m[1], ", "), member) {
+			t.Errorf("%s requires %s, so it cannot be left out", name, member)
+		}
+	}
+}
+
+// What a member reads of their link has these members and no other, so
+// neither a link nor a refusal says who else has an account or a
+// workspace (ADR-0485 decisions 1 and 3).
+func TestASlackLinkNamesNobodyElse(t *testing.T) {
+	all := components(t)
+	members := regexp.MustCompile(`(?m)^        (\w+):`)
+	for name, want := range map[string]string{
+		"schemas/SlackLink":           "connected linked lastTry",
+		"schemas/SlackLinked":         "name at",
+		"schemas/SlackLinkTry":        "id startedAt state reason",
+		"schemas/SlackLinkStart":      "authorizationUrl",
+		"schemas/SlackChannelUnnamed": "bot",
+	} {
+		var got []string
+		for _, m := range members.FindAllStringSubmatch(all[name], -1) {
+			got = append(got, m[1])
+		}
+		if strings.Join(got, " ") != want {
+			t.Errorf("%s has %q, want %q", name, got, want)
+		}
 	}
 }

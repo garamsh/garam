@@ -11,7 +11,10 @@
 > to no other device; the app lock, the number of what waits, a reply
 > from a notification and letters between the owner's PCs) and by
 > [ADR-0459](./0459-what-an-owners-devices-exchange-is-fixed-in-a-public-spec-as-one-form-of-json-that-gives-the-same-bytes-in-every-language.md)
-> (the form of what is signed, and a third kind of envelope)
+> (the form of what is signed, and a third kind of envelope); superseded
+> in part by
+> [ADR-0488](./0488-a-release-holds-remote-use-garams-answer-says-who-uses-it-and-no-answer-is-a-no.md)
+> (a release holds remote use)
 > Date: 2026-12-27
 
 §What was settled with the draft holds the choices the owner made. Facts

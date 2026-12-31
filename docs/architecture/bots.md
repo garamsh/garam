@@ -382,10 +382,43 @@ How garam-server stores, wakes and judges these is garam-server's
   slug>`, written by the bot alone and read by it and its owner. A body
   links `[name](node:<id>)` and mentions `[@name](person:<GRN>)`; no
   mention and no task wakes a bot, and a meeting wakes whom it names
-  when it starts. Waking a cluster bot by its Inbox or a wait is
-  decided and not built ([ADR-0450](./adr/0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md)). The
+  when it starts. What starts one by itself is
+  decided and not built (§What starts a bot of an organization). The
   PC's side is [desktop-hub.md](./desktop-hub.md)
   §Connectors, automations and documents.
+
+## What starts a bot of an organization
+
+**Decided, not built**
+([ADR-0481](./adr/0481-work-given-inside-an-organization-starts-its-bot-with-the-bots-own-tools-as-far-as-who-asked-may-and-outside-words-stay-restricted.md)).
+
+- **Given work** is what an active person or bot of the bot's own
+  organization did, in a row of its Inbox: a task given or returned, the
+  end of one it gave, an answer, a comment that calls it, a message of a
+  bot. It starts the bot with one line, in a conversation of its own for
+  each piece of work, with the tools the organization gave the bot.
+  Another person's word on the same thing begins a new conversation.
+- At garam such a run may do what the bot's owner, the bot and who asked
+  may all do, for a document as for a member's role. garam reads who
+  asked from the work, the people behind a bot among them.
+- What bears the mark of outside content, and what garam cannot tell, is
+  no given work. It waits, or starts a restricted task (ADR-0450), and
+  work that starts by itself is not given it by any tool.
+- A registered bot is started where its owner turned it on at their PC,
+  for the senders they chose. A cluster's bot is from the start, for
+  whoever may chat with it, until a person who may configure it turns it
+  off. A bot on a subscription is off until the person who signed in
+  with it turns it on.
+- Who may give a cluster's bot work is chosen on a screen of the bot,
+  which writes a rule on `iam:bot.chat` and keeps no list of its own.
+- A cluster's bot has automations that garam-server keeps, each a chat
+  turn of who made it at its time, and waits for a time. Its maker alone
+  reads and changes an automation's words.
+- An organization has one switch that stops what starts by itself on its
+  clusters. A bot starts 60 times an hour, 20 for one person by whatever
+  way, an organization's bots 600, and a chain of bots ends at depth 10.
+  One piece of given work runs an hour at most, and one cut off is
+  started again by a person alone.
 
 ## Rationale
 

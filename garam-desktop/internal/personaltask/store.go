@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io/fs"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -118,6 +119,10 @@ func (s *Store) Change(ctx context.Context, id string, read int, change func(*Ta
 		return Task{}, task.ErrChanged
 	}
 	version, written, source := t.Version, t.Written, t.Source
+	old, err := copyOf(t)
+	if err != nil {
+		return Task{}, err
+	}
 	before, err := wordsOf(t)
 	if err != nil {
 		return Task{}, err
@@ -125,6 +130,9 @@ func (s *Store) Change(ctx context.Context, id string, read int, change func(*Ta
 	if err := change(&t); errors.Is(err, errAsItStands) {
 		return t, nil
 	} else if err != nil {
+		return Task{}, err
+	}
+	if err := checkChanged(old, t); err != nil {
 		return Task{}, err
 	}
 	after, err := wordsOf(t)
@@ -136,6 +144,41 @@ func (s *Store) Change(ctx context.Context, id string, read int, change func(*Ta
 		t.Written = t.Version
 	}
 	return s.put(t)
+}
+
+// copyOf is t with nothing it shares with t.
+func copyOf(t Task) (Task, error) {
+	data, err := json.Marshal(t)
+	if err != nil {
+		return Task{}, errorx.Wrap(err, "copy a task")
+	}
+	var out Task
+	if err := json.Unmarshal(data, &out); err != nil {
+		return Task{}, errorx.Wrap(err, "copy a task")
+	}
+	return out, nil
+}
+
+// checkChanged holds to the limits what a change wrote and nothing else:
+// a task copied from a page may stand over one.
+func checkChanged(was, now Task) error {
+	var errs []error
+	if now.Title != was.Title {
+		errs = append(errs, task.CheckTitle(now.Title))
+	}
+	if now.Text != was.Text {
+		errs = append(errs, task.CheckText(now.Text))
+	}
+	if now.Due != nil && (was.Due == nil || *now.Due != *was.Due) {
+		errs = append(errs, task.CheckDue(now.Due.Start), task.CheckDue(now.Due.End))
+	}
+	if !slices.Equal(now.Links, was.Links) {
+		errs = append(errs, task.CheckLinks(now.Links))
+	}
+	if !slices.Equal(now.Readers, was.Readers) {
+		errs = append(errs, task.CheckReaders(now.Readers))
+	}
+	return errors.Join(errs...)
 }
 
 // wordsOf is what a writer names the version of.

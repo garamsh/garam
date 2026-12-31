@@ -103,3 +103,73 @@ final class BotReply extends ChatEntry {
   /// More of it is still to come.
   final bool writing;
 }
+
+/// What the bot did for the words above it.
+final class WorkLine extends ChatEntry {
+  const WorkLine(
+    super.id, {
+    required this.work,
+    required this.state,
+    required this.steps,
+    this.startedAt,
+    this.endedAt,
+  });
+
+  /// Its ID at the PC.
+  final String work;
+  final WorkState state;
+
+  /// How many steps it took so far.
+  final int steps;
+  final DateTime? startedAt;
+  final DateTime? endedAt;
+}
+
+enum WorkState {
+  waiting,
+  running,
+  stopping,
+  done,
+  failed,
+  stopped,
+
+  /// A state this app does not know, of which it claims nothing.
+  unknown;
+
+  bool get inHand => this == waiting || this == running || this == stopping;
+}
+
+/// One step of a work, as the PC's own screen shows it.
+final class WorkStep {
+  const WorkStep({
+    required this.id,
+    required this.title,
+    required this.state,
+    this.nested = false,
+    this.command,
+    this.output,
+    this.outputCut = false,
+    this.exitCode,
+    this.lasted,
+  });
+
+  final String id;
+  final String title;
+  final StepStatus state;
+
+  /// Whether it was taken as a part of another step.
+  final bool nested;
+  final String? command;
+  final String? output;
+
+  /// Whether the PC has more of [output].
+  final bool outputCut;
+  final int? exitCode;
+
+  /// How long it took, null until it ended.
+  final Duration? lasted;
+}
+
+/// How a step stands. A state this app does not know is read as
+/// [running].
+enum StepStatus { running, done, failed, cancelled }

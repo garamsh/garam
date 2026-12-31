@@ -143,3 +143,91 @@ func give(t *testing.T, s *personaltask.Store) personaltask.Task {
 	require.NoError(t, err)
 	return given
 }
+
+func ask(t *testing.T, s *personaltask.Store, words string) personaltask.Task {
+	t.Helper()
+	held, err := s.Get(t.Context(), "a")
+	require.NoError(t, err)
+	asked, err := s.Move(t.Context(), "a", "bot", personaltask.Step{
+		Move: task.MoveAsk, Over: held.LastMove().ID, Ask: &task.Question{Text: words},
+	})
+	require.NoError(t, err)
+	return asked
+}
+
+func TestMove_WithdrawsTheOpenQuestionWhenTheTaskGoesToAnother(t *testing.T) {
+	s := newFolder(t).Store
+	give(t, s)
+	asked := ask(t, s, "Which month?")
+
+	got, err := s.Move(t.Context(), "a", "owner", personaltask.Step{Move: task.MoveAssign, To: "other", Over: asked.LastMove().ID})
+
+	require.NoError(t, err)
+	assert.NotNil(t, got.Questions[0].WithdrawnAt)
+}
+
+func TestMove_KeepsTheLatestMovesAlone(t *testing.T) {
+	s := newFolder(t).Store
+	given := give(t, s)
+	got, err := s.Change(t.Context(), "a", 0, func(held *personaltask.Task) error {
+		for len(held.Moves) < 200 {
+			held.Moves = append(held.Moves, held.Moves[0])
+		}
+		return nil
+	})
+	require.NoError(t, err)
+
+	got, err = s.Move(t.Context(), "a", "bot", personaltask.Step{Move: task.MoveTake, Over: given.LastMove().ID})
+
+	require.NoError(t, err)
+	assert.Len(t, got.Moves, 200)
+	assert.Equal(t, string(task.MoveTake), got.LastMove().Move)
+}
+
+func TestAnswer_PassesTheTurnOnlyOnceNoQuestionIsLeft(t *testing.T) {
+	s := newFolder(t).Store
+	give(t, s)
+	ask(t, s, "Which month?")
+	asked, err := s.Change(t.Context(), "a", 0, func(held *personaltask.Task) error {
+		second := held.Questions[0]
+		second.ID = "second"
+		held.Questions = append(held.Questions, second)
+		return nil
+	})
+	require.NoError(t, err)
+
+	got, err := s.Answer(t.Context(), "a", "owner", asked.Questions[0].ID, personaltask.Response{Words: "May"})
+
+	require.NoError(t, err)
+	assert.Equal(t, "owner", got.Next)
+}
+
+func TestAnswer_RefusesAnAnswerOverAnotherMoveThanTheLast(t *testing.T) {
+	s := newFolder(t).Store
+	give(t, s)
+	asked := ask(t, s, "Which month?")
+	seen := "elsewhere"
+
+	_, err := s.Answer(t.Context(), "a", "owner", asked.Questions[0].ID, personaltask.Response{Words: "May", Over: &seen})
+
+	assert.ErrorIs(t, err, personaltask.ErrMoved)
+}
+
+func TestMove_KeepsWhenATaskWasDone(t *testing.T) {
+	s := newFolder(t).Store
+	given := give(t, s)
+
+	done, err := s.Move(t.Context(), "a", "owner", personaltask.Step{Move: task.MoveFinish, Over: given.LastMove().ID})
+
+	require.NoError(t, err)
+	require.NotNil(t, done.DoneAt)
+	assert.Equal(t, at, *done.DoneAt)
+}
+
+func TestGive_RefusesATaskWithNoTitle(t *testing.T) {
+	s := newFolder(t).Store
+
+	_, err := s.Give(t.Context(), personaltask.Gift{ID: "a", By: "owner", To: "bot"})
+
+	assert.ErrorIs(t, err, task.ErrTitle)
+}

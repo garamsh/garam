@@ -408,6 +408,14 @@ func (s *Service) Admit(ctx context.Context, name, task, tool string) (string, b
 	if registered || task != record.Message {
 		return "", true, errNotAllowed
 	}
+	// Its isolation may have been turned off since the request was given.
+	unisolated, err := parts.Owners.Unisolated(ctx, record.Bot)
+	if err != nil {
+		return "", true, errUntold
+	}
+	if unisolated {
+		return "", true, errNotAllowed
+	}
 	m, err := s.messages.Message(ctx, record.Message)
 	if err != nil {
 		return "", true, errUntold

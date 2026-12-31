@@ -92,7 +92,7 @@ export function BotWork({
   const next: { id: string; text: string; at?: string }[] = [
     ...(waiting ?? []).map((entry) => ({
       id: entry.id,
-      text: entry.woke ? wokeWords(entry.woke, t) : entry.body,
+      text: entry.woke ? wokeWords(entry.woke, t, format) : entry.body,
     })),
     ...(automations ?? [])
       .filter(

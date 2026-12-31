@@ -7,12 +7,18 @@ import type * as account from "../../bindings/github.com/garamsh/garam/garam-des
 export type SignInPage = account.SignIn;
 export type Person = account.Person;
 export type Notifications = account.Notifications;
+export type SignInWays = account.SignInWays;
+export type Session = account.Session;
 
 // Where on garam.sh an organization is made, after the address web gives.
 export const NEW_ORGANIZATION = "/console/orgs/new";
-// Where on garam.sh a person deletes their account, after signing in
-// again there (ADR-0420).
-export const DELETE_ACCOUNT = "/console/sessions";
+// The page of garam.sh where a person changes how they sign in and
+// deletes their account, under the address web gives. account is who is
+// signed in here, for the page to tell where the browser holds another.
+export const myAccount = (web: string, account?: string) =>
+  `${web}/console/sessions${
+    account ? `?account=${encodeURIComponent(account)}` : ""
+  }`;
 
 // What the page asks of the core about the person's account. The core
 // holds the session.
@@ -30,12 +36,16 @@ export const accountCore = {
     signal.addEventListener("abort", () => void call.cancel());
     await call;
   },
-  signOut: async () => {
-    await AccountService.SignOut();
-  },
-  // Ends this device's session and empties its keychain; revoked says
+  // Ends this PC's session and deletes what signs it in; revoked says
   // garam ended the session too.
-  disconnectDevice: async () => await AccountService.DisconnectDevice(),
+  signOut: async () => await AccountService.SignOut(),
+  // How the person signs in.
+  signInWays: async () => await AccountService.SignInWays(),
+  // The person's sign-ins, this app's among them.
+  sessions: async () => (await AccountService.Sessions()) ?? [],
+  revokeSession: async (id: string) => {
+    await AccountService.RevokeSession(id);
+  },
   me: async () => await AccountService.Me(),
   // Changes the person's name; answers the one kept, which is trimmed.
   rename: async (name: string) => await AccountService.Rename(name),

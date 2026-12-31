@@ -681,6 +681,10 @@ abstract final class WaysMeasures {
   static const double accountBottom = 4;
   static const account = TextSpec(size: 14, height: 1.5);
   static const note = TextSpec(size: 14.5, height: 1.5);
+  static const double notePad = 10;
+
+  /// Above what is asked under the title, before a way is connected.
+  static const double askTop = 6;
   static const double markBox = 24;
   static const double mark = 22;
   static const double appleWidth = 17;
@@ -716,4 +720,33 @@ abstract final class TaskMeasures {
   static const other = TextSpec(size: 15, tabular: true);
   static const stage = TextSpec(size: 14);
   static const yours = TextSpec(size: 14, weight: 600);
+}
+
+/// The line of what a bot did for a message, and the sheet of its steps.
+abstract final class WorkMeasures {
+  static const double height = 26;
+
+  /// With the gap above, what makes the line 44 to press.
+  static const double reachBelow = 2;
+  static const double gap = 7;
+  static const double icon = 16;
+  static const double chevron = 15;
+  static const text = TextSpec(size: 14);
+  static const title = TextSpec(size: 18, weight: 700);
+  static const step = TextSpec(size: 15);
+  static const code = TextSpec(size: 13, height: 1.45);
+  static const time = TextSpec(size: 13, tabular: true);
+
+  /// Above and below a step, so that 16 is between one and the next.
+  static const double stepTop = 8;
+
+  /// Between the name of a step, its command and what it put out.
+  static const double lineGap = 2;
+
+  /// From this text scale the time of a step is under its name.
+  static const double timeBelowFrom = 1.6;
+  static const double nest = 24;
+
+  /// The most of the screen the sheet of steps takes.
+  static const double sheet = 0.8;
 }

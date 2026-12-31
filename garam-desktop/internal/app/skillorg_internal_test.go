@@ -149,8 +149,7 @@ func orgSignedIn(t *testing.T) (*orgGaram, *account.Client) {
 		}
 	}))
 	t.Cleanup(g.srv.Close)
-	path, err := account.SessionPath(t.TempDir())
-	require.NoError(t, err)
+	path := filepath.Join(t.TempDir(), "credentials")
 	client := account.New(session.New(account.App, g.srv.URL, path, g.srv.Client()))
 	shown, err := client.StartSignIn(t.Context())
 	require.NoError(t, err)
@@ -338,7 +337,7 @@ func TestOrgSkills_SignedOutAndOfflineAreUnreadAndNeverSaidToBeNone(t *testing.T
 	for name, cut := range map[string]func(t *testing.T, g *orgGaram, c *account.Client){
 		"signed out": func(t *testing.T, _ *orgGaram, c *account.Client) {
 			// The fake ends no session: the device forgets it anyway.
-			_, _ = c.Disconnect(t.Context())
+			_, _ = c.SignOut(t.Context())
 		},
 		"offline": func(_ *testing.T, g *orgGaram, _ *account.Client) { g.srv.Close() },
 	} {

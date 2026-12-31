@@ -44,6 +44,9 @@ type Woke struct {
 	Meeting string `json:"meeting,omitempty"`
 	// Page is that meeting's page.
 	Page string `json:"page,omitempty"`
+	// Switched are the bot's waits that ended with no wake, as how it is
+	// isolated was switched. A line that holds them gives no task.
+	Switched []SwitchedWait `json:"switched,omitempty"`
 	// Stopped says the bot started on none of it, as the owner's stop
 	// switch is on. No kept line says it.
 	Stopped bool `json:"stopped,omitempty"`
@@ -68,7 +71,7 @@ func (s *service) held(ctx context.Context, bot string) (*Entry, error) {
 	var last time.Time
 	count := 0
 	for _, e := range letters {
-		m, may, err := s.mayWake(ctx, e)
+		m, may, err := s.mayWake(ctx, e, s.isolationOf)
 		if err != nil {
 			return nil, err
 		}
@@ -120,6 +123,13 @@ type WakeEvent struct {
 	// Note and Made are a wait's (Wait), kept with it and read by no wake.
 	Note string
 	Made time.Time
+	// Isolation is a wait's (Wait).
+	Isolation string
+	// Pressed is a request the owner starts by a press, and Unfinished a
+	// held one whose turn did not end.
+	Pressed, Unfinished bool
+	// Quiet is a letter that wakes nobody.
+	Quiet bool
 }
 
 // LimitKind is what holds a bot's wakes back.
@@ -162,6 +172,26 @@ func WithOwnWakes(may func(ctx context.Context, bot string) (bool, error)) Optio
 	return func(s *service) { s.own = may }
 }
 
+// WithIsolation says how bot's isolation stands: the same answer only
+// while it was not switched, and empty where it never was. A wait made
+// under another answer is dropped. Without it no bot's is switched.
+func WithIsolation(of func(ctx context.Context, bot string) (string, error)) Option {
+	return func(s *service) { s.isolation = of }
+}
+
+// isolationOf is WithIsolation's answer for bot, ErrUnreachable where
+// it cannot be read.
+func (s *service) isolationOf(ctx context.Context, bot string) (string, error) {
+	if s.isolation == nil {
+		return "", nil
+	}
+	now, err := s.isolation(ctx, bot)
+	if err != nil {
+		return "", fmt.Errorf("%w: read the isolation of %s: %w", ErrUnreachable, bot, err)
+	}
+	return now, nil
+}
+
 // wakesItself is WithOwnWakes' answer for bot.
 func (s *service) wakesItself(ctx context.Context, bot string) (bool, error) {
 	switch {
@@ -174,20 +204,34 @@ func (s *service) wakesItself(ctx context.Context, bot string) (bool, error) {
 }
 
 // wake announces to each bot with nothing to do what waits for it, in
-// one line that carries none of it (decisions 2 and 3). Nothing is
-// announced while the owner's stop switch is on.
+// one line that carries none of it (decisions 2 and 3). While the owner's
+// stop switch is on, nothing but what they pressed is announced.
 func (s *service) wake(ctx context.Context) error {
 	if s.waking == nil {
 		return nil
+	}
+	// Read before the lock, which no message waits on a daemon for.
+	read, err := s.readIsolations(ctx)
+	if err != nil {
+		return err
 	}
 	s.deciding.Lock()
 	defer s.deciding.Unlock()
 
 	held, err := s.repository.StopSwitch(ctx)
-	if err != nil || held.On {
+	if err != nil {
 		return err
 	}
 	if err := s.repository.SettleWakes(ctx, s.now()); err != nil {
+		return err
+	}
+	if err := s.forgetPresses(ctx); err != nil {
+		return err
+	}
+	if err := s.forgetSwitched(ctx, read.of); err != nil {
+		return err
+	}
+	if err := s.holdWhatWaits(ctx); err != nil {
 		return err
 	}
 	events, err := s.repository.WakeEvents(ctx, s.now())
@@ -204,7 +248,7 @@ func (s *service) wake(ctx context.Context) error {
 	}
 	var failed []error
 	for _, bot := range order {
-		err := s.wakeBot(ctx, bot, bots[bot])
+		err := s.wakeBot(ctx, bot, bots[bot], held.On, read.of)
 		if err != nil && !errors.Is(err, ErrUnreachable) {
 			failed = append(failed, errorx.Wrap(err, fmt.Sprintf("wake %s", bot)))
 		}
@@ -277,10 +321,32 @@ type announced struct {
 }
 
 // wakeBot wakes bot by those of events that may wake it now. What the
+// owner pressed is their own start: it has a turn to itself, which neither
+// the stop switch, a limit nor the wait after a failure holds. What the
 // hour holds back stays for a later pass, what a chain's depth holds
 // back waits for the owner, and both are told to the owner once
 // (decision 20).
-func (s *service) wakeBot(ctx context.Context, bot string, events []WakeEvent) error {
+func (s *service) wakeBot(
+	ctx context.Context, bot string, events []WakeEvent, stopped bool, stands isolationAnswer,
+) error {
+	for _, e := range events {
+		if !e.Pressed {
+			continue
+		}
+		m, may, err := s.mayWake(ctx, e, stands)
+		if err != nil {
+			return err
+		}
+		if may {
+			return s.announce(ctx, bot, []announced{{event: e, message: m}})
+		}
+		if err := s.repository.DropWakeEvents(ctx, []int64{e.ID}); err != nil {
+			return err
+		}
+	}
+	if stopped {
+		return nil
+	}
 	now := s.now()
 	failed, last, err := s.repository.WakeFailures(ctx, bot)
 	if err != nil {
@@ -308,7 +374,11 @@ func (s *service) wakeBot(ctx context.Context, bot string, events []WakeEvent) e
 	var dropped []int64
 	limited := false
 	for _, e := range events {
-		m, may, err := s.mayWake(ctx, e)
+		// A quiet one wakes nobody, also where it could not be judged above.
+		if e.Pressed || e.Quiet {
+			continue
+		}
+		m, may, err := s.mayWake(ctx, e, stands)
 		if err != nil {
 			return err
 		}
@@ -364,13 +434,30 @@ func (s *service) stillWakes(ctx context.Context, task Task) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	// What was pressed for it may have been taken away since.
+	if len(events) == 0 {
+		return false, s.repository.TakeBackWake(ctx, task.Message.ID)
+	}
 	var dropped []int64
+	var ended []SwitchedWait
 	for _, e := range events {
-		_, may, err := s.mayWake(ctx, e)
+		_, may, err := s.mayWake(ctx, e, s.isolationOf)
 		if err != nil {
 			return false, err
 		}
+		if !may && !e.Due.IsZero() {
+			switched, err := s.switched(ctx, e.Bot, e.Isolation, s.isolationOf)
+			if err != nil {
+				return false, err
+			}
+			if switched {
+				ended = append(ended, SwitchedWait{For: e.About, At: e.Due})
+			}
+		}
 		if !may {
+			if _, err := s.holdForOwner(ctx, e); err != nil {
+				return false, err
+			}
 			dropped = append(dropped, e.ID)
 		}
 	}
@@ -383,7 +470,10 @@ func (s *service) stillWakes(ctx context.Context, task Task) (bool, error) {
 	if err := s.repository.DropWakeEvents(ctx, dropped); err != nil {
 		return false, err
 	}
-	return false, s.repository.TakeBackWake(ctx, task.Message.ID)
+	if err := s.repository.TakeBackWake(ctx, task.Message.ID); err != nil {
+		return false, err
+	}
+	return false, s.saySwitched(ctx, task.Bot, ended)
 }
 
 // stillMeets judges a meeting's pending wake again, which no event
@@ -407,9 +497,10 @@ func (s *service) stillMeets(ctx context.Context, task Task) (bool, error) {
 // wait with a mark, and a bot that is registered or not isolated. A wait
 // has no sender but the bot, so who may wake it from others does not
 // hold it back.
-func (s *service) mayWake(ctx context.Context, e WakeEvent) (Message, bool, error) {
+func (s *service) mayWake(ctx context.Context, e WakeEvent, stands isolationAnswer) (Message, bool, error) {
 	m, known, err := s.happened(ctx, e)
-	if err != nil || !known || m.Marks.Outside() {
+	// Only the owner's press starts what is marked (ADR-0451 decision 15).
+	if err != nil || !known || m.Marks.Outside() && !e.Pressed {
 		return m, false, err
 	}
 	// A bot with no sandbox is given nothing that began away from this PC
@@ -421,6 +512,13 @@ func (s *service) mayWake(ctx context.Context, e WakeEvent) (Message, bool, erro
 			return m, false, err
 		}
 	}
+	// A wake already announced for a wait is judged by this again.
+	if !e.Due.IsZero() {
+		switched, err := s.switched(ctx, e.Bot, e.Isolation, stands)
+		if err != nil || switched {
+			return m, false, err
+		}
+	}
 	// A wait is the bot's own, and every other event one of a sender's.
 	ids, waking := []string{e.Bot}, s.wakesItself
 	if e.Due.IsZero() {
@@ -428,8 +526,11 @@ func (s *service) mayWake(ctx context.Context, e WakeEvent) (Message, bool, erro
 		if e.Sender == e.Bot {
 			return m, false, nil
 		}
-		if off, err := s.repository.WakeOff(ctx, e.Bot); err != nil || off {
-			return m, false, err
+		// The switch is over what wakes with no press.
+		if !e.Pressed {
+			if off, err := s.repository.WakeOff(ctx, e.Bot); err != nil || off {
+				return m, false, err
+			}
 		}
 		ids = []string{e.Sender, e.Bot}
 		// A bot with no sandbox is woken by another only where its owner
@@ -439,12 +540,15 @@ func (s *service) mayWake(ctx context.Context, e WakeEvent) (Message, bool, erro
 		if err != nil {
 			return m, false, err
 		}
-		if open {
-			chosen, err := s.startsByItself(ctx, e.Bot, e.Sender)
+		switch {
+		case open:
+			chosen, err := s.chosen(ctx, e)
 			if err != nil || !chosen {
 				return m, false, err
 			}
 			waking = s.wakesItself
+		case e.Pressed:
+			return m, false, nil
 		}
 	}
 	for _, id := range ids {
@@ -519,7 +623,8 @@ func (s *service) announce(ctx context.Context, bot string, named []announced) e
 	messages := len(named) - tasks - len(ended)
 	m := s.message(KindChat, participant.OwnerID, bot, wakeLine(messages, tasks, names, ended), "")
 	m.Chain, m.Depth = deepest.Chain, deepest.Depth
-	m.ByItself, m.Wake, m.Marks = true, true, marks
+	// What the owner pressed has a turn to itself, and is their start.
+	m.ByItself, m.Wake, m.Marks = !named[0].event.Pressed, true, marks
 	m.Woke = &Woke{Messages: messages, Tasks: tasks, Waits: len(ended), Names: names}
 	// The hour's limit counts the senders a wake names, and a wake of
 	// waits alone names the bot.

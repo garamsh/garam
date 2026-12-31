@@ -3,12 +3,16 @@
 # is restored and saved under, written to $GITHUB_OUTPUT or printed.
 # The workflows restore and save with these, so the two cannot differ.
 #
-# Usage: tooling/ci/cache-key.sh go-root|go-bot
+# Usage: tooling/ci/cache-key.sh go-root|go-bot|gradle-mobile
 #
 # A key holds the module files' digest and the day, so dev saves one
 # cache a day and one more when a dependency moves; a restore takes the
 # newest one where the day's is not there. go-root's also ends in
 # `-fresh`: cache.yml fills it from an empty runner.
+#
+# gradle-mobile holds what Gradle downloads for the phone app's Android
+# builds. Its key holds the files that name those downloads and no day:
+# the versions are fixed, so what is saved stays right until one moves.
 set -eu
 
 name=${1:-}
@@ -30,8 +34,16 @@ $(go env GOCACHE)"
 	prefixes="$name-$sum-
 $name-"
 	;;
+gradle-mobile)
+	sum=$(digest 'garam-mobile/android' 'garam-mobile/pubspec.yaml' 'garam-mobile/pubspec.lock')
+	home=${GRADLE_USER_HOME:-$HOME/.gradle}
+	paths="$home/wrapper/dists
+$home/caches/modules-2"
+	key="$name-$sum"
+	prefixes="$name-"
+	;;
 *)
-	echo "cache-key: usage: tooling/ci/cache-key.sh go-root|go-bot" >&2
+	echo "cache-key: usage: tooling/ci/cache-key.sh go-root|go-bot|gradle-mobile" >&2
 	exit 2
 	;;
 esac

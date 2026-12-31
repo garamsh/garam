@@ -130,6 +130,7 @@ void main() {
         OwnerWords(:final text) => 'me: $text',
         BotReply(:final text) => text,
         StaysOnHost() => 'stays',
+        WorkLine(:final state, :final steps) => 'work ${state.name} $steps',
       },
   ];
 
@@ -511,6 +512,184 @@ void main() {
       expect(said.single.$1, 'message.get');
       unawaited(listening.cancel());
       views.clear();
+    });
+  });
+
+  Json worked(String state, {int? steps, int change = 1}) => {
+    ...message('one', 1, change: change, from: 'owner'),
+    'work': {
+      'id': 'one',
+      'bot': 'b',
+      'state': state,
+      'steps': ?steps,
+      'startedAt': 100,
+    },
+  };
+
+  Json step(String id, String state, {String? title}) => {
+    'id': id,
+    'state': state,
+    'startedAt': 100,
+    'title': title ?? 'step $id',
+  };
+
+  group('a work', () {
+    late List<List<String>> told;
+
+    RandomId lastSteps() => said.lastWhere((one) => one.$1 == 'steps.get').$3;
+
+    List<Object?> asked() => [
+      for (final (name, data, _) in said)
+        if (name == 'steps.get') data['after'],
+    ];
+
+    Future<void> hearSteps(
+      int number,
+      List<Json> steps, {
+      RandomId? answers,
+      bool more = false,
+    }) async {
+      views.heard(
+        heard('steps', {
+          'work': 'one',
+          'number': number,
+          'steps': steps,
+          'more': more,
+        }, answers: answers ?? lastSteps()),
+      );
+      await pumpEventQueue();
+    }
+
+    Future<void> follow(String state) async {
+      await watch();
+      await answer((id) => page([worked(state, steps: 2)], answers: id));
+      told = [];
+      final steps = views
+          .watchSteps(_chatId, 'one')
+          .listen(
+            (all) => told.add([
+              for (final one in all) '${one.title} ${one.state.name}',
+            ]),
+          );
+      addTearDown(steps.cancel);
+      await pumpEventQueue();
+    }
+
+    test('is a line under the words it was done for', () async {
+      await watch();
+      await answer((id) => page([worked('done', steps: 2)], answers: id));
+
+      expect(texts(), ['me: text of one', 'work done 2']);
+    });
+
+    test('that ended without a step is not told', () async {
+      await watch();
+      await answer((id) => page([worked('done')], answers: id));
+
+      expect(texts(), ['me: text of one']);
+    });
+
+    test('in hand is told before its first step', () async {
+      await watch();
+      await answer((id) => page([worked('running')], answers: id));
+
+      expect(texts(), ['me: text of one', 'work running 0']);
+    });
+
+    test('has its steps put together from what changed', () async {
+      await follow('running');
+      expect(asked(), [null]);
+
+      await hearSteps(5, [step('a', 'running')]);
+      expect(told.last, ['step a running']);
+    });
+
+    test('is asked for the rest at once where there is more', () async {
+      await follow('running');
+
+      await hearSteps(5, [step('a', 'done')], more: true);
+
+      expect(asked(), [null, 5]);
+      expect(told, isEmpty);
+      await hearSteps(6, [step('b', 'running')]);
+      expect(told.last, ['step a done', 'step b running']);
+    });
+
+    test('has the time of a step only once it ended', () async {
+      await watch();
+      await answer((id) => page([worked('running', steps: 2)], answers: id));
+      final told = <List<Duration?>>[];
+      final steps = views
+          .watchSteps(_chatId, 'one')
+          .listen((all) => told.add([for (final one in all) one.lasted]));
+      addTearDown(steps.cancel);
+      await pumpEventQueue();
+
+      await hearSteps(5, [
+        {...step('a', 'done'), 'endedAt': 2100},
+        step('b', 'running'),
+      ]);
+
+      expect(told.last, [const Duration(seconds: 2), null]);
+    });
+
+    test('reads a state it does not know as running', () async {
+      await follow('running');
+
+      await hearSteps(5, [step('a', 'paused')]);
+
+      expect(told.last, ['step a running']);
+    });
+
+    test('takes the answer to its latest request alone', () async {
+      await follow('running');
+
+      await hearSteps(5, [step('a', 'done')], answers: RandomId.random());
+
+      expect(told, isEmpty);
+    });
+
+    testWidgets('is asked again while it is shown, until it ended', (
+      tester,
+    ) async {
+      final listening = views.watchChat(_chatId).listen(shown.add);
+      await tester.pump();
+      views.heard(page([worked('running', steps: 1)], answers: lastGet()));
+      await tester.pump();
+      final steps = views.watchSteps(_chatId, 'one').listen((_) {});
+      await tester.pump();
+      views.heard(
+        heard('steps', {
+          'work': 'one',
+          'number': 5,
+          'steps': [step('a', 'running')],
+          'more': false,
+        }, answers: lastSteps()),
+      );
+      await tester.pump(const Duration(seconds: 2));
+      expect(asked(), [null, 5]);
+
+      views.heard(
+        page([worked('done', steps: 1, change: 11)], change: 11, live: 2),
+      );
+      await tester.pump(const Duration(seconds: 6));
+      expect(asked(), [null, 5]);
+
+      unawaited(steps.cancel());
+      unawaited(listening.cancel());
+      views.clear();
+    });
+
+    test('is not asked of a PC that is off', () async {
+      await watch();
+      await answer((id) => page([worked('done', steps: 2)], answers: id));
+      views.presence(_pc, false);
+
+      final steps = views.watchSteps(_chatId, 'one').listen((_) {});
+      addTearDown(steps.cancel);
+      await pumpEventQueue();
+
+      expect(asked(), isEmpty);
     });
   });
 }

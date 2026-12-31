@@ -232,11 +232,13 @@ func (e *egressProxy) closeAll(conns []*ruledConn) {
 	}
 }
 
-// followPC closes every open connection to an address that became the PC's, until the proxy closes. Where the
+// followPC closes every open connection to an address that became the PC's or one of its networks', until the proxy closes. Where the
 // addresses are told no more, the open connections stay and dial opens none.
 func (e *egressProxy) followPC(every time.Duration) {
 	ticker := time.NewTicker(every)
 	defer ticker.Stop()
+	known := true
+	wide := map[netip.Prefix]bool{}
 	for {
 		select {
 		case <-e.closed:
@@ -244,13 +246,25 @@ func (e *egressProxy) followPC(every time.Duration) {
 		case <-ticker.C:
 		}
 		networks, err := e.pc.Networks()
-		if err != nil {
+		switch {
+		case err != nil && known:
+			e.log.Warn("the PC's addresses are not known, so every new connection is refused", "error", err)
+		case err == nil && !known:
+			e.log.Info("the PC's addresses are known")
+		}
+		if known = err == nil; !known {
 			continue
+		}
+		for _, p := range networks {
+			if pcaddress.TooWide(p) && !wide[p] {
+				wide[p] = true
+				e.log.Warn("a network of the PC's is ignored: none is this wide", "network", p)
+			}
 		}
 		e.mu.Lock()
 		var closed []*ruledConn
 		for conn := range e.open {
-			if pcaddress.LeadsTo(networks, conn.to.Addr()) {
+			if pcaddress.LeadsInto(networks, conn.to.Addr()) {
 				closed = append(closed, conn)
 			}
 		}
@@ -273,7 +287,7 @@ func (r egressRules) told() runnerEgressRules {
 	return runnerEgressRules{Rules: r.rules, Public: r.public}
 }
 
-// ruled keeps conn among the open ones, or closes it where the rules were narrowed while it was opened. The
+// ruled keeps conn among the open ones, or closes it where the rules were narrowed or its address became the PC's while it was opened. The
 // rules do not hold one to a login host.
 func (e *egressProxy) ruled(conn net.Conn, to netip.AddrPort, login bool) (net.Conn, error) {
 	c := &ruledConn{Conn: conn, proxy: e, to: to, login: login}
@@ -286,6 +300,11 @@ func (e *egressProxy) ruled(conn net.Conn, to netip.AddrPort, login bool) (net.C
 	if !login && !e.allows(to.Addr(), to.Port()) {
 		_ = c.Close()
 		return nil, fmt.Errorf("%w: %s", errRefused, to)
+	}
+	// The PC may have joined the address's network, or what it told may have run out, while it was dialled.
+	if err := e.pc.Refuses(to.Addr()); err != nil {
+		_ = c.Close()
+		return nil, fmt.Errorf("%w: %s: %w", errRefused, to, err)
 	}
 
 	return c, nil

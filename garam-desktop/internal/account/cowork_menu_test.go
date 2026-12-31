@@ -13,7 +13,6 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
-	"github.com/garamsh/garam/lib/session"
 )
 
 type menuAPI struct {
@@ -60,9 +59,7 @@ func (m *menuAPI) client(t *testing.T) *account.Client {
 	t.Helper()
 	srv := httptest.NewServer(m)
 	t.Cleanup(srv.Close)
-	path, err := account.SessionPath(t.TempDir())
-	require.NoError(t, err)
-	client := account.New(session.New(account.App, srv.URL, path, srv.Client()))
+	client := account.New(newSession(t, srv.URL, srv.Client()))
 	signIn(t, client, srv)
 	return client
 }

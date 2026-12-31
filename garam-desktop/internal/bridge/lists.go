@@ -18,6 +18,9 @@ import (
 // (egresssocket).
 const maxList = 1 << 17
 
+// maxAddresses bounds the PC's addresses, as those who read them do.
+const maxAddresses = 1 << 16
+
 // PCAddresses is the name of the PC's addresses among the lists, which
 // the daemon, each runner's proxy and the gateway read.
 const PCAddresses = "pc-addresses"
@@ -62,7 +65,7 @@ func (f *files) take(c net.Conn) error {
 	sizeText, numberText, _ := strings.Cut(rest, " ")
 	size, err := strconv.Atoi(sizeText)
 	number, numberErr := strconv.ParseUint(numberText, 10, 64)
-	if err != nil || numberErr != nil || !listName.MatchString(name) || size < removed || size > maxList {
+	if err != nil || numberErr != nil || !listName.MatchString(name) || size < removed || size > largest(name) {
 		return fmt.Errorf("the bridge takes no list %q", line)
 	}
 	dir := f.gateway
@@ -87,6 +90,13 @@ func (f *files) take(c net.Conn) error {
 		return nil
 	}
 	return replace(path, content)
+}
+
+func largest(name string) int {
+	if name == PCAddresses {
+		return maxAddresses
+	}
+	return maxList
 }
 
 // replace writes content beside path and renames it there, so that a

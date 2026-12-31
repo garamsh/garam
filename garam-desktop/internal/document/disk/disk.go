@@ -68,6 +68,9 @@ type Store struct {
 	// personal keeps the personal space's tasks and the list of the
 	// pages moved to them.
 	personal *personaltask.Store
+	// between, where set, runs between two batches of a move: a test's
+	// way to write a page there.
+	between func()
 	// free answers the bytes the disk holding a folder has room for.
 	free func(dir string) (uint64, error)
 
@@ -226,9 +229,6 @@ func (s *Store) put(p page.Page) error {
 	}
 	return s.seal(p)
 }
-
-// listWait is how long a write of a page waits to list it.
-const listWait = 10 * time.Second
 
 // seal keeps p in its file and in memory as it stands.
 func (s *Store) seal(p page.Page) error {

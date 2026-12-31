@@ -32172,6 +32172,7 @@ components:
             403 that refuses turning a bot on to anyone but whose
             subscription it runs on; `bot.work_changed` and
             `bot.work_by_hand`, on the 409s that refuse choosing who may give
+            a bot work.
             Connectors (ADR-0483): `connection.no_value`, on the 409
             that refuses `ask` where garam cannot ask first;
             `connection.not_allowed`, on the 409 where a connection's
@@ -32187,7 +32188,7 @@ components:
             409 where a call's card is answered as a chat's;
             `bot.answerer`, on the 400 where the named one cannot answer
             for the bot.
-            a bot work. Automations and waits: `automation.schedule` and
+            Automations and waits: `automation.schedule` and
             `wait.time` on 400s, `automation.maker` on the 403 that
             refuses one that is not its maker's to change or to make, and
             `automation.changed`, `automation.too_many` and `wait.too_many`

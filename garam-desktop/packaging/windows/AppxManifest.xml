@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Store names a package and its publisher when garam is registered
-     there: Identity's Name and Publisher stand in until then, and no
-     package built from them is installed or handed out. -->
+<!-- What is between two @ is filled in as the package is built: the
+     version, and the three values of identity.env. -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
@@ -10,12 +9,12 @@
   xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
   IgnorableNamespaces="uap rescap desktop com">
 
-  <Identity Name="Garam.Desktop.Unregistered" Publisher="CN=Unregistered"
+  <Identity Name="@IDENTITY_NAME@" Publisher="@IDENTITY_PUBLISHER@"
     Version="@VERSION@.0" ProcessorArchitecture="x64" />
 
   <Properties>
     <DisplayName>garam</DisplayName>
-    <PublisherDisplayName>garam</PublisherDisplayName>
+    <PublisherDisplayName>@PUBLISHER_DISPLAY_NAME@</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
 

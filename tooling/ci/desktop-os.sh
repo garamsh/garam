@@ -59,7 +59,12 @@ if test "$os" = windows; then
 	mkdir -p "$package/Assets"
 	cp "$out/garam-desktop.exe" "$package/"
 	cp "$out/icons/"*.png "$package/Assets/"
-	sed "s/@VERSION@/$version/" packaging/windows/AppxManifest.xml >"$package/AppxManifest.xml"
+	. packaging/windows/identity.env
+	sed -e "s|@VERSION@|$version|" \
+		-e "s|@IDENTITY_NAME@|$IDENTITY_NAME|" \
+		-e "s|@IDENTITY_PUBLISHER@|$IDENTITY_PUBLISHER|" \
+		-e "s|@PUBLISHER_DISPLAY_NAME@|$PUBLISHER_DISPLAY_NAME|" \
+		packaging/windows/AppxManifest.xml >"$package/AppxManifest.xml"
 	# The newest makeappx of the Windows SDKs installed here. Its flags
 	# start with a slash, which this shell would read as a path.
 	makeappx=$(ls -d "/c/Program Files (x86)/Windows Kits/10/bin/"*/x64/makeappx.exe | sort -V | tail -1)

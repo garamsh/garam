@@ -281,6 +281,10 @@ const BY_REASON: Record<string, () => string> = {
     "No device is being approved right now. Start on a device you already use.",
   "remote.unlisted": () => "That device is no longer one of your devices.",
   sign_in_again: () => "Sign in again to do this.",
+  "automation.email_off": () => "Turn on this bot's email first.",
+  "automation.email_on": () =>
+    "Another automation on new email is on. Turn it off first.",
+  "automation.trigger": () => "Choose either a schedule or new email.",
   "automation.changed": () =>
     "The automation changed meanwhile. Read what's there now.",
   "automation.maker": () => "Only who made an automation can change it.",
@@ -353,12 +357,21 @@ const BY_REASON: Record<string, () => string> = {
   "task.question_withdrawn": () => "This question was taken back.",
   "task.readers": () =>
     "A task has a limited number of added readers, each once.",
+  "task.reference": () =>
+    "You can't open what this links to, or it no longer exists.",
   "task.text": () => "A task's text can't hold a file.",
   "task.text_long": () =>
     "The text is too long. Put the rest in a page and link it.",
   "task.title": () =>
     "Give the task a title on one line, up to 100 characters.",
   "task.to": () => "Choose someone else to give the task to.",
+  "task.unknown": () =>
+    "This task isn't there. It may have been deleted, or you're not in it.",
+  "task.unknown_comment": () =>
+    "That comment is no longer there. Read what's there now.",
+  "task.unknown_question": () =>
+    "That question is no longer there. Read what's there now.",
+  "task.unreadable": () => "This task can't be opened, so nothing was changed.",
   way_added_recently: () =>
     "A method can remove others seven days after it was added.",
   way_elsewhere: () =>
@@ -398,8 +411,9 @@ export const MAPPED_REASONS: readonly string[] = Object.keys(BY_REASON);
  * `remote.other_list` tells of a newer device list,
  * for which a device shows nothing on garam's word alone.
  *
- * `task.id`, `task.note` and `task.origin` refuse a request an app made
- * wrongly.
+ * `cowork.bot_writes`, `task.message` and `task.owner_question` refuse a
+ * bot's write, and no screen is told. `task.id`, `task.note` and
+ * `task.origin` refuse a request an app made wrongly.
  *
  * `id_token_rejected`, `invalid_dpop_proof` and `use_dpop_nonce` answer
  * garam's own app's sign-in, which no web screen calls.
@@ -421,6 +435,7 @@ export const UNMAPPED_REASONS: readonly string[] = [
   "connection.not_given",
   "connection.request_reused",
   "connection.too_many_asks",
+  "cowork.bot_writes",
   "email.send_reused",
   "id_token_rejected",
   "invalid_dpop_proof",
@@ -437,8 +452,10 @@ export const UNMAPPED_REASONS: readonly string[] = [
   "remote.reader",
   "remote.sequence",
   "task.id",
+  "task.message",
   "task.note",
   "task.origin",
+  "task.owner_question",
   "use_dpop_nonce",
   "wait.time",
   "wait.too_many",

@@ -50,7 +50,9 @@ format names no browser.
   are the owner's chat and start their turn once the PC has read all
   that waited.
 - **A message a bot wants to send is approved for the moment alone,**
-  against a value the host gave for it.
+  against a value the host gave for it. Another PC's app approves none:
+  its chat says on which PC to allow it, and shows neither what would be
+  sent nor to whom.
 - **A viewer keeps a sealed copy of the latest messages** to open at
   once. The host's record is the one that counts.
 - **The phone's Home is a view.** What waits for the owner and what the
@@ -70,7 +72,8 @@ format names no browser.
 - **A bot without isolation is known at its PC alone.** The host tells
   no device of it, answers a request that names it as one for a bot that
   never was, and withdraws its chats from the devices as isolation is
-  turned off. What was said meanwhile stays on the PC. garam's record
+  turned off. Once it is on again, what was said meanwhile, and before
+  it was turned off, stays on the PC. garam's record
   of the bot is deleted. Isolation is turned off and on at that PC
   alone.
 - **What began on another device or by another PC's letter never reaches

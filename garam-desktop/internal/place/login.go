@@ -25,6 +25,10 @@ const accountLoginsSince = "0.11.0"
 // workspace (LOGIN-11).
 const botLoginsSince = "0.15.0"
 
+// ownLoginsSince is the release whose sessions sign in a Bot's own login
+// (LOGIN-15).
+const ownLoginsSince = "0.58.0"
+
 // botSessionsSince is the release whose cancel takes the Bot whose
 // session it ends (LOGIN-12).
 const botSessionsSince = "0.16.0"
@@ -140,6 +144,17 @@ func (c *Client) StartBotLogin(ctx context.Context, harness, bot string) (Login,
 		return Login{}, errorx.Wrap(err, "write the sign-in's request", errorx.KindInternal)
 	}
 	return c.login(ctx, botLoginsSince, http.MethodPost, loginPath(harness)+"/session", http.StatusCreated, body)
+}
+
+// StartOwnLogin starts a session that signs in the own login of bot, a
+// Bot of harness, which it runs on while it is not isolated (LOGIN-15). A
+// daemon older than ownLoginsSince is ErrUnsupported.
+func (c *Client) StartOwnLogin(ctx context.Context, harness, bot string) (Login, error) {
+	body, err := json.Marshal(v1alpha1.LoginSessionStart{Account: v1alpha1.OwnAccount, OfBot: bot})
+	if err != nil {
+		return Login{}, errorx.Wrap(err, "write the sign-in's request", errorx.KindInternal)
+	}
+	return c.login(ctx, ownLoginsSince, http.MethodPost, loginPath(harness)+"/session", http.StatusCreated, body)
 }
 
 // AnswerLogin hands the session id the code the person pasted and

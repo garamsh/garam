@@ -92,6 +92,7 @@ type CoworkPageService struct {
 	changes *CoworkService
 	// unlocked runs what a locked Cowork put off, nil where nothing was.
 	unlocked func(context.Context) error
+	restored func(context.Context) error
 }
 
 // NewCoworkPageService returns the service over both spaces' pages.
@@ -106,6 +107,13 @@ func NewCoworkPageService(
 // carry it.
 func WithUnlocked(s *CoworkPageService, then func(context.Context) error) *CoworkPageService {
 	s.unlocked = then
+	return s
+}
+
+// WithRestored returns s calling then after a page of the person's own
+// trash is brought back.
+func WithRestored(s *CoworkPageService, then func(context.Context) error) *CoworkPageService {
+	s.restored = then
 	return s
 }
 
@@ -353,6 +361,12 @@ func (s *CoworkPageService) Restore(ctx context.Context, space, id string) error
 	}
 	err := s.own.RestorePage(ctx, participant.OwnerID, id)
 	s.changes.changed(id, err)
+	if err == nil && s.restored != nil {
+		// A page brought back gets its task now (ADR-0475 decision 20).
+		if merr := s.restored(ctx); merr != nil {
+			slog.ErrorContext(ctx, "the task of a restored page was not made", "error", merr)
+		}
+	}
 	return err
 }
 

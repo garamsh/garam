@@ -184,7 +184,7 @@ test.each([
   ["engineNotConfined", "Its engine can’t do this yet"],
   ["signInNeeded", "Sign in under AI accounts in Settings"],
   ["engineUnanswered", "The account’s plan could not be confirmed"],
-  ["developerMode", "Can’t do this in developer mode"],
+  ["developerMode", "Can’t do this while this bot runs without isolation"],
   ["daemonOlder", "Update garam-bot on this PC"],
   ["aLaterReason", "Can’t do this right now"],
 ])("does not offer a bot its PC says %s of", async (reason, said) => {

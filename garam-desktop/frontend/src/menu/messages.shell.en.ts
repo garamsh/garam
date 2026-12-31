@@ -115,6 +115,7 @@ export const shellEn = {
   "signIn.addressCopied": "Address copied",
   "signIn.cancel": "Cancel",
   "signIn.title": "Sign in to garam",
+  "signIn.ended": "Your sign-in ended. Sign in again.",
   "signIn.why":
     "Then your organizations show here and you can register your bots with them. Your bots run on this PC and use its CPU and memory while it is on.",
   "signIn.whyNoBots": "Then your organizations show here.",

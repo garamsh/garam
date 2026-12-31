@@ -47,9 +47,12 @@ type Task struct {
 	Due         *Due        `json:"due,omitempty"`
 	Origin      string      `json:"origin,omitempty"`
 	Links       []string    `json:"links,omitempty"`
+	// Readers read the task beside its parties.
+	Readers  []string  `json:"readers,omitempty"`
+	Comments []Comment `json:"comments,omitempty"`
 	Record
 	// Version counts the writes of the task, from 1, and Written is the
-	// one that last wrote the title, text, due date or links.
+	// one that last wrote the title, text, due date, links or readers.
 	Version   int       `json:"version"`
 	Written   int       `json:"written"`
 	CreatedAt time.Time `json:"createdAt"`
@@ -64,6 +67,15 @@ func (t Task) Rules() task.Task {
 		Status: t.Status, Assignee: t.Assignee, Accountable: t.Accountable, Next: t.Next,
 		RequestedBy: t.RequestedBy,
 	}
+}
+
+// Comment is one comment on a task, in Markdown.
+type Comment struct {
+	ID       string     `json:"id"`
+	By       string     `json:"by"`
+	Body     string     `json:"body"`
+	At       time.Time  `json:"at"`
+	EditedAt *time.Time `json:"editedAt,omitempty"`
 }
 
 // Due is a day or a time a task is due, with its end where it has one.

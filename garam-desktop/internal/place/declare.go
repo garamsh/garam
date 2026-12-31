@@ -142,11 +142,12 @@ type SwitchFacts struct {
 	// Harness is the Bot's engine, and APIKey whether it runs on a key.
 	Harness string
 	APIKey  bool
-	// Confined says the Bot is kept in its sandbox for good.
-	Confined bool
 	// Unisolatable is the daemon's word that the Bot may run without
 	// isolation (OBJ-12), false where the daemon does not say.
 	Unisolatable bool
+	// KeptOff is the daemon's word that the choice to turn the Bot's
+	// isolation off is kept, whether or not it takes effect (OBJ-12).
+	KeptOff bool
 	// Busy says the Bot has a task in hand, and Stopped that its owner
 	// or this app stopped it.
 	Busy, Stopped bool
@@ -172,7 +173,7 @@ func (c *Client) SwitchFacts(ctx context.Context, name string) (SwitchFacts, err
 	}
 	return SwitchFacts{
 		Identity: entry.Identity, Harness: bot.Spec.Agent.Harness, APIKey: entry.AuthKind == "apiKey",
-		Confined: entry.ConfinedReason != "", Unisolatable: entry.Unisolatable, Busy: entry.Activity != nil && entry.Activity.Current != nil, Stopped: entry.Stopped,
+		Unisolatable: entry.Unisolatable, KeptOff: entry.IsolationOff, Busy: entry.Activity != nil && entry.Activity.Current != nil, Stopped: entry.Stopped,
 	}, nil
 }
 

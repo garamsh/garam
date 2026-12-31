@@ -79,6 +79,9 @@ type LoginEngine interface {
 	// Confined is what Confines last answered of the program that is installed now. looked is false where
 	// it was not asked of that one. It is quick.
 	Confined(harness string) (err error, looked bool)
+	// SignOut runs the engine's own logout on the account's login folder, which takes the login back
+	// as far as the engine does. An engine with no such command answers nil.
+	SignOut(ctx context.Context, harness, account string) error
 	// SignIn starts the engine's sign-in to the account. The run has ended well once the new login has
 	// the account's place. method is that of v1alpha1.LoginSessionStart.
 	SignIn(ctx context.Context, harness, account, method string, hooks LoginSignInHooks) (LoginSignIn, error)

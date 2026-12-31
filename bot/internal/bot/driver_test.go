@@ -241,14 +241,14 @@ func (p *adapterPlace) Rewrite() {
 }
 
 // BeginRun and EndRun record what the driver asked.
-func (p *adapterPlace) BeginRun(_ context.Context, run string, ends bool) error {
+func (p *adapterPlace) BeginRun(_ context.Context, task, run string, ends bool) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.refuseRuns > 0 {
 		p.refuseRuns--
 		return errors.New("the place does not answer")
 	}
-	p.runs = append(p.runs, fmt.Sprintf("begin %s %t", run, ends))
+	p.runs = append(p.runs, strings.TrimSpace(fmt.Sprintf("begin %s %t %s", task, ends, run)))
 	return nil
 }
 

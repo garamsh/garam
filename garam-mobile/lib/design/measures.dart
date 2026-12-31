@@ -759,6 +759,19 @@ abstract final class StartOverMeasures {
 }
 
 /// The line of what a bot did for a message, and the sheet of its steps.
+/// The line of a send that waits, under what asked for it.
+abstract final class SendLineMeasures {
+  static const double height = 44;
+  static const double gap = 8;
+  static const double icon = 19;
+  static const double chevron = 16;
+  static const text = TextSpec(size: 16, weight: 600, height: 1.55);
+  static const under = TextSpec(size: 15, height: 22 / 15);
+
+  /// Above one that names a PC, under the line of a work.
+  static const double namedTop = 10;
+}
+
 abstract final class WorkMeasures {
   static const double height = 26;
 
@@ -785,4 +798,97 @@ abstract final class WorkMeasures {
 
   /// The most of the screen the sheet of steps takes.
   static const double sheet = 0.8;
+}
+
+/// The lists of Cowork.
+abstract final class CoworkMeasures {
+  static const double segmentsTop = 2;
+  static const double side = 16;
+
+  /// The head over the rows of one day or one part.
+  static const double headTop = 18;
+  static const double headBottom = 4;
+  static const head = TextSpec(size: 14, height: 1.5);
+
+  /// A row of two lines.
+  static const double row = 64;
+  static const double rowTop = 8.5;
+  static const double icon = 22;
+  static const double iconTop = 16;
+  static const double iconGap = 16;
+  static const double asideGap = 10;
+  static const title = TextSpec(size: 16.5, weight: 550, height: 1.5);
+  static const under = TextSpec(size: 14.5, height: 1.5);
+  static const aside = TextSpec(size: 13, height: 1.5);
+
+  /// Past this text scale a row's two sides stand one under the other.
+  static const double stackedScale = 1.6;
+
+  /// A row of the tree.
+  static const double treeRow = 48;
+  static const double treeIcon = 21;
+  static const double treeGap = 13;
+
+  /// How far each level stands in.
+  static const double indent = 34;
+  static const double chevron = 18;
+  static const double chevronReach = 48;
+  static const name = TextSpec(size: 16.5, height: 1.5);
+}
+
+/// One page of Cowork, read.
+abstract final class PageMeasures {
+  static const double headerHeight = 64;
+  static const double side = 20;
+  static const double top = 4;
+  static const double bottom = 34;
+  static const title = TextSpec(size: 30, weight: 700, height: 1.25);
+  static const double bylineTop = 10;
+  static const double face = 24;
+  static const double faceGap = 8;
+  static const byline = TextSpec(size: 14, height: 1.5);
+  static const double bodyTop = 14;
+
+  static const double gap = 8;
+  static const h1 = TextSpec(size: 25, weight: 700, height: 1.4);
+  static const h2 = TextSpec(size: 21, weight: 650, height: 1.5);
+  static const h3 = TextSpec(size: 17, weight: 650, height: 1.5);
+  static const double headingTop = 24;
+  static const double headingBottom = 6;
+  static const text = TextSpec(size: 16, height: 1.55);
+  static const line = TextSpec(size: 16.5, height: 1.5);
+  static const code = TextSpec(size: 13.5, height: 1.5);
+  static const double listRow = 40;
+  static const double check = 22;
+  static const double checkRadius = 6;
+  static const double checkBorder = 1.7;
+  static const double checkIcon = 15;
+  static const double checkGap = 12;
+
+  static const double noteRadius = 14;
+  static const double notePadX = 15;
+  static const double notePadY = 13;
+  static const double noteIcon = 20;
+  static const double noteGap = 11;
+
+  /// How much of the brand colour a note is tinted with.
+  static const double noteTint = 0.09;
+
+  static const double cardHeight = 50;
+  static const double cardRadius = 12;
+  static const double cardPad = 14;
+  static const double cardIcon = 21;
+  static const double cardGap = 11;
+  static const cardName = TextSpec(size: 16, height: 1.5);
+
+  static const double quoteBar = 3;
+  static const double boxRadius = 12;
+  static const double boxPad = 12;
+  static const cell = TextSpec(size: 14, height: 1.5);
+  static const cellHead = TextSpec(size: 14, weight: 600, height: 1.5);
+  static const double cellPadX = 12;
+  static const double cellPadY = 6;
+
+  /// The widest a column grows before its words wrap.
+  static const double cellMost = 240;
 }

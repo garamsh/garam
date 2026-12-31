@@ -1884,23 +1884,37 @@ hub decides is how a bot reaches them:
   a task becomes one once, after the new version is ready, with the
   page's ID; the page stays as it was and the task links it. A version
   gone back to shows the tasks as they were at the move.
-  **Built and not called: the files and the copy.** `personaltask.Store`
+  **Built: the files and the copy, which no screen or tool reads yet.**
+  `personaltask.Store`
   keeps a task as a sealed record of the personal Cowork's folder, read
   from the disk at each call and written under a lock on that folder, so
-  two programs lose no write. `Store.Copy` makes the tasks of the pages
+  two programs lose no write. A task's added readers and its comments are
+  kept in its record, by `lib/task`'s limits. `Store.Copy` makes the tasks of the pages
   `disk.Store.TaskSources` answers and writes no page. The list of the
   pages it has copied is a record of its own, written after the task and
   before a task is deleted. A title past 100 characters is cut and an
   empty one kept empty, and a text a task cannot hold, or that of a
   page that is a canvas, is left to the link. A page written again is
   told apart by a digest of what it holds, which leaves out each
-  participant's "later" and notice. Where the task cannot be copied
+  participant's "later" and notice, and reads the trash of the page
+  itself and not of a folder above it. Where the task cannot be copied
   anew, or the page was put in the trash, the page is listed as diverged
-  with the time it was last found written. No screen, tool or start of
-  the app reaches either; the tasks are still the pages'. The function
-  that lists a page before the new version writes it, and the call of
-  `Store.Copy`, come in one change: without the first, a copy reads the
-  app's own write as an earlier version's.
+  with the time it was last found written. The app runs
+  `disk.Store.MoveTasks` once the version is ready and the keychain is
+  open, and after a page is brought back from the trash; one that fails
+  is tried again, later each time, while the app runs, and
+  `app.TaskMoving.Left` answers what is left. A move copies a batch of
+  pages at a hold of the store. From the first run on, the store lists a
+  page there before it changes it or gives it an assignee, so that a
+  later copy reads as written only what an earlier version wrote: a page
+  such a version wrote and no copy has read yet stays as it was listed. A
+  task's page it cannot list it does not write. A list that does not open
+  is set aside and made again from what each task was copied from, where
+  the key opens other files. The package also makes a task, moves it, keeps
+  its questions and answers, each participant's "later" and notices, by
+  `lib/task`'s rules; whom a call names, its caller checks. A move or an
+  answer sent again under its key or to its question is kept once. The
+  screens and the bots' tools still read and write the pages' tasks.
 - **The tools for messages, contacts, the Cowork, comments and a bot's
   memory are `bot/api/hubtool`'s**, which a cluster's connector serves
   too

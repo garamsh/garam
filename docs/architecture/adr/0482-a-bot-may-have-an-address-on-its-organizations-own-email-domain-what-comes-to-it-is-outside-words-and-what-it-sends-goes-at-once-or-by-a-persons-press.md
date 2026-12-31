@@ -73,7 +73,7 @@ nothing here changes them.
    - The screen shows each record with a button that copies it and
      whether it is right, wrong or not there, with what was found.
 3. **garam looks at the records every hour for as long as the domain is
-   connected.**
+   connected**, and every few minutes while one is being connected.
 
    | What it finds | What follows |
    |---|---|
@@ -119,26 +119,34 @@ nothing here changes them.
    `-`. `postmaster` and `abuse` are refused.
    - **An organization never gives one to a second bot**, after the
      first was deleted too. Who writes to an old address reaches nobody.
+     An address of decision 7 is the exception, since it is the
+     organization's and not the bot's: an administrator can give it to
+     another bot, which begins with none of the threads there were.
 7. **An address the organization uses already, such as
    `support@company.com`, can be given to a bot by forwarding.** Its
    email goes on arriving where it does, and a copy comes to garam.
    - garam draws a **forwarding address** for it on the connected
-     domain, with a random part, used for nothing else. An administrator
-     has their mail service forward to it.
-   - **A mail service may ask that address to confirm first.** Until
-     the forwarding works, what comes to the forwarding address is shown
-     to who sets it up, as text on the setup screen. It is given to no
-     bot, starts nothing, and is deleted when the setup ends or after 7
-     days.
+     domain, with a random part, used for nothing else and not the bot's
+     own. An administrator has their mail service forward to it, or
+     makes it a member where the address is a group.
+   - **A mail service may ask that address to confirm first**, as
+     Google's does. garam knows such an email by a signature of that
+     service's own domain, and takes the link and the number out of it.
+     Only an administrator sees them, on the setup screen alone, and the
+     link opens only where it is that service's own.
+   - **No such email is given to a bot, during the setup or after.** Nor
+     is anything else that comes to the forwarding address before it is
+     confirmed: that is shown to nobody, starts nothing, and is deleted
+     when the setup ends or after 7 days.
    - **garam confirms it by an email of its own** to the address, with a
      value drawn for it. When that comes back by the forwarding address
      the address is confirmed. Nobody types it in.
    - It takes `iam:email-domain.manage`, since the bot then speaks at an
      address people know.
-   - **Answering as that address is a second step**, and without it the
-     bot answers from its own. It needs the domain `company.com` itself
-     connected for sending alone: decision 2's value and the signing
-     record, and no MX record.
+   - **The bot answers as that address**, so the setup also connects the
+     domain `company.com` itself for sending alone: decision 2's value
+     and the signing record, and no MX record. The address works when
+     all of it is done.
 8. **A signing record lets garam sign for every address of a domain, so
    garam holds itself to those that were given.** An email goes only
    from an address that is this bot's, on a domain that is connected and
@@ -167,7 +175,8 @@ nothing here changes them.
     responsible person's**, of the kind `mail`, each with its own marks.
     This is ADR-0475 decision 9's row, and its `standing` is `unknown`:
     the sender's name is their own claim. The row shows whether the
-    sender is known (decision 12).
+    sender is known (decision 12). A list shows a thread as one row, and
+    what waits for a press in it is on that row.
 
 ### What comes in
 
@@ -183,9 +192,10 @@ nothing here changes them.
       whom and why it is gone.
     - **What is judged spam goes to the spam folder**, and so does one
       that came straight to the bot and fails what its From's domain asks
-      of its email (DMARC). It makes no row, starts nothing and is
-      deleted after 30 days. The responsible person can take it out, and
-      it then stands as an email that came.
+      of its email (DMARC). It stands apart at the end of the list,
+      tells nobody, starts nothing and is deleted after 30 days. The
+      responsible person can take it out, and it then stands as an email
+      that came.
 12. **The sender of an email is its From address, and only where a
     signature of that address's own domain holds on it (DKIM).**
     Everything that asks who the sender is asks this: decisions 13, 15,
@@ -254,14 +264,20 @@ nothing here changes them.
     them, so an organization narrows them with a guardrail, for one bot
     or for all, and neither value passes one.
 18. **An email goes as text, in the bot's and the organization's name.**
-    - Its last line says that an AI of that organization wrote it, and
-      no tool leaves it out.
+    - Its last line says that an AI of that organization wrote it. It is
+      one short line, with the organization's name, in the language the
+      email is written in. No tool and no setting leaves it out.
     - None goes to an address that forwards to the bot itself.
     - At most 10 addresses and 10 MB together. There is no list of
       addresses to send to and no copy that the others do not see.
     - A bot answers no automatic answer, mailing list or notice that
       an email did not arrive. An answer it sends by itself says that it
       is automatic, so that two machines do not write to each other.
+    - **An address of decision 7 may be a group, and a group marks what
+      it passes on as a list's.** By a forwarding address, a list's mark
+      that names the forwarded address itself is therefore not counted.
+      One that names any other list is, and so is the mark of an
+      automatic answer. A real group is tried before this is built on.
 19. **Three limits count what was sent in the last 24 hours**: a bot's,
     an organization's and the deployment's. They are settings of the
     server. At one a send is refused with the time it can be tried
@@ -275,8 +291,9 @@ nothing here changes them.
 
 ### Starting work
 
-20. **"New email" is one more choice in an automation's "when".** It
-    starts nothing without one, and email then only piles up. No route
+20. **"New email" is one more choice in an automation's "when"**, for
+    one address of the bot. It can be chosen where the bot's email is
+    on. Without one nothing starts, and email only piles up. No route
     from email starts a bot in a way of its own: the row is outside
     words, and ADR-0481's one rule starts it.
     - On a PC it is the automation of ADR-0320, and on a cluster that of
@@ -295,7 +312,9 @@ nothing here changes them.
     it answers that sender under decisions 14 and 15, and it gives a task
     to the responsible person or to a bot of the organization. That task
     bears the mark, so it is no given work for a bot, and only a
-    person's own written words lift that (ADR-0450 decision 15).
+    person's own written words lift that (ADR-0450 decision 15). The
+    automation's own list of what it may do cannot add to the three, and
+    can take the giving of tasks away.
 22. **It may also read the documents a person picked by hand in that
     automation, and no other.** This is what changes in ADR-0450
     decision 10.
@@ -305,6 +324,8 @@ nothing here changes them.
     - **A person picks them with their session.** No bot's token and no
       tool sets, adds to or answers the choice. One a bot made has
       none until a person picks.
+    - **With no document picked it answers nobody**, and only gives a
+      task: it would have nothing to answer from. The screen says so.
     - Each read asks who picked it, who made the automation and the bot.
       What one of them may not read is answered as not there.
     - **The screen says what picking means**: whoever writes to this
@@ -335,26 +356,30 @@ nothing here changes them.
 
 ### Screens
 
-26. **Email stands in a bot's list of connectors as one more row**, with
-    the switch of the two values that each connector has. A bot's email
-    is read where its Inbox is. A domain is connected in the console,
-    once for the organization, and the bot's switch offers what is
-    connected. With none it says so and links to the console.
+26. **Email is a row of its own below a bot's connectors**, with the
+    choice of the two values that each connector has. A bot's email is
+    read where the Inbox is. A domain is connected in the console beside
+    the organization's connections, once for the organization, and the
+    bot's row offers what is connected. With none it links an
+    administrator to the console. Anybody else can ask the
+    administrators there, which is one row in their Inbox.
 
     | Where | Korean | English |
     |---|---|---|
     | The values | 항상 허용 / 항상 물어보기 | Always allow / Always ask |
-    | Under them, in one line | 외부 메일로 시작한 일은 다른 사람에게 보내거나 파일을 붙일 때 늘 물어봅니다. | Work started by an outside email always asks before it writes to anyone else or attaches a file. |
+    | Under them, in one line | 외부에서 온 메일로 시작한 일은 다른 사람에게 보내거나, 답장 주소가 보낸 주소와 다르거나, 첨부를 보낼 때 항상 묻습니다. | Work started by an outside email always asks before it writes to anyone else, answers a different reply address or sends an attachment. |
+    | The press | 허용 / 거부 | Allow / Deny |
     | Why one waits | 받은 메일의 보낸 사람이 아닙니다 | Not the sender of the email |
     | | 보낸 사람을 확인하지 못했습니다 | The sender could not be confirmed |
     | | 답장 주소가 보낸 주소와 다릅니다 | The reply address differs from the sender's |
     | | 첨부 파일이 있습니다 | It has an attachment |
-    | A name whose email goes elsewhere | 이 도메인은 이미 메일을 받고 있습니다. 하위 도메인을 쓰면 지금 메일은 그대로입니다. | This domain already receives email. With a subdomain it stays as it is. |
-    | A record | 맞음 / 틀림 / 아직 없음 | Right / Wrong / Not there yet |
-    | Beside the signing record | garam은 여기서 확인한 주소로만 보냅니다. | garam sends only as addresses confirmed here. |
-    | The automation | 새 메일이 오면 | When a new email comes |
-    | The documents | 답에 쓸 문서 | Documents to answer from |
-    | Under them | 이 주소로 메일을 보내는 누구나 이 문서의 내용을 들을 수 있습니다. | Anyone who writes to this address can be told what is in these documents. |
+    | A name whose email goes elsewhere | 이 도메인은 이미 메일을 받고 있습니다. 지금 메일이 끊기지 않게 하위 도메인을 쓰세요. | This domain already receives mail. Use a subdomain so that mail is not interrupted. |
+    | A record | 맞음 / 틀림 / 아직 없음 | Correct / Wrong value / Not found yet |
+    | Beside the signing record of an address used already | 봇은 이 주소로만 보낼 수 있고 다른 주소로는 보낼 수 없습니다. | The bot can send only from this address, not from other addresses. |
+    | The automation | 새 메일 | New mail |
+    | The documents | 답에 써도 되는 문서 | Documents it may answer from |
+    | Under them | 답을 쓸 때 이 문서만 읽습니다. 문서의 내용은 메일을 보낸 외부 사람에게 알려질 수 있습니다. | It reads only these documents to answer. What is in them can become known to whoever sent the email. |
+    | With none | 고른 문서가 없으면 답을 쓰지 않고 태스크로만 넘깁니다. | With no document picked it writes no answer and only hands over a task. |
 
 ## The order of the work
 

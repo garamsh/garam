@@ -51,7 +51,7 @@ func (ReferenceCaller) ReadState(ctx context.Context, c Conn, session string) (v
 		return "", err
 	}
 	switch s.State {
-	case v1alpha1.SessionIdle, v1alpha1.SessionWorking:
+	case v1alpha1.SessionIdle, v1alpha1.SessionWorking, v1alpha1.SessionEnding:
 		return s.State, nil
 	default:
 		return v1alpha1.SessionUnknown, nil

@@ -93,9 +93,7 @@ test("the settings' menu is named in Korean", () => {
       show={() => {}}
       changed={() => {}}
       finding={false}
-      retry={() => {}}
       setFinding={() => {}}
-      openPage={() => {}}
       account={{
         signedIn: true,
         person: { id: "grn:user:sam", name: "새봄", orgs: [] },

@@ -370,59 +370,6 @@ func (c *Client) Members(ctx context.Context, org string) ([]Member, error) {
 	return members, nil
 }
 
-// SetMemberRole changes a member's role in org (ADR-0241). The
-// platform refuses what the caller's role does not allow and
-// demoting the last owner.
-func (c *Client) SetMemberRole(ctx context.Context, org, member, role string) error {
-	api, err := c.session.SignedIn(ctx)
-	if err != nil {
-		return err
-	}
-	resp, err := api.UpdateOrgMemberWithResponse(ctx, org, member, platformsdk.MemberUpdate{Role: platformsdk.Role(role)})
-	if err != nil {
-		return errorx.Wrap(err, "change the member's role", errorx.KindUnavailable)
-	}
-	if resp.JSON200 == nil {
-		return refusal(resp.HTTPResponse, resp.Body)
-	}
-	return nil
-}
-
-// RemoveMember removes a member from org with their team and project
-// memberships in it (ADR-0241).
-func (c *Client) RemoveMember(ctx context.Context, org, member string) error {
-	api, err := c.session.SignedIn(ctx)
-	if err != nil {
-		return err
-	}
-	resp, err := api.RemoveOrgMemberWithResponse(ctx, org, member)
-	if err != nil {
-		return errorx.Wrap(err, "remove the member", errorx.KindUnavailable)
-	}
-	if resp.StatusCode() != http.StatusNoContent {
-		return refusal(resp.HTTPResponse, resp.Body)
-	}
-	return nil
-}
-
-// TransferOwnership hands the signed-in person's ownership of org to
-// member, who becomes an owner while the person takes the role member
-// held (ADR-0241).
-func (c *Client) TransferOwnership(ctx context.Context, org, member string) error {
-	api, err := c.session.SignedIn(ctx)
-	if err != nil {
-		return err
-	}
-	resp, err := api.TransferOrgOwnershipWithResponse(ctx, org, platformsdk.OwnershipTransfer{To: member})
-	if err != nil {
-		return errorx.Wrap(err, "hand the ownership over", errorx.KindUnavailable)
-	}
-	if resp.StatusCode() != http.StatusNoContent {
-		return refusal(resp.HTTPResponse, resp.Body)
-	}
-	return nil
-}
-
 // LeaveOrg makes the signed-in person leave org: their membership, team
 // and project memberships there end. The last owner is refused until
 // the ownership is handed over (ADR-0241).
@@ -436,55 +383,6 @@ func (c *Client) LeaveOrg(ctx context.Context, org string) error {
 		return errorx.Wrap(err, "leave the organization", errorx.KindUnavailable)
 	}
 	if resp.StatusCode() != http.StatusNoContent {
-		return refusal(resp.HTTPResponse, resp.Body)
-	}
-	return nil
-}
-
-// OrgProfile is what garam says of an organization itself.
-type OrgProfile struct {
-	Name string
-	// Errands is absent from a garam that gives no errands.
-	Errands *bool
-}
-
-// Org reads org.
-func (c *Client) Org(ctx context.Context, org string) (OrgProfile, error) {
-	api, err := c.session.SignedIn(ctx)
-	if err != nil {
-		return OrgProfile{}, err
-	}
-	resp, err := api.GetOrgWithResponse(ctx, org)
-	if err != nil {
-		return OrgProfile{}, errorx.Wrap(err, "read the organization", errorx.KindUnavailable)
-	}
-	if resp.JSON200 == nil {
-		return OrgProfile{}, refusal(resp.HTTPResponse, resp.Body)
-	}
-	return OrgProfile{Name: resp.JSON200.Name, Errands: resp.JSON200.Errands}, nil
-}
-
-// RenameOrg gives org another name.
-func (c *Client) RenameOrg(ctx context.Context, org, name string) error {
-	return c.updateOrg(ctx, org, platformsdk.OrganizationPatch{Name: &name})
-}
-
-// SetOrgErrands turns on or off whether org's members may give their
-// own bots its tasks.
-func (c *Client) SetOrgErrands(ctx context.Context, org string, on bool) error {
-	return c.updateOrg(ctx, org, platformsdk.OrganizationPatch{Errands: &on})
-}
-
-func (c *Client) updateOrg(ctx context.Context, org string, patch platformsdk.OrganizationPatch) error {
-	api, err := c.session.SignedIn(ctx)
-	if err != nil {
-		return err
-	}
-	resp, err := api.UpdateOrgWithResponse(ctx, org, patch)
-	if err != nil {
-		return errorx.Wrap(err, "change the organization", errorx.KindUnavailable)
-	}
-	if resp.JSON200 == nil {
 		return refusal(resp.HTTPResponse, resp.Body)
 	}
 	return nil

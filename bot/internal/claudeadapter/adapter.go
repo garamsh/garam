@@ -22,6 +22,7 @@ import (
 	"github.com/garamsh/garam/bot/internal/agentserver"
 	"github.com/garamsh/garam/bot/internal/harnessproxy"
 	"github.com/garamsh/garam/bot/internal/loginrenewal"
+	"github.com/garamsh/garam/bot/internal/runleft"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
 )
 
@@ -59,6 +60,9 @@ type Config struct {
 	// Env is added to the harness's environment, after the adapter's own. It is for tests; an
 	// adapter that runs for real sets nothing here.
 	Env []string
+	// EndAll ends the adapter with every other process of its sandbox, nil where others would run on
+	// (agentserver.Config).
+	EndAll func()
 	// Log receives what the adapter reports of itself, never a token or a header. Nil discards.
 	Log *slog.Logger
 }
@@ -86,6 +90,8 @@ type session struct {
 	// at a time, so only the running one reads or writes it.
 	resumable bool
 	suggest   *suggestions
+	// mark is the last run's, by which what it left is ended.
+	mark string
 }
 
 // New returns the adapter: agent/v1alpha1 served for one workspace, running Claude Code.
@@ -103,11 +109,11 @@ func New(cfg Config) *agentserver.Server {
 		cfg.Log = slog.New(slog.DiscardHandler)
 	}
 
-	return agentserver.New(&harness{cfg: cfg, suggest: &suggestions{}}, agentserver.Config{Token: cfg.Token, Log: cfg.Log})
+	return agentserver.New(&harness{cfg: cfg, suggest: &suggestions{}}, agentserver.Config{Token: cfg.Token, EndAll: cfg.EndAll, Log: cfg.Log})
 }
 
 func (h *harness) Info() v1alpha1.Info {
-	return v1alpha1.Info{Harness: Harness, Version: h.cfg.Version, SpecRelease: v1alpha1.SpecRelease, Services: v1alpha1.ServiceNames}
+	return v1alpha1.Info{Harness: Harness, Version: h.cfg.Version, SpecRelease: v1alpha1.SpecRelease, Services: v1alpha1.ServiceNames, SeesLeft: runleft.Sees()}
 }
 
 func (h *harness) Check(spec v1alpha1.SessionSpec) error {
@@ -144,19 +150,11 @@ func (s *session) start() (err error) {
 			return err
 		}
 	}
-	if s.services, err = harnessproxy.ServiceEnv(s.dir, s.spec.Services); err != nil {
-		return err
-	}
-	s.identity, err = agenthome.GitIdentity(s.dir, os.Getenv(agenthome.GitNameVariable))
-	if err != nil {
-		return err
-	}
 	if !s.spec.Model.UserLogin {
 		if s.model, err = harnessproxy.Start(s.spec.Model.BaseURL, s.spec.Model.KeyFile, "", false, s.cfg.Log); err != nil {
 			return err
 		}
 	}
-	servers := map[string]any{}
 	for _, t := range s.spec.Tools {
 		var p *harnessproxy.Proxy
 		if t.Socket != "" {
@@ -168,7 +166,27 @@ func (s *session) start() (err error) {
 			return err
 		}
 		s.tools[t.Name] = p
-		server := map[string]any{"type": "http", "url": p.URL() + "/"}
+	}
+	if err := s.writeOwn(); err != nil {
+		return err
+	}
+
+	return s.writeSettings(nil)
+}
+
+// writeOwn writes what the harness reads in the session's folder and a run could have changed there:
+// the list of tool servers, the services' placeholders and the git identity. Each run starts from them
+// written anew, so none chooses what the next one's harness starts.
+func (s *session) writeOwn() (err error) {
+	if s.services, err = harnessproxy.ServiceEnv(s.dir, s.spec.Services); err != nil {
+		return err
+	}
+	if s.identity, err = agenthome.GitIdentity(s.dir, os.Getenv(agenthome.GitNameVariable)); err != nil {
+		return err
+	}
+	servers := map[string]any{}
+	for _, t := range s.spec.Tools {
+		server := map[string]any{"type": "http", "url": s.tools[t.Name].URL() + "/"}
 		if t.Socket != "" {
 			// In milliseconds. Without it Claude Code ends a call that has no answer after a minute.
 			server["timeout"] = harnessproxy.SocketCallLimit.Milliseconds()
@@ -179,16 +197,15 @@ func (s *session) start() (err error) {
 	if err != nil {
 		return err
 	}
-	// The file holds the proxies' words and no credential.
-	if err := os.WriteFile(filepath.Join(s.dir, "mcp.json"), raw, 0o600); err != nil {
-		return err
-	}
-	if err := s.writeSettings(nil); err != nil {
+	// The file holds the proxies' words and no credential. A run may have left something else in its place.
+	if err := os.RemoveAll(s.mcpPath()); err != nil {
 		return err
 	}
 
-	return nil
+	return os.WriteFile(s.mcpPath(), raw, 0o600)
 }
+
+func (s *session) mcpPath() string { return filepath.Join(s.dir, "mcp.json") }
 
 // Close closes the session's proxies and removes its files.
 func (s *session) Close() {
@@ -241,6 +258,9 @@ func (s *session) claudeRun(ctx context.Context, task v1alpha1.TaskRequest, clau
 	// An earlier run of the task may have answered before it failed, as one of a conversation the harness
 	// cannot continue does. This one has no answer yet, so a stop of it is a stop.
 	agentserver.Settle(ctx, false)
+	if err := s.writeOwn(); err != nil {
+		return failed("the session's folder cannot be made ready: " + err.Error())
+	}
 	var home agenthome.Task
 	var homeArgs []string
 	if s.spec.Home != nil {
@@ -272,7 +292,7 @@ func (s *session) claudeRun(ctx context.Context, task v1alpha1.TaskRequest, clau
 	}
 
 	args := []string{"-p", "--output-format", "stream-json", "--verbose"}
-	args = append(args, limitArgs(s.builtinTools(), s.settingsPath(), filepath.Join(s.dir, "mcp.json"))...)
+	args = append(args, limitArgs(s.builtinTools(), s.settingsPath(), s.mcpPath())...)
 	args = append(args, homeArgs...)
 	if resume {
 		args = append(args, "--resume", claudeID)
@@ -328,6 +348,7 @@ func (s *session) claudeRun(ctx context.Context, task v1alpha1.TaskRequest, clau
 		return failed("the harness cannot start: " + err.Error())
 	}
 	run := group(cmd, out)
+	s.mark = run.mark
 	if err := cmd.Start(); err != nil {
 		return failed("the harness cannot start: " + err.Error())
 	}
@@ -376,6 +397,16 @@ func (s *session) claudeRun(ctx context.Context, task v1alpha1.TaskRequest, clau
 	end.Reason = reason
 
 	return end
+}
+
+// EndLeft implements agentserver.Ender: Claude Code runs one process for a task, so nothing stays.
+func (s *session) EndLeft() error {
+	if s.mark == "" {
+		return nil
+	}
+	defer runleft.Reap(0)
+
+	return runleft.End(s.mark, 0)
 }
 
 // configDir is the harness's configuration folder through the gateway, which CLAUDE_CONFIG_DIR

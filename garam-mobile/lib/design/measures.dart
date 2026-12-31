@@ -683,6 +683,10 @@ abstract final class WaysMeasures {
   static const double accountBottom = 4;
   static const account = TextSpec(size: 14, height: 1.5);
   static const note = TextSpec(size: 14.5, height: 1.5);
+  static const double notePad = 10;
+
+  /// Above what is asked under the title, before a way is connected.
+  static const double askTop = 6;
   static const double markBox = 24;
   static const double mark = 22;
   static const double appleWidth = 17;

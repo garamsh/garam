@@ -3,11 +3,13 @@
 library;
 
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:garam_remote/garam_remote.dart';
 
+import 'phone_keys.dart';
 import 'relay.dart';
 
 /// What an approval leaves on the phone: whose list it joined, which of
@@ -98,6 +100,18 @@ class SecureTriesStore implements TriesStore {
 /// The Keychain or the Keystore's storage, so that nothing outside the
 /// app sets what the phone trusts.
 class SecureListStore implements ListStore {
+  SecureListStore({this.directory = PhoneKeys.stateDirectory});
+
+  /// Holds the app's state that no backup takes.
+  final Future<Directory> Function() directory;
+
+  /// The new list being begun is a file beside that directory, not in it,
+  /// which forgetting the PCs empties. The storage's own values reach the
+  /// disk only after it answers, and this one has to be there before
+  /// garam is sent the list.
+  Future<File> _pending() async =>
+      File('${(await directory()).parent.path}/pending-list');
+
   static const _storage = FlutterSecureStorage(
     aOptions: AndroidOptions(resetOnError: false),
     iOptions: IOSOptions(
@@ -106,7 +120,6 @@ class SecureListStore implements ListStore {
   );
   static const _key = 'devices';
   static const _confirmed = 'confirmed';
-  static const _pending = 'pending_list';
 
   @override
   Future<KeptList?> read() async {
@@ -136,9 +149,9 @@ class SecureListStore implements ListStore {
 
   @override
   Future<Pending?> pending() async {
-    final kept = await _storage.read(key: _pending);
-    if (kept == null) return null;
-    final json = jsonDecode(kept) as Map<String, Object?>;
+    final file = await _pending();
+    if (!await file.exists()) return null;
+    final json = jsonDecode(await file.readAsString()) as Map<String, Object?>;
     final replaces = json['replaces'];
     return (
       account: json['account']! as String,
@@ -147,21 +160,29 @@ class SecureListStore implements ListStore {
     );
   }
 
+  /// A file is whole or is not there.
   @override
-  Future<void> keepPending(Pending? pending) => pending == null
-      ? _storage.delete(key: _pending)
-      : _storage.write(
-          key: _pending,
-          value: jsonEncode({
-            'account': pending.account,
-            'entry': pending.entry.json,
-            'replaces': pending.replaces?.text,
-          }),
-        );
+  Future<void> keepPending(Pending? pending) async {
+    final file = await _pending();
+    if (pending == null) {
+      if (await file.exists()) await file.delete();
+      return;
+    }
+    final half = File('${file.path}.half');
+    await half.writeAsString(
+      jsonEncode({
+        'account': pending.account,
+        'entry': pending.entry.json,
+        'replaces': pending.replaces?.text,
+      }),
+      flush: true,
+    );
+    await half.rename(file.path);
+  }
 
   @override
   Future<void> clear() async {
-    await _storage.delete(key: _pending);
+    await keepPending(null);
     await _storage.delete(key: _key);
     await unconfirm();
   }

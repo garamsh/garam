@@ -14,7 +14,8 @@ import 'relay.dart';
 
 /// Where a new list that was being begun stands.
 enum Begun {
-  /// None was being begun.
+  /// None is being begun, also where the keys of one were gone and it
+  /// was dropped.
   none,
 
   /// garam holds it, and this phone's keys and list are its own.
@@ -31,6 +32,7 @@ class NewList {
   const NewList({
     required this.relay,
     required this.store,
+    required this.holdsKeys,
     required this.adoptKeys,
     required this.discardKeys,
     required this.forgetPeers,
@@ -38,6 +40,9 @@ class NewList {
 
   final Relay relay;
   final ListStore store;
+
+  /// Whether the keys of the identity key given are still here.
+  final Future<bool> Function(String account, Uint8List identity) holdsKeys;
 
   /// Puts the keys whose identity key is given in the place of those in
   /// use.
@@ -72,10 +77,12 @@ class NewList {
   }
 
   /// Gives garam the entry of [pending]. Where garam refuses it, the keys
-  /// made for it are destroyed, but not for an old sign-in where
-  /// [keepWhenOld] says an earlier try may still arrive.
+  /// made for it are destroyed, but where [keepWhenOld] says an earlier
+  /// try may still arrive, only once garam's list shows that it cannot.
   Future<Begun> give(Pending pending, {bool keepWhenOld = false}) async {
     final list = DeviceList.read(pending.account, [pending.entry]);
+    // A list without its keys would serve nobody.
+    if (!await _held(pending, list)) return Begun.none;
     try {
       await relay.begin(pending.entry, replaces: pending.replaces);
     } on RelayRefused catch (refused) {
@@ -85,11 +92,12 @@ class NewList {
       }
       // It may be this entry that came first, its answer lost.
       final moved = refused.reason == 'remote.list_moved';
-      if (!moved && !relayMayPass(refused)) {
+      final passes = relayMayPass(refused);
+      if (!moved && !passes && !keepWhenOld) {
         await drop();
         rethrow;
       }
-      return _look(pending, list, moved: moved);
+      return _look(pending, list, moved: moved || !passes);
     } on Exception catch (error) {
       debugPrint('list not answered: ${error.runtimeType}');
       return _look(pending, list);
@@ -98,6 +106,8 @@ class NewList {
   }
 
   /// What garam holds says what became of an entry whose answer does not.
+  /// It is given up only where garam was heard to hold another list: with
+  /// no answer it may hold this one.
   Future<Begun> _look(
     Pending pending,
     DeviceList list, {
@@ -109,24 +119,39 @@ class NewList {
     } on Exception catch (error) {
       debugPrint('list not looked at: ${error.runtimeType}');
     }
+    if (state == null || state.account != pending.account) {
+      return Begun.unknown;
+    }
     // Outside the try: a list garam holds is never dropped for a failure
     // to take it.
-    if (state?.listId == list.id) return _take(pending, list);
-    if (!moved) return Begun.unknown;
+    if (state.listId == list.id) return _take(pending, list);
+    if (!moved || state.listHash == pending.replaces) return Begun.unknown;
     await drop();
     return Begun.moved;
   }
 
-  /// Gives up what is being begun.
+  /// Gives up what is being begun. The record goes first: keys left over
+  /// are destroyed by the next ones made, and a record left without them
+  /// would be sent.
   Future<void> drop() async {
-    await discardKeys();
     await store.keepPending(null);
+    await discardKeys();
+  }
+
+  Future<bool> _held(Pending pending, DeviceList list) async {
+    final held = await holdsKeys(
+      pending.account,
+      list.devices.single.identityKey,
+    );
+    if (!held) await drop();
+    return held;
   }
 
   Future<Begun> _take(Pending pending, DeviceList list) async {
+    if (!await _held(pending, list)) return Begun.none;
     final device = list.devices.single;
-    await forgetPeers();
     await adoptKeys(pending.account, device.identityKey);
+    await forgetPeers();
     await store.write((
       account: pending.account,
       own: device.id,

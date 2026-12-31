@@ -244,7 +244,7 @@ class PhoneHost implements HostPort {
           // Before the carrier ends, so that nothing is left to press.
           serves = next == null;
           _hosts = [];
-          _views.none();
+          _views.none(otherList: next?.standing == Standing.otherList);
         }
         return next;
       },

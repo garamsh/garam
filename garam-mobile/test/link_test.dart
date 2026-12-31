@@ -349,7 +349,7 @@ void main() {
     final link = FakeLink()..unknown = true;
     await open(tester, link);
 
-    await press(tester, none);
+    await press(tester, '다시 확인');
     await press(tester, '다시 확인');
 
     // Without another sign-in.
@@ -393,5 +393,97 @@ void main() {
     await press(tester, none);
 
     expect(find.textContaining('다른 계정'), findsOneWidget);
+  });
+
+  testWidgets('after no answer the same list is checked', (tester) async {
+    final link = FakeLink()..startFails = ListUnknown();
+    await open(tester, link);
+    await press(tester, none);
+    await press(tester, '새로 시작');
+    await press(tester, 'Google 계정으로 로그인');
+
+    await press(tester, '다시 확인');
+
+    // Checked, and not begun again nor signed in for again.
+    expect(link.asked.map((one) => one.split(' ').skip(1).join(' ')), [
+      'start over',
+      'check',
+    ]);
+    expect(find.text('새 목록을 만들었습니다'), findsOneWidget);
+  });
+
+  testWidgets('a check stays a check once nothing waits', (tester) async {
+    // Taken up, or dropped, behind the screen.
+    final link = FakeLink()
+      ..startFails = ListUnknown()
+      ..settled = true;
+    await open(tester, link);
+    await press(tester, none);
+    await press(tester, '새로 시작');
+    await press(tester, 'Google 계정으로 로그인');
+
+    await press(tester, '다시 확인');
+
+    expect(link.asked.last, endsWith('check'));
+  });
+
+  testWidgets('one sign-in serves the presses after it', (tester) async {
+    final link = FakeLink()
+      ..startFails = const KeyRefused(KeyRefusal.cancelled);
+    await open(tester, link);
+    await press(tester, none);
+    await press(tester, '새로 시작');
+    await press(tester, 'Google 계정으로 로그인');
+
+    await press(tester, '새로 시작');
+
+    expect(link.asked, hasLength(2));
+    expect(find.text('새 목록을 만들었습니다'), findsOneWidget);
+  });
+
+  testWidgets('a lost approval key leads to linking and is said', (
+    tester,
+  ) async {
+    final link = FakeLink()
+      ..listed = true
+      ..lostApproval = true;
+    await open(tester, link, devices: FakeDevices());
+
+    expect(find.text(_title), findsOneWidget);
+    expect(find.textContaining('승인 키가 없어졌습니다'), findsOneWidget);
+  });
+
+  testWidgets('nothing opens by itself where nothing was answered', (
+    tester,
+  ) async {
+    await open(tester, FakeLink()..deaf = true, devices: FakeDevices());
+
+    expect(find.text(_title), findsNothing);
+  });
+
+  testWidgets('a list not heard of is said, and may be given up', (
+    tester,
+  ) async {
+    final link = FakeLink()
+      ..unknown = true
+      ..mayGiveUp = true;
+    await open(tester, link);
+    expect(find.text('확인하지 못한 새 목록이 있습니다'), findsOneWidget);
+    expect(find.text(none), findsNothing);
+
+    await press(tester, '그만두기');
+
+    expect(link.asked.single, endsWith('give up'));
+    expect(find.text('확인하지 못한 새 목록이 있습니다'), findsNothing);
+    expect(find.text(none), findsOneWidget);
+  });
+
+  testWidgets('it is not given up where the old list may be gone', (
+    tester,
+  ) async {
+    await open(tester, FakeLink()..unknown = true);
+
+    expect(find.text('다시 확인'), findsOneWidget);
+    expect(find.text('그만두기'), findsNothing);
   });
 }

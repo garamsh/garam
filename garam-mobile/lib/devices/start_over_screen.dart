@@ -36,6 +36,9 @@ class _StartOverScreenState extends State<StartOverScreen> {
   var _came = _Came.nothing;
   StartAsk? _ask;
 
+  /// Whether the person signed in again on this screen.
+  var _signed = false;
+
   @override
   void initState() {
     super.initState();
@@ -56,26 +59,30 @@ class _StartOverScreenState extends State<StartOverScreen> {
     }
   }
 
-  /// Begins the list. Where one takes the place of another, the person
-  /// signs in once more before anything else, so the system asks for
-  /// them once. False where they turn back.
-  Future<bool> _fresh() async {
+  /// Begins the list, or asks what became of it where [check] or a look
+  /// says one is waiting. Where a list is replaced, the person signs in
+  /// once more before anything else, so the system asks for them once.
+  /// False where they turn back.
+  Future<bool> _fresh({required bool check}) async {
     final ask = _ask ??= await widget.link.startAsk();
-    final first = ask.hasList && !ask.unknown;
-    if (first && !await _signIn()) return false;
+    final asks = check || ask.unknown;
+    if (!asks && ask.hasList && !_signed && !await _signIn()) return false;
+    Future<void> send() => asks
+        ? widget.link.checkAnew(ask.list)
+        : widget.link.startAnew(ask.list);
     try {
-      await widget.link.startAnew();
+      await send();
     } on SignInTooOld {
-      if (first || !await _signIn()) {
-        if (first) rethrow;
-        return false;
-      }
-      await widget.link.startAnew();
+      if (!await _signIn()) return false;
+      await send();
     }
     return true;
   }
 
-  Future<bool> _signIn() async => mounted && await widget.signInAgain(context);
+  Future<bool> _signIn() async {
+    if (!mounted || !await widget.signInAgain(context)) return false;
+    return _signed = true;
+  }
 
   Future<void> _start() async {
     if (_busy) return;
@@ -86,7 +93,7 @@ class _StartOverScreenState extends State<StartOverScreen> {
     });
     var came = _Came.nothing;
     try {
-      if (await _fresh()) {
+      if (await _fresh(check: before == _Came.unknown)) {
         if (mounted) Navigator.of(context).pop(true);
         return;
       }
@@ -99,6 +106,10 @@ class _StartOverScreenState extends State<StartOverScreen> {
       };
     } on ListUnknown {
       came = _Came.unknown;
+      await _again();
+    } on ListNotMade {
+      came = _Came.failed;
+      await _again();
     } on ListMoved {
       came = _Came.moved;
     } on Exception catch (error, stack) {
@@ -111,6 +122,12 @@ class _StartOverScreenState extends State<StartOverScreen> {
         });
       }
     }
+  }
+
+  /// Looks anew at what a try may have changed.
+  Future<void> _again() async {
+    _ask = null;
+    await _look();
   }
 
   _Came _report(Exception error, StackTrace stack) {
@@ -213,6 +230,8 @@ class _StartOverScreenState extends State<StartOverScreen> {
             style: CodeMeasures.sent.style(palette.mutedForeground),
           ),
         ),
+        if (_ask?.lostApproval ?? false)
+          FormRefusal(words.approvalLost, top: FormMeasures.refusalTop),
         if (_ask?.erasesOther ?? false)
           FormRefusal(words.linkErasesOther, top: FormMeasures.refusalTop),
         if (said != null) FormRefusal(said, top: FormMeasures.refusalTop),

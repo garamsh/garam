@@ -101,15 +101,17 @@ class _TabShellState extends State<TabShell> {
   /// A phone that is in the list already has no PC to show only because
   /// none is in it, so it is led to adding one.
   Future<void> _lead(LinkPort link) async {
-    var listed = false;
+    final StartAsk ask;
     try {
-      listed = (await link.startAsk()).listed;
+      ask = await link.startAsk();
     } on Exception catch (error) {
+      // Nothing opens by itself on no answer, or with remote use off.
       debugPrint('not looked: ${error.runtimeType}');
+      return;
     }
     if (!mounted) return;
     final devices = widget.devices;
-    if (!listed) {
+    if (!ask.listed || ask.lostApproval) {
       _openLink(link);
     } else if (devices != null) {
       _push(AddPcPage(port: devices, now: widget.now));

@@ -55,10 +55,19 @@ class PhoneLink implements LinkPort {
   Future<StartAsk> startAsk() => _joining.startAsk();
 
   @override
-  Future<void> startAnew() async {
-    await _joining.startAnew(reason());
+  Future<void> startAnew(String? list) async {
+    await _joining.startAnew(reason(), list);
     onLinked();
   }
+
+  @override
+  Future<void> checkAnew(String? list) async {
+    await _joining.checkAnew(list);
+    onLinked();
+  }
+
+  @override
+  Future<void> giveUp() => _joining.giveUp();
 
   @override
   Widget scanner(ValueChanged<String> onCode) => PhoneScanner(
@@ -120,6 +129,7 @@ ListFollower _follower(Relay relay, ListStore store) => ListFollower(
   settle: NewList(
     relay: relay,
     store: store,
+    holdsKeys: const PhoneJoiningKeys().holds,
     adoptKeys: const PhoneJoiningKeys().adoptNext,
     discardKeys: const PhoneJoiningKeys().discardNext,
     forgetPeers: forgetPeers,

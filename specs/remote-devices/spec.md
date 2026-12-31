@@ -231,7 +231,7 @@ A browser is void at a host 30 days after the last `opened` word ([Section 10.7]
 
 ### 5.8 Beginning anew
 
-With every device lost, the owner begins a new list on a new device. The relay takes the first entry of a new list only from a session signed in within the last 10 minutes, and only where the request names the last entry of the list it takes the place of. The 10 minutes count from when the person signed in, and not from when the session was made of that sign-in. The session is one that is bound to a key of an app's, so a page begins no list. Another device joins it by an approval, with new keys, and then leaves its old list. A device MUST NOT open a window, show a notice or offer a button because the relay says that there is a new list.
+With every device lost, the owner begins a new list on a new device. The relay takes the first entry of a new list only from a session signed in within the last 10 minutes, and only where the request names the last entry of the list it takes the place of. The 10 minutes count from when the person signed in, and not from when the session was made of that sign-in. The session is one that is bound to a key of an app's, so a page begins no list. Another device joins it by an approval, with new keys, and then leaves its old list. A device MUST NOT open a window, show a notice or offer a button because the relay says that there is a new list. A phone's home has one exception: it may say that the account's list is not the one the phone is in, in a line the person presses to see the ways on. That line changes no screen by itself and deletes no key; the relay's word alone does neither.
 
 ## 6. Approving a device
 

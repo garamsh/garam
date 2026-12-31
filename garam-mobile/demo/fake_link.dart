@@ -45,21 +45,46 @@ class FakeLink implements LinkPort {
   bool hasList = true;
   bool listed = false;
   bool unknown = false;
+  bool lostApproval = false;
+  bool mayGiveUp = false;
+
+  /// Set, nothing is answered of where the phone stands.
+  bool deaf = false;
+
+  /// Set, a new list not heard of was settled before the next look.
+  bool settled = false;
 
   /// What the next new list fails with, once.
   Exception? startFails;
 
   @override
-  Future<StartAsk> startAsk() async => (
-    hasList: hasList,
-    erasesOther: erasesOther,
-    listed: listed,
-    unknown: unknown,
-  );
+  Future<StartAsk> startAsk() async {
+    if (deaf) throw const FormatException('not answered');
+    return (
+      hasList: hasList,
+      erasesOther: erasesOther,
+      listed: listed,
+      unknown: unknown,
+      list: hasList ? '$demoMarker list' : null,
+      lostApproval: lostApproval,
+      mayGiveUp: mayGiveUp,
+    );
+  }
 
   @override
-  Future<void> startAnew() async {
-    asked.add('$demoMarker start over');
+  Future<void> startAnew(String? list) => _new('start over');
+
+  @override
+  Future<void> checkAnew(String? list) => _new('check');
+
+  @override
+  Future<void> giveUp() async {
+    asked.add('$demoMarker give up');
+    unknown = mayGiveUp = false;
+  }
+
+  Future<void> _new(String what) async {
+    asked.add('$demoMarker $what');
     await waits?.future;
     if (signInOld) {
       signInOld = false;
@@ -67,6 +92,7 @@ class FakeLink implements LinkPort {
     }
     if (startFails case final error?) {
       startFails = null;
+      if (error is ListUnknown) unknown = !settled;
       throw error;
     }
     if (!allows) throw const FormatException('the list was not begun');

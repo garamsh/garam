@@ -45,6 +45,39 @@ class _LinkStartScreenState extends State<LinkStartScreen> {
   var _busy = false;
   var _failed = false;
 
+  /// What a new list would find, null until it is looked at.
+  StartAsk? _ask;
+
+  @override
+  void initState() {
+    super.initState();
+    _look();
+  }
+
+  /// A look that fails leaves the screen without what it would add.
+  Future<void> _look() async {
+    try {
+      final ask = await widget.link.startAsk();
+      if (mounted) setState(() => _ask = ask);
+    } on Exception catch (error) {
+      debugPrint('not looked: ${error.runtimeType}');
+    }
+  }
+
+  Future<void> _giveUp() async {
+    setState(() => _busy = true);
+    try {
+      await widget.link.giveUp();
+      await _look();
+    } on Exception catch (error, stack) {
+      FlutterError.reportError(
+        FlutterErrorDetails(exception: error, stack: stack, library: 'garam'),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _scan() async {
     final navigator = Navigator.of(context);
     final code = await navigator.push<String>(
@@ -100,7 +133,8 @@ class _LinkStartScreenState extends State<LinkStartScreen> {
         ),
       ),
     );
-    if (begun != true || !mounted) return;
+    if (!mounted) return;
+    if (begun != true) return _look();
     final devices = widget.devices;
     final add = await navigator.push<bool>(
       MaterialPageRoute(
@@ -122,6 +156,18 @@ class _LinkStartScreenState extends State<LinkStartScreen> {
     }
   }
 
+  Widget _said(String text) => Text(
+    text,
+    textAlign: TextAlign.center,
+    style: LinkMeasures.line.style(paletteOf(context).foreground),
+  );
+
+  Widget _press(String text, VoidCallback press) => LinkWords(
+    text,
+    onPressed: _busy ? null : press,
+    style: LinkMeasures.none.style(paletteOf(context).mutedForeground),
+  );
+
   @override
   Widget build(BuildContext context) {
     final words = Words.of(context);
@@ -139,17 +185,19 @@ class _LinkStartScreenState extends State<LinkStartScreen> {
               style: LinkMeasures.line.style(paletteOf(context).danger),
             ),
           ),
+        if (_ask?.lostApproval ?? false) _said(words.approvalLost),
+        if (_ask?.unknown ?? false) _said(words.startOverWaits),
         WideButton(
           label: words.linkScan,
           primary: true,
           busy: _busy,
           onPressed: _scan,
         ),
-        LinkWords(
-          words.startOverNone,
-          onPressed: _busy ? null : _startOver,
-          style: LinkMeasures.none.style(paletteOf(context).mutedForeground),
-        ),
+        if (_ask?.unknown ?? false) ...[
+          _press(words.startOverCheck, _startOver),
+          if (_ask!.mayGiveUp) _press(words.giveUp, _giveUp),
+        ] else
+          _press(words.startOverNone, _startOver),
       ],
     );
   }

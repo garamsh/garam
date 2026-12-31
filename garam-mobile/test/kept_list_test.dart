@@ -511,7 +511,25 @@ void main() {
       }),
     );
 
-    await forgetList(SecureListStore(), () async {});
+    final kept = await Directory.systemTemp.createTemp('pending');
+    addTearDown(() => kept.delete(recursive: true));
+    final store = SecureListStore(
+      directory: () async => Directory('${kept.path}/peers'),
+    );
+    await store.keepPending((
+      account: 'mine',
+      entry: Signed(Uint8List.fromList([1]), Uint8List.fromList([2])),
+      replaces: Hash.random(),
+    ));
+    final waiting = (await store.pending())!;
+    expect(waiting.account, 'mine');
+    expect(waiting.entry.document, [1]);
+    expect(waiting.replaces, isNotNull);
+
+    await forgetList(store, () async {});
+
+    // The record of a new list goes with the list.
+    expect(await store.pending(), isNull);
 
     expect((await SecureTriesStore().read()).json, {
       'wrong': [1, 2],

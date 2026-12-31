@@ -195,7 +195,9 @@ class PhoneKeys(private val activity: Activity) : MethodChannel.MethodCallHandle
             return remove(other(current))
         }
         val next = other(current)
-        if (publicKey(next, "identity")?.contentEquals(identity) != true) {
+        if (publicKey(next, "identity")?.contentEquals(identity) != true ||
+            publicKey(next, "approval") == null
+        ) {
             throw Refused("gone", "no keys of the new list")
         }
         val named = if (next == "") account else "$account\n$next"

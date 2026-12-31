@@ -153,7 +153,9 @@ enum PhoneKeys {
       return try remove(other(current))
     }
     let next = other(current)
-    guard try publicKey(next, "identity")?.data == identity else {
+    guard try publicKey(next, "identity")?.data == identity,
+      try publicKey(next, "approval") != nil
+    else {
       throw Refused(code: "gone", message: "no keys of the new list")
     }
     try own(next.isEmpty ? account : "\(account)\n\(next)")

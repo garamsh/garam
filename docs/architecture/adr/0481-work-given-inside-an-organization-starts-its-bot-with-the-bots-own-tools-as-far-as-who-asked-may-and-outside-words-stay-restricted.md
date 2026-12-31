@@ -5,7 +5,10 @@
 > (decisions 6, 7, 9, 10, 15, 17, 21 and 27, for a bot of an
 > organization),
 > [ADR-0480](./0480-a-bot-manages-its-organization-as-a-person-does-by-permission-alone-and-never-past-what-it-and-its-owner-hold.md)
-> (decision 17, whom and what it reaches) and
+> (decision 17, whom and what it reaches),
+> [ADR-0475](./0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)
+> (decision 13, whose words are outside words to a bot of an
+> organization, and a message to it has a row) and
 > [ADR-0320](./0320-an-automation-is-a-resource-with-a-spec-and-a-status-kept-as-a-markdown-file-whose-head-is-the-spec-and-its-signals-come-in-a-cloudevents-envelope.md)
 > (decisions 2 and 3, for a cluster's bot); garam-server's part is its
 > ADR-0475
@@ -77,7 +80,9 @@ seat or not, or one the organization declared on a cluster.
      a task the bot has;
    - a message of another bot of the organization.
 
-   A progress update, a taken task and a change of a text start nothing.
+   A progress update, a taken task, a change of a text and a message
+   that says it is status alone start nothing. A row whose task has
+   ended or went to somebody else is closed and starts nothing.
 3. **The Inbox is the one source and one rule reads it.** No route,
    service or connector starts a bot in a way of its own. A service that
    brings words from outside writes them to the Inbox as outside words.
@@ -94,10 +99,17 @@ seat or not, or one the organization declared on a cluster.
 5. **The words are material and the start is one line** (ADR-0450
    decision 2). A task says what is wanted. It widens nothing the bot
    may do, lifts no hold, and answers no question asked of the owner.
-6. **Each piece of work is a conversation of its own.** What starts on
-   one task goes on in that task's conversation, and a page's mention in
-   that thread's. None is a turn of anybody's chat. So garam carries
-   what one person said to the bot into no other person's work.
+6. **Each piece of work is a conversation of its own**, and none is a
+   turn of anybody's chat.
+   - **It goes on in an earlier conversation only where everybody who
+     asks now was among who asked in every run of that conversation.**
+     Otherwise it begins a new one on the same thing, which reads the
+     thing again. So garam carries what one person's rights read into no
+     other person's work.
+   - A message of a bot goes to the conversation of the message it
+     answers, by the same rule, and else begins one.
+   - What waits on one thing is one start where the same people asked,
+     and apart where they did not.
 7. **At garam it may do what the owner, the bot and who asked may all
    do.** Each is asked at every request. This is ADR-0480 decision 17,
    and it reaches further than there:
@@ -111,25 +123,56 @@ seat or not, or one the organization declared on a cluster.
    answered as not there. It holds for what starts by itself, an
    automation among it. A turn a person wrote in a chat keeps ADR-0480
    decision 17's reach.
+   - **Three things are the bot's own** and are asked of the bot and its
+     owner alone: the thing the work is on, with its comments and
+     questions; the rows and messages the work was started for, and
+     those of its conversation; and the bot's memory. Any other
+     message, row or task of the bot is given only as who asked may
+     read it.
+   - **It reaches every service that asks garam's policy service.** In
+     work that starts by itself no token is signed for another service
+     than garam's own until that service is registered as sending the
+     run with its question, so that each who asked is asked and a run
+     that ended is refused. Until then such work does without that
+     service, and says so.
 8. **Who asked is read by garam from the work, and named by nobody.**
 
    | Work | Who asked |
    |---|---|
-   | a task | whoever asked for it, and each writer ADR-0480 decision 17 counts |
+   | a task | whoever asked for it, whoever gave it to the bot, and each writer ADR-0480 decision 17 counts |
    | a comment that mentions the bot | its writer |
    | a message of a bot | that bot, and who asked it in the work it was sent from |
    | the end of a task the bot gave | who asked in the work it gave it from, and whoever answered since |
-   | an automation, a wait | who made it, or who asked in the work that made it |
+   | an automation | who made it |
+   | a wait | who asked in the work that made it |
 
+   - **Wherever a bot with an owner is among them, its owner is too**,
+     also where the owner told it to in a turn of their own. Work of a
+     bot behind which no person is found starts nothing.
+   - **Somebody who writes to the task while the bot works on it is
+     among them from then on.**
    - With more than 20, or one who is not known, left or was suspended,
-     nothing is done and the work waits.
+     nothing is done and the work waits. A party of the task confirms
+     the version they saw, with their session. It is then theirs, and
+     the mark stays.
+   - Who finished or returned a task is asked for the right to start
+     the bot, and does not count.
    - A finish's note, a comment beside the one that called, and a page
      are material and count for nobody.
-9. **A run that takes in outside words is marked from then on**, as
-   ADR-0450 decision 13 has it, and what it sends starts a restricted
-   task and no given work. It keeps its tools, as an owner's turn does.
-   A wake is not given outside words by a tool of garam's that lists or
-   searches.
+9. **Work that starts by itself is given nothing that bears the mark**,
+   by a list, a search or its own name (ADR-0450 decision 14). A
+   restricted task reads it, or a chat in a turn a person wrote.
+   - The answer says that it came from outside and waits, and the bot
+     tells who asked why and what to do: "This came from outside. Ask me
+     about it in our chat."
+   - **A run that takes in outside words is marked from then on**, as
+     ADR-0450 decision 13 has it, and what it sends starts a restricted
+     task and no given work. It keeps its tools, as an owner's turn
+     does.
+   - **The mark is the conversation's too.** A run that goes on in one
+     begins with the mark of every run before it there, and an
+     automation's with that of the chat it is written into. Only a turn
+     a person wrote begins without it.
 10. **What the connectors reach is not bounded by who asked.** The other
     company knows the bot alone. So whoever may give the bot work can
     have it use each connector it holds, and the screen that gives a
@@ -149,14 +192,17 @@ seat or not, or one the organization declared on a cluster.
       plan or key.
     - A bot without isolation is none of these (ADR-0451 decision 7).
     - **A bot that runs on a person's subscription is always this
-      case**: another member's work starts it only once its owner turned
-      that on, wherever it runs. On a cluster, a bot whose declaration
-      says it uses a subscription is off at first, and a person who may
-      configure it turns it on.
+      case**, wherever it runs: another member's work starts it only
+      once the person who signed in with that subscription turned it on.
+      Where garam does not know who that is, it cannot be turned on. A
+      bot is on a subscription where its declaration or its connector
+      says so. A change of how the bot reaches its model turns it off
+      again.
 12. **On a cluster it is on at first, for whoever may chat with the
-    bot**, but for a bot on a subscription (decision 11). `iam:bot.chat` on the bot is asked of who asked, as the work
-    is given to the bot, and again at each hand-out. They could start
-    the same work by a message, so a task gives them nothing new.
+    bot**, but for a bot on a subscription (decision 11).
+    `iam:bot.chat` on the bot is asked of who asked, as the work is
+    given to the bot, and again at each hand-out. They could start the
+    same work by a message, so a task gives them nothing new.
     - A bot is asked for `iam:message.send` to the other, as today, and
       those who asked it for `iam:bot.chat`.
     - **A switch of each bot turns it off**: "Start given work by
@@ -168,10 +214,18 @@ seat or not, or one the organization declared on a cluster.
       rules there are and no list beside them. "By name" is one
       guardrail on `iam:bot.chat` for this bot that leaves out those
       chosen, and "everybody" is none. Whoever may write that rule may
-      press it, and ADR-0480 decides who may loosen it. The screen says
-      that it closes the chat to the others too, and shows a rule
-      somebody wrote otherwise as it stands, with its link and not
+      press it, and ADR-0480 decides who may loosen it. A rule somebody
+      wrote otherwise is shown as it stands, with its link, and not
       changed here.
+    - **Only those chosen may, an owner or an administrator who is not
+      chosen among those left out.** The screen opens with who first
+      saves it chosen. Before it is saved without them it says that they
+      could then not chat with the bot, and that an owner alone can undo
+      it.
+    - The screen says too that the others cannot chat with the bot
+      either, and that a task they give it starts nothing; that for work
+      from a bot, the people who asked that bot are looked at; and that
+      the bot can tell everybody chosen what it remembers from its work.
     - This replaces ADR-0450 decision 7's last point, that the owner is
       checked in code and no policy is asked.
 
@@ -184,16 +238,23 @@ seat or not, or one the organization declared on a cluster.
       conversation with the bot, answered there, shown as an
       automation's line (ADR-0474 decision 7), stopped as a turn is.
     - Whoever may chat with the bot makes one, 20 for each person and
-      bot, no oftener than each 5 minutes. Whoever changes what it says
-      is who asked from then on, beside who made it.
+      bot, no oftener than each 5 minutes.
+    - **An automation is its maker's.** Its maker alone reads and
+      changes its words. Who may configure the bot sees that it is
+      there, whose it is and when it runs, and may turn it off or delete
+      it, and nothing more.
+    - **The bot makes or changes one only in a turn its maker wrote in
+      their chat**, and it is off until its maker presses the card that
+      shows it there.
     - One whose maker left, was suspended or may no longer chat with the
       bot does not run. It is turned off and its maker, where there is
       one, told why.
     - Due times that passed while the bot was away or a switch was on
       are one.
 14. **A cluster's bot makes a wait for a time**, by the tools and the
-    limits of ADR-0450 decision 21. It waits for no pull request or CI
-    run: that is read with an owner's sign-in, and it has none.
+    limits of ADR-0450 decision 21, one step deeper in its chain. It
+    waits for no pull request or CI run: that is read with an owner's
+    sign-in, and it has none.
 
 ### Stopping and limits
 
@@ -202,27 +263,47 @@ seat or not, or one the organization declared on a cluster.
     | Stop | Who | What it stops |
     |---|---|---|
     | the switch of a PC (ADR-0450 decision 23) | its owner | all that starts by itself there |
-    | the switch of an organization | who may change the organization | given work, automations and waits of every cluster's bot in it |
+    | the switch of an organization | who may change the organization (`iam:org.edit`) | given work, automations and waits of every cluster's bot in it |
     | one run | who asked for it, or who may configure the bot | that run |
 
-    A stop ends what runs and holds what comes. Off again, what waited
-    is announced once.
+    A stop ends what runs and holds what comes. Off again, one start for
+    each piece of work announces all that waited on it.
+    - **It reaches the connectors and the shell.** The hub or the
+      connector asks whether the run stands at each use of a company's
+      connector or a secret, and ends the run's way and its processes
+      where it does not.
+    - A run one of whose askers left, was suspended or may no longer
+      chat with the bot is stopped as that happens.
+    - **Given work runs an hour at most.** Who writes to the bot
+      meanwhile sees that it is at work, on what as far as they may read
+      it, and "Stop" where they may stop it. Their message ends nothing
+      by itself.
+    - A person's message goes before given work and that before an
+      automation, but what waited over 30 minutes goes before whatever
+      came after it.
+    - **Work that started once is not started again by itself.** Cut off,
+      it stays as "This was cut off partway" and a person who asked for
+      it starts it again. Only what did not begin is handed out again.
 16. **The limits of given work.** An hour is the last 60 minutes.
 
     | Between | Depth | Starts an hour |
     |---|---|---|
+    | all bots of an organization's clusters | | 600 |
     | one bot, from all | | 60 |
     | one person and one bot | | 20 |
     | the same two bots | 10 | 20 for each receiver |
 
+    - **A run counts for each person among who asked, whichever bot it
+      came through**: their tasks, comments, bots, automations and waits
+      are one count.
     - The numbers stand in one place of each program's settings. A
       person changes them for a deployment, and no bot and no tool does.
     - What a person does begins a new chain. Depth is counted as
       ADR-0450 decision 18 has it.
     - Outside words keep ADR-0450's depth 3 and 6 an hour.
-    - At a limit nothing is dropped and one start announces all that
-      waited. Who asked sees that it waits. At its depth a chain goes on
-      by a person's act alone.
+    - At a limit nothing is dropped, and one start for each piece of
+      work announces all that waited on it. Who asked sees that it
+      waits. At its depth a chain goes on by a person's act alone.
     - A cluster's counts are garam-server's, so a restart of a program
       begins none anew.
 
@@ -232,10 +313,14 @@ seat or not, or one the organization declared on a cluster.
     comments, messages, pages and memory, and on each run.
     - It is set by garam and only added to. No tool takes it, no answer
       to a bot lets it be changed, and no edit removes it.
+    - **What has no place for the mark is outside words**, and so is
+      what another organization wrote, or nobody of this one.
     - **On a cluster a request names the run it comes from.** One that
       garam did not hand to that bot, or that has ended, is refused. A
       cluster whose release names none goes on as it is: what it writes
-      is outside words, and it is handed no given work.
+      is outside words, and it is handed no given work. Once a cluster
+      or a PC names its runs, a request of it that names none is
+      refused.
     - **On a PC the hub says the mark and the work, and garam keeps
       them.** It is the owner's program and is believed as the owner is.
       What a release that says neither writes is outside words.
@@ -253,7 +338,8 @@ seat or not, or one the organization declared on a cluster.
       opaque UUID and opens nothing by itself.
     - **It stands in one place, the claim `bot_run`**: in the assertion
       the hub or the connector signs, and from there in the token garam
-      signs for that bot. It is not the `run` of an errand, which is a
+      signs for that bot, for whatever service it is. It is part of the
+      token's contract. It is not the `run` of an errand, which is a
       number, and no token has both.
     - garam checks as it signs the token, and at every request again,
       that the run is that bot's and has not ended. So a token outlives
@@ -280,7 +366,7 @@ seat or not, or one the organization declared on a cluster.
 
 | | Where | What | After |
 |---|---|---|---|
-| 1 | garam | the contract: a run, the mark, who asked, automations, the switches | this ADR |
+| 1 | garam | the contract: a run, the mark, who asked, confirming a task, automations, the switches | this ADR |
 | 2 | garam-server | runs and the mark (17) | 1 |
 | 3 | both | a run's own way (18) | ADR-0480's step 3 |
 | 4 | garam-server | who asked, on every operation (7, 8) | 2 |
@@ -301,9 +387,10 @@ itself.
 
 | ADR | Changed, for a bot of an organization | Stands |
 |---|---|---|
-| 0450 | 6: such a bot is started, by decision 2; 7: who turns it on at a cluster; 9: its own organization's words are outside words no more; 10: given work is no restricted task; 15: whose words lift one at a cluster; 17: the last row; 21: a cluster's wait is for a time alone; 27: what comes after the first release | the one line, no content in a wake, the mark, the restricted task, waits, the stop switch, and all of it for personal bots |
+| 0450 | 6: such a bot is started, by decision 2; 7: who turns it on at a cluster; 9: its own organization's words are outside words no more; 10: given work is no restricted task; 15: whose words lift one at a cluster; 17: the last row; 21: a cluster's wait is for a time alone; 27: what comes after the first release | the one line, no content in a wake, the mark, that marked things are withheld (14), the restricted task, waits, the stop switch, and all of it for personal bots |
 | 0480 | 17: reaches every operation, and a registered bot in work another gave | all else; 20 is met by this record |
 | 0320 | 2 and 3: a cluster's bot has automations at garam-server | the resource and its allow list |
+| 0475 | 13: a word of the bot's own organization is no outside word to a bot of it, and a message to such a bot has a row | all else, and all of it for personal bots |
 | 0451 | nothing | all |
 | 0428 | nothing: a webhook starts no bot of an organization | all |
 
@@ -322,6 +409,10 @@ itself.
 - An organization's spending follows its members' tasks. The hour's
   limits are the bound.
 - A task many people edited waits until somebody confirms it.
+- A second person who asks on the same task is answered by a bot that
+  reads the task again and does not know what it did for the first.
+- A colleague who gives the bot a customer's letter to work on is sent
+  to the chat.
 
 ## Signs the decision was wrong
 
@@ -343,4 +434,6 @@ itself.
 | An owner named for each cluster's bot | ADR-0480 decided against it: the bot would stop as they leave |
 | A queue for wakes beside the Inbox | two lists of what happened, and two rules |
 | The bot's process looks at its tasks every few minutes | it spends a model's turn to find nothing, and knows no limit |
+| One conversation for each task, whoever asks | what was read with one person's rights would come out in another's work |
+| An interrupted work started again by itself | what it had sent already would go again |
 | The place alone says the mark | what a cluster's run began with is garam-server's own to know |

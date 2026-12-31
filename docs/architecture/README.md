@@ -3402,7 +3402,7 @@ ADRs:
   kind, whom and a link, and a preview is read by the reader's own
   right; the old task operations end with the move; the web keeps no
   screen for tasks or the Inbox; supersedes 0377, and 0379, 0380, 0383,
-  0398, 0432 and 0450 in part; accepted, not built
+  0398, 0432 and 0450 in part; amended by 0481; accepted, not built
 - [0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)
   — of its screens for work the web keeps the console alone, with
   sign-in, one account screen and the pages for anyone; an
@@ -3454,5 +3454,5 @@ ADRs:
   all do; words from outside it stay restricted; on a PC the owner turns
   it on, on a cluster it is on for whoever may chat with the bot; a
   cluster's bot has automations and waits for a time; stops, limits and
-  the mark at garam-server; amends 0320, 0450 and 0480; accepted, not
-  built
+  the mark at garam-server; amends 0320, 0450, 0475 and 0480; accepted,
+  not built

@@ -397,22 +397,28 @@ How garam-server stores, wakes and judges these is garam-server's
   end of one it gave, an answer, a comment that calls it, a message of a
   bot. It starts the bot with one line, in a conversation of its own for
   each piece of work, with the tools the organization gave the bot.
+  Another person's word on the same thing begins a new conversation.
 - At garam such a run may do what the bot's owner, the bot and who asked
   may all do, for a document as for a member's role. garam reads who
-  asked from the work.
+  asked from the work, the people behind a bot among them.
 - What bears the mark of outside content, and what garam cannot tell, is
-  no given work. It waits, or starts a restricted task (ADR-0450).
+  no given work. It waits, or starts a restricted task (ADR-0450), and
+  work that starts by itself is not given it by any tool.
 - A registered bot is started where its owner turned it on at their PC,
   for the senders they chose. A cluster's bot is from the start, for
   whoever may chat with it, until a person who may configure it turns it
-  off. A bot on a subscription is off until it is turned on.
+  off. A bot on a subscription is off until the person who signed in
+  with it turns it on.
 - Who may give a cluster's bot work is chosen on a screen of the bot,
   which writes a rule on `iam:bot.chat` and keeps no list of its own.
 - A cluster's bot has automations that garam-server keeps, each a chat
-  turn of who made it at its time, and waits for a time.
+  turn of who made it at its time, and waits for a time. Its maker alone
+  reads and changes an automation's words.
 - An organization has one switch that stops what starts by itself on its
-  clusters. A bot starts 60 times an hour, 20 for one person or one
-  other bot, and a chain of bots ends at depth 10.
+  clusters. A bot starts 60 times an hour, 20 for one person by whatever
+  way, an organization's bots 600, and a chain of bots ends at depth 10.
+  One piece of given work runs an hour at most, and one cut off is
+  started again by a person alone.
 
 ## Rationale
 

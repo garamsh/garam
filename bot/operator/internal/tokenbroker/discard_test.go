@@ -2,17 +2,17 @@ package tokenbroker_test
 
 import (
 	"context"
-	"crypto/tls"
 	"io"
+	"net"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/garamsh/sluice/tokenapi/tokenv1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"golang.org/x/net/http2"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
@@ -58,7 +58,7 @@ func inRun(t *testing.T, options ...func(*tokenbroker.Config)) (*harness, *clock
 	at := &clock{at: time.Now()}
 	h := newHarness(t, append([]func(*tokenbroker.Config){withService(d), func(c *tokenbroker.Config) {
 		c.Now = at.now
-		c.Run = func(string) (string, bool) { return "run-1", true }
+		c.Run = func(string) (string, bool) { return runName, true }
 	}}, options...)...)
 	h.reviews.tokens[secondToken] = tokenbroker.Caller{User: gatewayUser, Pod: secondPod}
 	return h, at
@@ -228,7 +228,7 @@ func TestDiscardTokens_ATokenAskedForAsTheRunEndsIsDroppedToo(t *testing.T) {
 		c.Run = func(string) (string, bool) {
 			close(asked)
 			<-ended
-			return "run-1", true
+			return runName, true
 		}
 	})
 	stream, _ := h.follow(t, gatewayToken)
@@ -248,7 +248,7 @@ func TestDiscardTokens_ATokenAskedForAsTheRunEndsIsDroppedToo(t *testing.T) {
 
 func TestDiscardTokens_AdmitsTheGatewayAloneAndNoLongerThanItsTokenStands(t *testing.T) {
 	h, _ := inRun(t, func(c *tokenbroker.Config) { c.ReviewEvery = 10 * time.Millisecond })
-	for _, token := range []string{"forged-token", "other-token"} {
+	for _, token := range []string{"forged-token", otherToken} {
 		stream, err := h.client.DiscardTokens(metadata.AppendToOutgoingContext(t.Context(), "authorization", "Bearer "+token))
 		require.NoError(t, err)
 		_, err = stream.Recv()
@@ -297,9 +297,32 @@ func TestDiscardTokens_CloseEndsTheStreamsSoTheServerCanEnd(t *testing.T) {
 	assert.NoError(t, h.server.Config.Shutdown(ctx))
 }
 
+// countedConn counts what is written on it.
+type countedConn struct {
+	net.Conn
+	writes *atomic.Int32
+}
+
+func (c countedConn) Write(p []byte) (int, error) {
+	c.writes.Add(1)
+	return c.Conn.Write(p)
+}
+
 // sluice pings each 30 seconds, and grpc-go's own server would close the connection after a few.
-func TestDiscardTokens_AGatewaysPingsCloseNoConnection(t *testing.T) {
+func TestDiscardTokens_AGatewaysPingsEndNoStream(t *testing.T) {
 	h, _ := inRun(t)
+	var writes atomic.Int32
+	var protocols http.Protocols
+	protocols.SetHTTP2(true)
+	pinging := &http.Transport{
+		Protocols: &protocols, HTTP2: &http.HTTP2Config{SendPingTimeout: time.Millisecond, PingTimeout: 10 * time.Second},
+		TLSClientConfig: h.tls(),
+		DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
+			conn, err := (&net.Dialer{}).DialContext(ctx, network, address)
+			return countedConn{Conn: conn, writes: &writes}, err
+		},
+	}
+	defer pinging.CloseIdleConnections()
 	open, end := io.Pipe()
 	defer func() { _ = end.Close() }()
 	stream, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
@@ -308,21 +331,19 @@ func TestDiscardTokens_AGatewaysPingsCloseNoConnection(t *testing.T) {
 	stream.Header.Set("Content-Type", "application/grpc")
 	stream.Header.Set("Te", "trailers")
 	stream.Header.Set(authorization, "Bearer "+gatewayToken)
-	trust := h.tls()
-	trust.NextProtos = []string{http2.NextProtoTLS}
-	raw, err := (&tls.Dialer{Config: trust}).DialContext(t.Context(), "tcp", h.server.Listener.Addr().String())
-	require.NoError(t, err)
-	conn, err := (&http2.Transport{}).NewClientConn(raw)
-	require.NoError(t, err)
-	defer func() { _ = conn.Close() }()
-	response, err := conn.RoundTrip(stream)
+	response, err := pinging.RoundTrip(stream)
 	require.NoError(t, err)
 	defer func() { _ = response.Body.Close() }()
-	require.Equal(t, http.StatusOK, response.StatusCode)
+	require.Equal(t, 2, response.ProtoMajor)
+	ended := make(chan error, 1)
+	go func() { _, err := response.Body.Read(make([]byte, 1)); ended <- err }()
 
-	for range 50 {
-		require.NoError(t, conn.Ping(t.Context()))
+	before := writes.Load()
+	require.Eventually(t, func() bool { return writes.Load() > before+50 }, 10*time.Second, time.Millisecond, "it pings")
+
+	select {
+	case err := <-ended:
+		assert.Fail(t, "the stream ended over its pings", "%v", err)
+	case <-time.After(moment):
 	}
-
-	assert.True(t, conn.CanTakeNewRequest(), "the server is closing the connection over its pings")
 }

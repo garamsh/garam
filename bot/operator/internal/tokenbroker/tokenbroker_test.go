@@ -42,6 +42,8 @@ const (
 	gatewayUser  = "system:serviceaccount:egress-gateway:sluice"
 	// gatewayPod is the gateway's Pod, by its uid.
 	gatewayPod = "gateway-pod-uid"
+	// otherToken is another ServiceAccount's.
+	otherToken = "other-token"
 	// recordToken is the record's own token garam is asked under.
 	recordToken = "record-token"
 	// accessToken is the token garam issues, which no log may hold.
@@ -183,7 +185,7 @@ func newHarness(t *testing.T, options ...func(*tokenbroker.Config)) *harness {
 
 	h := &harness{garam: g, log: &bytes.Buffer{}, logMu: &sync.Mutex{},
 		reviews: &reviewer{tokens: map[string]tokenbroker.Caller{gatewayToken: {User: gatewayUser, Pod: gatewayPod},
-			"other-token": {User: "system:serviceaccount:team-a:default", Pod: "other-pod-uid"}}}}
+			otherToken: {User: "system:serviceaccount:team-a:default", Pod: "other-pod-uid"}}}}
 	config := tokenbroker.Config{
 		Senders: []string{"egress-gateway/sluice"},
 		Reviews: h.reviews,
@@ -276,7 +278,7 @@ func TestIssueToken_RefusesACallerThatIsNotTheGatewaysServiceAccount(t *testing.
 	for name, token := range map[string]string{
 		"no token":                       "",
 		"a token the API server refuses": "forged-token",
-		"another ServiceAccount's token": "other-token",
+		"another ServiceAccount's token": otherToken,
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := newHarness(t)

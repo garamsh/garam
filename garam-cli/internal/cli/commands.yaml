@@ -36,6 +36,10 @@ exclude:
   streamPresence: a server-sent event stream the apps draw, not an answer a command prints
   followChatWork: a server-sent event stream the apps draw, not an answer a command prints
   reportMyRunner: a PC's word for the bots it runs, which only the app that runs them knows
+  prepareOrgExport: only a browser session may call it (ADR-0484)
+  downloadOrgExport: only a browser session may call it (ADR-0484)
+  allowStaffAccess: only a browser session may call it (ADR-0484)
+  changeStaffAccess: only a browser session may call it (ADR-0484)
   getMyRemote: what a device signs into its documents, which only an app with the device's keys does (ADR-0459)
   beginMyRemoteList: signed or sent by a device with keys of its own, which the CLI is not (ADR-0459)
   listMyRemoteEntries: signed entries an app checks before it shows a device (ADR-0459)

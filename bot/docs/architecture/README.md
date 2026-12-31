@@ -140,7 +140,7 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0099` — A desktop Bot's engine runs unmodified on the PC's own login, with the whole process in an OS sandbox
 - `0100` — The PC daemon runs as the signed-in user's own service
 - `0101` — A Bot's controller is named by a binding, and the marker and the specifications name no garam
-- `0102` — A message a bot receives is material quoted after a fixed task, and only the owner's inbox gives an instruction
+- `0102` — removed by ADR 0148: a bot's mailbox starts nothing (was: a message a bot receives is material quoted after a fixed task, and only the owner's inbox gives an instruction)
 - `0103` — An agent-sandbox place's data volume is a claim or none, and none leaves the root disk to the runtime
 - `0104` — An agent-sandbox place's Pod holds the file helper as an image volume, and no init container
 - `0105` — A chat turn garam hands a cluster bot is the person's instruction, polled beside its mailbox, and its answer is posted back
@@ -166,6 +166,7 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0141` — A chat on a PC is one conversation its client names, and one that cannot go on begins from what the client remembers
 - `0143` — A cluster Bot's process reports its availability to the connector, which alone writes the condition
 - `0147` — A workspace on a PC reaches no network of that PC, at a public address either, amending ADR 0055
+- `0148` — A bot's mailbox piles up and starts nothing, and a task begins with its owner's instruction or a person's turn
 
 ### Modules
 

@@ -41,8 +41,6 @@ bool _between(Device from, Device to) =>
     to.role.hosts;
 bool _either(Device from, Device to) =>
     _toHost(from, to) || _toViewer(from, to) || _between(from, to);
-bool _byBrowser(Device from, Device to) =>
-    from.kind == Kind.browser && _toHost(from, to);
 bool _fromHost(Device from, Device to) =>
     _toViewer(from, to) || _between(from, to);
 
@@ -66,7 +64,6 @@ const _words = <String, (EnvelopeClass, _Way, _Answers)>{
   'work.stop': (_live, _toHost, _Answers.never),
   'send.open': (_live, _toHost, _Answers.never),
   'send.answer': (_live, _toHost, _Answers.never),
-  'opened': (_latest, _byBrowser, _Answers.never),
   'receipt': (_kept, _fromHost, _Answers.must),
   'news': (_kept, _toViewer, _Answers.never),
   'list.confirmed': (_kept, _fromHost, _Answers.never),

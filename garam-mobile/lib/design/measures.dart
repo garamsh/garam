@@ -530,7 +530,6 @@ abstract final class LinkMeasures {
   );
   static const double lineTop = 6;
   static const line = TextSpec(size: 15.5);
-  static const named = TextSpec(size: 15.5, weight: 600);
   static const double tile = 88;
   static const double tileRadius = 26;
   static const double tileIcon = 40;
@@ -546,7 +545,7 @@ abstract final class NotifyMeasures {
   static const double buttonGap = 12;
 }
 
-/// Allowing a browser by two numbers.
+/// Allowing a PC by two numbers.
 abstract final class NumberMeasures {
   static const int digits = 6;
   static const line = TextSpec(size: 16, height: 1.5);
@@ -704,6 +703,20 @@ abstract final class WaysMeasures {
 }
 
 /// The task list.
+/// The word that the account's list is another (b-differ).
+abstract final class DifferMeasures {
+  static const margin = EdgeInsets.fromLTRB(16, 4, 16, 10);
+  static const dockedMargin = EdgeInsets.fromLTRB(12, 8, 12, 10);
+  static const padding = EdgeInsets.fromLTRB(16, 12, 12, 12);
+  static const double radius = 16;
+  static const double gap = 12;
+  static const double tint = 0.13;
+  static const words = TextSpec(size: 15.5, weight: 600, height: 1.45);
+
+  /// Past this scale of text the button goes under the words.
+  static const double stackAt = 1.5;
+}
+
 abstract final class SessionsMeasures {
   /// Above the press that reads the list again.
   static const double retryTop = 22;

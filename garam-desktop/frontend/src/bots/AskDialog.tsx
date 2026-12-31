@@ -9,7 +9,7 @@ import { Button } from "@garam/design/ui/button";
 
 import { useT } from "../i18n";
 import type { Bot } from "../core/place";
-import { age } from "./state";
+import { age, taskName } from "./state";
 
 // The one dialog of an action that asks first: the task in hand, the
 // action's words and choices, and Cancel, which takes the first focus.
@@ -55,7 +55,9 @@ export function AskDialog({
             <p className="text-xs text-muted-foreground">
               {t("ask.doing", { age: age(current.startedAt, now, t) })}
             </p>
-            <p className="text-sm font-semibold">{current.summary}</p>
+            <p className="text-sm font-semibold">
+              {taskName(current.summary, t)}
+            </p>
           </div>
         )}
         {children}

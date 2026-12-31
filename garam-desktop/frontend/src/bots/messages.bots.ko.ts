@@ -321,6 +321,8 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "work.inProgress": "진행 중",
   "work.upNext": "다음",
   "work.done": "완료",
+  "work.message": "메시지",
+  "work.messageFrom": "{sender}의 메시지",
   "work.steps": "{count}단계",
   "work.today": "오늘",
   "work.tomorrow": "내일",

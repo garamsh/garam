@@ -48,6 +48,7 @@ export {
   type Update,
 } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 export { Every } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/automation";
+export { RequestBarrier } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 export { SignInState } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/connectors";
 export {
   Choice as AskChoice,

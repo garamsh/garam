@@ -29,6 +29,7 @@ import { createPortal } from "react-dom";
 
 import { MARKDOWN_KEY, VIEW_KEYS, VIEWS } from "./keys";
 import type { BlockType, ViewType } from "../port/model";
+import { keys } from "../../lib/keys";
 
 export type SlashChoice =
   | { kind: "block"; type: BlockType }
@@ -255,7 +256,7 @@ const keyOf = (choice: SlashChoice): string | undefined =>
   choice.kind === "block"
     ? MARKDOWN_KEY[choice.type]
     : choice.kind === "view"
-      ? VIEW_KEYS[VIEWS.indexOf(choice.view)]
+      ? keys(VIEW_KEYS[VIEWS.indexOf(choice.view)]!)
       : undefined;
 
 // The commands / opens where the caret is, narrowed as the person

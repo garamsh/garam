@@ -48,6 +48,7 @@ import { KeyringNotice } from "./computer/KeyringNotice";
 import { Cowork } from "./cowork/Cowork";
 import { type CoworkOpening } from "./cowork/coworkKept";
 import { VIEW_KEYS, VIEWS } from "@garam/design/cowork/editor/keys";
+import { keys } from "@garam/design/lib/keys";
 import type { ViewType } from "@garam/design/cowork/port/model";
 import { Chat } from "./chat/Chat";
 import type { OfferViews } from "./cowork/CoworkPageScreen";
@@ -648,7 +649,7 @@ function Screens({ core }: { core: Core }) {
       label: t("commands.viewAs", { view: t(`cowork.ui.view.${view}`) }),
       group: "view",
       icon: <ZapIcon />,
-      keys: VIEW_KEYS[i],
+      keys: keys(VIEW_KEYS[i]!),
       run: () => showView?.(view),
     })),
     ...(inCowork ? (coworkCommands ?? []) : []).map((one): Command => ({

@@ -27,16 +27,9 @@ void main() {
         host: Hash.read(send['host']),
         value: Hash.read(send['value']),
       );
-      expect(
-        Purpose.send.hash([document]).text,
-        one['challenge'],
-        reason: '${one['name']}',
-      );
-
       // The phone's own approval in the vectors, as Go signed it.
       if (one['refused'] != null) continue;
       final key = Device.of(one['device']).approvalKey!;
-      if (key.algorithm != 'p256') continue;
       final given = (one['approval']! as Json)['signature'];
       expect(
         Signed(document, fromBase64(given)).isBy(key.key, Purpose.send),

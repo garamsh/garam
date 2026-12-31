@@ -59,6 +59,7 @@ import {
   type Place,
   placement,
 } from "./tree";
+import { keys } from "../../lib/keys";
 
 type Drop = { id: string; where: "before" | "inside" | "after" };
 
@@ -338,7 +339,7 @@ export function PageTree({
     hows.map(([how, word]) => ({
       id: how,
       label: t(word),
-      shortcut: how === "up" ? "Alt ↑" : "Alt ↓",
+      shortcut: keys(how === "up" ? "Alt ↑" : "Alt ↓"),
       run: () => place(p, how),
     }));
   const pickEntry = (p: Page): MenuEntry[] =>
@@ -633,8 +634,8 @@ export function PageTree({
                               ? pickEntry(p)
                               : (
                                   [
-                                    ["in", "moveIn", "Alt →"],
-                                    ["out", "moveOut", "Alt ←"],
+                                    ["in", "moveIn", keys("Alt →")],
+                                    ["out", "moveOut", keys("Alt ←")],
                                   ] as const
                                 ).map(([how, word, shortcut]) => ({
                                   id: how,
@@ -788,13 +789,13 @@ export function PageTree({
       {
         id: "up",
         label: t("moveUp"),
-        shortcut: "Alt Shift ↑",
+        shortcut: keys("Alt Shift ↑"),
         run: () => step(p, "up"),
       },
       {
         id: "down",
         label: t("moveDown"),
-        shortcut: "Alt Shift ↓",
+        shortcut: keys("Alt Shift ↓"),
         run: () => step(p, "down"),
       },
       ...(editable ? pickEntry(p) : []),

@@ -40,7 +40,6 @@ const (
 	SayWorkStop      = "work.stop"
 	SaySendOpen      = "send.open"
 	SaySendAnswer    = "send.answer"
-	SayOpened        = "opened"
 	SayReceipt       = "receipt"
 	SayNews          = "news"
 	SayListConfirmed = "list.confirmed"
@@ -69,8 +68,7 @@ func either(from, to Device) bool   { return toHost(from, to) || toViewer(from, 
 func between(from, to Device) bool {
 	return from.Kind == KindPC && to.Kind == KindPC && from.Role.Hosts() && to.Role.Hosts()
 }
-func byBrowser(from, to Device) bool { return from.Kind == KindBrowser && toHost(from, to) }
-func fromHost(from, to Device) bool  { return toViewer(from, to) || between(from, to) }
+func fromHost(from, to Device) bool { return toViewer(from, to) || between(from, to) }
 
 // answers says whether a word names one that it answers.
 type answers int
@@ -103,7 +101,6 @@ var words = map[string]struct {
 	SayWorkStop:      {ClassLive, toHost, shape[WorkStopData], never},
 	SaySendOpen:      {ClassLive, toHost, shape[SendOpenData], never},
 	SaySendAnswer:    {ClassLive, toHost, shape[SendAnswerData], never},
-	SayOpened:        {ClassLatest, byBrowser, nil, never},
 	SayReceipt:       {ClassKept, fromHost, shape[ReceiptData], must},
 	SayNews:          {ClassKept, toViewer, shape[NewsData], never},
 	SayListConfirmed: {ClassKept, fromHost, shape[ListConfirmedData], never},

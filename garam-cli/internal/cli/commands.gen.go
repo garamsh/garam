@@ -2008,7 +2008,7 @@ var apiOperations = []apiOperation{
 		ID: "listConnectionProviders", Method: "GET", Path: "/v1/orgs/{org}/connection-providers",
 		Words: []string{"connection-providers"}, Verb: "list", Short: "List the apps the organization can connect, as this deployment offers them. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,
-		Columns: []string{"id", "displayName", "tools", "attribution.name", "attribution.url", "attribution.mark"},
+		Columns: []string{"id", "displayName", "tools", "attribution.name", "attribution.url", "attribution.mark", "personOnly"},
 		Rows:    "providers",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListConnectionProvidersRequest(server, path[0])
@@ -2043,7 +2043,7 @@ var apiOperations = []apiOperation{
 		ID: "listBotConnections", Method: "GET", Path: "/v1/orgs/{org}/bots/{bot}/connections",
 		Words: []string{"bots", "connections"}, Verb: "list", Short: "List the connections a bot can have, and which it has. Requires `iam:bot.configure`.",
 		Args: []string{"bot"}, FromOrg: true,
-		Columns: []string{"connection", "provider", "account", "given", "value", "noValue", "unusable", "attribution.name", "attribution.url", "attribution.mark"},
+		Columns: []string{"connection", "provider", "account", "given", "value", "noValue", "unusable", "attribution.name", "attribution.url", "attribution.mark", "personOnly"},
 		Rows:    "connections",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListBotConnectionsRequest(server, path[0], path[1])
@@ -5258,6 +5258,7 @@ var apiOperations = []apiOperation{
 			{Name: "rows", In: "body", Kind: "strings", Required: false, Help: "The rows of the bot's Inbox it is for, which are of one thing."},
 			{Name: "after", In: "body", Kind: "string", Required: false, Help: "The run of this bot that was `cut_off` and that this one goes on in place of, once."},
 			{Name: "outside", In: "body", Kind: "boolean", Required: false, Help: "True where the desktop knows of outside words in it."},
+			{Name: "byPerson", In: "body", Kind: "boolean", Required: false, Help: "Of `owner` alone, else 400: true where the owner themselves sent the words of this turn in a chat."},
 		},
 		BodyType: "application/json",
 		Columns:  []string{"run", "kind", "outside", "conversation", "follows", "stop"},

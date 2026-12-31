@@ -378,7 +378,8 @@ export const MAPPED_REASONS: readonly string[] = Object.keys(BY_REASON);
  * place that runs it, and no screen is told. So do
  * `connection.arguments_too_large`, `connection.call_limit`,
  * `connection.no_token`, `connection.nobody_answers`,
- * `connection.not_given`, `connection.request_reused` and
+ * `connection.not_given`, `connection.person_only`,
+ * `connection.request_reused` and
  * `connection.too_many_asks`, which refuse a bot or its gateway.
  * `email.send_reused` refuses a bot's send, and no screen is told.
  * `bot.run_restricted` refuses a bot's run, and no screen is told.
@@ -416,6 +417,7 @@ export const UNMAPPED_REASONS: readonly string[] = [
   "connection.call_limit",
   "connection.no_token",
   "connection.nobody_answers",
+  "connection.person_only",
   "connection.not_given",
   "connection.request_reused",
   "connection.too_many_asks",

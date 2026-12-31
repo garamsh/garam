@@ -502,3 +502,23 @@ func TestASendHasItsMembersAndReasonsAlone(t *testing.T) {
 		t.Errorf("the reasons a send waits are not %q", reasons)
 	}
 }
+
+// A service taken for a person's work alone is refused elsewhere, so a
+// screen is told which it is, and only a run's beginning says that a
+// person spoke (ADR-0483 §Errata).
+func TestOnlyARunsBeginningSaysThatAPersonSpoke(t *testing.T) {
+	all := components(t)
+	for _, name := range []string{"schemas/ConnectionProvider", "schemas/BotConnection"} {
+		if !strings.Contains(all[name], "        personOnly:\n") {
+			t.Errorf("%s does not say that a service is for a person's work alone", name)
+		}
+	}
+	for name, text := range all {
+		if strings.Contains(text, "        byPerson:\n") != (name == "schemas/BotRunBeginning") {
+			t.Errorf("%s and byPerson: only a run's beginning says it", name)
+		}
+	}
+	if strings.Contains(all["schemas/BotRunBeginning"], "required: [id, byPerson]") {
+		t.Error("byPerson is required, so that a desktop of before begins no run")
+	}
+}

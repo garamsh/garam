@@ -9603,6 +9603,13 @@ paths:
 
         A run of a restricted kind, one that began in an email among
         them, is 403 `bot.run_restricted`.
+
+
+        A connection that is `personOnly` is used only in a run a person
+        asked for: a person's chat turn, given work of a task a person
+        asked for, or the owner's turn begun with `byPerson`. A run that
+        follows an ask keeps the first run's. In any other run its tools
+        are not listed.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/bot'
@@ -9670,6 +9677,13 @@ paths:
 
         A run of a restricted kind, one that began in an email among
         them, is 403 `bot.run_restricted`.
+
+
+        A connection that is `personOnly` is used only in a run a person
+        asked for: a person's chat turn, given work of a task a person
+        asked for, or the owner's turn begun with `byPerson`. A run that
+        follows an ask keeps the first run's. In any other run a call of
+        it is 403 `connection.person_only`.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/bot'
@@ -20759,6 +20773,11 @@ paths:
         on in the conversation of the run that asked only where those
         askers may (garam-server ADR-0477 decision 10), which `follows`
         says.
+
+
+        `byPerson` with `rows` or `after` is 400. A run of `rows` is
+        judged by who asked, as garam reads it, and a run of `after` or
+        of rows of `call` keeps what the run before it had.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/registeredBotSlug'
@@ -30976,6 +30995,12 @@ components:
             absent where it asks nothing. A screen that does not draw
             the line of `ContentSource` offers no connection or provider
             that has this.
+        personOnly:
+          type: boolean
+          description: >-
+            Whether the deployment takes the service for work a person
+            asked for alone, so that no automation uses it; absent means
+            it does not.
     RegisteredBotConnectionTokenRequest:
       type: object
       required: [connection]
@@ -32178,12 +32203,13 @@ components:
             `connection.not_allowed`, on the 409 where a connection's
             list has not the bot; `connection.same_service`, on the 409
             where the bot has the service another way;
-            `connection.not_given`, `connection.blocked` and
-            `connection.no_token`, on the 403 that refuses a call of a
-            connection or its token; `connection.reconnect_needed`,
-            `connection.request_reused`, `connection.nobody_answers`,
-            `connection.too_many_asks` and `connection.call_changed`, on
-            their 409s; `connection.arguments_too_large`, on a 400;
+            `connection.not_given`, `connection.blocked`,
+            `connection.person_only` and `connection.no_token`, on the
+            403 that refuses a call of a connection or its token;
+            `connection.reconnect_needed`, `connection.request_reused`,
+            `connection.nobody_answers`, `connection.too_many_asks` and
+            `connection.call_changed`, on their 409s;
+            `connection.arguments_too_large`, on a 400;
             `connection.call_limit`, on a 429; `chat.call_card`, on the
             409 where a call's card is answered as a chat's;
             `bot.answerer`, on the 400 where the named one cannot answer
@@ -33489,6 +33515,12 @@ components:
             What the provider asks to be shown. A screen that does not
             draw the line of `ContentSource` offers no connection that
             has this.
+        personOnly:
+          type: boolean
+          description: >-
+            Whether the deployment takes the service for work a person
+            asked for alone, so that no automation uses it; absent means
+            it does not.
     BotConnectionList:
       type: object
       required: [connections]
@@ -37003,6 +37035,15 @@ components:
         outside:
           type: boolean
           description: True where the desktop knows of outside words in it.
+        byPerson:
+          type: boolean
+          description: >-
+            Of `owner` alone, else 400: true where the owner themselves
+            sent the words of this turn in a chat. An automation, a turn
+            that waited for a time or a signal and one an Inbox notice
+            woke send none. Absent means no, and then only a connection
+            that is `personOnly` is refused; it widens no other right.
+            The desktop says it and garam cannot check it.
     BotRunHeld:
       type: object
       required: [run, kind, outside, stop]

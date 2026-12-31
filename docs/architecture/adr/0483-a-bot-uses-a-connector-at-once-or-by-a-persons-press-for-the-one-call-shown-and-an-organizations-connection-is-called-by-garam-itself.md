@@ -358,3 +358,10 @@ together.
   to be named wherever its content is shown. garam fills the line
   "Content from" from its own record of the calls, for what was read in
   a run or in an earlier one of the same conversation.
+- 2027-01-01 — the decision lets every run of a bot use its connectors.
+  A service can say that its server is not for an integration that runs
+  with no person behind it, so a deployment can take a service for work a
+  person asked for alone. Its connections are then used in a person's
+  chat turn, in given work of a task a person asked for, and in the run
+  that follows an ask of such a run. On a PC the desktop says that the
+  owner sent the turn's words, which garam cannot check.

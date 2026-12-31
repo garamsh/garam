@@ -1,5 +1,5 @@
 // Package pcaddress reads the PC's addresses, which with their networks no workspace reaches (bot ADR 0147):
-// those of this machine's interfaces (Here), and those of the PC that this Linux runs in, which the Linux does
+// those of this machine's interfaces and the networks they are in (Here), and those of the PC that this Linux runs in, which the Linux does
 // not have itself (Told). On macOS and Windows garam's bots work in a Linux of garam's own (garam ADR-0477): what counts as
 // the PC's there is told from outside it, and until it is, nothing may be reached.
 //
@@ -7,9 +7,10 @@
 //
 //	{"until": 1234.5, "wall": 1767225600.5, "networks": ["192.168.0.4/24", "2001:db8::5/64"]}
 //
-// "networks" are the PC's addresses, each with its network's prefix length and without a
-// zone, in whose place the whole file is refused. An IPv4 address is written as one, not mapped into IPv6. An empty list says that the PC has no address, so
-// whoever cannot tell writes no file.
+// "networks" are what Here gives on that PC: its addresses, each with its network's prefix length, and the IPv6
+// networks its routes say it is in. None has a zone, in whose place the whole file is refused, and an IPv4 address
+// is written as one, not mapped into IPv6. An empty list says that the PC has no address, so whoever cannot tell
+// writes no file.
 package pcaddress
 
 import (
@@ -90,7 +91,10 @@ func sort(networks []netip.Prefix) {
 	})
 }
 
-// Here are the addresses of this machine's interfaces now, in order, each with its network's prefix length.
+// Here are the addresses of this machine's interfaces now, in order, each with its network's prefix length, and
+// each IPv6 network that a route of the kernel's or of a router's word has beside an interface. DHCPv6 gives an
+// address without its network, which that route alone then names. Any other route, such as one a VPN was set up
+// with, says nothing of what is beside the machine.
 func Here() ([]netip.Prefix, error) {
 	addrs, err := net.InterfaceAddrs()
 	if err != nil {
@@ -100,6 +104,15 @@ func Here() ([]netip.Prefix, error) {
 	for i, a := range addrs {
 		if networks[i], err = netip.ParsePrefix(a.String()); err != nil {
 			return nil, fmt.Errorf("read the machine's addresses: %w", err)
+		}
+	}
+	beside, err := besideRoutes()
+	if err != nil {
+		return nil, fmt.Errorf("list the networks beside the machine: %w", err)
+	}
+	for _, network := range beside {
+		if !slices.ContainsFunc(networks, func(p netip.Prefix) bool { return p.Masked() == network }) {
+			networks = append(networks, network)
 		}
 	}
 	sort(networks)

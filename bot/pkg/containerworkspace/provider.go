@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/netip"
 	"regexp"
 	"sync"
 
 	"github.com/moby/moby/client"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/pcaddress"
 )
 
 // Config is what the place decides about its engine.
@@ -40,6 +42,8 @@ var helperImagePattern = regexp.MustCompile(`^[^@\s]+@sha256:[0-9a-f]{64}$`)
 type Provider struct {
 	cfg    Config
 	engine *client.Client
+	// here gives this host's addresses and the networks it is in, pcaddress.Here but for a test.
+	here func() ([]netip.Prefix, error)
 	// creating serializes Create, which sets up two volumes and a container that a second Create
 	// of the same name must not meet half made.
 	creating sync.Mutex
@@ -64,7 +68,7 @@ func New(cfg Config) (*Provider, error) {
 		return nil, fmt.Errorf("containerworkspace: engine client: %w", err)
 	}
 
-	return &Provider{cfg: cfg, engine: engine}, nil
+	return &Provider{cfg: cfg, engine: engine, here: pcaddress.Here}, nil
 }
 
 // Close ends the provider's connections to the engine.

@@ -421,3 +421,36 @@ func TestEgressProxy_SaysThatAnAddressIsOfThePCsNetwork(t *testing.T) {
 		return strings.Contains(log.String(), "it became an address of this PC or of a network it is on")
 	}, 5*time.Second, 20*time.Millisecond, log)
 }
+
+// A device beside the PC is refused at a public IPv6 address too, whatever form the name server or the Bot
+// gives it in, and where the PC's own address names no network but a route does.
+func TestEgressProxy_ReachesNoDeviceBesideItsOwnPCInAnyForm(t *testing.T) {
+	t.Setenv(pcaddress.Variable, "")
+	require.NoError(t, os.Unsetenv(pcaddress.Variable))
+	here := []netip.Prefix{netip.MustParsePrefix("93.184.216.7/24"), netip.MustParsePrefix("2606:2800:220:1::5/128"), netip.MustParsePrefix("2606:2800:220:1::/64")}
+	for to, held := range map[string]bool{
+		"2606:2800:220:1::5": true, "2606:2800:220:1::6": true, "64:ff9b::5db8:d822": true, "::ffff:93.184.216.34": true,
+		"2606:2800:220:2::6": false, "64:ff9b::5db8:d922": false, "93.184.217.34": false,
+	} {
+		e, err := startEgress(filepath.Join(gatewayDir(t), "s"), newEgressRules(nil, true), slog.New(slog.DiscardHandler), hostnet.Net{
+			LookupIP: func(context.Context, string) ([]netip.Addr, error) { return []netip.Addr{netip.MustParseAddr(to)}, nil },
+			DialAddr: func(context.Context, netip.AddrPort) (net.Conn, error) {
+				near, _ := net.Pipe()
+				return near, nil
+			},
+			Here: func() ([]netip.Prefix, error) { return here, nil },
+		})
+		require.NoError(t, err)
+		t.Cleanup(e.close)
+		conn, err := e.dial(t.Context(), "tcp", "site.test:443")
+		if held {
+			require.ErrorIs(t, err, errRefused, to)
+			require.ErrorContains(t, err, "blocked as an address of this PC", to)
+			continue
+		}
+		require.NoError(t, err, to)
+		require.NoError(t, conn.Close())
+	}
+	e := &egressProxy{rules: newEgressRules(nil, true), net: hostnet.Net{Here: func() ([]netip.Prefix, error) { return here, nil }}}
+	require.Error(t, e.refusesPC(netip.MustParseAddr("2606:2800:220:1::6%eth0")))
+}

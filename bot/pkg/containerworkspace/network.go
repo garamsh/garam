@@ -51,8 +51,8 @@ func refused(here []netip.Prefix) []string {
 	return prefixes
 }
 
-func refusedHere() ([]string, error) {
-	here, err := pcaddress.Here()
+func (p *Provider) refusedHere() ([]string, error) {
+	here, err := p.here()
 	if err != nil {
 		return nil, err
 	}
@@ -65,7 +65,7 @@ func refusedHere() ([]string, error) {
 // refused rather than dropped or run wider (NET-1). The daemon computes the intersection the place
 // allows and writes only that, so this is a backstop against another caller.
 func (p *Provider) checkEgress(egress []v1alpha1.EgressRule) error {
-	refused, err := refusedHere()
+	refused, err := p.refusedHere()
 	if err != nil {
 		return err
 	}
@@ -144,7 +144,7 @@ func (p *Provider) holderFor(args []string) (*container.Config, *container.HostC
 // (NET-1).
 func (p *Provider) filterArgs(egress []v1alpha1.EgressRule) ([]string, error) {
 	if len(egress) == 0 {
-		prefixes, err := refusedHere()
+		prefixes, err := p.refusedHere()
 		if err != nil {
 			return nil, err
 		}
@@ -228,7 +228,8 @@ func (p *Provider) startHolder(ctx context.Context, name v1alpha1.Name, args []s
 }
 
 // restoreNetwork readies the holder of a workspace about to be started. A workspace left running
-// while its holder was not holds a namespace nothing is connected to, and is stopped first.
+// while its holder was not holds a namespace nothing is connected to, and is stopped first. One with a
+// rule for an address that is in a network of the PC's by now is refused, as a new one is.
 func (p *Provider) restoreNetwork(ctx context.Context, name v1alpha1.Name, c container.InspectResponse) error {
 	res, err := p.engine.ContainerInspect(ctx, p.holderName(name), client.ContainerInspectOptions{})
 	if err != nil {
@@ -241,6 +242,9 @@ func (p *Provider) restoreNetwork(ctx context.Context, name v1alpha1.Name, c con
 	}
 	spec, err := specOf(c)
 	if err != nil {
+		return err
+	}
+	if err := p.checkEgress(spec.Egress); err != nil {
 		return err
 	}
 	args, err := p.filterArgs(spec.Egress)

@@ -66,20 +66,21 @@ type egressEntry struct {
 }
 
 // stands reports whether the entry is still what hosts resolve to at now: one that failed is until its
-// backoff has passed, and one that left a host out, which could be for an address of the PC's
-// networks, until the PC has others.
+// backoff has passed, one that left a host out, which could be for an address of the PC's networks, until
+// the PC has others, and one with an address that is in a network of the PC's by now is not.
 func (e egressEntry) stands(hosts []string, now time.Time, pcs func() ([]netip.Prefix, error)) bool {
 	switch {
 	case !slices.Equal(e.hosts, hosts):
 		return false
 	case len(e.failed) > 0:
 		return now.Before(e.retryAt)
-	case len(e.dropped) > 0:
-		pc, err := pcs()
-		return err != nil || slices.Equal(pc, e.pc)
+	}
+	pc, err := pcs()
+	if err != nil || slices.Equal(pc, e.pc) {
+		return true
 	}
 
-	return true
+	return len(e.dropped) == 0 && !slices.ContainsFunc(e.rules, func(r workspace.EgressRule) bool { return !placeAllows(r.Prefix.Addr(), pc) })
 }
 
 // attemptsFor are the resolutions of hosts that failed one after another.
@@ -256,8 +257,8 @@ func placeAllows(addr netip.Addr, pc []netip.Prefix) bool {
 	return addr.Is4() && publicaddr.Is(addr) && !pcaddress.LeadsInto(pc, addr)
 }
 
-// pcAddresses are the PC's addresses now, each with its network's prefix length: those of this machine and, in a
-// Linux of garam's own, those told of the PC around it.
+// pcAddresses are the PC's IPv4 addresses now, which are all that placeAllows asks for, each with its network's
+// prefix length: those of this machine and, in a Linux of garam's own, those told of the PC around it.
 func (s *service) pcAddresses() ([]netip.Prefix, error) {
 	told, err := pcaddress.FromEnvironment().Networks()
 	if err != nil {
@@ -272,7 +273,7 @@ func (s *service) pcAddresses() ([]netip.Prefix, error) {
 		return nil, err
 	}
 
-	return append(told, here...), nil
+	return slices.DeleteFunc(slices.Concat(told, here), func(p netip.Prefix) bool { return !p.Addr().Is4() }), nil
 }
 
 // egressConditionLocked is the Bot's EgressNarrowed condition, and whether the daemon writes one:

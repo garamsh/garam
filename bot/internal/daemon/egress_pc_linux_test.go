@@ -64,6 +64,7 @@ func TestService_AllowsNoAddressOfItsOwnPCsNetworks(t *testing.T) {
 		{addresses[0].Next().String() + "/24", "NoAllowedHosts"},
 		{addresses[0].String() + "/32", "NoAllowedHosts"},
 		{addresses[0].Next().String() + "/1", "HostsEnforced"},
+		{addresses[0].Next().String() + "/24", "NoAllowedHosts"},
 	} {
 		networks = []netip.Prefix{netip.MustParsePrefix(c.network)}
 		_, _, err := svc.PutObject("Bot", "ada", egressBot("ada", "example.com"), daemon.Precondition{})
@@ -79,4 +80,29 @@ func TestService_AllowsNoAddressOfItsOwnPCsNetworks(t *testing.T) {
 	_, reason, _, ok := egressCondition(t, svc, "bo")
 	require.True(t, ok)
 	assert.Equal(t, "ResolutionFailed", reason)
+}
+
+// A name is asked for again only where the answer could be another: not for an address that comes or goes in
+// IPv6, which no declared host is reached at.
+func TestService_AsksForAHostAgainOnlyWhereThePCsIPv4NetworksChanged(t *testing.T) {
+	networks := []netip.Prefix{netip.MustParsePrefix("198.51.100.7/24")}
+	f := newFixture(t)
+	f.opts.HostAddresses = func() ([]netip.Prefix, error) { return networks, nil }
+	asked := 0
+	svc := startFixtureWithWorkspace(t, f, true, func(string) ([]netip.Addr, error) {
+		asked++
+		return []netip.Addr{netip.MustParseAddr("10.1.2.3")}, nil
+	})
+	put := func() int {
+		t.Helper()
+		asked = 0
+		_, _, err := svc.PutObject("Bot", "ada", egressBot("ada", "example.com"), daemon.Precondition{})
+		require.NoError(t, err)
+		return asked
+	}
+	require.NotZero(t, put())
+	networks = append(networks, netip.MustParsePrefix("fe80::7/64"))
+	assert.Zero(t, put())
+	networks = networks[1:]
+	assert.NotZero(t, put())
 }

@@ -1,6 +1,7 @@
 package containerworkspace
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -134,4 +135,37 @@ func TestRefuseNetwork_PassesWhereTheNetworkIsOnOrTheWorkspaceHasNone(t *testing
 	assert.NoError(t, off.refuseNetwork(t.Context(), "ws", none))
 	// Off and joined, the holder is stopped before anything else, which this engine cannot answer.
 	assert.ErrorContains(t, off.refuseNetwork(t.Context(), "ws", joined), "stop container garam-test-ws.net")
+}
+
+// A workspace that starts again is held to the networks the PC is in by then, where it has rules of its own too.
+func TestRestoreNetwork_RefusesARuleThatIsInANetworkOfThePCsByNow(t *testing.T) {
+	var started []string
+	engine := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Api-Version", "1.52")
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/json"):
+			_, _ = io.WriteString(w, `{"Id":"holder","State":{"Running":true}}`)
+		case strings.HasSuffix(r.URL.Path, "/start"):
+			started = append(started, path.Base(path.Dir(r.URL.Path)))
+			w.WriteHeader(http.StatusInternalServerError)
+		}
+	}))
+	t.Cleanup(engine.Close)
+	p, err := New(Config{Host: "tcp://" + engine.Listener.Addr().String(), Place: "test", HelperImage: helperImage})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = p.Close() })
+	made := spec()
+	made.Egress = []v1alpha1.EgressRule{{Prefix: netip.MustParsePrefix("93.184.216.34/32"), Protocol: v1alpha1.ProtocolTCP}}
+	raw, err := json.Marshal(made)
+	require.NoError(t, err)
+	stopped := container.InspectResponse{ID: "workspace", Config: &container.Config{Labels: map[string]string{labelSpec: string(raw)}}}
+	restore := func(networks ...netip.Prefix) error {
+		p.here = func() ([]netip.Prefix, error) { return networks, nil }
+		return p.restoreNetwork(t.Context(), "ws", stopped)
+	}
+
+	require.ErrorIs(t, restore(netip.MustParsePrefix("93.184.216.7/24")), v1alpha1.ErrInvalid)
+	assert.Empty(t, started)
+	require.NotErrorIs(t, restore(netip.MustParsePrefix("93.184.217.7/24")), v1alpha1.ErrInvalid)
+	assert.Equal(t, []string{"garam-test-ws.net"}, started, "on another network")
 }

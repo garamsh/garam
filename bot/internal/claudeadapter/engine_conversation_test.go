@@ -18,7 +18,6 @@ import (
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/claudeadapter"
 	"github.com/garamsh/garam/bot/internal/claudeadapter/claudetest"
-	"github.com/garamsh/garam/bot/internal/enginetest"
 )
 
 // TestEngine_GoesOnWithAConversation holds the Claude Code GARAM_BOT_CLAUDE names to what bot ADR
@@ -30,7 +29,6 @@ func TestEngine_GoesOnWithAConversation(t *testing.T) {
 	if command == "" {
 		t.Skip("GARAM_BOT_CLAUDE names the Claude Code to run; `make test-login-engine` installs it")
 	}
-	enginetest.Home(t)
 	var mu sync.Mutex
 	var requests []string
 	var full, hold atomic.Bool
@@ -148,7 +146,6 @@ func TestEngine_ASuggestionLeavesNothingInTheConversationAndUsesNoTool(t *testin
 	if command == "" {
 		t.Skip("GARAM_BOT_CLAUDE names the Claude Code to run; `make test-login-engine` installs it")
 	}
-	enginetest.Home(t)
 	const suggesting = "[SUGGESTION MODE"
 	ran := filepath.Join(t.TempDir(), "ran")
 	var mu sync.Mutex

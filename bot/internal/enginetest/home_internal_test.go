@@ -56,3 +56,60 @@ func TestHome_LeadsToNoSessionOfThePersons(t *testing.T) {
 	assert.Empty(t, os.Getenv("DISPLAY"))
 	assert.Empty(t, os.Getenv("WAYLAND_DISPLAY"))
 }
+
+type tests func() int
+
+func (f tests) Run() int { return f() }
+
+// A package whose engine tests run beside each other has the environment
+// changed once, before any of them.
+func TestRun_GivesTheWholeRunAHomeOfItsOwnWhereAnEngineIsNamed(t *testing.T) {
+	person := t.TempDir()
+	for name, value := range map[string]string{
+		"ENGINE": "/bin/false", "HOME": person, "DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/user/1000/bus", "DISPLAY": ":0",
+		"XDG_CONFIG_HOME": "", "XDG_DATA_HOME": "", "XDG_STATE_HOME": "", "XDG_CACHE_HOME": "", "XDG_RUNTIME_DIR": "",
+		"CODEX_HOME": "", "CLAUDE_CONFIG_DIR": "", "WAYLAND_DISPLAY": "wayland-0", "GOPATH": "", "GOCACHE": "", "GOENV": "",
+	} {
+		t.Setenv(name, value)
+	}
+	ran := false
+
+	code := run(tests(func() int {
+		ran = true
+		home := os.Getenv("HOME")
+		assert.NotEqual(t, person, home)
+		assert.Equal(t, "unix:path="+filepath.Join(home, "run", "no-bus"), os.Getenv("DBUS_SESSION_BUS_ADDRESS"))
+		assert.Equal(t, filepath.Join(home, ".codex"), os.Getenv("CODEX_HOME"))
+		assert.Empty(t, os.Getenv("DISPLAY"))
+		assert.Empty(t, os.Getenv("WAYLAND_DISPLAY"))
+		assert.Equal(t, filepath.Join(person, "go"), os.Getenv("GOPATH"))
+		return 0
+	}), person, []string{"ENGINE"})
+
+	assert.Zero(t, code)
+	assert.True(t, ran)
+}
+
+func TestRun_RunsNoTestWhereTheHomeWouldBeInThePersons(t *testing.T) {
+	person := t.TempDir()
+	t.Setenv("ENGINE", "/bin/false")
+	t.Setenv("TMPDIR", person)
+	for _, name := range []string{"GOPATH", "GOCACHE", "GOENV"} {
+		t.Setenv(name, filepath.Join(person, name))
+	}
+	ran := false
+
+	code := run(tests(func() int { ran = true; return 0 }), person, []string{"ENGINE"})
+
+	assert.Equal(t, 1, code)
+	assert.False(t, ran)
+}
+
+func TestRun_LeavesTheEnvironmentWhereNoEngineIsNamed(t *testing.T) {
+	t.Setenv("ENGINE", "")
+	before := os.Getenv("HOME")
+
+	code := run(tests(func() int { assert.Equal(t, before, os.Getenv("HOME")); return 0 }), before, []string{"ENGINE"})
+
+	assert.Zero(t, code)
+}

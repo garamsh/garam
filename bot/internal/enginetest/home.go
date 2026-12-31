@@ -1,6 +1,7 @@
 // Package enginetest is for the tests that start a real engine. An engine opens
 // what its environment names as its home, its sessions and logins included, so
-// each such test calls Home or HomeAt before it starts one.
+// each such test calls Home or HomeAt before it starts one, or its package runs
+// its tests through Run.
 package enginetest
 
 import (
@@ -9,6 +10,7 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -44,19 +46,102 @@ func HomeAt(t testing.TB, home string) {
 	t.Helper()
 	person, err := user.Current()
 	require.NoError(t, err)
-	env, err := environment(home, person.HomeDir)
-	require.NoError(t, err)
+	require.NoError(t, move(home, person.HomeDir, func(name, value string) error {
+		t.Setenv(name, value)
+		return nil
+	}))
+}
+
+// Run is m.Run for the TestMain of a package whose engine tests run beside each
+// other, where no test may change the environment. Where one of variables names
+// an engine, the whole run has a home of its own, and no test runs where that
+// would be in the person's.
+func Run(m interface{ Run() int }, variables ...string) int {
+	person, err := user.Current()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+
+	return run(m, person.HomeDir, variables)
+}
+
+func run(m interface{ Run() int }, person string, variables []string) int {
+	if !slices.ContainsFunc(variables, func(name string) bool { return os.Getenv(name) != "" }) {
+		return m.Run()
+	}
+	// Short, since sockets are made below it.
+	home, err := os.MkdirTemp("", "engines")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	defer func() { _ = os.RemoveAll(home) }()
+	err = keepGoFolders()
+	if err == nil {
+		err = move(home, person, os.Setenv)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+
+	return m.Run()
+}
+
+// keepGoFolders names Go's own folders, which some tests build a program with
+// and which would otherwise follow HOME.
+func keepGoFolders() error {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return err
+	}
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		return err
+	}
+	config, err := os.UserConfigDir()
+	if err != nil {
+		return err
+	}
+	for name, value := range map[string]string{
+		"GOPATH": filepath.Join(home, "go"), "GOCACHE": filepath.Join(cache, "go-build"), "GOENV": filepath.Join(config, "go", "env"),
+	} {
+		if os.Getenv(name) == "" {
+			if err := os.Setenv(name, value); err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
+}
+
+// move gives set the environment of an engine whose home is home, and nothing
+// where that would be in the person's.
+func move(home, person string, set func(name, value string) error) error {
+	env, err := environment(home, person)
+	if err != nil {
+		return err
+	}
 	for name, value := range env {
 		if name != "HOME" && name != "CLAUDE_CONFIG_DIR" {
-			require.NoError(t, os.MkdirAll(value, 0o700))
+			if err := os.MkdirAll(value, 0o700); err != nil {
+				return err
+			}
 		}
-		t.Setenv(name, value)
 	}
 	// The session bus reaches the person's keyring, and a library given no
 	// address looks for it, so it is given one nothing listens at.
-	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path="+filepath.Join(home, "run", "no-bus"))
-	t.Setenv("DISPLAY", "")
-	t.Setenv("WAYLAND_DISPLAY", "")
+	env["DBUS_SESSION_BUS_ADDRESS"] = "unix:path=" + filepath.Join(home, "run", "no-bus")
+	env["DISPLAY"], env["WAYLAND_DISPLAY"] = "", ""
+	for name, value := range env {
+		if err := set(name, value); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // environment is what the variables are for home, refused where one of them

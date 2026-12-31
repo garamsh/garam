@@ -8,8 +8,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/garamsh/garam/bot/internal/enginetest"
 )
 
 // loginFile is where Claude Code keeps its login, as the host sandbox's profile has it.
@@ -22,7 +20,6 @@ func engine(t *testing.T) string {
 	if command == "" {
 		t.Skip("GARAM_BOT_CLAUDE names the Claude Code to run")
 	}
-	enginetest.Home(t)
 
 	return command
 }

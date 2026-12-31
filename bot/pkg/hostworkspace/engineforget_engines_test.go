@@ -27,7 +27,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/bot/internal/agenthome"
-	"github.com/garamsh/garam/bot/internal/enginetest"
 )
 
 // TestEngines_ForgetLeavesNoWordOfASession has each real opencode hold three
@@ -173,7 +172,6 @@ func forgetWithEngine(t *testing.T, program string, inEngineFolder, background b
 // and whose removals are done by remover.
 func engineStore(t *testing.T, program, url, remover string) (*Provider, layout) {
 	t.Helper()
-	enginetest.Home(t)
 	helper, err := os.Executable()
 	require.NoError(t, err)
 	root := shortDir(t)

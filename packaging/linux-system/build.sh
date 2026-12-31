@@ -33,7 +33,13 @@ chmod 755 "$work"
 
 arch=$(dpkg --print-architecture)
 snapshot=${2:-$(cat "$here/snapshot")}
-echo "$snapshot" | grep -qxE '[0-9]{8}T[0-9]{6}Z' || { echo "build.sh: $snapshot is no date of a snapshot" >&2; exit 2; }
+# The whole value: grep would pass one whose first line alone is a date.
+d='[0-9]'
+# shellcheck disable=SC2254
+case $snapshot in
+$d$d$d$d$d$d$d$d'T'$d$d$d$d$d$d'Z') ;;
+*) echo "build.sh: $snapshot is no date of a snapshot" >&2; exit 2 ;;
+esac
 export LC_ALL=C.UTF-8 TZ=UTC
 SOURCE_DATE_EPOCH=$(date -u -d "$(echo "$snapshot" | sed -E 's/^(....)(..)(..)T(..)(..)(..)Z$/\1-\2-\3 \4:\5:\6/')" +%s)
 export SOURCE_DATE_EPOCH
@@ -44,6 +50,7 @@ root=$work/root
 mmdebstrap --mode=root --variant=apt --format=directory --architectures="$arch" \
 	--aptopt='Acquire::Check-Valid-Until "false"' \
 	--aptopt='APT::Install-Recommends "false"' \
+	--aptopt='Acquire::Retries "5"' \
 	--dpkgopt='path-exclude=/usr/share/man/*' \
 	--dpkgopt='path-exclude=/usr/share/locale/*' \
 	--dpkgopt='path-exclude=/usr/share/doc/*' \

@@ -43,6 +43,10 @@ on:
         description: "On a release tag: build from this date of Ubuntu's snapshot (YYYYMMDDTHHMMSSZ), sign and publish"
         type: string
         required: false
+      publish_past_key:
+        description: "Publish over a list whose signing subkey has expired or is revoked"
+        type: boolean
+        default: false
 
 permissions: read-all
 
@@ -71,31 +75,10 @@ jobs:
           PUBLISH: ${{ inputs.publish_snapshot }}
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          ref=$GITHUB_SHA
-          snapshot=
-          if [ -n "$PUBLISH" ]; then
-            if [ "$REF_TYPE" != tag ]; then
-              echo "::error::a system is published from a release tag, and this run is on $REF_NAME"
-              exit 1
-            fi
-            tooling/release-version.sh "$REF_NAME" >/dev/null
-            printf '%s' "$PUBLISH" | grep -qxE '[0-9]{8}T[0-9]{6}Z' ||
-              { echo "::error::the snapshot's date is not YYYYMMDDTHHMMSSZ"; exit 1; }
-            snapshot=$PUBLISH
-          elif [ "$EVENT" = schedule ]; then
-            snapshot=$(date -u +%Y%m%dT000000Z)
-            # The newest release that has this system. Until one does, this commit.
-            for tag in $(git tag --list 'v*' --sort=-version:refname); do
-              if git cat-file -e "$tag:packaging/linux-system/build.sh" 2>/dev/null &&
-                tooling/release-version.sh "$tag" >/dev/null 2>&1; then
-                ref=refs/tags/$tag
-                break
-              fi
-            done
-          fi
-          { echo "ref=$ref"; echo "snapshot=$snapshot"; } >>"$GITHUB_OUTPUT"
+          packaging/linux-system/plan.sh >>"$GITHUB_OUTPUT"
 
   build:
     needs: plan
@@ -114,7 +97,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.plan.outputs.ref }}
+          # A publication builds the commit of its own run, whatever a step's output says.
+          ref: ${{ inputs.publish_snapshot && github.sha || needs.plan.outputs.ref }}
           persist-credentials: false
       # From the runner image's Ubuntu, whose versions apt says in this log.
       - name: Install the build's tools
@@ -192,31 +176,7 @@ jobs:
           RELEASES_PUBLIC: ${{ vars.RELEASES_PUBLIC }}
           SNAPSHOT: ${{ needs.plan.outputs.snapshot }}
           REF: ${{ needs.plan.outputs.ref }}
-        run: |
-          set -euo pipefail
-          . tooling/release-read.sh
-          read_public published.json "$RELEASES_PUBLIC/garam/linux-system/list.json"
-          due=false
-          case $status in
-          404) differs=true ;;
-          200)
-            packaging/linux-system/signed.sh published.json published
-            differs=$(node packaging/linux-system/list.mjs changed published builds/linux-amd64/lock builds/linux-arm64/lock)
-            due=$(node packaging/linux-system/list.mjs due published "$(date +%s)")
-            ;;
-          *) echo "::error::reading the published list answered $status"; exit 1 ;;
-          esac
-          command="gh workflow run linux-system.yml --ref ${REF#refs/tags/} -f publish_snapshot=$SNAPSHOT"
-          if [ "$differs" = true ]; then
-            said="The packages of $SNAPSHOT are not those published. Sign and publish within a week: $command"
-            echo "::warning::$said"
-          elif [ "$due" = true ]; then
-            said="The published list expires within two weeks, after which no PC takes a system from it. Publish again: $command"
-            echo "::warning::$said"
-          else
-            said="The packages of $SNAPSHOT are those published: nothing to sign."
-          fi
-          echo "$said" >>"$GITHUB_STEP_SUMMARY"
+        run: packaging/linux-system/weekly.sh builds
 
   publish:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_snapshot != '' }}
@@ -252,8 +212,8 @@ jobs:
           PACKAGES_SIGNING_KEY_FILE=$(mktemp "$RUNNER_TEMP/packages-signing-key.XXXXXX")
           printf '%s\n' "$PACKAGES_SIGNING_KEY" >"$PACKAGES_SIGNING_KEY_FILE"
           export PACKAGES_SIGNING_KEY_FILE
+          trap 'rm -f "$PACKAGES_SIGNING_KEY_FILE"' EXIT
           packaging/linux-system/sign.sh "$SNAPSHOT" "$(tooling/release-version.sh "$REF_NAME")" builds signed
-          rm -f "$PACKAGES_SIGNING_KEY_FILE"
       - env:
           RELEASES_ENDPOINT: ${{ vars.RELEASES_ENDPOINT }}
           RELEASES_BUCKET: ${{ vars.RELEASES_BUCKET }}
@@ -263,6 +223,7 @@ jobs:
           AWS_DEFAULT_REGION: us-east-1
           AWS_REQUEST_CHECKSUM_CALCULATION: when_required
           AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          PUBLISH_PAST_KEY: ${{ inputs.publish_past_key }}
         run: PUBLISH_PURGE_LIST="$RUNNER_TEMP/purge" packaging/linux-system/publish.sh signed builds
       - if: always()
         continue-on-error: true

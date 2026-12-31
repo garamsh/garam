@@ -1,7 +1,7 @@
 # The entry points of garam's Linux (docs/convention/ci.md §One entry point per task). They run on
 # Ubuntu; `build` needs root, mmdebstrap, squashfs-tools, cryptsetup-bin, cpio and zstd, and `test`
 # needs Go, KVM and QEMU. SNAPSHOT builds from that date in place of the one written down. `check`
-# holds the signing and publishing of the list to what they refuse.
+# holds the signing and publishing of the list, and the plan of a run, to what they refuse.
 SNAPSHOT ?=
 OUT ?= out
 TEST_DISK ?= $(OUT)/test-disk.img
@@ -20,6 +20,7 @@ reproducible:
 
 check:
 	./test/list.sh
+	./test/plan.sh
 
 test-disk:
 	./test/make-disk.sh $(TEST_DISK)

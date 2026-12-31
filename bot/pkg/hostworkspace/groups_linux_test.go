@@ -410,7 +410,7 @@ func TestGroups_WhereNothingIsDividedACommandStaysInTheEnginesGroup(t *testing.T
 	code, out := run(t, p, "one", "bash", "-c", `setsid `+guest.ShellPath+` 'sleep 60 >/dev/null 2>&1 & echo $! >/tmp/pid; wait' >/dev/null 2>&1 &
 w=$!
 until test -s /tmp/pid; do sleep 0.05; done
-{ kill -KILL -- -$w
+{ kill -KILL -- -$w || echo "no group"
 wait $w; } 2>/dev/null
 for i in $(seq 50); do kill -0 $(cat /tmp/pid) 2>/dev/null || { echo gone; exit; }; sleep 0.1; done; echo runs`)
 	require.Zero(t, code, out)
@@ -437,7 +437,7 @@ func TestGroups_ACancelledCommandEndsWhole(t *testing.T) {
 	code, out := run(t, p, "one", "bash", "-c", `setsid `+guest.ShellPath+` 'sleep 60 >/dev/null 2>&1 & echo $! >/tmp/pid; wait' >/dev/null 2>&1 &
 w=$!
 until test -s /tmp/pid; do sleep 0.05; done
-{ kill -KILL -- -$w
+{ kill -KILL -- -$w || echo "no group"
 wait $w; } 2>/dev/null
 `+left)
 	require.Zero(t, code, out)
@@ -742,7 +742,7 @@ until test -e /tmp/held; do sleep 0.05; done
 setsid `+guest.ShellPath+` '`+guest.BigName+` touch /tmp/ran' >/dev/null 2>/tmp/said &
 w=$!
 until grep -qs "waiting for memory" /tmp/said; do sleep 0.05; done
-{ kill -KILL -- -$w
+{ kill -KILL -- -$w || echo "no group"
 wait $w; } 2>/dev/null
 touch /tmp/release
 wait %1

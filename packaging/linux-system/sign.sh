@@ -24,7 +24,8 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT INT TERM
 
 number=${LINUX_NOW:-$(date +%s)}
-node "$here/list.mjs" make "$1" "$(cat "${LINUX_OLDEST_FILE:-$here/oldest}")" "$2" "$number" "$3" >"$work/list" ||
+node "$here/list.mjs" make "$1" "$(cat "${LINUX_OLDEST_FILE:-$here/oldest}")" "$2" \
+	"$(cat "${LINUX_OLDEST_APP_FILE:-$here/oldest-app}")" "$number" "$3" >"$work/list" ||
 	die 'no list: nothing signed'
 mkdir "$work/sign"
 export GNUPGHOME="$work/sign"

@@ -4,11 +4,12 @@
 #   publish.sh <signed> <builds>
 #
 # <signed> holds list.json (sign.sh), <builds> the linux-<arch>/ folders the list was made of. The files
-# go to garam/linux-system/<snapshot>-<release>/ and are never overwritten. list.json goes last, to
+# go to garam/linux-system/<snapshot>-<release>/ and are never overwritten: one that is there with the
+# listed bytes, as a run that was cut off leaves it, is not sent again. list.json goes last, to
 # garam/linux-system/, and is the only one replaced in place (ADR-0487). Nothing is sent where the list
-# is not signed, a file is not the one it names, a file is published already, or the list published now
-# is newer or allows less. The storage and its key are named as release-publish.sh
-# has them. PUBLISH_PURGE_LIST names a file that gets the addresses written, for release-purge.sh.
+# is not signed, a file is not the one it names, other bytes are published at a file's path, or the list
+# published now is newer or allows less. PUBLISH_PAST_KEY is signed.sh's. The storage and its key are
+# named as release-publish.sh has them. PUBLISH_PURGE_LIST names a file that gets the addresses written, for release-purge.sh.
 set -eu
 
 test $# = 2 || { echo "usage: publish.sh <signed> <builds>" >&2; exit 2; }
@@ -33,32 +34,39 @@ die() {
 node "$here/list.mjs" files "$work/list" >"$work/files" || die 'the list cannot be read'
 base=$RELEASES_PUBLIC/garam/linux-system
 
+# What is read is asked of the storage itself: the edge holds no answer to a query of this run's own.
+now=$(date +%s)
 # The published list, which this one is to follow. It is read as it is signed: a list that is not ours
 # says nothing about what may replace it, and stops the run.
-read_public "$work/published.json" "$base/list.json"
+read_public "$work/published.json" "$base/list.json?t=$now"
 case $status in
 200)
-	"$here/signed.sh" "$work/published.json" "$work/published" || die 'the published list is not signed'
+	"$here/signed.sh" --published "$work/published.json" "$work/published" || die 'the published list is not signed'
 	node "$here/list.mjs" follows "$work/list" "$work/published" || die 'the published list is not followed'
 	;;
 404) node "$here/list.mjs" follows "$work/list" || die 'the list does not hold' ;;
 *) die "reading the published list answered $status" ;;
 esac
 
-# Each file is the one the list names, and no file of its name is there.
-node -e '
-const list = JSON.parse(require("node:fs").readFileSync(process.argv[1]));
-for (const [arch, { files }] of Object.entries(list.architectures))
-  for (const f of files) console.log(`${f.sha256}  linux-${arch}/${f.system}/${f.name}`);
-' "$work/list" >"$work/sums"
+# Each file is the one the list names: sha256 and <snapshot>-<release>/<arch>/<system>/<name> a line,
+# whose build is in linux-<arch>/<system>/<name>.
+while read -r sha256 path; do
+	echo "$sha256  linux-${path#*/}"
+done <"$work/files" >"$work/sums"
 (cd "$builds" && sha256sum --check --quiet --strict "$work/sums") || die 'a file is not the one the list names'
-while read -r path; do
-	read_public /dev/null "$base/$path" --head
+# What the storage lacks. A file that is there is compared by its bytes.
+: >"$work/missing"
+while read -r sha256 path; do
+	read_public "$work/there" "$base/$path?t=$now"
 	case $status in
-	404) ;;
-	200) die "$base/$path is already published" ;;
+	404) echo "$path" >>"$work/missing" ;;
+	200)
+		echo "$sha256  $work/there" | sha256sum --check --quiet --strict >/dev/null 2>&1 ||
+			die "other bytes are published at $base/$path"
+		;;
 	*) die "asking $base/$path answered $status" ;;
 	esac
+	rm -f "$work/there"
 done <"$work/files"
 
 aws configure set default.s3.addressing_style path
@@ -69,8 +77,6 @@ put() {
 	test -z "${PUBLISH_PURGE_LIST:-}" || echo "$base/$2" >>"$PUBLISH_PURGE_LIST"
 }
 while read -r path; do
-	# <snapshot>-<release>/<arch>/<system>/<name>
-	file=${path#*/}
-	put "$builds/linux-$file" "$path" 'public, max-age=31536000, immutable'
-done <"$work/files"
+	put "$builds/linux-${path#*/}" "$path" 'public, max-age=31536000, immutable'
+done <"$work/missing"
 put "$signed/list.json" list.json 'public, max-age=60'

@@ -20,6 +20,14 @@ closed() {
 	mountpoint -q "$work" && umount "$work"
 	systemctl reset-failed
 }
+# blanked <disk>: as a new one is, at its start and wherever ext4 keeps a copy of its superblock.
+blanked() {
+	dd if=/dev/zero of="$1" bs=1M count=16 conv=fsync status=none
+	for block in 32768 98304 163840 229376 294912; do
+		dd if=/dev/zero of="$1" bs=4096 seek="$block" count=1 conv=notrunc,fsync status=none
+	done
+	udevadm settle
+}
 # on_work <command>: runs it on the work's disk, and closes the disk again.
 on_work() {
 	mount -t ext4 "$disk" $look && (cd $look && sh -c "$1") && umount $look || fail "could not prepare: $1"
@@ -59,28 +67,40 @@ dd if=/dev/urandom of="$(realpath "$disk")" bs=64k count=1 conv=fsync status=non
 udevadm settle
 refused 'a disk that cannot be read' 'cannot be read'
 
+# Its first 16 MiB zeros, as a copy restored with a hole there: the superblock's copy further on says
+# that it held a file system.
+closed
+dd if=/dev/zero of="$(realpath "$disk")" bs=1M count=16 conv=fsync status=none
+udevadm settle
+refused 'a disk that is empty only at its start' 'cannot be read'
+
 # A new disk whose file system was not all made when the machine stopped: the system's own making,
 # cut off after mkfs has written, and without the superblock that it writes last.
 closed
-dd if=/dev/zero of="$(realpath "$disk")" bs=1M count=16 conv=fsync status=none
+blanked "$(realpath "$disk")"
 size=$(blockdev --getsize64 "$disk")
 marked() { dd if="$disk" iflag=skip_bytes skip=$((size - 4096)) bs=4096 count=1 status=none | grep -q 'garam-data: making'; }
-mkdir -p /run/garam-test-bin /run/systemd/system/garam-data.service.d
-cat >/run/garam-test-bin/mkfs.ext4 <<EOF
-#!/bin/sh
-$(command -v mkfs.ext4) "\$@"
+mark() { printf 'garam-data: making' | dd of="$disk" oflag=seek_bytes seek=$((size - 4096)) conv=notrunc,fsync status=none; }
+# stand_in <command> <script>: garam-data finds the script in place of the command.
+stand_in() {
+	mkdir -p /run/garam-test-bin /run/systemd/system/garam-data.service.d
+	printf '#!/bin/sh\n%s\n' "$2" >"/run/garam-test-bin/$1"
+	chmod 755 "/run/garam-test-bin/$1"
+	printf '[Service]\nEnvironment=PATH=/run/garam-test-bin:/usr/sbin:/usr/bin:/sbin:/bin\n' \
+		>/run/systemd/system/garam-data.service.d/zz-test.conf
+	systemctl daemon-reload
+}
+stand_down() {
+	rm -r /run/systemd/system/garam-data.service.d /run/garam-test-bin
+	systemctl daemon-reload
+}
+stand_in mkfs.ext4 "$(command -v mkfs.ext4) \"\$@\"
 dd if=/dev/zero of=$disk bs=1024 seek=1 count=1 conv=notrunc,fsync status=none
-exit 1
-EOF
-chmod 755 /run/garam-test-bin/mkfs.ext4
-printf '[Service]\nEnvironment=PATH=/run/garam-test-bin:/usr/sbin:/usr/bin:/sbin:/bin\n' \
-	>/run/systemd/system/garam-data.service.d/zz-test.conf
-systemctl daemon-reload
+exit 1"
 systemctl start garam-data.service 2>/dev/null && fail 'a disk whose making failed was opened'
 marked || fail 'a disk whose making was cut off does not say so'
-rm -r /run/systemd/system/garam-data.service.d /run/garam-test-bin
+stand_down
 closed
-systemctl daemon-reload
 udevadm settle
 systemctl start garam-data.service || fail 'a disk whose making was cut off was not made again'
 test "$(cat $work/.garam-data)" = 1 || fail 'the disk made again does not say its form'
@@ -91,9 +111,36 @@ each=$(echo "$blocks" | sed -n 's/^Block size: *//p')
 test $((count * each)) -le $((size - 1048576)) || fail 'the file system reaches into the last MiB of its disk'
 echo 'GARAM-TEST made again: a disk whose making was cut off'
 
+# A disk that was made and used, and still says that it is being made, is never made again.
+closed
+on_work 'echo kept >kept'
+mark
+systemctl start garam-data.service || fail 'a used disk that still says it is being made was not opened'
+test "$(cat $work/kept)" = kept || fail 'a used disk that says it is being made was made again'
+marked && fail 'a used disk still says that it is being made'
+echo 'GARAM-TEST kept: a used disk that said it was being made'
+
+# The mark cannot be taken away once: the start fails, and so does the next over the mounted disk.
+closed
+blanked "$(realpath "$disk")"
+stand_in dd "case \"\$*\" in *if=/dev/zero*) test -e /run/garam-test-once || { touch /run/garam-test-once; exit 1; } ;; esac
+exec $(command -v dd) \"\$@\""
+systemctl start garam-data.service 2>/dev/null && fail 'a mark that could not be taken away passed'
+test -e /run/garam-test-once || fail 'the mark was not tried'
+systemctl start garam-data.service 2>/dev/null && fail 'a mounted disk that says it is being made passed'
+mountpoint -q "$work" || fail 'the disk is not mounted'
+echo kept >$work/kept
+stand_down
+closed
+rm /run/garam-test-once
+systemctl start garam-data.service || fail 'the disk was not opened on the next start'
+test "$(cat $work/kept)" = kept || fail 'the disk was made again over its data'
+marked && fail 'the disk still says that it is being made'
+echo 'GARAM-TEST kept: a disk whose mark stayed once'
+
 # The logins' disk is taken away, and the work's is blank again, as a new one is.
 closed
-dd if=/dev/zero of="$(realpath "$disk")" bs=1M count=16 conv=fsync status=none
+blanked "$(realpath "$disk")"
 gone=$(basename "$(realpath /dev/disk/by-id/virtio-garam-logins)")
 echo 1 >"$(realpath "/sys/block/$gone/device")/../remove"
 udevadm settle

@@ -1,7 +1,7 @@
 // Writes and reads the list of garam's Linux (ADR-0477 decisions 6, 7 and 11), which the packages key
 // signs (ADR-0487). Usage:
 //
-//   node list.mjs make <snapshot> <oldest> <release> <number> <builds>
+//   node list.mjs make <snapshot> <oldest> <release> <oldest app> <number> <builds>
 //   node list.mjs seal <list> <signature>
 //   node list.mjs open <published file> <list> <signature>
 //   node list.mjs files <list>
@@ -10,18 +10,19 @@
 //   node list.mjs due <published list> <now>
 //
 // <builds> holds, for each architecture, linux-<arch>/ as build.sh leaves it. `make` prints the list:
-// its number, which is the time it is made in seconds since 1970, when it was made and when it expires,
-// the date of Ubuntu's snapshot the system is of, the date of the oldest system a PC may still start,
-// the release whose units it holds, and by architecture each file with its size and hash and each
+// what it is, its number, which is the time it is made in seconds since 1970, when it was made and when
+// it expires, the date of Ubuntu's snapshot the system is of, the date of the oldest system a PC may
+// still start, the release whose units it holds, the oldest app that can run it, and by architecture each file with its size and hash and each
 // package by name, version and hash. A file missing prints nothing. `seal` prints the one file that is
 // published, which holds the signed bytes and their signature, and `open` takes it apart. `files`
-// prints the path of each file, below the storage's garam/linux-system/. `follows` fails where the new
-// list may not replace the published one. `changed` prints `true` where a package differs from the
+// prints each file's hash and its path below the storage's garam/linux-system/. `follows` fails where
+// the new list may not replace the published one. `changed` prints `true` where a package differs from the
 // published list's, and `due` where the published list expires within two weeks of <now>.
 import { createHash } from "node:crypto";
 import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+export const PRODUCT = "garam-linux-system";
 export const ARCHITECTURES = ["amd64", "arm64"];
 export const FILES = [
   ["macos", "cmdline"],
@@ -40,7 +41,9 @@ export const LIVES = 45 * DAY;
 const DUE = 14 * DAY;
 // A date of Ubuntu's snapshot, whose text orders as its time does.
 const SNAPSHOT = /^\d{8}T\d{6}Z$/u;
-const RELEASE = /^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/u;
+// A release's version (ADR-0443).
+const RELEASE =
+  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(dev|rc)\.([1-9]\d*))?$/u;
 const SHA256 = /^[0-9a-f]{64}$/u;
 
 function check(holds, what) {
@@ -63,9 +66,27 @@ export function packages(lock) {
   });
 }
 
-// dates holds what a list says of itself against what every list is to hold.
-function dates(list) {
+// order compares two releases: a development build comes before a candidate, and both before the release.
+function order(a, b) {
+  const parts = (version) => {
+    const found = RELEASE.exec(version);
+    check(found, `${version} is no release`);
+    const [, high, middle, low, stage, n = 0] = found;
+    const rank = { dev: 0, rc: 1 }[stage] ?? 2;
+    return [high, middle, low, rank, n].map(Number);
+  };
+  const other = parts(b);
+  return parts(a).reduce((said, part, i) => said || part - other[i], 0);
+}
+const full = (version) => !version.includes("-");
+
+// stamp is a time as Ubuntu's snapshot writes a date.
+const stamp = (seconds) => date(seconds).replace(/[-:]|\.\d{3}/gu, "");
+
+// holds says what every list is to hold of itself.
+function holds(list) {
   check(list.form === 1, `the list's form is ${list.form}, not 1`);
+  check(list.product === PRODUCT, `the list is of ${list.product}`);
   check(
     Number.isSafeInteger(list.number) && list.number > 0,
     `${list.number} is no number of a list`,
@@ -81,10 +102,19 @@ function dates(list) {
     list.oldest <= list.snapshot,
     `the list allows nothing older than ${list.oldest}, and is of ${list.snapshot}`,
   );
+  // A date to come would hold every later list to it.
+  check(
+    list.snapshot <= stamp(list.number),
+    `${list.snapshot} is after the list was made`,
+  );
+  check(
+    order(list.oldestApp, list.release) <= 0,
+    `release ${list.release} is older than the oldest app it allows, ${list.oldestApp}`,
+  );
   return list;
 }
 
-export function make(snapshot, oldest, release, number, builds) {
+export function make(snapshot, oldest, release, oldestApp, number, builds) {
   check(RELEASE.test(release), `${release} is no release`);
   const folder = `${snapshot}-${release}`;
   const architectures = {};
@@ -104,14 +134,16 @@ export function make(snapshot, oldest, release, number, builds) {
       packages: packages(join(out, "lock")),
     };
   }
-  return dates({
+  return holds({
     form: 1,
+    product: PRODUCT,
     number,
     made: date(number),
     expires: date(number + LIVES),
     snapshot,
     oldest,
     release,
+    oldestApp,
     architectures,
   });
 }
@@ -134,9 +166,9 @@ export function open(published, list, signature) {
 }
 
 export function follows(next, published) {
-  dates(next);
+  holds(next);
   if (published === undefined) return;
-  dates(published);
+  holds(published);
   check(
     next.number > published.number,
     `the published list is number ${published.number}, not before ${next.number}`,
@@ -149,10 +181,19 @@ export function follows(next, published) {
     next.oldest >= published.oldest,
     `the published list allows nothing older than ${published.oldest}, and this one would allow ${next.oldest}`,
   );
+  check(
+    order(next.release, published.release) >= 0,
+    `the published list holds release ${published.release}, after ${next.release}`,
+  );
+  // One list serves every PC, so once a release has gone out no development build or candidate does.
+  check(
+    full(next.release) || !full(published.release),
+    `the published list holds a release, and ${next.release} is none`,
+  );
 }
 
 export function changed(published, locks) {
-  dates(published);
+  holds(published);
   const said = (list) =>
     list.map((p) => `${p.name} ${p.version} ${p.sha256}`).join("\n");
   return ARCHITECTURES.some(
@@ -162,15 +203,22 @@ export function changed(published, locks) {
 }
 
 export function due(published, now) {
-  dates(published);
+  holds(published);
   return published.number + LIVES - now < DUE;
 }
 
 const [verb, ...args] = process.argv.slice(2);
 switch (`${verb}:${args.length}`) {
-  case "make:5": {
-    const [snapshot, oldest, release, number, builds] = args;
-    const list = make(snapshot, oldest, release, Number(number), builds);
+  case "make:6": {
+    const [snapshot, oldest, release, oldestApp, number, builds] = args;
+    const list = make(
+      snapshot,
+      oldest,
+      release,
+      oldestApp,
+      Number(number),
+      builds,
+    );
     process.stdout.write(`${JSON.stringify(list, null, 2)}\n`);
     break;
   }
@@ -181,8 +229,8 @@ switch (`${verb}:${args.length}`) {
     open(...args);
     break;
   case "files:1":
-    for (const { files } of Object.values(dates(json(args[0])).architectures))
-      for (const file of files) console.log(file.path);
+    for (const { files } of Object.values(holds(json(args[0])).architectures))
+      for (const file of files) console.log(`${file.sha256} ${file.path}`);
     break;
   case "follows:1":
   case "follows:2":

@@ -2892,9 +2892,8 @@ ADRs:
   alone; the app's update notice names the system update on a PC
   registered to one; supersedes 0368 decision 3 in part; decision 10
   superseded in part by 0395 and
-  decision 2 by 0399, itself superseded; decision 6 superseded in part
-  by 0487
-  by 0443; accepted
+  decision 2 by 0399, itself superseded
+  by 0443; decision 6 superseded in part by 0487; accepted
 - [0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)
   — everything said about a Cowork page is a comment, in a conversation
   on some of its words or on the page; no page has a room beside it; the

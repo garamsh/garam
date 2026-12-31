@@ -237,26 +237,22 @@ func TestController_TellsTheSinkTheRunOfTheCallsWay(t *testing.T) {
 		"the run is the way's, whatever an argument says")
 }
 
-// Until a run is named, as with a garam that makes none, a call of none is passed on as one.
-func TestController_PassesNoCallOfNoRunOnceARunIsNamed(t *testing.T) {
+func TestController_PassesACallOfNoRunOnAsOneAfterARunWasNamed(t *testing.T) {
 	g := newControllerRig(t)
 	none, _, err := g.mode.Issue(t.Context(), g.sink.bot, "hub")
 	require.NoError(t, err)
 	unnamed := g.runToken(t, "unnamed", "")
+	g.runToken(t, "named", "run-1")
+
 	for _, token := range []string{none, unnamed} {
 		_, failed := g.echo(t, token)
 		require.False(t, failed)
 	}
-	require.Len(t, g.sink.taken(), 2)
 
-	g.runToken(t, "named", "run-1")
-
-	for _, token := range []string{none, unnamed} {
-		said, failed := g.echo(t, token)
-		assert.True(t, failed)
-		assert.Contains(t, said, "nothing was done")
-	}
-	assert.Len(t, g.sink.taken(), 2)
+	calls := g.sink.taken()
+	require.Len(t, calls, 2)
+	assert.Equal(t, []string{"", ""}, []string{calls[0].run, calls[1].run})
+	assert.Equal(t, []bool{false, true}, []bool{calls[0].way, calls[1].way})
 }
 
 func TestController_KeepsAWayOfTheRunItWasOpenedFor(t *testing.T) {
@@ -284,11 +280,13 @@ func TestController_TellsTheRunABotIsAtByItsOpenWays(t *testing.T) {
 	g.wayToken(t, "unnamed")
 	is("", true, "nor is by a way of none")
 	g.runToken(t, "one", "run-1")
+	is("", false, "one of none and one named cannot be told apart")
+	g.mode.EndWay(uid, "unnamed")
 	is("run-1", true, "the one named")
 	g.runToken(t, "two", "run-2")
 	is("", false, "one of two cannot be told")
 	g.mode.EndWay(uid, "one")
 	is("run-2", true, "the one left")
 	g.mode.EndWays(uid)
-	is("", false, "none is at hand")
+	is("", true, "garam judges a bot at none")
 }

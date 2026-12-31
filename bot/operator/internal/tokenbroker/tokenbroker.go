@@ -229,7 +229,7 @@ func (b *Broker) delegate(ctx context.Context, log *slog.Logger, ask connection.
 	if b.cfg.Run != nil {
 		var ok bool
 		if run, ok = b.cfg.Run(uid); !ok {
-			log.Info("a token request is refused", "code", codes.Unavailable.String(), "error", "the Bot is at no run the token could be of")
+			log.Info("a token request is refused", "code", codes.Unavailable.String(), "error", "the Bot's open ways do not tell one run the token could be of")
 			return nil, errNoRunNow
 		}
 	}

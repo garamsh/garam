@@ -8,9 +8,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -36,6 +38,8 @@ type DelegationConfig struct {
 	Workload WorkloadProof
 	// HTTP verifies garam's server certificate.
 	HTTP *http.Client
+	// Log is told once of each bot garam refuses for naming no run.
+	Log *slog.Logger
 	// Now and Random default to the clock and crypto/rand.
 	Now    func() time.Time
 	Random io.Reader
@@ -46,6 +50,8 @@ type DelegationConfig struct {
 // authenticates the cluster.
 type Delegation struct {
 	cfg DelegationConfig
+	// noRun holds the bots the log was told garam refused for naming no run.
+	noRun sync.Map
 }
 
 // NewDelegation returns a Delegation exchanging under cfg.
@@ -55,6 +61,9 @@ func NewDelegation(cfg DelegationConfig) *Delegation {
 	}
 	if cfg.Random == nil {
 		cfg.Random = rand.Reader
+	}
+	if cfg.Log == nil {
+		cfg.Log = slog.New(slog.DiscardHandler)
 	}
 	return &Delegation{cfg: cfg}
 }
@@ -97,7 +106,11 @@ func (e *DelegationError) Error() string {
 	case e.Err != nil:
 		return fmt.Sprintf("exchange for a bot's token: %v", e.Err)
 	case e.Code != "":
-		return fmt.Sprintf("garam refused the bot's token exchange (%d %s): %s", e.Status, e.Code, e.Description)
+		code := e.Code
+		if e.Reason == ReasonRunOver || e.Reason == ReasonNoRun {
+			code += " " + e.Reason
+		}
+		return fmt.Sprintf("garam refused the bot's token exchange (%d %s): %s", e.Status, code, e.Description)
 	}
 	return fmt.Sprintf("garam answered the bot's token exchange %d", e.Status)
 }
@@ -121,7 +134,7 @@ type botAssertionClaims struct {
 // Exchange asks garam for a token of bot in the run garam named run, empty where the token is of none
 // (garam ADR-0481 decision 18), bound to jwk (whose RFC 7638 thumbprint is jkt), for audience and
 // scope. It refuses an answer that is not what the exchange asks for: a token longer than 10 minutes, one that
-// is not DPoP, one not bound to jkt, or one whose actor is not the bot. A 401 other than invalid_client is a
+// is not DPoP, one not bound to jkt, one whose actor is not the bot, or one of another run. A 401 other than invalid_client is a
 // rejected instance token and is retried once with a new one.
 func (d *Delegation) Exchange(ctx context.Context, bot, run string, jwk any, jkt, audience string, scope []string) (Delegated, error) {
 	delegated, err := d.once(ctx, bot, run, jwk, jkt, audience, scope)
@@ -132,7 +145,14 @@ func (d *Delegation) Exchange(ctx context.Context, bot, run string, jwk any, jkt
 		if token, held := d.cfg.Token(ctx); held == nil {
 			d.cfg.Invalidate(token)
 		}
-		return d.once(ctx, bot, run, jwk, jkt, audience, scope)
+		delegated, err = d.once(ctx, bot, run, jwk, jkt, audience, scope)
+	}
+	if errors.As(err, &failed) && failed.Reason == ReasonNoRun {
+		if _, told := d.noRun.LoadOrStore(bot, struct{}{}); !told {
+			d.cfg.Log.Warn("garam refuses a bot's calls because they name no run. Unless the connector has just "+
+				"started, its place issues it no tools, or its adapter cannot tell when a run's processes have ended",
+				"bot", bot)
+		}
 	}
 	return delegated, err
 }
@@ -212,6 +232,8 @@ func (d *Delegation) once(ctx context.Context, bot, run string, jwk any, jkt, au
 		return Delegated{}, &DelegationError{Err: errors.New("garam's token is not bound to the key the request carried")}
 	case token.Actor.Subject != bot:
 		return Delegated{}, &DelegationError{Err: errors.New("garam's token does not act for the bot asked")}
+	case token.Run != run:
+		return Delegated{}, &DelegationError{Err: errors.New("garam's token is not of the run asked")}
 	}
 	owner := token.Subject
 	return Delegated{
@@ -234,6 +256,7 @@ type delegatedClaims struct {
 	Confirmation struct {
 		JKT string `json:"jkt"`
 	} `json:"cnf"`
+	Run string `json:"bot_run"`
 }
 
 // claimsOf reads the claims of a JWT without verifying its signature: garam issued it over the connection

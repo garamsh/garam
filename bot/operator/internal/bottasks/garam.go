@@ -45,10 +45,7 @@ const maxAnswerBytes = 8 << 20
 var (
 	errTokenRefused = errors.New("garam refused this bot a token for that, so nothing was done")
 	// errScope is errTokenRefused where garam knows no such action to give a bot a token for.
-	errScope   = fmt.Errorf("%w", errTokenRefused)
-	errRunOver = errors.New("the work this belongs to has ended, so nothing was done")
-	errNoRun   = errors.New("garam cannot tell which message this belongs to, so nothing was done: it works " +
-		"again from the next message")
+	errScope      = fmt.Errorf("%w", errTokenRefused)
 	errNotReached = errors.New("garam could not be reached, so nothing was done: try again shortly")
 	// errUnsure is a task's write garam was sent and answered nothing that settles it, and hubtool.ErrUnsure any
 	// other's. It is never sent again here.
@@ -87,6 +84,8 @@ type call struct {
 // asks for one token, and the next tool call for another.
 type tokens struct {
 	run string
+	// way is whether the call came by a way.
+	way bool
 	of  map[string]string
 }
 
@@ -205,9 +204,9 @@ func (s *Service) token(ctx context.Context, bot, run string, scope []string) (s
 	case errors.As(err, &failed) && failed.Code == "invalid_scope":
 		return "", errScope
 	case errors.As(err, &failed) && failed.Reason == machinetoken.ReasonRunOver:
-		return "", errRunOver
+		return "", hubtool.ErrRunOver
 	case errors.As(err, &failed) && failed.Reason == machinetoken.ReasonNoRun:
-		return "", errNoRun
+		return "", hubtool.ErrNoRun
 	case errors.As(err, &failed) && failed.Refused():
 		return "", errTokenRefused
 	case err != nil:

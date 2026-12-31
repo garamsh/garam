@@ -8,7 +8,7 @@ import (
 )
 
 // TasksOf is the tasks of the bot grn names, as a call of its makes them.
-func (s *Service) TasksOf(grn string) (tasktool.Tasks, error) { return s.as(grn, "") }
+func (s *Service) TasksOf(grn string) (tasktool.Tasks, error) { return s.as(grn, "", false) }
 
 // Kept are the bots anything is kept of, sorted.
 func (s *Service) Kept() []string {

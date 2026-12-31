@@ -251,9 +251,14 @@ func TestTaskTools_TellTheRunABotIsAt(t *testing.T) {
 	_, err = tasks.WayToken(t.Context(), mira, brokerBotUID, bottasks.Tool, "one", "run-2")
 	require.ErrorIs(t, err, workspaceaccess.ErrOtherRun)
 
-	tasks.EndWays(brokerBotUID)
+	_, err = tasks.WayToken(t.Context(), mira, brokerBotUID, bottasks.Tool, "two", "")
+	require.NoError(t, err)
 	_, ok = tasks.RunOf(brokerBotUID)
-	assert.False(t, ok)
+	assert.False(t, ok, "a run named and one that is not are open at once")
+
+	tasks.EndWays(brokerBotUID)
+	run, ok = tasks.RunOf(brokerBotUID)
+	assert.True(t, ok && run == "", "garam judges a bot at no run")
 	_, ok = (&taskTools{}).RunOf(brokerBotUID)
 	assert.True(t, ok, "a connector with no garam names no run")
 }

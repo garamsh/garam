@@ -21,8 +21,6 @@ const maxWays = 16
 type ways struct {
 	mu   sync.Mutex
 	open map[string]map[string]way
-	// named is whether a way was ever opened of a run its controller names.
-	named bool
 }
 
 // way is one open way. Its opening is drawn as it is opened, so a name opened again after its end
@@ -60,7 +58,6 @@ func (w *ways) extend(bot, name, run string, now, until time.Time) (string, erro
 		w.open[bot] = map[string]way{}
 	}
 	w.open[bot][name] = held
-	w.named = w.named || run != ""
 
 	return held.opening, nil
 }
@@ -78,32 +75,21 @@ func (w *ways) has(bot, opening string) (run string, open bool) {
 	return "", false
 }
 
-// runOf is the one run bot's open ways are of, and false where they are of none or of several though a
-// run was named since the start. Before one was, it is no run's name, and true.
+// runOf is the one run bot's open ways are of, no run's name where they name none, and false where they
+// are of several, or some of one and some of none.
 func (w *ways) runOf(bot string, now time.Time) (string, bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.prune(now)
-	run := ""
+	run, first := "", true
 	for _, held := range w.open[bot] {
-		if held.run == "" {
-			continue
-		}
-		if run != "" && run != held.run {
+		if !first && run != held.run {
 			return "", false
 		}
-		run = held.run
+		run, first = held.run, false
 	}
 
-	return run, run != "" || !w.named
-}
-
-// names is whether a run was named since the start.
-func (w *ways) names() bool {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-
-	return w.named
+	return run, true
 }
 
 // end ends bot's way name.

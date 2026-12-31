@@ -1,10 +1,12 @@
 package machinetoken_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -69,17 +71,22 @@ func newGaramServer(t *testing.T) *garamServer {
 // jkt is the thumbprint the tests bind the token to.
 const jkt = "jkt-of-the-gateways-key"
 
-// delegated is what garam's token carries: the owner, the bot it acts for and the key it is bound to.
-type delegated struct{ sub, act, jkt string }
+// delegated is what garam's token carries: the owner, the bot it acts for, the key it is bound to and its
+// run, empty for one of none.
+type delegated struct{ sub, act, jkt, run string }
 
 // good is the token garam issues for botGRN under jkt.
 var good = delegated{sub: ownerGRN, act: botGRN, jkt: jkt}
 
 // jwt is a JWT whose payload carries d, as the token garam issues does.
 func (d delegated) jwt() string {
-	payload, _ := json.Marshal(map[string]any{
+	claims := map[string]any{
 		"sub": d.sub, "act": map[string]any{"sub": d.act}, "cnf": map[string]any{"jkt": d.jkt},
-	})
+	}
+	if d.run != "" {
+		claims["bot_run"] = d.run
+	}
+	payload, _ := json.Marshal(claims)
 	return "e30." + base64.RawURLEncoding.EncodeToString(payload) + ".c2ln"
 }
 
@@ -296,6 +303,9 @@ func TestDelegation_SaysTheRunInTheAssertionAlone(t *testing.T) {
 	for name, asked := range map[string]string{"a run": run, "none": ""} {
 		t.Run(name, func(t *testing.T) {
 			g := newGaramServer(t)
+			g.exchange = func(_ int, w http.ResponseWriter) {
+				delegated{sub: ownerGRN, act: botGRN, jkt: jkt, run: asked}.answer(w, "DPoP", 600)
+			}
 			id, instance := identity(t)
 			delegation := g.delegation(t, id, machinetoken.KubernetesProof(proofFile(t, "p")))
 
@@ -331,5 +341,54 @@ func TestDelegation_NamesWhyGaramRefusesARun(t *testing.T) {
 	var failed *machinetoken.DelegationError
 	require.ErrorAs(t, err, &failed)
 	assert.Equal(t, machinetoken.ReasonRunOver, failed.Reason)
+	assert.Contains(t, err.Error(), machinetoken.ReasonRunOver)
 	assert.Len(t, g.forms(), 1, "it is not asked again without the run")
+}
+
+func TestDelegation_RefusesATokenOfAnotherRunThanItAskedFor(t *testing.T) {
+	for name, test := range map[string]struct{ asked, answered string }{
+		"of none":          {"run-1", ""},
+		"of another":       {"run-1", "run-2"},
+		"of one not asked": {"", "run-1"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			g := newGaramServer(t)
+			g.exchange = func(_ int, w http.ResponseWriter) {
+				delegated{sub: ownerGRN, act: botGRN, jkt: jkt, run: test.answered}.answer(w, "DPoP", 600)
+			}
+			id, _ := identity(t)
+
+			_, err := g.delegation(t, id, machinetoken.KubernetesProof(proofFile(t, "p"))).
+				Exchange(context.Background(), botGRN, test.asked, proofJWK, jkt, "aud", []string{"s"})
+
+			var failed *machinetoken.DelegationError
+			require.ErrorAs(t, err, &failed)
+			assert.False(t, failed.Refused())
+		})
+	}
+}
+
+func TestDelegation_SaysOnceOfEachBotThatGaramRefusesItForNamingNoRun(t *testing.T) {
+	g := newGaramServer(t)
+	g.exchange = func(_ int, w http.ResponseWriter) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"error":"invalid_request","reason":"bot.no_run"}`))
+	}
+	id, _ := identity(t)
+	var log bytes.Buffer
+	source := machinetoken.NewSource(machinetoken.Config{Endpoint: g.server.URL, Identity: id, HTTP: g.server.Client()})
+	delegation := machinetoken.NewDelegation(machinetoken.DelegationConfig{
+		Endpoint: g.server.URL, Identity: id, Token: source.Token, Invalidate: source.Invalidate,
+		Workload: machinetoken.KubernetesProof(proofFile(t, "p")), HTTP: g.server.Client(),
+		Log: slog.New(slog.NewTextHandler(&log, nil)),
+	})
+	other := botGRN + "-two"
+
+	for _, bot := range []string{botGRN, botGRN, other} {
+		_, err := delegation.Exchange(context.Background(), bot, "", proofJWK, jkt, "aud", []string{"s"})
+		require.Error(t, err)
+	}
+
+	assert.Equal(t, 1, strings.Count(log.String(), "bot="+botGRN+"\n"), log.String())
+	assert.Equal(t, 1, strings.Count(log.String(), "bot="+other+"\n"), log.String())
 }

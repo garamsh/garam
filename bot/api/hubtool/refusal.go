@@ -27,12 +27,23 @@ var (
 	ErrUnknownComment = errors.New(words["cowork.unknown_comment"])
 	ErrThreadResolved = errors.New(words["cowork.thread_resolved"])
 	ErrRepeated       = errors.New(words[codeRepeated])
+	// ErrRunOver and ErrNoRun are garam's refusals of a call for the run it is of. ErrNoWay is a bot's words
+	// for ErrNoRun where nothing in its place ever names one, so that no later message mends it.
+	ErrRunOver = errors.New("nothing was done: the work this belongs to has ended. You are not refused the right to do it")
+	ErrNoRun   = errors.New("nothing was done: garam cannot tell which message this belongs to. You are not refused " +
+		"the right to do it, and it works again from the next message")
+	ErrNoWay = errors.New("nothing was done: garam cannot tell which message your work here belongs to, and trying " +
+		"again does not help. You are not refused the right to do it. Tell whoever runs this cluster that its garam " +
+		"tools need an update")
 )
 
 const (
 	// codeMoved is garam's refusal of a write over a move that is no longer the task's last.
 	codeMoved    = "cowork.task_moved"
 	codeRepeated = "cowork.place_repeated"
+	// codeRunOver and codeNoRun are garam's refusals of the run a call is of.
+	codeRunOver = "bot.run_over"
+	codeNoRun   = "bot.no_run"
 )
 
 // words are what a bot is told of each refusal garam codes.
@@ -97,15 +108,6 @@ var pageWords = map[string]string{
 		"with them. Name as parent a page they may already open, or ask a person to share this one with them",
 }
 
-// runWords are what a bot is told where garam refuses its token for the run it is of. The place may keep a
-// token of the run before for some seconds, so neither says that a right is missing.
-var runWords = map[string]string{
-	"bot.run_over": "nothing was done: the call was taken for work that has ended, which can happen just after " +
-		"new work begins. You are not refused the right to do it. Wait ten seconds and do it again",
-	"bot.no_run": "nothing was done: garam cannot tell which message this belongs to. You are not refused the " +
-		"right to do it, and it works again from the next message",
-}
-
 // NotSent is ErrDenied of a message of kind to to.
 func NotSent(kind Kind, to string) error {
 	return fmt.Errorf("send the %s to %q: %w", kind, to, ErrDenied)
@@ -134,6 +136,10 @@ func Codes() []string {
 // who refused it, as the organization's Cowork.
 func Refused(what string, status int, reason, detail string) error {
 	switch reason {
+	case codeRunOver:
+		return ErrRunOver
+	case codeNoRun:
+		return ErrNoRun
 	case codeMoved:
 		return tasktool.ErrMoved
 	case codeRepeated:
@@ -149,9 +155,6 @@ func Refused(what string, status int, reason, detail string) error {
 		return errors.New(said)
 	}
 	if said, ok := pageWords[reason]; ok {
-		return errors.New(said)
-	}
-	if said, ok := runWords[reason]; ok {
 		return errors.New(said)
 	}
 	return errors.New(Quoted(what, status, detail))

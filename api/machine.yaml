@@ -313,12 +313,13 @@ paths:
         `ackBotChatForget`, `pollBotMailbox`, `ackBotMailbox` and
         `reportBotPresence`, and is 403 `bot.no_run` at every other route of
         either listener, `postMessage` and `askInBotChat` among them. The
-        connector asks for it for the key of the bot's process alone, never
-        for the egress gateway or for anything a workspace asks, and refuses
-        a request of a run's way that it cannot tie to a run. What such a
-        request writes takes the run, the mark and who asked from the turn it
-        names, and one of a turn whose `kind` is not `chat` needs its
-        `claim_id`.
+        connector never asks for it for the egress gateway. A call of its
+        own tools that names no run is given that token too where it asks
+        this scope alone; the connector keeps it for that call alone, and it
+        is `bot.no_run` outside the routes of the bot's process there as
+        well. What a request at those routes writes takes the run, the mark
+        and who asked from the turn it names, and one of a turn whose `kind`
+        is not `chat` needs its `claim_id`.
 
         For an `audience` whose service is not registered as sending the run with
         its question, a run of the kind `given`, `automation` or `wait` is

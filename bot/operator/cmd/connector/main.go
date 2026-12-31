@@ -535,7 +535,7 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 	}
 	delegation := machinetoken.NewDelegation(machinetoken.DelegationConfig{
 		Endpoint: link.TokenURL(), Identity: link, Token: link.Token, Invalidate: link.Invalidate,
-		Workload: processWorkload, HTTP: env.link.Client,
+		Workload: processWorkload, HTTP: env.link.Client, Log: env.log,
 	})
 	tokens.Delegation, tokens.GaramAudience = delegation, o.garamAudience
 	if o.toolRelayAddress != "" {

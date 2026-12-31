@@ -163,17 +163,24 @@ func (g *Controller) EndWay(uid, way string) { g.ways.end(uid, way) }
 // EndWays ends every way of the bot of uid, as EndWay.
 func (g *Controller) EndWays(uid string) { g.ways.endAll(uid) }
 
-// RunOf is the run the bot of uid is at, by its open ways, and false where it cannot be told: from the
-// first run named to this Controller on, a bot with no way of one, or with ways of several.
+// RunOf is the run the bot of uid is at, by its open ways: none's name where they name none, and false
+// where they are of several, or some of one and some of none.
 func (g *Controller) RunOf(uid string) (run string, ok bool) { return g.ways.runOf(uid, g.cfg.Now()) }
 
-// runKey is the context key of the run a call is of.
-type runKey struct{}
+// wayKey is the context key of the callWay of a call.
+type wayKey struct{}
 
-// CallRun is the run the way of a Sink's call is of, as IssueOf was told it, and empty for a call of none.
-func CallRun(ctx context.Context) string {
-	run, _ := ctx.Value(runKey{}).(string)
-	return run
+// callWay is how a call came: whether by a way, and the run that way is of.
+type callWay struct {
+	run  string
+	open bool
+}
+
+// CallRun is the run the way of a Sink's call is of, as IssueOf was told it, empty for a call of none, and
+// whether the call came by a way at all.
+func CallRun(ctx context.Context) (run string, way bool) {
+	by, _ := ctx.Value(wayKey{}).(callWay)
+	return by.run, by.open
 }
 
 // Surface serves the tool surface at interface 8's tool paths.
@@ -301,10 +308,6 @@ func (g *Controller) instructions(ctx context.Context, bot Bot, tool string) str
 // errWayEnded answers a call whose way ended before it was made, as while its body was still coming.
 var errWayEnded = errors.New("the token's way has ended")
 
-// noRun is what a call is told that names no run once the place names each: garam gives such a call nothing.
-const noRun = "This call is not tied to the message you are working on, so nothing was done. It works again " +
-	"from the next message."
-
 // server is the MCP server of one request: list's tools, each call handed to the sink as bot's, of run,
 // while way, where the token is of one, is open.
 func (g *Controller) server(bot Bot, tool, way, run string, list []daemon.Tool, instructions string) *mcp.Server {
@@ -331,10 +334,7 @@ func (g *Controller) server(bot Bot, tool, way, run string, list []daemon.Tool, 
 					return nil, errWayEnded
 				}
 			}
-			if run == "" && g.ways.names() {
-				return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: noRun}}}, nil
-			}
-			ctx = context.WithValue(ctx, runKey{}, run)
+			ctx = context.WithValue(ctx, wayKey{}, callWay{run: run, open: way != ""})
 			answer, err := g.cfg.Sink.CallControllerTool(ctx, bot, tool, req.Params.Name, arguments)
 			switch {
 			case errors.Is(err, ErrUnknownTool):

@@ -648,9 +648,14 @@ and one the person writes. The roles' words are one file the console can
 share (`lib/design/src/roles/`), and so is the form. A role fills the
 name and the instructions alone. It suggests connectors and a first
 automation, none of them selected, and the bot gets only what the person
-selected: a connector is given to it, a skill of their own added from the
-list is switched on for it, and the automation is made with no tool or
-output allowed. Choosing another role refills what the person did not
+selected: a connector is given to it, a skill of their own added from
+the list is switched on for it, and the automation is made allowed the
+results the role names for it and the tools of each selected connector
+its task works with, never mail. A line under the automation says so
+before it is selected, from the same lists. The tools are read from the
+list the automation form picks other tools from; where a connector's are
+not in it, the automation is not made, and it counts as a part the bot
+did not get. Choosing another role refills what the person did not
 edit. A suggested connector the owner does not keep is offered with
 Connect where the app can sign in to it, which is GitHub, and is not
 listed otherwise. Slack is not suggested: it is an organization's bot's.

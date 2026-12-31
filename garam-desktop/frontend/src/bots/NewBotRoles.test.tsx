@@ -46,6 +46,17 @@ function pc(names = ["Slack", "HubSpot", "Notion", "Asana", "GitHub"]) {
   const giveConnector = vi.fn(async (_id: string, _bot: string) => {});
   const createAutomation = vi.fn(async () => ({}) as never);
   const switched = vi.fn(async () => {});
+  // The list the automation editor picks other tools from.
+  const automationTools = vi.fn(async (_bot: string) => [
+    { name: "web_search", connector: "", description: "" },
+    ...names.flatMap((name) =>
+      ["read", "write"].map((tool) => ({
+        name: `c-${name.toLowerCase()}__${tool}`,
+        connector: `c-${name.toLowerCase()}`,
+        description: "",
+      })),
+    ),
+  ]);
   const createBot = vi.fn<Core["createBot"]>(
     async () => ({ id: "made" }) as never,
   );
@@ -61,12 +72,20 @@ function pc(names = ["Slack", "HubSpot", "Notion", "Asana", "GitHub"]) {
       createBot,
       giveConnector,
       createAutomation,
+      automationTools,
       startConnectorSignIn,
       connectors: async () => names.map(connector) as never,
     }),
     library,
   };
-  return { core, createBot, giveConnector, createAutomation, switched };
+  return {
+    core,
+    createBot,
+    giveConnector,
+    createAutomation,
+    automationTools,
+    switched,
+  };
 }
 
 async function card(core: ReturnType<typeof pc>["core"]) {
@@ -123,7 +142,11 @@ test("gives a bot what the person selected and nothing else", async () => {
     {
       spec: {
         bot: "made",
-        allow: { tools: [], outputs: [], all: false },
+        allow: {
+          tools: ["c-hubspot__read", "c-hubspot__write"],
+          outputs: [],
+          all: false,
+        },
       },
     },
   ]);
@@ -219,3 +242,125 @@ test("makes no bot under a name another of theirs holds", async () => {
   await create();
   expect(it.createBot).toHaveBeenCalledOnce();
 });
+
+const automationBox = () =>
+  screen.getByRole<HTMLInputElement>("checkbox", { name: /Every / });
+// The line under the automation's description.
+const allowLine = () =>
+  automationBox().closest("li")!.querySelector("span.block")?.textContent;
+const allowed = (it: ReturnType<typeof pc>) =>
+  (
+    it.createAutomation.mock.calls as unknown as [
+      { spec: { allow: unknown } },
+    ][]
+  )[0]![0].spec.allow;
+
+// With every connector a role offers selected: the line shown before the
+// automation is selected, and what the automation is then allowed.
+const MAY: [string, string | undefined, string[], string[]][] = [
+  ["Customer support", "Uses HubSpot", [], ["hubspot"]],
+  ["Sales", "Uses HubSpot", [], ["hubspot"]],
+  ["Bookkeeping", "Uses Notion", [], ["notion"]],
+  [
+    "Marketing",
+    "Writes documents and uses Notion, Asana",
+    ["document"],
+    ["notion", "asana"],
+  ],
+  ["Recruiting", "Writes documents and uses Notion", ["document"], ["notion"]],
+  ["Research", "Writes documents and uses Notion", ["document"], ["notion"]],
+  [
+    "Operations",
+    "Works with tasks and uses Notion, Asana",
+    ["todo"],
+    ["notion", "asana"],
+  ],
+  ["Engineering", "Uses GitHub", [], ["github"]],
+];
+
+for (const [role, line, outputs, used] of MAY) {
+  test(`allows the ${role} automation what its line says`, async () => {
+    const it = pc();
+    await card(it.core);
+    chooseRole(new RegExp(`^${role}`));
+    await act(async () => {});
+    for (const box of screen.getAllByRole("checkbox")) {
+      if (box !== automationBox()) fireEvent.click(box);
+    }
+    expect(allowLine()).toBe(line);
+    fireEvent.click(automationBox());
+    await create();
+
+    expect(allowed(it)).toEqual({
+      tools: used.flatMap((name) => [`c-${name}__read`, `c-${name}__write`]),
+      outputs,
+      all: false,
+    });
+  });
+}
+
+test("takes a connector out of what the automation may do as it is unselected", async () => {
+  const it = pc();
+  await card(it.core);
+  chooseRole(/^Marketing/);
+  await act(async () => {});
+  expect(allowLine()).toBe("Writes documents");
+  const notion = screen.getByRole("checkbox", { name: "Notion" });
+  fireEvent.click(notion);
+  expect(allowLine()).toBe("Writes documents and uses Notion");
+  fireEvent.click(notion);
+  expect(allowLine()).toBe("Writes documents");
+  fireEvent.click(automationBox());
+  await create();
+
+  expect(allowed(it)).toEqual({ tools: [], outputs: ["document"], all: false });
+  expect(it.automationTools).not.toHaveBeenCalled();
+});
+
+test("draws no line where the automation is allowed nothing", async () => {
+  const it = pc();
+  await card(it.core);
+  chooseRole(/^Engineering/);
+  await act(async () => {});
+
+  expect(allowLine()).toBeUndefined();
+});
+
+// The list leaves a connector whose server did not answer out without an
+// error, so both ways of not reading it are one.
+for (const [how, broken] of [
+  ["the list cannot be read", async () => Promise.reject(new Error("no hub"))],
+  ["the connector's tools are left out of the list", async () => []],
+] as const) {
+  test(`makes no automation where ${how}, and tries it again`, async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const it = pc();
+    it.automationTools.mockImplementationOnce(broken);
+    await card(it.core);
+    chooseRole(/^Engineering/);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("checkbox", { name: "GitHub" }));
+    fireEvent.click(automationBox());
+    await create();
+
+    expect(it.createAutomation).not.toHaveBeenCalled();
+    expect(it.giveConnector).toHaveBeenCalledOnce();
+    cleanup();
+
+    render(<PartsNotice bot="made" />);
+    expect(
+      screen.getByText(/The bot is created, but it did not get/).textContent,
+    ).toMatch(/automation/i);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    });
+
+    expect(allowed(it)).toEqual({
+      tools: ["c-github__read", "c-github__write"],
+      outputs: [],
+      all: false,
+    });
+    expect(it.giveConnector).toHaveBeenCalledOnce();
+    vi.restoreAllMocks();
+  });
+}

@@ -225,7 +225,7 @@ export function NewBotCard({
           ? [
               {
                 name: t("newBot.automation"),
-                give: () =>
+                give: async () =>
                   core.createAutomation({
                     spec: {
                       bot,
@@ -237,7 +237,7 @@ export function NewBotCard({
                       },
                       on: true,
                       when: { scope: "org", senders: null, contains: null },
-                      allow: { tools: [], outputs: [], all: false },
+                      allow: await offers.allow(bot),
                     },
                     instruction: automation.task[spoken],
                   }),
@@ -410,6 +410,7 @@ export function NewBotCard({
         draft={draft}
         change={(next) => setDraft((kept.card = next))}
         connectors={offers.connectors}
+        automationNote={offers.note}
         skills={offers.skills}
         automation
         nameError={taken ? t("newBot.nameTaken") : undefined}

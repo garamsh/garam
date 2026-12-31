@@ -36,6 +36,8 @@ export interface Choice {
   id: string;
   name: string;
   line: string;
+  // A second line under `line`.
+  note?: string;
   checked?: boolean;
   trailing?: ReactNode;
 }
@@ -150,6 +152,7 @@ function ChoiceRows({ choices }: { choices: Choices }) {
           <span className="truncate font-[550]">{one.name}</span>
           <span className="col-start-2 row-start-2 text-muted-foreground @2xl:col-start-auto @2xl:row-start-auto">
             {one.line}
+            {one.note && <span className="block">{one.note}</span>}
           </span>
           <span className="col-start-3 row-start-1 @2xl:col-start-auto @2xl:row-start-auto">
             {one.trailing}
@@ -211,6 +214,7 @@ export function RoleForm({
   connectors,
   skills,
   automation = false,
+  automationNote,
   nameError,
   afterName,
   children,
@@ -225,6 +229,8 @@ export function RoleForm({
   skills?: Choices;
   // Whether the app can make the automation a role offers.
   automation?: boolean;
+  // What selecting it would allow it to do, where anything.
+  automationNote?: string;
   nameError?: string;
   // Rows of the app's own: under the name, and at the end.
   afterName?: ReactNode;
@@ -336,6 +342,7 @@ export function RoleForm({
                       id: "automation",
                       name: offered.when[locale],
                       line: offered.task[locale],
+                      note: automationNote,
                       checked: draft.automation,
                     },
                   ],

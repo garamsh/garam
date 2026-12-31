@@ -3,6 +3,7 @@ import type { RoleDraft } from "@garam/design/roles/draft";
 import type { Choice, Choices, RoleFormWords } from "@garam/design/roles/form";
 import { useCallback } from "react";
 
+import type { HubCore } from "../core/hub";
 import type { LibraryCalls } from "../core/skillLibrary";
 import { useLanguage, useT } from "../i18n";
 import { usePolled } from "../lib/usePolled";
@@ -20,7 +21,8 @@ export function useRoleChoices({
   draft,
   change,
 }: {
-  core: ConnectorsCore & { library?: LibraryCalls };
+  core: ConnectorsCore &
+    Pick<HubCore, "automationTools"> & { library?: LibraryCalls };
   draft: RoleDraft;
   change: (draft: RoleDraft) => void;
 }) {
@@ -80,6 +82,18 @@ export function useRoleChoices({
         checked: true,
       })),
   ];
+  const offeredAutomation = roleOf(draft.role)?.automation;
+  // The connectors the role's first automation would be allowed: those
+  // selected that its task works with.
+  const used = held.filter(
+    (each) =>
+      has(each.id) &&
+      found.some(
+        ({ one, kept }) =>
+          kept?.id === each.id && offeredAutomation?.uses.includes(one.key),
+      ),
+  );
+  const outputs = offeredAutomation?.outputs ?? [];
   const select = (list: string[], id: string, on: boolean) =>
     on ? [...list, id] : list.filter((each) => each !== id);
 
@@ -118,8 +132,35 @@ export function useRoleChoices({
     addSkill: t("newBot.addSkill"),
   };
 
+  // What the line under the automation says it may do, made from the
+  // same lists as what it is allowed.
+  const uses = used.length
+    ? t(outputs.length ? "newBot.mayAlsoUse" : "newBot.mayUse", {
+        names: used.map((one) => one.name).join(", "),
+      })
+    : "";
+  const note = outputs.reduceRight(
+    (rest, output) =>
+      rest ? t(`newBot.may.${output}And`, { rest }) : t(`newBot.may.${output}`),
+    uses,
+  );
+
   return {
     words,
+    note: note || undefined,
+    // What the automation of bot is allowed. It throws where the tools
+    // of a connector it is to use cannot be read.
+    allow: async (bot: string) => {
+      const listed = used.length ? await core.automationTools(bot) : [];
+      const tools = used.flatMap((one) => {
+        const own = listed.filter((tool) => tool.connector === one.id);
+        // A connector whose server did not answer is left out of the
+        // list, with no error.
+        if (!own.length) throw new Error(`no tools listed for ${one.name}`);
+        return own.map((tool) => tool.name);
+      });
+      return { tools, outputs: [...outputs], all: false };
+    },
     connectors: offered,
     skills: library && taught,
     // How a sign-in to a service started here goes.

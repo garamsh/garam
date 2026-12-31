@@ -18,6 +18,10 @@ export type RoleKey =
   | "engineering"
   | "custom";
 
+// The results a role's first automation may be allowed beside its
+// answer. Mail is not among them: no role sends it by itself.
+export type Output = "document" | "todo";
+
 export interface Role {
   key: RoleKey;
   name: Both;
@@ -29,7 +33,16 @@ export interface Role {
   // connector of it.
   connectors: { key: string; name: string; line: Both }[];
   // `days` are of the week, Sunday 0; `at` is a time of the day.
-  automation?: { days: number[]; at: string; when: Both; task: Both };
+  // `outputs` are what the task makes; `uses`, the `key` of each
+  // connector it works with where the person selects it.
+  automation?: {
+    days: number[];
+    at: string;
+    when: Both;
+    task: Both;
+    outputs: Output[];
+    uses: string[];
+  };
 }
 
 export const ROLES: readonly Role[] = [
@@ -76,6 +89,8 @@ export const ROLES: readonly Role[] = [
         ko: "어제 들어온 질문을 정리합니다",
         en: "Summarize the questions that came in since yesterday",
       },
+      outputs: [],
+      uses: ["slack", "hubspot"],
     },
   },
   {
@@ -124,6 +139,8 @@ export const ROLES: readonly Role[] = [
         ko: "오늘 다시 연락할 회사를 알려 줍니다",
         en: "List the companies to follow up with today",
       },
+      outputs: [],
+      uses: ["hubspot"],
     },
   },
   {
@@ -164,6 +181,8 @@ export const ROLES: readonly Role[] = [
         ko: "맞지 않는 입금을 정리합니다",
         en: "List the payments that do not match",
       },
+      outputs: [],
+      uses: ["notion"],
     },
   },
   {
@@ -212,6 +231,8 @@ export const ROLES: readonly Role[] = [
         ko: "이번 주에 올릴 글의 초안을 씁니다",
         en: "Draft this week’s posts",
       },
+      outputs: ["document"],
+      uses: ["notion", "asana"],
     },
   },
   {
@@ -252,6 +273,8 @@ export const ROLES: readonly Role[] = [
         ko: "새로 온 지원서를 정리합니다",
         en: "Sort the new applications",
       },
+      outputs: ["document"],
+      uses: ["notion"],
     },
   },
   {
@@ -292,6 +315,8 @@ export const ROLES: readonly Role[] = [
         ko: "지난주에 나온 업계 소식을 정리합니다",
         en: "Summarize last week’s industry news",
       },
+      outputs: ["document"],
+      uses: ["notion"],
     },
   },
   {
@@ -337,6 +362,8 @@ export const ROLES: readonly Role[] = [
         ko: "늦는 배송과 모자란 재고를 알립니다",
         en: "Report late deliveries and low stock",
       },
+      outputs: ["todo"],
+      uses: ["notion", "asana"],
     },
   },
   {
@@ -377,6 +404,8 @@ export const ROLES: readonly Role[] = [
         ko: "기다리는 풀 리퀘스트를 정리합니다",
         en: "List the pull requests waiting for review",
       },
+      outputs: [],
+      uses: ["github"],
     },
   },
   {

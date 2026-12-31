@@ -566,7 +566,7 @@ export function Editor({
                           : t("automations.hoursBetween")
                         : t("automations.at")}
                     </span>
-                    <span className="relative flex">
+                    <span className="flex">
                       {byInterval ? (
                         <Input
                           type="number"
@@ -579,7 +579,11 @@ export function Editor({
                           className="h-9 w-28"
                         />
                       ) : (
-                        <TimeField value={at} change={(at) => change({ at })} />
+                        <TimeField
+                          aria-label={t("automations.at")}
+                          value={at}
+                          change={(at) => change({ at })}
+                        />
                       )}
                     </span>
                   </label>

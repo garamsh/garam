@@ -344,7 +344,6 @@ func TestNoBotsTokenSetsAConnectorsValueOrPressesAnAsk(t *testing.T) {
 	}
 }
 
-
 // Every operation of email says here whose it is, so that one added or
 // given to a bot later fails until somebody decides it. A registered
 // bot's credential names no run, so it reads no email (ADR-0482
@@ -401,7 +400,6 @@ func TestEveryEmailOperationSaysWhoseItIs(t *testing.T) {
 		}
 	}
 }
-
 
 // Where a connection's content came from is garam's to say: an answer, a
 // card and a run carry it, and no request does. A press names what was

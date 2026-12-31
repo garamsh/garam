@@ -16,8 +16,7 @@ import (
 )
 
 // RemoteScreenService is what Settings' Devices screen reads and does.
-// Only a build that has remote use binds it, so that the page offers the
-// screen only where Built answers.
+// The page offers the screen only where Offered answers yes.
 type RemoteScreenService struct {
 	remote remote.Service
 	// name is what the other devices are to call this PC.
@@ -105,8 +104,9 @@ type RemoteApproval struct {
 	Ends int64
 }
 
-// Built says that this build has remote use.
-func (s *RemoteScreenService) Built(context.Context) bool { return true }
+// Offered says whether the page shows remote use: where this PC has it
+// on for who is signed in, or garam answers that it offers it to them.
+func (s *RemoteScreenService) Offered(ctx context.Context) bool { return s.remote.Offered(ctx) }
 
 // Status is how remote use stands.
 func (s *RemoteScreenService) Status(ctx context.Context) (RemoteStatus, error) {

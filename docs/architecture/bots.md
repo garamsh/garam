@@ -77,7 +77,9 @@ How garam-server stores, wakes and judges these is garam-server's
   answer them, and then a restricted task. Its answer and its posts
   follow the connector's value, and what it read goes within 3 days. A
   private channel is given to a bot by somebody who is in it, and its
-  name is shown to nobody else.
+  name is shown to nobody else. The link, the channels and the kind
+  `slack` of a run and of an Inbox row are in the contract
+  ([api-surface.md](./api-surface.md) §The surfaces).
 - **Decided, not built: every member sees what the organization's bots
   finished and what waits**
   ([ADR-0490](./adr/0490-every-member-sees-how-much-the-organizations-bots-finished-and-that-one-waits-for-a-person-and-what-a-task-is-stays-with-who-is-in-it.md)):

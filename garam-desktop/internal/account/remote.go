@@ -204,7 +204,8 @@ func (r Remote) Standing(ctx context.Context) (devices.Standing, error) {
 	if err != nil {
 		return devices.Standing{}, err
 	}
-	if got == nil {
+	// An answer that names nobody is not garam's yes.
+	if got == nil || got.Account == "" {
 		return devices.Standing{}, unread("where the list of devices stands", errNoBody)
 	}
 	if err := r.Client.session.KnownAs(got.Account); err != nil {

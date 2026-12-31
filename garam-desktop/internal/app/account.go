@@ -64,6 +64,10 @@ type AccountHooks struct {
 	// SignedOut runs when the session ends or another account signs in,
 	// with the decisions of the last one's organizations dropped.
 	SignedOut func()
+	// Another runs where who is signed in may now be another: at each
+	// sign-out and sign-in, but not one that the same person alone could
+	// have made (FinishSignInAs).
+	Another func()
 }
 
 // NewAccountService returns the service over client, which keeps the
@@ -148,6 +152,7 @@ func (s *AccountService) SignInEnded(ctx context.Context) (bool, error) {
 	// What a sign-out stops is stopped once.
 	if s.over.CompareAndSwap(false, true) {
 		s.signedOut(true)
+		s.another()
 		s.gate.Reset()
 		s.speech.Reset()
 	}
@@ -167,17 +172,19 @@ func (s *AccountService) StartSignIn(ctx context.Context) (account.SignIn, error
 
 // FinishSignIn waits for the browser to come back from the sign-in.
 func (s *AccountService) FinishSignIn(ctx context.Context) error {
-	return s.finishSignIn(ctx, s.client.FinishSignIn)
+	return s.finishSignIn(ctx, s.client.FinishSignIn, false)
 }
 
 // FinishSignInAs is s's FinishSignIn for a person alone: another's
 // changes nothing. It is a function rather than a method so the page's
 // bindings do not carry it.
 func FinishSignInAs(ctx context.Context, s *AccountService, person string) error {
-	return s.finishSignIn(ctx, func(ctx context.Context) error { return s.client.FinishSignInAs(ctx, person) })
+	return s.finishSignIn(ctx, func(ctx context.Context) error { return s.client.FinishSignInAs(ctx, person) }, true)
 }
 
-func (s *AccountService) finishSignIn(ctx context.Context, finish func(context.Context) error) error {
+// finishSignIn does what a sign-in does. same says that finish lets the
+// person signed in before through and nobody else.
+func (s *AccountService) finishSignIn(ctx context.Context, finish func(context.Context) error, same bool) error {
 	if err := s.beforeSignIn(ctx); err != nil {
 		return err
 	}
@@ -200,6 +207,9 @@ func (s *AccountService) finishSignIn(ctx context.Context, finish func(context.C
 	if s.hooks.SignedIn != nil {
 		// The bots made or deleted while signed out are put right now.
 		s.hooks.SignedIn(context.WithoutCancel(ctx))
+	}
+	if !same {
+		s.another()
 	}
 	return forgotten
 }
@@ -225,6 +235,7 @@ func (s *AccountService) SignOut(ctx context.Context) (SignedOut, error) {
 	forgotten := s.decisions.Forget(ctx, "")
 	gone := err == nil || s.ended(ctx)
 	s.signedOut(gone)
+	s.another()
 	// The session is gone or going; the settings are not the next
 	// person's.
 	s.gate.Reset()
@@ -271,6 +282,12 @@ func (s *AccountService) signedOut(changed bool) {
 	}
 	if s.hooks.SignedOut != nil {
 		s.hooks.SignedOut()
+	}
+}
+
+func (s *AccountService) another() {
+	if s.hooks.Another != nil {
+		s.hooks.Another()
 	}
 }
 

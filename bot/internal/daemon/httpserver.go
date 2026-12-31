@@ -109,6 +109,7 @@ func NewHandler(svc Service, admitted func() []int, owners []int, logger *slog.L
 	route(p+"/accounts/{harness}/{id}", map[string]http.HandlerFunc{
 		http.MethodPut: h.ownerOnly(owners, h.putAccountLabel), http.MethodDelete: h.ownerOnly(owners, h.deleteAccount),
 	})
+	route(p+"/bot-changes", map[string]http.HandlerFunc{http.MethodGet: h.ownerOnly(owners, h.listBotChanges)})
 	route(p+"/credentials/jwks", map[string]http.HandlerFunc{http.MethodGet: h.jwks})
 	route(p+"/state", map[string]http.HandlerFunc{http.MethodGet: h.state})
 	route(p+"/changes", map[string]http.HandlerFunc{http.MethodGet: h.changes})
@@ -145,7 +146,7 @@ const maxLargeBodies = 2
 
 // Serve serves h on listener, each request carrying its connection's peer (T-4), until ctx ends.
 func Serve(ctx context.Context, listener net.Listener, h http.Handler) error {
-	server := &http.Server{Handler: h, ConnContext: v1alpha1.ConnContext, ReadHeaderTimeout: 10 * time.Second}
+	server := &http.Server{Handler: h, ConnContext: connContext, ReadHeaderTimeout: 10 * time.Second}
 	stopped := context.AfterFunc(ctx, func() { _ = server.Close() })
 	defer stopped()
 	if err := server.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
@@ -387,7 +388,7 @@ func (h *handler) putObject(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
-	entry, isNew, err := h.svc.PutObject(r.PathValue("kind"), r.PathValue("name"), body, precondition(r))
+	entry, isNew, err := h.svc.PutObject(r.PathValue("kind"), r.PathValue("name"), body, precondition(r), actor(r))
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -396,7 +397,7 @@ func (h *handler) putObject(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) deleteObject(w http.ResponseWriter, r *http.Request) {
-	if err := h.svc.DeleteObject(r.PathValue("kind"), r.PathValue("name"), r.URL.Query().Get("owner"), precondition(r)); err != nil {
+	if err := h.svc.DeleteObject(r.PathValue("kind"), r.PathValue("name"), r.URL.Query().Get("owner"), precondition(r), actor(r)); err != nil {
 		h.fail(w, r, err)
 		return
 	}
@@ -774,6 +775,21 @@ func (h *handler) listLoginChanges(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	answer(w, http.StatusOK, v1alpha1.List[v1alpha1.LoginChange]{Items: list})
+}
+
+// listBotChanges lists the recorded changes of one Bot (CHG-1).
+func (h *handler) listBotChanges(w http.ResponseWriter, r *http.Request) {
+	name := r.URL.Query().Get("bot")
+	if name == "" {
+		h.fail(w, r, fmt.Errorf("%w: bot names the Bot", ErrInvalidRequest))
+		return
+	}
+	changes, err := h.svc.BotChanges(name)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	answer(w, http.StatusOK, v1alpha1.List[v1alpha1.BotChange]{Items: changes})
 }
 
 // listLeftRecords lists the folders the engine's records of before stayed in (ACCT-8).

@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "지원서 정리하기"
+  en: "Sort applications"
+summary:
+  ko: "조건마다 맞는 곳을 찾아 적습니다"
+  en: "Notes where each requirement is met"
+categories: [docs]
+author: garam
+repository: https://github.com/garamsh/garam
+path: skills/roles/recruiting-sort
+commit: 052e1a8968e2bfb1515ced6af45b1d9c569ff281
+license: MIT
+left: 0

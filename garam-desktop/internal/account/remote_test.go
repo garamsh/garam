@@ -192,6 +192,10 @@ func TestRemote_NamesWhatADeviceActsBy(t *testing.T) {
 	assert.True(t, errorx.IsKind(err, errorx.KindPermissionDenied))
 
 	// An answer that is not in its form is none.
+	r, _ = newRemote(t, map[string]remoteAnswer{"GET /v1/me/remote": {200, `{}`}})
+	_, err = r.Standing(t.Context())
+	assert.True(t, errorx.IsKind(err, errorx.KindUnavailable), "an answer that names nobody is read as none: %v", err)
+
 	r, _ = newRemote(t, map[string]remoteAnswer{"GET /v1/me/remote": {200, `{"account":"a","session":"s","now":"2027-01-15T08:00:00Z","list":{"id":"x","hash":"y","sequence":1}}`}})
 	_, err = r.Standing(t.Context())
 	assert.True(t, errorx.IsKind(err, errorx.KindUnavailable))

@@ -33,12 +33,29 @@ type WorkTaskService struct {
 	orgs OrgWorkTasks
 	// moved says the personal tasks have left the pages.
 	moved func() bool
+	// errands runs this PC's, and is nil where it runs none.
+	errands Errands
+}
+
+// WorkTaskOption sets what a WorkTaskService may be without.
+type WorkTaskOption func(*WorkTaskService)
+
+// WithWorkErrands has an errand just given to a bot of this PC taken at
+// once, rather than at garam's next answer.
+func WithWorkErrands(errands Errands) WorkTaskOption {
+	return func(s *WorkTaskService) { s.errands = errands }
 }
 
 // NewWorkTaskService returns the service. It answers no personal task
 // until moved does.
-func NewWorkTaskService(own worktask.Personal, orgs OrgWorkTasks, moved func() bool) *WorkTaskService {
-	return &WorkTaskService{own: own, orgs: orgs, moved: moved}
+func NewWorkTaskService(
+	own worktask.Personal, orgs OrgWorkTasks, moved func() bool, opts ...WorkTaskOption,
+) *WorkTaskService {
+	s := &WorkTaskService{own: own, orgs: orgs, moved: moved}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 // ofRecords runs a call on the personal tasks.
@@ -143,7 +160,11 @@ func (s *WorkTaskService) Link(ctx context.Context, org, id, link string, versio
 
 // Give has a bot of the person's do a task assigned to them.
 func (s *WorkTaskService) Give(ctx context.Context, org, id, errand, bot, over string) (worktask.Task, error) {
-	return s.orgs.OrgWorkGive(ctx, org, id, errand, bot, over)
+	t, err := s.orgs.OrgWorkGive(ctx, org, id, errand, bot, over)
+	if err == nil && s.errands != nil {
+		s.errands.Touch()
+	}
+	return t, err
 }
 
 // Share lets a task's assignee edit one page the task links.

@@ -35,14 +35,14 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/connectors/keyring"
 	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
 	"github.com/garamsh/garam/garam-desktop/internal/documentask"
-	"github.com/garamsh/garam/garam-desktop/internal/inbox"
-	inboxsqlite "github.com/garamsh/garam/garam-desktop/internal/inbox/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/egress"
 	"github.com/garamsh/garam/garam-desktop/internal/engine"
 	"github.com/garamsh/garam/garam-desktop/internal/engine/lookpath"
 	"github.com/garamsh/garam/garam-desktop/internal/engine/opencode"
 	"github.com/garamsh/garam/garam-desktop/internal/fileserve"
 	"github.com/garamsh/garam/garam-desktop/internal/handover"
+	"github.com/garamsh/garam/garam-desktop/internal/inbox"
+	inboxsqlite "github.com/garamsh/garam/garam-desktop/internal/inbox/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/launched"
 	organizationsqlite "github.com/garamsh/garam/garam-desktop/internal/organization/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
@@ -361,7 +361,7 @@ func main() {
 				app.WithMoved(moving.Moved))),
 			app.Bound(app.NewWorkTaskService(worktask.Personal{
 				Store: cowork.TaskRecords(), People: hub.Participants, Pages: bottool.PersonalCowork{Nodes: cowork},
-			}, signedIn, moving.Moved)),
+			}, signedIn, moving.Moved, app.WithWorkErrands(hub.Errands))),
 			app.Bound(app.NewMyInboxService(inbox.Tasks{Store: cowork.TaskRecords(), People: hub.Participants},
 				inboxsqlite.New(db), signedIn, moving.Moved, time.Now)),
 			app.Bound(app.NewCoworkUnsentService(unsent)),

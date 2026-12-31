@@ -149,6 +149,45 @@ func listedIn(t *testing.T, dir string) bool {
 	return is
 }
 
+// A Linux that is off holds nothing, and one that does not answer may.
+func TestInLinux_TakesBackFromALinuxThatIsOff(t *testing.T) {
+	linux, copied := gatewayDir(t), gatewayDir(t)
+	f, cut := inLinux(t, linux)
+	sluiceIn(t, linux)
+	_, err := egress.NewLinux(copied, f, slog.New(slog.DiscardHandler))
+	require.NoError(t, err)
+	stopped, err := f.Runs(t.Context())
+	require.NoError(t, err)
+	setAll(t, egress.NewInLinux(copied, f, confirmed), []secret.Copy{modelKey("ann")})
+	cut()
+
+	g := egress.NewInLinux(copied, f, confirmed)
+	calls := map[string]func() error{
+		"ready":  func() error { _, err := g.Ready(t.Context()); return err },
+		"usage":  func() error { _, err := g.Usage(t.Context(), copied, "e", 0); return err },
+		"leave":  func() error { return g.Leave(t.Context(), nil, nil) },
+		"unlist": func() error { return g.UnlistModelKeys(t.Context()) },
+	}
+	for name, call := range calls {
+		require.ErrorIs(t, call(), egress.ErrUnreachable, name)
+	}
+	assert.FileExists(t, egresssocket.ModelsFile(copied, "ann"))
+
+	require.NoError(t, stopped())
+	for name, call := range calls {
+		require.NoError(t, call(), name)
+	}
+	ready, err := g.Ready(t.Context())
+	require.NoError(t, err)
+	assert.False(t, ready)
+	assert.False(t, listedIn(t, copied))
+	_, err = g.Set(t.Context(), nil, nil)
+	require.ErrorIs(t, err, egress.ErrUnreachable, "nothing is given to one that is off")
+	require.ErrorIs(t, err, egress.ErrNotRunning)
+	require.ErrorIs(t, g.HoldNoModelKeys(t.Context()), egress.ErrUnreachable)
+	assert.NoFileExists(t, egresssocket.ModelsFile(copied, "ann"))
+}
+
 // The Linux may stand still after it took the table.
 func TestInLinux_WaitsForNoListThatIsNotTaken(t *testing.T) {
 	linux, copied := gatewayDir(t), gatewayDir(t)

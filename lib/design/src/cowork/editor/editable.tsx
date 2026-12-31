@@ -13,6 +13,7 @@ import {
 import { clean, escapeHtml } from "./caret";
 import { composing } from "./composing";
 import { drawLine } from "./safe-html";
+import { tableAt } from "./table";
 
 // A line of text written in place. The DOM holds what is being typed;
 // the value is written back into it only when it changes from outside
@@ -32,6 +33,7 @@ export function Editable({
   placeholder,
   className,
   plain,
+  bare,
   label,
   readOnly,
   ref,
@@ -53,6 +55,9 @@ export function Editable({
   className?: string;
   // A title: no marks.
   plain?: boolean;
+  // Words that are no line of the page: marks are drawn, and the tools
+  // for a line's words leave them alone.
+  bare?: boolean;
   label?: string;
   readOnly?: boolean;
   ref?: Ref<HTMLDivElement | null>;
@@ -103,6 +108,8 @@ export function Editable({
     }
     const lines = text.replace(/\r/g, "").split("\n");
     if (lines.length > 1 && onPasteLines) {
+      // A table goes in whole, so its header is not typed here first.
+      if (tableAt(lines, 0)) return onPasteLines(lines);
       document.execCommand("insertText", false, lines[0]);
       onPasteLines(lines.slice(1));
       return;
@@ -123,7 +130,7 @@ export function Editable({
       spellCheck={false}
       data-placeholder={placeholder}
       data-empty={html === ""}
-      data-marks={plain ? undefined : ""}
+      data-marks={plain || bare ? undefined : ""}
       onInput={(event) => {
         const node = event.currentTarget;
         composing.after(node, () => {

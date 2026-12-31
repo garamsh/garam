@@ -552,3 +552,16 @@ itself.
 | A way for email to start a bot apart from ADR-0481's rule | two rules and two counts for one thing |
 | Showing HTML and its pictures | it tells the sender who read it and when, and draws what they like |
 | A connector to a mailbox somewhere else | it needs a person's account at another company, and the bot would write as that person |
+
+## Errata
+
+- 2027-01-01 — decision 7 says that a bot's own address is a name on a
+  connected domain. That was wrong where the domain is connected for
+  sending alone, which decision 7's forwarding needs: a name chosen
+  there would make the bot a sender of any address of the organization's
+  own, without the right that forwarding takes and without an email that
+  comes back. An address of a bot's own is on a domain that receives.
+- 2027-01-01 — decision 15 takes an answer to the sender of the email a
+  run answers as one that may go at once. That did not reckon with a run
+  that was also given email of somebody else, whom that sender could ask
+  the bot to tell of. Such an answer waits for a press.

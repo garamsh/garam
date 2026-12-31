@@ -323,9 +323,9 @@ test("gives a menu with no list no fold, and keeps its list on its screen", asyn
   expect(inbox.hasAttribute("aria-expanded")).toBe(false);
   expect(inbox.querySelector("svg.lucide-chevron-right")).toBeNull();
   expect(
-    within(screen.getByRole("main")).getByRole("tablist", { name: "Inbox" }),
+    within(screen.getByRole("main")).getByRole("region", { name: "Inbox" }),
   ).toBeDefined();
-  expect(within(spaceMenu()).queryByRole("tablist")).toBeNull();
+  expect(within(spaceMenu()).queryByRole("region")).toBeNull();
 });
 
 test("walks the menu by the keys: Up and Down, Right to fold out, Left to fold", async () => {

@@ -327,3 +327,29 @@ test("shows a person in no organization their own tasks, unmarked", async () => 
   expect(screen.queryByText("Personal")).toBeNull();
   expect(screen.queryByRole("button", { name: "Space" })).toBeNull();
 });
+
+test("opens the task another screen opened it on", async () => {
+  const made = calls({
+    task: vi.fn(async () => ({
+      task: task("a", "acme"),
+      questions: [],
+      comments: [],
+      previews: [],
+    })) as unknown as WorkTaskCalls["task"],
+  });
+  const seen = vi.fn();
+  render(
+    <TasksPage
+      core={core}
+      org="acme"
+      name="Acme"
+      openPage={() => {}}
+      opened="a"
+      seen={seen}
+      calls={made}
+    />,
+  );
+
+  await waitFor(() => expect(made.task).toHaveBeenCalledWith("acme", "a"));
+  expect(seen).toHaveBeenCalled();
+});

@@ -207,7 +207,8 @@ export function InboxScreen({ port }: { port: InboxPort }) {
           )}
         </div>
       </section>
-      <main className="flex min-h-0 min-w-0 flex-1 flex-col">
+      {/* The app's frame holds the page's main landmark. */}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {current ? (
           <InboxPane
             key={current.key}
@@ -219,7 +220,7 @@ export function InboxScreen({ port }: { port: InboxPort }) {
         ) : (
           <InboxChoose line={t("arrivals.choose")} />
         )}
-      </main>
+      </div>
     </div>
   );
 }

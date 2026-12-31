@@ -2,7 +2,7 @@ import { useHeld } from "@garam/design/hooks/use-held";
 import { TaskPagesProvider } from "@garam/design/task-pages/env";
 import { TasksScreen } from "@garam/design/task-pages/screen";
 import type { Word as TaskWord } from "@garam/design/task-pages/words";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import type { CoworkCore, CoworkNode } from "../core/coworkCore";
 import { type WorkTaskCalls, workTaskCalls } from "../core/workTasks";
@@ -33,12 +33,18 @@ export function TasksPage({
   org,
   name,
   openPage,
+  opened,
+  seen,
   calls = workTaskCalls,
 }: {
   core: CoworkCore;
   org: string;
   name: string;
   openPage: (org: string, page: string) => void;
+  // The task another screen opened this one on, and what hears that it
+  // is shown.
+  opened?: string;
+  seen?: () => void;
   calls?: WorkTaskCalls;
 }) {
   const t = useT();
@@ -60,6 +66,11 @@ export function TasksPage({
     [org, name, calls, cowork, own, ownName],
   );
   const [open, choose] = useHeld({ org, screen: "tasks" }, "");
+  useEffect(() => {
+    if (!opened) return;
+    choose(opened);
+    seen?.();
+  }, [opened, choose, seen]);
   // What waits on the page being picked.
   const [picking, setPicking] = useState<{
     done: (page?: CoworkNode) => void;

@@ -11,6 +11,7 @@ import type { Registration } from "../core/registeredBots";
 import { workTaskCalls } from "../core/workTasks";
 import { useFormat, useLanguage, useT } from "../i18n";
 import { message } from "../lib/message";
+import { useBotsHere } from "../lib/platform";
 import type { Word as AppWord } from "../messages.en";
 import { readApplications } from "./applications";
 import { type ArrivalsCalls, arrivalsPort, myInboxCalls } from "./arrivalsPort";
@@ -61,7 +62,9 @@ export function ArrivalsPage({
   const t = useT();
   const { spoken } = useLanguage();
   const format = useFormat();
-  const port = useMemo(
+  // Where no bot runs on this PC there is none to write to.
+  const botsHere = useBotsHere();
+  const read = useMemo(
     () =>
       arrivalsPort(
         calls ?? {
@@ -83,6 +86,10 @@ export function ArrivalsPage({
         (key) => t(key as AppWord),
       ),
     [calls, core, cowork, keeper, account, organizations, t],
+  );
+  const port = useMemo(
+    () => (botsHere ? read : { ...read, compose: undefined }),
+    [read, botsHere],
   );
   const env = useMemo(() => {
     const follow = (link: string) => {

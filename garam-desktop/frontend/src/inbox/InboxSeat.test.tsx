@@ -12,6 +12,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { Paused } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/registeredbot";
 import { Inbox } from "./Inbox";
 import { InboxSeat } from "./InboxSeat";
+import { SeatLinkDialog } from "./SeatLinkDialog";
 import type { Core } from "../core/place";
 import type { SeatView } from "../core/registeredBots";
 import { stubCore } from "../testing/stubCore";
@@ -219,33 +220,35 @@ const organizations = new Map([["o1", "Acme"]]);
 
 // A garam:// address names a request (ADR-0426), which is opened where
 // it is the person's and of an organization they are in.
-test("opens the request an address names, and only the Inbox for any other", async () => {
+test("opens the request an address names, and nothing for any other", async () => {
   const core = stubCore({ seats: async () => [seat({})] });
   const at = async (organization: string, request: string) => {
-    const onLinked = vi.fn();
+    const close = vi.fn();
     render(
-      <Inbox
+      <SeatLinkDialog
         core={core}
-        seats={core}
+        participants={async () => []}
+        link={{ organization, request }}
         organizations={organizations}
-        linked={{ organization, request }}
-        onLinked={onLinked}
+        addAccount={() => {}}
+        close={close}
       />,
     );
-    await waitFor(() => expect(onLinked).toHaveBeenCalledOnce());
+    return close;
   };
 
   await at("o1", "r1");
-  expect(await screen.findByText("Answer the mail.")).toBeDefined();
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByText("Answer the mail.")).toBeDefined();
 
   for (const [organization, request] of [
     ["o1", "r9"],
     ["o2", "r1"],
   ]) {
     cleanup();
-    forgetHeld();
-    await at(organization, request);
-    expect(screen.queryByText("Answer the mail.")).toBeNull();
+    const close = await at(organization!, request!);
+    await waitFor(() => expect(close).toHaveBeenCalled());
+    expect(screen.queryByRole("dialog")).toBeNull();
   }
 });
 

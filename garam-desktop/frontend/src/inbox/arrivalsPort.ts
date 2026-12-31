@@ -49,6 +49,7 @@ const MOVES: readonly string[] = ["assign", "return", "reopen"];
 
 function whatOf(row: inbox.Row): RowWhat {
   const { type, move, event, mentioned } = row.of;
+  if (row.of.source === "seat") return "seat";
   if (row.of.source) return row.kind === "request" ? "permission" : "question";
   if (type === "move" && move) return move as RowWhat;
   if (type === "comment") return mentioned ? "mention" : "comment";

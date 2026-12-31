@@ -1,9 +1,10 @@
 import { ChatCard } from "@garam/design/chat/card/card";
 import { useCallback, useMemo, useState } from "react";
 
+import { Kind } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
 import type { CoworkCore } from "../core/coworkCore";
 import type { HubCore } from "../core/hub";
-import type { Registration } from "../core/registeredBots";
+import type { Registration, SeatView } from "../core/registeredBots";
 import { useT } from "../i18n";
 import { nameOf } from "../lib/names";
 import { usePolled } from "../lib/usePolled";
@@ -12,9 +13,11 @@ import { HeldCommentRequest } from "./HeldComment";
 import { HeldMessage, HeldTaskRequest } from "./HeldMessage";
 import { OwnerAsk } from "./OwnerAsk";
 import { SiteAddressNotice } from "./SiteAddress";
+import { InboxSeat, type SeatCore, seatKey } from "./InboxSeat";
 import { useHeldNames } from "./useHeldNames";
 import { useWaitingReads } from "./useWaitingReads";
 
+const noSeats = async (): Promise<SeatView[]> => [];
 const noRegistrations = async (): Promise<Registration[]> => [];
 
 // What waits on this PC, drawn in the place a row of it is answered:
@@ -26,6 +29,9 @@ export function WaitingAnswer({
   registrations = noRegistrations,
   held: { source, id },
   answered,
+  seats,
+  organizations = new Map(),
+  newAccount = () => {},
 }: {
   core: HubCore;
   cowork?: CoworkCore;
@@ -33,6 +39,12 @@ export function WaitingAnswer({
   held: { source: string; id: string };
   // Told once it was answered, to read the lists again.
   answered: () => void;
+  // The seats of the organizations and their answers, and the names of
+  // the organizations by slug.
+  seats?: SeatCore;
+  organizations?: ReadonlyMap<string, string>;
+  // Goes to Settings' AI accounts.
+  newAccount?: () => void;
 }) {
   const t = useT();
   const waiting = useWaitingReads(core);
@@ -47,6 +59,8 @@ export function WaitingAnswer({
     heldTasks: waiting.heldTasks.data,
     heldComments: waiting.heldComments.data,
   });
+  const seatsRead = usePolled(seats ? seats.seats : noSeats);
+  const seatList = seatsRead.data;
   const [said, say] = useState<string>();
   // The read that had the thing, and then the lists.
   const after = useCallback(
@@ -65,6 +79,27 @@ export function WaitingAnswer({
 
   const body = () => {
     switch (source) {
+      case "seat": {
+        const seat = seatList?.find((one) => seatKey(one) === id);
+        return (
+          seats &&
+          seat && (
+            <InboxSeat
+              key={id}
+              core={seats}
+              seat={seat}
+              organization={
+                organizations.get(seat.organization) ?? seat.organization
+              }
+              bots={(participants ?? []).filter(
+                (one) => one.kind === Kind.KindBot,
+              )}
+              addAccount={newAccount}
+              done={after(seatsRead.refresh)}
+            />
+          )
+        );
+      }
       case "org_card":
       case "card": {
         const card = cards.find((one) => one.id === id);

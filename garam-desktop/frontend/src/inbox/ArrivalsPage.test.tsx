@@ -112,6 +112,7 @@ describe("ArrivalsPage", () => {
       "card",
       "org_card",
       "site_address",
+      "seat",
       "handled",
       "orgs",
       "here",

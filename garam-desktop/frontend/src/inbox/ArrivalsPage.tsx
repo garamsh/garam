@@ -13,6 +13,7 @@ import { message } from "../lib/message";
 import type { Word as AppWord } from "../messages.en";
 import { type ArrivalsCalls, arrivalsPort, myInboxCalls } from "./arrivalsPort";
 import { arrivalsWhen } from "./arrivalsWhen";
+import type { SeatCore } from "./InboxSeat";
 import { WaitingAnswer } from "./WaitingAnswer";
 
 // The links a row or a linked page holds, in the forms garam and this
@@ -27,6 +28,9 @@ export function ArrivalsPage({
   core,
   cowork,
   registrations,
+  seats,
+  organizations,
+  newAccount,
   openTask,
   openPage,
   openChat,
@@ -36,6 +40,10 @@ export function ArrivalsPage({
   core: HubCore;
   cowork: CoworkCore;
   registrations?: () => Promise<Registration[]>;
+  // Without it a seat's request is named and not answered.
+  seats?: SeatCore;
+  organizations?: ReadonlyMap<string, string>;
+  newAccount?: () => void;
   // The space is empty for a task of the person's own.
   openTask: (org: string, task: string) => void;
   openPage: (org: string, page: string, comment?: string) => void;
@@ -86,6 +94,9 @@ export function ArrivalsPage({
             core={core}
             cowork={cowork}
             registrations={registrations}
+            seats={seats}
+            organizations={organizations}
+            newAccount={newAccount}
             held={row.held}
             answered={answered}
           />
@@ -98,6 +109,9 @@ export function ArrivalsPage({
     core,
     cowork,
     registrations,
+    seats,
+    organizations,
+    newAccount,
     openTask,
     openPage,
     openChat,

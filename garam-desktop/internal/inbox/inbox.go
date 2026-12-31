@@ -75,6 +75,8 @@ const (
 	SourceCard    = "card"
 	// SourceOrgCard is a card of a chat with a bot on a cluster.
 	SourceOrgCard = "org_card"
+	// SourceSeat is a seat that waits for the owner's answer.
+	SourceSeat = "seat"
 	SourceAddress = "site_address"
 )
 

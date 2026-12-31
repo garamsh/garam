@@ -12,7 +12,9 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/inbox"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	"github.com/garamsh/garam/garam-desktop/internal/siteaddress"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // OwnerAsked is what bots on this PC wait for the owner to answer.
@@ -36,11 +38,19 @@ type SiteNames interface {
 	List(ctx context.Context) ([]siteaddress.Name, error)
 }
 
+// SeatsHeld are the seats that wait on the owner or hold their bot.
+// RegisteredBotService is it.
+type SeatsHeld interface {
+	Seats(ctx context.Context) ([]registeredbot.SeatView, error)
+}
+
 // OwnerWaiting is everything of this PC's that waits for the owner.
 type OwnerWaiting struct {
 	Asked  OwnerAsked
 	Sites  SiteNames
 	People document.Participants
+	// Seats are the organizations' seats, nil for none.
+	Seats SeatsHeld
 }
 
 // WithWaiting has the Inbox list what waits on this PC.
@@ -227,6 +237,27 @@ func (w *OwnerWaiting) rows(ctx context.Context) (out []inbox.Row, failed []stri
 		row.From = &inbox.Sender{ID: c.Bot, Name: c.BotName, Bot: true, Standing: "in_org"}
 		out = append(out, row)
 	}
+	if w.Seats != nil {
+		asked, cancel := context.WithTimeout(ctx, orgListWait)
+		defer cancel()
+		seats, err := w.Seats.Seats(asked)
+		if errorx.IsKind(err, errorx.KindUnauthenticated) {
+			seats, err = nil, nil
+		}
+		unread(inbox.SourceSeat, err)
+		for _, s := range seats {
+			if !seatWaits(s) {
+				continue
+			}
+			at := s.Terms.At
+			if s.Request != nil {
+				at = s.Request.At
+			}
+			row := waitingRow(inbox.SourceSeat, "request", s.Organization+"/"+s.ID, at)
+			row.Org, row.Title = s.Organization, inbox.FirstLine(s.Terms.Name)
+			out = append(out, row)
+		}
+	}
 	names, err := w.Sites.List(ctx)
 	unread(inbox.SourceAddress, err)
 	for _, n := range names {
@@ -235,6 +266,18 @@ func (w *OwnerWaiting) rows(ctx context.Context) (out []inbox.Row, failed []stri
 		}
 	}
 	return out, failed
+}
+
+// seatWaits says the owner's answer is waited for: a request of the
+// organization's, or later instructions for the bot in the seat.
+func seatWaits(s registeredbot.SeatView) bool {
+	switch s.State {
+	case registeredbot.SeatAsked:
+		return s.Request != nil && s.Request.ByOrganization
+	case registeredbot.SeatFilled:
+		return s.Accepted != nil && s.Declined != s.Terms.Version
+	}
+	return false
 }
 
 func (w *OwnerWaiting) sender(ctx context.Context, id string) *inbox.Sender {

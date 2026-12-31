@@ -20,6 +20,7 @@ export const inboxKo: Record<keyof typeof inboxEn, string> = {
   "inbox.row.card": "봇의 질문",
   "inbox.row.org_card": "봇의 질문",
   "inbox.row.site_address": "비밀을 보낼 주소 확인",
+  "inbox.row.seat": "좌석 요청",
   "inbox.row.handled": "처리됨",
   "inbox.row.orgs": "조직",
   "inbox.row.here": "이 PC",

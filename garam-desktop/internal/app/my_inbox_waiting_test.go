@@ -17,6 +17,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/inbox"
 	inboxsqlite "github.com/garamsh/garam/garam-desktop/internal/inbox/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/siteaddress"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
@@ -241,4 +242,47 @@ func TestMyInboxService_ACardOfABotOnAClusterIsARowOfItsOrganization(t *testing.
 	assert.Equal(t, "acme", row.Org)
 	assert.Equal(t, "Ops", row.From.Name)
 	assert.Equal(t, inbox.TurnYours, row.Turn)
+}
+
+type seatsHeld []registeredbot.SeatView
+
+func (s seatsHeld) Seats(context.Context) ([]registeredbot.SeatView, error) { return s, nil }
+
+func TestMyInboxService_ASeatThatWaitsForTheOwnerIsARow(t *testing.T) {
+	at := time.Date(2027, 1, 1, 9, 0, 0, 0, time.UTC)
+	seat := func(id string, state registeredbot.SeatState, change func(*registeredbot.Seat)) registeredbot.SeatView {
+		s := registeredbot.Seat{
+			Organization: "acme", ID: id, State: state,
+			Terms: registeredbot.Terms{Version: 2, Name: "Support", At: at},
+		}
+		change(&s)
+		return registeredbot.SeatView{Seat: s}
+	}
+	held := seatsHeld{
+		seat("asked", registeredbot.SeatAsked, func(s *registeredbot.Seat) {
+			s.Request = &registeredbot.SeatRequest{ID: "r", ByOrganization: true, At: at}
+		}),
+		seat("applied", registeredbot.SeatApplied, func(s *registeredbot.Seat) {
+			s.Request = &registeredbot.SeatRequest{ID: "r", At: at}
+		}),
+		seat("changed", registeredbot.SeatFilled, func(s *registeredbot.Seat) {
+			s.Accepted = &registeredbot.Terms{Version: 1}
+		}),
+		seat("declined", registeredbot.SeatFilled, func(s *registeredbot.Seat) {
+			s.Accepted, s.Declined = &registeredbot.Terms{Version: 1}, 2
+		}),
+		seat("running", registeredbot.SeatFilled, func(*registeredbot.Seat) {}),
+	}
+	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, db.Close()) })
+	s := app.NewMyInboxService(inbox.Tasks{Store: ownRecords(t).Store, People: ownerAndBots{}},
+		inboxsqlite.New(db), &orgInbox{}, movedTo{is: true}, time.Now,
+		app.WithWaiting(app.OwnerWaiting{Asked: &ownerAsked{}, Sites: siteNames{}, People: ownerAndBots{}, Seats: held}))
+
+	list := inboxList(t, s, false)
+
+	require.ElementsMatch(t, []string{"pc:seat:acme/asked", "pc:seat:acme/changed"}, rowIDs(list.Rows))
+	assert.Equal(t, "Support", list.Rows[0].Title)
+	assert.Equal(t, "acme", list.Rows[0].Org)
 }

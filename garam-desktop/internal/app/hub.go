@@ -49,6 +49,7 @@ import (
 	participantdaemon "github.com/garamsh/garam/garam-desktop/internal/participant/daemon"
 	participantsqlite "github.com/garamsh/garam/garam-desktop/internal/participant/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
+	"github.com/garamsh/garam/garam-desktop/internal/personaltask"
 	permissionsqlite "github.com/garamsh/garam/garam-desktop/internal/permission/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
@@ -212,6 +213,9 @@ type HubParts struct {
 	// Tasks are the pages of that Cowork as its tasks are kept, nil
 	// where Cowork is.
 	Tasks document.TaskPages
+	// TaskRecords are the personal tasks as the bots' tools keep them,
+	// nil where Tasks is.
+	TaskRecords *personaltask.Store
 	// HeldTasks keeps what a bot sends another in a task until the owner
 	// approves it, sealed. Nil keeps none, and refuses what would wait.
 	HeldTasks bottool.HeldStore
@@ -485,7 +489,9 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		// bot's is (ADR-0394 decision 9).
 		coworks.Organization = bottool.MemoryHere{Cowork: coworks.Organization, Here: personal}
 		if tasks != nil {
-			coworks.PersonalTasks = bottool.PersonalTasks{Service: tasks, Cowork: personal}
+			if parts.TaskRecords != nil {
+				coworks.PersonalTasks = bottool.PersonalTasks{Store: parts.TaskRecords, People: participants, Cowork: personal}
+			}
 		}
 		if tasks != nil && parts.Comments != nil {
 			botComments = NewBotComments(parts.Tasks, parts.Comments, tasks, participants)

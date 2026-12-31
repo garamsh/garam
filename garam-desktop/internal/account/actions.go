@@ -15,6 +15,11 @@ const (
 	// actionDocumentComment is a comment on a page and the resolving of a
 	// conversation, which a bot that may not write the page may do.
 	actionDocumentComment = "iam:document.comment"
+	// actionTaskRead and actionTaskWrite are the task routes' reads and
+	// writes (ADR-0475 decision 24); a comment and an answer need the
+	// read alone.
+	actionTaskRead  = "iam:task.read"
+	actionTaskWrite = "iam:task.write"
 	// actionProductRead, actionProductWork and actionProductOrder are
 	// the product board's reads, the work on its items, and the orders.
 	actionProductRead  = "iam:product.read"

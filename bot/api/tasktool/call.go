@@ -28,7 +28,7 @@ type (
 		Title    string   `json:"title"`
 		Body     string   `json:"body"`
 		Due      string   `json:"due"`
-		Parent   string   `json:"parent"`
+		Links    []string `json:"links"`
 		ID       string   `json:"id"`
 		Over     *string  `json:"over"`
 		Question string   `json:"question"`
@@ -54,6 +54,10 @@ type (
 		Question string `json:"question"`
 		Button   *int   `json:"button"`
 		Words    string `json:"words"`
+	}
+	commentArguments struct {
+		ID   string `json:"id"`
+		Body string `json:"body"`
 	}
 	returnArguments struct {
 		overArguments
@@ -123,7 +127,7 @@ func read(ctx context.Context, tasks Tasks, arguments json.RawMessage) (string, 
 	if err != nil {
 		return "", err
 	}
-	return renderPage(p)
+	return renderDetail(p)
 }
 
 func write(ctx context.Context, tasks Tasks, name string, arguments json.RawMessage) (Task, error) {
@@ -181,12 +185,20 @@ func write(ctx context.Context, tasks Tasks, name string, arguments json.RawMess
 			return Task{}, err
 		}
 		return a.move(ctx, tasks, MoveDraft{Move: MoveReturn, Note: a.Reason})
+	case CommentOnTask:
+		var a commentArguments
+		if err := Decode(arguments, &a); err != nil {
+			return Task{}, err
+		}
+		if a.ID == "" || a.Body == "" {
+			return Task{}, fmt.Errorf("%w: a comment names the task's id and has a body", ErrArguments)
+		}
+		return tasks.Comment(ctx, a.ID, a.Body)
 	}
 	return Task{}, fmt.Errorf("there is no task tool %q", name)
 }
 
-// over answers the move a write names, which it may not leave out: an empty one is a page nothing
-// happened to yet.
+// over answers the move a write names, which it may not leave out.
 func (a overArguments) over() (string, error) {
 	if a.ID == "" || a.Over == nil {
 		return "", fmt.Errorf("%w: a write names the task's id and its over, from %s", ErrArguments, ReadTask)
@@ -225,10 +237,10 @@ func give(ctx context.Context, tasks Tasks, arguments json.RawMessage) (Task, er
 		if a.Over != nil || a.Title == "" {
 			return Task{}, fmt.Errorf("%w: a new task has a title, and one that is there has its id and over", ErrArguments)
 		}
-		return tasks.Give(ctx, Draft{Title: a.Title, Body: a.Body, Assignee: to, Due: a.Due, Parent: a.Parent, Ask: ask})
+		return tasks.Give(ctx, Draft{Title: a.Title, Text: a.Body, Assignee: to, Due: a.Due, Links: a.Links, Ask: ask})
 	}
-	if a.Title != "" || a.Body != "" || a.Due != "" || a.Parent != "" {
-		return Task{}, fmt.Errorf("%w: title, body, due and parent are a new task's", ErrArguments)
+	if a.Title != "" || a.Body != "" || a.Due != "" || len(a.Links) > 0 {
+		return Task{}, fmt.Errorf("%w: title, body, due and links are a new task's", ErrArguments)
 	}
 	return overArguments{ID: a.ID, Over: a.Over}.move(ctx, tasks, MoveDraft{Move: MoveAssign, To: to, Ask: ask})
 }

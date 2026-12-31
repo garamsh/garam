@@ -45,6 +45,7 @@ var wokenTargets = map[string][]string{
 	tasktool.ListTasks: nil, tasktool.ReadTask: nil, tasktool.GiveTask: nil,
 	tasktool.TakeTask: {"id"}, tasktool.UpdateTask: {"id"}, tasktool.AskAboutTask: {"id"},
 	tasktool.AnswerTask: {"id"}, tasktool.ReturnTask: {"id"}, tasktool.FinishTask: {"id"},
+	tasktool.CommentOnTask: {"id"},
 }
 
 var errNotWoken = errorx.New(errorx.KindPermissionDenied,

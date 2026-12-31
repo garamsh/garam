@@ -14,6 +14,14 @@ import (
 	"github.com/garamsh/garam/lib/task"
 )
 
+// TaskRecords are the personal tasks kept beside the pages.
+func (s *Store) TaskRecords() *personaltask.Store {
+	if s == nil {
+		return nil
+	}
+	return s.personal
+}
+
 // TaskSources are the pages that are or were a task, those in the trash
 // among them, as the move to task files reads them (ADR-0475
 // decision 20). A page whose kind is no page gives no text, which stays

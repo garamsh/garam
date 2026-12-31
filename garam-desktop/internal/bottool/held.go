@@ -37,7 +37,8 @@ type HeldTask struct {
 	// about a task that stays the bot's.
 	Move cowork.Move `json:"move"`
 	// Page is the task's page, empty for a new task. Title is its title,
-	// and Due and Parent are a new one's alone.
+	// and Due is a new one's alone. Parent is the page a new one that an
+	// earlier version kept was to go under; it is linked in its place.
 	Page  string `json:"page"`
 	Title string `json:"title"`
 	// Body is the page's as the bot wrote this, a new one's or one that
@@ -90,8 +91,10 @@ type keptTask struct {
 	// Reached is the participant the bot's mail to To goes to, whom
 	// approving it for good allows.
 	Reached string `json:"reached"`
+	// Links are what a new task links.
+	Links []string `json:"links,omitempty"`
 	// Comment is set where a comment waits and no task, with the page's
-	// ID and title as the task's.
+	// or the task's ID and title as the task's.
 	Comment *keptComment `json:"comment,omitempty"`
 	// Origin is where the turn that wrote this stood.
 	Origin message.Origin `json:"origin"`
@@ -216,10 +219,10 @@ func (k keptTask) repeats(was keptTask) bool {
 	}
 	if k.Comment != nil || was.Comment != nil {
 		return k.Comment != nil && was.Comment != nil && k.Comment.Thread == was.Comment.Thread &&
-			k.Comment.Body == was.Comment.Body && reflect.DeepEqual(k.Comment.Place, was.Comment.Place)
+			k.Comment.Body == was.Comment.Body && k.Comment.OnTask == was.Comment.OnTask && reflect.DeepEqual(k.Comment.Place, was.Comment.Place)
 	}
 	return k.To == was.To && k.Move == was.Move && k.Version == was.Version && k.Over == was.Over &&
-		k.Parent == was.Parent && k.Title == was.Title && k.Body == was.Body && k.Due == was.Due &&
+		k.Parent == was.Parent && k.Title == was.Title && k.Body == was.Body && k.Due == was.Due && slices.Equal(k.Links, was.Links) &&
 		reflect.DeepEqual(k.Question, was.Question)
 }
 
@@ -465,9 +468,9 @@ func (h *HeldTasks) BeganAway(ctx context.Context, id string) (page string, err 
 // its second answer where the hub reaches none to ask.
 func (h *HeldTasks) did(ctx context.Context, k keptTask) (did, known bool, err error) {
 	switch {
-	case k.Comment != nil && h.coworks.PersonalComments != nil:
+	case k.Comment != nil && !k.Comment.OnTask && h.coworks.PersonalComments != nil:
 		did, err = h.coworks.PersonalComments.Commented(ctx, k.Page, k.ID)
-	case k.Comment == nil && h.coworks.PersonalTasks != nil:
+	case (k.Comment == nil || k.Comment.OnTask) && h.coworks.PersonalTasks != nil:
 		did, err = h.coworks.PersonalTasks.Did(ctx, k.Page, k.ID)
 	default:
 		return false, false, nil
@@ -533,7 +536,7 @@ func (h *HeldTasks) do(ctx context.Context, k keptTask) error {
 	if err != nil {
 		return err
 	}
-	if k.Comment != nil {
+	if k.Comment != nil && !k.Comment.OnTask {
 		return h.comment(ctx, k, registered)
 	}
 	all := h.coworks.tasks(registered)
@@ -548,11 +551,14 @@ func (h *HeldTasks) do(ctx context.Context, k keptTask) error {
 			return errNotHere
 		}
 	}
+	if k.Comment != nil {
+		return h.taskComment(ctx, k, all)
+	}
 	ask := askOf(k.Question)
 	page := k.Page
 	if page == "" {
 		page, err = k.ID, all.GiveApproved(ctx, k.Bot, k.ID, tasktool.Draft{
-			Title: k.Title, Body: k.Body, Assignee: k.To, Due: k.Due, Parent: k.Parent, Ask: ask,
+			Title: k.Title, Text: k.Body, Assignee: k.To, Due: k.Due, Links: k.links(), Ask: ask,
 		})
 	} else {
 		err = all.MoveApproved(ctx, k.Bot, k.ID, k.Page,
@@ -567,6 +573,32 @@ func (h *HeldTasks) do(ctx context.Context, k keptTask) error {
 	if err := h.happened(context.WithoutCancel(ctx), k.Bot, k.To, page, k.Origin); err != nil {
 		slog.WarnContext(ctx, "an approved task was done, and its bot will not be woken by it",
 			"task", k.ID, "bot", k.To, "error", err)
+	}
+	return nil
+}
+
+// links are what the held new task links.
+func (k keptTask) links() []string {
+	if k.Parent == "" {
+		return k.Links
+	}
+	return append(slices.Clone(k.Links), k.Parent)
+}
+
+// taskComment makes the held comment k on a task as its bot, and wakes
+// whom it mentions.
+func (h *HeldTasks) taskComment(ctx context.Context, k keptTask, all Tasks) error {
+	if err := all.CommentApproved(ctx, k.Bot, k.ID, k.Page, k.Comment.Body); err != nil {
+		return err
+	}
+	if k.Organization || h.happened == nil {
+		return nil
+	}
+	for _, to := range k.Comment.Mentions {
+		if err := h.happened(context.WithoutCancel(ctx), k.Bot, to, k.Page, k.Origin); err != nil {
+			slog.WarnContext(ctx, "an approved comment was made, and its bot will not be woken by it",
+				"comment", k.ID, "bot", to, "error", err)
+		}
 	}
 	return nil
 }

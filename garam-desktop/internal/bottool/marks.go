@@ -327,11 +327,11 @@ func (t markedTasks) List(ctx context.Context, done bool) (tasktool.List, error)
 }
 
 // Read implements tasktool.Tasks.
-func (t markedTasks) Read(ctx context.Context, id string) (tasktool.Page, error) {
+func (t markedTasks) Read(ctx context.Context, id string) (tasktool.Detail, error) {
 	// Taken before the read: a change made meanwhile still wakes.
 	upTo, err := t.service.messages.Changes(ctx)
 	if err != nil {
-		return tasktool.Page{}, err
+		return tasktool.Detail{}, err
 	}
 	p, err := t.Tasks.Read(ctx, id)
 	if err != nil {
@@ -340,18 +340,26 @@ func (t markedTasks) Read(ctx context.Context, id string) (tasktool.Page, error)
 	if !t.limited {
 		open, err := t.service.open(ctx, t.call)
 		if err != nil {
-			return tasktool.Page{}, err
+			return tasktool.Detail{}, err
 		}
 		if open {
 			askers, err := t.service.askersOf(ctx, t.call, id)
 			if err != nil {
-				return tasktool.Page{}, err
+				return tasktool.Detail{}, err
 			}
 			if !asks(t.call, askers, p) {
-				return tasktool.Page{}, errWaiting
+				return tasktool.Detail{}, errWaiting
 			}
 			p = askedPage(t.call, askers, p)
 		}
+	}
+	// A turn a wake started is given no words of what a task links.
+	woken, err := t.service.messages.Woken(ctx, t.call.Bot, t.call.Task)
+	if err != nil {
+		return tasktool.Detail{}, err
+	}
+	if woken {
+		p.Links = untitled(p.Links)
 	}
 	if err := t.service.took(ctx, t.call, t.limited, p.Task.ID); err != nil {
 		return p, err
@@ -444,6 +452,34 @@ func (t markedTasks) Answer(
 		}
 	}
 	return answered, nil
+}
+
+// Comment implements tasktool.Tasks. A comment wakes whom it mentions
+// and whoever has the task.
+func (t markedTasks) Comment(ctx context.Context, id, body string) (tasktool.Task, error) {
+	if err := t.mayWrite(ctx, id); err != nil {
+		return tasktool.Task{}, err
+	}
+	if err := t.service.left(ctx, t.call, id); err != nil {
+		return tasktool.Task{}, err
+	}
+	commented, err := t.Tasks.Comment(ctx, id, body)
+	if commented, err = t.wrote(ctx, commented, err); err != nil {
+		return commented, err
+	}
+	told := task.Mentions(body)
+	if has := commented.Assignee.ID; !slices.Contains(told, has) {
+		told = append(told, has)
+	}
+	for _, to := range told {
+		if to == participant.OwnerID {
+			continue
+		}
+		if err := t.tell(ctx, to, commented.ID); err != nil {
+			return commented, err
+		}
+	}
+	return commented, nil
 }
 
 // wrote marks the page of a task that was written, which the answer

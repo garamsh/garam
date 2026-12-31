@@ -1,0 +1,249 @@
+import type {
+  InboxRead,
+  InboxRow,
+  RowWhat,
+  Sender,
+} from "@garam/design/arrivals/model";
+import type { InboxPort } from "@garam/design/arrivals/port";
+
+import { MyInboxService } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
+import type * as inbox from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/inbox";
+import type * as worktask from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/worktask";
+import type { WorkTaskCalls } from "../core/workTasks";
+import { call } from "../cowork/coworkRefusal";
+
+export interface ArrivalsCalls {
+  list: (done: boolean) => Promise<inbox.List>;
+  mark: (marks: inbox.Marks) => Promise<void>;
+  tasks: Pick<WorkTaskCalls, "list" | "task" | "answer" | "comment" | "move">;
+  sendMail: (to: string, body: string, repliedTo: string) => Promise<void>;
+  // Replies to a comment of a page of an organization.
+  replyPage: (
+    org: string,
+    page: string,
+    comment: string,
+    body: string,
+  ) => Promise<void>;
+}
+
+export const myInboxCalls = {
+  list: MyInboxService.List,
+  mark: MyInboxService.Mark,
+};
+
+// What a row of a thing that waits on this PC is headed by where the
+// thing gives no title of its own.
+export type HeldWord = `inbox.row.${string}`;
+
+// How often the lists are read again.
+const EVERY = 5_000;
+
+const TASK = /^(?:task:|grn:[^/]+\/iam\/task\/)([^#]+)/;
+const COMMENT = /\/iam\/document\/([^#]+)#comment=(.+)$/;
+const MOVES: readonly string[] = ["assign", "return", "reopen"];
+
+function whatOf(row: inbox.Row): RowWhat {
+  const { type, move, event, mentioned } = row.of;
+  if (row.of.source) return row.kind === "request" ? "permission" : "question";
+  if (type === "move" && move) return move as RowWhat;
+  if (type === "comment") return mentioned ? "mention" : "comment";
+  if (type === "event")
+    return (event === "mentioned" ? "mention" : event) as RowWhat;
+  if (type === "mail") return "mail";
+  if (type === "request") return "permission";
+  return "question";
+}
+
+function opensOf(row: inbox.Row): InboxRow["opens"] {
+  if (TASK.test(row.link)) return "task";
+  if (row.link.includes("/iam/document/")) return "page";
+  if (row.link.includes("/iam/bot/")) return "chat";
+  return undefined;
+}
+
+const sender = (from: inbox.Sender): Sender => ({
+  id: from.id,
+  name: from.name,
+  bot: from.bot,
+});
+
+// The shared Inbox's port over the core's list of garam's rows and this
+// PC's. `word` says a title or a name in the app's words.
+export function arrivalsPort(
+  calls: ArrivalsCalls,
+  word: (key: string) => string,
+): InboxPort {
+  // The rows as last read, for what a screen's row does not carry.
+  const read = new Map<string, inbox.Row>();
+
+  const model = (row: inbox.Row): InboxRow => {
+    read.set(row.id, row);
+    const source = row.of.source;
+    return {
+      id: row.id,
+      space: row.org
+        ? { id: row.org, name: row.orgName || row.org }
+        : undefined,
+      at: row.at,
+      kind: row.kind as InboxRow["kind"],
+      link: row.link,
+      what: whatOf(row),
+      from: row.from ? sender(row.from) : undefined,
+      title: row.title || (source ? word(`inbox.row.${source}`) : ""),
+      line: row.line || undefined,
+      turn: row.turn === "yours",
+      ask: row.ask
+        ? {
+            buttons: (row.ask.buttons ?? []).map((button) => ({
+              label: button.label,
+              kind: button.kind as "primary" | "default" | "danger",
+            })),
+          }
+        : undefined,
+      outcome: row.outcome
+        ? {
+            by: row.outcome.by ? sender(row.outcome.by) : undefined,
+            at: row.outcome.at,
+            takenBack: row.outcome.takenBack,
+            label:
+              row.outcome.label ||
+              (source && !row.outcome.words
+                ? word("inbox.row.handled")
+                : undefined),
+            words: row.outcome.words || undefined,
+          }
+        : undefined,
+      finishable:
+        row.turn === "yours" && !!row.of.move && MOVES.includes(row.of.move),
+      reply: row.reply as InboxRow["reply"],
+      preview: row.preview as InboxRow["preview"],
+      opens: source ? undefined : opensOf(row),
+      held: source ? { source, id: row.of.id } : undefined,
+      read: row.read,
+      done: row.done,
+      later: row.later || undefined,
+    };
+  };
+
+  const raw = (row: InboxRow) => {
+    const found = read.get(row.id);
+    if (!found) throw new Error("a row that was not read");
+    return found;
+  };
+  // The task a row is of, and the space it is in.
+  const taskOf = (row: InboxRow) => {
+    const id = TASK.exec(row.link)?.[1];
+    if (!id) throw new Error("a row of no task");
+    return [row.space?.id ?? "", id] as const;
+  };
+
+  return {
+    read: async ({ org, done }) => {
+      const [list, tasks] = await Promise.all([
+        call(calls.list(done)),
+        // What is being done is a part of the open list alone, and one
+        // that cannot be read hides no row.
+        done ? undefined : call(calls.tasks.list(false)).catch(() => undefined),
+      ]);
+      const all = (list.rows ?? []).map(model);
+      const waiting = (of: readonly InboxRow[]) =>
+        new Set(
+          of
+            .filter(
+              (row) =>
+                row.turn &&
+                !row.done &&
+                !(row.later && Date.parse(row.later) > Date.now()),
+            )
+            .map((row) => row.link),
+        ).size;
+      const orgs = list.orgs ?? [];
+      const unread: InboxRead["unread"][number][] = orgs
+        .filter((one) => one.state !== "read")
+        .map((one) => ({ id: one.org, name: one.name, why: "failed" }));
+      if (list.orgsUnread)
+        unread.push({
+          id: "orgs",
+          name: word("inbox.row.orgs"),
+          why: "failed",
+        });
+      if (list.hereUnread)
+        unread.push({
+          id: "here",
+          name: word("inbox.row.here"),
+          why: "failed",
+        });
+      const rows = org ? all.filter((row) => row.space?.id === org) : all;
+      return {
+        rows,
+        working: (tasks?.tasks ?? [])
+          .filter(
+            (task) => task.stage === "doing" && (!org || task.org === org),
+          )
+          .map((task) => ({
+            link: task.org
+              ? `grn:${task.org}/iam/task/${task.id}`
+              : `task:${task.id}`,
+            space: task.org
+              ? { id: task.org, name: task.orgName || task.org }
+              : undefined,
+            at: task.last.at,
+            from: sender(task.assignee as inbox.Sender),
+            title: task.title,
+          })),
+        orgs: orgs.map((one) => ({
+          id: one.org,
+          name: one.name,
+          yours: waiting(all.filter((row) => row.space?.id === one.org)),
+        })),
+        yours: org || done ? waiting(rows) : list.yours,
+        unread,
+      };
+    },
+    documents: async (row) => {
+      if (!TASK.test(row.link)) return [];
+      const detail = await call(calls.tasks.task(...taskOf(row)));
+      return (detail.previews ?? []).map((one: worktask.LinkPreview) => ({
+        link: one.link,
+        state: one.state as "read" | "hidden" | "off" | "unavailable",
+        title: one.title || undefined,
+      }));
+    },
+    answer: async (row, { button, words }) => {
+      const question = raw(row).ask?.question;
+      if (!question) throw new Error("a row with no question");
+      await call(
+        calls.tasks.answer(...taskOf(row), question, { button, words }),
+      );
+    },
+    reply: async (row, line) => {
+      if (row.reply === "comment") {
+        await call(
+          calls.tasks.comment(...taskOf(row), crypto.randomUUID(), line),
+        );
+        return;
+      }
+      if (row.reply === "mail") {
+        await call(calls.sendMail(row.from!.id, line, raw(row).of.id));
+      } else {
+        const at = COMMENT.exec(row.link);
+        if (!at) throw new Error("a row of no comment");
+        await call(calls.replyPage(row.space?.id ?? "", at[1]!, at[2]!, line));
+      }
+      // The line went out; a row left behind can be put away by hand.
+      await calls.mark({ ids: [row.id], done: true }).catch(() => {});
+    },
+    finish: async (row) => {
+      const [space, id] = taskOf(row);
+      const { task } = await call(calls.tasks.task(space, id));
+      await call(
+        calls.tasks.move(space, id, { move: "finish", over: task.last.id }),
+      );
+    },
+    mark: (ids, marks) => call(calls.mark({ ids: [...ids], ...marks })),
+    subscribe: (changed) => {
+      const every = setInterval(changed, EVERY);
+      return () => clearInterval(every);
+    },
+  };
+}

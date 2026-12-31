@@ -1,0 +1,119 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { type ArrivalsCalls, arrivalsPort } from "./arrivalsPort";
+
+const row = (over: object = {}) => ({
+  id: "r1",
+  at: "2027-01-01T09:00:00Z",
+  kind: "task",
+  link: "grn:acme/iam/task/t1",
+  of: { type: "move", id: "m1", move: "assign" },
+  turn: "yours",
+  reply: "comment",
+  preview: "read",
+  read: false,
+  done: false,
+  edited: false,
+  deleted: false,
+  org: "acme",
+  orgName: "Acme",
+  ...over,
+});
+
+const held = row({
+  id: "pc:held_task:h1",
+  link: "pc:held_task:h1",
+  of: { type: "request", id: "h1", source: "held_task" },
+  kind: "request",
+  reply: "none",
+  org: undefined,
+});
+
+function port(rows: object[], over: object = {}) {
+  const calls = {
+    list: vi.fn(async () => ({
+      rows,
+      yours: 2,
+      unread: 0,
+      orgs: [{ org: "acme", name: "Acme", state: "read" }],
+      orgsUnread: false,
+      hereUnread: true,
+      moving: false,
+      more: false,
+      ...over,
+    })),
+    mark: vi.fn(async () => {}),
+    tasks: {
+      list: vi.fn(async () => ({ tasks: [] })),
+      task: vi.fn(async () => ({ task: { last: { id: "m9" } } })),
+      answer: vi.fn(async () => ({})),
+      comment: vi.fn(async () => {}),
+      move: vi.fn(async () => ({})),
+    },
+    sendMail: vi.fn(async () => {}),
+    replyPage: vi.fn(async () => {}),
+  };
+  return {
+    calls,
+    port: arrivalsPort(calls as unknown as ArrivalsCalls, (key) => key),
+  };
+}
+
+describe("arrivalsPort", () => {
+  it("gives a row of what waits on this PC no button", async () => {
+    const { port: p } = port([row(), held]);
+    const { rows, orgs, unread } = await p.read({ done: false });
+    expect(rows[1]).toMatchObject({
+      title: "inbox.row.held_task",
+      held: { source: "held_task", id: "h1" },
+      what: "permission",
+      reply: "none",
+    });
+    expect(rows[1]!.ask).toBeUndefined();
+    expect(orgs).toEqual([{ id: "acme", name: "Acme", yours: 1 }]);
+    expect(unread).toEqual([
+      { id: "here", name: "inbox.row.here", why: "failed" },
+    ]);
+  });
+
+  it("answers, comments on and finishes a row's task", async () => {
+    const asked = row({
+      ask: { question: "q1", text: "?", buttons: [] },
+    });
+    const { port: p, calls } = port([asked]);
+    const [first] = (await p.read({ done: false })).rows;
+    await p.answer(first!, { words: "yes" });
+    expect(calls.tasks.answer).toHaveBeenCalledWith("acme", "t1", "q1", {
+      words: "yes",
+    });
+    await p.reply(first!, "a line");
+    expect(calls.tasks.comment).toHaveBeenCalledWith(
+      "acme",
+      "t1",
+      expect.any(String),
+      "a line",
+    );
+    expect(calls.mark).not.toHaveBeenCalled();
+    await p.finish(first!);
+    expect(calls.tasks.move).toHaveBeenCalledWith("acme", "t1", {
+      move: "finish",
+      over: "m9",
+    });
+  });
+
+  it("sends a mail back once and puts its row away", async () => {
+    const mail = row({
+      kind: "mail",
+      link: "grn:acme/iam/bot/b#mail=x",
+      of: { type: "mail", id: "x" },
+      from: { id: "kim", name: "Kim", bot: false, standing: "in_org" },
+      reply: "mail",
+      turn: "none",
+    });
+    const { port: p, calls } = port([mail]);
+    const [first] = (await p.read({ done: false })).rows;
+    await p.reply(first!, "ok");
+    expect(calls.sendMail).toHaveBeenCalledWith("kim", "ok", "x");
+    expect(calls.mark).toHaveBeenCalledWith({ ids: ["r1"], done: true });
+  });
+});

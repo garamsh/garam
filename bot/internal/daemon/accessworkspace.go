@@ -97,7 +97,7 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 	}
 	ctx := r.Context()
 	if t.provider.Isolated != nil {
-		if err := s.dropOtherRoute(ctx, c, t); err != nil {
+		if err := s.takeOtherRoute(ctx, c, t); err != nil {
 			return err
 		}
 	}

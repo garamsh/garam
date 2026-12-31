@@ -208,6 +208,9 @@ type accessServer struct {
 	moves map[workspace.Name]*move
 	// seen is each instance and Bot a pin or a limit is held for, until it is gone.
 	seen map[seenCaller]bool
+	// settled is, by a Bot's identity and attachment, the workspace name whose folder takeOtherRoute
+	// last saw to.
+	settled sync.Map
 }
 
 // seenCaller is one instance's request for one Bot; name and uid are empty for a request that named

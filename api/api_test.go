@@ -114,6 +114,8 @@ var withoutOutsideWords = map[string]string{
 	"listBotSkills":   "what an administrator of the organization gave its bots to follow",
 	"listBotConnectionTools": "what a service the deployment named says of its tools " +
 		"(garam-server ADR-0477 decision 6)",
+	"listBotEmailRunPages": "pages the responsible person picked, listed to a run of email alone " +
+		"(ADR-0482 decision 22)",
 }
 
 // A run that starts by itself is told how many entries a list left out
@@ -373,7 +375,8 @@ func TestEveryEmailOperationSaysWhoseItIs(t *testing.T) {
 		reads  = "      security:\n        - sessionCookie: []\n        - sessionBearer: []\n        - botToken: []\n"
 		status = "      security:\n        - sessionCookie: []\n        - sessionBearer: []\n" +
 			"        - registeredBotCredential: []\n        - botToken: []\n"
-		bot = "      security:\n        - registeredBotCredential: []\n        - botToken: []\n"
+		bot   = "      security:\n        - registeredBotCredential: []\n        - botToken: []\n"
+		token = "      security:\n        - botToken: []\n"
 	)
 	want := map[string]string{
 		"listEmailDomains": person, "connectEmailDomain": person, "getEmailDomain": person,
@@ -385,6 +388,8 @@ func TestEveryEmailOperationSaysWhoseItIs(t *testing.T) {
 		"answerBotEmailSend":  person,
 		"listBotEmailThreads": reads, "getBotEmailThread": reads, "getBotEmailAttachment": reads,
 		"listBotEmailSends": reads, "getBotEmailSend": reads, "getBotEmailSendAttachment": reads,
+		"getBotAutomationPages": person, "setBotAutomationPages": person,
+		"listBotEmailRunPages": token, "getBotEmailRunPage": token,
 		"getBotEmail":  status,
 		"sendBotEmail": bot,
 	}
@@ -520,5 +525,33 @@ func TestOnlyARunsBeginningSaysThatAPersonSpoke(t *testing.T) {
 	}
 	if strings.Contains(all["schemas/BotRunBeginning"], "required: [id, byPerson]") {
 		t.Error("byPerson is required, so that a desktop of before begins no run")
+	}
+}
+
+// The automation on new email and its pages are a person's, and what a run
+// of it may call is a closed list (ADR-0482 decisions 20 to 22).
+func TestARunOfEmailCallsItsListAloneAndNoBotPicksItsPages(t *testing.T) {
+	all := components(t)
+	for _, name := range []string{"schemas/BotAutomation", "schemas/BotAutomationDraft", "schemas/BotAutomationChange"} {
+		if strings.Contains(all[name], "        pages:\n") {
+			t.Errorf("%s has pages, which a bot's token would reach", name)
+		}
+	}
+	scheme := strings.Join(strings.Fields(all["securitySchemes/botToken"]), " ")
+	_, list, _ := strings.Cut(scheme, "A run of the kind `email` may call these operations and no other")
+	list, _, ok := strings.Cut(list, "(ADR-0482")
+	if !ok {
+		t.Fatal("botToken does not list what a run of email may call")
+	}
+	var got []string
+	ids := operations(t, api.OpenAPI)
+	for _, m := range regexp.MustCompile("`(\\w+)`").FindAllStringSubmatch(list, -1) {
+		if _, is := ids[m[1]]; is {
+			got = append(got, m[1])
+		}
+	}
+	want := "getBotEmailThread getBotEmailAttachment sendBotEmail createTask listBotEmailRunPages getBotEmailRunPage"
+	if strings.Join(got, " ") != want {
+		t.Errorf("a run of email may call %q, want %q", got, want)
 	}
 }

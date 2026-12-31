@@ -106,9 +106,11 @@ threads and sends, and of what waits for a press, and garam-server serves
 none of them yet
 ([ADR-0482](./adr/0482-a-bot-may-have-an-address-on-its-organizations-own-email-domain-what-comes-to-it-is-outside-words-and-what-it-sends-goes-at-once-or-by-a-persons-press.md)).
 No bot's token takes an operation that changes a domain or a setting, or
-that answers a send, and a send takes a bot's credential alone. The
-automation on new email and the documents picked for it are not in the
-file.
+that answers a send, and a send takes a bot's credential alone. An
+automation on new email is one of a bot's automations, made and changed by
+the responsible person's session alone; its picked pages have operations
+of their own that no bot's token takes; and what a run of the kind
+`email` may call is a closed list on the bot's token.
 
 Decided, not built: the contract has the operations of a bot's
 connectors, those of an organization's connections as a bot's tools, of

@@ -28,6 +28,21 @@ export interface Composing {
   send(to: string, body: string): Promise<void>;
 }
 
+// One message of an exchange.
+export interface Message {
+  id: string;
+  from: Sender;
+  at: string;
+  // Markdown.
+  text: string;
+  // A warning on the sender, such as one of no organization of the
+  // reader's, and whether the words wait to be asked for.
+  mark?: string;
+  folded?: boolean;
+  // The organizations the message is of.
+  organizations?: readonly string[];
+}
+
 export interface InboxPort {
   // The rows not put away, or with `done` those that were, of one
   // organization or of all. `page` reads on from a read's `more`.
@@ -45,6 +60,9 @@ export interface InboxPort {
   finish(row: InboxRow): Promise<void>;
   // The reader's own marks, as `markMyInbox` takes them.
   mark(ids: readonly string[], marks: Marks): Promise<void>;
+  // The exchange a mail row is one of, oldest first. Without it such a
+  // row shows its own line alone.
+  thread?(row: InboxRow): Promise<readonly Message[]>;
   // Writing a new message. Without it the list offers none.
   compose?: Composing;
   // Says the lists may have changed; returns how to stop.

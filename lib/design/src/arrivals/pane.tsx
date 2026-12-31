@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import { InboxDetailHead } from "../components/inbox";
 import { Button } from "../ui/button";
 import { useEnv } from "./env";
@@ -10,6 +12,7 @@ import { Documents } from "./documents";
 import { type Group, headOf } from "./group";
 import { RowFace } from "./list";
 import { Mentions, Said } from "./said";
+import { Thread } from "./thread";
 
 const headButton =
   "h-9 rounded-row border-foreground/16 px-3 text-sm touch:min-h-11";
@@ -29,8 +32,10 @@ export function InboxPane({
   answered: () => void;
 }) {
   const { t, when, open, headActions, answer } = useEnv();
-  const own = (row: InboxRow) => answer?.(row, answered);
+  // Counts what was sent here, for the exchange to be read again.
+  const [sent, setSent] = useState(0);
   const head = headOf(group);
+  const exchange = head.kind === "mail" && port.thread;
   const several = group.rows.length > 1;
   const name = senderOf(t, head, group.rows) ?? head.space?.name ?? "";
   // News of one link is read as what each said, in the order it came.
@@ -42,7 +47,7 @@ export function InboxPane({
       <InboxDetailHead
         avatar={<RowFace row={head} />}
         name={name}
-        time={several ? undefined : when(head.at)}
+        time={several && !exchange ? undefined : when(head.at)}
         affiliation={
           head.space && <SpaceBadge space={head.space} team={head.from?.team} />
         }
@@ -60,29 +65,60 @@ export function InboxPane({
       </InboxDetailHead>
       <div className="min-h-0 flex-1 overflow-y-auto px-8 py-9">
         <div className="flex max-w-170 flex-col">
-          <h2 className="mb-1.5 text-xl leading-7.5 font-title wrap-anywhere">
-            {titleOf(t, head)}
-          </h2>
-          {(!several || head.ask) && head.line && (
-            <p className="text-read whitespace-pre-wrap wrap-anywhere">
-              <Mentions text={head.line} />
-            </p>
-          )}
-          {said.map((row) => (
-            <Said
-              key={row.id}
-              from={row.from}
-              time={when(row.at)}
-              text={row.line ?? ""}
-            />
-          ))}
-          {own(head) ?? (
-            <AnswerArea
-              key={head.id}
-              row={head}
-              port={answering}
-              answered={answered}
-            />
+          {exchange ? (
+            <>
+              <Thread
+                row={head}
+                load={exchange}
+                subscribe={port.subscribe}
+                read={sent}
+              />
+              <div className="sticky bottom-0 bg-background pb-2 empty:hidden">
+                <AnswerArea
+                  key={head.id}
+                  row={head}
+                  port={answering}
+                  answered={() => {
+                    setSent((was) => was + 1);
+                    answered();
+                  }}
+                />
+                {head.from?.bot && head.reply === "mail" && (
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    {t("arrivals.new.botReadsLater", {
+                      name: head.from.name,
+                    })}
+                  </p>
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              <h2 className="mb-1.5 text-xl leading-7.5 font-title wrap-anywhere">
+                {titleOf(t, head)}
+              </h2>
+              {(!several || head.ask) && head.line && (
+                <p className="text-read whitespace-pre-wrap wrap-anywhere">
+                  <Mentions text={head.line} />
+                </p>
+              )}
+              {said.map((row) => (
+                <Said
+                  key={row.id}
+                  from={row.from}
+                  time={when(row.at)}
+                  text={row.line ?? ""}
+                />
+              ))}
+              {answer?.(head, answered) ?? (
+                <AnswerArea
+                  key={head.id}
+                  row={head}
+                  port={answering}
+                  answered={answered}
+                />
+              )}
+            </>
           )}
           <Links key={`links-${head.id}`} row={head} port={port} />
         </div>

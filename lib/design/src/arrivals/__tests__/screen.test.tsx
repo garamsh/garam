@@ -71,6 +71,45 @@ const line = (name: RegExp) => screen.findByRole("button", { name });
 const pane = () => within(screen.getByRole("main"));
 
 describe("InboxScreen", () => {
+  it("opens a message as the exchange it is one of", async () => {
+    const mail = row({
+      id: "m",
+      link: "mail",
+      kind: "mail",
+      what: "mail",
+      title: "The date is set",
+      from: sender("Yuna"),
+      reply: "mail",
+    });
+    const said = [
+      { id: "1", from: sender("Sam"), at: mail.at, text: "Which day?" },
+      {
+        id: "2",
+        from: sender("Yuna"),
+        at: mail.at,
+        text: "The sixth",
+        mark: "Unknown",
+        folded: true,
+      },
+    ];
+    const thread = vi.fn(async () => said);
+    const port = show([mail], { thread });
+    const user = userEvent.setup();
+    await user.click(await line(/The date is set/));
+    expect(await pane().findByText("Which day?")).toBeTruthy();
+    expect(pane().queryByRole("heading")).toBeNull();
+    // What a stranger wrote waits to be asked for.
+    expect(pane().getByText("The sixth").closest("details")?.open).toBe(false);
+    expect(pane().getByText("Unknown")).toBeTruthy();
+
+    const reads = thread.mock.calls.length;
+    await user.type(pane().getByRole("textbox"), "Good{Enter}");
+    expect(port.reply).toHaveBeenCalledOnce();
+    await waitFor(() =>
+      expect(thread.mock.calls.length).toBeGreaterThan(reads),
+    );
+  });
+
   it("writes a new message to one it reaches, once", async () => {
     const send = vi.fn(async () => {});
     show([], {

@@ -1,0 +1,115 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { OrgBadge } from "../components/inbox";
+import { Markdown } from "../components/markdown";
+import { Rows } from "../components/rows-loading";
+import { OrgUnread } from "../inbox/org-filter";
+import { useEnv } from "./env";
+import { Face } from "./face";
+import type { InboxRow } from "./model";
+import type { InboxPort, Message } from "./port";
+
+/**
+ * The messages exchanged with the one a mail row is from, in the order
+ * they were sent. `read` tells them again after something was sent.
+ */
+export function Thread({
+  row,
+  load,
+  subscribe,
+  read,
+}: {
+  row: InboxRow;
+  load: NonNullable<InboxPort["thread"]>;
+  subscribe: InboxPort["subscribe"];
+  read: number;
+}) {
+  const { t, why } = useEnv();
+  const [messages, setMessages] = useState<readonly Message[]>();
+  const [failed, setFailed] = useState<string>();
+  // The latest row, so that a list read again does not start over.
+  const at = useRef(row);
+  at.current = row;
+  const end = useRef<HTMLDivElement>(null);
+  const again = useCallback(
+    () =>
+      load(at.current).then(
+        (next) => {
+          setMessages(next);
+          setFailed(undefined);
+        },
+        (error: unknown) => setFailed(why(error)),
+      ),
+    [load, why],
+  );
+
+  useEffect(() => {
+    void again();
+  }, [again, row.id, read]);
+  useEffect(() => subscribe?.(() => void again()), [subscribe, again]);
+
+  // A long exchange is opened at its end.
+  const shown = messages !== undefined;
+  useEffect(() => {
+    if (shown) end.current?.scrollIntoView?.({ block: "end" });
+  }, [shown]);
+
+  return (
+    <>
+      {failed && (
+        <OrgUnread
+          line={failed}
+          retry={t("arrivals.retry")}
+          onRetry={() => void again()}
+        />
+      )}
+      {!messages && !failed && <Rows label={t("arrivals.loading")} rows={3} />}
+      {messages?.map((message) => (
+        <Line key={message.id} message={message} />
+      ))}
+      <div ref={end} />
+    </>
+  );
+}
+
+function Line({ message }: { message: Message }) {
+  const { t, when } = useEnv();
+  const text = (
+    <Markdown text={message.text} copyLabel={t("arrivals.thread.copy")} />
+  );
+  return (
+    <div className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-3 py-2 text-sm leading-6">
+      <Face sender={message.from} size={24} />
+      <p className="col-start-2 row-start-1 flex leading-6 font-title">
+        <span className="min-w-0 truncate">{message.from.name}</span>
+        {message.mark && (
+          <span className="ml-2 shrink-0 text-xs text-warn">
+            {message.mark}
+          </span>
+        )}
+        <time className="ml-auto pl-2 text-xs font-normal text-muted-foreground">
+          {when(message.at)}
+        </time>
+      </p>
+      <div className="col-start-2 min-w-0 wrap-anywhere">
+        {message.folded ? (
+          <details>
+            <summary className="cursor-pointer text-muted-foreground">
+              {t("arrivals.thread.show")}
+            </summary>
+            {text}
+          </details>
+        ) : (
+          text
+        )}
+        {!!message.organizations?.length && (
+          <p className="flex flex-wrap gap-2 pt-1 text-xs">
+            {message.organizations.map((name) => (
+              <OrgBadge key={name} name={name} />
+            ))}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -210,12 +210,9 @@ func egressHosts(egress []declaration.EgressPermission) []string {
 
 // resolveEgress resolves each declared host and keeps only the addresses the place's rule allows,
 // answering one rule per kept address (TCP, every port), the hosts that yielded none, and the hosts
-// that did not resolve. pc are the addresses of a PC around this Linux, which are the host's own too.
+// that did not resolve. pc are the addresses of a PC around this Linux, which are refused with their networks.
 func (s *service) resolveEgress(egress []declaration.EgressPermission, pc []netip.Prefix) ([]workspace.EgressRule, []string, []string, error) {
 	host := hostAddresses()
-	for _, network := range pc {
-		host = append(host, network.Addr().Unmap())
-	}
 	resolve := s.egressResolver()
 	var rules []workspace.EgressRule
 	var dropped, failed []string
@@ -234,7 +231,7 @@ func (s *service) resolveEgress(egress []declaration.EgressPermission, pc []neti
 			// Go answers an IPv4 address of /etc/hosts in its IPv6 form.
 			address = address.Unmap()
 			prefix := netip.PrefixFrom(address, address.BitLen())
-			if !placeAllows(address, host) || slices.ContainsFunc(rules, func(r workspace.EgressRule) bool { return r.Prefix == prefix }) {
+			if !placeAllows(address, host) || pcaddress.LeadsInto(pc, address) || slices.ContainsFunc(rules, func(r workspace.EgressRule) bool { return r.Prefix == prefix }) {
 				continue
 			}
 			rules = append(rules, workspace.EgressRule{Prefix: prefix, Protocol: workspace.ProtocolTCP})

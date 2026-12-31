@@ -220,6 +220,9 @@ type chatDelivery struct {
 	} `json:"turn"`
 }
 
+// TokenObtained implements tokenWaiter.
+func (c *ChatSource) TokenObtained() <-chan struct{} { return c.controller.cfg.Identity.Obtained() }
+
 // Next polls the bot's chat until it answers a turn. A poll garam answers 429 answers a *RetryLater.
 //
 // A poll is not cut short when ctx ends: garam may have claimed a turn for it already, spending one of

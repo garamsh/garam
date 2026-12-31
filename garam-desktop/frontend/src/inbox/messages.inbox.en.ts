@@ -168,7 +168,8 @@ export const inboxEn = {
   "assign.unable.engine": "Its engine can’t do this yet",
   "assign.unable.signIn": "Sign in under AI accounts in Settings",
   "assign.unable.unanswered": "The account’s plan could not be confirmed",
-  "assign.unable.developer": "Can’t do this in developer mode",
+  "assign.unable.developer":
+    "Can’t do this while this bot runs without isolation",
   "assign.unable.older": "Update garam-bot on this PC",
   "assign.unable.other": "Can’t do this right now",
   "assign.scope":

@@ -33,6 +33,7 @@ import { ClusterState } from "./ClusterState";
 import { useFormat, useT } from "../i18n";
 import { message } from "../lib/message";
 import { useNames } from "../lib/names";
+import { NotIsolated, useUnisolated } from "./NotIsolated";
 import { administers } from "../core/organization";
 import { PauseDialog } from "./PauseDialog";
 import { PlacedStatus } from "./PlacedStatus";
@@ -257,6 +258,7 @@ export function BotProfile({
   const [askedFor, setAskedFor] = useState<string>();
   const asked = !!bot?.available && askedFor === bot.available.since;
   const called = useNames(core)(name);
+  const unisolated = useUnisolated(core);
   const [tab, setTab] = useHeld<BotTab>(botPageTab(name), "doing");
   if (!bot) {
     return (
@@ -381,6 +383,7 @@ export function BotProfile({
     <BotSettings
       core={core}
       bot={bot}
+      called={called}
       now={now}
       changed={changed}
       restart={() => setAsking("restart")}
@@ -464,6 +467,7 @@ export function BotProfile({
         <BotPage
           avatar={<HubAvatar id={name} size={52} />}
           name={called}
+          mark={unisolated.has(name) && <NotIsolated />}
           about={page.about}
           back={page.back}
           actions={

@@ -168,6 +168,26 @@ func TestUnisolated_ShowsOnTheBotsEntryAndOnThePlace(t *testing.T) {
 	assert.False(t, kept.Place().DeveloperMode, "control")
 }
 
+// The choice outlives what it takes effect on, and the entry says so until it is taken back.
+func TestUnisolated_TheEntrySaysTheChoiceIsKeptThoughItNoLongerTakesEffect(t *testing.T) {
+	_, place, _, kept := turnedOff(t)
+	entryOf := func() v1alpha1.Entry {
+		entry, err := kept.Object(v1alpha1.KindBot, "ada")
+		require.NoError(t, err)
+		return entry
+	}
+	require.True(t, entryOf().IsolationOff, "control")
+
+	putBot(t, kept, "ada", "", `"harness":"codex","auth":"apiKey"`, "")
+
+	require.False(t, kept.Unisolated(place.uid), "control: it takes no effect")
+	assert.False(t, entryOf().Unisolatable)
+	assert.True(t, entryOf().IsolationOff)
+
+	kept.opts.Unisolates = func(string) bool { return false }
+	assert.False(t, entryOf().IsolationOff, "taken back")
+}
+
 // opened is a provider with a run of each Bot it names.
 type opened []string
 

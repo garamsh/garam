@@ -5,5 +5,4 @@ import 'devices_port.dart';
 LineIcon deviceIcon(DeviceKind kind) => switch (kind) {
   DeviceKind.phone => LineIcon.phone,
   DeviceKind.computer => LineIcon.computer,
-  DeviceKind.browser => LineIcon.globe,
 };

@@ -76,9 +76,9 @@ type Wait struct {
 
 // AddWait implements Service.
 func (s *service) AddWait(ctx context.Context, bot, task string, when When) (Wait, error) {
-	// Read before the lock, which no message waits on a daemon for. A
-	// switch after this leaves the wait with the answer of before, and so
-	// drops it.
+	// Read before the lock, which no message waits on a daemon for, and
+	// used where the turn keeps none. A switch after this leaves the
+	// wait with the answer of before, and so drops it.
 	isolation, unread := s.isolationOf(ctx, bot)
 	s.deciding.Lock()
 	defer s.deciding.Unlock()
@@ -86,6 +86,11 @@ func (s *service) AddWait(ctx context.Context, bot, task string, when When) (Wai
 	running, err := s.inHand(ctx, bot, task, "wait")
 	if err != nil {
 		return Wait{}, err
+	}
+	// The wait is of the isolation the turn started under, however the
+	// bot stands by now.
+	if running.UnderKept {
+		isolation, unread = running.Under, nil
 	}
 	// A wait that could wake nobody is refused and not kept.
 	if running.Sends().Outside() {

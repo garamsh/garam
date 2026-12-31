@@ -313,6 +313,11 @@ jobs:
           name: desktop-windows-screen
           path: garam-desktop/packaging/out/first-screen.png
           retention-days: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-windows-package
+          path: garam-desktop/packaging/out/garam.msix
+          retention-days: 1
 
   desktop-macos:
     needs: [changes, desktop-page]
@@ -335,6 +340,11 @@ jobs:
         with:
           name: desktop-macos-screen
           path: garam-desktop/packaging/out/first-screen.png
+          retention-days: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-macos-package
+          path: garam-desktop/packaging/out/garam.dmg
           retention-days: 1
 
   # The one check branch protection needs (#1661). It fails when a job

@@ -58,6 +58,8 @@ type hub struct {
 	sameFor     int
 	reads       int
 	noIsolation bool
+	// isolationIs, where set, answers in the place of the above.
+	isolationIs func(bot string) (string, error)
 	// lost drops the answer of that many gives, which the daemon took.
 	lost int
 	// cut fails every stop before it reaches the daemon, and lostStops
@@ -218,6 +220,9 @@ func (h *hub) start(t *testing.T) {
 		message.WithKeptHere(func(_ context.Context, bot string) (bool, error) { return h.keptHere == bot, h.keptUnknown }),
 		message.WithEngines(h),
 		message.WithIsolation(func(_ context.Context, bot string) (string, error) {
+			if h.isolationIs != nil {
+				return h.isolationIs(bot)
+			}
 			if h.noIsolation {
 				return "", errors.New("unread")
 			}

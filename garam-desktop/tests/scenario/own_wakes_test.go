@@ -50,3 +50,33 @@ func TestOwnWakes_TheAppsHubTakesAWaitWhereIsolationCannotBeTold(t *testing.T) {
 
 	assert.NoError(t, wait(t, s, "mira"))
 }
+
+// switching is a daemon that says how a bot's isolation stands as the
+// test sets it.
+type switching struct {
+	app.SeatPlace
+	stands *string
+}
+
+func (s switching) Isolation(context.Context, string) (string, error) { return *s.stands, nil }
+
+// TestOwnWakes_TheAppsHubDropsAWaitASwitchOvertook holds ADR-0451 for a
+// wait in the hub as the app wires it.
+func TestOwnWakes_TheAppsHubDropsAWaitASwitchOvertook(t *testing.T) {
+	stands := "one"
+	s := beginWith(t, func(p *app.HubParts) { p.Seats = switching{SeatPlace: p.Daemon, stands: &stands} })
+	_, err := s.hub.Participants.CreateBot(t.Context(), participant.NewBot{Name: "mira", SOUL: "You help."})
+	require.NoError(t, err)
+	require.NoError(t, wait(t, s, "mira"))
+	s.deliver(t)
+	held, err := s.hub.Messages.HeldWaits(t.Context())
+	require.NoError(t, err)
+	require.Len(t, held, 1)
+
+	stands = "two"
+	s.deliver(t)
+
+	held, err = s.hub.Messages.HeldWaits(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, held)
+}

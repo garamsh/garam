@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/garamsh/garam/garam-desktop/internal/engine"
+	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
@@ -126,7 +127,11 @@ func isolationOf(seats SeatPlace) func(ctx context.Context, bot string) (string,
 	return func(ctx context.Context, bot string) (string, error) {
 		ctx, cancel := context.WithTimeout(ctx, listWait)
 		defer cancel()
-		return seats.Isolation(ctx, bot)
+		now, err := seats.Isolation(ctx, bot)
+		if errors.Is(err, place.ErrSwitchUnstated) {
+			err = fmt.Errorf("%w: %w", message.ErrIsolationUnstated, err)
+		}
+		return now, err
 	}
 }
 

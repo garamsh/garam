@@ -13,9 +13,9 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 )
 
-// TestTasks_ABotMakesAndChangesShowInTheAppsNewList holds that after the
-// move, what a bot's tools make and change is in the records the app
-// lists personal tasks from (ADR-0475 decision 19).
+// TestTasks_ABotMakesAndChangesShowInTheAppsNewList holds that after
+// the move, what a bot's tools make and change is in the records the
+// app lists personal tasks from (ADR-0475 decision 19).
 func TestTasks_ABotMakesAndChangesShowInTheAppsNewList(t *testing.T) {
 	s, _, store, _ := tasksOfMira(t)
 	ctx := t.Context()
@@ -36,9 +36,9 @@ func TestTasks_ABotMakesAndChangesShowInTheAppsNewList(t *testing.T) {
 }
 
 // TestTasks_ABotAtWorkSinceBeforeTheMoveWritesNoPage holds that a bot
-// that read a task before the move, and calls the tools after it, writes
-// the task's record and never the page it was copied from (ADR-0475
-// decision 20).
+// that read a task before the move, and calls the tools after it,
+// writes the task's record and never the page it was copied from
+// (ADR-0475 decision 20).
 func TestTasks_ABotAtWorkSinceBeforeTheMoveWritesNoPage(t *testing.T) {
 	s, tasks, store, _ := tasksOfMira(t)
 	ctx := t.Context()

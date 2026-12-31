@@ -70,8 +70,8 @@ func TestTasks_ACommentThatBringsSomeoneInWaits(t *testing.T) {
 }
 
 // TestTasks_ALinkedPagesTitleWaitsFromAWokenOrUnsandboxedTurn holds
-// that what a task links names no title to a turn a wake started, nor to
-// a bot with no sandbox, which is given no other's comment either.
+// that what a task links names no title to a turn a wake started, nor
+// to a bot with no sandbox, which is given no other's comment either.
 func TestTasks_ALinkedPagesTitleWaitsFromAWokenOrUnsandboxedTurn(t *testing.T) {
 	d := &noSandbox{}
 	s, tasks, store, sent := tasksOfMira(t, bottool.WithUnisolated(d.of))

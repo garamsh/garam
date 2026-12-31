@@ -362,8 +362,7 @@ How garam-server stores, wakes and judges these is garam-server's
   decision 24): a task is no page, on the PC a sealed record and in an
   organization a row the task routes hold, taking `iam:task.read` and
   `iam:task.write`. **Decided, not built:** `list_inbox` answers one
-  shape of row with the bot's mail in it, and the tools are served where
-  an organization has Cowork off, where no Cowork tool is.
+  shape of row with the bot's mail in it.
 
   The task tools are `bot/api/tasktool`'s, the same at every place that
   serves them. Each write names the task's last move as the bot read

@@ -50,14 +50,14 @@ func (g *Gateway) give(ctx context.Context, path string, err error) error {
 	if err != nil {
 		return err
 	}
-	return g.linux.Put(ctx, filepath.Base(path), content)
+	return called(g.linux.Put(ctx, filepath.Base(path), content))
 }
 
 // take removes the file at path, from garam's Linux first.
 func (g *Gateway) take(ctx context.Context, path string) error {
 	if g.linux != "" {
 		if err := g.linux.Remove(ctx, filepath.Base(path)); err != nil {
-			return err
+			return called(err)
 		}
 	}
 	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {

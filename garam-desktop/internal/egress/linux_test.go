@@ -88,6 +88,15 @@ func TestInLinux_GivesTheLinuxTheTableAndTheBotsFiles(t *testing.T) {
 		return is
 	}
 	assert.True(t, listed())
+	// A list that is not written has none count as written.
+	unwritten := egresssocket.HostsFile(copied, "bob")
+	require.NoError(t, os.Remove(unwritten))
+	require.NoError(t, os.Mkdir(unwritten, 0o700))
+	require.Error(t, g.Again(t.Context()))
+	assert.False(t, listed())
+	require.NoError(t, os.Remove(unwritten))
+	require.NoError(t, g.Again(t.Context()))
+	assert.True(t, listed())
 	require.NoError(t, g.UnlistModelKeys(t.Context()))
 	assert.False(t, listed())
 
@@ -110,7 +119,9 @@ func TestInLinux_GivesTheLinuxTheTableAndTheBotsFiles(t *testing.T) {
 	require.ErrorIs(t, err, egress.ErrUnreachable)
 	_, err = egress.NewInLinux(copied, f, confirmed).Drop(t.Context(), "claude", "ann")
 	require.ErrorIs(t, err, egress.ErrUnreachable)
-	require.Error(t, g.UnlistModelKeys(t.Context()))
+	require.ErrorIs(t, g.UnlistModelKeys(t.Context()), egress.ErrUnreachable)
+	require.ErrorIs(t, g.HoldNoModelKeys(t.Context()), egress.ErrUnreachable)
+	require.ErrorIs(t, egress.NewInLinux(gatewayDir(t), f, confirmed).HoldNoModelKeys(t.Context()), egress.ErrUnreachable, "a list that is given")
 	_, err = g.Usage(t.Context(), copied, "", 0)
 	require.ErrorIs(t, err, egress.ErrUnreachable)
 }

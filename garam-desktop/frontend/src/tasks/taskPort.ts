@@ -230,11 +230,12 @@ export function taskPort(
     },
     people: async (personal) =>
       (await (personal || !org ? mine() : everyone())).map(
-        ({ id, name, bot, look }) => ({
+        ({ id, name, bot, look, you }) => ({
           id,
           name,
           bot,
           look,
+          you,
         }),
       ),
     create: async (draft) => {

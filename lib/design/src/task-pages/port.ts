@@ -2,6 +2,7 @@
 // Who may do what is the platform's answer alone.
 import type { Answer } from "../arrivals/port";
 import type {
+  Assignable,
   Draft,
   LinkPreview,
   MoveKind,
@@ -38,7 +39,7 @@ export interface TaskPort {
   beside?: string;
   // Who a task of this organization, or one of the reader's own, may be
   // given to.
-  people(personal?: boolean): Promise<readonly Sender[]>;
+  people(personal?: boolean): Promise<readonly Assignable[]>;
   create(draft: Draft): Promise<readonly Unshared[]>;
   // The reader's own bots, and handing one a task.
   myBots(): Promise<readonly Sender[]>;

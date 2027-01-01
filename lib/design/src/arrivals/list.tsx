@@ -61,6 +61,7 @@ export function InboxLines({
   openTask,
   mark,
   more,
+  partial,
 }: {
   sections: Sections;
   done: {
@@ -76,6 +77,8 @@ export function InboxLines({
   openTask: (task: OwnTask) => void;
   mark: (rows: readonly InboxRow[], marks: Marks) => void;
   more?: () => void;
+  // Not all of it was read, so nothing is said to be missing.
+  partial?: boolean;
 }) {
   const { t } = useEnv();
   const { yours, news } = sections;
@@ -139,7 +142,7 @@ export function InboxLines({
   const empty = parts.length === 0 && done.groups.length === 0;
   return (
     <div className="flex min-w-0 flex-col" onKeyDown={walk}>
-      {empty && (
+      {empty && !partial && (
         <p role="note" className="px-3 py-2 text-sm text-muted-foreground">
           {t("arrivals.empty")}
         </p>

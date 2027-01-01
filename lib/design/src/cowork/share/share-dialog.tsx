@@ -50,10 +50,13 @@ function RolePick({
   role,
   set,
   remove,
+  pageOnly,
 }: {
   role: Role;
   set: (r: Role) => void;
   remove?: () => void;
+  // A grant of one page alone is not one to manage by (ADR-0377).
+  pageOnly?: boolean;
 }) {
   const { t } = useT();
   const { shareRoles = ROLES } = useEnv();
@@ -64,12 +67,14 @@ function RolePick({
         <ChevronDownIcon className="size-3.5" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-auto min-w-40">
-        {shareRoles.map((r) => (
-          <DropdownMenuItem key={r} onSelect={() => set(r)}>
-            {t(`role.${r}`)}
-            {r === role && <CheckIcon className="ml-auto size-4" />}
-          </DropdownMenuItem>
-        ))}
+        {shareRoles
+          .filter((r) => !pageOnly || r !== "manage")
+          .map((r) => (
+            <DropdownMenuItem key={r} onSelect={() => set(r)}>
+              {t(`role.${r}`)}
+              {r === role && <CheckIcon className="ml-auto size-4" />}
+            </DropdownMenuItem>
+          ))}
         {remove && (
           <>
             <DropdownMenuSeparator />
@@ -381,6 +386,7 @@ export function ShareDialog({
               {manages ? (
                 <RolePick
                   role={g.role}
+                  pageOnly={g.pageOnly}
                   set={(role) =>
                     write(
                       grants.map((x) => (x.who === g.who ? { ...x, role } : x)),

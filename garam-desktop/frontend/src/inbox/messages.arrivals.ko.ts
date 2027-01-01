@@ -11,7 +11,8 @@ export const arrivalsKo: Record<keyof typeof arrivalsEn, string> = {
   "arrivals.new": "새 메시지",
   "arrivals.new.to": "받는 이",
   "arrivals.new.text": "메시지",
-  "arrivals.new.noOne": "지금 메시지를 받을 수 있는 상대가 없습니다",
+  "arrivals.new.noOne":
+    "메시지는 이 PC에 있는 내 봇에게 보냅니다. 아직 봇이 없습니다.",
   "arrivals.new.botReadsLater":
     "{name}의 다음 작업 때 읽힙니다. 바로 답을 받으려면 채팅으로 이야기하세요.",
   "arrivals.new.cancel": "취소",

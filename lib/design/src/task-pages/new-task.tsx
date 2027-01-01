@@ -183,6 +183,7 @@ export function NewTask({
         )}
         {pickDocument && !written.personal && (
           <Chip
+            aria-label={t("taskPages.draft.link")}
             onClick={() => {
               void pickDocument().then((picked) => {
                 if (picked)
@@ -197,7 +198,7 @@ export function NewTask({
             }}
           >
             <PaperclipIcon aria-hidden />
-            {t("taskPages.draft.link")}
+            {t("taskPages.draft.linkChip")}
           </Chip>
         )}
         <AddButton draft={draft} />

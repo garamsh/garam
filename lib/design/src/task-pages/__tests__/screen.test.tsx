@@ -42,7 +42,10 @@ function show(
     answer: vi.fn(async () => {}),
     comment: vi.fn(async () => {}),
     link: vi.fn(async () => {}),
-    people: vi.fn(async () => [person("Sam"), person("Jin", true)]),
+    people: vi.fn(async () => [
+      person("Jin", true),
+      { ...person("Sam"), you: true },
+    ]),
     create: vi.fn(async () => []),
     myBots: vi.fn(async () => [person("Roa", true)]),
     give: vi.fn(async () => []),
@@ -414,6 +417,73 @@ describe("TasksScreen", () => {
     expect(
       screen.getAllByRole("button", { name: "taskPages.new" }),
     ).toHaveLength(1);
+  });
+
+  it("neither counts nor calls empty what it did not all read", async () => {
+    show([], {
+      list: vi.fn(async () => ({
+        tasks: [],
+        unread: [{ id: "o", name: "Acme", why: "failed" as const }],
+      })),
+    });
+    expect(
+      await screen.findByText("taskPages.orgFailed Acme"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("taskPages.empty")).toBeNull();
+    expect(screen.queryByRole("button", { name: "taskPages.new" })).toBeNull();
+    expect(screen.queryByRole("tab")).toBeNull();
+  });
+
+  it("does not count the tasks listed beside an organization it did not read", async () => {
+    show([task()], {
+      list: vi.fn(async () => ({
+        tasks: [task()],
+        unread: [{ id: "o", name: "Acme", why: "failed" as const }],
+      })),
+    });
+    const tabs = await screen.findAllByRole("tab");
+    expect(tabs.map((one) => one.textContent)).toEqual([
+      "taskPages.open",
+      "taskPages.done",
+    ]);
+    await userEvent.click(tabs[1]);
+    expect(screen.queryByText("taskPages.empty")).toBeNull();
+  });
+
+  it("gives a new task to the reader, and to no one once the chosen one is gone", async () => {
+    let people = [person("Jin", true), { ...person("Sam"), you: true }];
+    const port = show([task()], {
+      beside: "Acme",
+      people: vi.fn(async () => people),
+    });
+    await userEvent.click(await button("taskPages.new"));
+    const to = () =>
+      screen.getByRole("combobox", { name: "taskPages.draft.assignee" });
+    await waitFor(() => expect(to()).toHaveTextContent("Sam"));
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "taskPages.draft.title" }),
+      "Plan",
+    );
+    await userEvent.click(to());
+    await userEvent.click(screen.getByRole("option", { name: /Jin/ }));
+    people = [{ ...person("Sam"), you: true }];
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(await button("taskPages.new"));
+    await waitFor(async () =>
+      expect(await button("taskPages.create")).toBeDisabled(),
+    );
+    expect(to()).toHaveTextContent("taskPages.draft.assignee");
+    expect(port.create).not.toHaveBeenCalled();
+  });
+
+  it("chooses no one where the reader is not among them", async () => {
+    show([task()], { people: vi.fn(async () => [person("Jin", true)]) });
+    await userEvent.click(await button("taskPages.new"));
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "taskPages.draft.title" }),
+      "Plan",
+    );
+    expect(await button("taskPages.create")).toBeDisabled();
   });
 
   it("hands a task back once why is written, and keeps it where that fails", async () => {

@@ -11,7 +11,7 @@ import {
   SelectValue,
 } from "../ui/select";
 import { useEnv } from "./env";
-import type { Draft, Sender, Unshared } from "./model";
+import type { Assignable, Draft, Unshared } from "./model";
 import type { TaskPort } from "./port";
 
 // The platform's limits of a task and of a question's buttons.
@@ -70,7 +70,7 @@ export function useDraft({
   // Who was read, and for which side of the window.
   const [known, setKnown] = useState<{
     personal: Written["personal"];
-    all: readonly Sender[];
+    all: readonly Assignable[];
   }>();
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState<string>();
@@ -91,9 +91,12 @@ export function useDraft({
   }, [open, port, why, written.personal]);
 
   const people = known?.personal === written.personal ? known.all : [];
-  const assignee =
-    people.find((one) => one.id === written.assignee) ?? people[0];
-  const ready = !!written.title.trim() && !sending;
+  // The reader until another is chosen. One who is gone from the list is
+  // chosen no longer, and no one else takes their place.
+  const assignee = people.find((one) =>
+    written.assignee ? one.id === written.assignee : one.you,
+  );
+  const ready = !!written.title.trim() && !!assignee && !sending;
 
   const clear = () => {
     setWritten(blank(links));
@@ -101,7 +104,7 @@ export function useDraft({
   };
 
   const create = async () => {
-    if (!ready) return;
+    if (!ready || !assignee) return;
     setSending(true);
     setFailed(undefined);
     const labels = written.buttons.map((label) => label.trim()).filter(Boolean);
@@ -109,7 +112,7 @@ export function useDraft({
       id: written.id,
       title: written.title.trim(),
       text: written.text.trim() || undefined,
-      assignee: assignee?.id,
+      assignee: assignee.id,
       due: written.due,
       links: written.links.map((one) => one.link),
       buttons: labels.map((label, place) => ({
@@ -164,9 +167,9 @@ export function AssigneeSelect({ draft }: { draft: Writing }) {
     >
       <SelectTrigger
         aria-label={t("taskPages.draft.assignee")}
-        className={chipClass(true)}
+        className={chipClass(!!draft.assignee)}
       >
-        <SelectValue />
+        <SelectValue placeholder={t("taskPages.draft.assignee")} />
       </SelectTrigger>
       <SelectContent>
         {draft.people.map((one) => (
@@ -227,11 +230,12 @@ export function AddButton({ draft }: { draft: Writing }) {
   const { t } = useEnv();
   return (
     <Chip
+      aria-label={t("taskPages.draft.addButton")}
       disabled={draft.written.buttons.length >= BUTTONS}
       onClick={() => draft.write({ buttons: [...draft.written.buttons, ""] })}
     >
       <PlusIcon aria-hidden />
-      {t("taskPages.draft.addButton")}
+      {t("taskPages.draft.addButtonChip")}
     </Chip>
   );
 }

@@ -60,6 +60,7 @@ const WIDE = "hidden @6xl:flex";
 export function TaskTable({
   tasks,
   beside,
+  partial,
   busy,
   narrow,
   setNarrow,
@@ -71,6 +72,8 @@ export function TaskTable({
   // The organization's name, where the reader's own tasks are among
   // its tasks.
   beside?: string;
+  // Not all of them were read, so none is counted or said to be missing.
+  partial?: boolean;
   // The tasks a move of which is on its way.
   busy: ReadonlySet<string>;
   // What the list is narrowed to, kept by the screen: a new task
@@ -152,13 +155,15 @@ export function TaskTable({
           {(["open", "done"] as const).map((key) => (
             <TabsTrigger key={key} value={key} className={PAGE_TAB}>
               {t(`taskPages.${key}`)}
-              <span className="text-xs font-normal text-muted-foreground tabular-nums">
-                {
-                  tasks.filter(
-                    (task) => (task.stage === "done") === (key === "done"),
-                  ).length
-                }
-              </span>
+              {!partial && (
+                <span className="text-xs font-normal text-muted-foreground tabular-nums">
+                  {
+                    tasks.filter(
+                      (task) => (task.stage === "done") === (key === "done"),
+                    ).length
+                  }
+                </span>
+              )}
             </TabsTrigger>
           ))}
         </TabsList>
@@ -313,7 +318,7 @@ export function TaskTable({
           </div>
         ))}
       </div>
-      {shown.length === 0 && (
+      {shown.length === 0 && !(partial && tab.length === 0) && (
         <p
           role="note"
           className="px-3 py-6 text-center text-sm text-muted-foreground"

@@ -315,6 +315,22 @@ describe("InboxScreen", () => {
     );
   });
 
+  it("does not say nothing came where an organization was not read", async () => {
+    show([], {
+      read: vi.fn(async () =>
+        read({
+          rows: [],
+          yours: 0,
+          unread: [{ id: "o", name: "Acme", why: "failed" as const }],
+        }),
+      ),
+    });
+    expect(
+      await screen.findByText("arrivals.orgFailed Acme"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("arrivals.empty")).toBeNull();
+  });
+
   it("does not send on the Enter that ends a syllable", async () => {
     const port = show([question]);
     await userEvent.click(await line(/Two minutes/));

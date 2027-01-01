@@ -17,15 +17,21 @@ const (
 	// LoginBlocked is one that the person is to allow in the system's
 	// settings.
 	LoginBlocked LoginState = "blocked"
+	// LoginNotSetUp is one that is chosen on and not registered, for
+	// garam's Linux is not set up.
+	LoginNotSetUp LoginState = "notSetUp"
 )
 
 // Item is the login item of the holder, which macOS keeps.
 type Item interface {
-	// Register has it start at sign-in. The system may then hold it back
-	// until the person allows it.
+	// Register has it start at sign-in, and macOS starts it at once. The
+	// system may hold it back until the person allows it.
 	Register() error
-	// Unregister is nil where it was not registered.
+	// Unregister ends it where it runs, and is nil where it was not
+	// registered.
 	Unregister() error
+	// Registered says whether it is, the held back one too.
+	Registered() bool
 	// Blocked says whether the person is to allow it.
 	Blocked() bool
 }
@@ -45,6 +51,8 @@ func (l *Login) State() LoginState {
 		return LoginOff
 	case l.Item.Blocked():
 		return LoginBlocked
+	case !l.Item.Registered():
+		return LoginNotSetUp
 	}
 	return LoginOn
 }
@@ -55,24 +63,22 @@ func (l *Login) off() bool {
 	return !errors.Is(err, fs.ErrNotExist)
 }
 
-// Set keeps the person's choice and has the system follow it.
-func (l *Login) Set(on bool) error {
+// keep keeps the person's choice.
+func (l *Login) keep(on bool) error {
 	if !on {
-		if err := os.WriteFile(l.Off, nil, 0o600); err != nil {
-			return err
-		}
-		return l.Item.Unregister()
+		return os.WriteFile(l.Off, nil, 0o600)
 	}
 	if err := os.Remove(l.Off); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	return l.Item.Register()
+	return nil
 }
 
-// SetUp registers it unless the person turned it off.
-func (l *Login) SetUp() error {
+// follow has the system do as the person chose. Unregistering ends a
+// holder, so the caller has none running.
+func (l *Login) follow() error {
 	if l.off() {
-		return nil
+		return l.Item.Unregister()
 	}
 	return l.Item.Register()
 }

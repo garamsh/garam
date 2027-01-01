@@ -72,22 +72,50 @@ func (f Files) Holds() (Holds, error) {
 	return h, err
 }
 
-// removeAll removes the disks, the systems and the key. It is
-// bridge.ErrRuns while a holder is there.
-func (f Files) removeAll(ctx context.Context) (err error) {
-	release, err := f.Folder.Alone(ctx)
-	if err != nil {
+// removingPath is the file that says that all of it is being removed
+// (folders.Linux).
+func (f Files) removingPath() string { return folders.Linux{Disks: f.Disks}.Removing() }
+
+// removing says whether a removal of all of it has not ended. A file that
+// cannot be looked at counts as there.
+func (f Files) removing() bool {
+	_, err := os.Lstat(f.removingPath())
+	return !errors.Is(err, fs.ErrNotExist)
+}
+
+// markRemoving keeps that a removal began.
+func (f Files) markRemoving() error {
+	if err := os.MkdirAll(f.Disks, 0o700); err != nil {
 		return err
 	}
-	defer func() { err = errors.Join(err, release()) }()
-	// A machine of a holder that was killed has the disk a moment longer.
-	if _, statErr := os.Lstat(f.Work()); statErr == nil {
-		runs, err := f.Folder.Runs(ctx, f.Work())
-		if err != nil {
-			return err
-		}
-		defer func() { err = errors.Join(err, runs()) }()
+	return os.WriteFile(f.removingPath(), nil, 0o600)
+}
+
+// hold has no holder run and no machine have the disks until release. It
+// is bridge.ErrRuns while a holder is there.
+func (f Files) hold(ctx context.Context) (release func() error, err error) {
+	// A PC whose holder never ran has no folder of the lock.
+	if err := os.MkdirAll(string(f.Folder), 0o700); err != nil {
+		return nil, err
 	}
+	alone, err := f.Folder.Alone(ctx)
+	if err != nil {
+		return nil, err
+	}
+	// A machine of a holder that was killed has the disk a moment longer.
+	if _, err := os.Lstat(f.Work()); errors.Is(err, fs.ErrNotExist) {
+		return alone, nil
+	}
+	runs, err := f.Folder.Runs(ctx, f.Work())
+	if err != nil {
+		return nil, errors.Join(err, alone())
+	}
+	return func() error { return errors.Join(runs(), alone()) }, nil
+}
+
+// remove removes the disks, the systems, the key and what was kept beside
+// them, and then the mark of the removal. The caller holds (hold).
+func (f Files) remove() error {
 	aside, err := holder.PutAside(f.Logins())
 	if err != nil {
 		return err
@@ -100,11 +128,24 @@ func (f Files) removeAll(ctx context.Context) (err error) {
 	}
 	// The key goes after the disks it opens: one that is left without it is
 	// of no use.
-	why := folders.Linux{Disks: f.Disks}.Why()
-	if err := errors.Join(holder.RemoveDisks(f.Work(), f.Logins()), os.RemoveAll(f.Systems), holder.Unsay(why)); err != nil {
+	at := folders.Linux{Disks: f.Disks}
+	if err := errors.Join(holder.RemoveDisks(f.Work(), f.Logins()), os.RemoveAll(f.Systems), holder.Unsay(at.Why())); err != nil {
 		return err
 	}
-	return f.Key.Remove()
+	if err := f.Key.Remove(); err != nil {
+		return err
+	}
+	// What was left half made, and the person's choice of the login item.
+	left, err := filepath.Glob(filepath.Join(f.Disks, ".new-*"))
+	if err != nil {
+		return err
+	}
+	for _, path := range append(left, at.LoginOff()) {
+		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+	}
+	return os.Remove(f.removingPath())
 }
 
 // Holds is what RemoveAll would remove.
@@ -121,16 +162,30 @@ func (s *Setup) Holds(ctx context.Context) (Holds, error) {
 
 // RemoveAll removes the bots, ends the holder and removes all that
 // garam's Linux has on this PC, the key of the logins and the login item
-// among it. Where a bot is left, nothing of the Linux is removed.
-func (s *Setup) RemoveAll(ctx context.Context) error {
+// among it. Where a bot is left, nothing of the Linux is removed. One
+// that did not end is asked for again: until it did, nothing is set up
+// and no holder holds the Linux.
+func (s *Setup) RemoveAll(ctx context.Context) (err error) {
 	release, err := s.alone()
 	if err != nil {
 		return err
 	}
 	defer release()
-	// While the Linux runs: a bot is deleted by its daemon where it can.
-	if err := s.Bots.RemoveAll(ctx); err != nil {
+	if err := s.Files.markRemoving(); err != nil {
 		return err
+	}
+	// A choice of the login item that was under way ends first.
+	s.login.Lock()
+	s.login.Unlock() //nolint:staticcheck // it is waited for, and nothing is done under it
+	reached, err := s.Bots.Reached(ctx)
+	if err != nil {
+		return err
+	}
+	// While the Linux runs: a bot is deleted by its daemon where it can.
+	if reached {
+		if err := s.Bots.RemoveAll(ctx, true); err != nil {
+			return err
+		}
 	}
 	// One that starts at sign-in would begin again between the two.
 	if err := s.Login.Item.Unregister(); err != nil {
@@ -139,13 +194,36 @@ func (s *Setup) RemoveAll(ctx context.Context) error {
 	if err := s.Holding.Stop(ctx); err != nil {
 		return err
 	}
-	return s.Files.removeAll(ctx)
+	let, err := s.Files.hold(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, let()) }()
+	// With the daemon gone for good: what is forgotten of a bot does not
+	// come back as another's.
+	if !reached {
+		if err := s.Bots.RemoveAll(ctx, false); err != nil {
+			return err
+		}
+	}
+	if err := s.Files.remove(); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.listed = false
+	return nil
 }
+
+var errNotOtherKey = errors.New("the disk of the logins is not of another key")
 
 // SignInAnew puts the disk of the logins aside for a new one and starts
 // the Linux on it. It is the way out of OtherKey, which the person
-// chooses.
+// chooses, and of nothing else.
 func (s *Setup) SignInAnew(ctx context.Context) error {
+	if s.Files.removing() || s.Holding.There() || s.Holding.Why() != holder.WhyOtherKey {
+		return errNotOtherKey
+	}
 	release, err := s.alone()
 	if err != nil {
 		return err
@@ -157,5 +235,5 @@ func (s *Setup) SignInAnew(ctx context.Context) error {
 	if err := holder.SignInAnew(ctx, s.Files.Folder, s.Files.Work(), s.Files.Logins()); err != nil {
 		return err
 	}
-	return s.Holding.Start(ctx)
+	return s.start(ctx)
 }

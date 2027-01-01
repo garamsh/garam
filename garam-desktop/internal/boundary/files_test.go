@@ -22,6 +22,7 @@ var writesInto = []string{"Create", "OpenFile", "Truncate", "WriteFile"}
 // writes into a file of the app's folder that has content.
 var writersInto = map[string]string{
 	"internal/store/store.go OpenFile":                                        "makes the database, which is copied whole",
+	"internal/linuxsetup/files.go WriteFile":                                  "makes a mark, which stays empty",
 	"internal/linuxsetup/login.go WriteFile":                                  "makes a mark, which stays empty",
 	"internal/participant/sqlite/sqlite.go OpenFile":                          "opens a lock, which stays empty",
 	"internal/automation/filestore/filestore.go OpenFile":                     "opens a lock, which stays empty",

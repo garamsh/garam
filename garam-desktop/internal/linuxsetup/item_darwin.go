@@ -43,6 +43,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"unsafe"
+
+	"github.com/garamsh/garam/garam-desktop/internal/holder"
 )
 
 // loginItem is the Item of SMAppService.
@@ -97,6 +99,12 @@ func (i loginItem) Unregister() error {
 	return nil
 }
 
+// Registered implements Item.
+func (i loginItem) Registered() bool {
+	s := i.status()
+	return s == itemEnabled || s == itemRequiresApproval
+}
+
 // Blocked implements Item.
 func (i loginItem) Blocked() bool { return i.status() == itemRequiresApproval }
 
@@ -107,8 +115,8 @@ func OpenHolder(ctx context.Context) error {
 		return fmt.Errorf("find the holder of garam's Linux: %w", err)
 	}
 	// The program is Contents/MacOS/garam-desktop of the app.
-	holder := filepath.Join(filepath.Dir(filepath.Dir(self)), "Library", "LoginItems", "garam-linux-holder.app")
-	out, err := exec.CommandContext(ctx, "/usr/bin/open", "-g", holder).CombinedOutput() //nolint:gosec // a program of this app
+	path := filepath.Join(filepath.Dir(filepath.Dir(self)), "Library", "LoginItems", "garam-linux-holder.app")
+	out, err := exec.CommandContext(ctx, "/usr/bin/open", "-g", path, "--args", holder.ByApp).CombinedOutput() //nolint:gosec // a program of this app
 	if err != nil {
 		return fmt.Errorf("run the holder of garam's Linux: %w: %s", err, out)
 	}

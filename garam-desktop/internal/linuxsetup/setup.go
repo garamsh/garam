@@ -10,6 +10,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -27,6 +29,9 @@ const (
 	Starting    State = "starting"
 	Ready       State = "ready"
 	Failed      State = "failed"
+	// Removing is a removal of all of it that has not ended. Nothing is set
+	// up until RemoveAll ended.
+	Removing State = "removing"
 )
 
 // Reason is why garam's Linux is Failed.
@@ -58,6 +63,11 @@ type Status struct {
 	Got    int64  `json:"got"`
 	Total  int64  `json:"total"`
 	Reason Reason `json:"reason"`
+	// Download is the bytes that a set-up would bring, and Need the room
+	// the PC is to have free for it. Both are said of NotReady, and are 0
+	// while the list of the system did not come.
+	Download int64 `json:"download"`
+	Need     int64 `json:"need"`
 }
 
 // Systems are garam's Linux as it lies on this PC
@@ -71,9 +81,14 @@ type Systems interface {
 
 // Bots are the bots of this PC, as removing it all takes them.
 type Bots interface {
+	// Reached says whether their daemon answers. It fails of one that
+	// answers and is of another release.
+	Reached(ctx context.Context) (bool, error)
 	// RemoveAll deletes the person's bots and takes an organization's off
-	// this PC. It fails while any is left, and may be asked again.
-	RemoveAll(ctx context.Context) error
+	// this PC: by the daemon where reached, and else what garam and the
+	// hub hold of them, for which the Linux is to be ended. It fails while
+	// any is left, and may be asked again.
+	RemoveAll(ctx context.Context, reached bool) error
 	// Organizations is how many bots of organizations work on this PC.
 	Organizations(ctx context.Context) (int, error)
 }
@@ -102,7 +117,9 @@ type Setup struct {
 	Files   Files
 	// OldMac says whether this macOS is below the oldest that is served.
 	OldMac func() bool
-	Log    *slog.Logger
+	// Free is the room that is free where the disks are.
+	Free func() (int64, error)
+	Log  *slog.Logger
 
 	mu sync.Mutex
 	// working ends the set-up that is under way, and done is closed once it
@@ -115,6 +132,12 @@ type Setup struct {
 	// nothing is set up meanwhile.
 	changing bool
 	reason   Reason
+	// listed says that the list of the system came, for what NotReady says.
+	listed bool
+
+	// login is held while the login item is told what to do, which is not
+	// what ends a set-up (alone).
+	login sync.Mutex
 
 	// startWithin is that below where it is not set.
 	startWithin time.Duration
@@ -130,7 +153,7 @@ const startWithin = 30 * time.Second
 func (s *Setup) SetUp(ctx context.Context) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.working != nil || s.changing {
+	if s.working != nil || s.changing || s.Files.removing() {
 		return
 	}
 	ctx, cancel := context.WithCancel(ctx)
@@ -159,6 +182,9 @@ func (s *Setup) setUp(ctx context.Context) error {
 	}
 	_, looked := s.Systems.Look(ctx)
 	if looked == nil {
+		if err := s.room(); err != nil {
+			return err
+		}
 		looked = s.Systems.Bring(ctx)
 	}
 	if looked != nil {
@@ -177,11 +203,8 @@ func (s *Setup) setUp(ctx context.Context) error {
 	s.mu.Lock()
 	s.bringing = false
 	s.mu.Unlock()
-	if err := s.Login.SetUp(); err != nil {
-		s.Log.Warn("garam's Linux does not start at sign-in", "error", err)
-	}
-	if err := s.Holding.Start(ctx); err != nil {
-		return fmt.Errorf("start the holder of garam's Linux: %w", err)
+	if err := s.start(ctx); err != nil {
+		return err
 	}
 	// Until it is seen to be there, one that has not begun looks like one
 	// that ended.
@@ -196,6 +219,113 @@ func (s *Setup) setUp(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// start has a holder run, and the login item as the person chose. A
+// set-up that was cancelled starts nothing, though a system is here.
+func (s *Setup) start(ctx context.Context) error {
+	s.login.Lock()
+	defer s.login.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if !s.Holding.There() {
+		if err := s.Login.follow(); err != nil {
+			s.Log.Warn("the login item of garam's Linux is not as it was chosen", "error", err)
+		}
+	}
+	if err := s.Holding.Start(ctx); err != nil {
+		return fmt.Errorf("start the holder of garam's Linux: %w", err)
+	}
+	return nil
+}
+
+// SetLogin keeps the person's choice of starting garam's Linux at
+// sign-in. Nothing that runs is ended by it: one that is turned off while
+// the Linux runs is unregistered when it is next started. One that is
+// turned on is registered only where a system is here to start.
+func (s *Setup) SetLogin(on bool) error {
+	s.login.Lock()
+	defer s.login.Unlock()
+	if err := os.MkdirAll(filepath.Dir(s.Login.Off), 0o700); err != nil {
+		return err
+	}
+	if err := s.Login.keep(on); err != nil {
+		return err
+	}
+	switch {
+	case s.Files.removing():
+		return nil
+	case !on && s.Holding.There():
+		return nil
+	case !on:
+		return s.Login.Item.Unregister()
+	}
+	got, err := s.Systems.System()
+	if err != nil {
+		return nil
+	}
+	if err := got.Close(); err != nil {
+		return err
+	}
+	return s.Login.Item.Register()
+}
+
+// keptFree is the room the PC is to keep free while bots work (ADR-0477
+// decision 35).
+const keptFree = 10 << 30
+
+// needs is the bytes that are still to come of the system that was listed,
+// and the room to have free for them: twice them, as bringing it asks,
+// and what is kept free.
+func (s *Setup) needs() (download, need int64, err error) {
+	got, total, err := s.Systems.Progress()
+	if err != nil {
+		return 0, 0, err
+	}
+	download = max(total-got, 0)
+	return download, 2*download + keptFree, nil
+}
+
+var errRoom = fmt.Errorf("%w for garam's Linux", update.ErrSpace)
+
+// room fails where the disk has no room for a system that is to come.
+func (s *Setup) room() error {
+	download, need, err := s.needs()
+	if err != nil || download == 0 {
+		// Bringing it says what is wrong with the list.
+		return nil
+	}
+	free, err := s.Free()
+	if err != nil {
+		return err
+	}
+	if free < need {
+		return errRoom
+	}
+	return nil
+}
+
+// notReady is the Status of a PC that has no Linux and sets none up.
+func (s *Setup) notReady(ctx context.Context) Status {
+	status := Status{State: NotReady}
+	s.mu.Lock()
+	listed := s.listed
+	s.mu.Unlock()
+	if !listed {
+		if _, err := s.Systems.Look(ctx); err != nil {
+			return status
+		}
+		s.mu.Lock()
+		s.listed = true
+		s.mu.Unlock()
+	}
+	download, need, err := s.needs()
+	if err != nil {
+		return status
+	}
+	status.Download, status.Need = download, need
+	return status
 }
 
 // reasonOf is the Reason of a set-up that ended with err.
@@ -254,6 +384,8 @@ func (s *Setup) Status(ctx context.Context) Status {
 	working, bringing, reason := s.working != nil, s.bringing, s.reason
 	s.mu.Unlock()
 	switch {
+	case s.Files.removing():
+		return Status{State: Removing}
 	case bringing:
 		// Until there is a list, nothing is known of how much is to come.
 		got, total, err := s.Systems.Progress()
@@ -274,5 +406,5 @@ func (s *Setup) Status(ctx context.Context) Status {
 	if why := s.Holding.Why(); why != holder.WhyNone {
 		return Status{State: Failed, Reason: Reason(why)}
 	}
-	return Status{State: NotReady}
+	return s.notReady(ctx)
 }

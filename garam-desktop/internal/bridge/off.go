@@ -51,7 +51,8 @@ func (f Folder) Alone(ctx context.Context) (release func() error, err error) {
 	if err := names(file, strconv.Itoa(os.Getpid())); err != nil {
 		return nil, fmt.Errorf("lock that garam's Linux has a holder: %w", errors.Join(err, file.Close()))
 	}
-	return file.Close, nil
+	// A holder that has just begun is not read as the one before.
+	return func() error { return errors.Join(names(file, ""), file.Close()) }, nil
 }
 
 // Holder says which process holds f, and false where none does. pid is 0

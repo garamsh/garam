@@ -2,6 +2,7 @@ package holder
 
 import (
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"strings"
@@ -49,6 +50,10 @@ func why(err error) Why {
 // Say keeps at path why a holder ended with err. Where it was told to end,
 // err is nil and nothing is kept.
 func Say(path string, err error) error {
+	// What the one that runs left stays as it is.
+	if errors.Is(err, bridge.ErrRuns) {
+		return nil
+	}
 	if said := why(err); said != WhyNone {
 		return os.WriteFile(path, []byte(said), 0o600)
 	}
@@ -63,11 +68,27 @@ func Unsay(path string) error {
 	return nil
 }
 
-// Said is what was kept at path.
+// Said is what was kept at path. What is none of the reasons reads as
+// WhyNotStarted.
 func Said(path string) Why {
-	content, err := os.ReadFile(path) //nolint:gosec // in the folder of the disks
+	f, err := os.Open(path) //nolint:gosec // in the folder of the disks
 	if err != nil {
 		return WhyNone
 	}
-	return Why(strings.TrimSpace(string(content)))
+	defer func() { _ = f.Close() }()
+	content, err := io.ReadAll(io.LimitReader(f, 64))
+	if err != nil {
+		return WhyNone
+	}
+	switch said := Why(strings.TrimSpace(string(content))); said {
+	case WhyNone, WhyOtherKey, WhyUnverified, WhySpace, WhyAppTooOld, WhyNotStarted:
+		return said
+	}
+	return WhyNotStarted
 }
+
+// Told says whether the app learns of err from elsewhere than the
+// holder's exit: by a reason Say kept, or by the holder that runs. One
+// that ends so ends well, for macOS starts a login item again that did
+// not.
+func Told(err error) bool { return errors.Is(err, bridge.ErrRuns) || why(err) != WhyNone }

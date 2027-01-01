@@ -115,6 +115,30 @@ func (s *service) TakeAllBack(ctx context.Context, bot string) error {
 	return errors.Join(failed...)
 }
 
+// ForgetGrants implements Service. It goes on past a secret it could not
+// take back.
+func (s *service) ForgetGrants(ctx context.Context, bot string) error {
+	kept, err := s.repository.List(ctx)
+	if err != nil {
+		return err
+	}
+	s.step.Lock()
+	defer s.step.Unlock()
+	var failed []error
+	for _, k := range kept {
+		bots, err := s.grants.Principals(ctx, permission.ActionSecretUse, k.ID)
+		if err == nil && slices.Contains(bots, bot) {
+			err = s.grants.Revoke(ctx, permission.Grant{Principal: bot, Action: permission.ActionSecretUse, Resource: k.ID})
+			if err == nil {
+				s.end(k.ID, bot)
+				delete(s.given, use{bot: bot, secret: k.ID})
+			}
+		}
+		failed = append(failed, err)
+	}
+	return errors.Join(failed...)
+}
+
 // TakeBack waits for no permission check. The bot's copy goes from the
 // gateway at once, and the gateway then refuses a request that needs it.
 func (s *service) TakeBack(ctx context.Context, id, bot string) error {

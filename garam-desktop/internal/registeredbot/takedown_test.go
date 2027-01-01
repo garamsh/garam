@@ -46,11 +46,18 @@ func takenDown(h registeredbot.Hub) (*kept, registeredbot.Service) {
 	return repository, registeredbot.NewService(repository, nil, h, noOrganizations{}, time.Now, registeredbot.PC{})
 }
 
+// takeDown takes every bot down and has nothing else to end of it.
+func takeDown(t *testing.T, s registeredbot.Service, reached bool) ([]string, error) {
+	t.Helper()
+	return s.TakeDown(t.Context(), reached, func(context.Context, string) error { return nil })
+}
+
 func TestTakeDown_TakesEveryBotOffThisPCAndTellsTheOrganizationNothing(t *testing.T) {
 	h := &hub{}
 	repository, service := takenDown(h)
 
-	require.NoError(t, service.TakeDown(t.Context(), true))
+	_, err := takeDown(t, service, true)
+	require.NoError(t, err)
 
 	assert.Equal(t, []string{"b1"}, h.removed)
 	assert.Equal(t, []string{"acme/b1"}, h.untagged)
@@ -59,14 +66,16 @@ func TestTakeDown_TakesEveryBotOffThisPCAndTellsTheOrganizationNothing(t *testin
 	assert.Contains(t, repository.all, "r2", "one with no bot is no bot of this PC")
 	assert.Contains(t, repository.all, "r3", "its seat is still to be given up")
 	assert.True(t, repository.choicesDropped)
-	require.NoError(t, service.TakeDown(t.Context(), true), "asked again")
+	_, err = takeDown(t, service, true)
+	require.NoError(t, err, "asked again")
 }
 
 func TestTakeDown_AsksNoDaemonThatIsNotReached(t *testing.T) {
 	h := &hub{}
 	repository, service := takenDown(h)
 
-	require.NoError(t, service.TakeDown(t.Context(), false))
+	_, err := takeDown(t, service, false)
+	require.NoError(t, err)
 
 	assert.Empty(t, h.removed)
 	assert.NotContains(t, repository.all, "r1")
@@ -76,11 +85,19 @@ func TestTakeDown_KeepsTheRecordOfABotThatIsLeft(t *testing.T) {
 	h := &removing{fails: map[string]error{"b1": errors.New("it goes on")}}
 	repository, service := takenDown(h)
 
-	require.ErrorContains(t, service.TakeDown(t.Context(), true), "Ada")
+	var ended []string
+	end := func(_ context.Context, bot string) error { ended = append(ended, bot); return nil }
 
+	left, err := service.TakeDown(t.Context(), true, end)
+
+	require.ErrorContains(t, err, "Ada")
+	assert.Equal(t, []string{"b1"}, left)
+	assert.Empty(t, ended, "one that still runs keeps what it has")
 	assert.Contains(t, repository.all, "r1")
 	h.fails["b1"] = participant.ErrUnknown
-	require.NoError(t, service.TakeDown(t.Context(), true), "one the hub does not know is gone")
+	_, err = service.TakeDown(t.Context(), true, end)
+	require.NoError(t, err, "one the hub does not know is gone")
+	assert.Equal(t, []string{"b1"}, ended)
 	assert.NotContains(t, repository.all, "r1")
 }
 
@@ -99,7 +116,8 @@ func TestTakeDown_LeavesASeatToBeBroughtToThisPCAnew(t *testing.T) {
 	s := &server{seats: []registeredbot.Seat{filled(&thisPC)}, answer: filled(&thisPC)}
 	service := seats(repository, s, h)
 
-	require.NoError(t, service.TakeDown(t.Context(), true))
+	_, err := takeDown(t, service, true)
+	require.NoError(t, err)
 	require.NoError(t, service.Sync(t.Context()))
 
 	assert.Empty(t, h.made, "none is made before its owner brings it")
@@ -114,4 +132,24 @@ func TestTakeDown_LeavesASeatToBeBroughtToThisPCAnew(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, all, 1)
 	assert.NotEqual(t, "r1", all[0].ID)
+}
+
+// One that is not taken off leaves the others taken off, and is found by
+// its record when asked again.
+func TestTakeDown_GoesOnPastABotThatIsLeft(t *testing.T) {
+	h := &hub{}
+	repository, service := takenDown(h)
+	repository.all["r4"] = registeredbot.Registration{ID: "r4", Organization: "acme", Name: "Bea", State: registeredbot.StateActive, Bot: "b4", Seat: "s4"}
+
+	left, err := service.TakeDown(t.Context(), true, func(_ context.Context, bot string) error {
+		if bot == "b1" {
+			return errors.New("its chat is busy")
+		}
+		return nil
+	})
+
+	require.Error(t, err)
+	assert.Equal(t, []string{"b1"}, left)
+	assert.Contains(t, repository.all, "r1")
+	assert.NotContains(t, repository.all, "r4")
 }

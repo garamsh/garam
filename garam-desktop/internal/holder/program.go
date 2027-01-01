@@ -8,9 +8,11 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -55,6 +57,8 @@ type Program struct {
 	Spec    Spec
 	// Said is the end of what the machines wrote at their console.
 	Said func() string
+	// Began is called once this is the one holder, where it is set.
+	Began func() error
 
 	// They are those above where they are not set.
 	answerWithin, startAgain time.Duration
@@ -70,6 +74,11 @@ func (p *Program) Run(ctx context.Context) (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, release()) }()
+	if p.Began != nil {
+		if err := p.Began(); err != nil {
+			return err
+		}
+	}
 	// A new disk of the work has no daemon yet.
 	if _, err := os.Lstat(p.Holder.Work); errors.Is(err, fs.ErrNotExist) {
 		if err := os.Remove(p.daemonMark()); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -280,8 +289,34 @@ func (p *Program) changes(ctx context.Context, change func() error) error {
 var ErrOtherKey = errors.New("the disk of the logins is of another key")
 
 // printMark is the file beside the disk of the logins that holds the
-// fingerprint of the key that opened it.
-func (p *Program) printMark() string { return p.Logins + ".key" }
+// fingerprint of the key that opened it: the version of this form on the
+// first line, and the fingerprint on the second.
+func (p *Program) printMark() string { return p.Logins + ".fingerprint" }
+
+// printForm is the first line of a printMark.
+const printForm = "1"
+
+// printIn is the fingerprint that the file at path holds, and false where
+// it holds none that this program reads.
+func printIn(path string) ([]byte, bool, error) {
+	f, err := os.Open(path) //nolint:gosec // beside the disk of the logins
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	content, err := io.ReadAll(io.LimitReader(f, 256))
+	if err := errors.Join(err, f.Close()); err != nil {
+		return nil, false, err
+	}
+	form, print, _ := strings.Cut(string(content), "\n")
+	print = strings.TrimSuffix(print, "\n")
+	if sum, err := hex.DecodeString(print); form != printForm || err != nil || len(sum) != sha256.Size {
+		return nil, false, nil
+	}
+	return []byte(print), true, nil
+}
 
 // fingerprint tells one key from another and gives nothing of either.
 func fingerprint(k Key) []byte {
@@ -290,20 +325,27 @@ func fingerprint(k Key) []byte {
 }
 
 // key is the key of the logins. Where a disk was opened before it is that
-// disk's or none, and none is made.
+// disk's or none, and none is made: a disk without a fingerprint that a
+// Linux has formatted was opened too.
 func (p *Program) key() (Key, error) {
+	opened := true
 	// What was kept of a disk that is gone says nothing of the next.
 	if _, err := os.Lstat(p.Logins); errors.Is(err, fs.ErrNotExist) {
 		if err := p.forgetPrint(); err != nil {
 			return Key{}, err
 		}
+		opened = false
+	} else if making, err := unformatted(p.Logins); err != nil {
+		return Key{}, err
+	} else if making {
+		opened = false
 	}
-	had, err := os.ReadFile(p.printMark())
-	if errors.Is(err, fs.ErrNotExist) {
-		return KeyIn(p.Keys)
-	}
+	had, printed, err := printIn(p.printMark())
 	if err != nil {
 		return Key{}, fmt.Errorf("read the fingerprint of the key of the logins: %w", err)
+	}
+	if !printed && !opened {
+		return KeyIn(p.Keys)
 	}
 	kept, err := p.Keys.Read()
 	if errors.Is(err, ErrNoKey) {
@@ -313,7 +355,7 @@ func (p *Program) key() (Key, error) {
 		return Key{}, fmt.Errorf("read the key of the logins: %w", err)
 	}
 	key, err := KeyOf(kept)
-	if err == nil && !bytes.Equal(had, fingerprint(key)) {
+	if err == nil && printed && !bytes.Equal(had, fingerprint(key)) {
 		err = ErrOtherKey
 	}
 	return key, err
@@ -323,14 +365,14 @@ func (p *Program) key() (Key, error) {
 // logins, beside that disk. It is whole once it is there.
 func (p *Program) keepPrint(k Key) (err error) {
 	want := fingerprint(k)
-	if had, err := os.ReadFile(p.printMark()); err == nil && bytes.Equal(had, want) {
+	if had, printed, err := printIn(p.printMark()); err == nil && printed && bytes.Equal(had, want) {
 		return nil
 	}
-	f, err := os.CreateTemp(filepath.Dir(p.Logins), ".new-*.key")
+	f, err := os.CreateTemp(filepath.Dir(p.Logins), ".new-*.fingerprint")
 	if err != nil {
 		return err
 	}
-	_, err = f.Write(want)
+	_, err = fmt.Fprintf(f, "%s\n%s\n", printForm, want)
 	if err = errors.Join(err, f.Sync(), f.Close()); err == nil {
 		err = os.Rename(f.Name(), p.printMark())
 	}

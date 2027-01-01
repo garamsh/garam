@@ -3,6 +3,7 @@ package app_test
 import (
 	"context"
 	"errors"
+	"net/http"
 	"path/filepath"
 	"testing"
 
@@ -22,16 +23,38 @@ import (
 type orgBots struct {
 	registeredbot.Service
 	all []registeredbot.Registration
-	// down says what TakeDown was asked, and fails is what it answers.
+	// asked is what TakeDown was asked, and fails what it answers.
 	asked []bool
 	fails error
 }
 
 func (o *orgBots) List(context.Context) ([]registeredbot.Registration, error) { return o.all, nil }
 
-func (o *orgBots) TakeDown(_ context.Context, reached bool) error {
+func (o *orgBots) TakeDown(ctx context.Context, reached bool, ended func(context.Context, string) error) ([]string, error) {
 	o.asked = append(o.asked, reached)
-	return o.fails
+	var left []string
+	var failed error
+	for _, r := range o.all {
+		if r.Bot == "" || r.Gone {
+			continue
+		}
+		err := o.fails
+		if err == nil {
+			err = ended(ctx, r.Bot)
+		}
+		if err != nil {
+			left, failed = append(left, r.Bot), errors.Join(failed, err)
+		}
+	}
+	return left, failed
+}
+
+// removeAll removes every bot as the setup of garam's Linux does.
+func removeAll(t *testing.T, every app.EveryBot) error {
+	t.Helper()
+	reached, err := every.Reached(t.Context())
+	require.NoError(t, err)
+	return every.RemoveAll(t.Context(), reached)
 }
 
 // hubNames are the participants the hub keeps.
@@ -98,7 +121,7 @@ func TestEveryBot_DeletesThePersonsBotsAndTakesTheOrganizationsOff(t *testing.T)
 	require.NoError(t, err)
 	assert.Equal(t, 1, theirs)
 
-	require.NoError(t, every.RemoveAll(t.Context()))
+	require.NoError(t, removeAll(t, every))
 
 	left := listing(t).Bots
 	require.Len(t, left, 1, "the organization's is its own to take down")
@@ -107,7 +130,7 @@ func TestEveryBot_DeletesThePersonsBotsAndTakesTheOrganizationsOff(t *testing.T)
 		"one whose registration ended goes with the disk too")
 	assert.Equal(t, []bool{true}, org.asked)
 	assert.Equal(t, map[string]string{"ada": adas}, garam.held)
-	require.NoError(t, every.RemoveAll(t.Context()), "asked again")
+	require.NoError(t, removeAll(t, every), "asked again")
 }
 
 func TestEveryBot_SaysWhichAreLeftAndLeavesTheOrganizationsBe(t *testing.T) {
@@ -126,7 +149,7 @@ func TestEveryBot_SaysWhichAreLeftAndLeavesTheOrganizationsBe(t *testing.T) {
 		require.NoError(t, places.CreateBot(t.Context(), name, form))
 	}
 
-	err := every.RemoveAll(t.Context())
+	err := removeAll(t, every)
 
 	var left *app.BotsLeft
 	require.ErrorAs(t, err, &left)
@@ -134,7 +157,7 @@ func TestEveryBot_SaysWhichAreLeftAndLeavesTheOrganizationsBe(t *testing.T) {
 	assert.Empty(t, org.asked)
 	require.Len(t, listing(t).Bots, 1)
 	chats.fails = ""
-	require.NoError(t, every.RemoveAll(t.Context()))
+	require.NoError(t, removeAll(t, every))
 	assert.Empty(t, listing(t).Bots)
 }
 
@@ -144,7 +167,7 @@ func TestEveryBot_RemovesWhatIsKeptOfThemWhereTheDaemonIsNotReached(t *testing.T
 	org.all = []registeredbot.Registration{{ID: "r1", Bot: "ada", State: registeredbot.StateActive}}
 	garam.held = map[string]string{"mira": "grn:root/iam/bot/mira-1", "noor": "grn:root/iam/bot/noor-2", "kept": "grn:root/iam/bot/kept-3"}
 
-	require.NoError(t, every.RemoveAll(t.Context()))
+	require.NoError(t, removeAll(t, every))
 
 	assert.ElementsMatch(t, []string{"archive mira", "archive noor", "archive ada"}, chats.done)
 	assert.Equal(t, []bool{false}, org.asked)
@@ -155,25 +178,34 @@ func TestEveryBot_RemovesWhatIsKeptOfThemWhereTheDaemonIsNotReached(t *testing.T
 func TestEveryBot_FailsWhereAnOrganizationsBotIsLeft(t *testing.T) {
 	serveReference(t)
 	_, org, _, every, _ := everyBot(t)
+	org.all = []registeredbot.Registration{{ID: "r1", Bot: "ada", State: registeredbot.StateActive}}
 	org.fails = errors.New("it goes on")
 
-	require.ErrorContains(t, every.RemoveAll(t.Context()), "it goes on")
+	err := removeAll(t, every)
+
+	require.ErrorContains(t, err, "it goes on")
+	var left *app.BotsLeft
+	require.ErrorAs(t, err, &left)
+	assert.Equal(t, []string{"ada"}, left.Bots)
 }
 
-// gatewayGone takes no grant back without failing as it is told to.
-type gatewayGone struct{ err error }
+// gatewayGone takes no grant back without failing as it is told to, and
+// forget is what the hub alone says.
+type gatewayGone struct{ err, forget error }
 
 func (g gatewayGone) TakeAllBack(context.Context, string) error { return g.err }
+
+func (g gatewayGone) ForgetGrants(context.Context, string) error { return g.forget }
 
 func TestEveryBot_KeepsABotWhoseSecretsWereNotTakenBack(t *testing.T) {
 	for name, c := range map[string]struct {
 		reached bool
-		err     error
+		gone    gatewayGone
 		left    bool
 	}{
-		"the gateway goes with the disk":   {false, place.ErrUnreachable, false},
-		"the hub did not take them back":   {false, errors.New("the hub is shut"), true},
-		"the gateway of a Linux that runs": {true, place.ErrUnreachable, true},
+		"the gateway goes with the disk":   {false, gatewayGone{err: place.ErrUnreachable}, false},
+		"the hub did not take them back":   {false, gatewayGone{forget: errors.New("the hub is shut")}, true},
+		"the gateway of a Linux that runs": {true, gatewayGone{err: place.ErrUnreachable}, true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if c.reached {
@@ -183,7 +215,7 @@ func TestEveryBot_KeepsABotWhoseSecretsWereNotTakenBack(t *testing.T) {
 			}
 			garam := &garamBots{held: map[string]string{}}
 			personal := app.NewPersonalBotService(place.New(nil), noNames{}, noRegistrations{}, garam, nil)
-			places := app.NewPlaceService(place.New(nil), personal, nil, nil, app.WithSecrets(gatewayGone{c.err}))
+			places := app.NewPlaceService(place.New(nil), personal, nil, nil, app.WithSecrets(c.gone))
 			if c.reached {
 				require.NoError(t, places.CreateBot(t.Context(), "mira", place.Settings{
 					Definition:  place.Definition{Role: "Game Lead", Harness: "claude-code"},
@@ -191,8 +223,42 @@ func TestEveryBot_KeepsABotWhoseSecretsWereNotTakenBack(t *testing.T) {
 				}))
 			}
 			org := &orgBots{}
-			err := app.EveryBotOf(places, personal, org, hubNames{"mira"}).RemoveAll(t.Context())
+			err := removeAll(t, app.EveryBotOf(places, personal, org, hubNames{"mira"}))
 			assert.Equal(t, c.left, err != nil, "%v", err)
 		})
 	}
+}
+
+// One of another release runs its bots, and is not taken for gone.
+func TestEveryBot_DoesNotTakeADaemonOfAnotherReleaseForGone(t *testing.T) {
+	serveDaemon(t, http.StatusOK, `{"versions":[{"version":"v1alpha1","specRelease":"0.0.9"}]}`)
+	_, _, _, every, _ := everyBot(t)
+
+	reached, err := every.Reached(t.Context())
+
+	require.ErrorIs(t, err, place.ErrUnsupported)
+	assert.False(t, reached)
+}
+
+// A record that garam was not told to delete with no network is deleted
+// after a restart, on a PC whose bots went with their disk.
+func TestEveryBot_DeletesGaramsRecordsOnceItIsReachedAgain(t *testing.T) {
+	t.Setenv(v1alpha1.SocketEnv, filepath.Join(t.TempDir(), "none.sock"))
+	garam := &garamBots{
+		held: map[string]string{"mira": "grn:root/iam/bot/mira-1", "noor": "grn:root/iam/bot/noor-2"},
+		down: errors.New("no network"),
+		// A record that names no PC may be of a bot of another PC.
+		unplaced: map[string]bool{"noor": true},
+	}
+	kept := filepath.Join(t.TempDir(), "removals.json")
+	personal := app.NewPersonalBotService(place.New(nil), noNames{}, &orgBots{}, garam, app.OpenPersonalRemovals(kept))
+	places := app.NewPlaceService(place.New(nil), personal, nil, nil)
+	require.NoError(t, removeAll(t, app.EveryBotOf(places, personal, &orgBots{}, hubNames{"mira", "noor"})))
+	require.Len(t, garam.held, 2)
+
+	garam.down = nil
+	gone := app.LinuxBots{Daemon: place.New(nil), Gone: func() bool { return true }}
+	app.NewPersonalBotService(gone, noNames{}, &orgBots{}, garam, app.OpenPersonalRemovals(kept)).Retry(t.Context())
+
+	assert.Equal(t, map[string]string{"noor": "grn:root/iam/bot/noor-2"}, garam.held)
 }

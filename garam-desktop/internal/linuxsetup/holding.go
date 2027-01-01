@@ -17,8 +17,8 @@ import (
 const HolderID = "sh.garam.desktop.linux"
 
 // endsWithin is how long a holder that was told to end may take: its
-// Linux ends in order first.
-const endsWithin = 2 * time.Minute
+// Linux ends in order first, for as long as it has for that.
+const endsWithin = holder.OffLimit + time.Minute
 
 // Program is Holding by the holder's program.
 type Program struct {
@@ -27,6 +27,9 @@ type Program struct {
 	Said string
 	// Open has macOS run the program, which is no child of the app.
 	Open func(ctx context.Context) error
+	// Is says whether the process pid is a holder. A number that a holder
+	// left may be another program's by now.
+	Is func(pid int) bool
 
 	// endsWithin is that above where it is not set.
 	endsWithin time.Duration
@@ -60,7 +63,7 @@ func (p *Program) Stop(ctx context.Context) error {
 			return nil
 		}
 		// One that has just begun has not said which process it is.
-		if pid != 0 && pid != told {
+		if pid != 0 && pid != told && p.Is(pid) {
 			process, err := os.FindProcess(pid)
 			if err == nil {
 				err = process.Signal(syscall.SIGTERM)

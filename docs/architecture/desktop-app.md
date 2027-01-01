@@ -1705,16 +1705,34 @@ developer-mode on|off` under a polkit action of its own, which asks
   garam's Linux on a Mac keeps beside that disk a fingerprint of the key
   that opened it. Where the keychain then gives another key, or none, as
   to a build another team signed, it starts nothing and leaves the disk
-  as it is. A disk that is gone takes the fingerprint with it. The way
-  out is the person's choice to sign in again, which puts the disk aside
-  for a new one. A disk put aside is removed by the person alone.
-- **Removing all of that Linux removes the bots first.** The person's
-  bots are deleted as the page deletes one. An organization's are taken
-  off this PC and the organization is told nothing, so its record stays.
-  Chats stay, archived. Where a bot is left, neither the Linux nor its
-  disks are touched. A Linux that does not start, or whose disk of the
-  logins does not open, is removed all the same: what garam and the hub
-  keep of its bots is removed, and the bots go with their disk.
+  as it is. A disk that was written and has no fingerprint is held so
+  too: no key is made for it. A disk that is gone takes the fingerprint
+  with it. The way out is the person's choice to sign in again, which is
+  taken of such a disk alone and puts it aside for a new one. A disk put
+  aside is removed by the person alone.
+- **Removing all of that Linux removes the bots first.** A mark is kept
+  before anything is removed, and until the removal ended the app sets
+  nothing up and the holder starts nothing. The person's bots are deleted
+  as the page deletes one. An organization's are taken off this PC and
+  the organization is told nothing, so its record stays. Chats stay,
+  archived. Where a bot is left, neither the Linux nor its disks are
+  touched. Where the daemon does not answer, as of a Linux that does not
+  start or whose disk of the logins does not open, the Linux is ended
+  first, then what the hub and garam keep of the bots is removed, and the
+  bots go with their disk. A daemon of another release answers, and
+  nothing is removed. A record garam could not be told to delete is
+  deleted once garam is reached again. The key goes after the disks it
+  opens.
+- **Turning the start at sign-in off ends nothing.** The choice is kept
+  in a file, and the login item is unregistered once no holder runs. One
+  that macOS starts at sign-in meanwhile reads the file and ends before
+  it opens a disk; one the app starts is told apart by an argument. It is
+  registered only where a system is here to start.
+- **The holder ends well where the app learns why elsewhere.** It leaves
+  the reason in a file that the app reads as one of a closed set, and
+  exits with no failure, so macOS does not start it again for it. The app
+  tells it to end only where the process number it left is of its
+  program, and waits longer than the Linux has to end in order.
 - **Decided, not built:** macOS has a signed and notarized app in a disk
   image, which updates itself, and Windows an MSIX package in the
   Microsoft Store, which updates it. Neither carries the Linux bots work

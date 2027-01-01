@@ -21,7 +21,7 @@ type participantList interface {
 
 // BotsLeft is a removal of every bot that left some.
 type BotsLeft struct {
-	// Bots are the names of the person's bots that are still here.
+	// Bots are the names of the bots that are still here.
 	Bots []string
 	err  error
 }
@@ -46,12 +46,23 @@ func EveryBotOf(places *PlaceService, personal *PersonalBotService, registered r
 	return EveryBot{places: places, personal: personal, registered: registered, known: known}
 }
 
+// Reached says whether the daemon of the bots answers. It fails of one
+// that answers and is of another release: that one runs its bots, and is
+// not taken for gone.
+func (e EveryBot) Reached(ctx context.Context) (bool, error) {
+	err := e.places.client.Check(ctx)
+	if errors.Is(err, place.ErrUnsupported) {
+		return false, err
+	}
+	return err == nil, ctx.Err()
+}
+
 // RemoveAll deletes the person's bots, as the page deletes one, and takes
 // an organization's off this PC (ADR-0477). A chat stays, archived, as a
 // deleted bot's does. Where the daemon is not reached, what garam and the
-// hub hold of the bots is removed, and the bots go with their disk.
-func (e EveryBot) RemoveAll(ctx context.Context) error {
-	reached := e.places.client.Check(ctx) == nil
+// hub hold of the bots is removed, and the bots go with their disk: the
+// caller has ended the Linux.
+func (e EveryBot) RemoveAll(ctx context.Context, reached bool) error {
 	names, err := e.names(ctx, reached)
 	if err != nil {
 		return err
@@ -66,27 +77,14 @@ func (e EveryBot) RemoveAll(ctx context.Context) error {
 	}
 	// The organization's go after: a failure above leaves them running.
 	if failed == nil {
-		failed = e.takeDown(ctx, reached)
+		left, failed = e.registered.TakeDown(ctx, reached, func(ctx context.Context, bot string) error {
+			return e.end(ctx, bot, reached)
+		})
 	}
 	if failed != nil {
 		return &BotsLeft{Bots: left, err: failed}
 	}
 	return nil
-}
-
-// takeDown ends the chats of the organization's bots and takes them off
-// this PC.
-func (e EveryBot) takeDown(ctx context.Context, reached bool) error {
-	theirs, err := e.theirs(ctx)
-	if err != nil {
-		return err
-	}
-	for _, r := range theirs {
-		if err := e.end(ctx, r.Bot, reached); err != nil {
-			return err
-		}
-	}
-	return e.registered.TakeDown(ctx, reached)
 }
 
 // theirs are the registrations with a bot that is on this PC.
@@ -140,13 +138,11 @@ func (e EveryBot) end(ctx context.Context, name string, reached bool) error {
 	if e.places.secrets == nil {
 		return nil
 	}
-	// The grant is taken back before the gateway is asked to drop its
-	// copy, and a gateway that is not reached goes with the disk.
-	err := e.places.secrets.TakeAllBack(ctx, name)
-	if !reached && errors.Is(err, place.ErrUnreachable) {
-		return nil
+	if !reached {
+		// The gateway's copies go with the disk.
+		return e.places.secrets.ForgetGrants(ctx, name)
 	}
-	return err
+	return e.places.secrets.TakeAllBack(ctx, name)
 }
 
 func (e EveryBot) remove(ctx context.Context, name string, reached bool) error {

@@ -36,7 +36,12 @@ type pc struct {
 	stops, left            error
 	registered, blocked    bool
 	key                    bool
-	calls                  []string
+	// unreached is a daemon of the bots that does not answer, and
+	// otherRelease what is said of one of another release.
+	unreached    bool
+	otherRelease error
+	free         int64
+	calls        []string
 }
 
 func (p *pc) did(call string) {
@@ -96,21 +101,33 @@ func (p *pc) Answers(context.Context) bool { p.mu.Lock(); defer p.mu.Unlock(); r
 
 func (p *pc) Why() holder.Why { p.mu.Lock(); defer p.mu.Unlock(); return p.why }
 
-// RemoveAll implements Bots.
-func (p *pc) RemoveAll(context.Context) error {
+// Reached implements Bots.
+func (p *pc) Reached(context.Context) (bool, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.did("remove the bots")
+	return !p.unreached, p.otherRelease
+}
+
+// RemoveAll implements Bots.
+func (p *pc) RemoveAll(_ context.Context, reached bool) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if reached {
+		p.did("remove the bots")
+	} else {
+		p.did("forget the bots")
+	}
 	return p.left
 }
 
 // Organizations implements Bots.
 func (p *pc) Organizations(context.Context) (int, error) { return 2, nil }
 
+// Register implements Item. macOS starts what is registered at once.
 func (p *pc) Register() error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.registered = true
+	p.registered, p.there = true, !p.silent
 	return nil
 }
 
@@ -118,9 +135,14 @@ func (p *pc) Unregister() error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.did("unregister")
-	p.registered = false
+	// It ends what it had started.
+	if p.registered {
+		p.registered, p.there = false, false
+	}
 	return nil
 }
+
+func (p *pc) Registered() bool { p.mu.Lock(); defer p.mu.Unlock(); return p.registered }
 
 func (p *pc) Blocked() bool { p.mu.Lock(); defer p.mu.Unlock(); return p.blocked }
 
@@ -144,15 +166,15 @@ func setupOf(t *testing.T) (*Setup, *pc) {
 	dir, err := os.MkdirTemp("", "s")
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, os.RemoveAll(dir)) })
-	p := &pc{key: true}
+	p := &pc{key: true, free: 1 << 40}
 	s := &Setup{
 		Systems: p, Holding: p, Bots: p,
 		Login:  &Login{Item: p, Off: filepath.Join(dir, "login.off")},
 		Files:  Files{Folder: bridge.Folder(filepath.Join(dir, "b")), Disks: dir, Systems: filepath.Join(dir, "systems"), Key: p},
 		OldMac: func() bool { return false },
+		Free:   func() (int64, error) { p.mu.Lock(); defer p.mu.Unlock(); return p.free, nil },
 		Log:    slog.New(slog.DiscardHandler),
 	}
-	require.NoError(t, os.Mkdir(string(s.Files.Folder), 0o700))
 	t.Cleanup(s.Cancel)
 	return s, p
 }
@@ -175,7 +197,9 @@ func over(t *testing.T, s *Setup) {
 
 func TestSetUp_BringsTheSystemAndStartsTheLinux(t *testing.T) {
 	s, p := setupOf(t)
-	assert.Equal(t, Status{State: NotReady}, s.Status(t.Context()))
+	// What is to come is 7 bytes, and the room is twice them and what is
+	// kept free.
+	assert.Equal(t, Status{State: NotReady, Download: 7, Need: 14 + 10<<30}, s.Status(t.Context()))
 	s.SetUp(t.Context())
 	over(t, s)
 	assert.Equal(t, []string{"bring", "start"}, p.done())
@@ -193,8 +217,34 @@ func TestSetUp_SaysHowMuchCameAndCanBeEnded(t *testing.T) {
 	require.Eventually(t, func() bool { return len(p.done()) == 1 }, time.Second*5, time.Millisecond)
 	assert.Equal(t, Status{State: Downloading, Got: 3, Total: 10}, s.Status(t.Context()))
 	s.Cancel()
-	assert.Equal(t, Status{State: NotReady}, s.Status(t.Context()))
+	assert.Equal(t, NotReady, s.Status(t.Context()).State)
 	assert.Equal(t, []string{"bring"}, p.done())
+}
+
+// A system that is here does not start for a download that was cancelled.
+func TestSetUp_StartsNothingOnceItWasCancelled(t *testing.T) {
+	s, p := setupOf(t)
+	p.here, p.waits = true, true
+	s.SetUp(t.Context())
+	require.Eventually(t, func() bool { return len(p.done()) == 1 }, time.Second*5, time.Millisecond)
+	s.Cancel()
+	assert.Equal(t, []string{"bring"}, p.done())
+	assert.False(t, p.registered)
+}
+
+func TestSetUp_BringsNothingTheDiskHasNoRoomFor(t *testing.T) {
+	s, p := setupOf(t)
+	p.free = 10<<30 + 13
+	s.SetUp(t.Context())
+	over(t, s)
+	assert.Equal(t, Status{State: Failed, Reason: Space}, s.Status(t.Context()))
+	assert.Empty(t, p.done())
+	p.mu.Lock()
+	p.free++
+	p.mu.Unlock()
+	s.SetUp(t.Context())
+	over(t, s)
+	assert.Equal(t, []string{"bring", "start"}, p.done())
 }
 
 func TestSetUp_SaysWhyItFailed(t *testing.T) {
@@ -235,7 +285,16 @@ func TestSignInAnew_EndsTheHolderAndStartsOnANewDisk(t *testing.T) {
 	s, p := setupOf(t)
 	require.NoError(t, holder.MakeWork(s.Files.Work(), holder.WorkSize))
 	require.NoError(t, holder.MakeLogins(s.Files.Logins()))
-	p.there = true
+	require.NoError(t, os.Mkdir(string(s.Files.Folder), 0o700))
+	require.ErrorIs(t, s.SignInAnew(t.Context()), errNotOtherKey, "of a disk that no holder refused")
+	p.why, p.there = holder.WhyOtherKey, true
+	require.ErrorIs(t, s.SignInAnew(t.Context()), errNotOtherKey, "while a holder runs")
+	p.there = false
+	require.NoError(t, s.Files.markRemoving())
+	require.ErrorIs(t, s.SignInAnew(t.Context()), errNotOtherKey, "while all is removed")
+	require.NoError(t, os.Remove(s.Files.removingPath()))
+	assert.Empty(t, p.done())
+
 	require.NoError(t, s.SignInAnew(t.Context()))
 	assert.Equal(t, []string{"stop", "start"}, p.done())
 	aside, err := holder.PutAside(s.Files.Logins())
@@ -251,10 +310,12 @@ func filled(t *testing.T, f Files) []string {
 	require.NoError(t, holder.MakeLogins(f.Logins()))
 	require.NoError(t, os.MkdirAll(filepath.Join(f.Systems, "one"), 0o700))
 	paths := []string{
-		f.Work(), f.Logins(), f.Work() + ".answered", f.Logins() + ".key",
+		f.Work(), f.Logins(), f.Work() + ".answered", f.Logins() + ".fingerprint",
 		filepath.Join(f.Disks, "logins-20270101T030405.000.img"),
 		filepath.Join(f.Systems, "one", "system.img"),
 		filepath.Join(f.Disks, "holder.why"),
+		filepath.Join(f.Disks, ".new-123.fingerprint"),
+		filepath.Join(f.Disks, "login.off"),
 	}
 	for _, path := range paths[2:] {
 		require.NoError(t, os.WriteFile(path, []byte("kept"), 0o600))
@@ -283,13 +344,16 @@ func TestRemoveAll_RemovesWhatItSaidItWould(t *testing.T) {
 	holds, err = s.Files.Holds()
 	require.NoError(t, err)
 	assert.Equal(t, Holds{}, holds)
+	assert.False(t, s.Files.removing())
 }
 
 func TestRemoveAll_RemovesNothingOfALinuxThatRuns(t *testing.T) {
 	for name, of := range map[string]func(s *Setup, p *pc){
-		"a bot that is left":    func(_ *Setup, p *pc) { p.left = errors.New("mira is left") },
-		"one that does not end": func(_ *Setup, p *pc) { p.stops = errors.New("it goes on") },
+		"a bot that is left":     func(_ *Setup, p *pc) { p.left = errors.New("mira is left") },
+		"one that does not end":  func(_ *Setup, p *pc) { p.stops = errors.New("it goes on") },
+		"one of another release": func(_ *Setup, p *pc) { p.otherRelease = errors.New("update it") },
 		"another holder": func(s *Setup, _ *pc) {
+			require.NoError(t, os.MkdirAll(string(s.Files.Folder), 0o700))
 			release, err := s.Files.Folder.Alone(context.Background())
 			require.NoError(t, err)
 			t.Cleanup(func() { assert.NoError(t, release()) })
@@ -320,6 +384,7 @@ func TestRemoveAll_HasNothingSetUpMeanwhile(t *testing.T) {
 	over(t, s)
 	assert.Empty(t, p.done())
 	require.ErrorIs(t, s.RemoveAll(t.Context()), errBusy)
+	p.why = holder.WhyOtherKey
 	require.ErrorIs(t, s.SignInAnew(t.Context()), errBusy)
 	release()
 	s.SetUp(t.Context())
@@ -327,18 +392,103 @@ func TestRemoveAll_HasNothingSetUpMeanwhile(t *testing.T) {
 	assert.NotEmpty(t, p.done())
 }
 
+// Until a removal ended, nothing is set up: a disk that is made now would
+// be removed by the rest of it.
+func TestRemoveAll_IsAskedAgainUntilItEnded(t *testing.T) {
+	s, p := setupOf(t)
+	paths := filled(t, s.Files)
+	p.left = errors.New("mira is left")
+	require.Error(t, s.RemoveAll(t.Context()))
+	assert.Equal(t, Status{State: Removing}, s.Status(t.Context()))
+	s.SetUp(t.Context())
+	over(t, s)
+	p.here = true
+	require.NoError(t, s.SetLogin(true))
+	assert.False(t, p.registered)
+	assert.Equal(t, []string{"remove the bots"}, p.done())
+
+	p.left = nil
+	require.NoError(t, s.RemoveAll(t.Context()))
+	for _, path := range paths {
+		assert.NoFileExists(t, path)
+	}
+	assert.False(t, s.Files.removing())
+}
+
+// With no daemon to delete them, what is kept of the bots is removed only
+// once the Linux is ended.
+func TestRemoveAll_ForgetsTheBotsOnlyOfALinuxThatEnded(t *testing.T) {
+	s, p := setupOf(t)
+	paths := filled(t, s.Files)
+	p.unreached, p.there, p.stops = true, true, errors.New("it goes on")
+	require.Error(t, s.RemoveAll(t.Context()))
+	assert.Equal(t, []string{"unregister", "stop"}, p.done())
+	for _, path := range paths {
+		assert.FileExists(t, path)
+	}
+
+	p.stops = nil
+	require.NoError(t, s.RemoveAll(t.Context()))
+	assert.Equal(t,
+		[]string{"unregister", "stop", "unregister", "stop", "forget the bots", "forget the key"}, p.done())
+}
+
+// A Mac whose holder never ran has no folder of the sockets.
+func TestRemoveAll_RemovesOnAPCThatNeverRanOne(t *testing.T) {
+	s, p := setupOf(t)
+	p.unreached = true
+	require.NoError(t, s.RemoveAll(t.Context()))
+	assert.False(t, p.key)
+}
+
+// The key is what opens a disk that is left.
+func TestRemoveAll_KeepsTheKeyWhileADiskOrASystemIsLeft(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root removes from a folder that it may not write")
+	}
+	s, p := setupOf(t)
+	filled(t, s.Files)
+	shut := filepath.Join(s.Files.Systems, "one")
+	require.NoError(t, os.Chmod(shut, 0o500))                      //nolint:gosec // a folder
+	t.Cleanup(func() { assert.NoError(t, os.Chmod(shut, 0o700)) }) //nolint:gosec // a folder
+	require.Error(t, s.RemoveAll(t.Context()))
+	assert.True(t, p.key)
+	assert.True(t, s.Files.removing())
+	require.NoError(t, os.Chmod(shut, 0o700)) //nolint:gosec // a folder
+}
+
 func TestLogin_IsOnUntilThePersonTurnsItOff(t *testing.T) {
 	s, p := setupOf(t)
-	l := s.Login
-	assert.Equal(t, LoginOn, l.State())
-	p.blocked = true
-	assert.Equal(t, LoginBlocked, l.State())
-	require.NoError(t, l.Set(false))
-	assert.Equal(t, LoginOff, l.State())
-	require.NoError(t, l.SetUp())
+	assert.Equal(t, LoginNotSetUp, s.Login.State())
+	// With no system there is nothing to start.
+	require.NoError(t, s.SetLogin(true))
 	assert.False(t, p.registered)
+	p.here = true
+	require.NoError(t, s.SetLogin(true))
+	assert.Equal(t, LoginOn, s.Login.State())
+	p.blocked = true
+	assert.Equal(t, LoginBlocked, s.Login.State())
 	p.blocked = false
-	require.NoError(t, l.Set(true))
-	assert.Equal(t, LoginOn, l.State())
+
+	// Turning it off ends nothing that runs.
+	require.NoError(t, s.SetLogin(false))
+	assert.Equal(t, LoginOff, s.Login.State())
 	assert.True(t, p.registered)
+	assert.True(t, p.There())
+	// With no holder it is unregistered where it stands.
+	p.there = false
+	require.NoError(t, s.SetLogin(false))
+	assert.False(t, p.registered)
+}
+
+// One that was turned off while the Linux ran is unregistered when it is
+// next started.
+func TestSetUp_UnregistersTheLoginItemThatWasTurnedOff(t *testing.T) {
+	s, p := setupOf(t)
+	p.here, p.registered = true, true
+	require.NoError(t, s.Login.keep(false))
+	s.SetUp(t.Context())
+	over(t, s)
+	assert.False(t, p.registered)
+	assert.Equal(t, []string{"bring", "unregister", "start"}, p.done())
 }

@@ -28,7 +28,7 @@ type Service interface {
 	// its bots have is removed. The organization is told nothing, so what
 	// it records stays. The bot is deleted only where the daemon is
 	// reached.
-	TakeDown(ctx context.Context, reached bool) error
+	TakeDown(ctx context.Context, reached bool, ended func(ctx context.Context, bot string) error) (left []string, err error)
 	// List answers this PC's registrations, oldest first.
 	List(ctx context.Context) ([]Registration, error)
 	// Sync reads where each open registration stands. An accepted one

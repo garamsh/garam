@@ -500,6 +500,8 @@ func TestProgram_StartsAfterADiskThatWasHalfPutAside(t *testing.T) {
 			was := filepath.Join(filepath.Dir(p.logins), "logins-cut.img")
 			require.NoError(t, os.WriteFile(p.logins, []byte("the logins of before"), 0o600))
 			require.NoError(t, cut(p.logins, was))
+			// A disk is put aside by one that read its key.
+			p.Keys.(*keychain).key = bytes.Repeat([]byte{1}, keySize)
 			p.holdsUntil(t, "new")
 			kept, err := os.ReadFile(was)
 			require.NoError(t, err)
@@ -599,7 +601,9 @@ func TestProgram_KeepsWhichKeyOpensTheLoginsAndNothingOfTheKey(t *testing.T) {
 	p := programOf(t, func(string, int, *linux) {})
 	p.holdsUntil(t, "new")
 	key := p.Keys.(*keychain).key
-	assert.Equal(t, string(fingerprint(Key{func() []byte { return key }})), p.printed(t))
+	// The name and the form are read by every release after this one.
+	assert.Equal(t, p.logins+".fingerprint", p.printMark())
+	assert.Equal(t, "1\n"+string(fingerprint(Key{func() []byte { return key }}))+"\n", p.printed(t))
 	assert.NotContains(t, p.printed(t), hex.EncodeToString(key)[:16])
 	info, err := os.Stat(p.printMark())
 	require.NoError(t, err)
@@ -663,4 +667,56 @@ func TestProgram_ForgetsTheKeyOfADiskThatIsPutAside(t *testing.T) {
 	require.ErrorIs(t, p.Run(t.Context()), ErrLogins)
 	assert.Len(t, aside(t, p), 1)
 	assert.Empty(t, p.printed(t))
+}
+
+// What the disk holds was written under a key. With none in the keychain
+// and no fingerprint to say which, the person is asked, and no key is
+// made.
+func TestProgram_MakesNoKeyForALoginsDiskThatWasWritten(t *testing.T) {
+	for name, mark := range map[string]*string{
+		"no fingerprint":        nil,
+		"an empty one":          new(""),
+		"one of another form":   new("2\n" + strings.Repeat("ab", 32) + "\n"),
+		"one that was cut":      new("1\nabab"),
+		"one that is no number": new("1\n" + strings.Repeat("zz", 32) + "\n"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := programOf(t, func(string, int, *linux) {})
+			require.NoError(t, os.WriteFile(p.logins, []byte("the logins of before"), 0o600))
+			if mark != nil {
+				require.NoError(t, os.WriteFile(p.printMark(), []byte(*mark), 0o600))
+			}
+			ctx, done := context.WithTimeout(t.Context(), soon)
+			defer done()
+			require.ErrorIs(t, p.Run(ctx), ErrOtherKey)
+			assert.Empty(t, p.starts())
+			assert.Nil(t, p.Keys.(*keychain).key)
+
+			// The key that is there opens it.
+			p.Keys.(*keychain).key = bytes.Repeat([]byte{1}, keySize)
+			p.holdsUntil(t, "new")
+		})
+	}
+}
+
+// A disk that was made and never formatted holds nothing of any key.
+func TestProgram_MakesAKeyForALoginsDiskThatIsStillNew(t *testing.T) {
+	p := programOf(t, func(string, int, *linux) {})
+	require.NoError(t, MakeLogins(p.logins))
+	p.holdsUntil(t, "new")
+	assert.NotNil(t, p.Keys.(*keychain).key)
+}
+
+// What one left is taken back only by one that holds the folder.
+func TestProgram_BeginsOnlyWhereNoOtherHolds(t *testing.T) {
+	p := programOf(t, func(string, int, *linux) {})
+	began := 0
+	p.Began = func() error { began++; return nil }
+	release, err := p.Holder.Folder.Alone(t.Context())
+	require.NoError(t, err)
+	require.ErrorIs(t, p.Run(t.Context()), bridge.ErrRuns)
+	assert.Zero(t, began)
+	require.NoError(t, release())
+	p.holdsUntil(t, "new")
+	assert.Equal(t, 1, began)
 }

@@ -32,11 +32,11 @@ var (
 )
 
 const (
-	// offLimit is how long a Linux that was told to turn off has for it. Its
+	// OffLimit is how long a Linux that was told to turn off has for it. Its
 	// daemon has 210 seconds, for the bots' tool calls in hand and a login's
 	// renewal under way (garam-bot-daemon.service), and the manager of the
 	// daemon a little longer (packaging/linux-system).
-	offLimit = 4 * time.Minute
+	OffLimit = 4 * time.Minute
 	// pressAgain is how long the next press of the power button waits. A
 	// Linux that has just started hears none yet.
 	pressAgain = 5 * time.Second
@@ -259,7 +259,7 @@ func stopped(m Machine) error {
 
 // end turns m off, and stops it where it takes too long.
 func (h *Holder) end(m Machine) error {
-	limit, again := cmp.Or(h.offLimit, offLimit), cmp.Or(h.pressAgain, pressAgain)
+	limit, again := cmp.Or(h.offLimit, OffLimit), cmp.Or(h.pressAgain, pressAgain)
 	late := time.After(limit)
 	var last error
 	for {

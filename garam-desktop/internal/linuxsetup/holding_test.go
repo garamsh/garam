@@ -46,7 +46,10 @@ func programIn(t *testing.T) *Program {
 	dir, err := os.MkdirTemp("", "p")
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, os.RemoveAll(dir)) })
-	return &Program{Folder: bridge.Folder(dir), Said: filepath.Join(dir, "why")}
+	return &Program{
+		Folder: bridge.Folder(dir), Said: filepath.Join(dir, "why"),
+		Is: func(int) bool { return true },
+	}
 }
 
 // holds runs another process that holds the folder of p.
@@ -103,4 +106,24 @@ func TestProgram_OpensOneWhereNoneHoldsAndForgetsWhyTheLastEnded(t *testing.T) {
 	require.NoError(t, p.Start(t.Context()))
 	assert.Equal(t, 1, opened)
 	require.NoError(t, p.Stop(t.Context()))
+}
+
+// The number that a holder left may be another program's by now.
+func TestProgram_TellsNoProcessThatIsNoHolder(t *testing.T) {
+	p := programIn(t)
+	p.endsWithin = 300 * time.Millisecond
+	p.Is = func(int) bool { return false }
+	told := make(chan os.Signal, 10)
+	signal.Notify(told, syscall.SIGTERM)
+	defer signal.Stop(told)
+	release, err := p.Folder.Alone(t.Context())
+	require.NoError(t, err)
+	defer func() { assert.NoError(t, release()) }()
+	require.ErrorContains(t, p.Stop(t.Context()), "did not end")
+	assert.Empty(t, told)
+}
+
+// A holder's Linux ends in order, for as long as it has for that.
+func TestProgram_WaitsLongerThanAHolderTakesToEnd(t *testing.T) {
+	assert.Greater(t, endsWithin, holder.OffLimit)
 }

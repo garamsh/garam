@@ -126,8 +126,8 @@ export enum State {
     Failed = "failed",
 
     /**
-     * Full is a Linux that is off while the PC's disk is almost full. It
-     * starts by itself once there is room.
+     * Full is a Linux that is off while the PC's disk is almost full, with
+     * its bots. It starts by itself once there is room.
      */
     Full = "full",
 
@@ -161,7 +161,7 @@ export interface Status {
 
     /**
      * More is the room that is to be made where a set-up failed for Space,
-     * and to be out of Full or Low.
+     * and to be out of Full, Held or Low.
      */
     "more": number;
 
@@ -170,6 +170,12 @@ export interface Status {
      * so that none starts a command.
      */
     "low": boolean;
+
+    /**
+     * Held says that the bots are stopped for want of room while the Linux
+     * is up. They start by themselves once there is room.
+     */
+    "held": boolean;
 
     /**
      * Stuck says of Removing that it ended with something left, and Left

@@ -94,6 +94,9 @@ type Status struct {
 	// and to be out of Full or of Short.
 	More  int64 `json:"more"`
 	Short Short `json:"short"`
+	// Older says of Starting and Ready that the programs of garam that the
+	// Linux runs are from before the app's.
+	Older bool `json:"older"`
 	// Stuck says of Removing that it ended with something left, and Left
 	// names the bots that are. It goes on when RemoveAll is asked again.
 	Stuck bool     `json:"stuck"`
@@ -236,11 +239,11 @@ func (s *Setup) setUp(ctx context.Context) error {
 		return errOldMac
 	}
 	_, looked := s.Systems.Look(ctx)
-	if looked == nil {
+	if looked == nil || errors.Is(looked, update.ErrPartly) {
 		if err := s.room(); err != nil {
 			return err
 		}
-		looked = s.Systems.Bring(ctx)
+		looked = errors.Join(looked, s.Systems.Bring(ctx))
 	}
 	if looked != nil {
 		// A system that is here starts with no network.
@@ -379,7 +382,7 @@ func (s *Setup) notReady(ctx context.Context) Status {
 	listed := s.listed
 	s.mu.Unlock()
 	if !listed {
-		if _, err := s.Systems.Look(ctx); err != nil {
+		if _, err := s.Systems.Look(ctx); err != nil && !errors.Is(err, update.ErrPartly) {
 			return status
 		}
 		s.mu.Lock()
@@ -485,7 +488,7 @@ func (s *Setup) Status(ctx context.Context) Status {
 		if free, err := s.Free(); err == nil {
 			more = max(holder.KeptFree-free, 0)
 		}
-		status := Status{State: Starting, More: more}
+		status := Status{State: Starting, More: more, Older: s.Files.older()}
 		switch s.Files.stopped() {
 		case holder.StoppedLinux:
 			return Status{State: Full, More: more}

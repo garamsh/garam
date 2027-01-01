@@ -95,10 +95,11 @@ func run() (told bool, err error) {
 			Sleeps: holder.Sleeps,
 			Log:    log,
 		},
-		Logins:   filepath.Join(at.Disks, "logins.img"),
-		Keys:     holder.Keychain{},
-		Systems:  update.NewLinuxSystems("", update.PackagesKey(), at.Systems, version),
-		Programs: update.NewLinuxPrograms("", update.PackagesKey(), at.Programs, version),
+		Logins:    filepath.Join(at.Disks, "logins.img"),
+		Keys:      holder.Keychain{},
+		Systems:   update.NewLinuxSystems("", update.PackagesKey(), at.Systems, version),
+		Programs:  update.NewLinuxPrograms("", update.PackagesKey(), at.Programs, version),
+		OlderMark: at.Older(),
 		Machine: func(s holder.Spec) (holder.Machine, error) {
 			m, err := holder.NewVM(s)
 			if err != nil {

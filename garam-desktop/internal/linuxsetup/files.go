@@ -98,6 +98,12 @@ func (f Files) stopped() holder.Stopped {
 	return holder.StoppedAt(folders.Linux{Disks: f.Disks}.Full())
 }
 
+// older says whether the programs that run are from before the app's.
+func (f Files) older() bool {
+	_, err := os.Lstat(folders.Linux{Disks: f.Disks}.Older())
+	return err == nil
+}
+
 // markRemoving keeps that a removal began.
 func (f Files) markRemoving() error {
 	if err := os.MkdirAll(f.Disks, 0o700); err != nil {
@@ -160,7 +166,7 @@ func (f Files) remove() error {
 	if err != nil {
 		return err
 	}
-	for _, path := range append(left, at.LoginOff(), at.Full()) {
+	for _, path := range append(left, at.LoginOff(), at.Full(), at.Older()) {
 		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}

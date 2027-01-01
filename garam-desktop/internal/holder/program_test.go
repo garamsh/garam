@@ -123,17 +123,26 @@ type programs struct {
 	// app and last are what the command line of each gets.
 	app, last string
 	older     bool
+	// marked has the last image started in place of the app's, which
+	// once did not start.
+	marked bool
 
 	mu               sync.Mutex
 	answered, failed []string
 }
 
 func (p *programs) Image(string) (update.LinuxImage, error) {
-	return update.LinuxImage{Path: "app.img", Version: "app", Words: p.app}, nil
+	own := update.LinuxImage{Path: "app.img", Version: "app", Words: p.app}
+	if p.marked {
+		return update.LinuxImage{
+			Path: "last.img", Version: "last", Words: p.last, Passed: errors.New("did not start"), Own: &own,
+		}, nil
+	}
+	return own, nil
 }
 
 func (p *programs) Before(update.LinuxImage) (update.LinuxImage, error) {
-	if !p.older {
+	if !p.older || p.marked {
 		return update.LinuxImage{}, update.ErrNoPrograms
 	}
 	return update.LinuxImage{Path: "last.img", Version: "last", Words: p.last}, nil
@@ -181,6 +190,7 @@ func programOf(t *testing.T, next func(system string, n int, m *linux)) *program
 	p := &program{s: &systems{}, of: &programs{}, logins: filepath.Join(filepath.Dir(h.Work), "logins.img")}
 	p.Program = &Program{
 		Holder: h, Logins: p.logins, Keys: &keychain{}, Systems: named{p.s}, Programs: p.of, startAgain: 10 * time.Millisecond,
+		OlderMark: filepath.Join(filepath.Dir(h.Work), "programs.older"),
 		Machine: func(s Spec) (Machine, error) {
 			p.mu.Lock()
 			defer p.mu.Unlock()
@@ -317,6 +327,80 @@ func TestProgram_GoesBackFromWhatDoesNotStart(t *testing.T) {
 			assert.Equal(t, c.programs, failed)
 			starts := p.starts()
 			assert.Equal(t, c.starts, starts[len(starts)-1])
+		})
+	}
+}
+
+func TestProgram_SaysThatWhatRunsIsFromBeforeTheApp(t *testing.T) {
+	for name, c := range map[string]struct {
+		starts string
+		older  bool
+	}{
+		"the app's":      {starts: "new app", older: false},
+		"the one before": {starts: "new last", older: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := programOf(t, func(line string, _ int, m *linux) { m.serves.Store(line == c.starts) })
+			p.of.app, p.of.last, p.of.older = "app", "last", true
+			p.answerWithin = 300 * time.Millisecond
+			p.hadADaemon(t)
+			// What a holder before this one left is not of this one.
+			require.NoError(t, os.WriteFile(p.OlderMark, nil, 0o600))
+			p.holdsUntil(t, "new")
+			_, err := os.Stat(p.OlderMark)
+			assert.Equal(t, c.older, err == nil)
+		})
+	}
+}
+
+// An image that once did not start is tried again where the one gone back
+// to does not answer.
+func TestProgram_TriesTheAppsImageAgainWhereTheOneBeforeDoesNotAnswer(t *testing.T) {
+	p := programOf(t, func(line string, _ int, m *linux) { m.serves.Store(line == "new app") })
+	p.of.app, p.of.last, p.of.marked = "app", "last", true
+	p.s.one = true
+	p.answerWithin = 300 * time.Millisecond
+	p.hadADaemon(t)
+	p.holdsUntil(t, "new")
+	assert.Equal(t, []string{"new last", "new app"}, p.starts())
+	_, failed := p.of.said()
+	assert.Empty(t, failed)
+}
+
+// A disk of the logins that does not open says nothing of the programs,
+// which have not run.
+func TestProgram_BlamesNoProgramsForTheDiskOfTheLogins(t *testing.T) {
+	for name, c := range map[string]struct {
+		one    bool
+		before error
+		// unread is how many machines say that the disk does not open.
+		unread int
+		starts []string
+		aside  int
+		fails  bool
+	}{
+		"only system":     {one: true, unread: 1, starts: []string{"new app", "new app"}, aside: 1},
+		"not read before": {before: update.ErrChanged, unread: 9, starts: []string{"new app"}, fails: true},
+		"two systems":     {unread: 2, starts: []string{"new app", "old app", "old app"}, aside: 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := programOf(t, func(_ string, n int, m *linux) {
+				if n <= c.unread {
+					m.answer = unreadable
+				}
+			})
+			p.of.app, p.of.last, p.of.older = "app", "last", true
+			p.s.one, p.s.before = c.one, c.before
+			if c.fails {
+				_, over := p.goes(t)
+				require.ErrorIs(t, came(t, over), ErrLogins)
+			} else {
+				p.holdsUntil(t, strings.Fields(c.starts[len(c.starts)-1])[0])
+			}
+			assert.Equal(t, c.starts, p.starts())
+			assert.Len(t, aside(t, p), c.aside)
+			_, failed := p.of.said()
+			assert.Empty(t, failed)
 		})
 	}
 }

@@ -72,6 +72,10 @@ func (l Linux) Removing() string { return filepath.Join(l.Disks, "removing") }
 // is almost full. The holder keeps it.
 func (l Linux) Full() string { return filepath.Join(l.Disks, "full") }
 
+// Older is the file that says that the programs that garam's Linux runs
+// are from before the app's. The holder keeps it.
+func (l Linux) Older() string { return filepath.Join(l.Disks, "programs.older") }
+
 // GaramsLinux is where garam's Linux lies.
 func GaramsLinux(env Env) (Linux, error) { return garamsLinux(runtime.GOOS, env) }
 

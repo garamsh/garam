@@ -768,7 +768,7 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 	if d.stopped {
 		stops = nil
 	}
-	if err := d.readUntilStopped(ctx, stops, agent.MaxWait); err != nil {
+	if err := d.readUntilStopped(ctx, stops, d.eventsWait()); err != nil {
 		return err
 	}
 	if d.next > before {
@@ -1197,6 +1197,10 @@ func (d *Driver) give(ctx context.Context) error {
 	body, err := json.Marshal(task)
 	if err != nil {
 		return err
+	}
+	if d.workOnTheWrongAdapter() {
+		d.cfg.Logger.Warn("the adapter gives a run no way any more; work is left to be handed out again", "task", d.current.ID)
+		return d.leave(ctx)
 	}
 	if stopped, err := d.beginRun(ctx); err != nil {
 		return err

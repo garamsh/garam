@@ -35,6 +35,9 @@ type Chat struct {
 	Outside bool
 }
 
+// The kinds of turns whose body is garam's own line.
+const kindGiven, kindWait = "given", "wait"
+
 // personal is whether the turn is a person's own words.
 func (c Chat) personal() bool { return (c.Kind == "" || c.Kind == "chat") && !c.Outside }
 
@@ -46,7 +49,7 @@ const garamItself = "garam"
 
 func (c Chat) input() []agent.Input {
 	from := c.Sender
-	if c.Kind == "given" || c.Kind == "wait" || from == "" {
+	if c.Kind == kindGiven || c.Kind == kindWait || from == "" {
 		from = garamItself
 	}
 	return []agent.Input{{From: from, Text: c.Quoted.before(c.Sender) + c.Body}}
@@ -173,7 +176,7 @@ func (c *ChatSource) Forgets(forget func(ctx context.Context, conversation strin
 func (c *ChatSource) Takes(takes func() bool) { c.takes = takes }
 
 // kindsTaken are the kinds of turns that nobody typed, which a poll names where the driver runs them.
-var kindsTaken = []string{"given", "automation", "wait"}
+var kindsTaken = []string{kindGiven, "automation", kindWait}
 
 // chatForgets is one page of listBotChatForgets, BotChatForgetList.
 type chatForgets struct {
@@ -268,7 +271,7 @@ type chatDelivery struct {
 		ContextID   string  `json:"contextId"`
 		Continued   bool    `json:"continued"`
 		Kind        string  `json:"kind"`
-		Outside     bool    `json:"outside"`
+		Outside     *bool   `json:"outside"`
 		// Run is the run garam made for the turn, absent from a garam before it made one.
 		Run string `json:"run"`
 		// Suggest is set where the person writing is to be shown what they might say next.
@@ -337,7 +340,12 @@ func (c *ChatSource) poll(ctx context.Context, takes bool) (Message, bool, error
 			return Message{}, false, errors.New("the chat answered no turn")
 		}
 		turn := Chat{
-			Sender: d.Turn.Sender, Body: d.Turn.Body, Quoted: d.Turn.Quoted, Kind: d.Turn.Kind, Outside: d.Turn.Outside,
+			Sender: d.Turn.Sender, Body: d.Turn.Body, Quoted: d.Turn.Quoted, Kind: d.Turn.Kind,
+		}
+		// What garam does not say of a turn that nobody typed is that it may hold words from outside.
+		turn.Outside = turn.byItself()
+		if d.Turn.Outside != nil {
+			turn.Outside = *d.Turn.Outside
 		}
 		id, held := messageTaskID(d.Turn.ID), heldTurn{cursor: d.Cursor, turn: d.Turn.ID}
 		if turn.byItself() {
@@ -433,8 +441,8 @@ func (c *ChatSource) Answer(ctx context.Context, m Message, end Ended) error {
 		return nil
 	}
 	turn, ok := m.Content.(Chat)
-	// Given work is of no conversation, where a person would wait for an answer.
-	if text == "" && (turn.Sender != "" || !turn.byItself()) {
+	// Given work is of no conversation, where a person would wait for an answer, and its alone may be empty.
+	if text == "" && turn.Kind != kindGiven {
 		text = "The task ended " + string(taskOutcome(end.Outcome)) + " without an answer."
 	}
 	if ok && m.renewed && turn.Continued && (failure == nil || !failure.Alone) {

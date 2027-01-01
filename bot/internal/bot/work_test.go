@@ -4,6 +4,8 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"sync/atomic"
 	"testing"
@@ -321,4 +323,191 @@ func TestChatSource_AnswersGivenWorkThatSaidNothingWithNothing(t *testing.T) {
 	w.eventually(func() bool { acked, _ := w.garam.chatRecord(); return len(acked) == 2 }, "both are done with")
 	_, replies := w.garam.chatRecord()
 	assert.Equal(t, map[string]string{"turn-1": "", "turn-2": "The task ended done without an answer."}, replies)
+}
+
+// A process that finds another turn's run in the session tells garam of its work only once the engine can
+// start on it: what garam took for begun is handed out no more.
+func TestDriver_TellsGaramNothingOfWorkThatWaitsForAnotherRun(t *testing.T) {
+	w := newWorkBot(t)
+	w.garam.chatPost(turn{id: "turn-0", sender: person, body: "ping", context: "chat-1"})
+	w.start()
+	w.eventually(w.adapter.runs1("turn-0"), "a person's turn runs")
+	w.stop()
+	// Its chat is deleted, so garam hands it out no more, while the engine works on.
+	w.garam.chatDelete("chat-1")
+	w.garam.chatPost(givenWork)
+	w.start()
+	w.eventually(func() bool {
+		w.adapter.mu.Lock()
+		defer w.adapter.mu.Unlock()
+		return w.adapter.task == "turn-0" && w.adapter.read > 3
+	}, "the next process reads on")
+	w.ahead.Add(int64(31 * time.Second))
+	w.adapter.mu.Lock()
+	read := w.adapter.read
+	w.adapter.mu.Unlock()
+	w.eventually(func() bool { w.adapter.mu.Lock(); defer w.adapter.mu.Unlock(); return w.adapter.read > read+3 }, "and on")
+	assert.Empty(t, w.began(), "garam was told of work that the engine was not given")
+
+	w.stop()
+	w.start()
+	w.adapter.end(agent.OutcomeCompleted)
+	w.eventually(w.adapter.runs1("work-turn-1"), "the work begins after it")
+	assert.Equal(t, []string{"turn-1 claim-turn-1"}, w.began())
+	assert.Empty(t, w.cut(), "it was not lost with the process that ended")
+}
+
+// Only what garam's chat handed out as work is ended by the next process, and its way with it.
+func TestDriver_EndsOnlyTheWorkAnEarlierProcessLeft(t *testing.T) {
+	t.Run("work, and its way", func(t *testing.T) {
+		w := newWorkBot(t)
+		w.garam.chatPost(givenWork)
+		w.start()
+		w.eventually(w.adapter.runs1("work-turn-1"), "the engine starts")
+		w.stop()
+		before := len(w.place.ran())
+		w.start()
+		w.eventually(func() bool {
+			w.adapter.mu.Lock()
+			defer w.adapter.mu.Unlock()
+			return slices.Equal(w.adapter.stopped, []string{"work-turn-1"})
+		}, "it is stopped")
+		assert.Equal(t, []string{"end"}, w.place.ran()[before:], "its way ends though no run follows")
+	})
+	t.Run("not a person's turn of such a name", func(t *testing.T) {
+		w := newWorkBot(t)
+		w.garam.chatPost(turn{id: "work-turn-1", sender: person, body: "ping"})
+		w.start()
+		w.eventually(func() bool { return len(w.adapter.ran()) == 1 }, "the engine starts")
+		w.stop()
+		w.adapter.mu.Lock()
+		read := w.adapter.read
+		w.adapter.mu.Unlock()
+		w.start()
+		w.eventually(func() bool { w.adapter.mu.Lock(); defer w.adapter.mu.Unlock(); return w.adapter.read > read+3 }, "the next process reads on")
+		w.adapter.say("pong")
+		w.adapter.end(agent.OutcomeCompleted)
+		w.eventually(func() bool { acked, _ := w.garam.chatRecord(); return len(acked) == 1 }, "it goes on")
+		_, replies := w.garam.chatRecord()
+		assert.Equal(t, map[string]string{"work-turn-1": "pong"}, replies)
+		assert.Empty(t, w.adapter.stopped)
+	})
+	t.Run("not a message put in as a file", func(t *testing.T) {
+		h := newHandover(t, "work-1")
+		h.start(driverBot(agentfake.Harness), nil)
+		require.Eventually(t, h.adapter.runs1("work-1"), 10*time.Second, time.Millisecond)
+		h.stop()
+		require.NoError(t, os.Remove(filepath.Join(h.inbox, "work-1")))
+		h.give("a-later-one")
+		h.start(driverBot(agentfake.Harness), nil)
+		require.Eventually(t, func() bool { h.adapter.mu.Lock(); defer h.adapter.mu.Unlock(); return h.adapter.read > 3 }, 10*time.Second, time.Millisecond)
+		assert.Empty(t, h.adapter.stopped)
+	})
+}
+
+// The adapter may be replaced by one that gives a run no way while a poll is open.
+func TestDriver_LeavesWorkToAnAdapterWithoutWays(t *testing.T) {
+	w := newWorkBot(t)
+	w.garam.mu.Lock()
+	w.garam.chat.delay = 300 * time.Millisecond
+	w.garam.mu.Unlock()
+	polled := func(times int) func() bool {
+		return func() bool { w.garam.mu.Lock(); defer w.garam.mu.Unlock(); return len(w.garam.chat.takes) >= times }
+	}
+	w.garam.chatPost(givenWork)
+	w.start()
+	w.eventually(polled(1), "the poll is open")
+	w.adapter.gone()
+	w.adapter.mu.Lock()
+	w.adapter.blind = true
+	w.adapter.mu.Unlock()
+	w.eventually(polled(2), "it polls again")
+	assert.Empty(t, w.began())
+	assert.Empty(t, w.adapter.ran())
+	_, replies := w.garam.chatRecord()
+	assert.Empty(t, replies)
+	w.garam.mu.Lock()
+	defer w.garam.mu.Unlock()
+	assert.NotEmpty(t, w.garam.chat.takes[0])
+	assert.Empty(t, w.garam.chat.takes[1], "it asks for no work any more")
+}
+
+// The end of a wait is a turn that a person waits for in their chat, or one that garam takes no empty
+// answer to.
+func TestChatSource_SaysThatAWaitEndedWithoutAWord(t *testing.T) {
+	w := newWorkBot(t)
+	w.garam.chatPost(turn{id: "turn-1", body: "the wait ended", kind: "wait"})
+	w.start()
+	w.eventually(w.adapter.runs1("work-turn-1"), "the engine starts")
+	w.adapter.end(agent.OutcomeCompleted)
+	w.eventually(func() bool { acked, _ := w.garam.chatRecord(); return len(acked) == 1 }, "it is done with")
+	_, replies := w.garam.chatRecord()
+	assert.Equal(t, map[string]string{"turn-1": "The task ended done without an answer."}, replies)
+}
+
+// A question that is not answered holds the reading of the run up for a few seconds alone.
+func TestDriver_ReadsOnWhereGaramIsSlowToSayWhetherWorkMayGoOn(t *testing.T) {
+	w := newWorkBot(t)
+	w.garam.chatPost(givenWork)
+	w.start()
+	w.eventually(w.adapter.runs1("work-turn-1"), "the engine starts")
+	waiting, release := make(chan struct{}, 9), make(chan struct{})
+	w.garam.mu.Lock()
+	w.garam.chat.onBegin = func() { waiting <- struct{}{}; <-release }
+	w.garam.mu.Unlock()
+	defer close(release)
+	w.ahead.Add(int64(31 * time.Second))
+	<-waiting
+	w.adapter.say("done")
+	w.adapter.end(agent.OutcomeCompleted)
+	asked := time.Now()
+	w.eventually(func() bool { _, replies := w.garam.chatRecord(); return replies["turn-1"] == "done" }, "its end is read")
+	assert.Less(t, time.Since(asked), 9*time.Second)
+}
+
+// What garam does not say of a turn nobody typed is read as the more careful of the two.
+func TestChatSource_TakesATurnNobodyTypedForOneWithOutsideWordsUnlessGaramSaysNot(t *testing.T) {
+	g := startGaram(t)
+	source := chatBot(t, g, &logs{})
+	source.Takes(func() bool { return true })
+	for name, c := range map[string]struct {
+		turn    turn
+		outside bool
+	}{
+		"a person's, unsaid":     {turn{id: "turn-1", sender: person, body: "ping"}, false},
+		"a person's, with some":  {turn{id: "turn-2", sender: person, body: "ping", outside: true}, true},
+		"given, unsaid":          {turn{id: "turn-3", body: "2 things came", kind: "given"}, true},
+		"given, with some":       {turn{id: "turn-4", body: "2 things came", kind: "given", outside: true}, true},
+		"given, with none":       {turn{id: "turn-5", body: "2 things came", kind: "given", inside: true}, false},
+		"an automation, unsaid":  {turn{id: "turn-6", sender: person, body: "the daily round", kind: "automation"}, true},
+		"a wait's end, unsaid":   {turn{id: "turn-7", sender: person, body: "it ended", kind: "wait"}, true},
+		"a later kind's, unsaid": {turn{id: "turn-8", body: "?", kind: "later"}, true},
+	} {
+		g.chatPost(c.turn)
+		m, err := source.Next(t.Context())
+		require.NoError(t, err)
+		assert.Equal(t, c.outside, m.Content.(bot.Chat).Outside, name)
+		require.NoError(t, source.Done(t.Context(), m, agent.OutcomeCompleted))
+	}
+}
+
+// A person's stop reaches work at the next time garam is asked, so no read of the events waits past it.
+func TestDriver_ReadsTheEventsOfWorkNoLongerThanUntilGaramIsAskedNext(t *testing.T) {
+	waits := func(first turn) []string {
+		w := newWorkBot(t)
+		w.garam.chatPost(first)
+		w.start()
+		w.eventually(func() bool { return len(w.adapter.ran()) == 1 }, "the engine starts")
+		w.adapter.mu.Lock()
+		from := len(w.adapter.waits)
+		w.adapter.mu.Unlock()
+		w.ahead.Add(int64(28 * time.Second))
+		w.eventually(func() bool { w.adapter.mu.Lock(); defer w.adapter.mu.Unlock(); return len(w.adapter.waits) > from+4 }, "the events are read")
+		w.stop()
+		return slices.Compact(w.adapter.waits[from+3:])
+	}
+	for _, wait := range waits(givenWork) {
+		assert.Contains(t, []string{"1", "2"}, wait)
+	}
+	assert.Equal(t, []string{"50"}, waits(turn{id: "turn-1", sender: person, body: "ping"}))
 }

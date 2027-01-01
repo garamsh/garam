@@ -37,6 +37,11 @@ type told struct {
 	left    bool
 	looks   int
 	stopped []string
+	// blind has it say that it cannot tell what is left of a run.
+	blind bool
+	// read counts the reads of the events, and waits is how long each was to wait.
+	read  int
+	waits []string
 }
 
 func (a *told) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -50,7 +55,7 @@ func (a *told) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimPrefix(r.URL.Path, agent.PathPrefix)
 	switch {
 	case path == "info":
-		_ = json.NewEncoder(w).Encode(agent.Info{Harness: agentfake.Harness, SpecRelease: agent.SpecRelease, SeesLeft: true})
+		_ = json.NewEncoder(w).Encode(agent.Info{Harness: agentfake.Harness, SpecRelease: agent.SpecRelease, SeesLeft: !a.blind})
 	case r.Method == http.MethodPut:
 		var spec json.RawMessage
 		_ = json.NewDecoder(r.Body).Decode(&spec)
@@ -96,6 +101,7 @@ func (a *told) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte("{}"))
 	case strings.HasSuffix(path, "/events"):
 		after, _ := strconv.Atoi(r.URL.Query().Get("after"))
+		a.read, a.waits = a.read+1, append(a.waits, r.URL.Query().Get("wait"))
 		if r.URL.Query().Get("wait") != "0" && len(a.events) <= after {
 			a.mu.Unlock()
 			time.Sleep(5 * time.Millisecond)

@@ -3,6 +3,7 @@ package bot
 import (
 	"context"
 	"errors"
+	"math"
 	"net/http"
 	"strings"
 	"time"
@@ -21,8 +22,12 @@ type beginner interface {
 	Leave(m Message)
 }
 
-// workAsked is how often the source is asked whether what nobody typed may go on.
-const workAsked = 30 * time.Second
+const (
+	// workAsked is how often the source is asked whether what nobody typed may go on.
+	workAsked = 30 * time.Second
+	// workAskLimit bounds that question, for no event of the run is read while it waits.
+	workAskLimit = 5 * time.Second
+)
 
 // TakesWork is whether the Bot runs what nobody typed: where each run has a way of its own, by which it
 // reaches what its work may, and not on Adam's body, whose brain takes what it is given as a person's own
@@ -45,14 +50,17 @@ func (d *Driver) mayBegin(ctx context.Context) (bool, error) {
 	return may, nil
 }
 
-// workOver is whether the source says that the current message, which the engine runs, may not go on. A
-// source that does not answer is asked again at the next time.
+// workOver is whether the source says that the current message, which the engine was given, may not go on.
+// A source that does not answer is asked again at the next time. It is asked nothing of a message that the
+// engine was not given: asked, garam would take it for begun.
 func (d *Driver) workOver(ctx context.Context) bool {
 	source, ok := d.cfg.Messages.(beginner)
-	if !ok || d.workStopped || d.cfg.Now().Before(d.workAsked.Add(workAsked)) {
+	if !ok || !d.handed || d.workStopped || d.cfg.Now().Before(d.workAsked.Add(workAsked)) {
 		return d.workStopped
 	}
 	d.workAsked = d.cfg.Now()
+	ctx, cancel := context.WithTimeout(ctx, workAskLimit)
+	defer cancel()
 	may, err := source.Begin(ctx, *d.current)
 	if err != nil {
 		d.cfg.Logger.Warn("whether the work may go on is not known; asking again", "task", d.current.ID, "error", err)
@@ -60,6 +68,17 @@ func (d *Driver) workOver(ctx context.Context) bool {
 	}
 	d.workStopped = !may
 	return d.workStopped
+}
+
+// eventsWait is how many seconds a read of the session's events waits for one: of a run that nobody typed no
+// longer than until the source is asked of it next, which happens between two reads.
+func (d *Driver) eventsWait() int {
+	turn, ok := d.current.Content.(Chat)
+	if _, asks := d.cfg.Messages.(beginner); !asks || !ok || !turn.byItself() || !d.handed || d.workStopped {
+		return agent.MaxWait
+	}
+	left := d.workAsked.Add(workAsked).Sub(d.cfg.Now())
+	return min(max(int(math.Ceil(left.Seconds())), 1), agent.MaxWait)
 }
 
 // cutOff is whether the current message's work was handed to the engine in a session that is there no
@@ -80,9 +99,20 @@ func (d *Driver) leave(ctx context.Context) error {
 	return nil
 }
 
-// stopLeft ends the work that a process before this one left in the session. The source hands it out no
-// more, so nobody would read its end, and the next message would wait for it.
+// workOnTheWrongAdapter is whether the current message is one that nobody typed and the adapter is no longer
+// one whose runs have ways: it was replaced since the source was asked for the message.
+func (d *Driver) workOnTheWrongAdapter() bool {
+	turn, ok := d.current.Content.(Chat)
+	return ok && turn.byItself() && !d.TakesWork()
+}
+
+// stopLeft ends the work that a process before this one left in the session, and the way it had. The source
+// hands it out no more, so nobody would read its end, and the next message would wait for it. Only garam's
+// chat hands out such work, and no other turn of it has a name that begins as work's does.
 func (d *Driver) stopLeft(ctx context.Context) error {
+	if _, ok := d.cfg.Messages.(beginner); !ok {
+		return nil
+	}
 	var session agent.Session
 	if _, err := d.client.call(ctx, http.MethodGet, "sessions/"+sessionID, nil, &session); err != nil {
 		return err
@@ -91,6 +121,7 @@ func (d *Driver) stopLeft(ctx context.Context) error {
 		return nil
 	}
 	d.cfg.Logger.Warn("work that a process before this one left is ended", "task", session.Task)
+	d.cfg.Place.EndRun(ctx)
 	_, err := d.client.call(ctx, http.MethodPost, "sessions/"+sessionID+"/tasks/"+session.Task+"/stop", nil, nil)
 	var refused *adapterRefusal
 	if errors.As(err, &refused) && refused.Code == agent.CodeNotFound {

@@ -39,9 +39,10 @@ type turn struct {
 	traceparent string
 	// run is the run garam made for the turn.
 	run string
-	// kind is what started the turn, and outside whether its run began with the mark of outside words.
-	kind    string
-	outside bool
+	// kind is what started the turn, outside whether its run began with the mark of outside words, and
+	// inside whether garam says that it did not.
+	kind            string
+	outside, inside bool
 }
 
 // chatFake is the bot's chat at garam: the turns not yet handed out, the one handed out and not
@@ -195,6 +196,9 @@ func (g *garam) chatPoll(w http.ResponseWriter, r *http.Request) {
 	}
 	if g.chat.out.outside {
 		handed["outside"] = true
+	}
+	if g.chat.out.inside {
+		handed["outside"] = false
 	}
 	delivery := map[string]any{"cursor": g.chat.cursor, "attempt": 1, "claim_id": "claim-" + g.chat.out.id, "turn": handed}
 	g.mu.Unlock()

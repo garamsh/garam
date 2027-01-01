@@ -1102,6 +1102,14 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "undoOrgChange", Method: "POST", Path: "/v1/orgs/{org}/access-log/{line}/undo",
+		Words: []string{"access-log"}, Verb: "undo", Short: "Undo the change of one line of the access log. Takes a person's session alone.",
+		Args: []string{"line"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewUndoOrgChangeRequest(server, path[0], path[1])
+		},
+	},
+	{
 		ID: "listKeptSecrets", Method: "GET", Path: "/v1/orgs/{org}/kept-secrets",
 		Words: []string{"kept-secrets"}, Verb: "list", Short: "List the secrets that wait for the caller to take. Takes a person's session alone.",
 		Args: []string(nil), FromOrg: true,

@@ -941,15 +941,6 @@ export interface OldLogins {
 }
 
 /**
- * OrgInbox is one organization's part of the lists of the Inbox.
- */
-export interface OrgInbox {
-    "tasks": TaskInbox;
-    "done": TaskInbox;
-    "notices": TaskNoticeInbox;
-}
-
-/**
  * OrgKeys is one organization's API keys. Failure is why they could not
  * be read, the others' still shown; Keys is then empty.
  */
@@ -1870,35 +1861,6 @@ export enum SwitchOutcome {
      */
     SwitchMayBeOff = "mayBeOff",
 };
-
-/**
- * TaskInbox is the tasks that name the person, of every space, in the
- * order they are listed (ADR-0377 decision 18).
- */
-export interface TaskInbox {
-    "tasks": document$0.Task[] | null;
-    "counts": document$0.TaskCounts;
-
-    /**
-     * OrgsUnread says the organizations' part could not be read, so the
-     * list holds the personal tasks alone.
-     */
-    "orgsUnread": boolean;
-
-    /**
-     * Orgs is how each organization went, where garam says.
-     */
-    "orgs"?: document$0.OrgRead[] | null;
-}
-
-/**
- * TaskNoticeInbox is what changes tell the person, of every space.
- */
-export interface TaskNoticeInbox {
-    "notices": document$0.TaskNotice[] | null;
-    "orgsUnread": boolean;
-    "orgs"?: document$0.OrgRead[] | null;
-}
 
 /**
  * Update is what a check found.

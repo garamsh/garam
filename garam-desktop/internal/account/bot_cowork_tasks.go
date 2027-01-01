@@ -1,10 +1,7 @@
 package account
 
 import (
-	"context"
-
 	"github.com/garamsh/garam/bot/api/tasktool"
-	"github.com/garamsh/garam/lib/errorx"
 	platformsdk "github.com/garamsh/garam/lib/platform-sdk-go"
 )
 
@@ -60,19 +57,4 @@ func optional(s string) *string {
 		return nil
 	}
 	return &s
-}
-
-func taskQuestions(ctx context.Context, api *platformsdk.ClientWithResponses, org, id string) ([]tasktool.Question, error) {
-	resp, err := api.ListCoworkQuestionsWithResponse(ctx, org, id)
-	if err != nil {
-		return nil, errorx.Wrap(err, "read the page's questions", errorx.KindUnavailable)
-	}
-	if resp.JSON200 == nil {
-		return nil, taskRefusal(resp.HTTPResponse, resp.Body)
-	}
-	out := make([]tasktool.Question, 0, len(resp.JSON200.Questions))
-	for _, q := range resp.JSON200.Questions {
-		out = append(out, orgQuestion(q))
-	}
-	return out, nil
 }

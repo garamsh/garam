@@ -4,7 +4,7 @@
 #
 #   <out>/macos/system.img      the read-only system, its dm-verity hashes after it
 #   <out>/macos/vmlinuz         the kernel, not compressed
-#   <out>/macos/initrd.img      opens the system through dm-verity
+#   <out>/macos/initrd.img      opens the system and garam's programs through dm-verity
 #   <out>/macos/cmdline         the kernel's command line, with the root hash
 #   <out>/windows/system.tar.zst  the file system WSL imports, once unpacked from zstd
 #   <out>/source/licenses.tar.zst  the copyright files of those packages and the licences they name
@@ -130,6 +130,11 @@ macos() {
 	mkdir -p "$system/usr/lib/modules"
 	cp -a "$kroot/lib/modules/$release" "$system/usr/lib/modules/"
 	install -m 644 /dev/null "$system/etc/fstab"
+	# garam's programs are not the system's: the initial RAM disk mounts their release's image here
+	# (ADR-0501), and the units find them at the paths they name.
+	install -d "$system/usr/lib/garam/programs"
+	ln -s ../lib/garam/programs/garam-bot "$system/usr/bin/garam-bot"
+	ln -s programs/garam-linux-bridge "$system/usr/lib/garam/garam-linux-bridge"
 	cp "$system/usr/share/systemd/tmp.mount" "$system/etc/systemd/system/tmp.mount"
 	systemctl --root="$system" enable tmp.mount systemd-networkd.service systemd-resolved.service \
 		garam-linux-bridge.socket garam-resolv.path garam-resolv.service garam-clock.service

@@ -74,6 +74,9 @@ func zstded(t *testing.T, body string) []byte {
 // maker serves files by path, as the makers' addresses do.
 type maker struct {
 	files map[string][]byte
+	// stall holds a file's answer after its first byte until the caller
+	// goes away.
+	stall bool
 	url   string
 	asked []string
 }
@@ -86,6 +89,12 @@ func newMaker(t *testing.T) *maker {
 		body, ok := m.files[r.URL.Path]
 		if !ok {
 			http.NotFound(w, r)
+			return
+		}
+		if m.stall {
+			_, _ = w.Write(body[:1])
+			w.(http.Flusher).Flush()
+			<-r.Context().Done()
 			return
 		}
 		_, _ = w.Write(body)
@@ -220,8 +229,8 @@ func TestInstallRefuses(t *testing.T) {
 			m.files["/f"] = []byte("evil")
 			return []engines.Piece{p}
 		}, engines.ReasonUnverified},
-		"a shorter file than listed": {func(m *maker, _ *testing.T) []engines.Piece {
-			p := plain(m)
+		"a shorter file than listed": {func(m *maker, t *testing.T) []engines.Piece {
+			p := packed(m, t, 4, sha([]byte("tool")))
 			p.Size++
 			return []engines.Piece{p}
 		}, engines.ReasonUnverified},
@@ -249,6 +258,15 @@ func TestInstallRefuses(t *testing.T) {
 		}, engines.ReasonUnverified},
 		"a link for the program": {func(m *maker, t *testing.T) []engines.Piece {
 			return []engines.Piece{archived(m, t, 4, member{name: "tool", link: "/bin/sh"})}
+		}, engines.ReasonUnverified},
+		"an archive that unpacks to less": {func(m *maker, t *testing.T) []engines.Piece {
+			return []engines.Piece{archived(m, t, 5, tool)}
+		}, engines.ReasonUnverified},
+		"a link beside the files of a folder": {func(m *maker, t *testing.T) []engines.Piece {
+			p := m.piece("/a", tarball(t, member{name: "d/tool", body: "tool", mode: 0o755},
+				member{name: "d/link", link: "/etc/passwd"}),
+				engines.Piece{Unpack: engines.UnpackTarGz, From: "d/", To: "bin/", UnpackedSize: 4})
+			return []engines.Piece{p}
 		}, engines.ReasonUnverified},
 		"a name that leaves the folder": {func(m *maker, t *testing.T) []engines.Piece {
 			return []engines.Piece{archived(m, t, 4, tool, member{name: "../out", body: "x"})}
@@ -289,7 +307,8 @@ func TestReasonOfAFullDisk(t *testing.T) {
 func TestInstallStopsWhenCancelled(t *testing.T) {
 	m := newMaker(t)
 	dir := t.TempDir()
-	sut := manager(dir, m.plain("1.0", strings.Repeat("x", 1<<20)), nil)
+	sut := manager(dir, m.plain("1.0", "the tool"), nil)
+	m.stall = true
 	ctx, cancel := context.WithCancel(t.Context())
 	err := sut.Install(ctx, "claude-code", func(int64) { cancel() })
 	if !errors.Is(err, context.Canceled) {
@@ -425,5 +444,15 @@ func TestEmbedded(t *testing.T) {
 	}
 	if !slices.Equal(names, []string{"claude-code", "opencode"}) {
 		t.Errorf("the list names %v", names)
+	}
+}
+
+func TestAnArchiveIsBoundedAsItIsRead(t *testing.T) {
+	m := newMaker(t)
+	p := m.piece("/a", tarball(t, member{name: "d/one", body: "four"}, member{name: "d/two", body: "four"}),
+		engines.Piece{Unpack: engines.UnpackTarGz, From: "d/", To: "bin/", UnpackedSize: 4})
+	err := manager(t.TempDir(), of("1.0", p), nil).Install(t.Context(), "claude-code", nil)
+	if !errors.Is(err, pinfetch.ErrUnverified) || !strings.Contains(err.Error(), "more than 4 bytes") {
+		t.Fatalf("Install = %v", err)
 	}
 }

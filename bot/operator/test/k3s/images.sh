@@ -26,10 +26,10 @@ openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 
 
 # push NAME REF pushes REF and writes it under NAME by the digest the registry took.
 push() {
-  local pinned
+  local digest path=${2#*/}
   docker push --quiet "$2" >/dev/null
-  pinned=$(docker inspect --format '{{index .RepoDigests 0}}' "$2")
-  printf '%s=%s@%s\n' "$(echo "$1" | tr 'a-z-' 'A-Z_')" "$2" "${pinned#*@}" | tee -a "$out"
+  digest=$("$here/digest.sh" "${path%:*}" "${path##*:}")
+  printf '%s=%s@%s\n' "$(echo "$1" | tr 'a-z-' 'A-Z_')" "$2" "$digest" | tee -a "$out"
 }
 
 # build NAME DOCKERFILE [CONTEXT] builds the image NAME, from bot/ unless CONTEXT is given, and pushes it.

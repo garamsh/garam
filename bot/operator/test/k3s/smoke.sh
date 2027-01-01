@@ -10,8 +10,7 @@ export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
 docker pull -q "$SMOKE_IMAGE" >/dev/null
 docker tag "$SMOKE_IMAGE" registry.test:5443/test/smoke:1
 docker push -q registry.test:5443/test/smoke:1 >/dev/null
-image=$(docker image inspect -f '{{range .RepoDigests}}{{println .}}{{end}}' registry.test:5443/test/smoke:1 |
-  grep '^registry.test:5443/test/smoke@')
+image=registry.test:5443/test/smoke@$("$here/digest.sh" test/smoke 1)
 kubectl run smoke --image="$image" --restart=Never \
   --overrides='{"spec":{"runtimeClassName":"mica-computer","automountServiceAccountToken":false}}' \
   --command -- sh -c 'uname -r'

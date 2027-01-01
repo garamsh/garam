@@ -245,7 +245,11 @@ No release turns this on yet ([garam-bot's ADR 0153](../docs/architecture/adr/01
   - **A turn that was not finished may be done twice**, and so may what it had sent outside: a mail, or a write at a connector or another service. Look at what the bot was doing first.
   - It is for the change the Bot declares now, once. After another change of the declaration it does nothing, so write it again. To take it back before the engine has ended, declare the engine before again.
   - The change waits until the Pods of the engine before are gone, and `Running` says so. On a node that does not answer they stay until the node is back or the cluster lets go of them. Delete one by force only when the node is off for certain: otherwise both engines may run.
-  - It does nothing for a bot whose workspace was never made. Delete the bot's StatefulSet, and the manager makes it anew with the engine declared.
+  - It does nothing in the three cases below.
+- **A change that waits for long** may be one that no end of a run brings about:
+  - **The engine and the first workspace were changed together**, also where the bot had no workspace before. Put the workspace back first, and change it after the engine has changed. Do not delete the StatefulSet here: the workspace before still has its Pods, and nothing would see that they ended before the new engine starts.
+  - **The bot's workspace is at a place that does not run `adam`.** The bot's calls are refused `unsupported`. Declare the engine before again.
+  - **The bot's workspace was never made**, so the bot has neither a Sandbox nor a workspace at another place. Delete the bot's StatefulSet, and the manager makes it anew with the engine declared. Delete it in this case alone.
 - **Every call of a bot fails because the annotation `bot.garam.sh/runs` cannot be read.** Take it off the bot's Sandbox, in the namespace of the Sandboxes. The connector begins a new record, by which one earlier turn may be left:
 
   ```sh

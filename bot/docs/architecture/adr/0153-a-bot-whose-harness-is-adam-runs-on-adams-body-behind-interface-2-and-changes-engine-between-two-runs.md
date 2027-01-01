@@ -103,7 +103,7 @@ Decided for garamsh/garam#4072. Not built.
     - **The manager keeps the Bot file it runs until the connector says that the engine may change.** The word is a condition in the Bot's status, `bot.garam.sh/EngineReady`. It is between these two programs, and no name of interface 1.
     - **The word is for one change.** It carries the generation as `observedGeneration`, and the engine's name as its message and nothing else, since a status goes to garam in the cluster's report. The manager believes it only where both are those of the declaration as it stands. No condition means not yet.
     - **The connector takes it back** once a process on the new engine calls, or the declaration names another engine. It leaves the other conditions as they are.
-    - **The `Running` condition says that the change waits**, and from which engine to which. The connector logs why, as the turns that may be left and whether a way is in hand, each time that changes.
+    - **The `Running` condition says that the change waits**, and from which engine to which. Where the first workspace changes too it says that the two are changed one after the other. The connector logs why, as the turns that may be left and whether a way is in hand, each time that changes.
     - **The word is the bot's, and the record is a workspace's.** Of a bot with more than one workspace only the first of the declaration counts, the one its process works in.
     - **The engine that runs is that of the bot's process.** The manager writes it on the process's Pod, and the connector serves each call the engine of the Pod that calls. So a process never meets the other engine.
 15. **The connector gives the word as it refuses to open a way.** From then on it opens none for that bot until the new process calls.
@@ -146,7 +146,8 @@ Decided for garamsh/garam#4072. Not built.
     - **Every way has ended before the word**, so the connector takes no write that comes late by the run before.
     - **What was not finished may be done twice.** garam hands a turn without an answer to the next engine, which begins it anew. That holds for what the turn had sent outside as well: a mail, or a write at a connector or another service, may go out a second time. Nothing takes the first one back.
     - **Neither the bot nor garam can write it.** The bot's ServiceAccount has no right, and the body's has its computer's alone. The connector, which may write Bots, drops the annotation from what garam declares, and its apply leaves an administrator's as it is.
-    - **It does nothing for a bot with no record**, whose workspace was never made. Nothing runs there, and its StatefulSet may be deleted.
+    - **It does nothing for a bot with no record**, whose workspace was never made. Nothing runs there, and its StatefulSet may be deleted, in this case alone.
+    - **It does nothing where the engine and the first workspace were changed together.** The workspace is put back first, and changed after the engine has changed. The StatefulSet is not deleted there: the workspace before still has its Pods, and nothing would see that they ended before the new engine starts.
 
 ## What is weaker than today
 
@@ -200,7 +201,7 @@ The sixth, and the real gateway in the third and fifth, wait for MICA's ADR 0261
 ## Consequences
 
 - A change of engine takes effect with the bot's next turn, which waits for the bot's process to start again and for its 30 seconds at garam to end. After a start of the bot's process it is the third turn, or a later one.
-- A declaration that changes the engine and the first workspace at once waits for an administrator: the process before can no longer call for the workspace it worked in. So the two are changed one after the other.
+- A declaration that changes the engine and the first workspace at once does not take effect: the process before can no longer call for the workspace it worked in. So the two are changed one after the other (decision 20).
 - Where nothing is kept of a bot, one turn is taken to be left (decision 15). A process that died several times before the first record, or a workspace that was deleted with its record, may leave more, and then a turn may be done by both engines. It is rare, and accepted.
 - A manager that lost its lease may have read the word, stand still, and write the StatefulSet after the declaration was changed back and ways were opened again. The process is then replaced in the middle of a run. It must outlive its lease for that, which is accepted.
 - What the bot's process reads from its Bot file, as its instructions, waits with a change of engine. What the connector serves from the declaration does not: where the bot may go, its tools, its services and its model route. So a right is taken back at once, with one exception: a bot made `confined` meanwhile has its ways out narrowed at once, while its session is confined with the change.

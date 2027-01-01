@@ -144,6 +144,7 @@ var _ = Describe("Bot engine", func() {
 		reconcileBot(r, bot)
 		Expect(runningOf(namespace, "mira").Message).To(ContainSubstring(
 			"is still " + toolBotHarness + ". It changes to " + enginechange.Body))
+		Expect(runningOf(namespace, "mira").Message).To(ContainSubstring("A bot on Adam's body"), "where to look when it takes long")
 
 		held := getIn(namespace, "mira", &botv1.Bot{})
 		held.Status.Conditions = enginechange.WithWaiting(held.Status.Conditions, held.Generation, "It waits for a Pod.")
@@ -156,6 +157,53 @@ var _ = Describe("Bot engine", func() {
 		say(namespace, enginechange.Body, held.Generation)
 		reconcileBot(r, bot)
 		Expect(runningOf(namespace, "mira").Message).NotTo(ContainSubstring("engine"))
+	})
+
+	DescribeTable("says that the engine and the first workspace are changed one after the other",
+		func(before []botv1.WorkspaceAttachment) {
+			const apart = "Change the two one after the other"
+			second := botv1.WorkspaceAttachment{Name: "second", Template: mainWorkspace.Template}
+			updateMira(namespace, func(bot *botv1.Bot) { bot.Spec.Workspaces = before })
+			reconcileBot(r, bot)
+			updateMira(namespace, func(bot *botv1.Bot) {
+				bot.Spec.Agent.Harness = enginechange.Body
+				bot.Spec.Workspaces = []botv1.WorkspaceAttachment{second}
+			})
+			held := getIn(namespace, "mira", &botv1.Bot{})
+			held.Status.Conditions = enginechange.WithWaiting(held.Status.Conditions, held.Generation-1, "It waits for a Pod.")
+			Expect(k8sClient.Status().Update(ctx, held)).To(Succeed())
+			reconcileBot(r, bot)
+			Expect(runningOf(namespace, "mira").Message).To(ContainSubstring(apart))
+			Expect(runningOf(namespace, "mira").Message).NotTo(Or(ContainSubstring("between two runs"), ContainSubstring("waits for a Pod")))
+			engine, _ := engineOf(namespace)
+			Expect(engine).To(Equal(toolBotHarness))
+
+			By("declaring the workspace before again, and the new one after the engine")
+			updateMira(namespace, func(bot *botv1.Bot) { bot.Spec.Workspaces = before })
+			reconcileBot(r, bot)
+			Expect(runningOf(namespace, "mira").Message).NotTo(ContainSubstring(apart))
+			say(namespace, enginechange.Body, getIn(namespace, "mira", &botv1.Bot{}).Generation)
+			reconcileBot(r, bot)
+			engine, _ = engineOf(namespace)
+			Expect(engine).To(Equal(enginechange.Body))
+			updateMira(namespace, func(bot *botv1.Bot) { bot.Spec.Workspaces = []botv1.WorkspaceAttachment{second} })
+			reconcileBot(r, bot)
+			Expect(runningOf(namespace, "mira").Message).NotTo(ContainSubstring("engine"))
+			held = getIn(namespace, "mira", &botv1.Bot{})
+			Expect(held.Status.ObservedGeneration).To(Equal(held.Generation))
+		},
+		Entry("where the Bot had another", []botv1.WorkspaceAttachment{mainWorkspace}),
+		Entry("where the Bot had none", nil),
+	)
+
+	It("says nothing of the workspaces where another than the first changes with the engine", func() {
+		reconcileBot(r, bot)
+		updateMira(namespace, func(bot *botv1.Bot) {
+			bot.Spec.Agent.Harness = enginechange.Body
+			bot.Spec.Workspaces = append(bot.Spec.Workspaces, botv1.WorkspaceAttachment{Name: "second", Template: mainWorkspace.Template})
+		})
+		reconcileBot(r, bot)
+		Expect(runningOf(namespace, "mira").Message).To(ContainSubstring("between two runs"))
 	})
 
 	It("holds no Bot without a workspace, and says that the body is unsupported for it", func() {

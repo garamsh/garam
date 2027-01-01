@@ -67,7 +67,8 @@ func (r *BotReconciler) asRun(ctx context.Context, bot *botv1.Bot) (*botv1.Bot, 
 }
 
 // engineNote is what the Running condition adds of the engine of bot while ran is run in its place: that its change
-// waits, and that it declares the body without the workspace it runs beside (bot ADR 0153 decisions 2 and 14).
+// waits, that it waits for good while the first workspace changes with it, and that it declares the body without the
+// workspace it runs beside (bot ADR 0153 decisions 2, 14 and 20).
 func (r *BotReconciler) engineNote(bot, ran *botv1.Bot) string {
 	from, to := ran.Spec.Agent.Harness, bot.Spec.Agent.Harness
 	switch {
@@ -75,12 +76,24 @@ func (r *BotReconciler) engineNote(bot, ran *botv1.Bot) string {
 		return " The harness " + to + " is unsupported here: it runs beside the bot's workspace, and the Bot declares none."
 	case from == to:
 		return ""
+	case firstWorkspaceOf(ran) != firstWorkspaceOf(bot):
+		return fmt.Sprintf(" The engine of the bot's process is still %s, and does not change to %s while the Bot changes its first "+
+			"workspace too. Change the two one after the other: declare the workspace before again, and the new one once the "+
+			"engine has changed.", from, to)
 	}
 	if waiting := enginechange.Waiting(bot.Status.Conditions); waiting != "" {
 		return " " + waiting
 	}
 	return fmt.Sprintf(" The engine of the bot's process is still %s. It changes to %s, with the rest of the declaration, once "+
-		"the bot is between two runs.", from, to)
+		"the bot is between two runs. Where that takes long, see \"A bot on Adam's body\" in the operator's README.", from, to)
+}
+
+// firstWorkspaceOf is the name of the workspace the engine of bot works in, and empty where it declares none.
+func firstWorkspaceOf(bot *botv1.Bot) string {
+	if len(bot.Spec.Workspaces) == 0 {
+		return ""
+	}
+	return bot.Spec.Workspaces[0].Name
 }
 
 // heldBot is the Bot in the Bot file its process on engine runs, and nil where there is none that can be read.

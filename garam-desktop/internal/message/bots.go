@@ -19,6 +19,9 @@ type Given struct {
 	// SandboxOnly has the task run in no workspace without a sandbox,
 	// also after the daemon started anew.
 	SandboxOnly bool
+	// ScreenConfirmed says that the owner gave the task themselves at this
+	// PC, which lets it use the bot's screen.
+	ScreenConfirmed bool
 }
 
 // Kept is a record of a conversation that stays at the PC's daemon.

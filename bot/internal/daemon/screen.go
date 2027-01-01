@@ -156,13 +156,14 @@ func (s screenSource) permitted(connector string) bool {
 }
 
 // Confirmed reports whether the owner confirmed the task the Bot now works for its use of the
-// screen (garam ADR 0366): a task started at the PC is confirmed by the person starting it there.
+// screen (garam ADR 0366): by SCREEN-10, or by the owner having given the task's own message at this
+// computer (MSG-19).
 func (s screenSource) Confirmed(context.Context) bool {
 	bot, ok, err := s.place.AccessBot(s.bot)
 	if err != nil || !ok || bot.UID != s.uid {
 		return false
 	}
-	return s.confirms.confirmed(bot.UID, taskOf(bot))
+	return bot.ScreenConfirmed || s.confirms.confirmed(bot.UID, taskOf(bot))
 }
 
 // Granted is the task in hand where the owner has confirmed it. It is read as notes are written, so it takes no

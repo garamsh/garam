@@ -50,6 +50,7 @@ import { DoneActivity, LiveActivity } from "./TaskActivity";
 import { SignInNeeded, UpdateNeeded } from "../auth/SignIns";
 import { useAccounts } from "../auth/accounts";
 import { Transcript } from "./Transcript";
+import { useStartRefused } from "./StartRefused";
 import { NewBelow } from "./NewBelow";
 import { useFollow } from "./useFollow";
 import { unanswered } from "./unanswered";
@@ -106,7 +107,8 @@ export function Conversation({
   sent,
   unchosen = false,
   onWrote,
-  notice,
+  notice: given,
+  restart,
   signIn,
   files: attaches = true,
   blocked = false,
@@ -154,6 +156,9 @@ export function Conversation({
   sent: () => void;
   // What stops the other from answering, said above the message box.
   notice?: ReactNode;
+  // Starts the bot again, given while its place cannot open a session for
+  // it.
+  restart?: () => Promise<void>;
   // Opens where the other is signed in, given where it waits for that at
   // a daemon that names no bot that waits; "none" where no sign-in would
   // help it, as with no engine to sign in to, and "update" where the
@@ -304,6 +309,12 @@ export function Conversation({
     );
     return () => window.clearTimeout(timer);
   }, [next]);
+  const startRefused = useStartRefused(
+    !!restart && !working,
+    other.name,
+    () => restart?.() ?? Promise.resolve(),
+  );
+  const notice = given || startRefused;
   // What the notice gives the reason of is not said again under each
   // message; once it is gone, those keep their way to be sent again.
   const [explained, setExplained] = useState<ReadonlySet<string>>(new Set());

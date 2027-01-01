@@ -18,6 +18,8 @@ import {
   State,
 } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
 import { Origin } from "../../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
+import type { Listing } from "../core/place";
+import { HelpOpener } from "../lib/help";
 import { Chat } from "./Chat";
 import { AccountsProvider } from "../auth/SignIns";
 import { useUnreadChats } from "../inbox/waiting";
@@ -2979,4 +2981,56 @@ test.each([
     expect(scrolled.length > before).toBe(true);
     expect(screen.queryByRole("button", { name: "New reply" })).toBeNull();
   }
+});
+
+test("says a bot kept refused its session did not start, with a retry and help", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const restart = vi.fn(async () => {});
+  const open = vi.fn();
+  render(
+    <HelpOpener.Provider value={open}>
+      <Chat
+        finding={false}
+        setFinding={() => {}}
+        profile={() => null}
+        newBot={() => {}}
+        signInToClaude={() => {}}
+        core={hubOf({
+          restart,
+          listBots: async () =>
+            ({
+              state: ListingState.ListingRead,
+              bots: [
+                {
+                  ...placeBot("ada", false),
+                  available: {
+                    status: "False",
+                    reason: "AdapterUnavailable",
+                    message: "",
+                    since: "2026-12-20T09:00:00Z",
+                  },
+                },
+              ],
+              detail: "",
+            }) as Listing,
+        })}
+        opened={{ participant: "ada", message: "" }}
+      />
+    </HelpOpener.Provider>,
+  );
+  await screen.findByRole("heading", { level: 1, name: "Ada" });
+  await act(() => vi.advanceTimersByTimeAsync(5_000));
+  // A slow start passes through the same state.
+  expect(screen.queryByText("The Ada bot couldn’t start.")).toBeNull();
+
+  await act(() => vi.advanceTimersByTimeAsync(30_000));
+
+  expect(screen.getByText("The Ada bot couldn’t start.")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Get help" }));
+  expect(open).toHaveBeenCalledWith("bot-stuck");
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  });
+  expect(restart).toHaveBeenCalledWith("ada");
+  expect(screen.queryByText("The Ada bot couldn’t start.")).toBeNull();
 });

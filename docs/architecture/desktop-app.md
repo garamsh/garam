@@ -117,7 +117,9 @@ A screen of an
 organization stays that organization's: choosing another changes the
 lower group and leaves the screen shown as it was, and a screen of
 another organization than the chosen one marks no row and keeps its list beside
-itself. Opening something from the person's own group chooses nothing.
+itself. The tasks screen alone follows the choice and opens the chosen
+organization's list, with the task that was open closed. Opening
+something from the person's own group chooses nothing.
 The app opens on Chat
 ([ADR-0430](./adr/0430-the-desktop-opens-on-chat-and-an-empty-pane-is-one-line-and-an-outlined-button-without-an-icon.md)).
 The chosen organization's home (`OrgHome.tsx`,
@@ -174,8 +176,8 @@ account and the current one, and binds them through
 `OrganizationService`
 ([desktop-hub.md](./desktop-hub.md) §Organizations,
 [ADR-0434](./adr/0434-the-desktop-lists-every-organization-of-the-signed-in-account-and-a-person-neither-joins-nor-takes-one-off-on-a-pc.md));
-the list is read again after a sign-in and when the window gets the
-focus. The
+the list is read again after a sign-in, when the window gets the focus
+or is shown again, and when the list is opened. The
 column's switch reads and changes the current one through it, and
 nothing else does.
 
@@ -197,7 +199,11 @@ holds the bots of the owner's other PCs
 ([desktop-hub.md](./desktop-hub.md)): each is named by that PC where
 its row says whose chat it is, at the head of its chat and in the
 "runs on" column of Bots. Nothing of such a bot is changed or removed
-from here and its composer takes no files. What is said to one while
+from here and its composer takes no files. A conversation read at its
+end follows a new reply, and one read further up stays where it is and
+says a new reply came. A bot of this PC whose session keeps being
+refused for its adapter is said not to have started, with a retry and
+the help page. What is said to one while
 its PC is off is kept and sent once it is on, and can be taken back
 until then. Chat lists, under its row of the menu, those
 the owner has a conversation with, this PC's and every organization's

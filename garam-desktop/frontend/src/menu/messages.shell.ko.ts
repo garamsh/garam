@@ -153,6 +153,7 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "conversation.sendFailed": "보내지 못했습니다: {reason}",
   "conversation.readFailed": "대화를 읽지 못했습니다: {reason}",
   "conversation.newBelow": "새 답이 있습니다",
+  "chat.startRefused": "{name} 봇을 시작하지 못했습니다.",
   "conversation.empty": "아직 나눈 말이 없습니다.",
   "conversation.waiting": "{name}의 답을 기다리는 중…",
   "conversation.attach": "파일 붙이기",

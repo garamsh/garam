@@ -20,6 +20,8 @@ type Host struct {
 	Generation int64
 	// Held is the reason of the Available condition the Bot holds, and empty where it holds none.
 	Held string
+	// Paused is whether someone answerable for the Bot had it stop (interface 1 PAUSE-1).
+	Paused bool
 	// Exists is whether the Bot's Pod is there, and PodUID its UID.
 	Exists bool
 	PodUID string

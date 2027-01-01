@@ -141,6 +141,7 @@ func (b Bots) Bot(ctx context.Context, bot workspaceaccess.Bot) (workspaceaccess
 	if read.Spec.WorkspaceStart != nil {
 		declared.WorkspaceStart = read.Spec.WorkspaceStart.Time
 	}
+	declared.Paused = read.Spec.Paused()
 	declared.Plugins = read.Spec.Plugins
 	if read.Spec.WorkspaceRestart != nil {
 		declared.WorkspaceRestart = read.Spec.WorkspaceRestart.Time

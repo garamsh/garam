@@ -292,6 +292,12 @@ func Cases() []Case {
 		{Requirement: "START-1", Name: "a Bot naming a workspace start is admitted", Admit: true, Manifest: bot("  workspaceStart: \"2026-12-15T01:02:03Z\"\n")},
 		{Requirement: "START-1", Name: "a workspace start that is no time is refused", Manifest: bot("  workspaceStart: soon\n")},
 
+		{Requirement: "PAUSE-1", Name: "a Bot naming a stop is admitted with it", Admit: true, Manifest: bot("  workspaceStop: \"2027-01-01T01:02:03Z\"\n"),
+			WantSpec: `{"persona":{"role":"Game Lead"},"agent":{"harness":"claude-code"},"placement":"Shared","workspaceStop":"2027-01-01T01:02:03Z"}`},
+		{Requirement: "PAUSE-1", Name: "a Bot naming a stop and a later start is admitted with both", Admit: true,
+			Manifest: bot("  workspaceStop: \"2027-01-01T01:02:03Z\"\n  workspaceStart: \"2027-01-01T01:02:04Z\"\n")},
+		{Requirement: "PAUSE-1", Name: "a stop that is no time is refused", Manifest: bot("  workspaceStop: now\n")},
+
 		{Requirement: "SCREEN-1", Name: "a Bot naming a browser and a desktop target is admitted", Admit: true,
 			Manifest: bot("  screenTargets:\n  - {kind: browser, hosts: [{host: example.com}, {host: docs.example.com}], enabled: true}\n  - {kind: desktop, placement: virtual, enabled: false}\n")},
 		{Requirement: "SCREEN-1", Name: "a target with no hosts is admitted", Admit: true, Manifest: bot("  screenTargets:\n  - {kind: browser, enabled: true}\n")},

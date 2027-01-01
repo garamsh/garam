@@ -21327,12 +21327,19 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/bots/{bot}/runs/{run}/stop (the `StopBotRun` operationId).
 	StopBotRun(ctx context.Context, org Org, botSlug BotSlug, botRunID BotRunID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// StartBotWorkspace Ask that a bot's workspace its place stopped on its own run again. Requires `iam:bot.place` on the bot's instance.
+	// StartBotWorkspace Ask that a bot someone stopped, or whose workspace its place stopped on its own, run again. Requires `iam:bot.place` on the bot's instance.
 	//
-	// Writes the time of the call as the bot's `spec.workspaceStart` (interface 1's START-1, garam-bot ADR 0093), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The bot's place starts the workspace once it reads the word, and only where the word came after the stop, so a stop after it stays. Taken only while the bot's availability reason is `EgressLimit`, its workspace stopped by its place for its egress, or `DiskFull`, a Machine stopped because it filled its disk, which its manager starts once and stops again, saying the start was refused, while the disk is still full; another reason is 409. A bot whose place is not known to carry interface 1 release 0.18.0, its latest report naming an earlier one or none, answers 409 `cluster_update_needed` and nothing is written. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on, which the owner and administrator roles hold.
+	// Writes the time of the call as the bot's `spec.workspaceStart` (interface 1's START-1, garam-bot ADR 0093), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The bot's place starts the workspace once it reads the word, and only where the word came after the stop, so a stop after it stays. The same word runs a bot again that `stopBotWorkspace` stopped (interface 1's PAUSE-1, garam-bot ADR 0154), which takes the messages that waited for it; the time written is then later than the stop's. Taken only for such a bot, and while the bot's availability reason is `EgressLimit`, its workspace stopped by its place for its egress, or `DiskFull`, a Machine stopped because it filled its disk, which its manager starts once and stops again, saying the start was refused, while the disk is still full; another reason is 409. A bot whose place is not known to carry interface 1 release 0.18.0, its latest report naming an earlier one or none, answers 409 `cluster_update_needed` and nothing is written. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on, which the owner and administrator roles hold.
 	//
 	// Corresponds with POST /v1/orgs/{org}/bots/{bot}/start (the `StartBotWorkspace` operationId).
 	StartBotWorkspace(ctx context.Context, org Org, botDeclaration BotDeclaration, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StopBotWorkspace Stop a bot and its workspace at its place, keeping its files, until someone starts it. Requires `iam:bot.place` on the bot's instance.
+	//
+	// Writes the time of the call as the bot's `spec.workspaceStop` (interface 1's PAUSE-1, garam-bot ADR 0154), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. Once its place reads the word the bot takes no new work, its task in hand goes on up to the limit its place has for one, and then its workspace stops with its files kept. The bot's availability reason is then `Paused`. No message, automation or restart of the place's connector runs it again: `startBotWorkspace` does, and the messages that came meanwhile wait for it. A bot that is stopped already stays so, and nothing is written. A bot whose place is not known to carry interface 1 release 0.20.0, its latest report naming an earlier one or none, answers 409 `cluster_update_needed` and nothing is written: the bot runs on. A bot of another organization and one that does not exist are both 404. Authorized as `startBotWorkspace`.
+	//
+	// Corresponds with POST /v1/orgs/{org}/bots/{bot}/stop (the `StopBotWorkspace` operationId).
+	StopBotWorkspace(ctx context.Context, org Org, botDeclaration BotDeclaration, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SwitchOnBot Switch an organization's bot on again. Requires `iam:bot.register` on the bot.
 	//
@@ -31604,13 +31611,30 @@ func (c *Client) StopBotRun(ctx context.Context, org Org, botSlug BotSlug, botRu
 	return c.Client.Do(req)
 }
 
-// StartBotWorkspace Ask that a bot's workspace its place stopped on its own run again. Requires `iam:bot.place` on the bot's instance.
+// StartBotWorkspace Ask that a bot someone stopped, or whose workspace its place stopped on its own, run again. Requires `iam:bot.place` on the bot's instance.
 //
-// Writes the time of the call as the bot's `spec.workspaceStart` (interface 1's START-1, garam-bot ADR 0093), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The bot's place starts the workspace once it reads the word, and only where the word came after the stop, so a stop after it stays. Taken only while the bot's availability reason is `EgressLimit`, its workspace stopped by its place for its egress, or `DiskFull`, a Machine stopped because it filled its disk, which its manager starts once and stops again, saying the start was refused, while the disk is still full; another reason is 409. A bot whose place is not known to carry interface 1 release 0.18.0, its latest report naming an earlier one or none, answers 409 `cluster_update_needed` and nothing is written. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on, which the owner and administrator roles hold.
+// Writes the time of the call as the bot's `spec.workspaceStart` (interface 1's START-1, garam-bot ADR 0093), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The bot's place starts the workspace once it reads the word, and only where the word came after the stop, so a stop after it stays. The same word runs a bot again that `stopBotWorkspace` stopped (interface 1's PAUSE-1, garam-bot ADR 0154), which takes the messages that waited for it; the time written is then later than the stop's. Taken only for such a bot, and while the bot's availability reason is `EgressLimit`, its workspace stopped by its place for its egress, or `DiskFull`, a Machine stopped because it filled its disk, which its manager starts once and stops again, saying the start was refused, while the disk is still full; another reason is 409. A bot whose place is not known to carry interface 1 release 0.18.0, its latest report naming an earlier one or none, answers 409 `cluster_update_needed` and nothing is written. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on, which the owner and administrator roles hold.
 //
 // Corresponds with POST /v1/orgs/{org}/bots/{bot}/start (the `StartBotWorkspace` operationId).
 func (c *Client) StartBotWorkspace(ctx context.Context, org Org, botDeclaration BotDeclaration, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewStartBotWorkspaceRequest(c.Server, org, botDeclaration)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StopBotWorkspace Stop a bot and its workspace at its place, keeping its files, until someone starts it. Requires `iam:bot.place` on the bot's instance.
+//
+// Writes the time of the call as the bot's `spec.workspaceStop` (interface 1's PAUSE-1, garam-bot ADR 0154), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. Once its place reads the word the bot takes no new work, its task in hand goes on up to the limit its place has for one, and then its workspace stops with its files kept. The bot's availability reason is then `Paused`. No message, automation or restart of the place's connector runs it again: `startBotWorkspace` does, and the messages that came meanwhile wait for it. A bot that is stopped already stays so, and nothing is written. A bot whose place is not known to carry interface 1 release 0.20.0, its latest report naming an earlier one or none, answers 409 `cluster_update_needed` and nothing is written: the bot runs on. A bot of another organization and one that does not exist are both 404. Authorized as `startBotWorkspace`.
+//
+// Corresponds with POST /v1/orgs/{org}/bots/{bot}/stop (the `StopBotWorkspace` operationId).
+func (c *Client) StopBotWorkspace(ctx context.Context, org Org, botDeclaration BotDeclaration, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStopBotWorkspaceRequest(c.Server, org, botDeclaration)
 	if err != nil {
 		return nil, err
 	}
@@ -52411,6 +52435,47 @@ func NewStartBotWorkspaceRequest(server string, org Org, botDeclaration BotDecla
 	}
 
 	operationPath := "/v1/orgs/" + pathParam0 + "/bots/" + pathParam1 + "/start"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewStopBotWorkspaceRequest constructs an http.Request for the StopBotWorkspace method
+func NewStopBotWorkspaceRequest(server string, org Org, botDeclaration BotDeclaration) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bot", botDeclaration, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/bots/" + pathParam1 + "/stop"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -77643,14 +77708,23 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/bots/{bot}/runs/{run}/stop (the `StopBotRun` operationId).
 	StopBotRunWithResponse(ctx context.Context, org Org, botSlug BotSlug, botRunID BotRunID, reqEditors ...RequestEditorFn) (*StopBotRunResponse, error)
 
-	// StartBotWorkspaceWithResponse Ask that a bot's workspace its place stopped on its own run again. Requires `iam:bot.place` on the bot's instance.
+	// StartBotWorkspaceWithResponse Ask that a bot someone stopped, or whose workspace its place stopped on its own, run again. Requires `iam:bot.place` on the bot's instance.
 	//
-	// Writes the time of the call as the bot's `spec.workspaceStart` (interface 1's START-1, garam-bot ADR 0093), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The bot's place starts the workspace once it reads the word, and only where the word came after the stop, so a stop after it stays. Taken only while the bot's availability reason is `EgressLimit`, its workspace stopped by its place for its egress, or `DiskFull`, a Machine stopped because it filled its disk, which its manager starts once and stops again, saying the start was refused, while the disk is still full; another reason is 409. A bot whose place is not known to carry interface 1 release 0.18.0, its latest report naming an earlier one or none, answers 409 `cluster_update_needed` and nothing is written. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on, which the owner and administrator roles hold.
+	// Writes the time of the call as the bot's `spec.workspaceStart` (interface 1's START-1, garam-bot ADR 0093), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The bot's place starts the workspace once it reads the word, and only where the word came after the stop, so a stop after it stays. The same word runs a bot again that `stopBotWorkspace` stopped (interface 1's PAUSE-1, garam-bot ADR 0154), which takes the messages that waited for it; the time written is then later than the stop's. Taken only for such a bot, and while the bot's availability reason is `EgressLimit`, its workspace stopped by its place for its egress, or `DiskFull`, a Machine stopped because it filled its disk, which its manager starts once and stops again, saying the start was refused, while the disk is still full; another reason is 409. A bot whose place is not known to carry interface 1 release 0.18.0, its latest report naming an earlier one or none, answers 409 `cluster_update_needed` and nothing is written. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on, which the owner and administrator roles hold.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/bots/{bot}/start (the `StartBotWorkspace` operationId).
 	StartBotWorkspaceWithResponse(ctx context.Context, org Org, botDeclaration BotDeclaration, reqEditors ...RequestEditorFn) (*StartBotWorkspaceResponse, error)
+
+	// StopBotWorkspaceWithResponse Stop a bot and its workspace at its place, keeping its files, until someone starts it. Requires `iam:bot.place` on the bot's instance.
+	//
+	// Writes the time of the call as the bot's `spec.workspaceStop` (interface 1's PAUSE-1, garam-bot ADR 0154), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. Once its place reads the word the bot takes no new work, its task in hand goes on up to the limit its place has for one, and then its workspace stops with its files kept. The bot's availability reason is then `Paused`. No message, automation or restart of the place's connector runs it again: `startBotWorkspace` does, and the messages that came meanwhile wait for it. A bot that is stopped already stays so, and nothing is written. A bot whose place is not known to carry interface 1 release 0.20.0, its latest report naming an earlier one or none, answers 409 `cluster_update_needed` and nothing is written: the bot runs on. A bot of another organization and one that does not exist are both 404. Authorized as `startBotWorkspace`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/bots/{bot}/stop (the `StopBotWorkspace` operationId).
+	StopBotWorkspaceWithResponse(ctx context.Context, org Org, botDeclaration BotDeclaration, reqEditors ...RequestEditorFn) (*StopBotWorkspaceResponse, error)
 
 	// SwitchOnBotWithResponse Switch an organization's bot on again. Requires `iam:bot.register` on the bot.
 	//
@@ -96519,6 +96593,89 @@ func (r StartBotWorkspaceResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r StartBotWorkspaceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StopBotWorkspaceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r StopBotWorkspaceResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r StopBotWorkspaceResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r StopBotWorkspaceResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r StopBotWorkspaceResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r StopBotWorkspaceResponse) GetApplicationproblemJSON422() *Error {
+	return r.ApplicationproblemJSON422
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r StopBotWorkspaceResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r StopBotWorkspaceResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r StopBotWorkspaceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StopBotWorkspaceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StopBotWorkspaceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StopBotWorkspaceResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -132823,9 +132980,9 @@ func (c *ClientWithResponses) StopBotRunWithResponse(ctx context.Context, org Or
 	return ParseStopBotRunResponse(rsp)
 }
 
-// StartBotWorkspaceWithResponse Ask that a bot's workspace its place stopped on its own run again. Requires `iam:bot.place` on the bot's instance.
+// StartBotWorkspaceWithResponse Ask that a bot someone stopped, or whose workspace its place stopped on its own, run again. Requires `iam:bot.place` on the bot's instance.
 //
-// Writes the time of the call as the bot's `spec.workspaceStart` (interface 1's START-1, garam-bot ADR 0093), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The bot's place starts the workspace once it reads the word, and only where the word came after the stop, so a stop after it stays. Taken only while the bot's availability reason is `EgressLimit`, its workspace stopped by its place for its egress, or `DiskFull`, a Machine stopped because it filled its disk, which its manager starts once and stops again, saying the start was refused, while the disk is still full; another reason is 409. A bot whose place is not known to carry interface 1 release 0.18.0, its latest report naming an earlier one or none, answers 409 `cluster_update_needed` and nothing is written. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on, which the owner and administrator roles hold.
+// Writes the time of the call as the bot's `spec.workspaceStart` (interface 1's START-1, garam-bot ADR 0093), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The bot's place starts the workspace once it reads the word, and only where the word came after the stop, so a stop after it stays. The same word runs a bot again that `stopBotWorkspace` stopped (interface 1's PAUSE-1, garam-bot ADR 0154), which takes the messages that waited for it; the time written is then later than the stop's. Taken only for such a bot, and while the bot's availability reason is `EgressLimit`, its workspace stopped by its place for its egress, or `DiskFull`, a Machine stopped because it filled its disk, which its manager starts once and stops again, saying the start was refused, while the disk is still full; another reason is 409. A bot whose place is not known to carry interface 1 release 0.18.0, its latest report naming an earlier one or none, answers 409 `cluster_update_needed` and nothing is written. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on, which the owner and administrator roles hold.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -132836,6 +132993,21 @@ func (c *ClientWithResponses) StartBotWorkspaceWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParseStartBotWorkspaceResponse(rsp)
+}
+
+// StopBotWorkspaceWithResponse Stop a bot and its workspace at its place, keeping its files, until someone starts it. Requires `iam:bot.place` on the bot's instance.
+//
+// Writes the time of the call as the bot's `spec.workspaceStop` (interface 1's PAUSE-1, garam-bot ADR 0154), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. Once its place reads the word the bot takes no new work, its task in hand goes on up to the limit its place has for one, and then its workspace stops with its files kept. The bot's availability reason is then `Paused`. No message, automation or restart of the place's connector runs it again: `startBotWorkspace` does, and the messages that came meanwhile wait for it. A bot that is stopped already stays so, and nothing is written. A bot whose place is not known to carry interface 1 release 0.20.0, its latest report naming an earlier one or none, answers 409 `cluster_update_needed` and nothing is written: the bot runs on. A bot of another organization and one that does not exist are both 404. Authorized as `startBotWorkspace`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/bots/{bot}/stop (the `StopBotWorkspace` operationId).
+func (c *ClientWithResponses) StopBotWorkspaceWithResponse(ctx context.Context, org Org, botDeclaration BotDeclaration, reqEditors ...RequestEditorFn) (*StopBotWorkspaceResponse, error) {
+	rsp, err := c.StopBotWorkspace(ctx, org, botDeclaration, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStopBotWorkspaceResponse(rsp)
 }
 
 // SwitchOnBotWithResponse Switch an organization's bot on again. Requires `iam:bot.register` on the bot.
@@ -152650,6 +152822,77 @@ func ParseStartBotWorkspaceResponse(rsp *http.Response) (*StartBotWorkspaceRespo
 	}
 
 	response := &StartBotWorkspaceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStopBotWorkspaceResponse parses an HTTP response from a StopBotWorkspaceWithResponse call
+func ParseStopBotWorkspaceResponse(rsp *http.Response) (*StopBotWorkspaceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StopBotWorkspaceResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}

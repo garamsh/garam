@@ -145,6 +145,9 @@ func (r *BotReconciler) Reconcile(ctx context.Context, req ctrl.Request) (result
 		return ctrl.Result{}, nil
 	}
 	r.unclaimed.Delete(bot.UID)
+	if bot.Spec.WorksFor != nil {
+		return ctrl.Result{}, r.standDown(ctx, bot, reasonStopped, messageWorksFor)
+	}
 	// ran is what its process is to run, and its generation what the Bot's status is of (STA-1).
 	ran, err := r.asRun(ctx, bot)
 	if err != nil {
@@ -154,7 +157,7 @@ func (r *BotReconciler) Reconcile(ctx context.Context, req ctrl.Request) (result
 	case err != nil:
 		return ctrl.Result{}, err
 	case whose == notGarams:
-		return ctrl.Result{}, r.standDown(ctx, bot)
+		return ctrl.Result{}, r.standDown(ctx, bot, botv1.ReasonNotFromGaram, messageNotFromGaram)
 	case whose == notKnown:
 		setBotCondition(bot, ran.Generation, metav1.ConditionFalse, reasonWaitingForTrust, "The connector has published no cluster "+
 			"record in "+r.TrustNamespace+"/"+r.TrustConfigMap+" yet.")

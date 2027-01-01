@@ -522,7 +522,7 @@ type NewMessage struct {
 	// confirms the screen's use for its task (MSG-19). Since 0.66.0.
 	ScreenConfirmed bool `json:"screenConfirmed,omitempty"`
 	// GitHubRefused has every connection to GitHub refused while the message's task runs (MSG-20).
-	// Since 0.67.0.
+	// Since 0.68.0.
 	GitHubRefused bool `json:"githubRefused,omitempty"`
 }
 
@@ -565,7 +565,7 @@ type Message struct {
 	// Since 0.43.0.
 	Restarted bool `json:"restarted,omitempty"`
 	// GitHubReached says that a connection to GitHub was opened for the message's task (MSG-20). Since
-	// 0.67.0.
+	// 0.68.0.
 	GitHubReached bool `json:"githubReached,omitempty"`
 	// ConversationStarted says that the message's conversation began with it: the Bot held nothing of
 	// the conversation, or could not continue it (MSG-16). Since 0.46.0.
@@ -620,7 +620,7 @@ type ToolCall struct {
 	Name      string          `json:"name"`
 	Arguments json.RawMessage `json:"arguments"`
 	Deadline  time.Time       `json:"deadline"`
-	// GitHubReached says that the task had reached GitHub when the call arrived (CALL-12). Since 0.67.0.
+	// GitHubReached says that the task had reached GitHub when the call arrived (CALL-12). Since 0.68.0.
 	GitHubReached bool `json:"githubReached,omitempty"`
 }
 

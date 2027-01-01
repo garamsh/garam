@@ -567,6 +567,9 @@ func (s *service) sweepMessagesLocked() error {
 	}
 	for _, dir := range bots {
 		name := dir.Name()
+		if s.withheld[name] {
+			continue
+		}
 		records, err := s.recordsLocked(name)
 		if err != nil {
 			s.dropMessagesLocked(name)

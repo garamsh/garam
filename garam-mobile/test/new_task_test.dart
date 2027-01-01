@@ -198,6 +198,17 @@ void main() {
     expect(tasks.made[0].$2.id, tasks.made[1].$2.id);
   });
 
+  testWidgets('a task being moved is not made, and why is said', (
+    tester,
+  ) async {
+    final tasks = FakeTasks()..unmade = const TaskRefused(moving: true);
+    await _show(tester, tasks);
+    await tester.enterText(_titleField(), '가');
+    await tester.pump();
+    await _tap(tester, find.text('만들기'));
+    expect(find.text('태스크를 옮기는 중이니 잠시 뒤 다시 해 주세요.'), findsOneWidget);
+  });
+
   testWidgets('a changed task is another request', (tester) async {
     final tasks = FakeTasks()..unmade = StateError('no');
     await _show(tester, tasks);

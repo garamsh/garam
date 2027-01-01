@@ -417,6 +417,15 @@ void main() {
     expect(find.text('이 태스크를 더 볼 수 없습니다.'), findsOneWidget);
   });
 
+  testWidgets('a task being moved is said to be', (tester) async {
+    await _open(
+      tester,
+      _retry,
+      tasks: FakeTasks()..unopened = const TaskRefused(moving: true),
+    );
+    expect(find.text('태스크를 옮기는 중이니 잠시 뒤 다시 열어 주세요.'), findsOneWidget);
+  });
+
   testWidgets('a task that cannot be read is asked for again', (tester) async {
     await _open(
       tester,

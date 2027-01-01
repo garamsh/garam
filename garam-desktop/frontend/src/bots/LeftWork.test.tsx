@@ -57,3 +57,21 @@ test("a delete that failed says so", async () => {
 
   await screen.findByRole("alert");
 });
+
+test("work under a megabyte is not said to be none", () => {
+  render(
+    <LeftWork
+      items={[
+        { id: "a", worker: "Photos", bytes: 12_500 },
+        { id: "b", worker: "Menu", bytes: 20 },
+        { id: "c", worker: "Notes", bytes: 999_999 },
+      ]}
+      remove={async () => {}}
+    />,
+  );
+
+  const rows = screen.getAllByRole("listitem").map((row) => row.textContent);
+  expect(rows[0]).toContain("12\u00a0KB");
+  expect(rows[1]).toContain("1\u00a0KB");
+  expect(rows[2]).toContain("999\u00a0KB");
+});

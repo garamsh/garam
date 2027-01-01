@@ -22,6 +22,13 @@ export type LeftWorkPort = {
   remove: (id: string) => Promise<void>;
 };
 
+// Anything left is something to lose, so less than a megabyte is said in
+// kilobytes, never as none.
+const leftSize = (bytes: number) =>
+  bytes < 1e6
+    ? `${Math.max(1, Math.floor(bytes / 1e3))}\u00a0KB`
+    : sizeOf(bytes);
+
 export function LeftWork({ items, remove }: LeftWorkPort) {
   const t = useT();
   const [asking, setAsking] = useState<LeftWorkItem>();
@@ -67,7 +74,7 @@ export function LeftWork({ items, remove }: LeftWorkPort) {
             >
               <span className="min-w-0 flex-1 break-words">{item.worker}</span>
               <span className="w-22.5 shrink-0 text-right text-sm text-muted-foreground">
-                {sizeOf(item.bytes)}
+                {leftSize(item.bytes)}
               </span>
               <span className="ml-3.5 shrink-0">
                 <Button
@@ -98,7 +105,7 @@ export function LeftWork({ items, remove }: LeftWorkPort) {
               {t("leftWork.ask", { name: asking.worker })}
             </AlertDialogTitle>
             <AlertDialogDescription className="text-name leading-5.75 break-keep">
-              {t("leftWork.warn", { size: sizeOf(asking.bytes) })}
+              {t("leftWork.warn", { size: leftSize(asking.bytes) })}
             </AlertDialogDescription>
             <div className="mt-3.5 flex justify-end gap-2">
               <AlertDialogCancel

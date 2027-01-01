@@ -106,7 +106,7 @@ func (p Personal) Create(ctx context.Context, d Draft) (Task, error) {
 	}
 	t, err := p.Store.Give(ctx, personaltask.Gift{
 		ID: d.ID, By: me, To: d.Assignee, Title: d.Title, Text: d.Text, Due: d.Due,
-		Links: d.Links, Ask: question(d.Ask),
+		Origin: d.Origin, Links: d.Links, Ask: question(d.Ask),
 	})
 	if err != nil {
 		return Task{}, err
@@ -130,7 +130,7 @@ func sentAs(t personaltask.Task, d Draft) bool {
 	asked := d.Ask == nil || slices.ContainsFunc(t.Questions, func(q personaltask.Question) bool {
 		return q.By == me && q.Question.Text == d.Ask.Text
 	})
-	return t.Title == d.Title && t.Text == d.Text && due == d.Due &&
+	return t.Title == d.Title && t.Text == d.Text && due == d.Due && t.Origin == d.Origin &&
 		slices.Equal(t.Links, d.Links) && given && asked
 }
 
@@ -330,7 +330,7 @@ func (p Personal) task(ctx context.Context, t personaltask.Task) Task {
 		Assignee: p.person(ctx, t.Assignee), RequestedBy: p.person(ctx, t.RequestedBy), Mine: t.Assignee == me,
 		Accountable: p.optional(ctx, t.Accountable), Next: p.optional(ctx, t.Next),
 		Links: append([]string{}, t.Links...), Comments: len(t.Comments), Moves: []string{},
-		Writes: rules.Writes(me), Deletes: rules.Deletes(me), Version: t.Version,
+		Origin: t.Origin, Writes: rules.Writes(me), Deletes: rules.Deletes(me), Version: t.Version,
 		CreatedAt: t.CreatedAt, DoneAt: t.DoneAt,
 	}
 	if t.Due != nil {

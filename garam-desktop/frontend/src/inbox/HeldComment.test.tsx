@@ -3,9 +3,7 @@ import {
   cleanup,
   fireEvent,
   render,
-  renderHook,
   screen,
-  waitFor,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
@@ -23,7 +21,6 @@ import type { CoworkCore } from "../core/coworkCore";
 import { WaitingAnswer } from "./WaitingAnswer";
 import { stubCore } from "../testing/stubCore";
 import { fakeCowork } from "../testing/stubCowork";
-import { useHeldCount } from "./waiting";
 
 afterEach(cleanup);
 
@@ -320,20 +317,6 @@ test("keeps saying why a comment was not made after it has left the list", async
   );
   expect(said.textContent).toContain("Plan");
   expect(said.textContent).not.toContain("Couldn’t approve");
-});
-
-test("counts held tasks and comments beside the menu, again once one is decided", async () => {
-  let comments = [held()];
-  const core = stubCore({
-    heldTasks: async () => [{}, {}] as never,
-    heldComments: async () => comments,
-  });
-  const { result } = renderHook(() => useHeldCount(core, "bots"));
-  await waitFor(() => expect(result.current).toBe(3));
-
-  comments = [];
-  act(() => void dispatchEvent(new Event("garam:task-changed")));
-  await waitFor(() => expect(result.current).toBe(2));
 });
 
 test("says a comment on a task is one, and reads no page for it", async () => {

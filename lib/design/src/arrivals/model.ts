@@ -133,6 +133,8 @@ export interface InboxRead {
   mine: readonly OwnTask[];
   // The organizations to narrow by, each with what waits there.
   orgs: readonly { id: string; name: string; yours: number }[];
+  // How many wait in the reader's turn over every organization, said
+  // over that part and beside the menu.
   yours: number;
   // The organizations that could not be read, and those whose server has
   // yet to move its tasks, by name.

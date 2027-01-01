@@ -83,6 +83,12 @@ export interface Draft {
     "due"?: string;
     "links"?: string[] | null;
     "ask"?: Ask | null;
+
+    /**
+     * Origin is where the task is made from, empty where that is only
+     * on this PC.
+     */
+    "origin"?: string;
 }
 
 /**
@@ -238,6 +244,11 @@ export interface Task {
     "next"?: Person | null;
     "requestedBy": Person;
     "due"?: string;
+
+    /**
+     * Origin is where the task was made from, as `chat/<message>`.
+     */
+    "origin"?: string;
 
     /**
      * Links are resource links, a page's as the link of its page.

@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { readApplications, SEATS_CHANGED } from "./applications";
-import { drawnCard, waitsInInbox } from "../chat/cardsPort";
-import { type HubCard, type HubCore, OWNER } from "../core/hub";
-import { seatWaits } from "./InboxSeat";
+import { SEATS_CHANGED } from "./applications";
+import { type ArrivalsCalls, arrivalsPort } from "./arrivalsPort";
+import { type HubCore, OWNER } from "../core/hub";
 import { botChats } from "../core/orgChats";
 import { unreadOrg } from "../core/orgReads";
-import { waits } from "./SiteAddress";
 import type { Core } from "../core/place";
-import { answeredInTime, TASK_CHANGED, type TaskCalls } from "../core/tasks";
+import { answeredInTime, TASK_CHANGED } from "../core/tasks";
 
 // How long after one answer the platform is asked again: the count is
 // a hint beside the menu, not a live feed.
@@ -51,89 +49,21 @@ export function useWaitingCount(
   return count;
 }
 
-// How many tasks wait for the person in every space (ADR-0377's
-// `counts.yours`); zero where no tasks are kept or none was read.
+// How many lines wait for the person under the Inbox's "your turn",
+// counted as the Inbox counts them.
 export function useYoursCount(
-  calls: TaskCalls | undefined,
+  calls: ArrivalsCalls,
   shown: string | undefined,
-  // Told whether an organization's tasks are missing from the count.
+  // Told whether a part of what waits was not read.
   partial?: (missing: boolean) => void,
 ) {
   const read = useCallback(async () => {
-    const list = await answeredInTime(calls!.inbox());
-    partial?.(list.orgsUnread || !!list.orgs?.some(unreadOrg));
-    return list.counts.yours;
+    const port = arrivalsPort(calls, (key) => key);
+    const found = await answeredInTime(port.read({ done: false }));
+    partial?.(found.unread.length > 0);
+    return found.yours;
   }, [calls, partial]);
-  return useMenuCount(calls && read, shown);
-}
-
-// How many of the person's bots' questions, requests for more access and
-// held messages, tasks and comments, and the changed addresses of their
-// sites, wait for their decision.
-export function useHeldCount(
-  core: Pick<
-    HubCore,
-    | "openCards"
-    | "orgCards"
-    | "ownerAsks"
-    | "grantRequests"
-    | "heldMessages"
-    | "heldTasks"
-    | "heldComments"
-    | "siteAddresses"
-  >,
-  shown: string | undefined,
-) {
-  const read = useCallback(async () => {
-    // One that does not answer adds nothing and hides none of the rest.
-    // A card that points at something listed here adds nothing while
-    // that is what is listed.
-    const cards = async (read: Promise<HubCard[]>) =>
-      (await read).map(drawnCard).filter(waitsInInbox);
-    const all = await Promise.allSettled([
-      answeredInTime(cards(core.openCards())),
-      answeredInTime(cards(core.orgCards())),
-      answeredInTime(core.ownerAsks()),
-      answeredInTime(core.grantRequests()),
-      answeredInTime(core.heldMessages()),
-      answeredInTime(core.heldTasks()),
-      answeredInTime(core.heldComments()),
-      answeredInTime(core.siteAddresses().then((all) => all.filter(waits))),
-    ]);
-    return all.reduce(
-      (sum, one) =>
-        sum + (one.status === "fulfilled" ? (one.value?.length ?? 0) : 0),
-      0,
-    );
-  }, [core]);
-  return useMenuCount(read, shown);
-}
-
-// What waits of the organizations' seats (ADR-0394): the requests and
-// changed instructions for the person's bots, the skills their bots
-// wait to be accepted for (ADR-0429), and the applications for the
-// seats they keep in `orgs`, ids joined with spaces.
-export function useSeatCount(
-  core: Core | undefined,
-  shown: string | undefined,
-  orgs = "",
-  account = "",
-) {
-  const read = useCallback(async () => {
-    // The seats of the person's bots failing to be read hides none of
-    // the applications.
-    const [[mine], applied] = await Promise.all([
-      Promise.allSettled([answeredInTime(core!.seats())]),
-      readApplications(core!, account, orgs ? orgs.split(" ") : []),
-    ]);
-    const asked =
-      mine.status === "fulfilled"
-        ? mine.value.filter(seatWaits).length +
-          mine.value.filter((seat) => seat.skillsWaiting > 0).length
-        : 0;
-    return asked + applied.list.length;
-  }, [core, orgs, account]);
-  return useMenuCount(core && read, shown, SEATS_CHANGED);
+  return useMenuCount(read, shown, `${TASK_CHANGED} ${SEATS_CHANGED}`);
 }
 
 // Sent as an open chat is read, so the mark beside Chat is read again.
@@ -256,7 +186,7 @@ function useMenuCount(
 
 // What a row of the menu is drawn from, none where it is not read. It is
 // read again as `shown` changes, which is as the person leaves what
-// they answered, and at each event named changed.
+// they answered, and at each event named in changed, spaces between.
 function useMenuRead<T>(
   read: (() => Promise<T>) | undefined,
   shown: string | undefined,
@@ -268,8 +198,11 @@ function useMenuRead<T>(
   const [asked, setAsked] = useState(0);
   useEffect(() => {
     const ask = () => setAsked((n) => n + 1);
-    addEventListener(changed, ask);
-    return () => removeEventListener(changed, ask);
+    const events = changed.split(" ");
+    for (const event of events) addEventListener(event, ask);
+    return () => {
+      for (const event of events) removeEventListener(event, ask);
+    };
   }, [changed]);
   useEffect(() => {
     if (!read) return;

@@ -600,6 +600,13 @@ describe("InboxScreen", () => {
     );
   });
 
+  it("heads the reader's turn with the number the read says", async () => {
+    // garam may count more lines than one page lists.
+    show([], listing({ mine: [own], yours: 7 }));
+    const turn = await screen.findByRole("list", { name: "arrivals.yours" });
+    expect(turn.previousElementSibling).toHaveTextContent("7");
+  });
+
   it("says a task not yet begun is a new one", async () => {
     show([], listing({ mine: [{ ...own, begun: undefined }] }));
     expect(await line(/Check the totals/)).toHaveTextContent(

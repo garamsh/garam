@@ -29,6 +29,7 @@ import {
   TITLE,
   untouched,
   useDraft,
+  type Start,
   type Written,
 } from "./draft";
 import { DueField } from "./due-field";
@@ -45,6 +46,8 @@ export function NewTask({
   open,
   personal,
   links,
+  start,
+  prefer,
   close,
   made,
 }: {
@@ -54,6 +57,8 @@ export function NewTask({
   personal?: boolean;
   // What a task of this window links from the start.
   links?: Written["links"];
+  start?: Start;
+  prefer?: readonly string[];
   close: () => void;
   made: (task: string, unshared: readonly Unshared[]) => void;
 }) {
@@ -62,6 +67,8 @@ export function NewTask({
     port,
     open,
     links,
+    start,
+    prefer,
     made: (task, unshared) => {
       made(task, unshared);
       close();

@@ -42,6 +42,8 @@ type Task struct {
 	Next        *Person `json:"next,omitempty"`
 	RequestedBy Person  `json:"requestedBy"`
 	Due         string  `json:"due,omitempty"`
+	// Origin is where the task was made from, as `chat/<message>`.
+	Origin string `json:"origin,omitempty"`
 	// Links are resource links, a page's as the link of its page.
 	Links    []string `json:"links"`
 	Comments int      `json:"comments"`
@@ -200,6 +202,9 @@ type Draft struct {
 	Due      string   `json:"due,omitempty"`
 	Links    []string `json:"links,omitempty"`
 	Ask      *Ask     `json:"ask,omitempty"`
+	// Origin is where the task is made from, empty where that is only
+	// on this PC.
+	Origin string `json:"origin,omitempty"`
 }
 
 // MoveDraft is one move, made over the move Over names.

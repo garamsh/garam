@@ -247,6 +247,8 @@ export function InboxScreen({ port }: { port: InboxPort }) {
                     { ...lists.open, rows: shown.openRows },
                     holding,
                   )}
+                  // One organization's lines are counted as listed.
+                  count={org ? undefined : lists.open.yours}
                   current={current?.key}
                   select={select}
                   mark={mark}

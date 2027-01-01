@@ -146,6 +146,30 @@ func TestWorkTaskService_ListsBothSpacesAndActsOnAPersonalTask(t *testing.T) {
 	assert.Empty(t, kept)
 }
 
+func TestWorkTaskService_KeepsWhereAPersonalTaskWasMadeFrom(t *testing.T) {
+	s := app.NewWorkTaskService(ownRecords(t), orgWork{}, movedTo{is: true})
+	draft := worktask.Draft{ID: "t1", Title: "pick", Origin: "chat/m7"}
+
+	made, err := s.Create(t.Context(), "", draft)
+	require.NoError(t, err)
+	assert.Equal(t, "chat/m7", made.Origin)
+	list, err := s.List(t.Context(), false)
+	require.NoError(t, err)
+	require.Len(t, list.Tasks, 1)
+	assert.Equal(t, "chat/m7", list.Tasks[0].Origin)
+
+	_, err = s.Create(t.Context(), "", worktask.Draft{ID: "t2", Title: "not of a chat"})
+	require.NoError(t, err)
+	from, err := s.FromChat(t.Context())
+	require.NoError(t, err)
+	require.Len(t, from, 1)
+	assert.Equal(t, "t1", from[0].ID)
+
+	draft.Origin = "chat/m8"
+	_, err = s.Create(t.Context(), "", draft)
+	require.Error(t, err, "the same ID from another message is another task")
+}
+
 func TestWorkTaskService_SetsAPersonalTasksDueOverTheVersionRead(t *testing.T) {
 	s := app.NewWorkTaskService(ownRecords(t), orgWork{}, movedTo{is: true})
 	made, err := s.Create(t.Context(), "", worktask.Draft{ID: "t1", Title: "pick"})

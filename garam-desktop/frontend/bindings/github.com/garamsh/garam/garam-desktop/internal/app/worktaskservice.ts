@@ -71,6 +71,14 @@ export function EditComment(space: string, id: string, comment: string, body: st
 }
 
 /**
+ * FromChat answers the personal tasks made from a message of a chat,
+ * which is how their cards are found again. It asks garam nothing.
+ */
+export function FromChat(): $CancellablePromise<worktask$0.Task[] | null> {
+    return $Call.ByID(3266209399);
+}
+
+/**
  * Give has a bot of the person's do a task assigned to them.
  */
 export function Give(org: string, id: string, errand: string, bot: string, over: string): $CancellablePromise<worktask$0.Task> {
@@ -98,6 +106,14 @@ export function List(done: boolean): $CancellablePromise<worktask$0.List> {
  */
 export function Move(space: string, id: string, d: worktask$0.MoveDraft): $CancellablePromise<worktask$0.Task> {
     return $Call.ByID(3978098224, space, id, d);
+}
+
+/**
+ * OwnName is what the owner is called where that is not this PC's
+ * account's name, for the list of whom a task of theirs may go to.
+ */
+export function OwnName(): $CancellablePromise<string> {
+    return $Call.ByID(4125931680);
 }
 
 /**

@@ -66,13 +66,15 @@ export interface Sections {
  * came. The reader's own task waits until it ends, by its rows where it
  * has them and by itself where it has none.
  */
-export function sectionsOf(read: InboxRead, holding?: Holding): Sections {
+export function sectionsOf(
+  read: Pick<InboxRead, "rows" | "mine">,
+  holding?: Holding,
+): Sections {
   const groups = groupsOf(read.rows.filter((row) => !settled(row, holding)));
   const own = ownOf(read);
   // A row put off is not waiting until its time.
   const waits = (group: Group) =>
-    own.has(thingOf(headOf(group).link)) ||
-    group.rows.some((row) => row.turn && !row.outcome && !putOff(row));
+    own.has(thingOf(headOf(group).link)) || group.rows.some(asks);
   const yours: Turn[] = groups.filter(waits).map((group) => ({
     key: group.key,
     at: group.rows[group.rows.length - 1].at,
@@ -88,6 +90,10 @@ export function sectionsOf(read: InboxRead, holding?: Holding): Sections {
   };
 }
 
+// A row that waits for the reader: theirs to act on, neither ended nor
+// put off.
+const asks = (row: InboxRow) => row.turn && !row.outcome && !putOff(row);
+
 // The reader's tasks by link, but for one they put off.
 function ownOf({ rows, mine }: Pick<InboxRead, "rows" | "mine">) {
   const off = new Set(
@@ -97,6 +103,26 @@ function ownOf({ rows, mine }: Pick<InboxRead, "rows" | "mine">) {
   );
   return new Map(
     mine.filter((task) => !off.has(task.link)).map((task) => [task.link, task]),
+  );
+}
+
+/**
+ * How many lines wait for the reader: garam's own count, and the lines
+ * garam counted none of. It counts a line of a task of theirs in an
+ * organization, or of a row of its own that waits; `here` tells the rows
+ * that are not its.
+ */
+export function yoursCount(
+  garam: number,
+  read: Pick<InboxRead, "rows" | "mine">,
+  here: (row: InboxRow) => boolean,
+): number {
+  return (
+    garam +
+    sectionsOf(read).yours.filter(
+      ({ group, task }) =>
+        !task?.space && !group?.rows.some((row) => !here(row) && asks(row)),
+    ).length
   );
 }
 

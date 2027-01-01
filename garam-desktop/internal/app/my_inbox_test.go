@@ -77,7 +77,6 @@ func TestMyInboxService_AnOpenQuestionIsNotPutAway(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, list.Rows, 1)
 	assert.False(t, list.Rows[0].Read)
-	assert.Equal(t, 1, list.Yours)
 	assert.Equal(t, 1, list.Unread)
 
 	_, err = own.Answer(t.Context(), "t1", row.Ask.Question, worktask.AnswerDraft{Words: "a"})
@@ -86,7 +85,6 @@ func TestMyInboxService_AnOpenQuestionIsNotPutAway(t *testing.T) {
 	open, err := s.List(t.Context(), false)
 	require.NoError(t, err)
 	assert.Empty(t, open.Rows)
-	assert.Zero(t, open.Yours)
 	away, err := s.List(t.Context(), true)
 	require.NoError(t, err)
 	require.Len(t, away.Rows, 1)
@@ -108,11 +106,10 @@ func TestMyInboxService_JoinsBothAndMarksEachRowWhereItIsKept(t *testing.T) {
 	after, err := s.List(t.Context(), false)
 	require.NoError(t, err)
 
-	assert.Equal(t, 3, list.Yours)
+	assert.Equal(t, 2, list.Yours, "garam's count, which leaves this PC's rows out")
 	assert.Equal(t, 4, list.Unread)
 	require.Len(t, orgs.marked, 1)
 	assert.Equal(t, []string{"r1"}, orgs.marked[0].IDs)
-	assert.Equal(t, 2, after.Yours)
 	assert.Equal(t, 3, after.Unread)
 }
 

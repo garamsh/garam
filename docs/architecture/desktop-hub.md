@@ -2056,8 +2056,8 @@ hub decides is how a bot reaches them:
   stays off until its time. A question or a request that ended and
   is not read is with what else came, and is done once read. Rows of one
   link are one line, whatever place in it each leads to. The menu's
-  number still counts rows alone; **decided, not built:** it is the
-  number of lines listed there
+  number is how many lines wait for the person: garam's own count, and
+  the lines listed there that garam counted none of
   ([ADR-0499](./adr/0499-the-inboxs-number-is-how-many-lines-the-persons-turn-lists.md)).
 - **The tools for messages, contacts, the Cowork, comments and a bot's
   memory are `bot/api/hubtool`'s**, which a cluster's connector serves

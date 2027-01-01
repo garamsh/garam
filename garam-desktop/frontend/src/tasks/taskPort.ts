@@ -62,11 +62,10 @@ export function taskPort(
     there = all.find((one) => one.you);
     return all;
   };
-  // The person's own come first, so a new task of theirs is theirs.
   const mine = async () => {
     const all = await readPeople(ownPeople);
     here = all.find((one) => one.you);
-    return [...all].sort((a, b) => Number(b.you) - Number(a.you));
+    return all;
   };
 
   const sender = ({ id, name, bot }: worktask.Person): Sender => {

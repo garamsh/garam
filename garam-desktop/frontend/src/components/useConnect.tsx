@@ -106,6 +106,10 @@ export function useConnect({
   // Why a sign-in with no code to enter did not connect.
   const [unconnected, setUnconnected] = useState<string>();
   const [unopened, setUnopened] = useState(false);
+  // From a sign-in that connected until the caller has read the connector:
+  // until then it is not offered again, nor yet said to be connected.
+  const [joining, setJoining] = useState(false);
+  if (joining && !offer) setJoining(false);
   const open = (url: string) => {
     setUnopened(false);
     new Promise((resolve) => resolve(core.openLink(url))).catch(() =>
@@ -140,6 +144,7 @@ export function useConnect({
     if (signIn && !signIn.userCode && !connected) setUnconnected(words);
     else setEnded(words);
     setSignIn(undefined);
+    if (connected && !again) setJoining(true);
     changed();
   };
 
@@ -169,25 +174,27 @@ export function useConnect({
       </DialogFooter>
     </SignInDialog>
   );
+  const told = joining && offer ? undefined : ended;
   return {
-    button: offer ? (
-      <SettingsButton
-        aria-label={words && !busy ? label : undefined}
-        disabled={busy}
-        onClick={start}
-      >
-        {busy ? t("connectors.starting") : (words ?? label)}
-      </SettingsButton>
-    ) : undefined,
-    said: (refused || ended || failure) && (
+    button:
+      offer && !joining ? (
+        <SettingsButton
+          aria-label={words && !busy ? label : undefined}
+          disabled={busy}
+          onClick={start}
+        >
+          {busy ? t("connectors.starting") : (words ?? label)}
+        </SettingsButton>
+      ) : undefined,
+    said: (refused || told || failure) && (
       <section
         aria-label={t("connectors.connect", { service })}
         className="flex flex-col items-start gap-2"
       >
         {refused}
-        {ended && (
+        {told && (
           <p role="status" className="text-xs text-muted-foreground">
-            {ended}
+            {told}
           </p>
         )}
         {failure && (

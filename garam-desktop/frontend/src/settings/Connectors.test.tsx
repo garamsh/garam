@@ -410,6 +410,36 @@ test("shows the GitHub connector once the sign-in is done", async () => {
   expect(screen.queryByRole("button", { name: "Connect GitHub" })).toBeNull();
 });
 
+test("says a service connected only once its connector is read, and offers it no second time", async () => {
+  let done = false;
+  let read = () => {};
+  const listed = new Promise<Connector[]>((resolve) => {
+    read = () => resolve([github]);
+  });
+  const connectors = vi.fn(async () => (done ? listed : []));
+  const { core } = signingIn([], async () => {
+    done = true;
+    return { state: SignInState.SignInDone, connector: github, detail: "" };
+  });
+  render(<Connectors core={{ ...core, connectors }} />);
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Connect GitHub" }),
+  );
+  // The sign-in is done and the list is still on its way.
+  await waitFor(() => expect(connectors).toHaveBeenCalledTimes(2));
+
+  expect(screen.queryByRole("button", { name: "Connect GitHub" })).toBeNull();
+  expect(screen.queryByText("Connected GitHub.")).toBeNull();
+
+  read();
+
+  expect(await screen.findByText("Connected GitHub.")).toBeDefined();
+  expect(
+    within(await card("GitHub")).getByRole("button", { name: "Remove" }),
+  ).toBeDefined();
+});
+
 test("says how a sign-in ended and offers it again", async () => {
   for (const [state, words] of [
     [SignInState.SignInRefused, "You refused the sign-in at GitHub."],

@@ -632,7 +632,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
   secret or connector given again starts on. A connection has no grant
   on this PC, so its switch stays as it was set. A model key has no
   switch. `internal/app/` binds reading and setting it; no screen sets it
-  yet.
+  yet. What the permission check refuses the bot is not listed for its
+  workers. A connection's switch is read only for a bot registered with
+  an organization, and set only for a name its organization has a
+  connection of, which takes garam answering.
 - The bots given a connector are the `tool.call` grants on its
   identifier, which `internal/permission/` now also takes back.
   Removing a connector deletes its keyring entry, then closes every

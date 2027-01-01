@@ -84,6 +84,8 @@ type service struct {
 	client     Client
 	authorizer Authorizer
 	providers  []Provider
+	// organizations tells a bot's organization, nil where none is told.
+	organizations Organizations
 
 	// mu guards signIns, the sign-ins started since the app started.
 	mu      sync.Mutex

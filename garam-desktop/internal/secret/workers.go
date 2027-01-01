@@ -18,6 +18,12 @@ func (s *service) GrantedToWorkers(ctx context.Context, bot string) ([]Secret, e
 		if k.Kind != KindHTTP {
 			continue
 		}
+		// The switch is read before the grant: one taken back in between
+		// takes the switch with it, and read last it would say on.
+		off, err := s.repository.KeptFromWorkers(ctx, k.ID)
+		if err != nil {
+			return nil, err
+		}
 		bots, err := s.grants.Principals(ctx, permission.ActionSecretUse, k.ID)
 		if err != nil {
 			return nil, err
@@ -25,13 +31,20 @@ func (s *service) GrantedToWorkers(ctx context.Context, bot string) ([]Secret, e
 		if !slices.Contains(bots, bot) {
 			continue
 		}
-		off, err := s.repository.KeptFromWorkers(ctx, k.ID)
-		if err != nil {
-			return nil, err
+		if slices.Contains(off, bot) {
+			continue
 		}
-		if !slices.Contains(off, bot) {
-			granted = append(granted, k)
+		if s.allowed != nil {
+			// What the bot is not allowed now, its workers are not given.
+			ok, _, err := s.allowed(ctx, bot, k.ID)
+			if err != nil {
+				return nil, err
+			}
+			if !ok {
+				continue
+			}
 		}
+		granted = append(granted, k)
 	}
 	return granted, nil
 }

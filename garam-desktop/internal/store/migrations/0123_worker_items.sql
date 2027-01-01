@@ -10,7 +10,8 @@ CREATE TABLE bot_worker_items (
 ) STRICT;
 
 -- A switch goes with its grant, by whatever way the grant goes, so one
--- given again starts on. A connection has no grant on this PC.
+-- given again starts on. A connection has no grant on this PC. A later
+-- migration that makes grants anew makes this trigger anew.
 CREATE TRIGGER grants_drop_worker_item AFTER DELETE ON grants
 WHEN OLD.action IN ('secret.use', 'tool.call') BEGIN
     DELETE FROM bot_worker_items WHERE bot = OLD.principal AND item = OLD.resource

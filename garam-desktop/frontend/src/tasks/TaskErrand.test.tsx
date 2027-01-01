@@ -26,7 +26,7 @@ const task = {
 } as unknown as worktask.Task;
 
 const core = {
-  coworkSpace: () => ({ people: async () => [], tree: async () => [] }),
+  coworkSpace: () => ({ taskPeople: async () => [], tree: async () => [] }),
 } as unknown as CoworkCore;
 
 const draw = (bot: Partial<document.ErrandBot>, open = vi.fn()) => {

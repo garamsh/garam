@@ -30,9 +30,12 @@ typedef Picked = ({String ref, String name});
   return (words, picked);
 }
 
-/// [words] with each `@name` that was picked written as a mention. Two
-/// of one name are taken in the order they were picked, and the last of
-/// them stands for any further one.
+/// A Latin letter or a digit right after a name makes it another name.
+/// A Korean particle does not.
+final _goesOn = RegExp(r'[\p{Script=Latin}\p{N}]', unicode: true);
+
+/// [words] with each `@name` that was picked written as a mention, as
+/// many times as it was picked and in that order.
 String mention(String words, List<Picked> picked) {
   if (picked.isEmpty) return words;
   final left = <String, List<String>>{};
@@ -45,7 +48,9 @@ String mention(String words, List<Picked> picked) {
   final any = RegExp('@(${names.map(RegExp.escape).join('|')})');
   return words.replaceAllMapped(any, (match) {
     final refs = left[match[1]]!;
-    final ref = refs.length > 1 ? refs.removeAt(0) : refs.first;
-    return '[@${_escaped(match[1]!)}](person:$ref)';
+    if (refs.isEmpty || words.startsWith(_goesOn, match.end)) {
+      return match[0]!;
+    }
+    return '[@${_escaped(match[1]!)}](person:${refs.removeAt(0)})';
   });
 }

@@ -111,6 +111,8 @@ func (f *fakes) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.reply(w, r)
 	case r.Method == http.MethodGet && strings.HasSuffix(path, "/chat/forgets"):
 		answer(w, map[string]any{"conversations": []string{}, "nextPageToken": ""})
+	case r.Method == http.MethodPut && strings.HasSuffix(path, "/presence"):
+		w.WriteHeader(http.StatusNoContent)
 	case r.Method == http.MethodPost && path == modelPath:
 		f.message(w, r)
 	case r.Method == http.MethodPost && path == modelPath+"/count_tokens":
@@ -135,8 +137,9 @@ func (f *fakes) poll(w http.ResponseWriter, r *http.Request) {
 			t.until = time.Now().Add(lease)
 			f.mu.Unlock()
 			answer(w, map[string]any{
-				"cursor": fmt.Sprintf("%s/%d", t.ID, t.outs),
-				"turn":   map[string]any{"id": t.ID, "sender": "tester", "body": t.Body, "run": fmt.Sprintf("%s/%d", t.ID, t.outs)},
+				"cursor": fmt.Sprintf("%s-%d", t.ID, t.outs),
+				// A run's name is letters, digits and '-', as the connector takes it.
+				"turn": map[string]any{"id": t.ID, "sender": "tester", "body": t.Body, "run": fmt.Sprintf("%s-%d", t.ID, t.outs)},
 			})
 
 			return

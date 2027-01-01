@@ -7,6 +7,10 @@ set -euo pipefail
 export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
 cluster=$(cat /var/lib/k3s-test/cluster)
 
+# The connector takes no credential issued before its key pins began, 30s after its first start, and the
+# kubelet gives a Pod a new one only some 8 minutes on. So no Bot is declared that soon after an install.
+sleep 45
+
 jq -n --arg cluster "$cluster" '{cluster: $cluster, id: "decl-bot-one", object: {
     apiVersion: "bot.garam.sh/v1alpha1", kind: "Bot", metadata: {name: "bot-one", namespace: "bots"},
     spec: {

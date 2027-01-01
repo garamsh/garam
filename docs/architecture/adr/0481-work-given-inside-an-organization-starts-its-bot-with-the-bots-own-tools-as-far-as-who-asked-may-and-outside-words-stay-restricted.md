@@ -454,3 +454,14 @@ itself.
   is read there keeps its mark, and the hub says it of the run it puts it
   into. The bot's owner clears the record to go back to an earlier
   desktop, with a session of a person alone. The decision stands.
+- 2027-01-01 — A desktop asks garam with a token it exchanges for the
+  bot, and no longer with the bot's own credential, so the entry above
+  gave its hub nothing once the desktop names its runs. The hub is
+  answered such a token without a run as the process of a cluster's bot
+  is, for garam with `iam:message.send` alone. It opens the bot's
+  presence, reading its mail, taking it, recording who opened its
+  mailbox and answering mail. An answer names the run that wrote it while
+  that run is open; one carried after it ended names none and bears the
+  mark, as what a run garam does not know writes. An app connection's
+  token names its run, which the hub tells the gateway. The decision
+  stands.

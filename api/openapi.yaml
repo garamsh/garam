@@ -1242,7 +1242,13 @@ paths:
         `invalid_grant` with the `reason` `bot.run_over`, and no token without
         the claim is given in its place. An assertion without it is answered a
         token without it, until the session began a run; from then on one of a
-        bot of an organization is `invalid_grant` with `bot.no_run`. For an
+        bot of an organization is `invalid_grant` with `bot.no_run`. One for
+        garam's own `audience` with the `scope` `iam:message.send` alone is
+        still answered, for what the hub asks while the bot is at no work:
+        it opens `reportRegisteredBotPresence`, `listRegisteredBotMail`,
+        `takeRegisteredBotMail`, `recordRegisteredBotAccess` and, for an
+        answer carried after its run ended, `replyRegisteredBotMail`, and
+        every other route refuses it with 403 `bot.no_run`. For an
         `audience` whose service is not registered as sending the run, a run
         of the kind `given`, `automation` or `wait` is `invalid_target`. An
         assertion with `bot_run` and a request with `errand` is

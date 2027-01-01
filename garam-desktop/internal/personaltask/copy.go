@@ -144,6 +144,10 @@ func (s *Store) Diverged(_ context.Context) (map[string]time.Time, error) {
 	return out, nil
 }
 
+// ErrLeft marks a copy that kept its list and left only single pages
+// without a task, each named in Copied.Failed.
+var ErrLeft = errors.New("some pages have no task yet")
+
 // Copy makes a task of each page that is one (ADR-0475 decision 20). It
 // writes no page. It can be run again at any time, and over what a run
 // that stopped partway left:
@@ -171,10 +175,11 @@ func (s *Store) Copy(ctx context.Context, pages []Page) (done Copied, err error)
 		return Copied{}, err
 	}
 	var failed []error
-	changed := false
+	changed, stopped := false, false
 	for _, p := range pages {
 		if err := ctx.Err(); err != nil {
 			failed = append(failed, errorx.Wrap(err, "copy the tasks"))
+			stopped = true
 			break
 		}
 		wrote, err := s.copyPage(&list, p, &done)
@@ -188,8 +193,13 @@ func (s *Store) Copy(ctx context.Context, pages []Page) (done Copied, err error)
 	// reads.
 	if changed || !list.kept && len(list.Pages) == 0 && len(failed) == 0 {
 		if err := s.putMoved(list); err != nil {
-			failed = append(failed, err)
+			return done, errors.Join(append(failed, err)...)
 		}
+		list.kept = true
+	}
+	// Without a list nothing says the pages were moved.
+	if len(failed) > 0 && !stopped && list.kept {
+		failed = append(failed, ErrLeft)
 	}
 	return done, errors.Join(failed...)
 }

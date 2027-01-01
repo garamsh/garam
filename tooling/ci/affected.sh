@@ -11,19 +11,26 @@
 # module depends on which is kept. A change to documents or to bot/
 # alone reaches no module and runs none.
 #
-# AFFECTED_EVERY, when set, runs every job with it as the reason: a push
-# to dev, a run by hand and a promotion into the branch releases are cut
-# from check everything.
+# AFFECTED_EVERY, when set, runs every job with it as the reason: a run
+# of dev as it stands, a run by hand and a promotion into the branch
+# releases are cut from check everything.
 #
-# `full` is true where the slow checks run: for AFFECTED_EVERY, for
-# AFFECTED_FULL (the `full-ci` label), and for a changed file that
-# `sensitive` names. Such a file reaches a login, a permission, a secret,
-# the removal or move of data, something hard to take back once shipped,
-# an isolation boundary or the pipeline itself, and the change passes
-# the slow checks it reaches before it merges (ci.md §What runs before
-# and after a merge). `package` and `mobile` say which of them it
-# reaches. `desktop` says whether it reaches the desktop app, which is
-# then built and started on Windows, and on macOS where `full` is true.
+# AFFECTED_QUEUE, when set, is the merge queue's run: every check the
+# change reaches, the slow ones included, and every job where a file
+# changed that `reaches_everything` names.
+#
+# AFFECTED_FULL, when set, runs the slow checks a pull request reaches:
+# the `full-ci` label. Without it they wait for the queue (ci.md §What
+# runs before and after a merge).
+#
+# AFFECTED_PASSED, when set, runs nothing with it as the reason: a commit
+# whose checks have been run.
+#
+# `full` is true where the slow checks run, and `whole` where every job
+# does. `package`, `mobile`, `desktop`, `bot`, `operator` and `connector`
+# say what the change reaches: the packages, the phone app, the desktop
+# app, which is built and started on Windows, and on macOS where `full`
+# is true, garam-bot, its operator, and the connector's end-to-end run.
 #
 # AFFECTED_JOBS names the modules with a job of their own, a job's apart
 # by a comma and its modules by a space; the others share one, setting a
@@ -31,8 +38,8 @@
 #
 # AFFECTED_OUTPUT, when set, names a file the answer is appended to in
 # the form GitHub Actions reads from $GITHUB_OUTPUT: `ci=`, a JSON list
-# of jobs, each the modules of one job apart by a space, and `package=`,
-# `mobile=`, `desktop=` and `full=`, each true or false.
+# of jobs, each the modules of one job apart by a space, and the others
+# above, each true or false.
 
 set -eu
 
@@ -142,67 +149,78 @@ reaches_no_package() {
 	return 1
 }
 
-# The paths whose change runs the slow checks, matched on the lowercased
-# path, `*` crossing folders. A doubtful path is in. Documents, tests
-# and test data are out: they change nothing that ships, and the ones
-# changed run as the fast checks of their part.
-sensitive() {
-	lower=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
-	case $lower in
-	*.md | docs/* | */docs/*) return 1 ;;
-	*_test.go | *-test.sh | *.test.* | testdata/* | */testdata/*) return 1 ;;
-	# Screen code guards nothing, save where it draws what came from
-	# elsewhere. Keyboard keys are not secrets.
-	garam-desktop/frontend/src/components/markdown.tsx) return 0 ;;
-	garam-desktop/frontend/src/cowork/cowork.tsx | garam-desktop/frontend/src/cowork/usetaskscreenenv.ts) return 0 ;;
-	lib/design/src/cowork/blocks/* | lib/design/src/cowork/editor/* | lib/design/src/cowork/files/renderers/*) return 0 ;;
-	lib/design/src/cowork/comments/said.tsx) return 0 ;;
-	garam-desktop/frontend/src/*.tsx | garam-desktop/frontend/src/*.css | garam-desktop/frontend/src/*messages.*) return 1 ;;
-	lib/design/src/*.tsx | lib/design/src/*.css | lib/design/src/*messages.*) return 1 ;;
-	# The pipeline, the releases and what runs them.
-	.github/* | tooling/* | makefile | */makefile | *.mk | go.work) return 0 ;;
-	# Shipped shapes: the APIs, the specifications and stored formats.
-	api/* | bot/api/* | specs/* | *.proto | *.sql | *schema* | */crd/*) return 0 ;;
-	# Installing and updating the apps.
-	packaging/* | */packaging/* | garam-launch/* | lib/versions/* | *updat*) return 0 ;;
-	# Data removed or moved.
-	*migrat* | */store/* | store/* | *[_.-]store[_.-]* | *filestore* | *storage* | *trash* | *delete* | *remove* | *purge*) return 0 ;;
-	# Logins, permissions, secrets and sealing.
-	*auth* | *login* | *logout* | *signin* | *signature* | *session* | *account* | *identity*) return 0 ;;
-	*token* | *secret* | *credential* | *[/_.-]key[/_.-]* | *[/_.-]keys[/_.-]* | key[/_.-]* | keys[/_.-]* | *keyring* | *keystore* | *keypin* | *keyless* | *keyfile* | *keycalls* | \
-	*draftkey* | *appkey* | *orgkey* | *runtimekey* | *apikey* | *privatekey* | *signingkey* | *servicekey* | *operatorkey* | \
-	 *crypt* | *seal* | *cert* | *redact*) return 0 ;;
-	*permission* | *access* | *approv* | *grant* | *policy* | *rbac*) return 0 ;;
-	# What the phone app signs and seals, and the hash of the library that
-	# does it.
-	garam-mobile/remote/lib/* | garam-mobile/remote/device/* | garam-mobile/remote/pubspec.yaml | garam-mobile/pubspec.lock) return 0 ;;
-	# Where the phone's device keys are kept, and the check of it.
-	*/phonekeys.* | */phone_keys.dart | garam-mobile/device/*) return 0 ;;
-	# What the owner's devices say to each other, and the keys they say it by.
-	lib/remote/* | */internal/remote/* | */internal/app/remote*) return 0 ;;
-	# Isolation.
-	*sandbox* | *isolat* | *egress* | *sluice* | *apparmor* | *capab* | *dockerfile*) return 0 ;;
-	*workspace* | *hostnet* | *harnessproxy* | *adapter* | bot/operator/*) return 0 ;;
+# What garam-bot's own checks read (.github/workflows/bot-ci.yml).
+reaches_bot() {
+	case $1 in
+	bot/* | .github/workflows/bot-ci.yml | .github/workflows/operator-checks.yml | .github/workflows/operator-connector-e2e.yml) return 0 ;;
+	.github/actions/restore-cache/* | tooling/ci/cache-key.sh) return 0 ;;
 	esac
 	return 1
 }
 
-full=${AFFECTED_EVERY:-${AFFECTED_FULL:-}}
-run='' package='' mobile='' desktop=''
-if test -n "${AFFECTED_EVERY:-}"; then
-	run=$AFFECTED_EVERY package=$AFFECTED_EVERY mobile=$AFFECTED_EVERY desktop=$AFFECTED_EVERY
-else
+# What the operator is compiled from and its kind suite runs: its tree,
+# bot/api, and the packages of bot/ it imports, `internal` among them. A
+# document reaches it nowhere, and a test only in the first two.
+reaches_operator() {
+	reaches_bot "$1" || return 1
+	case $1 in
+	.github/workflows/operator-connector-e2e.yml | *.md | bot/docs/*) return 1 ;;
+	bot/operator/* | bot/api/*) return 0 ;;
+	*_test.go) return 1 ;;
+	esac
+	return 0
+}
+
+# What the connector's run is made of: what the operator is, and the
+# runtime's, the workspace's and the adapter's images, each of which
+# copies all of bot/ and compiles its commands.
+reaches_connector() {
+	case $1 in
+	.github/workflows/operator-connector-e2e.yml) return 0 ;;
+	.github/workflows/operator-checks.yml) return 1 ;;
+	esac
+	reaches_operator "$1"
+}
+
+# What can break a check no list here gives it: the pipeline itself, what
+# the root's builds run by, the locks of what is depended on, and a path
+# nothing above knows. The queue runs every job for it.
+reaches_everything() {
+	case $1 in
+	*.md) return 1 ;;
+	tooling/ci/* | tooling/make/*) return 0 ;;
+	go.sum | */go.sum | go.work.sum | pnpm-lock.yaml | */pnpm-lock.yaml | */pubspec.lock | */[Cc]argo.lock) return 0 ;;
+	tooling/* | packaging/* | docs/* | bot/* | skills/*) return 1 ;;
+	esac
+	root_file "$1" && return 0
+	in_module "$1" && return 1
+	return 0
+}
+
+every=${AFFECTED_EVERY:-}
+full=${AFFECTED_QUEUE:-${AFFECTED_FULL:-}}
+run='' package='' mobile='' desktop='' bot='' operator='' connector=''
+if test -n "${AFFECTED_PASSED:-}"; then
+	echo "affected: nothing — $AFFECTED_PASSED"
+	every='' full=''
+elif test -z "$every"; then
 	mergebase="$(git merge-base "$base" HEAD)" || fail "git found no merge base of $base and HEAD"
 	files="$(git diff --name-only --no-renames "$mergebase" --)"
 	nfiles="$(printf '%s' "$files" | grep -c '' || true)"
 	echo "affected: $nfiles files changed since $base (merge base $(printf '%.12s' "$mergebase")), read by git diff against the working tree"
 	for f in $files; do
-		if test -z "$full" && sensitive "$f"; then full="sensitive path ($f)"; fi
+		if test -n "${AFFECTED_QUEUE:-}" && reaches_everything "$f"; then every="$AFFECTED_QUEUE, which a change to $f runs whole"; fi
 		if test -z "$run" && ! reaches_no_module "$f"; then run="changed ($f)"; fi
 		if test -z "$package" && ! reaches_no_package "$f"; then package="changed ($f)"; fi
 		if test -z "$mobile" && reaches_mobile "$f"; then mobile="changed ($f)"; fi
 		if test -z "$desktop" && reaches_desktop "$f"; then desktop="changed ($f)"; fi
+		if test -z "$bot" && reaches_bot "$f"; then bot="changed ($f)"; fi
+		if test -z "$operator" && reaches_operator "$f"; then operator="changed ($f)"; fi
+		if test -z "$connector" && reaches_connector "$f"; then connector="changed ($f)"; fi
 	done
+fi
+if test -n "$every"; then
+	full=$every run=$every package=$every mobile=$every desktop=$every bot=$every operator=$every connector=$every
 fi
 
 ci='' shared=''
@@ -225,10 +243,11 @@ if test -n "$run"; then
 		echo "  job: $(printf '%s' "$job" | tr -d '"' | tr '+' ' ')"
 	done
 else
-	echo 'affected: no module — only documents or bot/ changed'
+	test -n "${AFFECTED_PASSED:-}" || echo 'affected: no module — only documents or bot/ changed'
 fi
 
-# flag <name> <reason>: prints the answer and why, and sets $said.
+# flag <name> <reason>: prints the answer and why, and adds it to
+# $answers.
 flag() {
 	said=false
 	if test -n "$2"; then
@@ -237,22 +256,26 @@ flag() {
 	else
 		echo "affected: no $1"
 	fi
+	answers="$answers$1=$said
+"
 }
-whole=false
 if test -n "$full"; then
-	whole=true
 	echo "affected: the slow checks run — $full"
 else
 	echo 'affected: no slow checks'
 fi
+answers=''
 flag package "$package"
-packaged=$said
 flag mobile "$mobile"
-phone=$said
 flag desktop "$desktop"
-desk=$said
+flag bot "$bot"
+flag operator "$operator"
+flag connector "$connector"
+slow=false whole=false
+test -z "$full" || slow=true
+test -z "$every" || whole=true
 
 if test -n "${AFFECTED_OUTPUT:-}"; then
-	printf 'ci=[%s]\npackage=%s\nmobile=%s\ndesktop=%s\nfull=%s\n' "${ci#,}" "$packaged" "$phone" "$desk" "$whole" >> "$AFFECTED_OUTPUT"
+	printf 'ci=[%s]\n%sfull=%s\nwhole=%s\n' "${ci#,}" "$answers" "$slow" "$whole" >>"$AFFECTED_OUTPUT"
 	echo "affected: ci=[${ci#,}] written to $AFFECTED_OUTPUT"
 fi

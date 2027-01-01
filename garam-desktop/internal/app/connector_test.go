@@ -3,6 +3,7 @@ package app_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"testing"
 
@@ -154,4 +155,13 @@ func TestConnectorStartSignIn_AnswersTheCodeOrAMissingKeyring(t *testing.T) {
 	_, err = app.NewConnectorService(connectorsFailing{err: connectors.ErrSignInFailed}).
 		StartSignIn(t.Context(), "github")
 	require.ErrorIs(t, err, connectors.ErrSignInFailed)
+}
+
+func TestConnectorStartSignIn_AServiceThatRefusesIsAState(t *testing.T) {
+	answer, err := app.NewConnectorService(connectorsFailing{
+		err: errors.Join(connectors.ErrSignInFailed, connectors.ErrSignInRejected),
+	}).StartSignIn(t.Context(), "notion")
+
+	require.NoError(t, err)
+	assert.Equal(t, app.ConnectorRejected, answer.State)
 }

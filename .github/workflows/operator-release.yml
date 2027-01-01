@@ -93,28 +93,26 @@ jobs:
         ports:
           - 5000:5000
     steps:
-      # A tag releases only a commit the whole set passed on: a run of
-      # each check workflow on it by a push to dev, or by hand (ci.md
-      # §What runs before and after a merge).
-      - name: Check that the whole set passed on this commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          for workflow in ci.yml bot-ci.yml; do
-            passed="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?head_sha=$GITHUB_SHA&status=success&per_page=100" \
-              -q '[.workflow_runs[] | select(.event == "workflow_dispatch" or (.event == "push" and .head_branch == "dev"))] | length')"
-            if [ "$passed" -eq 0 ]; then
-              echo "::error::$workflow has no successful run of the whole set on $GITHUB_SHA: wait for dev's run, or run it by hand on this tag, then run this release again"
-              exit 1
-            fi
-          done
-
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The whole history, so that the commit the tag names can be found on
           # main below.
           fetch-depth: 0
           persist-credentials: false
+
+      # A tag releases only a commit the whole set passed on: a run of
+      # each check workflow on it that took every job, in dev's merge
+      # queue, on dev or by hand (ci.md §What runs before and after a
+      # merge).
+      - name: Check that the whole set passed on this commit
+        working-directory: ${{ github.workspace }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! node tooling/ci/passed.mjs whole "$GITHUB_SHA" ci.yml bot-ci.yml; then
+            echo "::error::the whole set has not passed on $GITHUB_SHA: run ci.yml and bot-ci.yml by hand on this tag, then run this release again"
+            exit 1
+          fi
 
       # The Go toolchain `make verify-image-ref` runs on, before the push below.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0

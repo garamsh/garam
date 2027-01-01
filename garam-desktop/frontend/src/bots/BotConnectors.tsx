@@ -14,7 +14,7 @@ import type { Core } from "../core/place";
 import { useT } from "../i18n";
 import { message } from "../lib/message";
 import { usePolled } from "../lib/usePolled";
-import { Connect, PROVIDERS } from "../components/useConnect";
+import { ABOUT, Connect, PROVIDERS } from "../components/useConnect";
 
 // The connectors this bot has, and the owner's others to add.
 // Connecting and removing a connector is Settings › This PC.
@@ -156,8 +156,8 @@ function Given({
             <span role="alert" className="text-danger">
               {t("botConnectors.signInAgain")}
             </span>
-          ) : provider === "github" ? (
-            t("botConnectors.github")
+          ) : provider in ABOUT ? (
+            t(ABOUT[provider as keyof typeof ABOUT])
           ) : (
             connector.serverUrl
           )}

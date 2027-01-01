@@ -19,8 +19,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
 
 - Go packages in `garam-desktop/internal/`, run in the app's process,
   over one SQLite database of the local user's (decision 1). The hub
-  listens on no network, a connector's sign-in included (ADR-0222
-  decision 2), and does nothing while the app is closed.
+  listens on no network but for the one Notion sign-in, on 127.0.0.1
+  while it waits (ADR-0483 decision 16; GitHub's is by the device flow,
+  ADR-0222), and does nothing while the app is closed.
 - Domain packages carry no Wails or daemon type, so another host can
   take them (decision 2).
 
@@ -658,6 +659,21 @@ The app around them is [desktop-app.md](./desktop-app.md).
   the refusal shows ran no tool, is made again; where no refresh token is kept or GitHub no longer accepts
   it, the connector needs signing in again, which its card offers, and
   signing in again keeps its identifier and the bots given it.
+- A Connect row for Notion beside GitHub's signs the owner in to
+  Notion's remote MCP server, `https://mcp.notion.com/mcp`, by a code
+  with PKCE (ADR-0483 decision 16). For each sign-in
+  `internal/connectors/oauth/` opens a listener on 127.0.0.1 at a port
+  the system picks, registers a public client redirecting to it
+  (RFC 7591) and opens Notion's page in the system's browser. The first
+  return bearing the sign-in's `state` is taken and checked to name
+  Notion as its issuer; another state, or a second return, is refused.
+  The listener closes at that return, at a cancel, when a newer sign-in
+  replaces this one, or after 10 minutes. The registered client's
+  identifier is kept in the keyring with the tokens, which renew and are
+  removed as GitHub's are. The page shows a dialog while it waits and
+  says there why a sign-in did not connect. Notion's search can reach
+  other apps connected to that Notion, and a call believed read-only
+  still sends its search words out.
 - The hub lists a connector's tools (name, description and the JSON
   Schema of their arguments) and calls one with arguments, through
   `internal/connectors/mcp/` over MCP's streamable HTTP transport
@@ -1405,11 +1421,11 @@ refuse such a bot when they are built (decision 16).
     earlier release keeps it, reads as marked. What a turn wrote before
     marks were kept (migration 0093) has none, though the turn read
     outside content.
-  - A connector's or a web answer is no hub tool's and marks nothing,
-    and what a shell writes is not marked. **Decided, not built: a
-    connector's answer marks the turn as a hub's tool does**
+  - A web answer is no hub tool's and marks nothing, and what a shell
+    writes is not marked. A connector's answer marks the turn as outside
+    words, and the turn keeps its tools
     ([ADR-0483](./adr/0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)
-    decision 12), and the turn keeps its tools.
+    decision 12).
   - A message between the owner's bots wakes its recipient, where both
     are of this PC, registered with no organization and isolated, and
     the message has no mark, and the recipient's owner has not turned
@@ -1793,7 +1809,9 @@ hub decides is how a bot reaches them:
   reaches a workspace (decision 16). A service with a device flow is
   signed in to with it, through a public client the garamsh
   organization registers, and its refresh token is in the keyring too
-  (ADR-0222). An organization's apps stay with
+  (ADR-0222); one without is signed in to by a code with PKCE through a
+  client registered for the sign-in (ADR-0483 decision 16). An
+  organization's apps stay with
   [bot ADR 0038](../../bot/docs/architecture/adr/0038-garam-brokers-external-apps-through-one-official-app-per-service-scopes-in-garam-iam-and-short-narrowed-tokens.md).
 - A secret is a value in this PC's keychain that the hub, or the PC's
   egress gateway in place of the bot's stand-in, sends for a bot given
@@ -1966,7 +1984,20 @@ hub decides is how a bot reaches them:
   is accountable for a task is changed by whoever asked for it or is
   accountable, and not by its assignee
   ([ADR 0486](./adr/0486-who-is-accountable-for-a-task-is-changed-by-whoever-asked-for-it-or-is-accountable-and-not-by-its-assignee.md)). The
-  screens and the bots' tools still read and write the pages' tasks.
+  bots' tools write the records, and the screens still read the pages'
+  tasks.
+- **Built: the service over both spaces' tasks, which no screen calls
+  yet.** `app.WorkTaskService` answers an organization's tasks by garam's
+  task operations as the signed-in person, and the personal ones from
+  `personaltask.Store` in the same shape, `internal/worktask`'s. It lists
+  both together, and where the organizations are not read it says so and
+  answers the personal ones. None of its organization calls falls back to
+  the Cowork's task operations, so one whose tasks are not moved answers
+  404. **No task is written by both services:** until a copy of this PC's
+  pages has been made whole (`app.TaskMoving.Moved`) the new one answers
+  no personal task, and from then on `app.CoworkTaskService` refuses every
+  write of one with 410 `app.update_needed`; an organization's are
+  refused so by garam.
 - **The tools for messages, contacts, the Cowork, comments and a bot's
   memory are `bot/api/hubtool`'s**, which a cluster's connector serves
   too

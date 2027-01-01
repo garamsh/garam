@@ -1,6 +1,7 @@
 package account_test
 
 import (
+	"cmp"
 	"encoding/base64"
 	"encoding/json"
 	"io"
@@ -29,18 +30,24 @@ const (
 // ADR-0395).
 var errandRoutes = regexp.MustCompile(`^(PUT|POST) /v1/me/errands/[^/]+/(keep|ask|hand-back)$|` +
 	`^(GET|POST) /v1/orgs/acme/cowork/pages$|` +
-	`^GET /v1/orgs/acme/cowork/pages/p(/blocks|/task|/task/moves|/questions)?$|` +
-	`^POST /v1/orgs/acme/cowork/pages/p/(edits|task/moves)$|` +
+	`^GET /v1/orgs/acme/cowork/pages/p(/blocks)?$|` +
+	`^GET /v1/orgs/acme/tasks/p(/moves|/questions|/comments)?$|` +
+	`^POST /v1/orgs/acme/tasks/p/moves$|` +
+	`^POST /v1/orgs/acme/cowork/pages/p/edits$|` +
 	`^GET /v1/orgs/acme/cowork/nodes/p/comments$`)
 
 // errandGaram answers an errand's routes, and keeps which exchange each
 // request's token came of, by the number the token names.
 type errandGaram struct {
+	// holder is the errand the task names, the run's own where empty.
+	holder string
 	mu     sync.Mutex
 	calls  []errandCall
 	bodies map[string]string
 	refuse map[string]string
 	press  string
+	// previews are those the task is answered with, none where nil.
+	previews []any
 }
 
 type errandCall struct {
@@ -75,6 +82,8 @@ func (g *errandGaram) handle(w http.ResponseWriter, r *http.Request, path string
 	case !strings.HasSuffix(path, "/restart") && strings.Contains(path, "/me/errands/") || strings.HasSuffix(path, "/messages"):
 		w.WriteHeader(http.StatusNoContent)
 		return
+	case strings.HasSuffix(path, "/tasks/p/comments"):
+		answer = map[string]any{"comments": []any{map[string]any{"id": "tc", "by": kim, "at": "2026-12-22T09:00:00Z", "body": "soon"}}}
 	case strings.HasSuffix(path, "/comments"):
 		answer = map[string]any{"comments": []any{}, "threads": []any{map[string]any{
 			"id": "c", "count": 1, "lastAt": "2026-12-22T09:00:00Z",
@@ -97,8 +106,12 @@ func (g *errandGaram) handle(w http.ResponseWriter, r *http.Request, path string
 		answer = map[string]any{"questions": []any{}}
 	default:
 		task := taskJSON()
+		task["id"], task["links"] = "p", []string{"grn:acme/cowork/page/u", "grn:acme/cowork/page/x"}
+		if g.previews != nil {
+			task["previews"] = g.previews
+		}
 		task["errand"] = map[string]any{
-			"id": errandID, "state": "working", "bot": map[string]any{"id": errandBot, "name": "Scout", "bot": true}, "owner": kim,
+			"id": cmp.Or(g.holder, errandID), "state": "working", "bot": map[string]any{"id": errandBot, "name": "Scout", "bot": true}, "owner": kim,
 			"question": map[string]any{
 				"id": "eq", "kind": "copy", "length": 90, "at": "2026-12-22T09:00:00Z", "yours": false,
 				"by":     map[string]any{"id": errandBot, "name": "Scout", "bot": true},
@@ -147,8 +160,10 @@ func TestErrands_ARunNeverPresentsTheBotsOtherRights(t *testing.T) {
 
 	was, text := "one", "two"
 	require.NoError(t, run.Keep(t.Context()))
-	_, asked, err := run.Task(t.Context())
+	detail, asked, err := run.Task(t.Context())
 	require.NoError(t, err)
+	assert.Equal(t, "Send all", detail.Text)
+	require.Len(t, detail.Comments, 1)
 	assert.True(t, asked.Let)
 	assert.Equal(t, 90, asked.Length)
 	p, err := run.Page(t.Context(), "p")
@@ -170,7 +185,7 @@ func TestErrands_ARunNeverPresentsTheBotsOtherRights(t *testing.T) {
 
 	require.Len(t, g.calls, 14)
 	runs := bots.issuer.Exchanges[before:]
-	assert.Len(t, runs, 2, "a token to read and one to write")
+	assert.Len(t, runs, 4, "a token to read and one to write, of pages and of the task")
 	for _, x := range runs {
 		assert.Equal(t, errandID, x.Errand)
 		assert.Equal(t, errandBot, x.Bot)
@@ -180,10 +195,14 @@ func TestErrands_ARunNeverPresentsTheBotsOtherRights(t *testing.T) {
 	for _, call := range g.calls {
 		assert.Regexp(t, errandRoutes, call.route)
 		require.GreaterOrEqual(t, call.exchange, before, "%s went with a token of the bot's own", call.route)
-		want := "iam:document.read"
-		if !strings.HasPrefix(call.route, "GET ") && !strings.HasSuffix(call.route, "/keep") {
-			want = "iam:document.write"
+		domain, action := "iam:document.", "read"
+		if strings.Contains(call.route, "/tasks/") {
+			domain = "iam:task."
 		}
+		if !strings.HasPrefix(call.route, "GET ") && !strings.HasSuffix(call.route, "/keep") {
+			action = "write"
+		}
+		want := domain + action
 		assert.Equal(t, []string{want}, bots.issuer.Exchanges[call.exchange].Scope, call.route)
 	}
 	for _, x := range bots.issuer.Exchanges[:before] {
@@ -199,7 +218,7 @@ func TestErrands_ARunNeverPresentsTheBotsOtherRights(t *testing.T) {
 	_, err = api.GetCoworkPageWithResponse(t.Context(), "acme", "p")
 	require.NoError(t, err)
 	assert.Less(t, g.calls[len(g.calls)-1].exchange, before)
-	assert.Len(t, bots.issuer.Exchanges, before+2)
+	assert.Len(t, bots.issuer.Exchanges, before+4)
 }
 
 func TestErrands_ReadsWhatGaramRefusesARun(t *testing.T) {
@@ -213,7 +232,7 @@ func TestErrands_ReadsWhatGaramRefusesARun(t *testing.T) {
 			for _, method := range []string{"POST ", "PUT "} {
 				g.refuse[method+keep] = reason
 			}
-			g.refuse[edits], g.refuse["POST /v1/orgs/acme/cowork/pages/p/task/moves"] = reason, reason
+			g.refuse[edits], g.refuse["POST /v1/orgs/acme/tasks/p/moves"] = reason, reason
 			require.ErrorIs(t, run.Keep(t.Context()), want)
 			_, err := run.Edit(t.Context(), "p", errand.PageEdit{})
 			require.ErrorIs(t, err, want)
@@ -226,6 +245,17 @@ func TestErrands_ReadsWhatGaramRefusesARun(t *testing.T) {
 		bots.issuer.Refuses = func(string) bool { return true }
 		require.ErrorIs(t, run.Keep(t.Context()), errand.ErrOver)
 	})
+}
+
+// A question another errand holds is not this run's to read.
+func TestErrands_ReadsNoQuestionOfAnotherErrandAsItsOwn(t *testing.T) {
+	run, g, _, _ := errandRun(t)
+	g.holder = "another"
+
+	_, asked, err := run.Task(t.Context())
+
+	require.NoError(t, err)
+	assert.Nil(t, asked)
 }
 
 // A passage goes with the question the errand holds now: that of another
@@ -257,4 +287,28 @@ func TestErrands_StartsAnErrandAgainAtTheRunItStoppedAt(t *testing.T) {
 	assert.JSONEq(t, `{"run":2}`, g.bodies[route])
 	g.refuse[route] = "cowork.errand_over"
 	require.ErrorIs(t, garam.Restart(t.Context(), errandID, 2), errand.ErrOver)
+}
+
+// A run reads what the task links as its own read of the task answers
+// it, and a link with no preview is told as unavailable, not as absent.
+func TestErrands_ReadsWhatItsTaskLinks(t *testing.T) {
+	run, g, _, _ := errandRun(t)
+	g.previews = []any{
+		map[string]any{"link": "grn:acme/cowork/page/u", "state": "read", "kind": "page", "title": "Notes"},
+		map[string]any{"link": "grn:acme/cowork/page/x", "state": "hidden"},
+	}
+	detail, _, err := run.Task(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, []tasktool.Link{
+		{ID: "grn:acme/cowork/page/u", State: "read", Kind: "page", Title: "Notes"},
+		{ID: "grn:acme/cowork/page/x", State: "hidden"},
+	}, detail.Links)
+
+	g.previews = nil
+	detail, _, err = run.Task(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, []tasktool.Link{
+		{ID: "grn:acme/cowork/page/u", State: "unavailable"},
+		{ID: "grn:acme/cowork/page/x", State: "unavailable"},
+	}, detail.Links)
 }

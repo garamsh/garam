@@ -125,11 +125,12 @@ How garam-server stores, wakes and judges these is garam-server's
   name and its owner on what it wrote. It keeps its role, instructions
   and skills and uses no memory. An organization can refuse this in its
   settings or by a policy.
-  An errand is to go with the task and out of Cowork: it reaches the
-  pages the task links and those under them, and the task's own words
-  count as read
+  An errand goes with the task and not with a page: it reaches the pages
+  the task links and those under them, and the task's own words count as
+  read
   ([ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)
-  decision 18, not built).
+  decision 18). The PC reads and moves the task by the task routes with
+  the run's token, and garam holds the run to that reach.
 - **An organization gives its bots skills**
   ([ADR-0429](./adr/0429-an-organizations-skill-is-a-cowork-page-whose-text-reaches-its-bots-only-as-an-administrator-applied-it-and-a-seats-bot-only-as-its-owner-accepted-it.md)).
   A skill is a Cowork page. An administrator applies a version of its

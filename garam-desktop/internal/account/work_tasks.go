@@ -1,0 +1,282 @@
+package account
+
+import (
+	"context"
+	"net/http"
+	"slices"
+
+	"github.com/google/uuid"
+
+	"github.com/garamsh/garam/garam-desktop/internal/worktask"
+	"github.com/garamsh/garam/lib/errorx"
+	platformsdk "github.com/garamsh/garam/lib/platform-sdk-go"
+)
+
+// An organization's tasks by garam's task operations (ADR-0475 decision
+// 21), read and moved as the signed-in person. The old Cowork
+// operations are in cowork_tasks.go: none of these falls back to them,
+// so an organization whose tasks are not moved answers these 404.
+
+// listPages is how many pages of the person's tasks are read, of
+// tasksListed each.
+const listPages = 10
+
+// questionPages is how many pages of a task's questions are read.
+const questionPages = 10
+
+// OrgWorkList reads the open or the done tasks that name the person in
+// every organization, or in only where it is given.
+func (c *Client) OrgWorkList(ctx context.Context, only string, done bool) (worktask.List, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return worktask.List{}, err
+	}
+	size := platformsdk.PageSize(tasksListed)
+	params := &platformsdk.ListMyTasksParams{PageSize: &size}
+	if only != "" {
+		params.OnlyOrg = &only
+	}
+	if done {
+		params.Done = &done
+	}
+	out := worktask.List{Tasks: []worktask.Task{}, Orgs: []worktask.OrgRead{}}
+	for range listPages {
+		resp, err := api.ListMyTasksWithResponse(ctx, params)
+		if err != nil {
+			return worktask.List{}, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
+		}
+		page, err := taskAnswer[worktask.List](nil, resp.HTTPResponse, resp.Body, resp.JSON200, resp.JSON200 != nil)
+		if err != nil {
+			return worktask.List{}, err
+		}
+		out.Tasks = append(out.Tasks, page.Tasks...)
+		out.Orgs = worseReads(out.Orgs, page.Orgs)
+		if resp.JSON200.NextPageToken == nil {
+			return out, nil
+		}
+		params.PageToken = resp.JSON200.NextPageToken
+	}
+	out.More = true
+	return out, nil
+}
+
+// worseReads is was with what now says of each organization, one that
+// was not read staying so.
+func worseReads(was, now []worktask.OrgRead) []worktask.OrgRead {
+	for _, one := range now {
+		i := slices.IndexFunc(was, func(o worktask.OrgRead) bool { return o.Org == one.Org })
+		switch {
+		case i < 0:
+			was = append(was, one)
+		case one.State != orgRead:
+			was[i] = one
+		}
+	}
+	return was
+}
+
+// OrgWorkTask reads an organization's task with what happened to it.
+// The task is read before that, so a move made between the two leaves
+// the page an over that is refused.
+func (c *Client) OrgWorkTask(ctx context.Context, org, id string) (worktask.Detail, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return worktask.Detail{}, err
+	}
+	got, err := api.GetTaskWithResponse(ctx, org, id)
+	if err != nil {
+		return worktask.Detail{}, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
+	}
+	t, err := taskAnswer[worktask.Task](nil, got.HTTPResponse, got.Body, got.JSON200, got.JSON200 != nil)
+	if err != nil {
+		return worktask.Detail{}, err
+	}
+	out := worktask.Detail{
+		Task: t, Previews: []worktask.LinkPreview{}, Moves: []worktask.Move{},
+		Questions: []worktask.Question{}, Comments: []worktask.Comment{},
+	}
+
+	size := platformsdk.PageSize(movesRead)
+	moves, err := api.ListTaskMovesWithResponse(ctx, org, id, &platformsdk.ListTaskMovesParams{PageSize: &size})
+	if err != nil {
+		return worktask.Detail{}, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
+	}
+	happened, err := taskAnswer[worktask.Detail](nil, moves.HTTPResponse, moves.Body, moves.JSON200, moves.JSON200 != nil)
+	if err != nil {
+		return worktask.Detail{}, err
+	}
+	out.Moves = append(out.Moves, happened.Moves...)
+	// garam answers the latest first.
+	slices.Reverse(out.Moves)
+	out.MoreMoves = moves.JSON200.NextPageToken != nil
+
+	records := platformsdk.PageSize(recordsRead)
+	asking := &platformsdk.ListTaskQuestionsParams{PageSize: &records}
+	// The earliest asked come first, so the open one is often past the
+	// first page.
+	for range questionPages {
+		resp, err := api.ListTaskQuestionsWithResponse(ctx, org, id, asking)
+		if err != nil {
+			return worktask.Detail{}, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
+		}
+		page, err := taskAnswer[worktask.Detail](nil, resp.HTTPResponse, resp.Body, resp.JSON200, resp.JSON200 != nil)
+		if err != nil {
+			return worktask.Detail{}, err
+		}
+		out.Questions = append(out.Questions, page.Questions...)
+		out.MoreQuestions = resp.JSON200.NextPageToken != nil
+		if !out.MoreQuestions {
+			break
+		}
+		asking.PageToken = resp.JSON200.NextPageToken
+	}
+
+	params := &platformsdk.ListTaskCommentsParams{PageSize: &records}
+	for range commentPages {
+		resp, err := api.ListTaskCommentsWithResponse(ctx, org, id, params)
+		if err != nil {
+			return worktask.Detail{}, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
+		}
+		page, err := taskAnswer[worktask.Detail](nil, resp.HTTPResponse, resp.Body, resp.JSON200, resp.JSON200 != nil)
+		if err != nil {
+			return worktask.Detail{}, err
+		}
+		out.Comments = append(out.Comments, page.Comments...)
+		out.MoreComments = resp.JSON200.NextPageToken != nil
+		if !out.MoreComments {
+			break
+		}
+		params.PageToken = resp.JSON200.NextPageToken
+	}
+	out.Previews = orgPreviews(ctx, api, org, t.Links)
+	return out, nil
+}
+
+// orgPreviews is what links lead to as the person may read it. Where
+// the previews cannot be read, each link is answered without one.
+func orgPreviews(
+	ctx context.Context, api *platformsdk.ClientWithResponses, org string, links []string,
+) []worktask.LinkPreview {
+	out := []worktask.LinkPreview{}
+	if len(links) == 0 {
+		return out
+	}
+	resp, err := api.PreviewLinksWithResponse(ctx, org, platformsdk.LinkPreviewRequest{Links: links})
+	if err == nil && resp.JSON200 != nil {
+		var got []worktask.LinkPreview
+		if convert(resp.JSON200.Previews, &got) == nil {
+			return append(out, got...)
+		}
+	}
+	for _, l := range links {
+		out = append(out, worktask.LinkPreview{Link: l, State: "unavailable"})
+	}
+	return out
+}
+
+// workAsk is a question as the task operations take it.
+func workAsk(a *worktask.Ask) (*platformsdk.TaskQuestionDraft, error) {
+	if a == nil {
+		return nil, nil
+	}
+	var out platformsdk.TaskQuestionDraft
+	return &out, convert(a, &out)
+}
+
+// OrgWorkCreate makes a task in an organization.
+func (c *Client) OrgWorkCreate(ctx context.Context, org string, d worktask.Draft) (worktask.Task, error) {
+	id, err := uuid.Parse(d.ID)
+	if err != nil {
+		return worktask.Task{}, errorx.Wrap(err, "read the new task's ID", errorx.KindInvalidArgument)
+	}
+	ask, err := workAsk(d.Ask)
+	if err != nil {
+		return worktask.Task{}, err
+	}
+	body := platformsdk.TaskDraft{
+		Id: id, Title: d.Title, Text: optionalText(d.Text), Assignee: optionalText(d.Assignee),
+		Due: optionalText(d.Due), Ask: ask,
+	}
+	if len(d.Links) > 0 {
+		body.Links = &d.Links
+	}
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return worktask.Task{}, err
+	}
+	resp, err := api.CreateTaskWithResponse(ctx, org, body)
+	if err != nil {
+		return worktask.Task{}, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
+	}
+	return taskAnswer[worktask.Task](nil, resp.HTTPResponse, resp.Body, resp.JSON201, resp.JSON201 != nil)
+}
+
+// OrgWorkMove makes one move on an organization's task.
+func (c *Client) OrgWorkMove(ctx context.Context, org, id string, d worktask.MoveDraft) (worktask.Task, error) {
+	ask, err := workAsk(d.Ask)
+	if err != nil {
+		return worktask.Task{}, err
+	}
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return worktask.Task{}, err
+	}
+	resp, err := api.MoveTaskWithResponse(ctx, org, id, platformsdk.TaskMoveDraft{
+		Move: platformsdk.TaskMoveKind(d.Move), Over: d.Over,
+		To: optionalText(d.To), Note: optionalText(d.Note), Ask: ask,
+	})
+	if err != nil {
+		return worktask.Task{}, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
+	}
+	return taskAnswer[worktask.Task](nil, resp.HTTPResponse, resp.Body, resp.JSON200, resp.JSON200 != nil)
+}
+
+// OrgWorkAnswer answers a question of an organization's task.
+func (c *Client) OrgWorkAnswer(
+	ctx context.Context, org, id, question string, d worktask.AnswerDraft,
+) (worktask.Task, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return worktask.Task{}, err
+	}
+	resp, err := api.AnswerTaskQuestionWithResponse(ctx, org, id, question, platformsdk.TaskAnswerDraft{
+		Button: d.Button, Words: optionalText(d.Words),
+	})
+	if err != nil {
+		return worktask.Task{}, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
+	}
+	return taskAnswer[worktask.Task](nil, resp.HTTPResponse, resp.Body, resp.JSON200, resp.JSON200 != nil)
+}
+
+// OrgWorkWithdraw takes back a question the person asked.
+func (c *Client) OrgWorkWithdraw(ctx context.Context, org, id, question string) (worktask.Task, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return worktask.Task{}, err
+	}
+	resp, err := api.WithdrawTaskQuestionWithResponse(ctx, org, id, question)
+	if err != nil {
+		return worktask.Task{}, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
+	}
+	return taskAnswer[worktask.Task](nil, resp.HTTPResponse, resp.Body, resp.JSON200, resp.JSON200 != nil)
+}
+
+// OrgWorkComment writes the person's comment on an organization's task.
+func (c *Client) OrgWorkComment(ctx context.Context, org, id, comment, body string) error {
+	key, err := uuid.Parse(comment)
+	if err != nil {
+		return errorx.Wrap(err, "read the new comment's ID", errorx.KindInvalidArgument)
+	}
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return err
+	}
+	resp, err := api.CommentTaskWithResponse(ctx, org, id, platformsdk.TaskCommentDraft{Id: key, Body: body})
+	if err != nil {
+		return errorx.Wrap(err, unreachable, errorx.KindUnavailable)
+	}
+	if code := resp.StatusCode(); code != http.StatusOK && code != http.StatusCreated {
+		return refusedTask(resp.HTTPResponse, resp.Body)
+	}
+	return nil
+}

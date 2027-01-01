@@ -128,7 +128,6 @@ export const settingsEn = {
   "connectors.about":
     "Give bots a service’s tools. Its token never reaches a bot.",
   "connectors.unreadable": "Couldn’t read the connectors: {reason}",
-  "connectors.none": "No connectors yet.",
   "connectors.noKeyring":
     "This computer has no keyring to keep a connector’s token in. Install and start a Secret Service keyring, such as GNOME Keyring, then try again.",
   "connectors.signInAgain":
@@ -166,12 +165,26 @@ export const settingsEn = {
   "connectors.add": "Add connector",
   "connectors.signInAgainTo": "Sign in to {service} again",
   "connectors.connect": "Connect {service}",
-  "connectors.startFailed": "Couldn’t start signing in to {service}: {reason}",
+  "connectors.connectShort": "Connect",
+  "connectors.isConnected": "Connected",
+  "connectors.approveInBrowser":
+    "Sign in to {service} in your browser and allow it.",
+  "connectors.waitingShort": "Waiting",
+  "connectors.notAllowed": "Not connected: {service} didn’t allow it.",
+  "connectors.lapsed": "Not connected: it wasn’t allowed within 10 minutes.",
+  "connectors.close": "Close",
+  "connectors.retry": "Try again",
+  "connectors.rejectedStart": "The service refused the request.",
+  "connectors.signInRejected": "{service} refused the request.",
+  "connectors.notOpened": "The browser didn’t open. Try opening it again.",
+  "connectors.removeAlso":
+    "You can also withdraw its access in {name}’s settings.",
+  "connectors.startFailed": "Couldn’t connect to {service}.",
   "connectors.starting": "Starting…",
   "connectors.refusedAt": "You refused the sign-in at {service}.",
   "connectors.expired": "The code expired before it was entered. Try again.",
   "connectors.connected": "Connected {name}.",
-  "connectors.signInFailed": "Couldn’t sign in to {service}: {reason}",
+  "connectors.signInFailed": "Couldn’t connect to {service}.",
   "connectors.cancelFailed": "Couldn’t cancel: {reason}",
   "connectors.signingIn": "Signing in to {service}",
   "connectors.enterCode":

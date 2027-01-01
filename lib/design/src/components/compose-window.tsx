@@ -125,10 +125,31 @@ export function Attached({ children }: { children: ReactNode }) {
   return <div className="flex flex-wrap gap-2 px-6 pb-3">{children}</div>;
 }
 
-// The one row of what may be chosen and added.
-export function ChipRow({ children }: { children: ReactNode }) {
-  return <div className="flex flex-wrap gap-2 px-6 pb-4.5">{children}</div>;
+// The one row of what may be chosen and added. It wraps, unless a window
+// keeps it to one line by letting a chip with a long name give way.
+export function ChipRow({
+  oneLine,
+  children,
+}: {
+  oneLine?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex gap-2 px-6 pb-4.5",
+        oneLine ? "*:shrink-0" : "flex-wrap",
+      )}
+    >
+      {children}
+    </div>
+  );
 }
+
+// A chip of a chosen name in a row of one line: it gives way, and the
+// name is cut with an ellipsis.
+export const GIVES =
+  "min-w-0 shrink! *:data-[slot=select-value]:min-w-0";
 
 // A chip that says what was chosen, or else what may be added.
 export const chipClass = (set: boolean) =>

@@ -1251,8 +1251,8 @@ for the PC, and draws no choice while one kind is all there is.
   engines, fetches one when the place's owner asks and runs its bots on
   what is there, and turns no bot's isolation off
   ([ADR-0503](./adr/0503-a-daemon-that-fetches-the-engines-turns-no-bots-isolation-off.md));
-  the unit in garam's Linux does not name the folder yet,
-  and the app has no screen for it. A Linux PC keeps the engines the
+  the unit in the Linux of a Mac names one, on its work disk, and the
+  app has no screen for it yet. A Linux PC keeps the engines the
   person installs.
 
 ## Where a bot lives

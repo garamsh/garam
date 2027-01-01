@@ -397,6 +397,16 @@ export function arrivalsPort(
           };
         });
     },
+    earlier: {
+      has: (row) => {
+        const conversation = conversationOf(row.link);
+        return !!conversation && messaging.earlier.has(conversation);
+      },
+      read: async (row) => {
+        const conversation = conversationOf(row.link);
+        if (conversation) await messaging.earlier.read(conversation);
+      },
+    },
     compose: messaging.compose,
     mark: async (ids, marks) => {
       const kept = ids.filter((id) => !id.startsWith(APPLICATION));

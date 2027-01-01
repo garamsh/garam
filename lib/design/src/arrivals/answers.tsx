@@ -157,10 +157,13 @@ export function Answers({
               className="max-h-51 overflow-y-auto px-3 py-2.5 text-sm leading-6"
               onChange={(event) => setWords(event.target.value)}
               onKeyDown={(event) => {
+                // WebKit reports the Enter that ends a Hangul syllable
+                // with isComposing already false and this key code.
                 if (
                   event.key !== "Enter" ||
                   event.shiftKey ||
-                  event.nativeEvent.isComposing
+                  event.nativeEvent.isComposing ||
+                  event.keyCode === 229
                 )
                   return;
                 event.preventDefault();
@@ -194,7 +197,11 @@ export function Answers({
             onChange={(event) => setWords(event.target.value)}
             onKeyDown={(event) => {
               // Enter that ends a Hangul syllable is not the line's end.
-              if (event.key === "Enter" && !event.nativeEvent.isComposing)
+              if (
+                event.key === "Enter" &&
+                !event.nativeEvent.isComposing &&
+                event.keyCode !== 229
+              )
                 submit();
             }}
           />

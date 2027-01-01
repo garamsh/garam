@@ -84,6 +84,12 @@ export interface InboxPort {
   // The exchange a mail row is one of, oldest first. Without it such a
   // row shows its own line alone.
   thread?(row: InboxRow): Promise<readonly Message[]>;
+  // The part of that exchange older than `thread` answered: whether
+  // there is one, and reading one more of it, which `thread` then holds.
+  earlier?: {
+    has(row: InboxRow): boolean;
+    read(row: InboxRow): Promise<void>;
+  };
   // Writing a new message. Without it the list offers none.
   compose?: Composing;
   // Says the lists may have changed; returns how to stop.

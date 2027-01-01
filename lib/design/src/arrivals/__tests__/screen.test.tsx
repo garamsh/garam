@@ -501,12 +501,96 @@ describe("InboxScreen", () => {
     expect(screen.queryByText("arrivals.empty")).toBeNull();
   });
 
+  it("sends no message on the Enter that ends a syllable", async () => {
+    const send = vi.fn(async () => {});
+    const port = show([message], {
+      thread: async () => [],
+      compose: {
+        recipients: async () => ({ list: [sender("Seo")] }),
+        send,
+      },
+    });
+    const user = userEvent.setup();
+    const composing = [
+      { key: "Enter", isComposing: true },
+      { key: "Enter", keyCode: 229 },
+    ];
+    await user.click(await line(/The date is set/));
+    const reply = await pane().findByRole("textbox");
+    await user.type(reply, "네");
+    for (const press of composing) fireEvent.keyDown(reply, press);
+    expect(port.reply).not.toHaveBeenCalled();
+
+    await user.click(await line(/^arrivals\.new$/));
+    const window = within(await screen.findByRole("dialog"));
+    await user.click(window.getByRole("button", { name: "arrivals.new.to" }));
+    await user.click(await screen.findByRole("option", { name: /Seo/ }));
+    const text = window.getByRole("textbox", { name: "arrivals.new.text" });
+    await user.type(text, "네");
+    for (const press of composing) fireEvent.keyDown(text, press);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("reads the older part of an exchange when asked", async () => {
+    const said = (id: string) => ({
+      id,
+      from: sender("Yuna"),
+      at: message.at,
+      text: id,
+      plain: true,
+    });
+    const held = [said("newer")];
+    let more = true;
+    show([message], {
+      thread: async () => [...held],
+      earlier: {
+        has: () => more,
+        read: async () => {
+          held.unshift(said("older"));
+          more = false;
+        },
+      },
+    });
+    const user = userEvent.setup();
+    await user.click(await line(/The date is set/));
+    expect(await pane().findByText("newer")).toBeTruthy();
+    expect(pane().queryByText("older")).toBeNull();
+    const ask = () =>
+      pane().queryByRole("button", { name: "arrivals.thread.earlier" });
+    await user.click(ask()!);
+    expect(await pane().findByText("older")).toBeTruthy();
+    expect(ask()).toBeNull();
+  });
+
+  it("says a name could not be looked for, not that there is none", async () => {
+    const failed = new Error("unreachable");
+    show([], {
+      compose: {
+        recipients: async (query) =>
+          query ? { list: [], partial: true, failed } : { list: [] },
+        send: async () => {},
+      },
+    });
+    const user = userEvent.setup();
+    await user.click(await line(/^arrivals\.new$/));
+    const window = within(await screen.findByRole("dialog"));
+    await user.click(window.getByRole("button", { name: "arrivals.new.to" }));
+    await user.type(
+      await screen.findByPlaceholderText("arrivals.new.find"),
+      "Seo",
+    );
+    expect(await screen.findByText("unreachable")).toBeTruthy();
+    expect(screen.queryByText("arrivals.new.noName")).toBeNull();
+  });
+
   it("does not send on the Enter that ends a syllable", async () => {
     const port = show([question]);
     await userEvent.click(await line(/Two minutes/));
     const box = pane().getByRole("textbox");
     await userEvent.type(box, "Five");
     fireEvent.keyDown(box, { key: "Enter", isComposing: true });
+    // As WebKit reports it.
+    fireEvent.keyDown(box, { key: "Enter", keyCode: 229 });
     expect(port.answer).not.toHaveBeenCalled();
     fireEvent.keyDown(box, { key: "Enter" });
     expect(port.answer).toHaveBeenCalledOnce();

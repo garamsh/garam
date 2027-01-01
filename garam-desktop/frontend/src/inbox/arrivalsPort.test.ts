@@ -282,9 +282,7 @@ describe("arrivalsPort", () => {
   it("writes a new message to a bot of this PC", async () => {
     const { port: p, calls } = port([]);
     const { list } = await p.compose!.recipients("");
-    expect(list).toMatchObject([
-      { id: "rex", name: "Rex", bot: true, space: { own: true } },
-    ]);
+    expect(list).toMatchObject([{ id: "rex", name: "Rex", bot: true }]);
     await p.compose!.send(list[0]!, "do this", "r1");
     expect(calls.sendMail).toHaveBeenCalledWith("rex", "do this", "");
   });
@@ -424,6 +422,49 @@ describe("messages to people", () => {
     expect(
       (await p.compose!.recipients("se")).list.map((one) => one.id),
     ).toContain("seat");
+  });
+
+  it("offers every bot of this PC where the server has no messages", async () => {
+    const { calls } = port([]);
+    const of = arrivalsPort(
+      {
+        ...(calls as unknown as ArrivalsCalls),
+        registrations: async () => [{ bot: "rex", state: "active" }] as never,
+      },
+      (key) => key,
+    );
+    const [rex] = (await of.compose!.recipients("")).list;
+    expect(rex).toMatchObject({ id: "rex" });
+    expect(rex!.space).toBeUndefined();
+  });
+
+  it("reads past the pages it opens with when asked", async () => {
+    const { port: p, calls } = port([conversation()]);
+    const [first] = (await p.read({ done: false })).rows;
+    const page = (n: number) => ({
+      ...sent(`m${n}`, false),
+      at: new Date(Date.UTC(2027, 0, 1, 0, 0, n)).toISOString(),
+    });
+    let n = 12;
+    calls.direct.conversation.mockImplementation(async () => {
+      const one = talk([page(n)], { older: n > 1 ? `t${n}` : "" });
+      n -= 1;
+      return one;
+    });
+    expect(await p.thread!(first!)).toHaveLength(10);
+    expect(p.earlier!.has(first!)).toBe(true);
+    await p.earlier!.read(first!);
+    expect(calls.direct.conversation).toHaveBeenLastCalledWith(
+      "acme",
+      "grn:root/iam/user/u-2",
+      "t3",
+    );
+    // What came since is read again, and where older begins stays.
+    n = 12;
+    expect((await p.thread!(first!)).map((one) => one.id)[0]).toBe("m2");
+    n = 1;
+    await p.earlier!.read(first!);
+    expect(p.earlier!.has(first!)).toBe(false);
   });
 
   it("offers this PC's bots where the people cannot be read", async () => {

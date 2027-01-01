@@ -7,6 +7,7 @@ export const arrivalsEn = {
   "arrivals.box.readOnly": "Read only. {name} answers.",
   "arrivals.thread.show": "Show message",
   "arrivals.thread.copy": "Copy",
+  "arrivals.thread.earlier": "Earlier messages",
   "arrivals.new": "New message",
   "arrivals.new.to": "To",
   "arrivals.new.text": "Message",

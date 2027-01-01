@@ -2,7 +2,7 @@ import { ArrivalsProvider } from "@garam/design/arrivals/env";
 import type { InboxRow } from "@garam/design/arrivals/model";
 import { InboxScreen } from "@garam/design/arrivals/screen";
 import type { Word } from "@garam/design/arrivals/words";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import type { CoworkCore } from "../core/coworkCore";
 import type { HubCore } from "../core/hub";
@@ -74,10 +74,29 @@ export function ArrivalsPage({
     account,
     organizations,
   });
-  const port = useMemo(
-    () => arrivalsPort(calls ?? built, (key) => t(key as AppWord), botsHere),
-    [calls, built, t, botsHere],
-  );
+  // With no bot here and no messages on the server there is no one to
+  // write to, and no new message is offered.
+  const [offered, setOffered] = useState(false);
+  const direct = (calls ?? built).direct;
+  useEffect(() => {
+    if (botsHere) return;
+    let gone = false;
+    direct.recipients("").then(
+      (read) => !gone && setOffered(read.offered),
+      () => {},
+    );
+    return () => {
+      gone = true;
+    };
+  }, [botsHere, direct]);
+  const port = useMemo(() => {
+    const read = arrivalsPort(
+      calls ?? built,
+      (key) => t(key as AppWord),
+      botsHere,
+    );
+    return botsHere || offered ? read : { ...read, compose: undefined };
+  }, [calls, built, t, botsHere, offered]);
   const env = useMemo(() => {
     const follow = (link: string) => {
       const task = TASK.exec(link);

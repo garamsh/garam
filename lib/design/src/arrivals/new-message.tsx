@@ -136,11 +136,13 @@ export function NewMessage({
         }}
         onKeyDown={(event) => {
           // An Enter that ends an input method's composition, as in
-          // Korean, sends nothing.
+          // Korean, sends nothing. WebKit reports that one with
+          // isComposing already false and this key code.
           if (
             event.key !== "Enter" ||
             event.shiftKey ||
-            event.nativeEvent.isComposing
+            event.nativeEvent.isComposing ||
+            event.keyCode === 229
           )
             return;
           event.preventDefault();
@@ -196,12 +198,14 @@ function Picker({
   spaced: boolean;
   pick: (one: Recipient) => void;
 }) {
-  const { t } = useEnv();
+  const { t, why } = useEnv();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<{
     query: string;
     list: readonly Recipient[];
+    // Why it could not be looked for.
+    failed?: unknown;
   }>();
   const name = query.trim();
 
@@ -210,8 +214,11 @@ function Picker({
     let gone = false;
     const timer = setTimeout(() => {
       compose.recipients(name).then(
-        (read) => !gone && setFound({ query: name, list: read.list }),
-        () => !gone && setFound({ query: name, list: [] }),
+        (read) =>
+          !gone &&
+          setFound({ query: name, list: read.list, failed: read.failed }),
+        (failed: unknown) =>
+          !gone && setFound({ query: name, list: [], failed }),
       );
     }, REST);
     return () => {
@@ -222,7 +229,10 @@ function Picker({
 
   // Until a name has been looked for, the last answer stays.
   const list = name ? (found?.list ?? all) : all;
-  const none = !!name && found?.query === name && found.list.length === 0;
+  const answered = !!name && found?.query === name ? found : undefined;
+  // Where it could not be looked for, no name is said to be missing.
+  const failed = answered?.failed;
+  const none = !!answered && !failed && answered.list.length === 0;
 
   return (
     <Popover
@@ -270,6 +280,11 @@ function Picker({
             value={query}
             onValueChange={setQuery}
           />
+          {!!failed && (
+            <p role="alert" className="px-3 pt-2 text-sm text-danger">
+              {why(failed)}
+            </p>
+          )}
           {/* Six rows of 40 pixels, and then it scrolls. */}
           <CommandList className="max-h-62 p-1">
             {none ? (

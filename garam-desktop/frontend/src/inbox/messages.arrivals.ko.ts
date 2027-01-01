@@ -8,6 +8,7 @@ export const arrivalsKo: Record<keyof typeof arrivalsEn, string> = {
   "arrivals.box.readOnly": "읽기만 합니다. 답은 {name}의 몫입니다.",
   "arrivals.thread.show": "내용 보기",
   "arrivals.thread.copy": "복사",
+  "arrivals.thread.earlier": "이전 메시지",
   "arrivals.new": "새 메시지",
   "arrivals.new.to": "받는 이",
   "arrivals.new.text": "메시지",

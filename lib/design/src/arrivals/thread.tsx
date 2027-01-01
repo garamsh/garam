@@ -4,6 +4,7 @@ import { OrgBadge } from "../components/inbox";
 import { Markdown } from "../components/markdown";
 import { Rows } from "../components/rows-loading";
 import { OrgUnread } from "../inbox/org-filter";
+import { Button } from "../ui/button";
 import { useEnv } from "./env";
 import { Face } from "./face";
 import type { InboxRow } from "./model";
@@ -16,17 +17,20 @@ import type { InboxPort, Message } from "./port";
 export function Thread({
   row,
   load,
+  earlier,
   subscribe,
   read,
 }: {
   row: InboxRow;
   load: NonNullable<InboxPort["thread"]>;
+  earlier?: InboxPort["earlier"];
   subscribe: InboxPort["subscribe"];
   read: number;
 }) {
   const { t, why } = useEnv();
   const [messages, setMessages] = useState<readonly Message[]>();
   const [failed, setFailed] = useState<string>();
+  const [reading, setReading] = useState(false);
   // The latest row, so that a list read again does not start over.
   const at = useRef(row);
   useEffect(() => {
@@ -44,6 +48,14 @@ export function Thread({
       ),
     [load, why],
   );
+
+  const before = () => {
+    setReading(true);
+    void earlier!
+      .read(at.current)
+      .then(again, (error: unknown) => setFailed(why(error)))
+      .finally(() => setReading(false));
+  };
 
   useEffect(() => {
     void again();
@@ -66,6 +78,19 @@ export function Thread({
         />
       )}
       {!messages && !failed && <Rows label={t("arrivals.loading")} rows={3} />}
+      {messages && earlier?.has(row) && (
+        <div className="flex justify-center py-1">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={reading}
+            aria-busy={reading}
+            onClick={before}
+          >
+            {t("arrivals.thread.earlier")}
+          </Button>
+        </div>
+      )}
       {messages?.map((message) => (
         <Line key={message.id} message={message} />
       ))}

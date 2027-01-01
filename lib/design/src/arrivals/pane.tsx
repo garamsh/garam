@@ -70,6 +70,7 @@ export function InboxPane({
               <Thread
                 row={head}
                 load={exchange}
+                earlier={port.earlier}
                 subscribe={port.subscribe}
                 read={sent}
               />

@@ -81,10 +81,9 @@ export function directMessages(
     await call(calls.direct.send(draft));
   };
 
-  // The bots of this PC whose name holds query.
-  const ownBots = async (
-    query: string,
-  ): Promise<(Recipient & { lastAt?: string })[]> => {
+  // The bots of this PC whose name holds query, and whether each is an
+  // organization's too.
+  const ownBots = async (query: string) => {
     if (!botsHere) return [];
     const [participants, registered, mails] = await Promise.all([
       call(calls.participants()),
@@ -107,14 +106,12 @@ export function directMessages(
       .filter(
         (one) =>
           one.kind === Kind.KindBot &&
-          !theirs.has(one.id) &&
           one.name.toLocaleLowerCase().includes(held),
       )
       .map((one) => ({
         id: one.id,
         name: one.name,
-        bot: true,
-        space: { id: "", name: word("inbox.row.own_bots"), own: true },
+        organizations: theirs.has(one.id),
         lastAt: last.get(one.id),
       }));
   };
@@ -138,6 +135,22 @@ export function directMessages(
           return undefined;
         }),
       ]);
+      // Against a server with no messages this PC's bots are all
+      // written to as they always were, with no organization said.
+      const offered = there?.offered ?? false;
+      const space = offered
+        ? { id: "", name: word("inbox.row.own_bots"), own: true }
+        : undefined;
+      const mine: (Recipient & { lastAt?: string })[] = own
+        // One of an organization is listed by the server as theirs.
+        .filter((one) => !offered || !one.organizations)
+        .map(({ id, name, lastAt }) => ({
+          id,
+          name,
+          bot: true,
+          space,
+          lastAt,
+        }));
       const others = (there?.recipients ?? []).map((one) => ({
         id: one.id,
         name: one.name || word("inbox.unknownSender"),
@@ -152,7 +165,7 @@ export function directMessages(
         .filter((one) => one.state !== "read")
         .map((one) => one.name);
       return {
-        list: [...own, ...others].sort(order),
+        list: [...mine, ...others].sort(order),
         unread,
         failed,
         partial: !!failed || !!there?.truncated || unread.length > 0,
@@ -175,24 +188,41 @@ export function directMessages(
   // What was read of each conversation, so that reading it again asks
   // only for what came since.
   const read = new Map<string, Map<string, directmessage.Message>>();
+  // Where the part of a conversation older than what was read begins.
+  const older = new Map<string, string>();
+
+  const keep = (key: string, found: readonly directmessage.Message[]) => {
+    const messages = read.get(key) ?? new Map();
+    for (const one of found) messages.set(one.id, one);
+    read.set(key, messages);
+    return messages;
+  };
 
   const thread = async (
     { key, org, address }: With,
     from: Sender | undefined,
   ): Promise<Message[]> => {
     const known = read.get(key);
-    const messages = new Map(known);
+    const fresh: directmessage.Message[] = [];
     let next = await call(calls.direct.conversation(org, address, ""));
     const talk = next;
+    let met = false;
     for (let page = 1; ; page++) {
       const found = next.messages ?? [];
-      for (const one of found) messages.set(one.id, one);
-      const older = next.older ?? "";
-      if (!older || page >= PAGES) break;
-      if (found.some((one) => known?.has(one.id))) break;
-      next = await call(calls.direct.conversation(org, address, older));
+      fresh.push(...found);
+      met = found.some((one) => known?.has(one.id));
+      if (met || !next.older || page >= PAGES) break;
+      next = await call(
+        calls.direct.conversation(org, address, next.older ?? ""),
+      );
     }
-    read.set(key, messages);
+    // Where what came since does not reach what was read, what was read
+    // is let go and reading older starts from here.
+    if (!met) {
+      read.delete(key);
+      older.set(key, next.older ?? "");
+    }
+    const messages = keep(key, fresh);
     const name =
       (await calls.ownName?.().catch(() => "")) || word("arrivals.ownSpace");
     const other: Sender = {
@@ -215,5 +245,16 @@ export function directMessages(
       }));
   };
 
-  return { compose, reply, thread };
+  const earlier = {
+    has: ({ key }: With) => !!older.get(key),
+    read: async ({ key, org, address }: With) => {
+      const from = older.get(key);
+      if (!from) return;
+      const page = await call(calls.direct.conversation(org, address, from));
+      keep(key, page.messages ?? []);
+      older.set(key, page.older ?? "");
+    },
+  };
+
+  return { compose, reply, thread, earlier };
 }

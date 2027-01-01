@@ -10,6 +10,7 @@ export type Word =
   | "arrivals.box.readOnly"
   | "arrivals.thread.show"
   | "arrivals.thread.copy"
+  | "arrivals.thread.earlier"
   | "arrivals.new"
   | "arrivals.new.to"
   | "arrivals.new.text"

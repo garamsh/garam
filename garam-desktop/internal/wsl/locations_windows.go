@@ -28,32 +28,35 @@ func Locations(name string) (_ []string, err error) {
 	}
 	var at []string
 	for _, id := range keys {
-		base, err := location(id, name)
+		base, found, err := location(id, name)
 		if err != nil {
 			return nil, fmt.Errorf("read the registration %s of WSL: %w", id, err)
 		}
-		if base != "" {
+		// One with no folder counts too: a name registered twice is not ours.
+		if found {
 			at = append(at, base)
 		}
 	}
 	return at, nil
 }
 
-// location is the folder of the registration id, and "" where that is not
-// of name.
-func location(id, name string) (_ string, err error) {
+// location is the folder of the registration id, where that is of name.
+func location(id, name string) (_ string, found bool, err error) {
 	k, err := registry.OpenKey(registry.CURRENT_USER, lxss+`\`+id, registry.QUERY_VALUE)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	defer func() { err = errors.Join(err, k.Close()) }()
 	has, _, err := k.GetStringValue("DistributionName")
 	if errors.Is(err, fs.ErrNotExist) || err == nil && has != name {
-		return "", nil
+		return "", false, nil
 	}
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	base, _, err := k.GetStringValue("BasePath")
-	return base, err
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", true, nil
+	}
+	return base, err == nil, err
 }

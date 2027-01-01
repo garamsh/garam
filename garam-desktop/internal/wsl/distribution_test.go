@@ -37,12 +37,18 @@ type fake struct {
 	// cut fails an import after it was registered.
 	cut bool
 	// broken is a distribution that no longer starts.
-	broken       string
+	broken string
+	// said is what a broken one's run writes.
+	said string
+	// keeps leaves the disk file where a distribution is unregistered.
+	keeps        bool
 	folders      map[string]string
 	unregistered []string
 }
 
-func newFake() *fake { return &fake{distributions: map[string]map[string]file{}} }
+func newFake() *fake {
+	return &fake{distributions: map[string]map[string]file{}, said: "Error code: Wsl/Service/CreateInstance/WSL_E_DISK_CORRUPTED"}
+}
 
 func (f *fake) Run(_ context.Context, stdin io.Reader, args ...string) ([]byte, error) {
 	switch args[0] {
@@ -60,6 +66,9 @@ func (f *fake) Run(_ context.Context, stdin io.Reader, args ...string) ([]byte, 
 			f.folders = map[string]string{}
 		}
 		f.folders[args[1]] = args[2]
+		if err := os.WriteFile(filepath.Join(args[2], "ext4.vhdx"), []byte("disk"), 0o600); err != nil {
+			return nil, err
+		}
 		files := map[string]file{}
 		f.order = nil
 		in := tar.NewReader(stdin)
@@ -86,7 +95,7 @@ func (f *fake) Run(_ context.Context, stdin io.Reader, args ...string) ([]byte, 
 		return nil, nil
 	case "--distribution":
 		if args[1] == f.broken {
-			return nil, &wsl.Error{Args: args, Said: "the disk is damaged", Err: errors.New("exit 1")}
+			return nil, &wsl.Error{Args: args, Said: f.said, Err: errors.New("exit 1")}
 		}
 		// The mark's script: it prints a file of root's with mode 644.
 		m, ok := f.distributions[args[1]]["/etc/garam/mark.json"]
@@ -96,6 +105,11 @@ func (f *fake) Run(_ context.Context, stdin io.Reader, args ...string) ([]byte, 
 		return nil, nil
 	case "--unregister":
 		delete(f.distributions, args[1])
+		if at := f.folders[args[1]]; at != "" && !f.keeps {
+			if err := os.Remove(filepath.Join(strings.TrimPrefix(at, `\\?\`), "ext4.vhdx")); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return nil, err
+			}
+		}
 		f.unregistered = append(f.unregistered, args[1])
 		return nil, nil
 	}
@@ -260,10 +274,107 @@ func TestRemoveBroken_RemovesOneOfOursThatDoesNotStart(t *testing.T) {
 	// As Windows may record it.
 	f.folders[name] = `\\?\` + f.folders[name]
 
-	require.NoError(t, d.RemoveBroken(t.Context(), name))
+	losses, err := d.Broken(t.Context(), name)
+	require.NoError(t, err)
+	assert.Equal(t, []wsl.Loss{wsl.LostWork, wsl.LostSignIns}, losses)
+	assert.Empty(t, f.unregistered, "asking removes nothing")
+	losses, err = d.RemoveBroken(t.Context(), name)
+	require.NoError(t, err)
 
+	assert.Equal(t, []wsl.Loss{wsl.LostWork, wsl.LostSignIns}, losses)
 	assert.Equal(t, []string{name}, f.unregistered)
-	require.NoError(t, d.RemoveBroken(t.Context(), name), "it is gone")
+	_, err = d.RemoveBroken(t.Context(), name)
+	require.NoError(t, err, "it is gone")
+}
+
+func TestRemoveBroken_KeepsOneWhoseFailureMayPass(t *testing.T) {
+	for said, broken := range map[string]bool{
+		"Error code: Wsl/Service/CreateInstance/CreateVm/HCS/HCS_E_HYPERV_NOT_INSTALLED":             false,
+		"Error code: Wsl/Service/CreateInstance/CreateVm/HCS/0x800705aa":                             false,
+		"Error code: Wsl/Service/CreateInstance/HCS/HCS_E_SERVICE_NOT_AVAILABLE":                     false,
+		"<3>WSL (9) ERROR: CreateProcessCommon:885: execvpe(/bin/sh) failed: Cannot allocate memory": false,
+		"": false,
+		"<3>WSL (9) ERROR: CreateProcessCommon:885: execvpe(/bin/sh) failed: No such file or directory": true,
+	} {
+		f := newFake()
+		d := distributions(t, f)
+		d.Locations = f.locations
+		name, err := d.Import(t.Context(), snapshot, system(t, "./a"))
+		require.NoError(t, err)
+		f.broken, f.said = name, said
+		_, err = d.RemoveBroken(t.Context(), name)
+		if broken {
+			require.NoError(t, err, said)
+			continue
+		}
+		require.ErrorIs(t, err, wsl.ErrNotBroken, said)
+		assert.Empty(t, f.unregistered, said)
+	}
+}
+
+func TestRemoveBroken_RemovesARegistrationWithoutItsDisk(t *testing.T) {
+	f := newFake()
+	d := distributions(t, f)
+	d.Locations = f.locations
+	name, err := d.Import(t.Context(), snapshot, system(t, "./a"))
+	require.NoError(t, err)
+	f.broken, f.said = name, "Error code: Wsl/Service/CreateInstance/MountVhd/HCS/ERROR_FILE_NOT_FOUND"
+	require.NoError(t, os.RemoveAll(f.folders[name]))
+
+	losses, err := d.RemoveBroken(t.Context(), name)
+
+	require.NoError(t, err)
+	assert.Empty(t, losses)
+	assert.Equal(t, []string{name}, f.unregistered)
+}
+
+func TestRemove_DoesNotSucceedWhereTheDiskStays(t *testing.T) {
+	f := newFake()
+	d := distributions(t, f)
+	d.Locations = f.locations
+	name, err := d.Import(t.Context(), snapshot, system(t, "./a"))
+	require.NoError(t, err)
+	f.keeps = true
+
+	require.ErrorIs(t, d.Remove(t.Context(), name), wsl.ErrDiskLeft)
+
+	_, err = d.RemoveBroken(t.Context(), name)
+	require.ErrorIs(t, err, wsl.ErrDiskLeft, "the registration is gone and the disk is not")
+}
+
+func TestRemoveBroken_KeepsWhereItWasCancelled(t *testing.T) {
+	f := newFake()
+	d := distributions(t, f)
+	d.Locations = f.locations
+	name, err := d.Import(t.Context(), snapshot, system(t, "./a"))
+	require.NoError(t, err)
+	f.broken = name
+	over, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	_, err = d.RemoveBroken(over, name)
+
+	require.ErrorIs(t, err, context.Canceled)
+	assert.Empty(t, f.unregistered)
+}
+
+func TestRemoveBroken_KeepsALinkToAnotherPlace(t *testing.T) {
+	f := newFake()
+	d := distributions(t, f)
+	d.Locations = f.locations
+	name, err := d.Import(t.Context(), snapshot, system(t, "./a"))
+	require.NoError(t, err)
+	f.broken = name
+	elsewhere := t.TempDir()
+	require.NoError(t, os.RemoveAll(f.folders[name]))
+	if err := os.Symlink(elsewhere, f.folders[name]); err != nil {
+		t.Skip("this account makes no links")
+	}
+
+	_, err = d.RemoveBroken(t.Context(), name)
+
+	require.ErrorIs(t, err, wsl.ErrNotOurs)
+	assert.Empty(t, f.unregistered)
 }
 
 func TestRemoveBroken_KeepsWhatItCannotTellIsOurs(t *testing.T) {
@@ -273,7 +384,8 @@ func TestRemoveBroken_KeepsWhatItCannotTellIsOurs(t *testing.T) {
 	require.NoError(t, err)
 	ours := f.folders[name]
 	f.broken = name
-	require.Error(t, d.RemoveBroken(t.Context(), name), "nothing says where it is")
+	_, err = d.RemoveBroken(t.Context(), name)
+	require.Error(t, err, "nothing says where it is")
 	for what, at := range map[string][]string{
 		"nowhere":            nil,
 		"elsewhere":          {filepath.Join(t.TempDir(), name+"-1")},
@@ -285,13 +397,16 @@ func TestRemoveBroken_KeepsWhatItCannotTellIsOurs(t *testing.T) {
 		"of another version": {filepath.Join(d.Folder, "garam-linux-20270201T000000Z-1")},
 	} {
 		d.Locations = func(string) ([]string, error) { return at, nil }
-		require.ErrorIs(t, d.RemoveBroken(t.Context(), name), wsl.ErrNotOurs, what)
+		_, err = d.RemoveBroken(t.Context(), name)
+		require.ErrorIs(t, err, wsl.ErrNotOurs, what)
 	}
 	d.Locations = f.locations
-	require.ErrorIs(t, d.RemoveBroken(t.Context(), "Ubuntu"), wsl.ErrNotOurs)
+	_, err = d.RemoveBroken(t.Context(), "Ubuntu")
+	require.ErrorIs(t, err, wsl.ErrNotOurs)
 	// One that starts and has no mark of ours is not broken.
 	f.broken = ""
 	f.distributions[name] = map[string]file{}
-	require.ErrorIs(t, d.RemoveBroken(t.Context(), name), wsl.ErrNotOurs)
+	_, err = d.RemoveBroken(t.Context(), name)
+	require.ErrorIs(t, err, wsl.ErrNotOurs)
 	assert.Empty(t, f.unregistered)
 }

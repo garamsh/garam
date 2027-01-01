@@ -10,13 +10,17 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/garam-desktop/internal/claudesettings"
 	"github.com/garamsh/garam/garam-desktop/internal/cloudkey"
 )
 
@@ -262,7 +266,9 @@ func TestRenew_MakesNoKeyForSettingsThatSignInAnotherWay(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, found.Unusable)
 	assert.Empty(t, found.Key)
-	require.ErrorIs(t, p.SignIn(t.Context()), cloudkey.ErrNoRefresh)
+	err = p.SignIn(t.Context())
+	require.ErrorIs(t, err, cloudkey.ErrUnusable)
+	assert.ErrorContains(t, err, "awsCredentialExport")
 	assert.NoFileExists(t, filepath.Join(p.home, "ran"))
 }
 
@@ -280,4 +286,350 @@ func TestSignIn_FindsAToolInstalledOutsideTheAppsPATH(t *testing.T) {
 	require.NoError(t, p.SignIn(t.Context()))
 
 	assert.FileExists(t, filepath.Join(p.home, "ran"))
+}
+
+// tokens answers a token of its own to each ask.
+type tokens struct {
+	mu    sync.Mutex
+	asked int
+	// held is waited on before an answer, where it is set.
+	held chan struct{}
+}
+
+func (g *tokens) RoundTrip(r *http.Request) (*http.Response, error) {
+	g.mu.Lock()
+	g.asked++
+	n := g.asked
+	g.mu.Unlock()
+	if g.held != nil {
+		select {
+		case <-g.held:
+		case <-r.Context().Done():
+			return nil, r.Context().Err()
+		}
+	}
+	w := httptest.NewRecorder()
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "token-" + strconv.Itoa(n), "expires_in": 3600, "token_type": "Bearer"})
+	return w.Result(), nil
+}
+
+func (g *tokens) count() int {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.asked
+}
+
+const adc = ".config/gcloud/application_default_credentials.json"
+
+func vertexPlace(t *testing.T, refresh string) *place {
+	t.Helper()
+	content := vertex
+	if refresh != "" {
+		content = strings.Replace(vertex, `{"env"`, `{"gcpAuthRefresh": "`+refresh+`", "env"`, 1)
+	}
+	p := placeOf(t, map[string]string{settings: content, adc: authorized})
+	p.now = time.Now()
+	return p
+}
+
+// A sign-in may be as another account, in the same profile or file, so a
+// key is made anew however good the one before.
+func TestSignIn_MakesAKeyAnew(t *testing.T) {
+	p := vertexPlace(t, "true")
+	g := &tokens{}
+	ctx := cloudkey.WithClient(t.Context(), &http.Client{Transport: g})
+	require.NoError(t, p.Renew(ctx))
+	require.Equal(t, "token-1", p.key(t))
+
+	require.NoError(t, p.SignIn(ctx))
+
+	assert.Equal(t, "token-2", p.key(t))
+}
+
+// Someone who signs in as another in a terminal changes the file.
+func TestRenew_MakesAKeyAnewWhereItsFilesChanged(t *testing.T) {
+	p := vertexPlace(t, "")
+	g := &tokens{}
+	ctx := cloudkey.WithClient(t.Context(), &http.Client{Transport: g})
+	require.NoError(t, p.Renew(ctx))
+	require.NoError(t, p.Renew(ctx))
+	require.Equal(t, 1, g.count())
+
+	p.write(t, adc, strings.Replace(authorized, "made-up-refresh", "another-refresh-of-another", 1))
+	assert.Equal(t, "token-1", p.key(t), "used until the next is made")
+	require.NoError(t, p.Renew(ctx))
+
+	assert.Equal(t, "token-2", p.key(t))
+}
+
+func TestRenew_MakesOneKeyAtATimeAndGivesUp(t *testing.T) {
+	p := vertexPlace(t, "")
+	g := &tokens{held: make(chan struct{})}
+	ctx := cloudkey.WithClient(t.Context(), &http.Client{Transport: g})
+	done := make(chan error, 2)
+	go func() { done <- p.Renew(ctx) }()
+	require.Eventually(t, func() bool { return g.count() == 1 }, 10*time.Second, time.Millisecond)
+	short, cancel := context.WithTimeout(ctx, 50*time.Millisecond)
+	defer cancel()
+
+	require.ErrorIs(t, p.Renew(short), context.DeadlineExceeded, "one that waits leaves with its context")
+	go func() { done <- p.Renew(ctx) }()
+	close(g.held)
+
+	require.NoError(t, <-done)
+	require.NoError(t, <-done)
+	assert.Equal(t, 1, g.count())
+}
+
+func TestRenew_BoundsWhatItAsksOfTheCloud(t *testing.T) {
+	p := vertexPlace(t, "")
+	cloudkey.SetLimit(p.Keys, 50*time.Millisecond)
+	g := &tokens{held: make(chan struct{})}
+	defer close(g.held)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+
+	require.ErrorIs(t, p.Renew(cloudkey.WithClient(ctx, &http.Client{Transport: g})), cloudkey.ErrSignIn)
+	require.NoError(t, ctx.Err())
+}
+
+func TestSignIn_RunsOneAtATimeAndEndsWhatItStarted(t *testing.T) {
+	p := vertexPlace(t, `: > \"$HOME/started\"; (sleep 1; : > \"$HOME/outlived\") & sleep 60`)
+	ctx, cancel := context.WithCancel(t.Context())
+	first := make(chan error, 1)
+	go func() { first <- p.SignIn(ctx) }()
+	require.Eventually(t, func() bool {
+		_, err := os.Stat(filepath.Join(p.home, "started"))
+		return err == nil
+	}, 10*time.Second, time.Millisecond)
+
+	require.ErrorIs(t, p.SignIn(t.Context()), cloudkey.ErrSigningIn)
+	cancel()
+	require.ErrorIs(t, <-first, cloudkey.ErrSignIn)
+	time.Sleep(1500 * time.Millisecond)
+
+	assert.NoFileExists(t, filepath.Join(p.home, "outlived"))
+}
+
+func TestSignIn_GivesTheCommandTheSettingsEnvironment(t *testing.T) {
+	refresh := `printf '%s %s %s' \"$AWS_PROFILE\" \"$AWS_REGION\" \"$OURS\" > \"$HOME/seen\"`
+	content := strings.Replace(bedrock, `{"env": {`, `{"awsAuthRefresh": "`+refresh+`", "env": {"OURS": 7,`, 1)
+	p := placeOf(t, map[string]string{settings: content, ".aws/credentials": "[work]\naws_access_key_id = A\naws_secret_access_key = b\n"})
+
+	require.NoError(t, p.SignIn(t.Context()))
+
+	seen, err := os.ReadFile(filepath.Join(p.home, "seen"))
+	require.NoError(t, err)
+	assert.Equal(t, "work eu-west-1 7", string(seen))
+}
+
+// The app stops using the cloud while the owner is in the browser.
+func TestSignIn_KeepsNoKeyDroppedWhileItRan(t *testing.T) {
+	p := vertexPlace(t, `: > \"$HOME/started\"; while [ ! -e \"$HOME/go\" ]; do sleep 0.01; done`)
+	g := &tokens{}
+	done := make(chan error, 1)
+	go func() { done <- p.SignIn(cloudkey.WithClient(t.Context(), &http.Client{Transport: g})) }()
+	require.Eventually(t, func() bool {
+		_, err := os.Stat(filepath.Join(p.home, "started"))
+		return err == nil
+	}, 10*time.Second, time.Millisecond)
+
+	p.Drop()
+	p.write(t, "go", "")
+
+	require.NoError(t, <-done)
+	assert.Empty(t, p.key(t))
+	assert.Zero(t, g.count())
+}
+
+func TestSignIn_IsByHandOnWindows(t *testing.T) {
+	p := vertexPlace(t, `: > \"$HOME/ran\"`)
+	cloudkey.SetSystem(p.Keys, "windows")
+	t.Setenv("APPDATA", filepath.Join(p.home, "roaming"))
+
+	require.ErrorIs(t, p.SignIn(t.Context()), cloudkey.ErrByHand)
+	assert.NoFileExists(t, filepath.Join(p.home, "ran"))
+
+	p.write(t, "roaming/gcloud/application_default_credentials.json", authorized)
+	g := &tokens{}
+	require.NoError(t, p.Renew(cloudkey.WithClient(t.Context(), &http.Client{Transport: g})))
+	assert.Equal(t, "token-1", p.key(t))
+}
+
+// A file of Google credentials says who is asked, and is sent what it
+// names: only Google is asked, by the kinds the app knows.
+func TestRead_TakesNoCredentialsThatAskAnotherThanGoogle(t *testing.T) {
+	external := func(token, source string) string {
+		return `{"type": "external_account", "audience": "a", "subject_token_type": "t", "token_url": "` + token + `", "credential_source": ` + source + `}`
+	}
+	const sts, file = "https://sts.googleapis.com/v1/token", `{"file": "/tmp/made-up"}`
+	for name, c := range map[string]struct {
+		content string
+		taken   bool
+	}{
+		"gcloud's":              {authorized, true},
+		"a service account":     {`{"type": "service_account", "token_uri": "https://oauth2.googleapis.com/token"}`, true},
+		"an older address":      {`{"type": "service_account", "token_uri": "https://accounts.google.com/o/oauth2/token"}`, true},
+		"a workload's file":     {external(sts, file), true},
+		"another token address": {external("https://elsewhere.example/token", file), false},
+		"no https":              {external("http://sts.googleapis.com/v1/token", file), false},
+		"a name that ends like": {external("https://evilgoogleapis.com/token", file), false},
+		"a user before":         {external("https://sts.googleapis.com@elsewhere.example/", file), false},
+		"a service's elsewhere": {`{"type": "service_account", "token_uri": "https://elsewhere.example"}`, false},
+		"a token from a URL":    {external(sts, `{"url": "http://169.254.169.254/token"}`), false},
+		"a command":             {external(sts, `{"executable": {"command": "x"}}`), false},
+		"AWS's metadata":        {external(sts, `{"environment_id": "aws1"}`), false},
+		"an impersonation":      {`{"type": "impersonated_service_account", "service_account_impersonation_url": "https://elsewhere.example"}`, false},
+		"one started elsewhere": {`{"type": "impersonated_service_account", "source_credentials": {"type": "service_account", "token_uri": "https://elsewhere.example"}}`, false},
+		"another universe":      {`{"type": "service_account", "universe_domain": "elsewhere.example"}`, false},
+		"a kind not known":      {`{"type": "gdch_service_account"}`, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := placeOf(t, map[string]string{settings: vertex, adc: c.content})
+
+			found, err := p.Read()
+
+			require.NoError(t, err)
+			if c.taken {
+				assert.Nil(t, found.Unusable)
+				return
+			}
+			require.NotNil(t, found.Unusable)
+			assert.Equal(t, claudesettings.OtherCredentials, found.Unusable.Reason)
+			g := &tokens{}
+			require.NoError(t, p.Renew(cloudkey.WithClient(t.Context(), &http.Client{Transport: g})))
+			assert.Zero(t, g.count())
+		})
+	}
+}
+
+// work is a credentials file of the profile the settings name.
+const work = "[work]\naws_access_key_id = AKIDMADEUP\naws_secret_access_key = made-up-secret\n"
+
+// ends is a credential_process that answers credentials ending at end, and
+// says what it was run with.
+func ends(id string, end time.Time) string {
+	return `env > "$HOME/env"; echo a-secret >&2; echo '{"Version": 1, "AccessKeyId": "` + id +
+		`", "SecretAccessKey": "s", "SessionToken": "t", "Expiration": "` + end.UTC().Format(time.RFC3339) + `"}'`
+}
+
+func processPlace(t *testing.T, config string) *place {
+	t.Helper()
+	p := placeOf(t, map[string]string{settings: bedrock})
+	p.now = time.Now()
+	p.write(t, ".aws/config", config)
+	p.write(t, "run", "#!/bin/sh\n"+ends("AKIDPROCESS", p.now.Add(30*time.Minute))+"\n")
+	require.NoError(t, os.Chmod(filepath.Join(p.home, "run"), 0o700))
+	return p
+}
+
+// signer is the access key a key of Bedrock was signed with.
+func signer(t *testing.T, key string) string {
+	t.Helper()
+	raw, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(key, "bedrock-api-key-"))
+	require.NoError(t, err)
+	called, err := url.Parse("https://" + string(raw))
+	require.NoError(t, err)
+	id, _, _ := strings.Cut(called.Query().Get("X-Amz-Credential"), "/")
+	return id
+}
+
+func TestRenew_RunsACredentialProcessWithWhatItNeedsAlone(t *testing.T) {
+	p := processPlace(t, "[profile work]\ncredential_process = \"$HOME/run\"\n")
+	t.Setenv("OF_THE_APP", "its-own")
+	said, err := os.CreateTemp(p.home, "stderr")
+	require.NoError(t, err)
+	was := os.Stderr
+	os.Stderr = said
+	defer func() { os.Stderr = was }()
+
+	require.NoError(t, p.Renew(t.Context()))
+
+	assert.Equal(t, "AKIDPROCESS", signer(t, p.key(t)))
+	env, err := os.ReadFile(filepath.Join(p.home, "env"))
+	require.NoError(t, err)
+	assert.NotContains(t, string(env), "OF_THE_APP")
+	assert.NotContains(t, string(env), "of-the-app")
+	assert.Contains(t, string(env), "AWS_PROFILE=work\n")
+	assert.Contains(t, string(env), filepath.Join(p.home, ".local", "bin"))
+	heard, err := os.ReadFile(said.Name())
+	require.NoError(t, err)
+	assert.Empty(t, string(heard))
+	// The credentials' own end is the key's.
+	p.now = p.now.Add(29 * time.Minute)
+	assert.NotEmpty(t, p.key(t))
+	p.now = p.now.Add(time.Minute)
+	assert.Empty(t, p.key(t))
+	// Ones that have ended are no sign-in.
+	p.write(t, "run", "#!/bin/sh\n"+ends("AKIDPROCESS", p.now.Add(-time.Minute))+"\n")
+	require.ErrorIs(t, p.Renew(t.Context()), cloudkey.ErrSignIn)
+}
+
+func TestRenew_AssumesARoleFromACredentialProcess(t *testing.T) {
+	var asked string
+	sts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked = r.Header.Get("Authorization")
+		w.Header().Set("Content-Type", "text/xml")
+		_, _ = io.WriteString(w, `<AssumeRoleResponse><AssumeRoleResult><Credentials><AccessKeyId>AKIDROLE</AccessKeyId>`+
+			`<SecretAccessKey>s</SecretAccessKey><SessionToken>t</SessionToken><Expiration>2099-01-01T00:00:00Z</Expiration>`+
+			`</Credentials></AssumeRoleResult></AssumeRoleResponse>`)
+	}))
+	defer sts.Close()
+	p := processPlace(t, "[profile work]\nrole_arn = arn:aws:iam::111111111111:role/made-up\nsource_profile = base\n"+
+		"[profile base]\ncredential_process = \"$HOME/run\"\n")
+	t.Setenv("AWS_ENDPOINT_URL_STS", sts.URL)
+
+	require.NoError(t, p.Renew(t.Context()))
+
+	assert.Contains(t, asked, "AKIDPROCESS")
+	assert.Equal(t, "AKIDROLE", signer(t, p.key(t)))
+}
+
+func TestRenew_TakesPastedSessionCredentialsForAnHour(t *testing.T) {
+	p := placeOf(t, map[string]string{settings: bedrock, ".aws/credentials": work + "aws_session_token = t\n"})
+	require.NoError(t, p.Renew(t.Context()))
+
+	p.now = p.now.Add(59 * time.Minute)
+	assert.NotEmpty(t, p.key(t))
+	p.now = p.now.Add(time.Minute)
+	assert.Empty(t, p.key(t))
+}
+
+func TestRenew_ReadsTheProfileFromTheHomeItWasGiven(t *testing.T) {
+	for _, file := range []string{".aws/config", ".aws/credentials"} {
+		head := map[string]string{".aws/config": "[profile work]", ".aws/credentials": "[work]"}[file]
+		p := placeOf(t, map[string]string{settings: bedrock, file: head + strings.TrimPrefix(work, "[work]")})
+		t.Setenv("HOME", t.TempDir())
+
+		require.NoError(t, p.Renew(t.Context()), file)
+		assert.Equal(t, "AKIDMADEUP", signer(t, p.key(t)))
+	}
+}
+
+// A profile with no sign-in of its own is not given the machine's.
+func TestRenew_AsksNoInstanceMetadata(t *testing.T) {
+	var asked atomic.Int32
+	metadata := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		asked.Add(1)
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer metadata.Close()
+	p := placeOf(t, map[string]string{settings: bedrock, ".aws/config": "[profile work]\nregion = eu-west-1\n"})
+	t.Setenv("AWS_EC2_METADATA_SERVICE_ENDPOINT", metadata.URL)
+	t.Setenv("AWS_EC2_METADATA_DISABLED", "false")
+
+	require.ErrorIs(t, p.Renew(t.Context()), cloudkey.ErrSignIn)
+	assert.Zero(t, asked.Load())
+}
+
+// A time with a monotonic reading is compared by that clock, which stands
+// still while the PC sleeps.
+func TestRenew_KeepsTheEndByTheWallClock(t *testing.T) {
+	p := placeOf(t, map[string]string{settings: bedrock, ".aws/credentials": work})
+	p.now = time.Now()
+
+	require.NoError(t, p.Renew(t.Context()))
+
+	assert.NotContains(t, cloudkey.Until(p.Keys).String(), "m=")
 }

@@ -97,6 +97,33 @@ func TestReadCloud_SaysWhyACloudCannotBeUsed(t *testing.T) {
 			want     why
 		}{with(bedrock, `"`+name+`": "other-secret"`), signIn(name)}
 	}
+	for name, c := range map[string]struct {
+		of, entry string
+		want      why
+	}{
+		"a region of China":      {bedrock, ``, why{Reason: claudesettings.UnsupportedRegion, Setting: "AWS_REGION"}},
+		"a region set apart":     {bedrock, ``, why{Reason: claudesettings.UnsupportedRegion, Setting: "AWS_REGION"}},
+		"a model's own region":   {vertex, `"VERTEX_REGION_CLAUDE_HAIKU_4_5": "europe-west1"`, address("VERTEX_REGION_CLAUDE_HAIKU_4_5")},
+		"the small model's":      {bedrock, `"ANTHROPIC_SMALL_FAST_MODEL_AWS_REGION": "us-east-1"`, address("ANTHROPIC_SMALL_FAST_MODEL_AWS_REGION")},
+		"another endpoint's":     {bedrock, `"CLAUDE_CODE_USE_MANTLE": 1`, address("CLAUDE_CODE_USE_MANTLE")},
+		"STS's address":          {bedrock, `"AWS_ENDPOINT_URL_STS": "https://elsewhere.example"`, address("AWS_ENDPOINT_URL_STS")},
+		"Claude Platform on AWS": {bedrock, `"CLAUDE_CODE_USE_ANTHROPIC_AWS": true`, why{Reason: claudesettings.SeveralClouds, Setting: "CLAUDE_CODE_USE_ANTHROPIC_AWS"}},
+		"Vertex AI beside, bare": {bedrock, `"CLAUDE_CODE_USE_VERTEX": 1`, why{Reason: claudesettings.SeveralClouds, Setting: "CLAUDE_CODE_USE_VERTEX"}},
+	} {
+		content := c.of
+		switch name {
+		case "a region of China":
+			content = strings.Replace(bedrock, `"eu-west-1", "AWS_P`, `"cn-north-1", "AWS_P`, 1)
+		case "a region set apart":
+			content = strings.Replace(bedrock, `"eu-west-1", "AWS_P`, `"us-iso-east-1", "AWS_P`, 1)
+		default:
+			content = with(content, c.entry)
+		}
+		cases[name] = struct {
+			settings string
+			want     why
+		}{content, c.want}
+	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			got := cloudOf(t, c.settings)
@@ -124,4 +151,16 @@ func TestReadCloud_AnswersNoneWhereNeitherIsOn(t *testing.T) {
 	assert.Nil(t, got, "no file")
 	_, err = claudesettings.ReadCloud(home(t, `{"env": "the-key"}`))
 	require.ErrorIs(t, err, claudesettings.ErrUnreadable)
+}
+
+// A person may write a switch bare.
+func TestReadCloud_TakesABareSwitch(t *testing.T) {
+	for _, on := range []string{`1`, `true`} {
+		got := cloudOf(t, strings.Replace(vertex, `"1"`, on, 1))
+		require.NotNil(t, got, on)
+		assert.Equal(t, claudesettings.Vertex, got.Kind)
+		foundry, err := claudesettings.Read(home(t, strings.Replace(whole, `"CLAUDE_CODE_USE_FOUNDRY": "1"`, `"CLAUDE_CODE_USE_FOUNDRY": `+on, 1)))
+		require.NoError(t, err)
+		assert.NotNil(t, foundry, on)
+	}
 }

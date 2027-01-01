@@ -656,6 +656,42 @@ func TestSystem_PassesOverOneThatDidNotStartUntilTheListOrTheAppIsAnother(t *tes
 	starts(january, "a newer list")
 }
 
+func TestSystem_TriesOneThatDidNotStartAgainWhereTheOneBeforeIsTooOld(t *testing.T) {
+	w := newLinuxes(t)
+	w.has(1, december)
+	w.release = "0.2.0"
+	w.has(2, january)
+	// A later list raises the oldest that may start, and brings nothing yet.
+	later := w.list(3, january)
+	later["oldest"] = january
+	w.publish(later, w.key)
+	_, err := w.s.Look(t.Context())
+	require.NoError(t, err)
+	require.DirExists(t, w.dir("0.1.0", december))
+	failed, err := w.start()
+	require.NoError(t, err)
+	require.NoError(t, w.s.Failed(failed))
+	got, err := w.start()
+	require.NoError(t, err)
+	assert.Equal(t, january, got.Snapshot)
+}
+
+func TestSystem_SaysBothWhyTheNewestWasPassedOverAndWhyTheOneBeforeDoesNotStart(t *testing.T) {
+	w := newLinuxes(t)
+	w.has(1, december)
+	w.release = "0.2.0"
+	w.has(2, january)
+	failed, err := w.start()
+	require.NoError(t, err)
+	require.NoError(t, w.s.Failed(failed))
+	// No copy can be made in it, as for a moment on a full disk.
+	require.NoError(t, os.Chmod(w.s.folder, 0o500))
+	t.Cleanup(func() { _ = os.Chmod(w.s.folder, 0o700) })
+	_, err = w.start()
+	require.ErrorContains(t, err, "did not start when it was last tried")
+	require.ErrorIs(t, err, fs.ErrPermission)
+}
+
 // A list that was signed once is not one that may be put back.
 func TestSystem_StartsNothingByAListOlderThanOneItTook(t *testing.T) {
 	w := newLinuxes(t)

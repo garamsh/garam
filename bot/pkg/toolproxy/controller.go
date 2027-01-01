@@ -6,11 +6,13 @@ import (
 	"crypto/elliptic"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
@@ -31,7 +33,8 @@ var ErrBusy = errors.New("too many of the bot's requests wait")
 const UnknownToolCode = jsonrpc.CodeInvalidParams
 
 // Sink holds the controller-mode tools a place's client serves: at a PC, the daemon, which hands each call
-// to its owner's client over interface 12 (ADR 0061). Neither method decides a permission.
+// to its owner's client over interface 12 (ADR 0061). Neither method decides a permission. Of a request by a
+// way CallRun tells each the run.
 type Sink interface {
 	// ControllerTools is the list of MCP tools bot's controller-mode entry tool offers, empty where the client
 	// gave none. It answers ErrUnknown where the place holds no bot of bot's name and uid, or the bot
@@ -96,6 +99,8 @@ type Controller struct {
 	ways   ways
 	// started is when the Controller was made, which Warming counts from.
 	started time.Time
+	// unserved holds each Bot's uid and tool already logged as one the MCP library does not take.
+	unserved sync.Map
 }
 
 // NewController returns the Controller under cfg.
@@ -198,8 +203,8 @@ type callWay struct {
 	open bool
 }
 
-// CallRun is the run the way of a Sink's call is of, as IssueOf was told it, empty for a call of none, and
-// whether the call came by a way at all.
+// CallRun is the run the way of a request a Sink is asked for is of, as IssueOf was told it, empty for one of
+// none, and whether the request came by a way at all.
 func CallRun(ctx context.Context) (run string, way bool) {
 	by, _ := ctx.Value(wayKey{}).(callWay)
 	return by.run, by.open
@@ -270,6 +275,7 @@ func (g *Controller) serve(w http.ResponseWriter, r *http.Request, name string) 
 		writeError(w, http.StatusForbidden, toolproxy.CodeForbidden, "the token is for another tool")
 		return
 	}
+	r = r.WithContext(context.WithValue(r.Context(), wayKey{}, callWay{run: run, open: way != ""}))
 	list, err := g.cfg.Sink.ControllerTools(r.Context(), bot, name)
 	switch {
 	case errors.Is(err, ErrUnknown):
@@ -346,7 +352,7 @@ func (g *Controller) server(bot Bot, tool, way, run string, list []daemon.Tool, 
 				offered.Annotations = &annotations
 			}
 		}
-		server.AddTool(offered, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		err := addTool(server, offered, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 			arguments := req.Params.Arguments
 			if len(arguments) == 0 {
 				arguments = json.RawMessage(`{}`)
@@ -366,8 +372,25 @@ func (g *Controller) server(bot Bot, tool, way, run string, list []daemon.Tool, 
 			}
 			return result(answer), nil
 		})
+		if err != nil {
+			if _, told := g.unserved.LoadOrStore(bot.UID+" "+t.Name, struct{}{}); !told {
+				g.cfg.Log.Warn("a controller-mode tool is not served", "bot", bot.Name, "tool", t.Name, "error", err)
+			}
+		}
 	}
 	return server
+}
+
+// addTool adds tool to server, or answers why the library takes it from nobody: it panics at a schema it does
+// not take, which another's server may have written, and the bot's other tools are not to go with that one.
+func addTool(server *mcp.Server, tool *mcp.Tool, handler mcp.ToolHandler) (err error) {
+	defer func() {
+		if v := recover(); v != nil {
+			err = fmt.Errorf("%v", v)
+		}
+	}()
+	server.AddTool(tool, handler)
+	return nil
 }
 
 // result is answer as MCP's CallToolResult, its content passed as given. A block MCP does not take

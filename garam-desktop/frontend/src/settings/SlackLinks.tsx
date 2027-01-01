@@ -32,6 +32,7 @@ import { useT } from "../i18n";
 import { message } from "../lib/message";
 import { usePolled } from "../lib/usePolled";
 import type { Word } from "../messages.en";
+import { slackLinkPage, slackRow } from "./consoleScreens";
 
 export type SlackCore = Pick<
   Core,
@@ -44,15 +45,6 @@ const STANDS_MS = 30_000;
 
 // How long garam holds a try, and the app waits for it.
 const TRY_MS = 10 * 60_000;
-
-// The console's page a member links their own Slack account on, below the
-// web's address. It names who the app is signed in as, so that a browser
-// signed in as another says so, and nothing that links whoever opens it.
-export const slackLinkPage = (org: string, account: string) =>
-  `/console/slack-link?${new URLSearchParams({ org, account })}`;
-
-// The row looking through the settings, and a garam:// address, lead to.
-export const slackRow = (org: string) => `slack-${org}`;
 
 // Why garam says a try failed. Any other reason is said as no more than
 // that the account was not linked.

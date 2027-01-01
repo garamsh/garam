@@ -70,6 +70,7 @@ import {
   consolePath,
   consoleScreens,
   useMakesProducts,
+  slackRow,
 } from "./settings/consoleScreens";
 import { useSkills } from "./skills/skillsPort";
 import { message } from "./lib/message";
@@ -133,7 +134,6 @@ import {
   type Link,
   LinkScreen,
 } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
-import { slackRow } from "./settings/SlackLinks";
 import { useLinkOpening } from "./menu/useLinkOpening";
 import { UpdatesProvider } from "./computer/updates";
 

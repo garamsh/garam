@@ -77,6 +77,48 @@ func (g *Gateway) mayGive(ctx context.Context, grants, addresses []string) error
 	return ErrOtherRelease
 }
 
+// OnNotTakenBack has told called where garam's Linux may still hold a
+// grant or an address that was to be taken back: it refused the change,
+// or did not answer while it runs. told is called with the gateway held,
+// so it returns at once and calls TakeBack apart. It is set before the
+// gateway is shared.
+func (g *Gateway) OnNotTakenBack(told func()) { g.notTaken = told }
+
+// TakeBack has garam's Linux hold nothing, which every release of it
+// takes. One that is off holds nothing. The next Set gives back what is
+// still granted, where the releases allow it.
+func (g *Gateway) TakeBack(ctx context.Context) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.empty(ctx)
+}
+
+func (g *Gateway) mayStillHold() {
+	if g.linux != "" && g.notTaken != nil {
+		g.notTaken()
+	}
+}
+
+// holdsRevoked says whether the Linux may hold a grant that kept does
+// not say, or an address that is confirmed no more.
+func (g *Gateway) holdsRevoked(ctx context.Context, kept func(grant string) bool) bool {
+	return g.linux != "" && (!holdsOnly(g.dir, grantedFile, kept) ||
+		!holdsOnly(g.dir, addressesFile, g.stillConfirmed(ctx)))
+}
+
+// withheld is err of a table that was not given. Where that table took
+// something away, it is taken back with all the rest.
+func (g *Gateway) withheld(ctx context.Context, grants []string, err error) error {
+	if !g.holdsRevoked(ctx, among(grants)) {
+		return err
+	}
+	if !errors.Is(err, ErrOtherRelease) {
+		g.mayStillHold()
+		return err
+	}
+	return errors.Join(err, g.empty(ctx))
+}
+
 // gave says whether the Linux was given each of lines before. One that is
 // paused is less than the same without its pause.
 func (g *Gateway) gave(file string, lines []string) bool {

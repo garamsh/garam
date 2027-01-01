@@ -64,12 +64,8 @@ func (p *Program) Stop(ctx context.Context) error {
 		}
 		// One that has just begun has not said which process it is.
 		if pid != 0 && pid != told && p.Is(pid) {
-			process, err := os.FindProcess(pid)
-			if err == nil {
-				err = process.Signal(syscall.SIGTERM)
-			}
-			if err != nil && !errors.Is(err, os.ErrProcessDone) {
-				return fmt.Errorf("end the holder of garam's Linux: %w", err)
+			if err := end(pid); err != nil {
+				return err
 			}
 			told = pid
 		}
@@ -79,6 +75,38 @@ func (p *Program) Stop(ctx context.Context) error {
 		case <-time.After(100 * time.Millisecond):
 		}
 	}
+}
+
+// Tell tells the one that runs to end and does not wait for it: it ends
+// its Linux in order by itself. One that has not said which process it is
+// is waited for that long to say so.
+func (p *Program) Tell(within time.Duration) error {
+	until := time.Now().Add(within)
+	for {
+		pid, there := p.Folder.Holder()
+		if !there {
+			return nil
+		}
+		if pid != 0 && p.Is(pid) {
+			return end(pid)
+		}
+		if time.Now().After(until) {
+			return errors.New("the holder of garam's Linux did not say which process it is")
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
+// end tells the process pid to end.
+func end(pid int) error {
+	process, err := os.FindProcess(pid)
+	if err == nil {
+		err = process.Signal(syscall.SIGTERM)
+	}
+	if err != nil && !errors.Is(err, os.ErrProcessDone) {
+		return fmt.Errorf("end the holder of garam's Linux: %w", err)
+	}
+	return nil
 }
 
 // There implements Holding.

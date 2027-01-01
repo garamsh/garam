@@ -1737,6 +1737,20 @@ developer-mode on|off` under a polkit action of its own, which asks
   exits with no failure, so macOS does not start it again for it. The app
   tells it to end only where the process number it left is of its
   program, and waits longer than the Linux has to end in order.
+- **A Mac that can hold that Linux is joined to it from the start**
+  (ADR-0477): Apple silicon with 8 GiB of memory or more. The app's
+  daemon client and the gateway it follows are those of the Linux from
+  the start, and neither is asked while none is set up, which keeps the
+  secrets and the screens as on a Mac that holds none. The bots are here
+  from the first answer of the Linux's daemon until all of it is removed,
+  and the page follows each change without the app being opened again. A
+  Linux that stops is still here, as a daemon that is down is. At its
+  start the app starts one that was set up and no other, and quitting
+  tells it to end without waiting.
+- **What was revoked and cannot be taken back ends the Linux.** Where the
+  Linux's gateway refuses the change or does not answer, it is asked
+  again for a minute, which is the bots' time to end what they do, and
+  then the Linux is ended and started anew.
 - **Decided, not built:** macOS has a signed and notarized app in a disk
   image, which updates itself, and Windows an MSIX package in the
   Microsoft Store, which updates it. Neither carries the Linux bots work

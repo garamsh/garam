@@ -127,3 +127,28 @@ func TestProgram_TellsNoProcessThatIsNoHolder(t *testing.T) {
 func TestProgram_WaitsLongerThanAHolderTakesToEnd(t *testing.T) {
 	assert.Greater(t, endsWithin, holder.OffLimit)
 }
+
+// The app's end says so to the holder and does not wait for its Linux to
+// end.
+func TestProgram_TellsTheOneThatRunsToEnd(t *testing.T) {
+	p := programIn(t)
+	require.NoError(t, p.Tell(time.Second), "none holds")
+	holds(t, p)
+
+	require.NoError(t, p.Tell(time.Second))
+
+	assert.Eventually(t, func() bool { return !p.There() }, 10*time.Second, 10*time.Millisecond)
+}
+
+// A number that a holder left may be another program's by now.
+func TestProgram_TellsNothingToWhatIsNoHolder(t *testing.T) {
+	p := programIn(t)
+	p.Is = func(int) bool { return false }
+	holds(t, p)
+
+	require.Error(t, p.Tell(200*time.Millisecond))
+
+	assert.True(t, p.There())
+	p.Is = func(int) bool { return true }
+	require.NoError(t, p.Stop(t.Context()))
+}

@@ -148,6 +148,9 @@ type Gateway struct {
 	listed bool
 	// confirmed are the addresses the owner confirmed for a host.
 	confirmed Confirmed
+	// notTaken is told that garam's Linux may still hold what was to be
+	// taken back, and is nil where nothing is told (linux.go).
+	notTaken func()
 }
 
 var _ secret.Gateway = (*Gateway)(nil)
@@ -276,6 +279,8 @@ func (g *Gateway) empty(ctx context.Context) error {
 		err = nil
 	case err == nil:
 		err = errors.Join(writeHeld(g.dir, grantedFile, []string{}), writeHeld(g.dir, addressesFile, []string{}))
+	default:
+		g.mayStillHold()
 	}
 	return errors.Join(called(err), endOthers(g.dir, grantedFile, nothing))
 }
@@ -442,6 +447,9 @@ func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, err
 		return nil, errors.Join(called(err), others)
 	}
 	if err != nil {
+		if g.holdsRevoked(ctx, g.wanted(apps)) {
+			g.mayStillHold()
+		}
 		return nil, called(err)
 	}
 	if len(keys) == 0 {
@@ -461,7 +469,7 @@ func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, err
 	}
 	grants, addresses := grantsOf(table), addressesOf(table)
 	if err := g.mayGive(ctx, grants, addresses); err != nil {
-		return nil, err
+		return nil, g.withheld(ctx, grants, err)
 	}
 	if err := errors.Join(g.willHold(grantedFile, grants), g.willHold(addressesFile, addresses)); err != nil {
 		return nil, err
@@ -471,6 +479,9 @@ func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, err
 		g.apps = apps
 	}
 	if err != nil {
+		if g.holdsRevoked(ctx, among(grants)) {
+			g.mayStillHold()
+		}
 		return nil, err
 	}
 	g.took = true

@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"sync"
 )
 
 // NoBots says why this PC runs no bot of its own.
@@ -34,8 +35,15 @@ func PlatformOf(goos string) Platform {
 	return Platform{OS: goos, NoBots: NoBotsNotYet}
 }
 
+// PlatformChanged is the event that has the page read its Platform
+// again.
+const PlatformChanged = "platform:changed"
+
 // PlatformService tells the page its Platform.
-type PlatformService struct{ platform Platform }
+type PlatformService struct {
+	mu       sync.Mutex
+	platform Platform
+}
 
 // NewPlatformService answers the service that says platform.
 func NewPlatformService(platform Platform) *PlatformService {
@@ -43,7 +51,24 @@ func NewPlatformService(platform Platform) *PlatformService {
 }
 
 // Platform answers the system the app runs on.
-func (s *PlatformService) Platform(context.Context) Platform { return s.platform }
+func (s *PlatformService) Platform(context.Context) Platform {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.platform
+}
+
+// SetBotsHere says that this PC came to run bots, or runs none any more,
+// as a Mac does with garam's Linux (ADR-0477).
+//
+//wails:ignore
+func (s *PlatformService) SetBotsHere(here bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.platform.BotsHere, s.platform.NoBots = here, ""
+	if !here {
+		s.platform.NoBots = NoBotsNotYet
+	}
+}
 
 // NoRunner is the Runner where this PC runs no bot: every program the
 // app runs for a daemon of its own, systemctl and pkexec among them, is

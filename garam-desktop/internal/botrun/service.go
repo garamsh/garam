@@ -298,6 +298,9 @@ func (s *service) BeginGiven(ctx context.Context, bot string, rows []string) (st
 		// It was asked for before, and is over or is to stop.
 		return "", Held{}, errors.Join(ErrOver, s.end(ctx, r, EndedNotBegun))
 	}
+	if held.Rows == nil {
+		held.Rows = r.Rows
+	}
 	return r.Turn, held, nil
 }
 

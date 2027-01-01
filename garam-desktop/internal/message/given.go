@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -64,6 +65,32 @@ func (m Message) givenApart() bool {
 // whether work is about to be started for the bot.
 func WithGivenWaiting(waiting func(bot string) (waits, late bool)) Option {
 	return func(s *service) { s.givenWaiting = waiting }
+}
+
+// MayBeginGiven implements Service.
+func (s *service) MayBeginGiven(ctx context.Context, bot string, late bool) (bool, error) {
+	err := s.maySelfStart(ctx, Message{ByItself: true})
+	if errors.Is(err, ErrStopped) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	running, ok, err := s.repository.Running(ctx, bot)
+	if err != nil || ok && running.State == TaskGiven {
+		return false, err
+	}
+	pending, err := s.repository.Waiting(ctx, bot)
+	if err != nil {
+		return false, err
+	}
+	for _, task := range pending {
+		if task.Message.given() != nil || !task.Message.ByItself && !late {
+			return false, nil
+		}
+	}
+	waits, err := s.keyWaits(ctx, bot)
+	return err == nil && !waits, err
 }
 
 // StartGiven implements Service. The line is a message of the bot to

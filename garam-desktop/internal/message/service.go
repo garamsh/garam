@@ -242,6 +242,10 @@ type Service interface {
 	// Turns answers the identifiers of bot's tasks that have not ended,
 	// given or waiting.
 	Turns(ctx context.Context, bot string) ([]string, error)
+	// MayBeginGiven says whether given work of bot's would begin now: it
+	// has no turn in hand and the owner's words do not wait for it, which
+	// late work goes before.
+	MayBeginGiven(ctx context.Context, bot string, late bool) (bool, error)
 	// StartGiven makes the turn of bot for work, which its run was begun
 	// for. outside says outside words are in what bot is to read.
 	// ErrStopped while the owner's stop switch is on.

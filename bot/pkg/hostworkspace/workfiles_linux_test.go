@@ -34,6 +34,14 @@ func leadAndWorker(t *testing.T) (p *Provider, repo, home string) {
 	requireSandbox(t)
 	p = newTestProvider(t, testConfig(t))
 	p.minFree = 1
+	p, repo = leadAndWorkerOf(t, p)
+
+	return p, repo, p.layout("worker", false).data
+}
+
+// leadAndWorkerOf makes them in p.
+func leadAndWorkerOf(t *testing.T, p *Provider) (_ *Provider, repo string) {
+	t.Helper()
 	running(t, p, "lead", v1alpha1.Spec{})
 	running(t, p, "worker", v1alpha1.Spec{})
 	repo = filepath.Join(p.layout("lead", false).data, "repo")
@@ -43,7 +51,7 @@ func leadAndWorker(t *testing.T) (p *Provider, repo, home string) {
 	hostGit(t, repo, "add", "file")
 	hostGit(t, repo, "commit", "--quiet", "-m", "one")
 
-	return p, repo, p.layout("worker", false).data
+	return p, repo
 }
 
 func cloneMain(t *testing.T, p *Provider) (Cloned, error) {
@@ -99,7 +107,7 @@ func TestCloneRepository_NothingTheSourceNamesRunsForTheWorker(t *testing.T) {
 	mark := filepath.Join(home, "ran")
 	program := "#!/bin/sh\necho ran >>" + v1alpha1.DataPath + "/ran\n"
 	require.NoError(t, os.WriteFile(filepath.Join(repo, ".git", "hooks", "post-checkout"), []byte(program), 0o700)) //nolint:gosec // a hook
-	require.NoError(t, os.WriteFile(filepath.Join(repo, ".git", "run"), []byte(program), 0o700))                  //nolint:gosec // a program
+	require.NoError(t, os.WriteFile(filepath.Join(repo, ".git", "run"), []byte(program), 0o700))                    //nolint:gosec // a program
 	for _, key := range []string{"core.fsmonitor", "core.sshCommand"} {
 		hostGit(t, repo, "config", key, v1alpha1.DataPath+"/repo/.git/run")
 	}
@@ -263,4 +271,21 @@ func TestCloneRepository_RefusesPastItsLimitsAndLeavesNothing(t *testing.T) {
 	p.maxBundle, p.minFree = 0, 1
 	_, err := cloneMain(t, p)
 	require.NoError(t, err, "control: within the limits it is made")
+}
+
+func TestSweepCopies_RemovesWhatAnEndedCopyLeft(t *testing.T) {
+	p, _, home := leadAndWorker(t)
+	left := filepath.Join(home, ".clone-"+strings.Repeat("a", 26))
+	pass := filepath.Join(p.passDir("worker"), "clone-1")
+	kept := filepath.Join(home, ".clone-mine")
+	for _, dir := range []string{left, left + "-check", pass, kept} {
+		require.NoError(t, os.MkdirAll(dir, 0o700))
+	}
+
+	p.sweepCopies()
+
+	assert.NoDirExists(t, left)
+	assert.NoDirExists(t, left+"-check")
+	assert.NoDirExists(t, pass)
+	assert.DirExists(t, kept)
 }

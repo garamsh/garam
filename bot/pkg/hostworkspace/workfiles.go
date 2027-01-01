@@ -27,6 +27,7 @@ var (
 	ErrCloneExists  = errors.New("the name is taken")
 	ErrCloneTooBig  = errors.New("the branch is too large to copy")
 	ErrNoRoom       = errors.New("the disk has too little room")
+	ErrBadObject    = errors.New("the branch holds an object that git refuses")
 )
 
 const (
@@ -35,6 +36,20 @@ const (
 	maxBundle = 4 << 30
 	minFree   = 5 << 30
 )
+
+// commitID is a commit's name. A step's answer is a Bot's to shape, and
+// this one becomes an argument of git over another Bot's repository.
+var commitID = regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64})$`)
+
+// checked is err, or why the answer of a bundling step is not one to act
+// on.
+func checked(base string, bytes int64, err error) error {
+	if err == nil && (!commitID.MatchString(base) || bytes < 0) {
+		return errors.New("the copy's first step answered no commit")
+	}
+
+	return err
+}
 
 // cloneName is a folder of its own in a home: one part, which hides
 // nothing and is none of the folders an adapter keeps there.

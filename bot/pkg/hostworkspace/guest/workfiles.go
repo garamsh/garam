@@ -35,13 +35,15 @@ type CloneRequest struct {
 	Name   string `json:"name"` // the clone's folder, below Home
 	// Temp is the folder below Home the clone is made in before it takes
 	// Name.
-	Temp    string `json:"temp"`
-	Branch  string `json:"branch"` // the branch the bundle holds
-	Work    string `json:"work"`   // the branch made of it
-	Origin  string `json:"origin,omitempty"`
-	Bytes   int64  `json:"bytes"`
-	MinFree int64  `json:"minFree"`
-	Drop    bool   `json:"drop,omitempty"`
+	Temp   string `json:"temp"`
+	Branch string `json:"branch"` // the branch the bundle holds
+	Work   string `json:"work"`   // the branch made of it
+	Origin string `json:"origin,omitempty"`
+	Bytes  int64  `json:"bytes"`
+	// MaxBytes is the most the bundle may be to be opened.
+	MaxBytes int64 `json:"maxBytes"`
+	MinFree  int64 `json:"minFree"`
+	Drop     bool  `json:"drop,omitempty"`
 }
 
 // CloneAnswer is empty where the clone was made.
@@ -59,4 +61,5 @@ const (
 	RefusedExists       Refusal = "exists"
 	RefusedTooLarge     Refusal = "too-large"
 	RefusedNoRoom       Refusal = "no-room"
+	RefusedBadObject    Refusal = "bad-object"
 )

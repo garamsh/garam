@@ -15,6 +15,10 @@ import (
 	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
 )
 
+// copyTemps begin the names of the folders of a home that a copy writes in
+// before what it makes takes its name.
+var copyTemps = []string{cloneTemp}
+
 // cloneTimeout bounds a copy from one home to another.
 const cloneTimeout = 30 * time.Minute
 
@@ -55,11 +59,11 @@ func (p *Provider) CloneRepository(ctx context.Context, from v1alpha1.Provider, 
 		return Cloned{}, err
 	}
 	home := p.layout(worker, false).data
-	scratch := filepath.Join(p.cfg.dir(worker), "scratch")
-	if err := errors.Join(os.MkdirAll(home, 0o700), os.MkdirAll(scratch, 0o700)); err != nil {
+	passes := p.passDir(worker)
+	if err := errors.Join(os.MkdirAll(home, 0o700), os.MkdirAll(passes, 0o700)); err != nil {
 		return Cloned{}, err
 	}
-	pass, err := os.MkdirTemp(scratch, "clone-")
+	pass, err := os.MkdirTemp(passes, "clone-")
 	if err != nil {
 		return Cloned{}, err
 	}
@@ -75,16 +79,21 @@ func (p *Provider) CloneRepository(ctx context.Context, from v1alpha1.Provider, 
 			Home: v1alpha1.DataPath, Folder: c.Folder, Branch: c.Branch,
 			Out: filepath.Join(passMount, bundleName), MaxBytes: maxBytes, MinFree: free,
 		}, &bundled)
-	if err := cmp.Or(err, refused(bundled.Refused)); err != nil {
+	err = cmp.Or(err, refused(bundled.Refused))
+	if err := checked(bundled.Base, bundled.Bytes, err); err != nil {
 		return Cloned{}, err
 	}
 
-	binds := []string{"--bind", home, v1alpha1.DataPath, "--ro-bind", pass, passMount}
+	binds, err := writtenHome(home)
+	if err != nil {
+		return Cloned{}, err
+	}
+	binds = append(binds, "--ro-bind", pass, passMount)
 	req := guest.CloneRequest{
 		Home: v1alpha1.DataPath, Bundle: filepath.Join(passMount, bundleName), Name: c.Name,
-		Temp: ".clone-" + strings.ToLower(rand.Text()), Branch: c.Branch,
+		Temp: cloneTemp + strings.ToLower(rand.Text()), Branch: c.Branch,
 		Work:   "worker/" + cmp.Or(rec.Spec.Labels[LabelBotName], string(worker)),
-		Origin: bareOrigin(bundled.Origin), Bytes: bundled.Bytes, MinFree: free,
+		Origin: bareOrigin(bundled.Origin), Bytes: bundled.Bytes, MinFree: free, MaxBytes: maxBytes,
 	}
 	var cloned guest.CloneAnswer
 	if err := p.folderCommand(ctx, "clone", binds, req, &cloned); err != nil {
@@ -102,6 +111,45 @@ func (p *Provider) CloneRepository(ctx context.Context, from v1alpha1.Provider, 
 	return Cloned{Base: bundled.Base}, nil
 }
 
+// cloneTemp begins the name of the folder of a home a clone is made in.
+const cloneTemp = ".clone-"
+
+// passDir holds what passes between the steps of a copy. It is outside
+// scratch, which each start of the workspace empties.
+func (p *Provider) passDir(worker v1alpha1.Name) string {
+	return filepath.Join(p.cfg.dir(worker), "pass")
+}
+
+// writtenHome shows a home to a step that writes in it, with the work
+// folder's configuration read-only as the Bot's own sandbox has it (bot
+// ADR 0099 decision 3).
+func writtenHome(home string) ([]string, error) {
+	kept, err := workBinds(home)
+
+	return append([]string{"--bind", home, v1alpha1.DataPath}, kept...), err
+}
+
+// sweepCopies removes what copies that a daemon did not end left.
+func (p *Provider) sweepCopies() {
+	names, err := p.cfg.names()
+	if err != nil {
+		p.log.Warn("copies left behind were not looked for", "error", err)
+		return
+	}
+	for _, name := range names {
+		left := []string{p.passDir(name)}
+		for _, temp := range copyTemps {
+			found, _ := filepath.Glob(filepath.Join(p.layout(name, false).data, temp+strings.Repeat("?", len(rand.Text()))+"*"))
+			left = append(left, found...)
+		}
+		for _, path := range left {
+			if err := guest.TakeOut(path); err != nil {
+				p.log.Warn("what a copy left was not removed", "workspace", name, "error", err)
+			}
+		}
+	}
+}
+
 // refused is the error a step's refusal is, nil for none.
 func refused(r guest.Refusal) error {
 	switch r {
@@ -117,6 +165,8 @@ func refused(r guest.Refusal) error {
 		return ErrCloneTooBig
 	case guest.RefusedNoRoom:
 		return ErrNoRoom
+	case guest.RefusedBadObject:
+		return ErrBadObject
 	default:
 		return fmt.Errorf("the copy was refused: %s", r)
 	}

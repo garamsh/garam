@@ -162,6 +162,9 @@ type Provider struct {
 	// commandPath is where a workspace's commands are looked for on the host, workspacePath where
 	// it is empty: a test names folders of its own.
 	commandPath string
+	// folderPrograms is a folder whose programs a folder command finds before
+	// the system's, empty outside tests.
+	folderPrograms string
 	// settings is what the place decided of a sandbox, told apart (Config.settings).
 	settings string
 	// network is how the egress proxies reach the outside, the system's where zero.
@@ -302,6 +305,7 @@ func New(cfg Config) (*Provider, error) {
 			return nil, err
 		}
 	}
+	p.sweepCopies()
 	if err := p.resume(); err != nil {
 		return nil, err
 	}

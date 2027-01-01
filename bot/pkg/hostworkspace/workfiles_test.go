@@ -1,9 +1,11 @@
 package hostworkspace
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestBareOrigin_HoldsNoUserOrPassword(t *testing.T) {
@@ -22,4 +24,12 @@ func TestBareOrigin_HoldsNoUserOrPassword(t *testing.T) {
 	} {
 		assert.Equal(t, want, bareOrigin(address), "address %q", address)
 	}
+}
+
+func TestChecked_ActsOnNoAnswerThatIsNoCommit(t *testing.T) {
+	require.NoError(t, checked(strings.Repeat("a", 40), 1, nil))
+	for _, base := range []string{"", "--move", "HEAD", strings.Repeat("a", 39), strings.Repeat("a", 40) + " x"} {
+		assert.Error(t, checked(base, 1, nil), "%q", base)
+	}
+	assert.Error(t, checked(strings.Repeat("a", 40), -1, nil))
 }

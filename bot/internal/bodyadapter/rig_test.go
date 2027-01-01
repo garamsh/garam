@@ -84,12 +84,46 @@ func (c *computer) ends() []bool {
 	return append([]bool(nil), c.halted...)
 }
 
-// watched has the fake brain keep working on the input the conformance suite stops, and keeps the
-// spec the body was configured with.
+// watched has the fake brain keep working on the input the conformance suite stops, keeps the spec the
+// body was configured with and what it was told, and can hide units from what the body says of itself.
 type watched struct {
 	bodyv1.BodyServiceClient
 	mu   sync.Mutex
 	spec []byte
+	said []string
+	// hidden changes the state of the unit of a name, as the core says it.
+	hidden map[string]func(*bodyv1.UnitState)
+}
+
+func (h *watched) GetStatus(ctx context.Context, in *bodyv1.GetStatusRequest, opts ...grpc.CallOption) (*bodyv1.GetStatusResponse, error) {
+	answer, err := h.BodyServiceClient.GetStatus(ctx, in, opts...)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, unit := range answer.GetStatus().GetUnits() {
+		if change := h.hidden[unit.GetUnit()]; change != nil {
+			change(unit)
+		}
+	}
+
+	return answer, err
+}
+
+// hide has the body say change of the unit of name, and of it nothing else where change is nil.
+func (h *watched) hide(name string, change func(*bodyv1.UnitState)) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.hidden == nil {
+		h.hidden = map[string]func(*bodyv1.UnitState){}
+	}
+	h.hidden[name] = change
+}
+
+// told is what the body was told, in order.
+func (h *watched) told() []string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	return append([]string(nil), h.said...)
 }
 
 func (h *watched) Configure(ctx context.Context, in *bodyv1.ConfigureRequest, opts ...grpc.CallOption) (*bodyv1.ConfigureResponse, error) {
@@ -102,6 +136,9 @@ func (h *watched) Configure(ctx context.Context, in *bodyv1.ConfigureRequest, op
 
 func (h *watched) Say(ctx context.Context, in *bodyv1.SayRequest, opts ...grpc.CallOption) (*bodyv1.SayResponse, error) {
 	in.Heard.Text = strings.ReplaceAll(in.Heard.Text, conformance.HoldInput, "run sleep 60")
+	h.mu.Lock()
+	h.said = append(h.said, in.GetHeard().GetText())
+	h.mu.Unlock()
 
 	return h.BodyServiceClient.Say(ctx, in, opts...)
 }
@@ -199,9 +236,9 @@ func (r *rig) bodySpec() []byte {
 					{Provider: "anthropic", Name: "the-model", WindowTokens: 1000, MaxAnswerTokens: 100},
 				},
 			}}}},
-			{Name: "desk", Program: plugin("computer"), Settings: settings, Role: &bodyv1.Plugin_Connection{Connection: &bodyv1.Connection{}}},
+			{Name: "computer", Program: plugin("computer"), Settings: settings, Role: &bodyv1.Plugin_Connection{Connection: &bodyv1.Connection{}}},
 		},
-		Routes: []*bodyv1.Route{{Connection: "desk", Brain: "mind"}},
+		Routes: []*bodyv1.Route{{Connection: "computer", Brain: "mind"}},
 	})
 	require.NoError(r.t, err)
 

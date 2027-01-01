@@ -19,6 +19,8 @@ ca-certificates
 python3-minimal
 ripgrep
 less
+# opencode's sessions are a database, and deleting a Bot's chat removes them from it.
+sqlite3
 openssh-client
 iproute2
 procps

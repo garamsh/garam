@@ -531,7 +531,7 @@ export function Conversation({
                       onClick={profile}
                       aria-expanded={profiled}
                       title={t("conversation.profile")}
-                      className="-ml-1.5 flex max-w-full items-center gap-1 rounded-md px-1.5 hover:bg-muted"
+                      className="-ml-1.5 flex max-w-[calc(100%+0.375rem)] items-center gap-1 rounded-md px-1.5 hover:bg-muted"
                     >
                       <span className="truncate">{other.name}</span>
                     </button>

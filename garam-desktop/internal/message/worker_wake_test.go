@@ -215,6 +215,9 @@ func TestDeliver_AWakeByAWorkerIsJudgedAgainAsItBegins(t *testing.T) {
 	turn, _ := h.woken(t)
 
 	assert.Equal(t, message.MarkOutside, h.stands(t, turn.ID).Marks)
+	made, err := h.WorkerWakesMade(t.Context(), "mira", "mira")
+	require.NoError(t, err)
+	assert.Equal(t, 1, made, "the one taken back is not counted")
 	h.end(t, "mira", turn.ID, v1alpha1.OutcomeDone)
 
 	e = h.ended(t, started(start, theOwner, "code"))
@@ -268,8 +271,11 @@ func TestDeliver_WorkersOfDifferentBeginnersAndMarkedOnesWakeApart(t *testing.T)
 	var wakes [][]string
 	for range 3 {
 		turn, given := h.woken(t)
-		wakes = append(wakes, h.stands(t, turn.ID).Workers)
-		if turn.Automation != "" {
+		by := h.stands(t, turn.ID).Workers
+		wakes = append(wakes, by)
+		if by[0] != "w-two" {
+			assert.Empty(t, turn.Automation)
+		} else {
 			assert.Equal(t, "a1", turn.Automation, "it is bound to the automation's list")
 			assert.Empty(t, given.Conversation)
 			assert.Contains(t, given.Content, "The work you gave \"two\" (w-two):\n> write two")

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { row } from "../testing";
-import { doneOf, groupsOf, headOf, sectionsOf } from "../group";
+import { doneOf, groupsOf, headOf, sectionsOf, yoursCount } from "../group";
 
 describe("groupsOf", () => {
   it("draws the rows of one link as one, the newest on top", () => {
@@ -169,5 +169,31 @@ describe("doneOf", () => {
       "other",
     ]);
     expect(doneOf({ rows, mine: [] })).toHaveLength(3);
+  });
+});
+
+describe("yoursCount", () => {
+  const here = (one: { id: string }) => one.id.startsWith("pc:");
+  // One line of a page: garam's news or turn of it, and this PC's
+  // comment that a bot waits to add there.
+  const count = (turn: boolean, garam: number) =>
+    yoursCount(
+      garam,
+      {
+        mine: [],
+        rows: [
+          row({ id: "garam", link: "page#comment=1", turn }),
+          row({ id: "pc:held", link: "page", turn: true }),
+        ],
+      },
+      here,
+    );
+
+  it("adds a line garam did not count, though a row of it is garam's", () => {
+    expect(count(false, 0)).toBe(1);
+  });
+
+  it("adds nothing for a line garam counted", () => {
+    expect(count(true, 1)).toBe(1);
   });
 });

@@ -7,7 +7,13 @@ import {
   useMessageMenu,
 } from "@garam/design/chat/tasks";
 import type { Start } from "@garam/design/task-pages/draft";
-import { type ReactNode, useCallback, useMemo, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 
 import type { CoworkCore, Person } from "../core/coworkCore";
 import type { Entry } from "../core/hub";
@@ -102,7 +108,6 @@ export function ChatTasks({
     for (const [message, all] of made) for (const one of all) add(message, one);
     return { byMessage, spaces };
   }, [personal.data, kept.data, made, space]);
-  const looks = useLooks(chat.cowork, space);
 
   const taskMade = useCallback(
     (message: string, one: Made) => {
@@ -121,7 +126,7 @@ export function ChatTasks({
   const port: ChatTaskPort = {
     cardsOf: (message) => byMessage.get(message) ?? [],
     useRead: (task, visible) =>
-      useCardRead(calls, spaces.get(task) ?? space, task, visible, looks),
+      useCardRead(chat.cowork, calls, spaces.get(task) ?? space, task, visible),
     open: (task) => chat.openTask(spaces.get(task) ?? space, task),
     write: ({ id, body }) => {
       setWritten((was) =>
@@ -225,13 +230,24 @@ function Writing({
   );
 }
 
-// The looks of the people a card may name, by ID.
-function useLooks(cowork: CoworkCore, space: string) {
-  const read = useCallback(async () => {
+type Looks = ReadonlyMap<string, Person["look"]>;
+
+// The looks of each space's people, read once for all its cards.
+const looksRead = new WeakMap<CoworkCore, Map<string, Promise<Looks>>>();
+
+function looksOf(cowork: CoworkCore, space: string) {
+  const spaces = looksRead.get(cowork) ?? new Map<string, Promise<Looks>>();
+  looksRead.set(cowork, spaces);
+  const held = spaces.get(space);
+  if (held) return held;
+  const read = (async () => {
     const all = await cowork.coworkSpace(space).people();
     return new Map(all.map((one) => [one.id, one.look]));
-  }, [cowork, space]);
-  return usePolled(read, EVERY).data;
+  })();
+  spaces.set(space, read);
+  // One that failed is asked again by the next card.
+  read.catch(() => spaces.delete(space));
+  return read;
 }
 
 function Entries({
@@ -251,13 +267,26 @@ function Entries({
 // Reads a card's task while the card is on the screen. No title is
 // shown of one the person may no longer open.
 function useCardRead(
+  cowork: CoworkCore,
   calls: WorkTaskCalls,
   space: string,
   id: string,
   visible: boolean,
-  looks: ReadonlyMap<string, Person["look"]> | undefined,
 ): CardRead {
   const [read, setRead] = useState<CardRead>();
+  const [looks, setLooks] = useState<Looks>();
+  useEffect(() => {
+    if (!visible) return;
+    let gone = false;
+    // A card without its look still says who has the task.
+    looksOf(cowork, space).then(
+      (all) => !gone && setLooks(all),
+      () => {},
+    );
+    return () => {
+      gone = true;
+    };
+  }, [cowork, space, visible]);
   const reread = useCallback(async () => {
     if (!visible) return;
     try {

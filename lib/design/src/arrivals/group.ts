@@ -102,7 +102,9 @@ function ownOf({ rows, mine }: Pick<InboxRead, "rows" | "mine">) {
 
 /**
  * How many lines wait for the reader: garam's own count, and the lines
- * garam knows nothing of, which `here` tells by their rows.
+ * garam counted none of. It counts a line of a task of theirs in an
+ * organization, or of a row of its own that waits; `here` tells the rows
+ * that are not its.
  */
 export function yoursCount(
   garam: number,
@@ -111,8 +113,10 @@ export function yoursCount(
 ): number {
   return (
     garam +
-    sectionsOf(read).yours.filter(({ group, task }) =>
-      group ? group.rows.every(here) : !task!.space,
+    sectionsOf(read).yours.filter(
+      ({ group, task }) =>
+        !task?.space &&
+        !group?.rows.some((row) => !here(row) && row.turn && !putOff(row)),
     ).length
   );
 }

@@ -300,3 +300,26 @@ test("says nothing of the person's keyring in an organization's chat", async () 
   await screen.findByRole("button", { name: "Message actions" });
   expect(screen.queryByRole("status")).toBeNull();
 });
+
+test("reads the people once for a space's cards, and none without a card", async () => {
+  const people = vi.fn(async () => [
+    { id: "u1", name: "Sam", bot: false, you: true },
+  ]);
+  show("", {}, {}, { people });
+  await screen.findByRole("button", { name: "Message actions" });
+  expect(people).not.toHaveBeenCalled();
+  cleanup();
+
+  const two = async () =>
+    ["t1", "t2"].map((id) => made({ id })) as worktask.Task[];
+  show(
+    "",
+    { fromChat: two as unknown as WorkTaskCalls["fromChat"] },
+    {},
+    { people },
+  );
+  expect(
+    await screen.findAllByRole("button", { name: /Ship the notes/ }),
+  ).toHaveLength(2);
+  expect(people).toHaveBeenCalledTimes(1);
+});

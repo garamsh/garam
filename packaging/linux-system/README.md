@@ -15,6 +15,7 @@ reproducible` checks.
 ```sh
 make build          # on Ubuntu, with mmdebstrap, squashfs-tools, cryptsetup-bin, cpio and zstd
 make reproducible   # a second build, compared with the first
+make programs       # the image of garam's programs of this commit, which the boot tests run
 make test           # boots the x86-64 system on KVM
 make test-boot      # starts the system once without KVM, by emulating its processor
 ```
@@ -25,15 +26,38 @@ make test-boot      # starts the system once without KVM, by emulating its proce
 | --- | --- |
 | `macos/system.img` | the system, a read-only squashfs with its dm-verity hashes after it |
 | `macos/vmlinuz` | the kernel, not compressed |
-| `macos/initrd.img` | opens the system through dm-verity and the disk of the logins with the PC's key, and turns the machine off where it cannot |
+| `macos/initrd.img` | opens the system and garam's programs through dm-verity and the disk of the logins with the PC's key, and turns the machine off where it cannot |
 | `macos/cmdline` | the kernel's command line, with the root hash and where the hashes begin |
 | `windows/system.tar.zst` | the file system WSL imports, once unpacked from zstd |
 
 The system holds Ubuntu's packages, the units of
 [`bot/packaging`](../../bot/packaging) as they are, and what they are told
-beside them in drop-ins. It holds none of garam's programs: the daemon, its
-adapters and the bridge are release files, which go on the disk of the work (ADR-0477
-decision 5).
+beside them in drop-ins. It holds none of garam's programs: on macOS the daemon,
+its adapters, `sluice` and the bridge are in an image of their release, below.
+
+## garam's programs
+
+`programs.sh` makes the image a release of the app runs in its Linux on macOS
+([ADR-0501](../../docs/architecture/adr/0501-on-macos-garams-programs-run-from-a-verified-read-only-disk-of-their-releases.md)):
+a squashfs of the programs with its dm-verity hashes after it,
+`garam-<version>-linux-arm64-programs.img`, and `linux-programs.json`, which the
+release signs with the packages key:
+
+| Member | What it says |
+|---|---|
+| `product` | `garam-linux-programs` |
+| `version`, `architecture` | the release of the app, and `arm64` |
+| `image` | the file's name, size and SHA-256 |
+| `rootHash`, `hashOffset` | the root of its dm-verity hashes, and where they begin in the file |
+
+Both stand beside the release's other files, at `garam/<version>/`. The holder
+attaches the image read-only, as the virtio disk `garam-programs`, and adds
+`garam.programs=<rootHash> garam.programsoffset=<hashOffset>` to the signed
+command line. The initial RAM disk opens it by that hash alone and mounts it at
+`/usr/lib/garam/programs` without setuid files and devices; without the words or
+the disk, or where the hash does not match, the machine turns off. The app holds
+the list and the image with `lib/versions`, which `linux-programs-check` runs for
+the release and for the boot tests.
 
 On macOS names are asked of the network's own name servers, again after one
 second and five times in all (`garam-resolv.service`), and not through
@@ -56,7 +80,7 @@ A system that replaces another meets the work and the logins the other left
 | The logins | `/home/garam/.local/state/garam-bot/logins` |
 | The form of the work and of the logins | `1`, in `.garam-data` at the root of each; a greater number is not opened and nothing is written |
 | File system of each on macOS | ext4, labelled as its disk is named |
-| The disks on macOS, by their virtio identifier | `garam-work`, `garam-logins`; the system is the first disk, `/dev/vda` |
+| The disks on macOS, by their virtio identifier | `garam-work`, `garam-logins`, `garam-programs`; the system is the first disk, `/dev/vda` |
 | A new disk on macOS | says `garam-data: making` in its last 4096 bytes, zeros after it, which the holder writes as it makes one. The system gives it its file system, as the PC cannot make ext4. No other disk is given one, however empty it looks |
 | The last MiB of a disk on macOS | is never part of its file system, so that only the system and the holder write it, and `garam-data: making` stands there until the file system is made. A disk that says so and does not hold its form never held data and is made again; one that holds it is not. A disk that the PC made larger has its file system grown to that MiB, or is used at its size where that fails. A disk that still says it is new is not made larger, as its mark would no longer be in its last block: the holder makes it anew at the new size |
 | What the PC tells | `/run/garam-pc/pc-addresses` and `/run/garam-pc/pc-memory` |
@@ -140,10 +164,11 @@ The first released app fixes these.
 
 ## Testing
 
-`test/` boots the macOS system in QEMU with the signed command line, and lays
-the daemon and the host sandbox's tests of the commit over it from a disk of
-the test's own. The daemon must answer, the tests pass, and a system with
-another root hash or one changed byte must not start. A work disk that is
+`test/` boots the macOS system in QEMU with the signed command line and the
+commit's image of garam's programs, and brings the host sandbox's tests on a disk
+of the test's own. The daemon in the image must answer, the tests pass, and
+neither a system nor an image with another root hash or one changed byte may
+start. A work disk that is
 newer, does not say its form, names it or the logins by a link or cannot be
 read is left as it was, and so is a system short of a disk and an empty disk
 that does not say it is new. A disk whose making was cut off is made again, and one

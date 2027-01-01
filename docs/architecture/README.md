@@ -3576,3 +3576,7 @@ ADRs:
   — the Inbox's number, counted by the server, is how many lines the
   person's turn lists, their unfinished tasks among them; supersedes
   0475 and 0496 in part; accepted, not built
+- [0501](./adr/0501-on-macos-garams-programs-run-from-a-verified-read-only-disk-of-their-releases.md)
+  — on macOS the daemon, its adapters, `sluice` and the bridge run from a
+  read-only dm-verity disk of the app's release, named by a signed list
+  of that release; supersedes 0477 in part; accepted, not built

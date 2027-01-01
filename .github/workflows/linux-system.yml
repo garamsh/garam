@@ -28,6 +28,10 @@ on:
       - packaging/apparmor/garam-bot-daemon-bwrap.conf
       - packaging/packages-key.asc
       - bot/packaging/**
+      - garam-desktop/cmd/garam-linux-bridge/**
+      - garam-desktop/cmd/linux-programs-check/**
+      - garam-desktop/internal/bridge/**
+      - lib/versions/**
   push:
     branches: [dev]
     paths:
@@ -37,6 +41,10 @@ on:
       - packaging/apparmor/garam-bot-daemon-bwrap.conf
       - packaging/packages-key.asc
       - bot/packaging/**
+      - garam-desktop/cmd/garam-linux-bridge/**
+      - garam-desktop/cmd/linux-programs-check/**
+      - garam-desktop/internal/bridge/**
+      - lib/versions/**
   schedule:
     - cron: "23 3 * * 1"
   workflow_dispatch:

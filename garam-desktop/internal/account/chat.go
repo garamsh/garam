@@ -58,6 +58,17 @@ type ChatMessage struct {
 	// ContentFrom names the services whose content the message holds.
 	ContentFrom []message.ContentSource
 	SentAt      time.Time
+	// Failure is what the task a bot's answer ends failed for, nil where it
+	// did not or the platform does not say.
+	Failure *ChatFailure
+}
+
+// ChatFailure is what a bot's task failed for (ADR-0491).
+type ChatFailure struct {
+	Reason string
+	// Alone says that the bot had said nothing before: the message's body
+	// is an English sentence of the reason alone.
+	Alone bool
 }
 
 // ChatQuote is the message a reply answers: who wrote it, how it
@@ -88,6 +99,9 @@ func chatMessage(m platformsdk.ChatMessage) ChatMessage {
 		if said := q.Quoted; said != nil {
 			out.Quoted.Quoted = &ChatSaid{Sender: said.Sender, Body: said.Body}
 		}
+	}
+	if f := m.Failure; f != nil {
+		out.Failure = &ChatFailure{Reason: f.Reason, Alone: f.Alone}
 	}
 	return out
 }

@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"math"
 	"os"
 	"path"
 	"path/filepath"
@@ -106,6 +107,13 @@ type LinuxSystem struct {
 	// Snapshot is the date it is of.
 	Snapshot string
 
+	// Passed is why a newer system on the PC was passed over for this one.
+	Passed error
+
+	// name is its folder among the systems, and number that of its list.
+	name   string
+	number int64
+
 	open []*os.File
 }
 
@@ -123,13 +131,21 @@ func (s LinuxSystem) Close() error {
 type LinuxSystems struct {
 	u           *Updater
 	folder, app string
+	// keys reads the keys that a list is held to.
+	keys func() (openpgp.EntityList, error)
 }
 
 // NewLinuxSystems returns those that lie in folder and come from address,
-// held to the keys in a file, for the app of version app. The folder is
+// held to the armored keys key, for the app of version app. The folder is
 // theirs alone: what is left half done in it is removed.
-func NewLinuxSystems(address, keys, folder, app string) *LinuxSystems {
-	return &LinuxSystems{u: New(address, keys), folder: folder, app: app}
+func NewLinuxSystems(address string, key []byte, folder, app string) *LinuxSystems {
+	return &LinuxSystems{u: New(address, ""), folder: folder, app: app, keys: func() (openpgp.EntityList, error) {
+		keys, err := openpgp.ReadArmoredKeyRing(bytes.NewReader(key))
+		if err != nil {
+			return nil, errorx.Wrap(err, "read the packages key", errorx.KindFailedPrecondition)
+		}
+		return keys, nil
+	}}
 }
 
 // runs says whether this app can run the system of l.
@@ -206,7 +222,7 @@ func (s *LinuxSystems) kept(dir string, keys openpgp.EntityList) (LinuxList, err
 // Look asks which system the PC is to have, and keeps the answer. A list
 // that is older than one it kept is refused.
 func (s *LinuxSystems) Look(ctx context.Context) (LinuxList, error) {
-	keys, err := versions.ReadKeys(s.u.keys)
+	keys, err := s.keys()
 	if err != nil {
 		return LinuxList{}, err
 	}
@@ -284,7 +300,7 @@ func (s *LinuxSystems) highest(keys openpgp.EntityList) (int64, error) {
 
 // Bring has the system of the list that Look kept lie whole on the PC.
 func (s *LinuxSystems) Bring(ctx context.Context) error {
-	keys, err := versions.ReadKeys(s.u.keys)
+	keys, err := s.keys()
 	if err != nil {
 		return err
 	}
@@ -353,28 +369,135 @@ func (s *LinuxSystems) Bring(ctx context.Context) error {
 	return s.tidy(l, keys)
 }
 
-// tidy removes the systems before the one of l, but for the last of them that
-// may start again (ADR-0477 decision 10). What is not named as a system is not
-// touched.
+const (
+	// answeredName marks a system whose daemon answered.
+	answeredName = "answered"
+	// failedName marks a system that did not start, and says for which
+	// newest list and which app that holds.
+	failedName = "failed"
+	// runningName is the file of a system that is locked while a machine
+	// runs it.
+	runningName = "running"
+)
+
+// tidy removes the systems before the one of l, but for one of them to
+// go back to (ADR-0477 decision 10): the last whose daemon answered,
+// and where none did, the last. One that is older than l lets start is
+// none to go back to. A system that runs and what is not named as a
+// system are not touched.
 func (s *LinuxSystems) tidy(l LinuxList, keys openpgp.EntityList) error {
 	entries, err := os.ReadDir(s.folder)
 	if err != nil {
 		return written(err)
 	}
 	var old []string
-	before, number := "", int64(0)
+	before, number, answered := "", int64(0), false
 	for _, e := range entries {
-		if snapshot, release, _ := strings.Cut(e.Name(), "-"); !e.IsDir() || e.Name() == l.name() || !snapshotForm.MatchString(snapshot) || !versions.Valid(release) {
+		if e.Name() == l.name() || !named(e) {
 			continue
 		}
 		old = append(old, e.Name())
-		if k, err := s.kept(filepath.Join(s.folder, e.Name()), keys); err == nil && k.Number > number {
-			before, number = e.Name(), k.Number
+		k, err := s.kept(filepath.Join(s.folder, e.Name()), keys)
+		if err != nil || k.Snapshot < max(l.Oldest, k.Oldest) {
+			continue
+		}
+		_, unmarked := os.Stat(filepath.Join(s.folder, e.Name(), answeredName))
+		if did := unmarked == nil; did && !answered || did == answered && k.Number > number {
+			before, number, answered = e.Name(), k.Number, did
 		}
 	}
 	for _, name := range old {
 		if name != before {
-			err = errors.Join(err, os.RemoveAll(filepath.Join(s.folder, name)))
+			err = errors.Join(err, s.remove(name))
+		}
+	}
+	return written(err)
+}
+
+// named says whether e is named as a system.
+func named(e fs.DirEntry) bool {
+	snapshot, release, _ := strings.Cut(e.Name(), "-")
+	return e.IsDir() && snapshotForm.MatchString(snapshot) && versions.Valid(release)
+}
+
+// remove removes the system of the folder name, unless a machine runs it.
+func (s *LinuxSystems) remove(name string) error {
+	dir := filepath.Join(s.folder, name)
+	unlock, err := lock(filepath.Join(dir, runningName))
+	if held(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	return os.RemoveAll(dir)
+}
+
+// Runs keeps got from being removed until release is called or this
+// process ends.
+func (s *LinuxSystems) Runs(got LinuxSystem) (release func(), err error) {
+	dir := filepath.Join(s.folder, got.name)
+	// It cannot be made in the folder of one that was removed.
+	release, err = shared(filepath.Join(dir, runningName))
+	if err != nil {
+		return nil, fmt.Errorf("keep the system of garam's Linux: %w", err)
+	}
+	return release, nil
+}
+
+// Failed keeps that got did not start, where the one before it did:
+// System passes over it until a newer list is kept or the app is another
+// (ADR-0477 decision 10).
+func (s *LinuxSystems) Failed(got LinuxSystem) error {
+	keys, err := s.keys()
+	if err != nil {
+		return err
+	}
+	latest, err := s.kept(s.folder, keys)
+	if err != nil {
+		return err
+	}
+	return written(put(filepath.Join(s.folder, got.name, failedName), s.failure(latest)))
+}
+
+// failure is what the mark of a system that did not start says while the
+// newest list is latest.
+func (s *LinuxSystems) failure(latest LinuxList) []byte {
+	return fmt.Appendf(nil, "%d %s", latest.Number, s.app)
+}
+
+// Answered keeps that the daemon of got answered, and removes the
+// systems before it: nothing goes back past it. The mark is kept even
+// where the removal fails, as it does while another brings a system, and
+// is then tried again.
+func (s *LinuxSystems) Answered(got LinuxSystem) error {
+	keys, err := s.keys()
+	if err != nil {
+		return err
+	}
+	dir := filepath.Join(s.folder, got.name)
+	if err := put(filepath.Join(dir, answeredName), nil); err != nil {
+		return written(err)
+	}
+	if err := os.Remove(filepath.Join(dir, failedName)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return written(err)
+	}
+	unlock, err := alone(s.folder)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	entries, err := os.ReadDir(s.folder)
+	if err != nil {
+		return written(err)
+	}
+	for _, e := range entries {
+		if e.Name() == got.name || !named(e) {
+			continue
+		}
+		if k, kerr := s.kept(filepath.Join(s.folder, e.Name()), keys); kerr != nil || k.Number < got.number {
+			err = errors.Join(err, s.remove(e.Name()))
 		}
 	}
 	return written(err)
@@ -477,23 +600,37 @@ func (s *LinuxSystems) private(path string, want linuxFile) (_ *os.File, err err
 // is here. What starts it was checked against the list it was taken by. The
 // disk of the system was checked as it came, and the Linux checks each block
 // of it as it reads it, by the command line.
-func (s *LinuxSystems) System() (LinuxSystem, error) {
-	keys, err := versions.ReadKeys(s.u.keys)
+func (s *LinuxSystems) System() (LinuxSystem, error) { return s.newest(math.MaxInt64) }
+
+// Before is the newest system before got, to go back to where got does
+// not start (ADR-0477 decision 10). It is held to what System holds one
+// to, and is ErrNoSystem where there is none.
+func (s *LinuxSystems) Before(got LinuxSystem) (LinuxSystem, error) { return s.newest(got.number - 1) }
+
+// errFailedBefore is a system that did not start when it was last tried.
+var errFailedBefore = errors.New("it did not start when it was last tried")
+
+// newest is the newest system here whose list has the number most, or a
+// lower one. One that is not the one signed gives way to the one before,
+// and so does one that did not start, while there is another.
+func (s *LinuxSystems) newest(most int64) (LinuxSystem, error) {
+	keys, err := s.keys()
 	if err != nil {
 		return LinuxSystem{}, err
 	}
-	newest, err := s.kept(s.folder, keys)
-	if errors.Is(err, fs.ErrNotExist) {
-		return LinuxSystem{}, ErrNoSystem
-	}
+	latest, err := s.latest(keys)
 	if err != nil {
-		return LinuxSystem{}, fmt.Errorf("%w: %w", ErrChanged, err)
+		return LinuxSystem{}, err
 	}
 	entries, err := os.ReadDir(s.folder)
 	if err != nil {
 		return LinuxSystem{}, errorx.Wrap(err, "read the folder of garam's Linux")
 	}
-	name, number := "", int64(0)
+	type found struct {
+		name   string
+		number int64
+	}
+	var here, failed []found
 	var unread error
 	for _, e := range entries {
 		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
@@ -506,14 +643,68 @@ func (s *LinuxSystems) System() (LinuxSystem, error) {
 		case s.runs(l) != nil:
 			// A newer app brought it.
 			unread = cmp.Or(unread, s.runs(l))
-		case l.Number > number && l.Number <= newest.Number:
-			name, number = e.Name(), l.Number
+		case l.Number <= min(most, latest.Number):
+			here = append(here, found{e.Name(), l.Number})
 		}
 	}
-	if name == "" {
-		return LinuxSystem{}, cmp.Or(unread, error(ErrNoSystem))
+	slices.SortFunc(here, func(a, b found) int { return cmp.Compare(b.number, a.number) })
+	var passed error
+	try := func(f found) (LinuxSystem, error, bool) {
+		got, err := s.check(filepath.Join(s.folder, f.name), latest.Oldest, keys)
+		if err == nil {
+			got.Passed = passed
+			return got, nil, true
+		}
+		if !errors.Is(err, ErrChanged) {
+			return LinuxSystem{}, cmp.Or(passed, err), true
+		}
+		passed = cmp.Or(passed, err)
+		return LinuxSystem{}, nil, false
 	}
-	return s.check(filepath.Join(s.folder, name), newest.Oldest, keys)
+	for _, f := range here {
+		mark, err := os.ReadFile(filepath.Join(s.folder, f.name, failedName)) //nolint:gosec // in the folder of systems
+		if err == nil && bytes.Equal(mark, s.failure(latest)) {
+			failed = append(failed, f)
+			passed = cmp.Or(passed, errFailedBefore)
+			continue
+		}
+		if got, err, done := try(f); done {
+			return got, err
+		}
+	}
+	for _, f := range failed {
+		if got, err, done := try(f); done {
+			got.Passed = nil
+			return got, err
+		}
+	}
+	return LinuxSystem{}, cmp.Or(passed, unread, error(ErrNoSystem))
+}
+
+// latest is the list that was kept last. One that is numbered below a list
+// that was taken since is another put in its place.
+func (s *LinuxSystems) latest(keys openpgp.EntityList) (latest LinuxList, err error) {
+	for tries := 0; ; tries++ {
+		latest, err = s.kept(s.folder, keys)
+		if errors.Is(err, fs.ErrNotExist) {
+			return LinuxList{}, ErrNoSystem
+		}
+		if err != nil {
+			return LinuxList{}, fmt.Errorf("%w: %w", ErrChanged, err)
+		}
+		top, err := s.highest(keys)
+		if err != nil {
+			return LinuxList{}, err
+		}
+		if latest.Number >= top {
+			return latest, nil
+		}
+		// Look keeps the number a moment before the list.
+		if tries == 2 {
+			return LinuxList{}, fmt.Errorf("%w: list %d is kept, after %d was taken", ErrChanged, latest.Number, top)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 }
 
 func (s *LinuxSystems) check(dir, oldest string, keys openpgp.EntityList) (LinuxSystem, error) {
@@ -536,7 +727,7 @@ func (s *LinuxSystems) check(dir, oldest string, keys openpgp.EntityList) (Linux
 	if err != nil {
 		return LinuxSystem{}, fmt.Errorf("%w: %w", ErrChanged, err)
 	}
-	system := LinuxSystem{System: filepath.Join(dir, systemFile), CommandLine: string(bytes.TrimSpace(line)), Snapshot: l.Snapshot}
+	system := LinuxSystem{System: filepath.Join(dir, systemFile), CommandLine: string(bytes.TrimSpace(line)), Snapshot: l.Snapshot, name: filepath.Base(dir), number: l.Number}
 	for name, at := range map[string]*string{kernelFile: &system.Kernel, initrdFile: &system.Initrd} {
 		f, err := s.private(filepath.Join(dir, name), files[name])
 		if err != nil {

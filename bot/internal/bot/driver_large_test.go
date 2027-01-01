@@ -47,10 +47,10 @@ type answering struct {
 	saids map[string]string
 }
 
-func (a *answering) Answer(_ context.Context, m bot.Message, _ agent.Outcome, said string) error {
+func (a *answering) Answer(_ context.Context, m bot.Message, end bot.Ended) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.saids[m.ID] = said
+	a.saids[m.ID] = end.Said
 	return nil
 }
 

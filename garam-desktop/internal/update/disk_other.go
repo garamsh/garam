@@ -13,3 +13,7 @@ func free(string) (uint64, error) { return 0, errSystem }
 func full(error) bool { return false }
 
 func lock(string) (func(), error) { return nil, errSystem }
+
+func shared(string) (func(), error) { return nil, errSystem }
+
+func held(error) bool { return false }

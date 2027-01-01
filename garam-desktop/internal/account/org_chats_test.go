@@ -51,6 +51,32 @@ func TestMyOrgChats_ReadsEveryPageWithTheTeamsOfTheOther(t *testing.T) {
 	assert.Equal(t, []string{"", "pageToken=p2"}, asked)
 }
 
+func TestMyOrgChats_SaysAFailureOnlyWhereTheBotSaidNothingElse(t *testing.T) {
+	for name, alone := range map[string]bool{"usageLimit": true, "": false} {
+		f := newFake()
+		f.extra = func(w http.ResponseWriter, r *http.Request, path string) bool {
+			if path != "/v1/me/chats" {
+				return false
+			}
+			last := said("I looked.")
+			last["failure"] = map[string]any{"reason": "usageLimit", "alone": alone}
+			return answer(w, 200, map[string]any{
+				"orgs": []any{map[string]any{"org": "acme", "name": "Acme", "state": "read"}},
+				"conversations": []any{map[string]any{
+					"org": "acme", "orgName": "Acme", "with": kai, "group": false, "unread": 1, "last": last,
+					"teams": []any{}, "moreTeams": 0,
+				}},
+			})
+		}
+
+		got, err := signedIn(t, f).MyOrgChats(t.Context(), "", []string{"acme"})
+
+		require.NoError(t, err)
+		require.Len(t, got.Chats, 1)
+		assert.Equal(t, name, got.Chats[0].LastFailure)
+	}
+}
+
 func TestMyOrgChats_ReadsEachOrganizationWhereThePlatformHasNoListOfAll(t *testing.T) {
 	f := newFake()
 	f.extra = func(w http.ResponseWriter, r *http.Request, path string) bool {

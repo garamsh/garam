@@ -307,6 +307,9 @@ A chat turn of `pollBotChat` may ask with `suggest` for what the
 person might say next, and `replyBotChat` then takes it as
 `suggestion`, which garam stores nowhere and shows to that person alone
 ([ADR-0424](./adr/0424-a-chats-next-message-suggestion-is-the-engines-own-shown-to-the-person-of-the-conversation-and-stored-nowhere.md)).
+It also takes what the turn's task failed for as `failure`, which garam
+keeps with the message and a screen says in the reader's language
+([ADR-0491](./adr/0491-an-organizations-bot-names-what-its-task-failed-for-with-its-answer-and-a-screen-says-it-in-the-readers-language.md)).
 
 Beside the token, a fenced bot's execution token travels in a
 `Garam-Execution` header of its own, and an operation authority or

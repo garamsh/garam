@@ -90,6 +90,87 @@ class HomeRow extends StatelessWidget {
   final String? kind;
   final VoidCallback? onOpen;
 
+  /// Who, whose space and what the line is. In large text who has a
+  /// line of their own, so that the others do not crowd the name out.
+  List<Widget> _under(BuildContext context, Color muted) {
+    final large =
+        MediaQuery.textScalerOf(context).scale(1) >=
+        HomeMeasures.largeTextScale;
+    final name = Text(
+      from,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: ChatRowMeasures.preview.style(muted),
+    );
+    final space = this.space;
+    final where = [
+      if (space != null) ...[
+        SpaceMark(space),
+        if (space is Organization) ...[
+          const SizedBox(width: ChatRowMeasures.markGap),
+          Flexible(
+            child: Text(
+              space.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: ChatRowMeasures.preview.style(muted),
+            ),
+          ),
+        ],
+      ],
+    ];
+    final what = switch (kind) {
+      final kind? => Text(
+        kind,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: HomeMeasures.kind.style(muted),
+      ),
+      null => null,
+    };
+    if (large) {
+      return [
+        if (from.isNotEmpty) name,
+        // What the line is goes under whose space it is where the two
+        // do not fit side by side.
+        if (where.isNotEmpty || what != null)
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: ChatRowMeasures.timeGap,
+              children: [
+                Row(mainAxisSize: MainAxisSize.min, children: where),
+                ?what,
+              ],
+            ),
+          ),
+      ];
+    }
+    return [
+      Row(
+        children: [
+          Expanded(
+            child: Row(
+              children: [
+                Flexible(flex: 2, child: name),
+                if (where.isNotEmpty) ...[
+                  const SizedBox(width: ChatRowMeasures.markGap),
+                  ...where,
+                ],
+              ],
+            ),
+          ),
+          if (what != null) ...[
+            const SizedBox(width: ChatRowMeasures.timeGap),
+            what,
+          ],
+        ],
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final words = Words.of(context);
@@ -151,50 +232,7 @@ class HomeRow extends StatelessWidget {
                           Text(time, style: ChatRowMeasures.time.style(muted)),
                         ],
                       ),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Row(
-                              children: [
-                                Flexible(
-                                  flex: 2,
-                                  child: Text(
-                                    from,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: ChatRowMeasures.preview.style(muted),
-                                  ),
-                                ),
-                                if (space != null) ...[
-                                  const SizedBox(
-                                    width: ChatRowMeasures.markGap,
-                                  ),
-                                  SpaceMark(space),
-                                  if (space is Organization) ...[
-                                    const SizedBox(
-                                      width: ChatRowMeasures.markGap,
-                                    ),
-                                    Flexible(
-                                      child: Text(
-                                        space.name,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: ChatRowMeasures.preview.style(
-                                          muted,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ],
-                            ),
-                          ),
-                          if (kind case final kind?) ...[
-                            const SizedBox(width: ChatRowMeasures.timeGap),
-                            Text(kind, style: HomeMeasures.kind.style(muted)),
-                          ],
-                        ],
-                      ),
+                      ..._under(context, muted),
                     ],
                   ),
                 ),

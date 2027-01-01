@@ -167,6 +167,9 @@ abstract final class ComposerMeasures {
 }
 
 abstract final class HomeMeasures {
+  /// The text scale from which a row's sender has a line of their own.
+  static const double largeTextScale = 1.6;
+
   static const double sectionChevron = 18;
   static const double countGap = 9;
   static const count = TextSpec(

@@ -4,6 +4,8 @@ export const linuxEn = {
   "linux.title": "Get this PC ready for bots",
   "linux.body":
     "Bots work in a separate space, away from your files on this PC. You download {size}, once.",
+  "linux.only":
+    "Bots work in a separate space, away from your files on this PC.",
   "linux.bodyRoom": "You need at least {need} free on your disk.",
   "linux.start": "Set up",
   "linux.doing": "Getting ready for bots",

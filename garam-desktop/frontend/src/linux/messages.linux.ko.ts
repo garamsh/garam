@@ -4,6 +4,7 @@ export const linuxKo: Record<keyof typeof linuxEn, string> = {
   "linux.title": "봇을 쓸 준비를 해 주세요",
   "linux.body":
     "봇은 이 PC의 파일과 분리된 공간에서 일합니다. 처음 한 번만 {size}를 받습니다.",
+  "linux.only": "봇은 이 PC의 파일과 분리된 공간에서 일합니다.",
   "linux.bodyRoom": "디스크에 빈 자리가 {need} 이상 있어야 합니다.",
   "linux.start": "준비하기",
   "linux.doing": "봇을 쓸 준비를 하는 중입니다",

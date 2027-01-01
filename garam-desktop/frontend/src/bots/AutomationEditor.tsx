@@ -1,3 +1,4 @@
+import { TIME_OF_DAY, TimeField } from "@garam/design/components/time-field";
 import { useHeld, useHeldAct } from "@garam/design/hooks/use-held";
 import { cn } from "@garam/design/lib/class-names";
 import { SettingsSwitch } from "@garam/design/settings/frame";
@@ -13,7 +14,6 @@ import { Textarea } from "@garam/design/ui/textarea";
 import { EllipsisIcon, Trash2Icon, TriangleAlertIcon } from "lucide-react";
 import { type ReactNode, useCallback } from "react";
 
-import { TIME_OF_DAY, TimeField } from "../components/TimeField";
 import { HubAvatar } from "../components/HubAvatar";
 import {
   type Automation,

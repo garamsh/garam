@@ -40,10 +40,11 @@ export type SlashChoice =
   | { kind: "bot"; bot: string }
   | { kind: "task" }
   | { kind: "file" }
-  | { kind: "extra"; id: string; run: () => void };
+  | { kind: "extra"; id: string; run: SlashExtra["run"] };
 
 // A line the app adds for what a page's lines cannot make or ask here:
-// it is run once the / and its words have left the line.
+// it is run once the / and its words have left the line. What it makes
+// that the page is to link, it hands to made.
 export interface SlashExtra {
   id: string;
   label: string;
@@ -51,7 +52,7 @@ export interface SlashExtra {
   also: string;
   icon: LucideIcon;
   group: "slash.bots" | "slash.links";
-  run: () => void;
+  run: (made: (id: string, name: string) => void) => void;
 }
 
 // The words the menu says, in the reader's language: the messages file

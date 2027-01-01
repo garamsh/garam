@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors"
+	"github.com/garamsh/garam/garam-desktop/internal/engine"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
@@ -32,41 +34,80 @@ var (
 	byGiven      = worker.Beginner{Kind: worker.BeginnerGiven, ID: "g1"}
 )
 
-// idle is a PC that runs no worker.
-type idle struct{}
+// idle is a PC that runs no worker, on which the end of a worker's turns
+// and what follows it fail where a test says so.
+type idle struct{ end, follow error }
 
-func (idle) Memory(context.Context) (uint64, error)             { return 8 << 30, nil }
-func (idle) Declare(context.Context, worker.Worker) error       { return nil }
-func (idle) Give(context.Context, string, string, string) error { return nil }
-func (idle) Read(context.Context, string, string) (worker.Progress, error) {
+func (*idle) Memory(context.Context) (uint64, error)             { return 8 << 30, nil }
+func (*idle) Declare(context.Context, worker.Worker) error       { return nil }
+func (*idle) Give(context.Context, string, string, string) error { return nil }
+func (*idle) Read(context.Context, string, string) (worker.Progress, error) {
 	return worker.Progress{}, nil
 }
-func (idle) Suspend(context.Context, string) error       { return nil }
-func (idle) End(context.Context, string, []string) error { return nil }
-func (idle) Follow(context.Context) error                { return nil }
-func (idle) InHand(context.Context) (int, error)         { return 0, nil }
-func (idle) Held(context.Context, string) (worker.Why, time.Time, error) {
+func (*idle) Suspend(context.Context, string) error         { return nil }
+func (i *idle) End(context.Context, string, []string) error { return i.end }
+func (i *idle) Follow(context.Context) error                { return i.follow }
+func (*idle) InHand(context.Context) (int, error)           { return 0, nil }
+func (*idle) Held(context.Context, string) (worker.Why, time.Time, error) {
 	return "", time.Time{}, nil
 }
 
 // turns is what the hub knows of the lead's turn, faked.
 type turns struct {
-	turn bottool.LeadTurn
-	// took holds whom each TookMarks named, and fails is what it answers.
-	took  []string
-	fails error
+	turn message.TurnStands
+	// read holds the turns the lead was kept as given.
+	read []string
 }
 
-func (t *turns) Turn(context.Context, string, string) (bottool.LeadTurn, error) { return t.turn, nil }
-
-func (t *turns) TookMarks(_ context.Context, _, _, from string) error {
-	t.took = append(t.took, from)
-	return t.fails
+func (t *turns) TurnStands(context.Context, string, string) (message.TurnStands, error) {
+	return t.turn, nil
 }
 
-type picks struct{ refused error }
+func (t *turns) WorkerRead(_ context.Context, _ string, ids []string) error {
+	t.read = append(t.read, ids...)
+	return nil
+}
 
-func (p picks) PickForWorker(_ context.Context, _ string, names []string) ([]secret.Picked, error) {
+// turnBy is a turn of mira's first chat that by began.
+func turnBy(by worker.Beginner) message.TurnStands {
+	return message.TurnStands{
+		Chat: "mira", Beginner: by, OnlyOwner: by.Kind == worker.BeginnerGiven,
+		Isolation: "sandbox", IsolationKnown: true,
+	}
+}
+
+// models refuses every model with refused.
+type models struct{ refused error }
+
+func (m *models) OffersModel(context.Context, string, string) error { return m.refused }
+
+// failing is the workers, some calls of which fail where a test says so.
+type failing struct {
+	*worker.Service
+	list, mark error
+}
+
+func (f *failing) List(ctx context.Context, bot, chat string) ([]worker.Worker, error) {
+	if f.list != nil {
+		return nil, f.list
+	}
+	return f.Service.List(ctx, bot, chat)
+}
+
+func (f *failing) Mark(ctx context.Context, id string, marks message.Marks) error {
+	if f.mark != nil {
+		return f.mark
+	}
+	return f.Service.Mark(ctx, id, marks)
+}
+
+type picks struct {
+	refused error
+	asked   []string
+}
+
+func (p *picks) PickForWorker(_ context.Context, _ string, names []string) ([]secret.Picked, error) {
+	p.asked = append(p.asked, names...)
 	var picked []secret.Picked
 	for _, name := range names {
 		picked = append(picked, secret.Picked{ID: "id-" + name, Name: name})
@@ -133,6 +174,9 @@ type lead struct {
 	grants     *grants
 	allows     allowLists
 	picks      *picks
+	models     *models
+	pc         *idle
+	flaky      *failing
 	parts      bottool.WorkerParts
 }
 
@@ -148,13 +192,15 @@ func newLead(t *testing.T, options ...bottool.Option) *lead {
 	s := owned()
 	l := &lead{
 		t: t, repository: sqlite.New(db), messages: &messages{},
-		turns:  &turns{turn: bottool.LeadTurn{Chat: "mira", Beginner: byOwner, Isolation: "sandbox"}},
+		turns: &turns{turn: turnBy(byOwner)}, models: &models{}, pc: &idle{},
 		grants: &grants{servers: s, granted: s.connectors[:1]},
 		allows: allowLists{"a1": {"github"}}, picks: &picks{},
 	}
-	l.workers = worker.NewService(l.repository, idle{}, idle{}, idle{}, idle{}, time.Now)
+	l.workers = worker.NewService(l.repository, l.pc, l.pc, l.pc, l.pc, time.Now)
+	l.flaky = &failing{Service: l.workers}
 	l.parts = bottool.WorkerParts{
-		Workers: l.workers, Turns: l.turns, Secrets: l.picks, Connectors: l.grants, Automations: l.allows,
+		Workers: l.flaky, Turns: l.turns, Secrets: l.picks, Models: l.models, Connectors: l.grants,
+		Automations: l.allows,
 	}
 	l.service = bottool.NewService(l.messages, participants{}, newDocuments(), newBoard(), bottool.Coworks{},
 		s, nil, never, append(options, bottool.WithWorkers(l.parts))...)
@@ -244,38 +290,54 @@ func TestWorkers_EachTurnDoesWithAWorkerWhatItsRowAllows(t *testing.T) {
 	noSecret := []string{"start", "give a connector", "read", "tell", "stop", "dismiss"}
 	anothers := []string{"start", "give a secret", "give a connector", "stop"}
 	holdsNothing := []string{"start", "read", "tell", "stop", "dismiss"}
+	othersAutomation := []string{"start", "give a connector", "stop"}
+	isolationChanged := []string{"start", "give a secret", "give a connector", "stop", "dismiss"}
+	outsideHolding := []string{"start", "stop"}
+	stopOnly := []string{"stop"}
+	secretGiven := []worker.Item{{Kind: worker.ItemSecret, ID: "s", Name: "token"}}
+	connectorGiven := []worker.Item{{Kind: worker.ItemConnector, ID: "github", Name: "GitHub"}}
+	withOthers := turnBy(byGiven)
+	withOthers.OnlyOwner = false
+	restricted := turnBy(byOwner)
+	restricted.Restricted = true
+	changed := turnBy(byOwner)
+	changed.Isolation = "none"
+	untold := turnBy(byOwner)
+	untold.IsolationKnown = false
 	for name, row := range map[string]struct {
-		turn  bottool.LeadTurn
+		turn  message.TurnStands
 		marks message.Marks
 		by    worker.Beginner
 		given []worker.Item
 		may   []string
 	}{
-		"the owner's chat, its own worker":      {turn: bottool.LeadTurn{Beginner: byOwner}, by: byOwner, may: all},
-		"the owner's chat, an automation's":     {turn: bottool.LeadTurn{Beginner: byOwner}, by: byAutomation, may: all},
-		"the owner's chat, another bot's":       {turn: bottool.LeadTurn{Beginner: byOwner}, by: byBot, may: all},
-		"an automation, its own":                {turn: bottool.LeadTurn{Beginner: byAutomation}, by: byAutomation, may: noSecret},
-		"an automation, another automation's":   {turn: bottool.LeadTurn{Beginner: byAutomation}, by: byAnother, may: []string{"start", "give a connector", "stop"}},
-		"an automation, the owner's":            {turn: bottool.LeadTurn{Beginner: byAutomation}, by: byOwner, may: []string{"start", "give a connector", "stop"}},
-		"another owner's bot, its own":          {turn: bottool.LeadTurn{Beginner: byBot}, by: byBot, may: all},
-		"another owner's bot, the owner's":      {turn: bottool.LeadTurn{Beginner: byBot}, by: byOwner, may: anothers},
-		"given work, its own":                   {turn: bottool.LeadTurn{Beginner: byGiven}, by: byGiven, may: all},
-		"given work, the owner's":               {turn: bottool.LeadTurn{Beginner: byGiven}, by: byOwner, may: anothers},
-		"work given with others":                {turn: bottool.LeadTurn{Refused: "others gave this work too"}, by: byOwner, may: []string{"stop"}},
-		"a restricted task":                     {turn: bottool.LeadTurn{Beginner: byOwner, Restricted: true}, by: byOwner},
-		"outside words, a worker with nothing":  {turn: bottool.LeadTurn{Beginner: byOwner}, marks: message.MarkOutside, by: byOwner, may: holdsNothing},
-		"outside words, a worker with a secret": {turn: bottool.LeadTurn{Beginner: byOwner}, marks: message.MarkOutside, by: byOwner, given: []worker.Item{{Kind: worker.ItemSecret, ID: "s", Name: "token"}}, may: []string{"start", "stop"}},
-		"outside words, one with a connector":   {turn: bottool.LeadTurn{Beginner: byOwner}, marks: message.MarkOutside, by: byOwner, given: []worker.Item{{Kind: worker.ItemConnector, ID: "github", Name: "GitHub"}}, may: []string{"start", "stop"}},
-		"its isolation changed": {turn: bottool.LeadTurn{Beginner: byOwner, Isolation: "none"}, by: byOwner,
-			may: []string{"start", "give a secret", "give a connector", "stop", "dismiss"}},
+		"the owner's chat, its own worker":    {turn: turnBy(byOwner), by: byOwner, may: all},
+		"the owner's chat, an automation's":   {turn: turnBy(byOwner), by: byAutomation, may: all},
+		"the owner's chat, another bot's":     {turn: turnBy(byOwner), by: byBot, may: all},
+		"an automation, its own":              {turn: turnBy(byAutomation), by: byAutomation, may: noSecret},
+		"an automation, another automation's": {turn: turnBy(byAutomation), by: byAnother, may: othersAutomation},
+		"an automation, the owner's":          {turn: turnBy(byAutomation), by: byOwner, may: othersAutomation},
+		"another owner's bot, its own":        {turn: turnBy(byBot), by: byBot, may: all},
+		"another owner's bot, the owner's":    {turn: turnBy(byBot), by: byOwner, may: anothers},
+		"given work, its own":                 {turn: turnBy(byGiven), by: byGiven, may: all},
+		"given work, the owner's":             {turn: turnBy(byGiven), by: byOwner, may: anothers},
+		"work given with others":              {turn: withOthers, by: byGiven, may: stopOnly},
+		"a restricted task":                   {turn: restricted, by: byOwner},
+		"isolation the hub does not know":     {turn: untold, by: byOwner, may: stopOnly},
+		"outside words, a worker with nothing": {
+			turn: turnBy(byOwner), marks: message.MarkOutside, by: byOwner, may: holdsNothing,
+		},
+		"outside words, a worker with a secret": {
+			turn: turnBy(byOwner), marks: message.MarkOutside, by: byOwner, given: secretGiven, may: outsideHolding,
+		},
+		"outside words, one with a connector": {
+			turn: turnBy(byOwner), marks: message.MarkOutside, by: byOwner, given: connectorGiven, may: outsideHolding,
+		},
+		"its isolation changed": {turn: changed, by: byOwner, may: isolationChanged},
 	} {
 		for act, try := range workerActs {
 			t.Run(name+"/"+act, func(t *testing.T) {
 				l := newLead(t)
-				row.turn.Chat = "mira"
-				if row.turn.Isolation == "" {
-					row.turn.Isolation = "sandbox"
-				}
 				l.turns.turn = row.turn
 				d := leadDraft(row.by)
 				d.Given = row.given
@@ -301,18 +363,19 @@ func TestWorkers_EachTurnDoesWithAWorkerWhatItsRowAllows(t *testing.T) {
 
 func TestWorkers_SaysWhyWorkGivenWithOthersUsesNone(t *testing.T) {
 	l := newLead(t)
-	l.turns.turn = bottool.LeadTurn{Chat: "mira", Refused: "others gave this work too"}
+	l.turns.turn = turnBy(byGiven)
+	l.turns.turn.OnlyOwner = false
 
 	answer := l.call("start_worker", `{"name":"a","work":"w"}`)
 
 	assert.True(t, answer.Failed)
-	assert.Contains(t, answer.Text, "others gave this work too")
+	assert.Contains(t, answer.Text, "others than your owner asked")
 }
 
 func TestWorkers_ATurnTheHubKnowsNothingOfUsesNone(t *testing.T) {
 	l := newLead(t)
 	w := l.start(leadDraft(byOwner))
-	l.turns.turn = bottool.LeadTurn{}
+	l.turns.turn = message.TurnStands{}
 
 	answer := l.call("stop_worker", byID(w.ID))
 
@@ -322,7 +385,7 @@ func TestWorkers_ATurnTheHubKnowsNothingOfUsesNone(t *testing.T) {
 
 func TestWorkers_KeepsWhoBeganTheTurnAndItsMarksWithTheWorker(t *testing.T) {
 	l := newLead(t)
-	l.turns.turn = bottool.LeadTurn{Chat: "mira", Beginner: byAutomation, Isolation: "sandbox"}
+	l.turns.turn = turnBy(byAutomation)
 	l.mark(message.MarkOutside)
 
 	answer := l.call("start_worker", `{"name":"a","work":"count"}`)
@@ -342,17 +405,23 @@ func TestWorkers_AnotherChatsOrBotsWorkerIsNone(t *testing.T) {
 		"another chat": func(d *worker.Draft) { d.Chat = "chat-2" },
 		"another bot":  func(d *worker.Draft) { d.Bot = "noor" },
 	} {
-		for _, tool := range []string{"read_worker", "stop_worker", "dismiss_worker"} {
+		for _, tool := range []string{"read_worker", "tell_worker", "stop_worker", "dismiss_worker"} {
 			t.Run(name+"/"+tool, func(t *testing.T) {
 				l := newLead(t)
 				d := leadDraft(byOwner)
 				change(&d)
 				w := l.start(d)
 
-				answer := l.call(tool, byID(w.ID))
+				arguments := byID
+				if tool == "tell_worker" {
+					arguments = func(id string) string { return fmt.Sprintf(`{"id":%q,"words":"go"}`, id) }
+				}
+
+				answer := l.call(tool, arguments(w.ID))
 
 				assert.True(t, answer.Failed)
-				assert.Equal(t, l.call(tool, byID("w-none")).Text, answer.Text)
+				assert.Equal(t, l.call(tool, arguments("w-none")).Text, answer.Text)
+				assert.NotContains(t, l.call("list_workers", `{}`).Text, w.ID)
 				assert.Equal(t, w.Status, l.detail(w).Status)
 			})
 		}
@@ -382,7 +451,7 @@ func TestWorkers_MarkTheTurnBeforeItIsGivenAMarkedWorkersWords(t *testing.T) {
 			require.False(t, answer.Failed, answer.Text)
 			assert.Contains(t, answer.Text, "from the web")
 			assert.Equal(t, message.MarkOutside, l.marked())
-			assert.Contains(t, l.turns.took, w.ID)
+			assert.Equal(t, []string{l.detail(w).Turns[0].ID}, l.turns.read, "the lead is not woken for it again")
 		})
 		t.Run(tool+" where the mark is not kept", func(t *testing.T) {
 			l := newLead(t)
@@ -416,7 +485,7 @@ func TestWorkers_GiveAMarkedWorkersWordsOnlyToItsOwnWakeAmongWokenTurns(t *testi
 			w := l.ended(leadDraft(byOwner), "from the web", message.MarkOutside)
 			l.messages.woken = c.woken
 			if c.named {
-				l.turns.turn.WokenBy = []string{w.ID}
+				l.turns.turn.Workers = []string{w.ID}
 			}
 
 			read := l.call("read_worker", byID(w.ID))
@@ -482,12 +551,11 @@ func TestWorkers_TheWakeByAMarkedWorkerAloneUsesItThoughItHoldsSomething(t *test
 				}
 				w = l.end(w, turn, "from the web", message.MarkOutside)
 				l.mark(message.MarkOutside)
-				if c.sole {
-					l.turns.turn.Sole = w.ID
-				}
+				l.turns.turn.Workers = []string{"w-other"}
 				if c.named {
-					l.turns.turn.WokenBy = []string{w.ID}
+					l.turns.turn.Workers = []string{w.ID}
 				}
+				l.turns.turn.WorkersMark = c.sole
 				arguments := byID(w.ID)
 				if tool == "tell_worker" {
 					arguments = fmt.Sprintf(`{"id":%q,"words":"src"}`, w.ID)
@@ -556,6 +624,31 @@ func TestWorkers_StartNoneWhereASecretIsNotToBeGiven(t *testing.T) {
 			all, err := l.workers.List(t.Context(), "mira", "mira")
 			require.NoError(t, err)
 			assert.Empty(t, all)
+		})
+	}
+}
+
+func TestWorkers_PickNoSecretForATurnThatMayGiveNone(t *testing.T) {
+	for name, c := range map[string]struct {
+		by    worker.Beginner
+		marks message.Marks
+		says  string
+	}{
+		"an automation's":     {by: byAutomation, says: "an automation's worker is given no secret"},
+		"after outside words": {by: byOwner, marks: message.MarkOutside, says: "this turn read outside words"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			l := newLead(t)
+			l.turns.turn = turnBy(c.by)
+			if c.marks != 0 {
+				l.mark(c.marks)
+			}
+
+			answer := l.call("start_worker", `{"name":"a","work":"w","secrets":["token"]}`)
+
+			assert.True(t, answer.Failed)
+			assert.Contains(t, answer.Text, c.says)
+			assert.Empty(t, l.picks.asked)
 		})
 	}
 }
@@ -717,6 +810,20 @@ func TestWorkerSide_CallsAGivenConnectorOnlyWhereItMay(t *testing.T) {
 	}
 }
 
+func TestWorkerSide_ReachesNoConnectorItsLeadHoldsAndDidNotPickForIt(t *testing.T) {
+	l := newLead(t)
+	side, w, turn := l.side(byOwner)
+	l.grants.granted = l.grants.connectors
+
+	tools, err := side.Tools(t.Context(), w.SideBot, turn)
+	answer := side.Call(t.Context(), w.SideBot, turn, "linear__search", json.RawMessage(`{}`))
+
+	require.NoError(t, err)
+	assert.NotContains(t, names(tools), "linear__search")
+	assert.True(t, answer.Failed)
+	assert.Empty(t, l.grants.calls)
+}
+
 func TestWorkerSide_RefusesACallOutsideATurnInHand(t *testing.T) {
 	l := newLead(t)
 	side, w, turn := l.side(byOwner)
@@ -726,6 +833,7 @@ func TestWorkerSide_RefusesACallOutsideATurnInHand(t *testing.T) {
 		answer := side.Call(t.Context(), w.SideBot, turn, tool, json.RawMessage(`{"question":"?"}`))
 
 		assert.True(t, answer.Failed, tool)
+		assert.Contains(t, answer.Text, "cannot be answered", tool)
 	}
 	assert.Empty(t, l.grants.calls)
 	assert.Empty(t, l.detail(w).Questions)
@@ -741,4 +849,171 @@ func TestWorkerSide_AWorkerThatAskedStandsAskingOnceItsTurnEnds(t *testing.T) {
 	assert.Equal(t, worker.StateAsking, l.end(w, turn, "asked", 0).State)
 	read := l.call("read_worker", byID(w.ID))
 	assert.Contains(t, read.Text, "which folder?")
+}
+
+func TestWorkers_DoNotMarkAWakeAgainWithItsOneWorkersWords(t *testing.T) {
+	for name, sole := range map[string]bool{"the wake by it alone": true, "a turn marked by more": false} {
+		t.Run(name, func(t *testing.T) {
+			l := newLead(t)
+			w := l.ended(leadDraft(byOwner), "from the web", message.MarkOutside)
+			l.turns.turn.Marks, l.turns.turn.Workers, l.turns.turn.WorkersMark = message.MarkOutside, []string{w.ID}, sole
+
+			answer := l.call("read_worker", byID(w.ID))
+
+			require.False(t, answer.Failed, answer.Text)
+			assert.Equal(t, sole, l.marked() == 0)
+		})
+	}
+}
+
+func TestWorkers_SayNothingToAWorkerThatCouldNotBeMarked(t *testing.T) {
+	l := newLead(t)
+	w := l.start(leadDraft(byOwner))
+	l.mark(message.MarkOutside)
+	l.flaky.mark = errors.New("disk full")
+
+	answer := l.call("tell_worker", fmt.Sprintf(`{"id":%q,"words":"go on"}`, w.ID))
+
+	assert.True(t, answer.Failed)
+	assert.Len(t, l.detail(w).Turns, 1)
+}
+
+func TestWorkers_KeepWhatFailedOnThisPCToTheLog(t *testing.T) {
+	l := newLead(t)
+	l.flaky.list = errors.New("open /home/ada/.config/garam/hub.db: disk I/O error")
+
+	answer := l.call("list_workers", `{}`)
+
+	assert.True(t, answer.Failed)
+	assert.NotContains(t, answer.Text, "hub.db")
+}
+
+func TestWorkers_StartNoneOnAModelTheEngineLacks(t *testing.T) {
+	l := newLead(t)
+	l.models.refused = engine.ErrUnknownModel
+
+	answer := l.call("start_worker", `{"name":"a","work":"w","model":"none-such"}`)
+
+	assert.True(t, answer.Failed)
+	assert.Contains(t, answer.Text, "does not offer that model")
+	all, err := l.workers.List(t.Context(), "mira", "mira")
+	require.NoError(t, err)
+	assert.Empty(t, all)
+}
+
+func TestWorkers_DismissingIsNoFailureOnceTheWorkerIsDismissed(t *testing.T) {
+	l := newLead(t)
+	w := l.start(leadDraft(byOwner))
+	l.pc.follow = errors.New("the keyring is locked")
+
+	first := l.call("dismiss_worker", byID(w.ID))
+	again := l.call("dismiss_worker", byID(w.ID))
+
+	require.False(t, first.Failed, first.Text)
+	assert.Contains(t, first.Text, "not finished yet")
+	require.False(t, again.Failed, again.Text)
+	assert.Equal(t, worker.StateDismissed, l.detail(w).State)
+}
+
+func TestWorkers_DismissingFailsWhileTheWorkersTurnsCannotBeEnded(t *testing.T) {
+	l := newLead(t)
+	w := l.start(leadDraft(byOwner))
+	l.pc.end = errors.New("the daemon at /run/garam.sock is away")
+
+	answer := l.call("dismiss_worker", byID(w.ID))
+
+	assert.True(t, answer.Failed)
+	assert.NotContains(t, answer.Text, "garam.sock")
+	assert.Equal(t, w.Status, l.detail(w).Status)
+
+	l.pc.end = nil
+	assert.False(t, l.call("dismiss_worker", byID(w.ID)).Failed)
+}
+
+func TestWorkers_NameOnlyTheLatestOfTheDismissed(t *testing.T) {
+	l := newLead(t)
+	var all []worker.Worker
+	for i := range 12 {
+		d := leadDraft(byOwner)
+		d.Name = fmt.Sprint("w", i)
+		w := l.start(d)
+		_, err := l.workers.Dismiss(t.Context(), w.ID, worker.WhyByLead)
+		require.NoError(t, err)
+		all = append(all, w)
+	}
+
+	answer := l.call("list_workers", `{}`)
+
+	require.False(t, answer.Failed, answer.Text)
+	for i, w := range all {
+		assert.Equal(t, i >= 2, strings.Contains(answer.Text, w.ID), w.Name)
+	}
+}
+
+func TestWorkers_StartNoMoreThanABotMayHoldHoweverTheCallsArrive(t *testing.T) {
+	l := newLead(t)
+	var calls sync.WaitGroup
+	for i := range worker.MaxHeld + 1 {
+		calls.Go(func() { l.call("start_worker", fmt.Sprintf(`{"name":"w%d","work":"w"}`, i)) })
+	}
+	calls.Wait()
+
+	all, err := l.workers.List(t.Context(), "mira", "mira")
+	require.NoError(t, err)
+	assert.Len(t, all, worker.MaxHeld)
+}
+
+// The daemon carries an answer of 1 MiB, which holds its text twice.
+func TestWorkers_TheLongestListAndReadAreCarried(t *testing.T) {
+	l := newLead(t)
+	long := strings.Repeat("a", 64<<10)
+	var last worker.Worker
+	for i := range worker.MaxHeld {
+		d := leadDraft(byOwner)
+		d.Name, d.Work = fmt.Sprint("w", i), long
+		w := l.start(d)
+		turn := l.begin(w)
+		require.NoError(t, l.workers.Ask(t.Context(), w.SideBot, turn, long))
+		last = l.end(w, turn, long, 0)
+	}
+	for range 5 {
+		_, err := l.workers.Tell(t.Context(), last.ID, long)
+		require.NoError(t, err)
+		turn := l.begin(last)
+		require.NoError(t, l.workers.Ask(t.Context(), last.SideBot, turn, long))
+		last = l.end(last, turn, long, 0)
+	}
+
+	for name, answer := range map[string]bottool.Answer{
+		"list": l.call("list_workers", `{}`), "read": l.call("read_worker", byID(last.ID)),
+	} {
+		require.False(t, answer.Failed, name)
+		assert.Less(t, 2*len(answer.Text), 1<<20, name)
+	}
+}
+
+func TestWorkerSide_KeepsOneQuestionOfATurn(t *testing.T) {
+	l := newLead(t)
+	side, w, turn := l.side(byOwner)
+	ask := func(question string) bottool.Answer {
+		return side.Call(t.Context(), w.SideBot, turn, "ask_lead", json.RawMessage(fmt.Sprintf(`{"question":%q}`, question)))
+	}
+
+	require.False(t, ask("which folder?").Failed)
+	second := ask("and which branch?")
+
+	assert.True(t, second.Failed)
+	assert.Contains(t, second.Text, "end it")
+	assert.Len(t, l.detail(w).Questions, 1)
+}
+
+func TestWorkerSide_StaysMarkedWhereItsConnectorFails(t *testing.T) {
+	l := newLead(t)
+	side, w, turn := l.side(byOwner)
+	l.grants.fails = connectors.ErrTimeout
+
+	answer := side.Call(t.Context(), w.SideBot, turn, "github__search", json.RawMessage(`{}`))
+
+	assert.True(t, answer.Failed)
+	assert.True(t, l.detail(w).Marks.Outside())
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"time"
@@ -41,35 +42,19 @@ type Workers interface {
 	Mark(ctx context.Context, id string, marks message.Marks) error
 }
 
-// LeadTurn is what the hub knows of the turn a lead calls a workers'
-// tool from. Its zero value may start and use no worker.
-type LeadTurn struct {
-	// Chat is the chat the turn is of. The first chat's ID is the bot's.
-	Chat string
-	// Restricted is a task that has no tool for workers (decision 17).
-	Restricted bool
-	// Beginner is who the turn counts as begun by (decision 8): of a wake,
-	// who began the turn that started the worker or made the wait. Its
-	// Kind is empty for a turn that may start and use none.
-	Beginner worker.Beginner
-	// Refused says why a turn with no Beginner has none, in words for the
-	// bot.
-	Refused string
-	// WokenBy names the workers the wake that began the turn names.
-	WokenBy []string
-	// Sole is the one worker whose words alone gave the turn its marks,
-	// empty once anything else marked it (TookMarks).
-	Sole string
-	// Isolation is how the lead's isolation stands (decision 19).
-	Isolation string
+// WorkerTurns is what the hub knows of a lead's turn. message.Service is
+// it.
+type WorkerTurns interface {
+	TurnStands(ctx context.Context, bot, task string) (message.TurnStands, error)
+	// WorkerRead keeps that bot was given how those turns of its workers
+	// ended, so that none of them wakes it again.
+	WorkerRead(ctx context.Context, bot string, turns []string) error
 }
 
-// WorkerTurns answers what the hub knows of a lead's turn.
-type WorkerTurns interface {
-	Turn(ctx context.Context, bot, task string) (LeadTurn, error)
-	// TookMarks keeps, before the turn is given them, that it takes marked
-	// words from the worker from, and from elsewhere where from is empty.
-	TookMarks(ctx context.Context, bot, task, from string) error
+// WorkerModels says whether a bot's engine offers a model, and is why it
+// does not. participant.Service is it.
+type WorkerModels interface {
+	OffersModel(ctx context.Context, bot, model string) error
 }
 
 // WorkerSecrets picks the secrets a lead names for a worker.
@@ -97,6 +82,7 @@ type WorkerParts struct {
 	Workers     Workers
 	Turns       WorkerTurns
 	Secrets     WorkerSecrets
+	Models      WorkerModels
 	Connectors  WorkerConnectors
 	Automations AutomationAllows
 }
@@ -128,9 +114,25 @@ const (
 	actDismiss
 )
 
-// markedTurn is a LeadTurn with the marks the turn bears now.
+// markedTurn is a lead's turn as its use of workers is judged.
 type markedTurn struct {
-	LeadTurn
+	// Chat is the chat the turn is of. The first chat's ID is the bot's.
+	Chat string
+	// Restricted is a task that has no tool for workers (decision 17).
+	Restricted bool
+	// Beginner is who the turn counts as begun by (decision 8): of a wake,
+	// who began what it is for. Its Kind is empty for a turn that may
+	// start and use none, and Refused then says why in words for the bot.
+	Beginner worker.Beginner
+	Refused  string
+	// WokenBy names the workers the wake that began the turn names.
+	WokenBy []string
+	// Sole is the one worker whose words alone gave the turn its outside
+	// mark, empty once anything else marked it.
+	Sole string
+	// Isolation is how the lead's isolation stands (decision 19).
+	Isolation string
+	// Marks are all the turn bears now.
 	Marks message.Marks
 }
 
@@ -200,7 +202,7 @@ func mayUse(t markedTurn, w *worker.Worker, a act) error {
 // which its lead may answer it, take from it and dismiss it though it
 // holds something (decision 17).
 func ownWake(t markedTurn, w worker.Worker, a act) bool {
-	if !w.Marks.Outside() || t.Sole != w.ID || !slices.Contains(t.WokenBy, w.ID) {
+	if !w.Marks.Outside() || t.Sole != w.ID {
 		return false
 	}
 	return a != actSpeak || w.State == worker.StateAsking
@@ -222,8 +224,9 @@ var workerTools = []Tool{
 			`"required":["name","work"],"additionalProperties":false}`),
 	},
 	{
-		Name:        ListWorkers,
-		Description: "List your workers of this chat: their names, states and times, and what each asks or ended with.",
+		Name: ListWorkers,
+		Description: "List your workers of this chat: their names, states and times, and what each asks or ended with. " +
+			"Of the dismissed the latest are named. Being given a worker's outside words marks this turn.",
 		Schema:      json.RawMessage(`{"type":"object","additionalProperties":false}`),
 		Annotations: json.RawMessage(`{"readOnlyHint":true}`),
 	},
@@ -268,6 +271,8 @@ const (
 	shownWords = 2 << 10
 	readWords  = 16 << 10
 	readTurns  = 5
+	// listedDismissed is how many dismissed workers a list still names.
+	listedDismissed = 10
 )
 
 // IsWorkerTool says whether name is one of a lead's tools for workers.
@@ -288,6 +293,7 @@ type workerSummary struct {
 	Asks     string     `json:"asks,omitempty"`
 	Result   string     `json:"result,omitempty"`
 	Withheld string     `json:"withheld,omitempty"`
+	Note     string     `json:"note,omitempty"`
 }
 
 // summary is what every turn of the chat sees of w.
@@ -317,6 +323,30 @@ func clipped(text string, n int) string {
 
 // callWorkers answers a call of a lead's tool for workers.
 func (s *service) callWorkers(ctx context.Context, c Call) (any, error) {
+	value, err := s.workerCall(ctx, c)
+	if err != nil {
+		return nil, told(ctx, c.Bot, err)
+	}
+	return value, nil
+}
+
+// told is err in words for a bot: a refusal as it is, and anything else,
+// which may name what is on this PC, kept to the log.
+func told(ctx context.Context, bot string, err error) error {
+	refusals := []errorx.Kind{
+		errorx.KindInvalidArgument, errorx.KindNotFound, errorx.KindAlreadyExists,
+		errorx.KindPermissionDenied, errorx.KindFailedPrecondition, errorx.KindResourceExhausted,
+	}
+	if errors.Is(err, errArguments) || slices.ContainsFunc(refusals, func(k errorx.Kind) bool {
+		return errorx.IsKind(err, k)
+	}) {
+		return err
+	}
+	slog.WarnContext(ctx, "a tool for workers failed", "bot", bot, "error", err)
+	return errorx.New(errorx.KindUnavailable, "the hub could not do that now: try again in a while")
+}
+
+func (s *service) workerCall(ctx context.Context, c Call) (any, error) {
 	t, err := s.leadTurn(ctx, c)
 	if err != nil {
 		return nil, err
@@ -359,34 +389,58 @@ func (s *service) callWorkers(ctx context.Context, c Call) (any, error) {
 			return nil, err
 		}
 		w, err := s.workers.Workers.Stop(ctx, d.ID, worker.WhyByLead)
-		return summary(w), err
+		return ended(ctx, w, err)
 	default:
 		if err := mayUse(t, &d.Worker, actDismiss); err != nil {
 			return nil, err
 		}
+		if d.State == worker.StateDismissed {
+			return summary(d.Worker), nil
+		}
 		w, err := s.workers.Workers.Dismiss(ctx, d.ID, worker.WhyByLead)
-		return summary(w), err
+		return ended(ctx, w, err)
 	}
+}
+
+// ended answers a stop or a dismissal. Where w stands ended and something
+// after it failed, the act is done: the answer says so and what is left.
+func ended(ctx context.Context, w worker.Worker, err error) (any, error) {
+	if err != nil && w.ID == "" {
+		return nil, err
+	}
+	out := summary(w)
+	if err != nil {
+		slog.WarnContext(ctx, "a worker ended, and what follows it did not", "worker", w.ID, "error", err)
+		out.Note = "It is done. Taking back what the worker was lent is not finished yet; the hub goes on with it."
+	}
+	return out, nil
 }
 
 // leadTurn is the turn c comes from, as it stands now.
 func (s *service) leadTurn(ctx context.Context, c Call) (markedTurn, error) {
-	var t markedTurn
-	var err error
-	if t.LeadTurn, err = s.workers.Turns.Turn(ctx, c.Bot, c.Task); err != nil {
-		return t, errorx.Wrap(err, "read who began this task, so no worker is touched")
+	stands, err := s.workers.Turns.TurnStands(ctx, c.Bot, c.Task)
+	if err != nil {
+		return markedTurn{}, errorx.Wrap(err, "read who began this task, so no worker is touched")
 	}
-	if t.Chat == "" {
-		t.Restricted = true
+	t := markedTurn{
+		Chat: stands.Chat, Restricted: stands.Restricted || stands.Chat == "", Beginner: stands.Beginner,
+		WokenBy: stands.Workers, Isolation: stands.Isolation,
 	}
-	t.Marks, err = s.messages.TurnMarked(ctx, c.Bot, c.Task)
+	if stands.WorkersMark && len(stands.Workers) == 1 {
+		t.Sole = stands.Workers[0]
+	}
+	switch {
+	case stands.Beginner.Kind == worker.BeginnerGiven && !stands.OnlyOwner:
+		t.Beginner, t.Refused = worker.Beginner{}, "others than your owner asked for this work."
+	case !stands.IsolationKnown:
+		t.Beginner, t.Refused = worker.Beginner{}, "how your isolation stands in this task is not known."
+	}
+	marks, err := s.messages.TurnMarked(ctx, c.Bot, c.Task)
 	if err != nil {
 		return t, errorx.Wrap(err, "read the marks of this turn")
 	}
-	if t.Restricted {
-		return t, errNoWorkers
-	}
-	return t, nil
+	t.Marks = stands.Marks | marks
+	return t, mayUse(t, nil, actSee)
 }
 
 // checkName is why name is no worker's name. It is shown to turns that
@@ -425,6 +479,11 @@ func (s *service) startWorker(ctx context.Context, c Call, t markedTurn) (any, e
 	}
 	if err := checkWords(a.Work); err != nil {
 		return nil, err
+	}
+	if a.Model != "" {
+		if err := s.workers.Models.OffersModel(ctx, c.Bot, a.Model); err != nil {
+			return nil, err
+		}
 	}
 	var given []worker.Item
 	if len(a.Secrets) > 0 {
@@ -538,7 +597,12 @@ func (s *service) takeWords(ctx context.Context, c Call, t markedTurn, w worker.
 	if err := s.mayTake(ctx, c, w.Marks); err != nil {
 		return err
 	}
-	return s.markFrom(ctx, c, w.Marks, w.ID)
+	// The wake by w alone bears its mark already: marked again, the mark
+	// would no longer read as w's alone.
+	if t.Sole == w.ID && w.Marks&^t.Marks == 0 {
+		return nil
+	}
+	return s.mark(ctx, c, w.Marks)
 }
 
 func (s *service) listWorkers(ctx context.Context, c Call, t markedTurn) (any, error) {
@@ -551,12 +615,25 @@ func (s *service) listWorkers(ctx context.Context, c Call, t markedTurn) (any, e
 	}
 	// What the turn may use is judged by the marks it began the call with,
 	// so that no worker listed first decides what is shown of another.
-	listed := []workerSummary{}
+	older := -listedDismissed
 	for _, w := range all {
+		if w.State == worker.StateDismissed {
+			older++
+		}
+	}
+	listed, given := []workerSummary{}, []string{}
+	for _, w := range all {
+		if w.State == worker.StateDismissed && older > 0 {
+			older--
+			continue
+		}
 		one := summary(w)
 		err := mayUse(t, &w, actRead)
 		if err == nil && w.State != worker.StateDismissed {
-			err = s.listed(ctx, c, t, w, &one)
+			var turn string
+			if turn, err = s.listed(ctx, c, t, w, &one); turn != "" {
+				given = append(given, turn)
+			}
 		}
 		switch {
 		case errorx.IsKind(err, errorx.KindPermissionDenied):
@@ -566,17 +643,32 @@ func (s *service) listWorkers(ctx context.Context, c Call, t markedTurn) (any, e
 		}
 		listed = append(listed, one)
 	}
+	s.gaveResults(ctx, c.Bot, given)
 	return map[string][]workerSummary{"workers": listed}, nil
 }
 
-// listed fills into one the words of w, once the turn has its marks.
-func (s *service) listed(ctx context.Context, c Call, t markedTurn, w worker.Worker, one *workerSummary) error {
+// gaveResults keeps that bot was given how turns ended. Where that is not
+// kept the answer stands, and a wake may tell of them again.
+func (s *service) gaveResults(ctx context.Context, bot string, turns []string) {
+	if len(turns) == 0 {
+		return
+	}
+	if err := s.workers.Turns.WorkerRead(ctx, bot, turns); err != nil {
+		slog.WarnContext(ctx, "that a lead read its workers' turns was not kept", "bot", bot, "error", err)
+	}
+}
+
+// listed fills into one the words of w, once the turn has its marks, and
+// answers the turn whose result it filled in.
+func (s *service) listed(
+	ctx context.Context, c Call, t markedTurn, w worker.Worker, one *workerSummary,
+) (string, error) {
 	d, err := s.workers.Workers.Read(ctx, w.ID)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if err := s.takeWords(ctx, c, t, d.Worker); err != nil {
-		return err
+		return "", err
 	}
 	one.Why = string(d.Why)
 	if i := len(d.Questions) - 1; i >= 0 && d.Questions[i].Answered.IsZero() {
@@ -585,10 +677,10 @@ func (s *service) listed(ctx context.Context, c Call, t markedTurn, w worker.Wor
 	for _, turn := range slices.Backward(d.Turns) {
 		if turn.State == worker.TurnEnded {
 			one.Result = clipped(turn.Result, shownWords)
-			break
+			return turn.ID, nil
 		}
 	}
-	return nil
+	return "", nil
 }
 
 type workerTurnRead struct {
@@ -634,7 +726,11 @@ func (s *service) readWorker(ctx context.Context, c Call, t markedTurn, d worker
 	for _, i := range d.Given {
 		out.Given = append(out.Given, i.Name)
 	}
+	var given []string
 	for _, turn := range d.Turns[max(0, len(d.Turns)-readTurns):] {
+		if turn.State == worker.TurnEnded {
+			given = append(given, turn.ID)
+		}
 		out.Turns = append(out.Turns, workerTurnRead{
 			Words: clipped(turn.Words, shownWords), State: string(turn.State),
 			Result: clipped(turn.Result, readWords), Failed: string(turn.Failed),
@@ -645,6 +741,7 @@ func (s *service) readWorker(ctx context.Context, c Call, t markedTurn, d worker
 			Question: clipped(q.Text, readWords), Answer: clipped(q.Answer, shownWords),
 		})
 	}
+	s.gaveResults(ctx, c.Bot, given)
 	return out, nil
 }
 

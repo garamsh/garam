@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"slices"
 	"sync"
 	"time"
 
@@ -254,6 +255,13 @@ func (s *Service) Ask(ctx context.Context, sideBot, turn, question string) error
 	w, err := s.InTurn(ctx, sideBot, turn)
 	if err != nil {
 		return err
+	}
+	asked, err := s.repository.Questions(ctx, w.ID)
+	if err != nil {
+		return err
+	}
+	if slices.ContainsFunc(asked, func(q Question) bool { return q.Turn == turn }) {
+		return ErrAsked
 	}
 	return s.repository.Ask(ctx, Question{ID: drawn("q"), Worker: w.ID, Turn: turn, Text: question, Asked: s.now()})
 }

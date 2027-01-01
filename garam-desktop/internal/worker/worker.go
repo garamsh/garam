@@ -97,7 +97,9 @@ type Event struct {
 
 // Errors of the workers.
 var (
-	ErrUnknown   = errorx.New(errorx.KindNotFound, "there is no such worker")
+	ErrUnknown = errorx.New(errorx.KindNotFound, "there is no such worker")
+	// ErrAsked is a second question of one turn.
+	ErrAsked     = errorx.New(errorx.KindFailedPrecondition, "you have asked in this turn already: end it")
 	ErrNameTaken = errorx.New(errorx.KindAlreadyExists, "a worker of this chat has that name")
 	// ErrState is what cannot happen to a worker as it stands.
 	ErrState = errorx.New(errorx.KindFailedPrecondition, "the worker does not stand so that this can happen")

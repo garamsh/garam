@@ -120,10 +120,11 @@ and its press, and garam-server serves none of them yet
 A call takes a bot's token alone, and no bot's token takes an operation
 that sets a value or presses an ask.
 
-Decided, not built: the contract has the operations of garam's own Slack
-app, those of a member's own link and of the channels a bot is called
-in, and garam-server serves none of them yet
+The contract has the operations of garam's own Slack app
 ([ADR-0485](./adr/0485-garams-own-slack-app-lets-a-linked-member-call-a-bot-from-a-channel-as-given-work-everybody-elses-words-stay-outside-words-and-what-was-read-goes-within-three-days.md)).
+Those of a member's own link are served, and the desktop reads and ends
+it. Decided, not built: those of the channels a bot is called in, which
+garam-server does not serve yet.
 None takes a bot's token, and a link is started and completed by one
 browser's session alone. A run and an Inbox row have the kind `slack`,
 whose words are answered to who called and to the bot in that run. What

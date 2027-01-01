@@ -678,6 +678,20 @@ The app around them is [desktop-app.md](./desktop-app.md).
   says there why a sign-in did not connect. Notion's search can reach
   other apps connected to that Notion, and a call believed read-only
   still sends its search words out.
+- Below them stands a Slack row for each of the person's organizations
+  that connected a workspace, and none of one that did not or whose link
+  could not be read
+  ([ADR-0485](./adr/0485-garams-own-slack-app-lets-a-linked-member-call-a-bot-from-a-channel-as-given-work-everybody-elses-words-stay-outside-words-and-what-was-read-goes-within-three-days.md)
+  decision 3). It links the person's own Slack account: the app opens the
+  console's page, which begins the link in that browser's session, with
+  the organization and the account the app is signed in as in the
+  address and nothing that links whoever opens it. It reads
+  `getMySlackLink` every two seconds until the account is there, a try
+  that began since has failed, the person cancels or ten minutes are
+  over, and says each failure in its own words. Canceling ends the wait
+  and not what the browser began. The row's menu ends the link, after a
+  dialog that says what follows. The app holds no token and no ID of
+  Slack's.
 - The hub lists a connector's tools (name, description and the JSON
   Schema of their arguments) and calls one with arguments, through
   `internal/connectors/mcp/` over MCP's streamable HTTP transport

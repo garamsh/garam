@@ -1663,9 +1663,12 @@ developer-mode on|off` under a polkit action of its own, which asks
   daemon again after the restart and says so where it still runs in
   developer mode because `daemon.env` gives the flag.
 - A web page opens a seat request with
-  `garam://inbox/seat/<organization>/<request id>`, which the packages
-  register. The app shows the Inbox, with the request selected where it
-  is one that waits for the person, and does nothing else; an address
+  `garam://inbox/seat/<organization>/<request id>`, and the person's own
+  Slack account with `garam://settings/slack/<organization>`
+  ([ADR-0489](./adr/0489-a-web-page-opens-the-slack-row-of-the-desktops-settings-by-a-second-garam-address-that-only-moves-the-screen.md)).
+  The packages register the scheme. The app shows the Inbox, with the
+  request selected where it is one that waits for the person, or
+  Settings, Connectors, at that row, and does nothing else; an address
   of another shape does nothing. It
   waits while a sign-in, a new bot or the first bot's screen is up, a
   dialog is open, a typed field holds its text or the caret is in an

@@ -16,7 +16,7 @@ import (
 
 // mover fails its moves with fails, in turn, and then makes them.
 type mover struct {
-	moves int
+	moves  int
 	fails  []error
 	failed bool
 }

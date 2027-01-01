@@ -4,7 +4,7 @@
 # Two movers reach this line. Dependabot proposes a newer tag or a republished digest
 # under the same tag, rewriting tag and digest together (`.github/dependabot.yml`);
 # `kubebuilder alpha update` brings a newer scaffold's tag as a conflict here.
-# go.mod's go directive is 1.27.4 (the api module it requires is), so the builder is that release.
+# go.mod's go directive is 1.27.5 (the api module it requires is), so the builder is that release.
 FROM mirror.gcr.io/library/golang:1.27.5-alpine3.24@sha256:73ccbb50bd7aee45389a12248d61e76f144a841429551fd6208201b535b09868 AS builder
 ARG TARGETOS
 ARG TARGETARCH

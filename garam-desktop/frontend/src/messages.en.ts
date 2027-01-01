@@ -150,6 +150,12 @@ export const en = {
   "transcript.signInLost": "The login was lost, so this stopped",
   "transcript.balanceEmpty":
     "This key has too little credit. Top it up, then send again.",
+  "transcript.orgBalanceEmpty":
+    "The bot could not answer: the API credit it runs on is used up. Tell your organization’s administrator",
+  "transcript.orgKeyRefused":
+    "The bot could not answer: the key it runs on was refused. Tell your organization’s administrator",
+  "transcript.orgUsageLimit":
+    "The bot could not answer: its AI reached a usage limit. Send it again later",
   "transcript.keyRefused": "This key can’t be used.",
   "transcript.changeKey": "Change the key",
   "transcript.keyLimit":

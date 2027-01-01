@@ -144,6 +144,9 @@ export interface UnreadChat {
   name: string;
   message: string;
   body: string;
+  // What the bot's task failed for, where body is only an English sentence
+  // of it.
+  failed?: string;
   unread: number;
   // Whether the other one wrote the last message.
   fromBot: boolean;
@@ -214,6 +217,7 @@ export function useUnreadChats(
         bot: one.with,
         message: one.lastId ?? "",
         body: one.lastBody ?? "",
+        failed: one.lastFailure,
         unread: one.unread,
         fromBot: one.lastSender === one.with,
         source: one.org,

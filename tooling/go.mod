@@ -5,7 +5,7 @@
 // proposes their bumps. Its one program is skills-catalog/.
 module github.com/garamsh/garam/tooling
 
-go 1.27.4
+go 1.27.5
 
 tool (
 	github.com/loeffel-io/ls-lint/v2/cmd/ls_lint

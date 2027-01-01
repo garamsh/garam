@@ -29,7 +29,9 @@ type streamLine struct {
 	Errors []string `json:"errors"`
 	// APIErrorStatus is the status of the model API's refusal that the final `result` line ended on.
 	APIErrorStatus int `json:"api_error_status"`
-	Message        struct {
+	// Error is the kind the harness gives the refusal, on the line of its notice of it.
+	Error   string `json:"error"`
+	Message struct {
 		// Model is the model that wrote the line, noticeModel for one the harness wrote itself.
 		Model string `json:"model"`
 		// Content is an array of blocks, or a string for a user line that replays a prompt.
@@ -153,6 +155,10 @@ type stream struct {
 	said    string
 	skipped bool
 
+	// refusal is the kind of the model API's refusal that the harness's last line said, empty for a
+	// line that said none.
+	refusal string
+
 	// usage is what the harness last said of its account's usage limits.
 	usage *v1alpha1.Usage
 
@@ -236,9 +242,7 @@ func (s *stream) read(raw []byte, emit func(v1alpha1.Event)) error {
 		s.resulted, s.suggestion = true, ""
 		if line.IsError || line.Subtype != "success" {
 			s.end.Outcome, s.end.Reason = v1alpha1.OutcomeFailed, failure(line)
-			if line.APIErrorStatus == http.StatusUnauthorized {
-				s.end.Cause = v1alpha1.CauseCredentialRefused
-			}
+			s.end.Cause = causeOf(s.refusal, line.APIErrorStatus)
 		} else if s.skipped && line.Result != "" && line.Result != s.said {
 			// The line that said the answer may be the one skipped, and the result repeats it.
 			emit(v1alpha1.Event{Type: v1alpha1.EventMessage, Text: line.Result})
@@ -247,6 +251,9 @@ func (s *stream) read(raw []byte, emit func(v1alpha1.Event)) error {
 		return nil
 	}
 	s.turn()
+	if line.ParentToolUseID == "" {
+		s.refusal = line.Error
+	}
 	bs, err := blocks(line.Message.Content)
 	if err != nil {
 		return err
@@ -268,6 +275,7 @@ func (s *stream) read(raw []byte, emit func(v1alpha1.Event)) error {
 				s.said, s.skipped = e.Text, false
 			}
 			notice := line.Message.Model == noticeModel
+			e.Notice = notice && e.Type == v1alpha1.EventMessage
 			if notice && s.hold {
 				s.notices = append(s.notices, e)
 				continue
@@ -419,6 +427,29 @@ func splitTool(name string) (server, tool string) {
 	}
 
 	return server, tool
+}
+
+// The kinds Claude Code gives a refusal of the model API, read from release 2.1.358.
+const (
+	refusedBilling = "billing_error"
+	refusedRate    = "rate_limit"
+)
+
+// causeOf is what the model API's refusal that ended a turn means for the account: by the kind the
+// harness gives it, and by its status where that says none. A 400 is of many things, a spent credit
+// among them, which its kind alone tells apart. The kind authentication_failed is a 403's too, of a
+// credential that is taken and may not do this, so a refused credential is told by its status.
+func causeOf(kind string, status int) v1alpha1.Cause {
+	switch {
+	case kind == refusedBilling || status == http.StatusPaymentRequired:
+		return v1alpha1.CauseBalanceEmpty
+	case kind == refusedRate || status == http.StatusTooManyRequests:
+		return v1alpha1.CauseUsageLimit
+	case status == http.StatusUnauthorized:
+		return v1alpha1.CauseCredentialRefused
+	}
+
+	return ""
 }
 
 func failure(line streamLine) string {

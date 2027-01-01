@@ -8,6 +8,7 @@ import type { ReactNode, Ref } from "react";
 
 import { accountLabel } from "../auth/accounts";
 import type { MessageTasks } from "./ChatTasks";
+import { failedWord } from "./failed";
 import { Disclosure } from "../components/Disclosure";
 import type { Entry } from "../core/hub";
 import { useFormat, useT } from "../i18n";
@@ -165,6 +166,11 @@ export function Transcript({
     const keyRefused = entry.task === "failed" && entry.reason === "keyRefused";
     const under = below?.(entry);
     const why = refused(entry);
+    const failure = failedWord(entry.failure?.reason);
+    const failed = failure && (
+      <span className="text-xs text-danger">{t(failure)}</span>
+    );
+    const unsaid = !!failure && !!entry.failure?.alone;
     // A bot's files stand with its words, over the time and the
     // actions; the reader's own stay under the bubble.
     const files = entry.files && entry.files.length > 0 && (
@@ -215,6 +221,8 @@ export function Transcript({
         >
           {entry.body}
         </Disclosure>
+      ) : unsaid ? (
+        failed
       ) : theirs && files ? (
         <div className="flex flex-col gap-2">
           <Markdown text={entry.body} />
@@ -310,6 +318,7 @@ export function Transcript({
             </span>
           )}
           {spent && <span className="text-xs text-danger">{t(spent)}</span>}
+          {!unsaid && failed}
           {why && <span className="text-xs text-danger">{t(why)}</span>}
           {keyRefused && !why && (
             <>
@@ -369,7 +378,7 @@ export function Transcript({
         </>
       ),
       below: under,
-      text: woke ? undefined : entry.body,
+      text: woke ? undefined : unsaid ? t(failure) : entry.body,
     };
   });
   return (

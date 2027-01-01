@@ -51,6 +51,25 @@ function mount(notifications = kinds(true)) {
   return { read, open, unmount };
 }
 
+test("says what an organization's bot's task failed for in the reader's words", async () => {
+  const { read } = mount();
+  await read(answered(chat("mira", "1")));
+
+  await read({
+    chats: [
+      { ...chat("mira", "2"), failed: "balanceEmpty" },
+      { ...chat("noa", "3"), failed: "laterReason" },
+    ],
+    sources: [""],
+  });
+
+  expect(
+    screen.getByText(/the API credit it runs on is used up/),
+  ).toBeDefined();
+  expect(screen.queryByText("said 2")).toBeNull();
+  expect(screen.getByText("said 3")).toBeDefined();
+});
+
 test("tells what is written after the first look, one toast a bot", async () => {
   const { read, open } = mount();
   await read(answered(chat("mira", "1")));

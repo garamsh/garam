@@ -1,6 +1,7 @@
 package bot_test
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -50,6 +51,8 @@ type chatFake struct {
 	replies map[string]string
 	// suggestions is the suggestion posted with each turn's answer, where one was.
 	suggestions map[string]string
+	// failures is the failure posted with each turn's answer, as it was written, where one was.
+	failures map[string]string
 	// cursors is the cursor each poll named.
 	cursors  []string
 	statuses []int
@@ -174,14 +177,20 @@ func (g *garam) chatReply(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"kind":"unauthenticated","message":"refused"}`, http.StatusUnauthorized)
 		return
 	}
-	var submitted struct{ Body, Suggestion string }
+	var submitted struct {
+		Body, Suggestion string
+		Failure          json.RawMessage
+	}
 	if err := json.NewDecoder(r.Body).Decode(&submitted); err != nil {
 		http.Error(w, `{"kind":"invalid_argument","message":"body"}`, http.StatusBadRequest)
 		return
 	}
 	g.mu.Lock()
 	if g.chat.replies == nil {
-		g.chat.replies = map[string]string{}
+		g.chat.replies, g.chat.failures = map[string]string{}, map[string]string{}
+	}
+	if submitted.Failure != nil {
+		g.chat.failures[r.PathValue("turn")] = string(submitted.Failure)
 	}
 	g.chat.replies[r.PathValue("turn")] = submitted.Body
 	if submitted.Suggestion != "" {
@@ -330,9 +339,73 @@ func TestChatSource_AnswersATaskThatSaidNothingWithHowItEnded(t *testing.T) {
 	m, err := chat.Next(t.Context())
 	require.NoError(t, err)
 
-	require.NoError(t, chat.Answer(t.Context(), m, agent.OutcomeFailed, " "))
+	require.NoError(t, chat.Answer(t.Context(), m, bot.Ended{Outcome: agent.OutcomeFailed, Said: " "}))
 	_, replies := g.chatRecord()
 	assert.Equal(t, "The task ended failed without an answer.", replies["turn-1"])
+}
+
+// The engine's own words of a refusal are of the account that pays for it, and go to nobody.
+func TestChatSource_SaysWhatATaskFailedForAndNotTheEnginesWordsOfIt(t *testing.T) {
+	const notice = "Credit balance is too low"
+	for name, c := range map[string]struct {
+		events  []agent.Event
+		cause   agent.Cause
+		outcome agent.Outcome
+		reply   string
+		failure string
+	}{
+		"a spent credit": {
+			events: []agent.Event{{Text: notice, Notice: true}}, cause: agent.CauseBalanceEmpty,
+			reply: "I could not do this: the API credit I run on is used up.", failure: `{"reason":"balanceEmpty","alone":true}`,
+		},
+		"a refused key": {
+			events: []agent.Event{{Text: notice, Notice: true}}, cause: agent.CauseCredentialRefused,
+			reply: "I could not do this: the credential I run on was refused.", failure: `{"reason":"credentialRefused","alone":true}`,
+		},
+		"a usage limit after the model spoke": {
+			events: []agent.Event{{Text: "I looked at "}, {Text: "the report.", Continued: true}, {Text: "Now the next."}, {Text: notice, Notice: true}},
+			cause:  agent.CauseUsageLimit,
+			reply:  "I looked at the report.\n\nNow the next.", failure: `{"reason":"usageLimit","alone":false}`,
+		},
+		"a failure the engine does not explain": {
+			events: []agent.Event{{Text: notice, Notice: true}},
+			reply:  notice,
+		},
+		"a cause this release does not know": {
+			events: []agent.Event{{Text: notice, Notice: true}}, cause: "laterCause",
+			reply: notice,
+		},
+		"a task that did not fail": {
+			events: []agent.Event{{Text: "done"}}, cause: agent.CauseUsageLimit, outcome: agent.OutcomeCompleted,
+			reply: "done",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			g := startGaram(t)
+			place, adapter := startAdapter(t), &told{}
+			place.mu.Lock()
+			place.adapter = adapter
+			place.mu.Unlock()
+			out := &logs{}
+			runDriverOn(t, place, driverBot(agentfake.Harness), chatBot(t, g, out), &sleeps{}, out)
+			g.chatPost(turn{id: "turn-1", sender: person, body: "ping"})
+			require.Eventually(t, adapter.runs1("turn-1"), 10*time.Second, time.Millisecond)
+
+			for _, e := range c.events {
+				e.Type = agent.EventMessage
+				adapter.add(e)
+			}
+			adapter.add(agent.Event{Type: agent.EventTaskDone, Outcome: cmp.Or(c.outcome, agent.OutcomeFailed), Cause: c.cause})
+
+			require.Eventually(t, func() bool { _, replies := g.chatRecord(); return replies["turn-1"] != "" }, 10*time.Second, time.Millisecond)
+			_, replies := g.chatRecord()
+			assert.Equal(t, c.reply, replies["turn-1"])
+			g.mu.Lock()
+			defer g.mu.Unlock()
+			assert.Equal(t, c.failure, g.chat.failures["turn-1"])
+			assert.NotContains(t, out.String(), notice, "the engine's words are logged")
+		})
+	}
 }
 
 func TestChatSource_GivesATurnClaimedForAPollItsCallerStoppedWaitingOnAtTheNextAsk(t *testing.T) {

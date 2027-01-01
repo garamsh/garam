@@ -1,6 +1,6 @@
 module github.com/garamsh/garam/garam-cli
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/garamsh/garam/lib/errorx v0.0.0-00010101000000-000000000000

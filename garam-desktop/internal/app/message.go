@@ -232,6 +232,16 @@ func clusterMessage(m account.ChatMessage, bot string) message.Message {
 	return out
 }
 
+// clusterEntry is m of the owner's chat with bot as a conversation shows
+// it.
+func clusterEntry(m account.ChatMessage, bot string) message.Entry {
+	entry := message.Entry{Message: clusterMessage(m, bot)}
+	if f := m.Failure; f != nil {
+		entry.Failure = &message.Failure{Reason: f.Reason, Alone: f.Alone}
+	}
+	return entry
+}
+
 // NewMessageService returns the service over messages.
 func NewMessageService(messages message.Service) *MessageService {
 	return &MessageService{messages: messages}
@@ -493,7 +503,7 @@ func (s *MessageService) clusterConversation(ctx context.Context, org, bot strin
 	}
 	entries := make([]message.Entry, 0, len(said))
 	for _, m := range said {
-		entries = append(entries, message.Entry{Message: clusterMessage(m, bot)})
+		entries = append(entries, clusterEntry(m, bot))
 	}
 	if len(entries) > 0 {
 		entries[len(entries)-1].Suggestion = suggestion
@@ -526,7 +536,7 @@ func (s *MessageService) EarlierChat(ctx context.Context, bot, pageToken string)
 	}
 	page := ChatPage{Messages: make([]message.Entry, 0, len(said)), Next: next}
 	for _, m := range said {
-		page.Messages = append(page.Messages, message.Entry{Message: clusterMessage(m, bot)})
+		page.Messages = append(page.Messages, clusterEntry(m, bot))
 	}
 	return page, nil
 }

@@ -60,6 +60,9 @@ type CoworkTaskService struct {
 	// runs none.
 	errands Errands
 	pc      string
+	// moved says the personal tasks have left the pages, which are then
+	// written no more.
+	moved func() bool
 }
 
 // Errands is what the page asks of the errands this PC runs.
@@ -79,6 +82,12 @@ type CoworkTaskOption func(*CoworkTaskService)
 // and what waits for one taken at once.
 func WithErrands(errands Errands, pc string) CoworkTaskOption {
 	return func(s *CoworkTaskService) { s.errands, s.pc = errands, pc }
+}
+
+// WithMoved refuses every write of a personal task once moved says they
+// have left the pages: WorkTaskService writes them from then on.
+func WithMoved(moved func() bool) CoworkTaskOption {
+	return func(s *CoworkTaskService) { s.moved = moved }
 }
 
 // waits has an errand that the page has just made wait taken now, where
@@ -150,6 +159,20 @@ func mine[T any](s *CoworkTaskService, call func(*document.TaskService) (T, erro
 	return out, nil
 }
 
+// errUpdateNeeded refuses, in garam's own words and status, a write of
+// a task this PC no longer keeps as a page.
+var errUpdateNeeded = errorx.NewWithCode(errorx.KindFailedPrecondition, "app.update_needed",
+	"this task has moved: reload the app", nil)
+
+// write runs a call that writes the personal Cowork's tasks.
+func write[T any](s *CoworkTaskService, call func(*document.TaskService) (T, error)) (T, error) {
+	if s.moved != nil && s.moved() {
+		var none T
+		return none, &document.Refused{Status: http.StatusGone, Err: errUpdateNeeded}
+	}
+	return mine(s, call)
+}
+
 // PageTasks answers the tasks the body of the page draws a line for.
 func (s *CoworkTaskService) PageTasks(ctx context.Context, space, page string) ([]document.Task, error) {
 	if space != "" {
@@ -185,7 +208,7 @@ func (s *CoworkTaskService) Create(ctx context.Context, space string, d document
 	if space != "" {
 		return s.orgs.OrgCreateTask(ctx, space, d)
 	}
-	return mine(s, func(own *document.TaskService) (document.Task, error) {
+	return write(s, func(own *document.TaskService) (document.Task, error) {
 		return own.Give(ctx, participant.OwnerID, d)
 	})
 }
@@ -195,7 +218,7 @@ func (s *CoworkTaskService) Move(ctx context.Context, space, page string, d docu
 	if space != "" {
 		return s.orgs.OrgMoveTask(ctx, space, page, d)
 	}
-	return mine(s, func(own *document.TaskService) (document.Task, error) {
+	return write(s, func(own *document.TaskService) (document.Task, error) {
 		return own.Move(ctx, participant.OwnerID, page, d)
 	})
 }
@@ -205,7 +228,7 @@ func (s *CoworkTaskService) Defer(ctx context.Context, space, page string, until
 	if space != "" {
 		return s.orgs.OrgDeferTask(ctx, space, page, until)
 	}
-	_, err := mine(s, func(own *document.TaskService) (document.Task, error) {
+	_, err := write(s, func(own *document.TaskService) (document.Task, error) {
 		return own.Defer(ctx, participant.OwnerID, page, until)
 	})
 	return err
@@ -216,7 +239,7 @@ func (s *CoworkTaskService) Resume(ctx context.Context, space, page string) erro
 	if space != "" {
 		return s.orgs.OrgResumeTask(ctx, space, page)
 	}
-	_, err := mine(s, func(own *document.TaskService) (document.Task, error) {
+	_, err := write(s, func(own *document.TaskService) (document.Task, error) {
 		return own.Resume(ctx, participant.OwnerID, page)
 	})
 	return err
@@ -299,7 +322,7 @@ func (s *CoworkTaskService) Answer(ctx context.Context, space, page, question st
 	if space != "" {
 		return s.orgs.OrgAnswer(ctx, space, page, question, d)
 	}
-	return mine(s, func(own *document.TaskService) (document.TaskAnswered, error) {
+	return write(s, func(own *document.TaskService) (document.TaskAnswered, error) {
 		standing, err := own.Answer(ctx, participant.OwnerID, page, question, d)
 		if errors.Is(err, document.ErrAnswered) || errors.Is(err, document.ErrQuestionWithdrawn) {
 			return document.TaskAnswered{Settled: &standing}, nil
@@ -317,7 +340,7 @@ func (s *CoworkTaskService) Withdraw(ctx context.Context, space, page, question 
 	if space != "" {
 		return s.orgs.OrgWithdraw(ctx, space, page, question)
 	}
-	return mine(s, func(own *document.TaskService) (document.Task, error) {
+	return write(s, func(own *document.TaskService) (document.Task, error) {
 		return own.Withdraw(ctx, participant.OwnerID, page, question)
 	})
 }
@@ -484,7 +507,7 @@ func (s *CoworkTaskService) ReadNotice(ctx context.Context, fromServer bool, id 
 	if fromServer {
 		return s.orgs.ReadOrgNotice(ctx, id)
 	}
-	_, err := mine(s, func(own *document.TaskService) (struct{}, error) {
+	_, err := write(s, func(own *document.TaskService) (struct{}, error) {
 		return struct{}{}, own.ReadNotices(ctx, participant.OwnerID, []string{id}, "")
 	})
 	return err

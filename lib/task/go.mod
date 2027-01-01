@@ -1,6 +1,6 @@
 module github.com/garamsh/garam/lib/task
 
-go 1.27.4
+go 1.27.5
 
 replace github.com/garamsh/garam/lib/errorx => ../errorx
 

@@ -6,7 +6,7 @@ import (
 )
 
 // SpecRelease is the release of v1alpha1's specification this package states.
-const SpecRelease = "0.21.0"
+const SpecRelease = "0.22.0"
 
 // Version is the version of the protocol these types speak.
 const Version = "agent/v1alpha1"
@@ -278,9 +278,17 @@ const (
 // from its words. A caller treats one it does not know as none.
 type Cause string
 
-// CauseCredentialRefused: the provider refused the credential the task's model requests carried
-// (EVT-4). Since 0.20.0.
-const CauseCredentialRefused Cause = "credentialRefused"
+// The causes (EVT-4).
+const (
+	// CauseCredentialRefused: the provider refused the credential the task's model requests carried.
+	// Since 0.20.0.
+	CauseCredentialRefused Cause = "credentialRefused"
+	// CauseBalanceEmpty: the credit of the account the model requests are paid from is spent. Since
+	// 0.22.0.
+	CauseBalanceEmpty Cause = "balanceEmpty"
+	// CauseUsageLimit: the provider takes no more requests of the account for now. Since 0.22.0.
+	CauseUsageLimit Cause = "usageLimit"
+)
 
 // Event is one thing a session did.
 type Event struct {
@@ -292,9 +300,12 @@ type Event struct {
 	Text string `json:"text,omitempty"`
 	// Continued is true for an EventMessage whose text goes on from the message event before it of
 	// the same task and parent, joined with nothing between (STEP-3). Since 0.17.0.
-	Continued bool        `json:"continued,omitempty"`
-	Call      *ToolCall   `json:"call,omitempty"`
-	Result    *ToolResult `json:"result,omitempty"`
+	Continued bool `json:"continued,omitempty"`
+	// Notice is true for an EventMessage whose text is the harness's own and not the model's, such as
+	// what stopped the turn (EVT-5). Since 0.22.0.
+	Notice bool        `json:"notice,omitempty"`
+	Call   *ToolCall   `json:"call,omitempty"`
+	Result *ToolResult `json:"result,omitempty"`
 	// Update is an EventToolUpdate's. Since 0.16.0.
 	Update *ToolUpdate `json:"update,omitempty"`
 	// Outcome and Reason are an EventTaskDone's.

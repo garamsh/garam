@@ -298,6 +298,12 @@ export enum ConnectorState {
      * an MCP server.
      */
     ConnectorNoAnswer = "noAnswer",
+
+    /**
+     * ConnectorRejected is a service that answered a sign-in's start
+     * with an error.
+     */
+    ConnectorRejected = "rejected",
 };
 
 /**

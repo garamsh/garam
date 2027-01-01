@@ -37,7 +37,8 @@ import { withoutFiles, withoutTasks } from "./coworkModel";
 import { useT } from "../i18n";
 import { InColumn } from "../menu/ListColumn";
 import { Toast, type Undoable } from "../components/Toast";
-import { SharedGroup, SharedPageScreen, useSharedWithMe } from "./SharedWithMe";
+import { SharedPageScreen } from "./SharedPageScreen";
+import { SharedGroup, useSharedWithMe } from "./SharedWithMe";
 import { useRead } from "../lib/useRead";
 import { type Place, keptFor, type CoworkOpening } from "./coworkKept";
 import { useFavorites } from "./useFavorites";
@@ -503,6 +504,8 @@ export function SpaceCowork({
             <SharedPageScreen
               key={place.share}
               calls={core.sharedWithMe}
+              comments={core.comments}
+              replies={core.tasks}
               share={place.share}
               go={go}
               gone={() => {

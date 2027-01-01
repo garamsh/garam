@@ -1136,6 +1136,13 @@ export interface SharedPage {
     "name": string;
     "body"?: string;
     "changedAt": string;
+
+    /**
+     * Version is what an edit is written over.
+     */
+    "version": number;
+    "role": ShareRole;
+    "commentsState"?: CommentsState | null;
 }
 
 /**

@@ -47,8 +47,9 @@ export interface NewConnector {
 }
 
 /**
- * SignIn is a sign-in the owner finishes at the provider: the code to
- * enter and where.
+ * SignIn is a sign-in the owner finishes at the provider: where, and the
+ * code to enter there, empty where the sign-in is by a code the provider
+ * sends back to this PC.
  */
 export interface SignIn {
     "id": string;
@@ -68,11 +69,6 @@ export interface SignInProgress {
      * Connector is set where State is done.
      */
     "connector"?: Connector | null;
-
-    /**
-     * Detail says why a sign-in failed. It holds no token.
-     */
-    "detail": string;
 }
 
 /**
@@ -113,7 +109,13 @@ export enum SignInState {
     SignInCancelled = "cancelled",
 
     /**
-     * SignInFailed is a sign-in that failed otherwise; Detail says why.
+     * SignInRejected is a sign-in the service answered with an error.
+     */
+    SignInRejected = "rejected",
+
+    /**
+     * SignInFailed is a sign-in that failed otherwise, as where the
+     * service was not reached.
      */
     SignInFailed = "failed",
 };

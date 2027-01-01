@@ -63,6 +63,11 @@ jobs:
           # Test results are cached only without -count=1.
           GO_TEST_COUNT: ''
         run: tooling/ci/warm.sh root
+      # The zips the modules were unpacked from are over half of what the
+      # cache holds once compressed, and no build reads them again: go
+      # reads the unpacked folders and the hashes beside them.
+      - if: steps.go.outputs.cache-hit != 'true'
+        run: find "$(go env GOMODCACHE)/cache/download" -name '*.zip' -delete
       - if: steps.go.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -78,12 +83,16 @@ jobs:
         with:
           go-version-file: bot/go.mod
           cache: false
+      # Looked up and never downloaded, as go-root is above.
       - id: go
         uses: ./.github/actions/restore-cache
         with:
           name: go-bot
+          lookup-only: 'true'
       - if: steps.go.outputs.cache-hit != 'true'
         run: tooling/ci/warm.sh bot
+      - if: steps.go.outputs.cache-hit != 'true'
+        run: find "$(go env GOMODCACHE)/cache/download" -name '*.zip' -delete
       - if: steps.go.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -119,3 +128,19 @@ jobs:
         with:
           path: ${{ steps.gradle.outputs.path }}
           key: ${{ steps.gradle.outputs.key }}
+
+  # Leaves the newest of each cache on `dev` and deletes the older ones,
+  # which no restore takes. Past the repository's 10 GB GitHub drops what
+  # runs still read.
+  prune:
+    needs: [root, bot, mobile]
+    if: ${{ !cancelled() && github.event_name == 'push' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: tooling/ci/cache-prune.sh

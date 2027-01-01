@@ -29,6 +29,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "botConnectors.add": "추가",
   "botConnectors.blocked": "조직에서 막아 이 봇은 쓸 수 없습니다.",
   "botConnectors.github": "저장소와 이슈를 읽고 씁니다",
+  "botConnectors.notion": "페이지를 읽고 씁니다",
   "botConnectors.notIsolated":
     "격리하지 않은 봇이라 묻지 않고 씁니다. 물어보게 하려면 격리를 켜 주세요.",
   "botConnectors.signInAgain": "다시 로그인해야 씁니다",

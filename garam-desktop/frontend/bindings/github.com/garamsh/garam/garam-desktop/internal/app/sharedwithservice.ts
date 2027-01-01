@@ -16,6 +16,13 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as document$0 from "../document/models.js";
 
 /**
+ * Change writes the body of a shared page over version.
+ */
+export function Change(share: string, body: string, version: number): $CancellablePromise<document$0.SharedPage> {
+    return $Call.ByID(1322450500, share, body, version);
+}
+
+/**
  * Export answers one shared page as a file.
  */
 export function Export(share: string, format: document$0.ExportFormat): $CancellablePromise<document$0.ExportFile> {

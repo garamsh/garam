@@ -416,7 +416,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		materialPrincipals{participants: participants, registered: registered}, documentAuthors{documents: documents}, parts.Now)
 	recorder.material = handled
 	connected := connectors.NewService(connectorsqlite.New(db), parts.Keyring, permissions, messages,
-		connectormcp.New(), oauth.New(), connectors.GitHub)
+		connectormcp.New(), oauth.New(), connectors.GitHub, connectors.Notion)
 	// The model usage the egress gateway records is read from its records
 	// while the app runs (bot ADR 0096), and the tokens of the day are
 	// kept, which hold the owner's limits (ADR-0444).

@@ -24,6 +24,7 @@ import (
 	"github.com/garamsh/garam/bot/operator/internal/bottasks"
 	"github.com/garamsh/garam/bot/operator/internal/declaration"
 	"github.com/garamsh/garam/bot/operator/internal/machinetoken"
+	"github.com/garamsh/garam/bot/operator/internal/runstate"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
 )
 
@@ -70,14 +71,34 @@ func (noDelegation) Exchange(
 	return machinetoken.Delegated{}, assert.AnError
 }
 
+// garamsWord is garam's word on the runs, by their name. One it does not hold stands.
+type garamsWord map[string]bool
+
+func (g garamsWord) Stands(_ context.Context, bot, run string) (bool, error) {
+	over := g[run]
+	return bot == "grn:acme/iam/bot/"+brokerDeclaration && !over, nil
+}
+
+// runsBy is what the task tools ask of the runs, at garam's word.
+func runsBy(garam runstate.Garam) runstate.Config {
+	return runstate.Config{Garam: garam, Stop: func(context.Context, runstate.Bot, func() bool) error { return nil }}
+}
+
 // started is the task tools as a start of the connector binds them.
 func started(t *testing.T, declarations declaration.Service, bots workspaceaccess.Bots) *taskTools {
+	t.Helper()
+	return startedBy(t, declarations, bots, garamsWord{})
+}
+
+func startedBy(
+	t *testing.T, declarations declaration.Service, bots workspaceaccess.Bots, garam runstate.Garam,
+) *taskTools {
 	t.Helper()
 	tasks := &taskTools{}
 	require.NoError(t, tasks.bind(bottasks.Config{
 		Bots:       hubBots{record: clusterRecord, declarations: declarations, bots: bots},
 		Delegation: noDelegation{}, Garam: "https://garam.invalid/api", HTTP: http.DefaultClient,
-	}, slog.New(slog.DiscardHandler)))
+	}, runsBy(garam), slog.New(slog.DiscardHandler)))
 	return tasks
 }
 
@@ -305,6 +326,96 @@ func TestTaskTools_OpenNoWayWhileAGatewayMaySendATokenOfTheRunBefore(t *testing.
 	assert.Equal(t, []string{brokerBotUID + " at ", brokerBotUID + " at "}, gateways.told)
 }
 
+// A run garam ended has nothing of it taken any more, in its way or by a gateway, and no way again.
+func TestTaskTools_EndARunThatDoesNotStand(t *testing.T) {
+	declarations, bots := declaredMira()
+	over := garamsWord{}
+	tasks := startedBy(t, declarations, bots, over)
+	gateways := &gatewaysHold{runOf: tasks.RunOf}
+	tasks.gateways = gateways
+	assert.False(t, tasks.Stands(t.Context(), brokerBotUID, "run-1"), "no way of the Bot was opened here")
+	way := func(name, run string) (string, error) {
+		token, err := tasks.WayToken(t.Context(), mira, brokerBotUID, bottasks.Tool, name, run)
+		return token.Token, err
+	}
+	token, err := way("one", "run-1")
+	require.NoError(t, err)
+	path := interface8.ControllerPath + bottasks.Tool
+	assert.True(t, tasks.Stands(t.Context(), brokerBotUID, "run-1"))
+	tasks.Held(t.Context(), brokerBotUID, "run-1", time.Now().Add(time.Minute))
+	tasks.Held(t.Context(), "another-uid", "run-1", time.Now().Add(time.Minute))
+	assert.Equal(t, http.StatusOK, listed(t, tasks, path, token).Code)
+	tasks.EndWay(brokerBotUID, "one")
+	gateways.told = nil
+
+	token, err = way("two", "run-2")
+	require.NoError(t, err)
+	over["run-2"] = true
+	assert.False(t, tasks.Stands(t.Context(), brokerBotUID, "run-2"))
+	assert.Equal(t, http.StatusUnauthorized, listed(t, tasks, path, token).Code)
+	assert.Equal(t, []string{brokerBotUID + " at "}, gateways.told)
+	_, ok := tasks.RunOf(brokerBotUID)
+	assert.False(t, ok, "its processes may go on, and ask for tokens as of no run")
+	_, err = way("three", "run-2")
+	require.ErrorIs(t, err, workspaceaccess.ErrRunOver)
+	assert.Len(t, gateways.told, 1, "no way was opened, to be ended")
+	_, ok = tasks.RunOf(brokerBotUID)
+	assert.False(t, ok, "a way refused ends nothing")
+
+	for name, ends := range map[string]func(){
+		"its process ends the way":  func() { tasks.EndWay(brokerBotUID, "two") },
+		"a process starts again":    func() { tasks.EndWays(brokerBotUID) },
+		"its process begins a next": func() { _, err := way("next", "run-9"); require.NoError(t, err) },
+	} {
+		tasks.EndWays(brokerBotUID)
+		_, err = way("over", "run-"+name)
+		require.NoError(t, err)
+		over["run-"+name] = true
+		assert.False(t, tasks.Stands(t.Context(), brokerBotUID, "run-"+name))
+		_, ok = tasks.RunOf(brokerBotUID)
+		assert.False(t, ok, name)
+		ends()
+		_, ok = tasks.RunOf(brokerBotUID)
+		assert.True(t, ok, name)
+	}
+}
+
+// askedBots are Bots that do meanwhile, once, as they are asked for one.
+type askedBots struct {
+	workspaceaccess.Bots
+	meanwhile func()
+}
+
+func (b *askedBots) Bot(ctx context.Context, bot workspaceaccess.Bot) (workspaceaccess.Declared, bool, error) {
+	if do := b.meanwhile; do != nil {
+		b.meanwhile = nil
+		do()
+	}
+	return b.Bots.Bot(ctx, bot)
+}
+
+// A way that was being opened as garam said that its run ended is ended with it.
+func TestTaskTools_LeaveNoWayOpenOfARunThatEndedMeanwhile(t *testing.T) {
+	declarations, declared := declaredMira()
+	over := garamsWord{"run-1": true}
+	bots := &askedBots{Bots: declared}
+	tasks := startedBy(t, declarations, bots, over)
+	gateways := &gatewaysHold{runOf: tasks.RunOf}
+	tasks.gateways = gateways
+	bots.meanwhile = func() {
+		bot := runstate.Bot{UID: brokerBotUID, GRN: "grn:acme/iam/bot/" + brokerDeclaration}
+		assert.False(t, tasks.runs.Stands(t.Context(), bot, "run-1"))
+		gateways.told = nil
+	}
+
+	token, err := tasks.WayToken(t.Context(), mira, brokerBotUID, bottasks.Tool, "one", "run-1")
+
+	require.ErrorIs(t, err, workspaceaccess.ErrRunOver)
+	assert.Empty(t, token.Token)
+	assert.False(t, tasks.AtWay(brokerBotUID))
+	assert.Equal(t, []string{brokerBotUID + " at "}, gateways.told)
+}
+
 func TestTaskTools_IssueByTheWayABotHasOpenAndOpenNone(t *testing.T) {
 	declarations, bots := declaredMira()
 	tasks := started(t, declarations, bots)
@@ -433,7 +544,7 @@ func TestTaskTools_ServeABotWrittenByHandNoneAndSaySoOnce(t *testing.T) {
 	require.NoError(t, tasks.bind(bottasks.Config{
 		Bots:       hubBots{record: clusterRecord, declarations: declarations, bots: bots},
 		Delegation: noDelegation{}, Garam: "https://garam.invalid/api", HTTP: http.DefaultClient,
-	}, slog.New(slog.NewTextHandler(&logged, nil))))
+	}, runsBy(garamsWord{}), slog.New(slog.NewTextHandler(&logged, nil))))
 
 	for range 2 {
 		names, err := tasks.Served(t.Context(), mira, brokerBotUID)

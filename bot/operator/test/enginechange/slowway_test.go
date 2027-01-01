@@ -117,6 +117,7 @@ func (p *slowPlace) BeginRun(_ context.Context, _, run string, _ bool) error {
 }
 
 func (p *slowPlace) EndRun(context.Context)              {}
+func (p *slowPlace) RunOver() <-chan struct{}            { return nil }
 func (p *slowPlace) Redialled()                          {}
 func (p *slowPlace) Rewrite()                            {}
 func (p *slowPlace) AdapterTokens() (string, string)     { return adapterToken, "" }

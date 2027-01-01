@@ -4,7 +4,7 @@ How a bot works a browser, a phone or a desktop: the `screen` tools,
 the targets behind them, who watches and stops them, and what each
 placement needs.
 
-**The browser target's `screen` tools are built** (`bot/pkg/screen`, served by the daemon at the Bot's socket) and **the daemon's Screen calls are built** (interface 12's release 0.25.0: list, watch, take over, hand back, input, clear profile, confirm a task); the desktop's Screen tab, the other targets and the rest of this are not. Each call is put to the organization's decision, carried to the daemon as the declaration annotation `bot.garam.sh/tool-call-forbidden` (the desktop writes it as it narrows the declaration), and no call is answered for a task its owner has not confirmed, except one the person started at the PC; the socket admits the daemon's uid alone. It is the direction
+**The browser target's `screen` tools are built** (`bot/pkg/screen`, served by the daemon at the Bot's socket) and **the daemon's Screen calls are built** (interface 12's release 0.25.0: list, watch, take over, hand back, input, clear profile, confirm a task); **the desktop shows a bot's targets on its page under Work** (`garam-desktop/frontend/src/bots/BotScreen.tsx`), and turns them on in the bot's settings. The other targets and the rest of this are not built. Each call is put to the organization's decision, carried to the daemon as the declaration annotation `bot.garam.sh/tool-call-forbidden` (the desktop writes it as it narrows the declaration), and no call is answered for a task its owner has not confirmed, except one the person started at the PC; the socket admits the daemon's uid alone. It is the direction
 [ADR-0366](./adr/0366-a-bot-works-a-browser-a-phone-or-a-desktop-through-one-versioned-set-of-screen-tools-and-this-desktop-is-a-target-its-owner-turns-on-with-a-visible-stop.md)
 took, with bot ADR 0106 for the bot domain's half. The first edition
 is the browser on the PC and the Screen tab, by Theo's decision
@@ -85,26 +85,26 @@ approved by Cupa.
   refuses a pin older than the one it holds. A PC past its pin's
   `notAfter` turns the target off. On a cluster the plugin digest
   moves, and garam restarts the running browser Sandboxes.
-- **Watching and taking over** is the bot's Screen tab, beside Work and
-  Settings. A PC's target is watched and taken over at that PC alone,
+- **Watching and taking over** is the Screen part of the bot's page, under
+  Work. A PC's target is watched and taken over at that PC alone,
   through the daemon's socket, and the console says only that its
   screen is seen there. Take over answers the bot `taken-over` until
   Hand back.
-  The desktop app carries a mark above every screen, outside the tab,
+  The desktop app carries a mark above every screen, outside that part,
   while a bot operates a target at that PC, the owner holds one or a
   watch looks at one; the mark has the instant stop, which takes over
   every target a bot operates in one press (the button, or Ctrl or
-  Command + Shift + `.`) and so ends the bot's call at once. The tab
+  Command + Shift + `.`) and so ends the bot's call at once. The part
   asks before it empties a profile and can hide what is typed into a
   held screen's field; the watch reads no frame over 8 MiB.
   While someone holds a target, the stream goes to them alone. A
-  sign-in made then becomes the bot's, which the tab says, and Clear
+  sign-in made then becomes the bot's, which the part says, and Clear
   profile empties it. A bot asks for a take over rather than solve a
   CAPTCHA. On a cluster it is a preview: watching needs
   `iam:bot.read`, and taking over needs `iam:bot.configure` with a token
   the connector puts in on a separate input channel. The cloud's
   virtual desktop is in the engine's Sandbox, so the engine can watch
-  and join a take over there, which the tab says.
+  and join a take over there, which the part says.
 - **Permission.** Each target is a connector name to the tool-call
   decision: `screen-browser`, `screen-browser-upload`,
   `screen-android`, `screen-android-install`, `screen-ios`,
@@ -140,7 +140,7 @@ approved by Cupa.
 - **A plugin is the switch.** Installing a target's plugin declares the
   target; how interface 1 carries it is the bot domain's.
 - **Order:**
-  1. The browser on the PC and the Screen tab.
+  1. The browser on the PC and the Screen part of a bot's page.
   2. The browser on a cluster.
   3. Android on the PC.
   4. The desktop target.

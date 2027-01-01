@@ -8,6 +8,7 @@ import { useEffect, useId, useState } from "react";
 
 import { useT } from "../i18n";
 import { message } from "../lib/message";
+import { usePlatform } from "../lib/platform";
 import type { Core } from "../core/place";
 import {
   type DefaultChange,
@@ -32,6 +33,7 @@ export function WorkspaceDefault({
   >;
 }) {
   const t = useT();
+  const { botsApart } = usePlatform();
   const [kept, setKept] = useState<WorkspaceKind>();
   const [kinds, setKinds] = useState<KindStatus[]>([]);
   const [picked, setPicked] = useState<WorkspaceKind>();
@@ -83,7 +85,7 @@ export function WorkspaceDefault({
     <SettingsSection id="workspace" title={t("workspace.where")}>
       <SettingsGroup>
         {offered.length < 2 ? (
-          <SettingsRow title={t("workspace.only")} />
+          <SettingsRow title={t(botsApart ? "linux.only" : "workspace.only")} />
         ) : (
           <SettingsRow
             title={<label htmlFor={id}>{t("workspace.default")}</label>}

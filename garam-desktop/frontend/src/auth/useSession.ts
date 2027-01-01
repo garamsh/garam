@@ -12,7 +12,6 @@ import {
 import { useLanguage, useT } from "../i18n";
 import { message } from "../lib/message";
 import { moveStored } from "../lib/stored";
-import { forgetReads } from "../lib/useRead";
 import type { AccountFailure } from "../menu/AppNotices";
 
 // How long after one answer, or one failure, the core is asked again.
@@ -147,12 +146,10 @@ export function useSession(core: Core) {
   useEffect(() => {
     if (signedIn !== false) return;
     forgetLanguage();
-    forgetReads();
   }, [signedIn, forgetLanguage]);
   const signedInNow = () => {
     setSigningIn(false);
     setSignedIn(true);
-    forgetReads();
     setUnreached(false);
     setEnded(false);
     setAccountFailure(undefined);

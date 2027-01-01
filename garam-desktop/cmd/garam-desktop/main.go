@@ -139,7 +139,10 @@ func main() {
 	}
 	// A Mac that can hold garam's Linux is joined to it from the start, and
 	// runs bots once one was set up and answers.
-	linux := joinLinux(working, hubPath)
+	linux, noLinux, system := (*macLinux)(nil), app.NoBots(""), ""
+	if runtime.GOOS == "darwin" {
+		linux, noLinux, system = joinLinux(working, hubPath)
+	}
 	egressDir, linuxEgress := gateway.Dir(), (*app.EgressLinux)(nil)
 	if linux != nil {
 		egressDir, linuxEgress = linuxGatewayDir(hubPath), &linux.egress
@@ -316,6 +319,9 @@ func main() {
 		return wails.Env.OpenFileManager(folder, false)
 	}, hub.Registered, app.WithChats(chats), app.WithPauses(hub.Errands), app.WithSpent(hub.Secrets.Spent), app.WithSecrets(hub.Secrets), app.WithStops(stops))
 	platformService := app.NewPlatformService(platform)
+	if noLinux != "" {
+		platformService.SetNoBots(noLinux, system)
+	}
 	keeper := gatewayKeeper(nil)
 	if gateway != nil {
 		keeper = gateway
@@ -454,7 +460,7 @@ func main() {
 		},
 	}
 	if linux != nil {
-		options.Services = append(options.Services, app.Bound(app.NewLinuxService(working, linux.setup)))
+		options.Services = append(options.Services, app.Bound(app.NewLinuxService(working, linux.setup, linux.settings)))
 	}
 	if devices.runs != nil {
 		options.Services = append(options.Services, parts.of(devices.runs), *devices.screen)

@@ -5,6 +5,7 @@ import { coworkEn } from "./cowork/messages.cowork.en";
 import { inboxEn } from "./inbox/messages.inbox.en";
 import { tasksEn } from "./tasks/messages.tasks.en";
 import { arrivalsEn } from "./inbox/messages.arrivals.en";
+import { linuxEn } from "./linux/messages.linux.en";
 import { settingsEn } from "./settings/messages.settings.en";
 import { botsEn } from "./bots/messages.bots.en";
 import { chatEn } from "./chat/messages.chat.en";
@@ -371,6 +372,7 @@ export const en = {
   "error.unreached.garam": "Couldn’t reach garam.sh.",
   "error.unreached": "Couldn’t reach the server.",
   "error.internal": "The app hit an internal error. Restart it and try again.",
+  ...linuxEn,
   ...settingsEn,
   ...chatEn,
   ...farEn,

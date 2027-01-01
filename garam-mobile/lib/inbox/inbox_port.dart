@@ -5,8 +5,9 @@ library;
 import '../api/gaps.dart';
 import '../host/bot_look.dart';
 
-/// What came, in the words a line ends with. A row of a kind or a subject
-/// this build does not know is [unknown]: its title is drawn alone.
+/// What came, in the words a line ends with. A row of a kind or a
+/// subject this build does not know is [unknown]: its title is drawn
+/// alone.
 enum InboxWhat {
   assign,
   take,
@@ -117,8 +118,8 @@ class InboxList {
 
 /// Where the screens read the Inbox from.
 abstract interface class InboxPort {
-  /// The first page, and what [more] and [refresh] read after it. A read
-  /// that fails is an error of the stream.
+  /// The first page, and what [more] and [refresh] read after it. A
+  /// read that fails is an error of the stream.
   Stream<InboxList> watch();
 
   Future<void> more();

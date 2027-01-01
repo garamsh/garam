@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// garam's API by the contract: what is not answered here is a route the
-/// server does not have, which answers 404.
+/// garam's API by the contract: what is not answered here is a route
+/// the server does not have, which answers 404.
 class FakeApi {
   final asked = <(String method, Uri path, Object? body)>[];
   final on = <String, (int, Map<String, Object?>) Function(Uri, Object?)>{};

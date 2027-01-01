@@ -251,9 +251,9 @@ abstract interface class TasksPort {
   /// cannot be told.
   Future<void> create(String org, NewTask task);
 
-  /// Answers with the button at [button], counted from 0, or with [words]:
-  /// exactly one of the two. It throws where the answer was not kept, and
-  /// [TaskUnsure] where that cannot be told.
+  /// Answers with the button at [button], counted from 0, or with
+  /// [words]: exactly one of the two. It throws where the answer was
+  /// not kept, and [TaskUnsure] where that cannot be told.
   Future<void> answer(
     TaskKey task,
     String questionId, {

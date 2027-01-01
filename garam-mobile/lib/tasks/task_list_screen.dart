@@ -138,8 +138,8 @@ class _TaskListScreenState extends State<TaskListScreen> {
     }
   }
 
-  /// One builder per row, so only what is in sight is drawn, and a page is
-  /// read as the end of what is held comes into sight.
+  /// One builder per row, so only what is in sight is drawn, and a page
+  /// is read as the end of what is held comes into sight.
   Widget _rows(TaskList list) {
     final tasks = _done ? list.done : list.open;
     final more = _done ? list.moreDone : list.moreOpen;

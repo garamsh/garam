@@ -36,7 +36,8 @@ int? homeCount(
 }
 
 /// What waits for the owner: what their PCs hold, the tasks that are
-/// theirs and the Inbox's rows (ADR-0496), and under them what else came.
+/// theirs and the Inbox's rows (ADR-0496), and under them what else
+/// came.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
     super.key,

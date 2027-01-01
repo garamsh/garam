@@ -60,8 +60,8 @@ class GaramTasks implements TasksPort {
         final int count => count,
         _ => 0,
       };
-      // The count of `yours` leaves some of those listed out, so what was
-      // read is the least there are.
+      // The count of `yours` leaves some of those listed out, so what
+      // was read is the least there are.
       final sum =
           count('yours') +
           count('delivered') +

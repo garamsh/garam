@@ -34,8 +34,8 @@ class ApiRefused implements Exception {
 }
 
 /// The body of an answer of [status] 2xx. What is thrown holds neither
-/// the path nor anything of the answer, either of which may hold IDs and
-/// words.
+/// the path nor anything of the answer, either of which may hold IDs
+/// and words.
 Future<Map<String, Object?>> ask(
   ApiCall call,
   String method,
@@ -55,7 +55,8 @@ Future<Map<String, Object?>> ask(
   }
   if (status >= 200 && status < 300) return answer;
   final reason = text(answer['reason']);
-  // A server error that names no rule does not say that nothing was done.
+  // A server error that names no rule does not say that nothing was
+  // done.
   if (status >= 500 && reason == null) throw const ApiUnanswered();
   throw ApiRefused(status, reason);
 }

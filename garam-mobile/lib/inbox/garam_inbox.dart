@@ -88,8 +88,8 @@ class GaramInbox implements InboxPort {
     );
   }
 
-  /// A row names its sender without a look, which the organization's list
-  /// of bots has. One that cannot be read leaves the bot plain.
+  /// A row names its sender without a look, which the organization's
+  /// list of bots has. One that cannot be read leaves the bot plain.
   Future<Map<String, BotLook>> _looks(
     List<Map<String, Object?>> rows,
     Map<String, Future<Map<String, BotLook>>> held,

@@ -1,11 +1,12 @@
-/// The two parts of the Inbox (ADR-0496): what is the person's turn, and
-/// what else came.
+/// The two parts of the Inbox (ADR-0496): what is the person's turn,
+/// and what else came.
 library;
 
 import '../tasks/tasks_port.dart';
 import 'inbox_port.dart';
 
-/// The rows of one thing, drawn as one line. [rows] run from the oldest.
+/// The rows of one thing, drawn as one line. [rows] run from the
+/// oldest.
 class InboxLine {
   const InboxLine(this.key, this.rows, {this.task});
 
@@ -54,8 +55,8 @@ List<InboxLine> linesOf(Iterable<InboxRow> rows) {
   return [for (final e in lines.entries) InboxLine(e.key, e.value)];
 }
 
-/// [mine] are the tasks the person's turn lists by itself. One with a row
-/// is listed once, by the row, and one put off is not waiting.
+/// [mine] are the tasks the person's turn lists by itself. One with a
+/// row is listed once, by the row, and one put off is not waiting.
 Sections sectionsOf(List<InboxRow> rows, List<TaskSummary> mine, DateTime now) {
   final off = {
     for (final row in rows)
@@ -89,8 +90,8 @@ Sections sectionsOf(List<InboxRow> rows, List<TaskSummary> mine, DateTime now) {
   );
 }
 
-/// How many wait: what the PCs hold, what the Inbox counts, and each own
-/// task that the count does not have.
+/// How many wait: what the PCs hold, what the Inbox counts, and each
+/// own task that the count does not have.
 int turnCount(
   int onPcs,
   InboxList? inbox,

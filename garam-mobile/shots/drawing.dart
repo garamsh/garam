@@ -109,8 +109,8 @@ const homeAndroid = <Drawn>[
 ];
 
 // The home with what garam holds (center-window/phone-home), heights
-// from the first row. The drawing's section has an arrow to a screen the
-// phone does not have, so its count is read for its height alone.
+// from the first row. The drawing's section has an arrow to a screen
+// the phone does not have, so its count is read for its height alone.
 const homeNewsIos = <Drawn>[
   ('row', 0, 325.9, 500, 62),
   ('row face', 16, 332.9, 48, 48),

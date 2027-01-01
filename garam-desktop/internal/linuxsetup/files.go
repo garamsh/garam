@@ -33,6 +33,9 @@ type Holds struct {
 	Logins int64 `json:"logins"`
 	// System is what was downloaded and can be again.
 	System int64 `json:"system"`
+	// Organizations is how many bots of organizations would work no more
+	// until they are brought to a PC again.
+	Organizations int `json:"organizations"`
 }
 
 // Holds is what is there now.
@@ -102,6 +105,18 @@ func (f Files) removeAll(ctx context.Context) (err error) {
 		return err
 	}
 	return f.Key.Remove()
+}
+
+// Holds is what RemoveAll would remove.
+func (s *Setup) Holds(ctx context.Context) (Holds, error) {
+	h, err := s.Files.Holds()
+	if err != nil {
+		return Holds{}, err
+	}
+	if h.Organizations, err = s.Bots.Organizations(ctx); err != nil {
+		return Holds{}, err
+	}
+	return h, nil
 }
 
 // RemoveAll removes the bots, ends the holder and removes all that

@@ -104,6 +104,9 @@ func (p *pc) RemoveAll(context.Context) error {
 	return p.left
 }
 
+// Organizations implements Bots.
+func (p *pc) Organizations(context.Context) (int, error) { return 2, nil }
+
 func (p *pc) Register() error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -262,8 +265,9 @@ func filled(t *testing.T, f Files) []string {
 func TestRemoveAll_RemovesWhatItSaidItWould(t *testing.T) {
 	s, p := setupOf(t)
 	paths := filled(t, s.Files)
-	holds, err := s.Files.Holds()
+	holds, err := s.Holds(t.Context())
 	require.NoError(t, err)
+	assert.Equal(t, 2, holds.Organizations)
 	assert.Positive(t, holds.Work)
 	assert.Positive(t, holds.Logins)
 	assert.Positive(t, holds.System)

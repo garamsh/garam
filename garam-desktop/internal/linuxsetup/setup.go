@@ -74,6 +74,8 @@ type Bots interface {
 	// RemoveAll deletes the person's bots and takes an organization's off
 	// this PC. It fails while any is left, and may be asked again.
 	RemoveAll(ctx context.Context) error
+	// Organizations is how many bots of organizations work on this PC.
+	Organizations(ctx context.Context) (int, error)
 }
 
 // Holding is the program that holds garam's Linux.

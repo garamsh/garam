@@ -87,15 +87,24 @@ func TestEveryBot_DeletesThePersonsBotsAndTakesTheOrganizationsOff(t *testing.T)
 	for _, name := range []string{"mira", "noor", "ada"} {
 		require.NoError(t, places.CreateBot(t.Context(), name, form))
 	}
-	org.all = []registeredbot.Registration{{ID: "r1", Bot: "ada"}}
+	org.all = []registeredbot.Registration{
+		{ID: "r1", Bot: "ada", State: registeredbot.StateActive},
+		{ID: "r2", Bot: "eve", State: registeredbot.StateEnded},
+		{ID: "r3", Bot: "old", State: registeredbot.StateActive, Gone: true},
+		{ID: "r4", State: registeredbot.StateRequested},
+	}
 	adas := garam.held["ada"]
+	theirs, err := every.Organizations(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, 1, theirs)
 
 	require.NoError(t, every.RemoveAll(t.Context()))
 
 	left := listing(t).Bots
 	require.Len(t, left, 1, "the organization's is its own to take down")
 	assert.Equal(t, "ada", left[0].Name)
-	assert.ElementsMatch(t, []string{"archive mira", "archive noor"}, chats.done)
+	assert.ElementsMatch(t, []string{"archive mira", "archive noor", "archive ada", "archive eve"}, chats.done,
+		"one whose registration ended goes with the disk too")
 	assert.Equal(t, []bool{true}, org.asked)
 	assert.Equal(t, map[string]string{"ada": adas}, garam.held)
 	require.NoError(t, every.RemoveAll(t.Context()), "asked again")
@@ -132,13 +141,15 @@ func TestEveryBot_SaysWhichAreLeftAndLeavesTheOrganizationsBe(t *testing.T) {
 func TestEveryBot_RemovesWhatIsKeptOfThemWhereTheDaemonIsNotReached(t *testing.T) {
 	t.Setenv(v1alpha1.SocketEnv, filepath.Join(t.TempDir(), "none.sock"))
 	garam, org, _, every, chats := everyBot(t)
-	org.all = []registeredbot.Registration{{ID: "r1", Bot: "ada"}}
+	org.all = []registeredbot.Registration{{ID: "r1", Bot: "ada", State: registeredbot.StateActive}}
+	garam.held = map[string]string{"mira": "grn:root/iam/bot/mira-1", "noor": "grn:root/iam/bot/noor-2", "kept": "grn:root/iam/bot/kept-3"}
 
 	require.NoError(t, every.RemoveAll(t.Context()))
 
-	assert.ElementsMatch(t, []string{"archive mira", "archive noor"}, chats.done)
+	assert.ElementsMatch(t, []string{"archive mira", "archive noor", "archive ada"}, chats.done)
 	assert.Equal(t, []bool{false}, org.asked)
-	assert.Empty(t, garam.held)
+	assert.Equal(t, map[string]string{"kept": "grn:root/iam/bot/kept-3"}, garam.held,
+		"garam's records go now, with no daemon to ask")
 }
 
 func TestEveryBot_FailsWhereAnOrganizationsBotIsLeft(t *testing.T) {

@@ -66,12 +66,43 @@ func (e EveryBot) RemoveAll(ctx context.Context) error {
 	}
 	// The organization's go after: a failure above leaves them running.
 	if failed == nil {
-		failed = e.registered.TakeDown(ctx, reached)
+		failed = e.takeDown(ctx, reached)
 	}
 	if failed != nil {
 		return &BotsLeft{Bots: left, err: failed}
 	}
 	return nil
+}
+
+// takeDown ends the chats of the organization's bots and takes them off
+// this PC.
+func (e EveryBot) takeDown(ctx context.Context, reached bool) error {
+	theirs, err := e.theirs(ctx)
+	if err != nil {
+		return err
+	}
+	for _, r := range theirs {
+		if err := e.end(ctx, r.Bot, reached); err != nil {
+			return err
+		}
+	}
+	return e.registered.TakeDown(ctx, reached)
+}
+
+// theirs are the registrations with a bot that is on this PC.
+func (e EveryBot) theirs(ctx context.Context) ([]registeredbot.Registration, error) {
+	all, err := e.registered.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(slices.Clone(all), func(r registeredbot.Registration) bool { return r.Bot == "" || r.Gone }), nil
+}
+
+// Organizations is how many bots of organizations work on this PC, and
+// would work no more.
+func (e EveryBot) Organizations(ctx context.Context) (int, error) {
+	theirs, err := e.theirs(ctx)
+	return len(slices.DeleteFunc(theirs, func(r registeredbot.Registration) bool { return r.State == registeredbot.StateEnded })), err
 }
 
 // names are the bots that are the person's own.
@@ -97,30 +128,37 @@ func (e EveryBot) names(ctx context.Context, reached bool) ([]string, error) {
 	return names, nil
 }
 
-func (e EveryBot) remove(ctx context.Context, name string, reached bool) error {
-	end := func(ctx context.Context) error {
-		if e.places.chats != nil {
-			archived := true
-			if err := e.places.chats.SetChat(ctx, name, message.ChatChange{Archived: &archived}); err != nil {
-				return err
-			}
-		}
-		if e.places.secrets == nil {
-			return nil
-		}
-		// The grant is taken back before the gateway is asked to drop its
-		// copy, and a gateway that is not reached goes with the disk.
-		err := e.places.secrets.TakeAllBack(ctx, name)
-		if !reached && errors.Is(err, place.ErrUnreachable) {
-			return nil
-		}
-		return err
-	}
-	if reached {
-		if err := e.places.client.DeleteWithChat(ctx, name, end); err != nil {
+// end ends what the hub has of the bot name beside the bot itself: its
+// chat, which is archived, and the secrets it was given.
+func (e EveryBot) end(ctx context.Context, name string, reached bool) error {
+	if e.places.chats != nil {
+		archived := true
+		if err := e.places.chats.SetChat(ctx, name, message.ChatChange{Archived: &archived}); err != nil {
 			return err
 		}
-	} else if err := end(ctx); err != nil {
+	}
+	if e.places.secrets == nil {
+		return nil
+	}
+	// The grant is taken back before the gateway is asked to drop its
+	// copy, and a gateway that is not reached goes with the disk.
+	err := e.places.secrets.TakeAllBack(ctx, name)
+	if !reached && errors.Is(err, place.ErrUnreachable) {
+		return nil
+	}
+	return err
+}
+
+func (e EveryBot) remove(ctx context.Context, name string, reached bool) error {
+	if !reached {
+		if err := e.end(ctx, name, reached); err != nil {
+			return err
+		}
+		e.personal.forsaken(context.WithoutCancel(ctx), name)
+		return nil
+	}
+	end := func(ctx context.Context) error { return e.end(ctx, name, reached) }
+	if err := e.places.client.DeleteWithChat(ctx, name, end); err != nil {
 		return err
 	}
 	e.personal.deleted(context.WithoutCancel(ctx), name)

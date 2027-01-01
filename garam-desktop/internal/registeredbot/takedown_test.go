@@ -83,3 +83,35 @@ func TestTakeDown_KeepsTheRecordOfABotThatIsLeft(t *testing.T) {
 	require.NoError(t, service.TakeDown(t.Context(), true), "one the hub does not know is gone")
 	assert.NotContains(t, repository.all, "r1")
 }
+
+func (s *seated) Drop(ctx context.Context, id string) error { return s.kept.Drop(ctx, id) }
+
+func (s *seated) DropChoices(context.Context) error {
+	clear(s.choices)
+	return nil
+}
+
+// A bot brought back after its disk was removed is another bot, made anew
+// under a key of its own: nothing is looked for of the one before.
+func TestTakeDown_LeavesASeatToBeBroughtToThisPCAnew(t *testing.T) {
+	repository, h := keeping(inSeat()), &pc{}
+	repository.choices["acme/s1"] = registeredbot.Kept{Organization: "acme", Seat: "s1", Version: 1, Key: "BEFORE"}
+	s := &server{seats: []registeredbot.Seat{filled(&thisPC)}, answer: filled(&thisPC)}
+	service := seats(repository, s, h)
+
+	require.NoError(t, service.TakeDown(t.Context(), true))
+	require.NoError(t, service.Sync(t.Context()))
+
+	assert.Empty(t, h.made, "none is made before its owner brings it")
+	assert.Empty(t, s.removed, "the seat keeps its bot")
+
+	require.NoError(t, service.Bring(t.Context(), "acme", "s1", registeredbot.Choice{Engine: "claude-code"}))
+
+	require.Len(t, h.made, 1)
+	assert.NotEqual(t, "BEFORE", h.made[0].Key)
+	assert.NotEmpty(t, h.made[0].Key)
+	all, err := service.List(t.Context())
+	require.NoError(t, err)
+	require.Len(t, all, 1)
+	assert.NotEqual(t, "r1", all[0].ID)
+}

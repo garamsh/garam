@@ -354,6 +354,27 @@ func (s *PersonalBotService) deleted(ctx context.Context, name string) {
 // two bots would share: the name comes off the list, the record stays.
 // A bot of the name made since is declared once the old record is gone.
 func (s *PersonalBotService) settle(ctx context.Context) {
+	s.settleBeside(ctx, s.personal.names)
+}
+
+// forsaken is deleted for a bot that goes with its disk, on a PC whose
+// daemon is not reached: no bot is left there for a record to be shared
+// with, so garam's are deleted without asking for them.
+func (s *PersonalBotService) forsaken(ctx context.Context, name string) {
+	for _, told := range s.gone {
+		told(name)
+	}
+	ctx, stop := s.whileOpen(ctx)
+	defer stop()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.removed.add(name)
+	s.settleBeside(ctx, func(context.Context) ([]string, error) { return nil, nil })
+}
+
+// settleBeside is settle with the local bots that local answers.
+func (s *PersonalBotService) settleBeside(ctx context.Context,
+	local func(context.Context) ([]string, error)) {
 	pending := s.removed.names()
 	if len(pending) == 0 {
 		return
@@ -363,7 +384,7 @@ func (s *PersonalBotService) settle(ctx context.Context) {
 		s.warn(ctx, "the personal bots garam holds were not read", "", err)
 		return
 	}
-	names, err := s.personal.names(ctx)
+	names, err := local(ctx)
 	if err != nil {
 		s.warn(ctx, "the personal bots were not read", "", err)
 		return

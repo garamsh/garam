@@ -523,15 +523,22 @@ func TestWorkerWakesMade_IsNotEndedByAPress(t *testing.T) {
 	assert.Zero(t, made())
 }
 
-func TestDeliver_AWakeByAWorkerOfLateWorkWaitsForTheOwnersWords(t *testing.T) {
+// TestDeliver_AWakeOfLateWorkHoldsUpNoneOfTheOwnersWords holds that only
+// the work itself goes before the owner's words, as late as it was.
+func TestDeliver_AWakeOfLateWorkHoldsUpNoneOfTheOwnersWords(t *testing.T) {
 	h := newHub(t)
 	work := aTask
 	work.Late = true
 	h.startGiven(t, "g1", work)
 	h.end(t, "mira", "g1", v1alpha1.OutcomeDone)
 	h.ended(t, started(message.Message{ID: "g1"}, message.Beginner{Kind: message.BeginnerGiven, ID: "c1"}, "docs"))
-	m := h.send(t, "hello")
+	// The wake waits for the key the bot was given.
+	h.onKey, h.givenKey = false, true
 	h.deliver(t)
+	m := h.send(t, "hello")
+
+	h.deliver(t)
+
 	assert.True(t, h.gave(m.ID))
 }
 

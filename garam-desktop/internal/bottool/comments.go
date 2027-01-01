@@ -57,8 +57,8 @@ type Notice struct {
 	By   document.CommentPerson
 	// Standing is By's as garam says it, empty on a row of this PC's.
 	Standing tasktool.Standing
-	At   time.Time
-	Read bool
+	At       time.Time
+	Read     bool
 }
 
 // OwnersComments is the comments of the owner's own Cowork, which keeps

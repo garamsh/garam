@@ -135,7 +135,7 @@ func TestDismiss_KeepsTheFolderUnlessItIsProved(t *testing.T) {
 
 func TestDismiss_NothingIsCheckedOrRemovedWhileTheBotMayRun(t *testing.T) {
 	for name, fail := range map[string]func(*pc){
-		"its secrets stay": func(p *pc) { p.noFollow = true },
+		"its secrets stay":  func(p *pc) { p.noFollow = true },
 		"it is not stopped": func(p *pc) { p.noEnd = true },
 	} {
 		t.Run(name, func(t *testing.T) {

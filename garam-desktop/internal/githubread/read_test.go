@@ -275,6 +275,7 @@ func TestPullRequest_OfAForkGivesNoWordsTheForkChose(t *testing.T) {
 			}
 		})
 	}
+	g.set(func() { g.list = nodes(file) })
 	files, _ := read(t, s, githubread.Files)
 	assert.Equal(t, &githubread.Totals{Files: 2, Additions: 5, Deletions: 1}, files.Totals)
 }

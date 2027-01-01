@@ -1975,3 +1975,37 @@ const shareIos = <Drawn>[
   ('no', 20, 748, 170, 54),
   ('yes', 200, 748, 170, 54),
 ];
+
+// A bot's card (7-나). The drawing's button to the chat is not drawn.
+const cardIos = <Drawn>[
+  ('header', 0, 47, 390, 64),
+  ('back', 4, 56.5, 44, 44),
+  ('face', 48, 56.5, 44, 44),
+  ('name', 104, 57, null, 23),
+  ('question', 16, 133, null, 29.7),
+  ('first', 16, 180.7, 174, 48),
+  ('second', 200, 180.7, 174, 48),
+  ('box', 16, 238.7, 358, 50),
+];
+final cardTexts = <(String, double, int, int)>[
+  ('name', 17, 650, _foreground),
+  ('org', 14, 400, _muted),
+  ('question', 22, 680, _foreground),
+];
+
+// An organization's mail (7-가).
+const orgMailIos = <Drawn>[
+  ('header', 0, 47, 390, 64),
+  ('back', 4, 56.5, 44, 44),
+  ('face', 48, 56.5, 44, 44),
+  ('name', 104, 57, null, 23),
+  ('everyone', 104, 80, null, 20),
+  ('subject', 16, 133, null, 29.7),
+  ('body', 16, 172.7, 358, 132),
+];
+final orgMailTexts = <(String, double, int, int)>[
+  ('name', 17, 650, _foreground),
+  ('everyone', 14, 400, _muted),
+  ('subject', 22, 680, _foreground),
+  ('body', 16, 400, _foreground),
+];

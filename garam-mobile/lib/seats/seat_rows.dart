@@ -37,6 +37,7 @@ InboxList? withSeats(InboxList? inbox, List<SeatWait> waits, {String? org}) {
     gaps: inbox?.gaps ?? const InboxList().gaps,
     more: inbox?.more ?? false,
     pages: inbox?.pages ?? 1,
+    mailUnread: inbox?.mailUnread ?? false,
   );
 }
 

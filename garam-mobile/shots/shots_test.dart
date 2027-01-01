@@ -11,6 +11,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:garam_mobile/seats/seats_port.dart';
+import 'package:garam_mobile/cards/card_screen.dart';
+import 'package:garam_mobile/host/bot_look.dart';
+import 'package:garam_mobile/inbox/mail_screen.dart';
 import 'package:garam_mobile/tasks/task_list_screen.dart';
 import 'package:garam_mobile/tasks/task_sheets.dart';
 import 'package:garam_mobile/design/stage_glyph.dart';
@@ -85,6 +88,7 @@ import 'package:garam_mobile/tasks/tasks_port.dart';
 import '../demo/fake_seats.dart';
 import '../demo/fake_comments.dart';
 import '../demo/fake_cowork.dart';
+import '../demo/fake_cards.dart';
 import '../demo/fake_host.dart';
 import '../demo/fake_inbox.dart';
 import '../demo/fake_devices.dart';
@@ -690,6 +694,84 @@ Map<String, Finder> _answeredParts() => {
       .ancestor(of: find.text('결제 실패 기록'), matching: find.byType(Container))
       .first,
 };
+
+/// A bot's card or an organization's mail, opened over Home.
+Future<void> _showOpened(
+  WidgetTester tester,
+  Phone phone,
+  Widget screen, {
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  await _show(
+    tester,
+    phone,
+    theme: theme,
+    textScale: textScale,
+    tab: AppTab.home,
+  );
+  unawaited(
+    Navigator.of(tester.element(find.byType(TabShell)))
+        .push(MaterialPageRoute<void>(builder: (_) => screen)),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+  await _loadImages(tester);
+}
+
+Widget _cardScreen() => CardScreen(
+  cards: FakeCards(),
+  org: demoMarker,
+  orgName: '세움',
+  bot: demoMarker,
+  card: demoCard.id,
+  name: '카이',
+  look: const BotLook(BotColor.teal, head: BotHeadwear.antenna),
+  now: () => demoNow,
+);
+
+Widget _mailScreen() => MailScreen(
+  mail: const OrgMail(
+    subject: '연말 휴무 안내',
+    body:
+        '12월 31일부터 1월 2일까지 쉽니다.\n\n쉬는 동안 들어온 문의는 카이가 '
+        '받아 두고, 1월 3일 아침에 담당자에게 나눕니다. 급한 일은 이지민 '
+        '님에게 알려 주세요.',
+  ),
+  orgName: '세움',
+  at: DateTime(demoNow.year, demoNow.month, demoNow.day, 10),
+  now: () => demoNow,
+  onLink: (_, _) {},
+);
+
+Map<String, Finder> _openedParts(Type type) {
+  final screen = find.byType(type);
+  Finder on(Finder finder) => _within(screen, finder);
+  Finder button(String label) => find
+      .ancestor(of: find.text(label), matching: find.byType(Material))
+      .first;
+  Finder box(Finder finder) =>
+      find.ancestor(of: finder, matching: find.byType(Container)).first;
+  return {
+    'header': box(on(find.byType(BackArrow))),
+    'back': on(find.byType(BackArrow)),
+    if (type == CardScreen) ...{
+      'face': on(find.byType(BotAvatar)),
+      'name': on(find.textContaining('14:12', findRichText: true)).first,
+      'org': on(find.text('세움')),
+      'question': find.text(demoCard.message),
+      'first': button('문자로'),
+      'second': button('메일로'),
+      'box': on(find.byType(TextField)),
+    } else ...{
+      'face': box(on(find.text('세'))),
+      'name': on(find.textContaining('10:00', findRichText: true)).first,
+      'everyone': on(find.text('모든 구성원')),
+      'subject': on(find.text('연말 휴무 안내')),
+      'body': on(find.byType(MarkedWords)),
+    },
+  };
+}
 
 Future<void> _save(WidgetTester tester, String name) async {
   final boundary = tester.renderObject<RenderRepaintBoundary>(
@@ -3601,6 +3683,31 @@ void main() {
     });
   }
 
+  for (final phone in [_iphone, _android]) {
+    testWidgets('card and mail: ${phone.name}', (tester) async {
+      debugDefaultTargetPlatformOverride = phone.platform;
+      for (final theme in [ThemeMode.light, ThemeMode.dark]) {
+        for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
+          for (final (name, screen) in [
+            ('card', _cardScreen),
+            ('org-mail', _mailScreen),
+          ]) {
+            await _showOpened(
+              tester,
+              phone,
+              screen(),
+              theme: theme,
+              textScale: scale,
+            );
+            expect(tester.takeException(), isNull);
+            await _save(tester, '${phone.name}-$name-${theme.name}$size');
+          }
+        }
+      }
+      debugDefaultTargetPlatformOverride = null;
+    });
+  }
+
   testWidgets('the screens measure as drawn', (tester) async {
     // Apple's button is the system's own view and is not drawn here.
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -3758,6 +3865,20 @@ void main() {
       drawing.questionTexts,
       (phone) => _showQuestion(tester, phone, size: framed),
       _questionParts,
+    );
+    await measure(
+      'bot card',
+      [(_iphone, drawing.cardIos)],
+      drawing.cardTexts,
+      (phone) => _showOpened(tester, phone, _cardScreen()),
+      () => _openedParts(CardScreen),
+    );
+    await measure(
+      'organization mail',
+      [(_iphone, drawing.orgMailIos)],
+      drawing.orgMailTexts,
+      (phone) => _showOpened(tester, phone, _mailScreen()),
+      () => _openedParts(MailScreen),
     );
     await measure(
       'task question answered',

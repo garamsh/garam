@@ -1027,5 +1027,16 @@
   "shareYes": "Share",
   "shareReassigned": "The assignee changed, so it was not shared.",
   "shareFailed": "It was not shared.",
-  "shareUnsure": "It may or may not have been shared. Press again."
+  "shareUnsure": "It may or may not have been shared. Press again.",
+  "whyAnnouncement": "Announcement",
+  "orgMailUnread": "Couldn't read organization mail.",
+  "mailEveryone": "All members",
+  "cardGone": "This question is no longer available.",
+  "cardOnDesktop": "Answer this in the desktop app.",
+  "cardUpdate": "Update the app to answer this.",
+  "cardOnTask": "Answer this on the task.",
+  "cardChanged": "The question changed. Read it again and answer.",
+  "cardDeclined": "Declined",
+  "cardClosed": "Cancelled",
+  "cardMe": "You"
 }

@@ -5,6 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../auth/lock_port.dart';
+import '../cards/card_screen.dart';
+import '../cards/cards_port.dart';
+import '../cowork/page_body.dart';
+import '../inbox/mail_screen.dart';
 import '../api/gaps.dart';
 import '../chat/chat_list_screen.dart';
 import '../chat/chat_screen.dart';
@@ -12,6 +16,7 @@ import '../comments/comment_screen.dart';
 import '../comments/comments_port.dart';
 import '../cowork/cowork_port.dart';
 import '../cowork/cowork_screen.dart';
+import '../cowork/link_sheet.dart';
 import '../design/measures.dart';
 import '../devices/devices_port.dart';
 import '../devices/link_port.dart';
@@ -20,6 +25,7 @@ import '../devices/link_start_screen.dart';
 import '../home/home_screen.dart';
 import '../home/line_sheet.dart';
 import '../home/send_screen.dart';
+import '../host/bot_look.dart';
 import '../host/host_port.dart';
 import '../inbox/inbox_port.dart';
 import '../inbox/inbox_sections.dart';
@@ -62,6 +68,7 @@ class TabShell extends StatefulWidget {
     this.tasks,
     this.inbox,
     this.comments,
+    this.cards,
     this.seats,
   });
 
@@ -74,6 +81,7 @@ class TabShell extends StatefulWidget {
   final TasksPort? tasks;
   final InboxPort? inbox;
   final CommentsPort? comments;
+  final CardsPort? cards;
   final SeatsPort? seats;
   final AppTab startTab;
   final DateTime Function() now;
@@ -500,6 +508,10 @@ class _TabShellState extends State<TabShell> {
       );
     } else if (taskOf(line) case final task? when tasks != null) {
       open = () => _push(_taskScreen(tasks, task));
+    } else if (cardOf(line) case final card? when widget.cards != null) {
+      open = () => _push(_cardScreen(line, card, widget.cards!));
+    } else if (line.head.mail case final mail?) {
+      open = () => _push(_mailScreen(line.head, mail));
     } else {
       return null;
     }
@@ -513,6 +525,54 @@ class _TabShellState extends State<TabShell> {
       open();
     };
   }
+
+  Widget _cardScreen(
+    InboxLine line,
+    ({String org, String orgName, String bot, String card}) card,
+    CardsPort cards,
+  ) => CardScreen(
+    cards: cards,
+    org: card.org,
+    orgName: card.orgName,
+    bot: card.bot,
+    card: card.card,
+    name: line.head.from?.name ?? '',
+    look: line.head.from?.look ?? const BotLook(BotColor.indigo),
+    now: widget.now,
+    onOpenTask: switch (widget.tasks) {
+      final tasks? => (context, task) => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => _taskScreen(tasks, (org: card.org, id: task)),
+        ),
+      ),
+      null => null,
+    },
+  );
+
+  Widget _mailScreen(InboxRow row, OrgMail mail) => MailScreen(
+    mail: mail,
+    orgName: row.orgName ?? '',
+    at: row.at,
+    now: widget.now,
+    onLink: (context, address) async {
+      switch (readLink(address)) {
+        case PageTarget(:final id):
+          await Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => PageScreen(
+                port: widget.cowork,
+                org: CoworkOrg(slug: row.org!, name: row.orgName!),
+                id: id,
+                now: widget.now,
+              ),
+            ),
+          );
+        case WebTarget(:final url):
+          await askToOpen(context, url, openInBrowser);
+        case null:
+      }
+    },
+  );
 
   Widget _commentScreen(
     InboxLine line,

@@ -109,6 +109,7 @@ int turnCount(
 }
 
 final _task = RegExp(r'^grn:([^/]+)/iam/task/([^/]+)$');
+final _bot = RegExp(r'^grn:([^/]+)/iam/bot/[^/]+$');
 final _page = RegExp(r'^grn:([^/]+)/iam/document/([^/]+)$');
 
 /// The task whose question a line opens, where it has one to show.
@@ -130,6 +131,22 @@ TaskKey? taskOf(InboxLine line) {
   final at = _task.firstMatch(head.thing);
   if (at == null || head.what == InboxWhat.unknown) return null;
   return head.title.isEmpty ? null : (org: at[1]!, id: at[2]!);
+}
+
+/// The bot's card a line opens, and the bot whose chat holds it.
+({String org, String orgName, String bot, String card})? cardOf(
+  InboxLine line,
+) {
+  final head = line.head;
+  final card = head.card;
+  final at = _bot.firstMatch(head.thing);
+  if (card == null || at == null) return null;
+  return (
+    org: at[1]!,
+    orgName: head.orgName ?? at[1]!,
+    bot: head.thing,
+    card: card,
+  );
 }
 
 /// The organization's page a line opens, where it can be read. The copy

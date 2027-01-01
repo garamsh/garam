@@ -435,8 +435,9 @@ again. It links to no PC, and says so on Home and Chat.
   by the same operations and rows as the desktop. `InboxPort`
   (`lib/inbox/`) reads `listMyInbox` and marks rows read, `TasksPort`
   (`lib/tasks/`) reads and writes tasks, and `lib/api/` is what both ask
-  through. Nothing read is kept on the phone, and neither a log nor an
-  error holds an ID or a word of it. The web has neither.
+  through. Nothing read is kept on the phone but the marks on an
+  organization's mail (below), and neither a log nor an error holds an
+  ID or a word of it. The web has neither.
 - **A list is read a page at a time,** the next once its end is in
   sight, and again when the app returns to the front, when Home is
   chosen and when a screen over it closes. Nothing asks by the clock.
@@ -489,6 +490,21 @@ again. It links to no PC, and says so on Home and Chat.
 - **While an organization's tasks are being moved**
   (`cowork.tasks_moving`) the task screens say so, and the other
   organizations' tasks still list.
+- **A bot's card is answered on the phone where it asks for a choice**
+  (`CardsPort`, `lib/cards/`). A card's row opens it; its words are
+  read as plain outside words. A press sends one of its choices or the
+  words written, with the revision read, and nothing else is sent; the
+  card is read again after it. A kind the phone knows and does not
+  answer says to answer it on the desktop, and only one it does not know
+  asks for an update.
+- **An organization's mail is a line of the Inbox,** put together as
+  the desktop does: `listMyOrgMail` of each organization, the last
+  year's, beside the Inbox's rows. garam holds no mark for it, so read,
+  done and put off are kept on the phone by account
+  (`lib/inbox/mail_marks.dart`), may differ from the desktop's and are
+  cleared at sign-out. Its line's ID is the phone's alone and is never
+  sent to the Inbox. Mail that cannot be read is said, and the rest
+  lists.
 - **A comment is read as its line is opened** (`CommentsPort`,
   `lib/comments/`), since a row holds no copy of the words: the page's
   conversation the comment is in, found among the page's latest comments

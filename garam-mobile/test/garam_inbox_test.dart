@@ -95,22 +95,24 @@ void main() {
     final watching = inbox.watch().listen(lists.add);
     addTearDown(watching.cancel);
     await pumpEventQueue();
-    expect(api.asked, hasLength(1));
-    expect(api.asked.single.$2.queryParameters, {'pageSize': '20'});
+    // The organizations' mail is read beside the pages.
+    List<Uri> pages() => [...api.asksOf('GET /v1/me/inbox')];
+    expect(pages(), hasLength(1));
+    expect(pages().single.queryParameters, {'pageSize': '20'});
     expect((lists.last.rows.length, lists.last.more), (1, true));
 
     await inbox.more();
     await pumpEventQueue();
-    expect(api.asked, hasLength(3));
+    expect(pages(), hasLength(3));
     expect((lists.last.rows.length, lists.last.pages), (2, 2));
 
     await inbox.more();
     await pumpEventQueue();
     expect((lists.last.rows.length, lists.last.more), (3, false));
-    final read = api.asked.length;
+    final read = pages().length;
     await inbox.more();
     await pumpEventQueue();
-    expect(api.asked, hasLength(read), reason: 'nothing is left');
+    expect(pages(), hasLength(read), reason: 'nothing is left');
   });
 
   test('a server without the route is not an empty Inbox', () async {
@@ -222,7 +224,10 @@ void main() {
         ]),
       );
     final list = await GaramInbox(api.call).watch(org: 'seum').first;
-    expect(api.asked.single.$2.queryParameters['org'], 'seum');
+    expect(
+      api.asksOf('GET /v1/me/inbox').single.queryParameters['org'],
+      'seum',
+    );
     expect([for (final row in list.rows) row.id], ['a']);
   });
 

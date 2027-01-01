@@ -4,6 +4,7 @@ import { Textarea } from "@garam/design/ui/textarea";
 import { useState } from "react";
 
 import { type SecretAnswer, SecretProvider, SecretState } from "../core/hub";
+import { isCloud } from "../bots/botModels";
 import { useT } from "../i18n";
 import { message } from "../lib/message";
 
@@ -149,8 +150,8 @@ export function ModelOptions({
   const t = useT();
   return (
     <>
-      {/* A Foundry resource's are what Claude Code's settings name. */}
-      {provider !== SecretProvider.ProviderFoundry && (
+      {/* A cloud's are what Claude Code's settings name. */}
+      {!isCloud(provider) && (
         <AllowedModels
           provider={provider}
           models={models}

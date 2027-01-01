@@ -6,13 +6,26 @@ import { type Secret, SecretKind, SecretProvider } from "../core/hub";
 import { useT } from "../i18n";
 import { type Engine, SignInKind } from "../core/place";
 
+// The clouds Claude Code's settings name, whose keys are read there (bot
+// ADR 0137).
+const CLOUD_PROVIDERS = [
+  SecretProvider.ProviderFoundry,
+  SecretProvider.ProviderBedrock,
+  SecretProvider.ProviderVertex,
+];
+
+export const isCloud = (provider: SecretProvider | undefined) =>
+  !!provider && CLOUD_PROVIDERS.includes(provider);
+
+// Whether the gateway counts the tokens of a key of this provider.
+export const countsTokens = (provider: SecretProvider | undefined) =>
+  provider !== SecretProvider.ProviderBedrock &&
+  provider !== SecretProvider.ProviderVertex;
+
 // The providers whose model keys each engine's bot reaches its model
 // with. opencode's model names which, as provider/model.
 const KEY_PROVIDERS: Record<string, SecretProvider[]> = {
-  "claude-code": [
-    SecretProvider.ProviderAnthropic,
-    SecretProvider.ProviderFoundry,
-  ],
+  "claude-code": [SecretProvider.ProviderAnthropic, ...CLOUD_PROVIDERS],
   codex: [SecretProvider.ProviderOpenAI],
   opencode: [SecretProvider.ProviderAnthropic, SecretProvider.ProviderOpenAI],
 };
@@ -69,15 +82,13 @@ export function modelsOn(
     };
   }
   // A key of the bot's own comes before a cloud's.
-  const key =
-    held.find((each) => each.provider !== SecretProvider.ProviderFoundry) ??
-    held[0];
+  const key = held.find((each) => !isCloud(each.provider)) ?? held[0];
   const allowed = key?.allowedModels ?? [];
   if (!key || allowed.length === 0) return { ids, named: false };
   const listed = ids.filter((id) => allowed.includes(id));
-  // A bot runs the resource's first deployment where its own model is
-  // none of them (bot ADR 0137).
-  if (key.provider === SecretProvider.ProviderFoundry) {
+  // A bot runs the first of the cloud's models where its own is none of
+  // them (bot ADR 0137).
+  if (isCloud(key.provider)) {
     return { ids: listed, named: false };
   }
   // A key may allow a model the catalog does not list.

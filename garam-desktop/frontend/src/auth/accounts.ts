@@ -131,8 +131,8 @@ export interface Clouds {
   use(): Promise<CloudAccount[]>;
   // Has them run on the logins again.
   leave(): Promise<CloudAccount[]>;
-  // The clouds of those settings that no bot can run on yet.
-  coming(): Promise<string[]>;
+  // Runs the command the settings name to sign in to the cloud with.
+  signIn(): Promise<CloudAccount[]>;
 }
 
 // An account nothing runs on until the person signs in to it. One the

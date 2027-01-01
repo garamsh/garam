@@ -1463,6 +1463,11 @@ refuse such a bot when they are built (decision 16).
     a finish who asked for it. A progress note wakes nobody, and a
     marked page does not. An approved held write wakes as the turn that
     wrote it would have.
+  - What the owner does on a personal task, from any screen, wakes the
+    bot it reaches as their own word
+    ([ADR-0504](./adr/0504-what-the-owner-does-on-a-personal-task-wakes-their-bot-outside-the-hours-limits-and-is-told-again-at-the-start-where-the-app-died.md)):
+    at depth 0, by no switch of what others wake, and in neither limit of
+    the hour. An answer a chat's card made is told by the card alone.
   - A meeting of the owner's wakes the bots it names when it starts, by
     the same line naming the meeting. A registered bot is not woken, and
     isolation is not asked, a meeting of the owner's being no outside
@@ -1515,8 +1520,9 @@ refuse such a bot when they are built (decision 16).
   - Depth 20 a chain, 60 wakes an hour a bot and 20 naming one sender
     with no word of the owner's between. What a limit holds stays, and
     the owner is told once by a notification, at most once an hour.
-  - What a task wrote and the event that wakes of it are two writes: a
-    forced end of the app between them loses that wake, and the task
+  - What a task wrote and the event that wakes of it are two writes. The
+    owner's act is told again at the app's start where it was not told. A
+    forced end between a bot's two writes loses that wake, and the task
     stays on its page.
   - A turn a wake started is not answered a read of outside content:
     the read fails, saying that something is hidden and to ask the

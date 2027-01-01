@@ -13,6 +13,9 @@ type RunStart struct {
 	ByPerson bool
 	// Outside says it holds outside words.
 	Outside bool
+	// Given says it is of given work, whose run began before the turn was
+	// made and is never begun for it.
+	Given bool
 }
 
 // Runs tells garam of the turns of a bot that acts in an organization
@@ -54,6 +57,7 @@ func (s *service) begins(ctx context.Context, task Task) (bool, error) {
 	err := s.runs.Begin(ctx, task.Bot, m.ID, RunStart{
 		ByPerson: m.turnOfChat() && m.Own && !m.Pressed,
 		Outside:  task.Sends().Outside() || m.Outside != "",
+		Given:    m.given() != nil,
 	})
 	switch {
 	case err == nil:

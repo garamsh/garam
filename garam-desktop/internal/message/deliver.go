@@ -119,6 +119,9 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 			return nil, err
 		}
 	}
+	if err := s.endGiven(ctx, task, result); err != nil {
+		return nil, err
+	}
 	if result.Restarted && !task.Restarted {
 		if err := s.repository.Restarted(ctx, id); err != nil {
 			return nil, err
@@ -190,7 +193,9 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 		state = TaskFailed
 	}
 	var reply *Message
-	if result.Text != "" || result.Failed && result.Reason != "" {
+	// Nobody waits for the last words of given work: the bot answers where
+	// it was given.
+	if !task.Message.givenApart() && (result.Text != "" || result.Failed && result.Reason != "") {
 		m, err := s.reply(ctx, task, result)
 		if err != nil {
 			return nil, err
@@ -260,15 +265,18 @@ func (s *service) give(ctx context.Context, task Task) error {
 	if _, held := s.switching.Load(task.Bot); held {
 		return nil
 	}
-	if task.Message.Woke != nil {
+	if task.Message.Woke != nil && task.Message.given() == nil {
 		may, err := s.stillWakes(ctx, task)
 		if err != nil || !may {
 			return err
 		}
 	}
-	unread, err := s.repository.Unread(ctx, task.Bot)
-	if err != nil {
-		return err
+	unread := 0
+	if !task.Message.givenApart() {
+		var err error
+		if unread, err = s.repository.Unread(ctx, task.Bot); err != nil {
+			return err
+		}
 	}
 	content, err := s.content(ctx, task.Message, unread)
 	if err != nil {
@@ -404,7 +412,8 @@ func (s *service) content(ctx context.Context, m Message, unread int) (string, e
 	return content, nil
 }
 
-// mayBegin says whether the task must wait to begin. One that started
+// mayBegin says whether the task must wait to begin, as behindGiven has
+// it wait. One that started
 // by itself waits while the stop switch is on, as one whose stop the
 // daemon refused is not asked to stop any more. An automation's waits
 // where its bot was given a model key its engine has not started on,
@@ -418,6 +427,9 @@ func (s *service) mayBegin(ctx context.Context, task Task) (waits bool, err erro
 			return true, nil
 		}
 		return false, err
+	}
+	if behind, err := s.behindGiven(ctx, task); err != nil || behind {
+		return behind, err
 	}
 	if s.engines == nil || task.Message.Automation == "" || task.Message.RepliedTo != "" || task.Message.Card != "" || task.Message.Outside != "" {
 		return false, nil

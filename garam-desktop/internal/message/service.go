@@ -242,6 +242,10 @@ type Service interface {
 	// Turns answers the identifiers of bot's tasks that have not ended,
 	// given or waiting.
 	Turns(ctx context.Context, bot string) ([]string, error)
+	// StartGiven makes the turn of bot for work, which its run was begun
+	// for. outside says outside words are in what bot is to read.
+	// ErrStopped while the owner's stop switch is on.
+	StartGiven(ctx context.Context, bot, turn string, work GivenWork, outside bool) error
 	// HoldTurns has no task of bots given until release is called. It
 	// is for one switch at a time.
 	HoldTurns(bots []string) (release func())
@@ -324,7 +328,9 @@ type service struct {
 	keptHere func(ctx context.Context, bot string) (bool, error)
 	// runs is WithRuns's; nil tells garam of no turn.
 	runs Runs
-	now  func() time.Time
+	// givenWaiting is WithGivenWaiting's, nil for none.
+	givenWaiting func(bot string) (waits, late bool)
+	now          func() time.Time
 }
 
 // Option sets what a service is given beyond NewService's arguments.

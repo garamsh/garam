@@ -47,6 +47,9 @@ type Woke struct {
 	// Switched are the bot's waits that ended with no wake, as how it is
 	// isolated was switched. A line that holds them gives no task.
 	Switched []SwitchedWait `json:"switched,omitempty"`
+	// Given is the given work the line is of, where it is of one: the rest
+	// is empty then.
+	Given *GivenWork `json:"given,omitempty"`
 	// Stopped says the bot started on none of it, as the owner's stop
 	// switch is on. No kept line says it.
 	Stopped bool `json:"stopped,omitempty"`
@@ -735,7 +738,7 @@ func (s *service) Woken(ctx context.Context, bot, task string) (bool, error) {
 	if errors.Is(err, ErrNoTask) {
 		return false, nil
 	}
-	return running.Message.Wake, err
+	return running.Message.Wake && running.Message.given() == nil, err
 }
 
 // TellLimited implements Service.

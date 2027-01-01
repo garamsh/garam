@@ -152,6 +152,9 @@ func (s *service) Begin(ctx context.Context, bot, turn string, start message.Run
 func (s *service) beginTurn(ctx context.Context, bot, turn string, start message.RunStart) error {
 	acting, err := s.registrations.Acting(ctx, bot)
 	if errors.Is(err, registeredbot.ErrNotRegistered) {
+		if start.Given {
+			return message.ErrRunStopped
+		}
 		return nil
 	}
 	if err != nil {
@@ -161,6 +164,10 @@ func (s *service) beginTurn(ctx context.Context, bot, turn string, start message
 	r, kept, err := s.repository.Of(ctx, bot, turn)
 	if err != nil {
 		return err
+	}
+	if !kept && start.Given {
+		// garam heard nothing of it for too long.
+		return message.ErrRunStopped
 	}
 	if kept && r.ID != "" {
 		// An earlier pass began it and could not give the turn.

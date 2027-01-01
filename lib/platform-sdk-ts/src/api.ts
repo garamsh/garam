@@ -7390,6 +7390,9 @@ export interface paths {
         /**
          * Begin a run of an errand on the caller's PC.
          * @description The session's device takes a `waiting` errand of a bot whose record names `pc`, and the errand is `working` (garam-server ADR-0395 decision 17). The run has a number of its own, and only a token bound to `key` reads or writes in it. The same request sent again while that run is the last and `working` answers it again. An errand that is not `waiting`, one that waited 7 days among them, is 409 `cowork.errand_state`, and one of another PC's bot 409 `bot.other_pc`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+         *
+         *     A run says whether outside words (ADR-0481) are in it. What it writes bears their mark unless the take says `outside: false`, no `keepMyErrandRun` raised it, and garam knows of none: the task or the page, what the errand's conversation read, and the runs the conversation went on from. What garam knows wins over what the PC says. A garam of before takes no `outside`, and marks all a run writes.
+         *
          *     A garam of before answers 404.
          */
         post: operations["takeMyErrand"];
@@ -7411,6 +7414,9 @@ export interface paths {
         /**
          * Say that a run of an errand goes on.
          * @description Sent every 30 seconds while the run goes on, with the errand's token and a proof of the key that took it. Every request under the errand counts as one, and nothing else does. A run not heard for 10 minutes is `stopped`, and no later word makes it `working` again (garam-server ADR-0395 decision 17): 409 `cowork.errand_over` where the errand ended, and 409 `cowork.errand_state` where this run is not the one at work.
+         *
+         *     A body of `outside: true` says too that outside words are in the run from now on. The PC sends it before it hands such words to the engine, not before the next write, and hands them over once it is answered 204. Where it is refused or not answered, it hands them over to no engine or ends the run. The mark is never lowered, and the same word may be sent again. A garam of before reads no body and marks all a run writes.
+         *
          *     A garam of before answers 404.
          */
         post: operations["keepMyErrandRun"];
@@ -17838,6 +17844,15 @@ export interface components {
             pc: components["schemas"]["PCID"];
             /** @description The RFC 7638 thumbprint of the key the run's tokens are bound to, new for each run and kept in memory alone. */
             key: string;
+            /** @description `false` where the PC holds that no outside words are in what the run begins with, the conversation it goes on with among it. `true`, and leaving it out, are that there are. */
+            outside?: boolean;
+        };
+        ErrandKeep: {
+            /**
+             * @description Outside words are in the run from now on. `true` alone is taken: the mark is never lowered.
+             * @enum {boolean}
+             */
+            outside?: true;
         };
         ErrandRun: {
             errand: components["schemas"]["MyErrand"];
@@ -32198,7 +32213,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ErrandKeep"];
+            };
+        };
         responses: {
             /** @description Kept. */
             204: {
@@ -32207,6 +32226,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];

@@ -56,6 +56,8 @@ type Config struct {
 
 	// StatusEvery, HungAfter and StartWithin are the times above where zero.
 	StatusEvery, HungAfter, StartWithin time.Duration
+	// ConnectWithin is how long a turn waits for the spec's connections, connectWithin where zero.
+	ConnectWithin time.Duration
 }
 
 // Adapter is the harness of a body.
@@ -80,6 +82,10 @@ func New(cfg Config) *Adapter {
 	}
 	if cfg.StartWithin == 0 {
 		cfg.StartWithin = startWithin
+	}
+
+	if cfg.ConnectWithin == 0 {
+		cfg.ConnectWithin = connectWithin
 	}
 
 	return &Adapter{cfg: cfg, hung: make(chan struct{})}

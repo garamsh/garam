@@ -24,6 +24,7 @@ Decided for garamsh/garam#4072. Not built.
 
 3. **The bot's process keeps its one driver. An adapter in the body's Pod speaks interface 2 to it and the Body contract to the core**, as the ACP bridge does for its engines (ADR 0048).
    - A task is one `Say`, whose key is the task's name, so a task given again is the same input. The task ends with the text that answers that input. A stop is a `Cancel`.
+   - The core takes a spec before its plugins have joined their units, and a brain asked meanwhile is offered no tool of theirs. Before a `Say`, the adapter waits until the core's status has a registered unit for every connection of the spec, the computer's with a reachable device, for 30 seconds at most. Without the computer the task fails and the brain is told nothing. Without a tool server the task goes on and a `notice` names it.
    - The adapter asks the core for its status every 5 seconds and reports a body that hangs as failed, so the connector makes the Pod again and keeps the body's volume.
    - It refuses a session that asks for what Adam has not: a confined bot (ADR 0115), the configuration files of another harness, a model for each task.
    - It is held to interface 2's release 0.22.0, which garamsh/garam#4069 brings. It names a task's cause of failure, `credentialRefused`, `balanceEmpty` or `usageLimit`, where the body's report says which, and never from the words. The brain's report of a stop is a `notice`.

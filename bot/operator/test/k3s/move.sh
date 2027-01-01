@@ -58,6 +58,7 @@ works() {
 }
 
 echo "move.sh: to adam"
+to_adam=$(seen | jq '.calls | length')
 moved adam a_body_is_there
 kubectl -n garam-bodies wait --for=condition=Ready pods --all --timeout=300s
 works
@@ -65,6 +66,9 @@ if grep -q claude-cli <<<"$called"; then
   echo "move.sh: Claude Code still calls the model" >&2
   exit 1
 fi
+# The body's first turn too has the computer's tools: the adapter waits for the computer to join.
+seen | jq -e --argjson before "$to_adam" \
+  '[.calls[$before:][] | select(.agent | startswith("claude-cli") | not)] | all(.tools // [] | index("run"))' >/dev/null
 
 echo "move.sh: where the key is"
 "$here/keyscan.sh"

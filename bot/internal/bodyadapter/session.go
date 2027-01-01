@@ -83,8 +83,10 @@ func (s *session) Run(ctx context.Context, task v1alpha1.TaskRequest, emit func(
 	case s.home && task.Conversation == "":
 		return v1alpha1.OutcomeFailed, reasonWork
 	}
-	number, refused, err := s.say(ctx, task)
+	number, refused, notice, err := s.say(ctx, task)
 	switch {
+	case errors.Is(err, errNotSaid):
+		return v1alpha1.OutcomeStopped, "stopped by the caller"
 	case ctx.Err() != nil:
 		s.cancel(task.ID)
 		return v1alpha1.OutcomeStopped, "stopped by the caller"
@@ -94,38 +96,49 @@ func (s *session) Run(ctx context.Context, task v1alpha1.TaskRequest, emit func(
 		return v1alpha1.OutcomeFailed, refused
 	}
 
+	if notice != "" {
+		emit(v1alpha1.Event{Type: v1alpha1.EventMessage, Text: notice, Notice: true})
+	}
+
 	return s.follow(ctx, task.ID, number, emit)
 }
 
 // say configures the body and gives it the task's input, unless the task is of a conversation the
-// body does not talk in. The conversation's name is on the disk before the brain hears anything of it.
-func (s *session) say(ctx context.Context, task v1alpha1.TaskRequest) (number uint64, refused string, err error) {
+// body does not talk in, or the body has no computer. The conversation's name is on the disk before the
+// brain hears anything of it. notice is what the caller is to be told of the turn.
+func (s *session) say(ctx context.Context, task v1alpha1.TaskRequest) (number uint64, refused, notice string, err error) {
 	if err := s.configure(ctx); err != nil {
-		return 0, "", fmt.Errorf("configure the body: %w", err)
+		return 0, "", "", fmt.Errorf("configure the body: %w", err)
 	}
 	held, err := readRecord(s.adapter.cfg.StateFile)
 	if err != nil {
-		return 0, "", err
+		return 0, "", "", err
 	}
 	switch {
 	case held == nil:
 		heard, err := s.heardBefore(ctx)
 		if err != nil {
-			return 0, "", fmt.Errorf("read the body's record: %w", err)
+			return 0, "", "", fmt.Errorf("read the body's record: %w", err)
 		}
 		if heard {
-			return 0, reasonLost, nil
+			return 0, reasonLost, "", nil
 		}
 	case held.Conversation != task.Conversation:
-		return 0, reasonConversation, nil
+		return 0, reasonConversation, "", nil
 	}
 	text := heardText(task)
 	// A task given again is the same input, also where the caller now says more of what came before.
 	if held != nil && held.Task == task.ID {
 		text = held.Heard
+	} else {
+		// A task given again may be one the body already hears, which it goes on with either way.
+		refused, notice, err = s.connect(ctx)
+		if err != nil || refused != "" {
+			return 0, refused, "", err
+		}
 	}
 	if err := writeRecord(s.adapter.cfg.StateFile, record{Conversation: task.Conversation, Task: task.ID, Heard: text}); err != nil {
-		return 0, "", err
+		return 0, "", "", err
 	}
 	s.said, s.halt, s.ended, s.resumed = true, 0, false, false
 	request := &bodyv1.SayRequest{Key: sayKey(task.ID), Source: source, Heard: &textv1.Heard{Text: text}}
@@ -136,10 +149,10 @@ func (s *session) say(ctx context.Context, task v1alpha1.TaskRequest) (number ui
 		return err
 	})
 	if err != nil {
-		return 0, "", fmt.Errorf("give the body the task: %w", err)
+		return 0, "", "", fmt.Errorf("give the body the task: %w", err)
 	}
 
-	return number, "", nil
+	return number, "", notice, nil
 }
 
 func (s *session) configure(ctx context.Context) error {

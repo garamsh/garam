@@ -69,10 +69,10 @@ func TestEgressProxy_GoesNoOtherWayWhileTheSystemsGatewayIsStopped(t *testing.T)
 	answers()
 	// One that was killed leaves its sockets, and the one that follows takes
 	// the table all the same.
-	systemctl(t, "kill", "--signal=KILL")
+	systemctl(t, "kill", "--kill-whom=main", "--signal=KILL")
 	answers()
 
-	systemctl(t, "kill", "--signal=KILL")
+	systemctl(t, "kill", "--kill-whom=main", "--signal=KILL")
 	systemctl(t, "stop")
 	_, err = e.dial(t.Context(), "tcp", served+":443")
 	require.Error(t, err)

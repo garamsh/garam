@@ -102,7 +102,12 @@ export function BotSettings({
         <BotConnectors core={core} bot={name} />
       </Section>
       <Section title={t("settings.access")}>
-        <BotPermissions core={core} bot={bot} changed={changed} />
+        <BotPermissions
+          core={core}
+          bot={bot}
+          called={called}
+          changed={changed}
+        />
       </Section>
       <Section title={t("screen.settings")}>
         <BotScreenSetting core={core} bot={name} changed={changed} />

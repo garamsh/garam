@@ -149,6 +149,20 @@ describe("CoworkHome", () => {
     expect(run).toHaveBeenCalledOnce();
   });
 
+  it("gives the time the room its longest words take, beside who changed it", () => {
+    draw({
+      rows: [
+        {
+          ...page("a", "Minutes", new Date(2026, 11, 23, 11, 0)),
+          who: "An organization with a long name",
+        },
+      ],
+    });
+
+    // "Wednesday" and "23 min ago" are wider than 3.5rem, and ran into it.
+    expect(screen.getByText("yesterday").classList).toContain("min-w-18");
+  });
+
   it("widens the time column of every row where one says its year", () => {
     const row = (id: string, at: string) => ({
       id,
@@ -160,8 +174,8 @@ describe("CoworkHome", () => {
       rows: [row("New", now.toISOString()), row("Old", "2025-12-18T02:00:00Z")],
     });
 
-    expect(screen.getByText(/2025/).classList).toContain("w-24");
-    expect(screen.getByText("just now").classList).toContain("w-24");
+    expect(screen.getByText(/2025/).classList).toContain("min-w-28");
+    expect(screen.getByText("just now").classList).toContain("min-w-28");
   });
 
   it("offers to make a page under the line of an empty list", async () => {

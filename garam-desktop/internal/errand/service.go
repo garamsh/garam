@@ -341,6 +341,18 @@ func (s *Service) forgetWhy(ctx context.Context, all []Errand) error {
 	return nil
 }
 
+// clean says whether nothing e's run could go on with may hold outside
+// words: every Bot kept for its task and bot is clean, or none is kept.
+func (s *Service) clean(ctx context.Context, e Errand) (bool, error) {
+	kept, err := s.repository.Workspaces(ctx)
+	if err != nil {
+		return false, err
+	}
+	return !slices.ContainsFunc(kept, func(w Workspace) bool {
+		return w.Org == e.Org && w.Page == e.Page && w.Bot == e.Bot && !w.Clean
+	}), nil
+}
+
 // begin takes e for bot, and answers no run where it is not this PC's
 // to do now.
 func (s *Service) begin(ctx context.Context, e Errand, bot string) (*run, error) {
@@ -357,7 +369,11 @@ func (s *Service) begin(ctx context.Context, e Errand, bot string) (*run, error)
 	if err != nil {
 		return nil, fmt.Errorf("read the errand's bot: %w", err)
 	}
-	taken, err := s.garam.Take(ctx, e)
+	clean, err := s.clean(ctx, e)
+	if err != nil {
+		return nil, err
+	}
+	taken, err := s.garam.Take(ctx, e, clean)
 	if err != nil && answered(err) {
 		return nil, nil
 	}

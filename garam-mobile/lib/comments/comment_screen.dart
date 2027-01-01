@@ -64,6 +64,10 @@ class CommentScreen extends StatefulWidget {
 
 class _CommentScreenState extends State<CommentScreen> {
   late final _reply = ReplyDraft()..addListener(() => setState(() {}));
+
+  /// Whom a reply can call, read once one is first called.
+  List<Mentionable> _people = const [];
+  var _peopleAsked = false;
   CommentTalk? _talk;
   CoworkWhy? _why;
   var _shut = false;
@@ -88,6 +92,22 @@ class _CommentScreenState extends State<CommentScreen> {
   void dispose() {
     _reply.dispose();
     super.dispose();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _reply.words.addListener(_readPeople);
+  }
+
+  Future<void> _readPeople() async {
+    if (_peopleAsked || _reply.calling == null) return;
+    _peopleAsked = true;
+    final people = await widget.port.mentionable(widget.place);
+    if (!mounted) return;
+    // None read is tried again at the next name.
+    _peopleAsked = people.isNotEmpty;
+    setState(() => _people = people);
   }
 
   Future<void> _read() async {
@@ -213,7 +233,13 @@ class _CommentScreenState extends State<CommentScreen> {
       if (talk.mayReply)
         Padding(
           padding: const EdgeInsets.only(top: CommentMeasures.boxTop),
-          child: ReplyBox(_reply, hint: words.replyComment, onSend: _send),
+          child: ReplyBox(
+            _reply,
+            hint: words.replyComment,
+            onSend: _send,
+            // A task's own screen calls those in it.
+            people: widget.place.task ? const [] : _people,
+          ),
         ),
       if (_reply.problem case final problem?)
         Padding(
@@ -225,6 +251,11 @@ class _CommentScreenState extends State<CommentScreen> {
               style: CommentMeasures.note.style(palette.danger),
             ),
           ),
+        ),
+      if (_reply.note case final told?)
+        Padding(
+          padding: const EdgeInsets.only(top: CommentMeasures.problemTop),
+          child: Semantics(liveRegion: true, child: Text(told, style: note)),
         ),
     ];
     return ListView.builder(

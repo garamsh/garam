@@ -260,6 +260,9 @@ func (r *run) open(ctx context.Context) error {
 	}
 	w := Workspace{
 		Name: s.name(), Org: r.errand.Org, Page: r.errand.Page, Bot: r.errand.Bot, Conversation: r.conversation,
+		// A new Bot holds nothing from before. All that comes into it is
+		// garam's answers, which garam marks itself, and the owner's words.
+		Clean: true,
 	}
 	for _, was := range kept {
 		if was.Org != w.Org || was.Page != w.Page || was.Bot != w.Bot {
@@ -271,7 +274,7 @@ func (r *run) open(ctx context.Context) error {
 			if was, err = s.settle(ctx, was); err != nil {
 				return err
 			}
-			w.Name, w.Message = was.Name, was.Message
+			w.Name, w.Message, w.Clean = was.Name, was.Message, was.Clean
 			continue
 		}
 		if err := s.remove(ctx, was.Name); err != nil {

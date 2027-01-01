@@ -149,6 +149,9 @@ func dial(ctx context.Context, path string) (net.Conn, error) {
 	if noDaemon.Load() {
 		return nil, errNoDaemon
 	}
+	if reach := reached.Load(); reach != nil {
+		return (*reach)(ctx)
+	}
 	return (&net.Dialer{}).DialContext(ctx, "unix", path)
 }
 

@@ -20,6 +20,7 @@ import (
 
 	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/bot/internal/harnesscontext"
+	"github.com/garamsh/garam/bot/operator/internal/bodytoken"
 	"github.com/garamsh/garam/bot/operator/internal/bottasks"
 	"github.com/garamsh/garam/bot/operator/internal/declaration"
 	"github.com/garamsh/garam/bot/operator/internal/machinetoken"
@@ -261,6 +262,73 @@ func TestTaskTools_TellTheRunABotIsAt(t *testing.T) {
 	assert.True(t, ok && run == "", "garam judges a bot at no run")
 	_, ok = (&taskTools{}).RunOf(brokerBotUID)
 	assert.True(t, ok, "a connector with no garam names no run")
+}
+
+// gatewaysHold are gateways that hold tokens of a run that ended for as long as still.
+type gatewaysHold struct {
+	still time.Duration
+	// told are the runs the Bot was at as each end was told.
+	told  []string
+	runOf func(uid string) (string, bool)
+}
+
+func (g *gatewaysHold) Discard(uid string) {
+	run, _ := g.runOf(uid)
+	g.told = append(g.told, uid+" at "+run)
+}
+
+func (g *gatewaysHold) Wait(context.Context, string) time.Duration { return g.still }
+
+func TestTaskTools_OpenNoWayWhileAGatewayMaySendATokenOfTheRunBefore(t *testing.T) {
+	declarations, bots := declaredMira()
+	tasks := started(t, declarations, bots)
+	gateways := &gatewaysHold{runOf: tasks.RunOf}
+	tasks.gateways = gateways
+	_, err := tasks.WayToken(t.Context(), mira, brokerBotUID, bottasks.Tool, "one", "run-1")
+	require.NoError(t, err)
+
+	tasks.EndWay(brokerBotUID, "one")
+	gateways.still = 40 * time.Second
+	_, err = tasks.WayToken(t.Context(), mira, brokerBotUID, bottasks.Tool, "two", "run-2")
+
+	later, ok := errors.AsType[workspaceaccess.RetryError](err)
+	require.True(t, ok, "%v", err)
+	assert.Equal(t, 40*time.Second, later.Wait)
+	run, _ := tasks.RunOf(brokerBotUID)
+	assert.Empty(t, run, "a way refused is open")
+
+	gateways.still = 0
+	_, err = tasks.WayToken(t.Context(), mira, brokerBotUID, bottasks.Tool, "two", "run-2")
+	require.NoError(t, err)
+	tasks.EndWays(brokerBotUID)
+	// A token asked for once the gateways are told is of no run that ended.
+	assert.Equal(t, []string{brokerBotUID + " at ", brokerBotUID + " at "}, gateways.told)
+}
+
+func TestTaskTools_IssueByTheWayABotHasOpenAndOpenNone(t *testing.T) {
+	declarations, bots := declaredMira()
+	tasks := started(t, declarations, bots)
+	open := func() (string, error) {
+		token, err := tasks.OpenWayToken(t.Context(), mira, brokerBotUID, bottasks.Tool)
+		return token.Token, err
+	}
+	_, err := open()
+	require.ErrorIs(t, err, bodytoken.ErrNoWay)
+	assert.False(t, tasks.AtWay(brokerBotUID))
+
+	_, err = tasks.WayToken(t.Context(), mira, brokerBotUID, bottasks.Tool, "one", "run-1")
+	require.NoError(t, err)
+	assert.True(t, tasks.AtWay(brokerBotUID))
+	token, err := open()
+	require.NoError(t, err)
+	path := interface8.ControllerPath + bottasks.Tool
+	assert.Equal(t, http.StatusOK, listed(t, tasks, path, token).Code)
+
+	tasks.EndWay(brokerBotUID, "one")
+	assert.Equal(t, http.StatusUnauthorized, listed(t, tasks, path, token).Code)
+	_, err = open()
+	require.ErrorIs(t, err, bodytoken.ErrNoWay)
+	assert.False(t, (&taskTools{}).AtWay(brokerBotUID), "a connector with no garam has no way")
 }
 
 func TestTaskTools_AskABotWithTooManyWaysToTryAgain(t *testing.T) {

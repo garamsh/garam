@@ -16,6 +16,9 @@ var (
 	// ErrUnknown refuses the ID of a task there is none of.
 	ErrUnknown = errorx.NewWithCode(errorx.KindNotFound, "task.unknown",
 		"there is no such task", nil)
+	// ErrIDUsed refuses other words under an ID already used.
+	ErrIDUsed = errorx.NewWithCode(errorx.KindAlreadyExists, "task.id",
+		"the ID was already used for other words", nil)
 	// ErrID refuses an ID that could not name a record.
 	ErrID = errorx.NewWithCode(errorx.KindInvalidArgument, "task.id",
 		"a task's ID is 1 to 64 letters, digits, - and _", nil)
@@ -108,9 +111,11 @@ type Move struct {
 
 // Question is a question as it was sent and what became of it.
 type Question struct {
-	ID          string     `json:"id"`
-	Question    Asked      `json:"question"`
-	By          string     `json:"by"`
+	ID       string `json:"id"`
+	Question Asked  `json:"question"`
+	By       string `json:"by"`
+	// To is who was asked, who is in the task from then on.
+	To          string     `json:"to,omitempty"`
 	At          time.Time  `json:"at"`
 	WithdrawnAt *time.Time `json:"withdrawnAt,omitempty"`
 	Answer      *Answer    `json:"answer,omitempty"`

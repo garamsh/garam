@@ -49,7 +49,7 @@ export function useRoleChoices({
   const github = useConnect({
     core,
     provider: "github",
-    offer: true,
+    offer: !connectors.data?.some((one) => one.provider === "github"),
     words: t("newBot.connect"),
     changed: connectors.refresh,
   });

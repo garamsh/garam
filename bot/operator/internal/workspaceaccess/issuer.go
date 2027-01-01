@@ -76,8 +76,8 @@ type ControllerIssuer interface {
 	// ControllerToken is a token of bot's entry tool, for it alone.
 	ControllerToken(ctx context.Context, bot Bot, uid, tool string) (access.Token, error)
 	// WayToken is a ControllerToken of bot's way, which it opens for run where it is not open (WAY-1). It
-	// answers a RetryError for a Bot that has as many open as it may, and ErrOtherRun for a way that is open
-	// for another run.
+	// answers a RetryError for a Bot that has as many open as it may, or whose run before may still be acted
+	// for, and ErrOtherRun for a way that is open for another run.
 	WayToken(ctx context.Context, bot Bot, uid, tool, way, run string) (access.Token, error)
 	// EndWay ends the way, and EndWays every way, of the Bot of uid: their tokens are refused from then on
 	// (WAY-2).

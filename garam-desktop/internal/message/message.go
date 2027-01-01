@@ -100,6 +100,16 @@ type Said struct {
 	Body   string `json:"body"`
 }
 
+// ContentSource is a service whose content stands in what a bot said or
+// asks, and which asks to be named there (ADR-0483).
+type ContentSource struct {
+	Name string `json:"name"`
+	// URL is what the name leads to, and Mark the key of the service's
+	// logo.
+	URL  string `json:"url"`
+	Mark string `json:"mark"`
+}
+
 // Message is one thing a participant said to another.
 type Message struct {
 	// Card is the card this message answers, and CardNote garam's line on
@@ -123,7 +133,10 @@ type Message struct {
 	// gives it with the reply, so that one page of the chat needs no
 	// other. A message the hub keeps has none: its chat is read whole.
 	Quoted *Quoted `json:"quoted,omitempty"`
-	State  State   `json:"state"`
+	// ContentFrom is filled by a platform's chat alone, from its own
+	// record of the bot's calls.
+	ContentFrom []ContentSource `json:"contentFrom,omitempty"`
+	State       State           `json:"state"`
 	// Chain names the wake chain by the message that started it, and
 	// Depth is that of what sent this one: a wake it causes is one
 	// deeper.
@@ -388,6 +401,20 @@ type Entry struct {
 	// ByAutomation says that the words of the message are an automation's
 	// instruction, which the owner did not say in the chat.
 	ByAutomation bool `json:"byAutomation,omitempty"`
+	// Failure is what the task that this answer of an organization's bot
+	// ends failed for, nil where it did not or the bot could not tell. A
+	// bot of this PC has it in the Reason of the message it was given.
+	Failure *Failure `json:"failure,omitempty"`
+}
+
+// Failure is what an organization's bot's task failed for (ADR-0491).
+type Failure struct {
+	// Reason is from an open enumeration. A reader says one it does not
+	// know with the message's Body.
+	Reason string `json:"reason"`
+	// Alone says that the bot had said nothing before: Body is an English
+	// sentence of the reason alone.
+	Alone bool `json:"alone"`
 }
 
 // marked is e saying whether an automation's firing wrote it. A card's

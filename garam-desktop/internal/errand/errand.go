@@ -92,8 +92,10 @@ type Garam interface {
 	// owner, the zero time where it is not, and ErrUnknown where garam
 	// holds no such errand.
 	ClosedAt(ctx context.Context, id string) (time.Time, error)
-	// Take begins the errand's next run at this PC.
-	Take(ctx context.Context, e Errand) (Taken, error)
+	// Take begins the errand's next run at this PC. clean says that the
+	// PC knows of no outside words (ADR-0481) in what the run begins
+	// with; where it is false garam is told nothing and marks the run.
+	Take(ctx context.Context, e Errand, clean bool) (Taken, error)
 	// End says that the run ended with no word of its bot's. A run that
 	// is not the errand's last, or not at work, is left as it is.
 	End(ctx context.Context, id string, run int, why Why) error
@@ -119,7 +121,7 @@ type Cowork interface {
 	HandBack(ctx context.Context, h HandBack) error
 	// Task reads the errand's task, with what its bot last asked the
 	// owner on it, nil where it asked nothing.
-	Task(ctx context.Context) (tasktool.Page, *Asked, error)
+	Task(ctx context.Context) (tasktool.Detail, *Asked, error)
 	Move(ctx context.Context, d tasktool.MoveDraft) (tasktool.Task, error)
 	Page(ctx context.Context, id string) (Page, error)
 	Create(ctx context.Context, d PageDraft) (id string, err error)
@@ -338,6 +340,10 @@ type Workspace struct {
 	// DayLimits are the Keys.DayLimits of the bot then, where a day's
 	// limit ended the run.
 	DayLimits string
+	// Clean says that the Bot holds nothing the PC does not know to be
+	// free of outside words. One kept by a release that did not write it
+	// is not known to be.
+	Clean bool
 }
 
 // goesOn says whether w's errand may still go on by itself.

@@ -475,7 +475,13 @@ describe("a new task", () => {
     await drafted(tasks);
     expect(field("task.title")).toHaveFocus();
     await userEvent.type(field("task.title"), "Deploy");
-    expect(button(/Deploy.*task\.writing/)).toBeVisible();
+    // The page is behind the window, and read by no one while it is open.
+    expect(
+      screen.getByRole("button", {
+        name: /Deploy.*task\.writing/,
+        hidden: true,
+      }),
+    ).toBeInTheDocument();
     expect(button(/task\.assignee.*Me/)).toBeVisible();
     // The words of the command are gone and nothing took their place.
     expect(body()).toBe("first\n\nlast");
@@ -505,7 +511,9 @@ describe("a new task", () => {
     expect(shown()).toBeNull();
     await userEvent.click(button(/Deploy/));
     await userEvent.type(field("task.text"), "Ship it?");
-    await userEvent.click(screen.getByText("first"));
+    await userEvent.click(
+      document.querySelector('[data-slot="dialog-overlay"]')!,
+    );
     expect(shown()).toBeNull();
     await userEvent.click(button(/Deploy/));
     expect(field("task.title")).toHaveValue("Deploy");
@@ -556,7 +564,7 @@ describe("a new task", () => {
     await userEvent.keyboard("{Escape}");
     await userEvent.click(button(/Deploy/));
     expect(button("task.send")).toBeDisabled();
-    expect(button("task.discard")).toBeDisabled();
+    expect(button("task.cancel")).toBeDisabled();
     expect(screen.getByText("task.sending")).toBeVisible();
     await act(async () => answer());
     await waitFor(() => expect(body()).toBe("first\n[](node:made)\nlast"));
@@ -771,7 +779,7 @@ describe("a new task", () => {
   it("is thrown away with its line", async () => {
     const tasks = taskEnv();
     await drafted(tasks);
-    await userEvent.click(button("task.discard"));
+    await userEvent.click(button("task.cancel"));
     expect(shown()).toBeNull();
     expect(screen.queryByText("task.writing")).toBeNull();
     await waitFor(() => expect(tasks.port.dropTaskDraft).toHaveBeenCalled());

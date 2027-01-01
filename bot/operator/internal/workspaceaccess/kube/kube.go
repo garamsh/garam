@@ -10,6 +10,7 @@ import (
 	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -18,6 +19,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/garamsh/garam/bot/operator/internal/declaration"
+	"github.com/garamsh/garam/bot/operator/internal/enginechange"
 	"github.com/garamsh/garam/bot/operator/internal/toolcatalog"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess/issuertrust"
@@ -44,7 +46,9 @@ func (p Pods) Pod(ctx context.Context, namespace, name string) (workspaceaccess.
 	case err != nil:
 		return workspaceaccess.Pod{}, false, fmt.Errorf("read the Pod %s/%s: %w", namespace, name, err)
 	}
-	read := workspaceaccess.Pod{UID: string(pod.UID), ServiceAccount: pod.Spec.ServiceAccountName}
+	read := workspaceaccess.Pod{
+		UID: string(pod.UID), ServiceAccount: pod.Spec.ServiceAccountName, Engine: pod.Annotations[enginechange.AnnotationEngine],
+	}
 	for _, status := range pod.Status.ContainerStatuses {
 		if status.Name == RuntimeContainer && status.State.Running != nil && pod.DeletionTimestamp == nil {
 			read.Container = status.ContainerID
@@ -110,11 +114,15 @@ func (b Bots) Bot(ctx context.Context, bot workspaceaccess.Bot) (workspaceaccess
 		return workspaceaccess.Declared{}, false, nil
 	}
 	declared := workspaceaccess.Declared{
-		UID: string(read.UID), Harness: read.Spec.Agent.Harness, Accounts: read.Spec.Agent.Accounts, PaidKeys: read.Spec.Agent.PaidKeys,
+		UID: string(read.UID), Harness: read.Spec.Agent.Harness, Model: read.Spec.Agent.Model, Accounts: read.Spec.Agent.Accounts, PaidKeys: read.Spec.Agent.PaidKeys,
 		Role:        read.Spec.Persona.Role,
 		Attachments: map[string]workspaceaccess.Attachment{},
 	}
+	declared.EngineWord = apimeta.FindStatusCondition(read.Status.Conditions, enginechange.ConditionReady) != nil
 	declared.NotFromGaram = b.Record != nil && !declaration.OfRecord(&read, b.Record())
+	if len(read.Spec.Workspaces) > 0 {
+		declared.First = read.Spec.Workspaces[0].Name
+	}
 	for _, attachment := range read.Spec.Workspaces {
 		declared.Attachments[attachment.Name] = attachmentOf(attachment)
 	}

@@ -5,7 +5,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -42,6 +41,9 @@ var (
 // secret marks every token, so that one that leaks is found.
 const secret = "s3cret"
 
+// invalidScope is the token endpoint's refusal of an action.
+const invalidScope = "invalid_scope"
+
 type exchange struct {
 	bot, run, audience, jkt string
 	scope                   []string
@@ -52,6 +54,8 @@ type delegation struct {
 	mu   sync.Mutex
 	took []exchange
 	err  error
+	// refused, where set, is an action no token is given for.
+	refused string
 }
 
 func (d *delegation) Exchange(_ context.Context, bot, run string, _ any, jkt, audience string, scope []string) (machinetoken.Delegated, error) {
@@ -59,6 +63,9 @@ func (d *delegation) Exchange(_ context.Context, bot, run string, _ any, jkt, au
 	defer d.mu.Unlock()
 	if d.err != nil {
 		return machinetoken.Delegated{}, d.err
+	}
+	if d.refused != "" && slices.Contains(scope, d.refused) {
+		return machinetoken.Delegated{}, &machinetoken.DelegationError{Status: http.StatusBadRequest, Code: invalidScope}
 	}
 	d.took = append(d.took, exchange{bot: bot, run: run, audience: audience, jkt: jkt, scope: scope})
 	return machinetoken.Delegated{AccessToken: secret + "." + base64.RawURLEncoding.EncodeToString([]byte(bot+" "+strings.Join(scope, " ")))}, nil
@@ -153,7 +160,7 @@ func subject(t *testing.T, garam http.Handler) hubtooltest.Subject {
 	d := &delegation{}
 	s := serve(t, handler, both(), d, &clock{now: time.Now()})
 	refuse := func() {
-		d.err = &machinetoken.DelegationError{Status: http.StatusBadRequest, Code: "invalid_scope"}
+		d.err = &machinetoken.DelegationError{Status: http.StatusBadRequest, Code: invalidScope}
 	}
 	return hubtooltest.Subject{Scopes: scopes, RefuseScopes: refuse, Call: func(tool, arguments string) (string, error) {
 		text, failed := said(t, s, keeper, tool, arguments)
@@ -280,7 +287,7 @@ func TestService_ActsAsTheCallersBotAlone(t *testing.T) {
 	var claims struct{ HTM, HTU, ATH, JTI string }
 	require.NoError(t, json.Unmarshal(payload, &claims))
 	assert.Equal(t, "GET", claims.HTM)
-	assert.Equal(t, took[0].audience+"/v1/orgs/acme/registered-bots/keeper/cowork/tasks", claims.HTU)
+	assert.Equal(t, took[0].audience+"/v1/orgs/acme/bots/keeper/tasks", claims.HTU)
 	assert.NotEmpty(t, claims.ATH)
 	assert.NotEmpty(t, claims.JTI)
 	assert.True(t, strings.HasPrefix(authorizations[0], "DPoP "))
@@ -346,7 +353,7 @@ func TestService_SaysWhatCameOfAWriteAndATokenRefusal(t *testing.T) {
 		"failed":    {&delegation{}, http.StatusBadGateway, "it is not known whether it was done"},
 		"no answer": {&delegation{}, 0, "it is not known whether it was done"},
 		"refused":   {&delegation{}, http.StatusForbidden, "refused it: 403 Forbidden"},
-		"no token": {&delegation{err: &machinetoken.DelegationError{Status: http.StatusBadRequest, Code: "invalid_scope"}},
+		"no token": {&delegation{err: &machinetoken.DelegationError{Status: http.StatusBadRequest, Code: invalidScope}},
 			http.StatusOK, "refused this bot a token for that, so nothing was done"},
 		"garam away": {&delegation{err: &machinetoken.DelegationError{Status: http.StatusServiceUnavailable}},
 			http.StatusOK, "could not be reached, so nothing was done"},
@@ -374,41 +381,6 @@ func TestService_SaysWhatCameOfAWriteAndATokenRefusal(t *testing.T) {
 	}
 }
 
-// garam keeps no task at the top for a bot with no person as its owner, and takes one under a page.
-func TestService_SaysWhatToDoWhereATaskNeedsAPageAboveIt(t *testing.T) {
-	var parents []string
-	code := "cowork.no_manager"
-	s := serve(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var draft struct {
-			Parent string `json:"parent"`
-		}
-		assert.NoError(t, json.NewDecoder(r.Body).Decode(&draft))
-		parents = append(parents, draft.Parent)
-		if draft.Parent == "" {
-			w.WriteHeader(http.StatusBadRequest)
-			_, _ = fmt.Fprintf(w, `{"kind":"invalid_argument","reason":%q}`, code)
-			return
-		}
-		_, _ = io.WriteString(w, `{"page":"p","assignee":{"id":"`+kim+`"},"last":{"id":"m1"}}`)
-	}), both(), &delegation{}, &clock{now: time.Now()})
-
-	text, failed := said(t, s, keeper, tasktool.GiveTask, `{"to":"`+kim+`","title":"Cover"}`)
-
-	assert.True(t, failed)
-	assert.Contains(t, text, "A new task needs parent")
-
-	_, failed = said(t, s, keeper, tasktool.GiveTask, `{"to":"`+kim+`","title":"Cover","parent":"home"}`)
-
-	assert.False(t, failed)
-	assert.Equal(t, []string{"", "home"}, parents)
-
-	code = "cowork.task_unshared"
-	text, failed = said(t, s, keeper, tasktool.GiveTask, `{"to":"`+kim+`","title":"Cover"}`)
-
-	assert.True(t, failed)
-	assert.Contains(t, text, "Name as parent a page they may already open")
-}
-
 func TestService_RefusesAnIdentifierThatNamesAnotherRoute(t *testing.T) {
 	var took []string
 	s := serve(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -423,5 +395,5 @@ func TestService_RefusesAnIdentifierThatNamesAnotherRoute(t *testing.T) {
 	}
 	assert.Empty(t, took)
 	said(t, s, keeper, tasktool.ReadTask, `{"id":"a/../../x?y=1"}`)
-	assert.Equal(t, []string{"/v1/orgs/acme/cowork/pages/a%2F..%2F..%2Fx%3Fy=1/task"}, took)
+	assert.Equal(t, []string{"/v1/orgs/acme/tasks/a%2F..%2F..%2Fx%3Fy=1"}, took)
 }

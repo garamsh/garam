@@ -234,10 +234,14 @@ class Span {
     this.struck = false,
     this.code = false,
     this.link,
+    this.mention = false,
   });
 
   final String text;
   final bool bold, italic, struck, code;
+
+  /// A person named, drawn as their name alone.
+  final bool mention;
   final String? link;
 }
 
@@ -264,7 +268,12 @@ List<Span> readSpans(String text, {required String picture}) {
     bool struck = false,
     String? link,
   }) {
-    void add(String words, {bool code = false, String? to}) {
+    void add(
+      String words, {
+      bool code = false,
+      String? to,
+      bool mention = false,
+    }) {
       if (words.isEmpty) return;
       out.add(
         Span(
@@ -274,6 +283,7 @@ List<Span> readSpans(String text, {required String picture}) {
           struck: struck,
           code: code,
           link: to ?? link,
+          mention: mention,
         ),
       );
     }
@@ -289,7 +299,7 @@ List<Span> readSpans(String text, {required String picture}) {
         final isPicture = m[2] == '!';
         // A mention of a person is their name, with nothing to open.
         if (to.startsWith('person:')) {
-          add(label);
+          add(label, mention: true);
         } else {
           walk(
             label.isNotEmpty

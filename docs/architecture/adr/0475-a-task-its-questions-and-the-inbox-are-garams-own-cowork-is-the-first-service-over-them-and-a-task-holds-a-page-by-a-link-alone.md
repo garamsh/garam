@@ -4,10 +4,18 @@
 > ADR-0379 (decisions 8 to 10), ADR-0380 (decision 1's ways a page's
 > values change an assignee), ADR-0383 (decision 3's token), ADR-0398
 > (decisions 9, 11 and 13), ADR-0432 (decision 8, a task's question in a
-> chat) and ADR-0450 (decisions 10, 12 and 14); amended by ADR-0481
+> chat) and ADR-0450 (decisions 10, 12 and 14); superseded in part by
+> ADR-0486 (decision 4, who changes `accountable`) and by ADR-0496
+> (decision 9, one list of rows), by ADR-0497 (what a new desktop
+> meets on a server not moved yet) and by
+> [ADR-0499](./0499-the-inboxs-number-is-how-many-lines-the-persons-turn-lists.md)
+> (decision 10, what the menu's number counts); amended by ADR-0481
 > (decision 13, for a bot of an organization); decision 9 amended by
 > [ADR-0482](./0482-a-bot-may-have-an-address-on-its-organizations-own-email-domain-what-comes-to-it-is-outside-words-and-what-it-sends-goes-at-once-or-by-a-persons-press.md)
-> (a bot's email is a row of its responsible person's Inbox too)
+> (a bot's email is a row of its responsible person's Inbox too);
+> decision 5 qualified by
+> [ADR-0490](./0490-every-member-sees-how-much-the-organizations-bots-finished-and-that-one-waits-for-a-person-and-what-a-task-is-stays-with-who-is-in-it.md)
+> (every member is told that a task of an organization's bot is there)
 > Date: 2026-12-28
 
 The owner (sauce) decided on 2026-12-28 that garam is the base, that

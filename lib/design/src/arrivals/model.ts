@@ -106,27 +106,43 @@ export interface InboxRow {
   opens?: "task" | "page" | "chat";
   read: boolean;
   done: boolean;
+  // What of the app's own the row is of, which the app draws in the
+  // answer's place: such a row holds no button.
+  held?: { source: string; id: string };
   // Until when the reader put the row off.
   later?: string;
 }
 
-// A task somebody is doing for the reader now, listed beside the rows.
-export interface WorkingTask {
+// A task the reader is the assignee of, neither done nor with another
+// to review: their turn until it ends, whether a row says so or not.
+export interface OwnTask {
   link: string;
   space?: Space;
   at: string;
+  // Who asked for it.
   from: Sender;
   title: string;
+  // Where the work stands once begun: absent on one not yet begun.
+  begun?: "doing" | "waiting";
 }
 
 export interface InboxRead {
   rows: readonly InboxRow[];
-  working: readonly WorkingTask[];
+  mine: readonly OwnTask[];
   // The organizations to narrow by, each with what waits there.
   orgs: readonly { id: string; name: string; yours: number }[];
+  // How many wait in the reader's turn over every organization, said
+  // over that part and beside the menu.
   yours: number;
   // The organizations that could not be read, and those whose server has
   // yet to move its tasks, by name.
-  unread: readonly { id: string; name: string; why: "failed" | "old" }[];
+  unread: readonly {
+    id: string;
+    name: string;
+    // `moving`: its tasks are being moved, and reading again after
+    // retryAfter seconds may answer them.
+    why: "failed" | "old" | "moving";
+    retryAfter?: number;
+  }[];
   more?: string;
 }

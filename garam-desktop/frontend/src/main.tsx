@@ -16,7 +16,7 @@ import { App } from "./App";
 import { CloseGuard } from "./computer/CloseGuard";
 import { EarlierModeAnnounce } from "./computer/EarlierMode";
 import { LanguageProvider, nameComputer } from "./i18n";
-import { LINUX, PlatformContext } from "./lib/platform";
+import { LINUX, PlatformProvider } from "./lib/platform";
 import { core } from "./core/place";
 import { refuseDrop } from "./refuse-drop";
 import { undoWriting } from "./undo-writing";
@@ -40,8 +40,8 @@ const { page, missed } = await core.takeHanded().catch((error: unknown) => {
 });
 if (page) restore(unpack(page));
 
-// Asked once, ahead of the first screen: what this computer runs stands
-// for the run.
+// Asked ahead of the first screen, and again where the core says that it
+// changed.
 const platform = await core.platform().catch((error: unknown) => {
   console.error("what this computer runs is not known", error);
   return LINUX;
@@ -51,7 +51,7 @@ macKeys(platform.os === "darwin");
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <PlatformContext.Provider value={platform}>
+    <PlatformProvider source={core} first={platform}>
       <LanguageProvider core={core}>
         <VersionChange core={core} missed={missed}>
           <App core={core} />
@@ -60,6 +60,6 @@ createRoot(document.getElementById("root")!).render(
         <EarlierModeAnnounce core={core} />
         <TitleHints />
       </LanguageProvider>
-    </PlatformContext.Provider>
+    </PlatformProvider>
   </StrictMode>,
 );

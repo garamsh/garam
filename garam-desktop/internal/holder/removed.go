@@ -42,6 +42,9 @@ func bundleOf(program string) string {
 	return program[:at+len(".app")]
 }
 
+// Bundle is the folder the app is.
+func (a App) Bundle() string { return a.bundle }
+
 // WaitRemoved returns nil once the person removed the app: it was away from
 // its place for a minute, and what was there last is in the Trash or
 // deleted. A folder that cannot be read, as that of a disk that was taken

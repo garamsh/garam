@@ -29,7 +29,14 @@ type Chat struct {
 	Conversation string
 	// Continued is whether the bot answered a turn of the conversation before this one.
 	Continued bool
+	// Kind is what garam says started the turn, empty for a person's own, and Outside whether the run began
+	// with the mark of words from outside.
+	Kind    string
+	Outside bool
 }
+
+// personal is whether the turn is a person's own words.
+func (c Chat) personal() bool { return (c.Kind == "" || c.Kind == "chat") && !c.Outside }
 
 func (c Chat) input() []agent.Input {
 	return []agent.Input{{From: c.Sender, Text: c.Quoted.before(c.Sender) + c.Body}}
@@ -66,9 +73,34 @@ func (q *Quoted) before(sender string) string {
 // Answerer is a source a message's task answers into: the driver gives it the text the task said before
 // the message is done with.
 type Answerer interface {
-	// Answer gives m's answer: the text of its task's message events, joined, and how it ended. A source
-	// that holds no answer for m answers nil.
-	Answer(ctx context.Context, m Message, outcome agent.Outcome, said string) error
+	// Answer gives m's answer: how its task ended and what it said. A source that holds no answer for m
+	// answers nil.
+	Answer(ctx context.Context, m Message, end Ended) error
+}
+
+// Ended is how a message's task ended.
+type Ended struct {
+	Outcome agent.Outcome
+	// Cause is what a failed task failed for, empty where the engine did not say.
+	Cause agent.Cause
+	// Said is the text of the task's message events, joined, and Words that of its model's alone, without
+	// the engine's own notices.
+	Said, Words string
+}
+
+// failures are the causes a person is told of, each with what the bot says where the task said nothing
+// before it: the engine's own text of it is of the account that pays, and for no one in the chat.
+var failures = map[agent.Cause]string{
+	agent.CauseBalanceEmpty:      "I could not do this: the API credit I run on is used up.",
+	agent.CauseCredentialRefused: "I could not do this: the credential I run on was refused.",
+	agent.CauseUsageLimit:        "I could not do this: my model's provider takes no more requests for now.",
+}
+
+// chatFailure is a reply's `failure`.
+type chatFailure struct {
+	Reason agent.Cause `json:"reason"`
+	// Alone is whether the reply's body is only the sentence of failures.
+	Alone bool `json:"alone"`
 }
 
 // ChatSource is the MessageSource of the chat turns garam hands a bot of a controller binding
@@ -213,6 +245,8 @@ type chatDelivery struct {
 		Traceparent string  `json:"traceparent"`
 		ContextID   string  `json:"contextId"`
 		Continued   bool    `json:"continued"`
+		Kind        string  `json:"kind"`
+		Outside     bool    `json:"outside"`
 		// Run is the run garam made for the turn, absent from a garam before it made one.
 		Run string `json:"run"`
 		// Suggest is set where the person writing is to be shown what they might say next.
@@ -275,7 +309,9 @@ func (c *ChatSource) poll(ctx context.Context) (Message, bool, error) {
 		c.mu.Lock()
 		c.held[id] = heldTurn{cursor: d.Cursor, turn: d.Turn.ID}
 		c.mu.Unlock()
-		turn := Chat{Sender: d.Turn.Sender, Body: d.Turn.Body, Quoted: d.Turn.Quoted}
+		turn := Chat{
+			Sender: d.Turn.Sender, Body: d.Turn.Body, Quoted: d.Turn.Quoted, Kind: d.Turn.Kind, Outside: d.Turn.Outside,
+		}
 		// A name the adapter would refuse is none, so the person is answered all the same.
 		if agent.CheckConversation(d.Turn.ContextID) == nil {
 			turn.Conversation, turn.Continued = d.Turn.ContextID, d.Turn.Continued
@@ -298,28 +334,39 @@ func (c *ChatSource) poll(ctx context.Context) (Message, bool, error) {
 // Answer posts the turn's answer into its conversation: what its task said, or, where it said nothing,
 // a line saying how it ended, so the person is not left with no answer. A failed post is retried
 // twice, then given up and reported, and the turn is acknowledged all the same.
-func (c *ChatSource) Answer(ctx context.Context, m Message, outcome agent.Outcome, said string) error {
+func (c *ChatSource) Answer(ctx context.Context, m Message, end Ended) error {
 	c.mu.Lock()
 	held, ok := c.held[m.ID]
 	c.mu.Unlock()
 	if !ok {
 		return nil
 	}
-	text := strings.TrimSpace(said)
+	text := strings.TrimSpace(end.Said)
+	var failure *chatFailure
+	if sentence, known := failures[end.Cause]; known && end.Outcome == agent.OutcomeFailed && !m.stopped {
+		text = strings.TrimSpace(end.Words)
+		failure = &chatFailure{Reason: end.Cause, Alone: text == ""}
+		if failure.Alone {
+			text = sentence
+		}
+	}
 	if text == "" && m.stopped {
 		// The turn is left to the place that stopped it.
 		return nil
 	}
 	if text == "" {
-		text = "The task ended " + string(taskOutcome(outcome)) + " without an answer."
+		text = "The task ended " + string(taskOutcome(end.Outcome)) + " without an answer."
 	}
-	if turn, ok := m.Content.(Chat); ok && m.renewed && turn.Continued {
+	if turn, ok := m.Content.(Chat); ok && m.renewed && turn.Continued && (failure == nil || !failure.Alone) {
 		text = NoticeRenewed + "\n\n" + text
 	}
 	if len(text) > MaxChatAnswer {
 		text = cutUTF8(text, MaxChatAnswer)
 	}
-	reply := map[string]string{"body": text}
+	reply := map[string]any{"body": text}
+	if failure != nil {
+		reply["failure"] = failure
+	}
 	if held.suggestion != "" {
 		reply["suggestion"] = held.suggestion
 	}
@@ -360,6 +407,9 @@ func (c *ChatSource) suggested(m Message, text string) bool {
 	}
 	return ok
 }
+
+// NoticeNotAPersons answers a turn that a body is not given, since it is not a person's own words.
+const NoticeNotAPersons = "I did not take this turn: on this engine I take only what a person writes to me in the chat."
 
 // NoticeRenewed is the line before the answer of a turn whose conversation could not be continued.
 const NoticeRenewed = "This is a new conversation: the earlier one could not be continued, so I do not remember what was said in it."

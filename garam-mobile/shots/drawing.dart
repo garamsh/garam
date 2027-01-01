@@ -83,7 +83,7 @@ final chatTexts = <(String, double, int, int)>[
 ];
 
 // Home (b-home). The drawing's talk bar and the header's two buttons are
-// not built.
+// not built, and its working part is gone (ADR-0496).
 const homeIos = <Drawn>[
   ('title', 16, 63.5, null, 27),
   ('card', 16, 111, 468, 232.1),
@@ -97,11 +97,6 @@ const homeIos = <Drawn>[
   ('row', 0, 349.1, 500, 62),
   ('row face', 16, 356.1, 48, 48),
   ('row title', 78, 356.3, null, 24.8),
-  ('section', 16, 485.6, null, 27),
-  ('work', 0, 521.2, 500, 55),
-  ('work face', 20, 528.7, 40, 40),
-  ('work bar', 100.5, 558.7, 120, 4),
-  ('parts', 227.5, 549.8, null, 21.8),
 ];
 
 const homeAndroid = <Drawn>[
@@ -111,10 +106,39 @@ const homeAndroid = <Drawn>[
   ('first choice', 33, 277.1, 212, 48),
   ('row', 0, 348.1, 500, 66),
   ('row face', 16, 357.1, 48, 48),
-  ('section', 16, 500.6, null, 27),
-  ('work', 0, 536.2, 500, 66),
-  ('work face', 20, 549.2, 40, 40),
-  ('work bar', 100.5, 579.2, 120, 4),
+];
+
+// The home with what garam holds (center-window/phone-home), heights
+// from the first row. The drawing's section has an arrow to a screen
+// the phone does not have, so its count is read for its height alone.
+const homeNewsIos = <Drawn>[
+  ('row', 0, 325.9, 500, 62),
+  ('row face', 16, 332.9, 48, 48),
+  ('row title', 78, 333, null, 24.8),
+  ('row time', 448.8, 335.6, 35.2, 19.5),
+  ('row kind', 459.8, 358.4, 24.2, 21),
+  ('second row', 0, 387.9, 500, 62),
+  ('second kind', 432.1, 420.4, 51.9, 21),
+  ('second mark', 110.1, 421.9, 18, 18),
+  ('task row', 0, 449.9, 500, 62),
+  ('task kind', 432.1, 482.4, 51.9, 21),
+  ('section title', 16, 524.4, null, 27),
+  ('section count', null, 526.7, 9.4, 22.5),
+  ('news row', 0, 559.9, 500, 62),
+  ('news title', 78, 567, null, 24.8),
+  ('news mark', 122.6, 593.9, 18, 18),
+  ('news kind', 459.8, 592.4, 24.2, 21),
+  ('second news', 0, 621.9, 500, 62),
+];
+
+const homeNewsTexts = <(String, double, int, int)>[
+  ('row title', 16.5, 600, 0xff17181b),
+  ('row time', 13, 400, 0xff5a5e65),
+  ('row kind', 14, 400, 0xff5a5e65),
+  ('section title', 18, 650, 0xff17181b),
+  ('section count', 15, 400, 0xff5a5e65),
+  ('news title', 16.5, 600, 0xff17181b),
+  ('news kind', 14, 400, 0xff5a5e65),
 ];
 
 // The message a bot asks leave to send (b-send).
@@ -145,8 +169,6 @@ final homeTexts = <(String, double, int, int)>[
   ('card title', 19, 650, _foreground),
   ('why', 15, 400, _muted),
   ('row title', 16.5, 600, _foreground),
-  ('section', 18, 650, _foreground),
-  ('parts', 14.5, 400, _muted),
 ];
 
 final sendTexts = <(String, double, int, int)>[
@@ -1379,6 +1401,44 @@ final taskTexts = <(String, double, int, int)>[
   ('stage', 14, 600, _foreground),
 ];
 
+// A task's question opened (phone-open-ask and phone-open-answered of the
+// inbox drawings), iPhone alone. The "open the task" button is not built,
+// there being no screen it could open. Neither is the question's second
+// line, which a TaskQuestion does not have, so what is under it stands
+// 30.8 higher than drawn.
+const questionIos = <Drawn>[
+  ('header', 0, 47, 500, 64),
+  ('back', 4, 56.5, 44, 44),
+  ('face', 48, 56.5, 44, 44),
+  ('name', 104, 57, null, 23),
+  ('org', 129, 79.5, null, 21),
+  ('question', 16, 133, null, 29.7),
+  ('first', 16, 180.7, 229, 48),
+  ('second', 255, 180.7, 229, 48),
+  ('box', 16, 238.7, 468, 50),
+  ('first document', 16, 312.7, 468, 52),
+  ('second document', 16, 364.7, 468, 52),
+  ('document icon', 16, 329.7, 19, 19),
+];
+
+const answeredIos = <Drawn>[
+  ('check', 16, 184, 19, 19),
+  ('said', 44, 180.7, null, 25.5),
+  ('by', 107.4, 182.2, null, 22.5),
+  ('first document', 16, 230.2, 468, 52),
+];
+
+final questionTexts = <(String, double, int, int)>[
+  ('name', 17, 650, _foreground),
+  ('org', 14, 400, _muted),
+  ('question', 22, 680, _foreground),
+];
+
+final answeredTexts = <(String, double, int, int)>[
+  ('said', 17, 600, _foreground),
+  ('by', 15, 400, _muted),
+];
+
 // A new list of devices (b-start-over and b-start-over-done).
 const startOverIos = <Drawn>[
   ('title', 24, 119, 452, 70.2),
@@ -1730,4 +1790,222 @@ final coworkPageTexts = <(String, double, int, int)>[
   ('by name', 14, 400, _muted),
   ('heading', 21, 650, _foreground),
   ('card name', 16, 400, _foreground),
+];
+
+/// The new task screen with everything set, and its two sheets
+/// (center-window/phone-task-filled, -who and -due).
+const newTaskIos = <Drawn>[
+  ('close', 4, 55, 44, 44),
+  ('make', 295.8, 57, 78.2, 40),
+  ('title', 0, 107, 390, 42),
+  ('text', 0, 149, 390, null),
+  ('document chip', 16, 594, 131.6, 44),
+  ('first answer', 155.6, 594, 121.5, 44),
+  ('second answer', 16, 646, 121.5, 44),
+  ('org chip', 16, 702, 103.9, 44),
+  ('assignee chip', 127.9, 702, 109.9, 44),
+  ('due chip', 245.9, 702, 121.9, 44),
+  ('documents', 16, 754, 78.9, 44),
+  ('add answer', 102.9, 754, 108.6, 44),
+];
+
+/// The title and the body are fields, whose words are not paragraphs.
+final newTaskTexts = <(String, double, int, int)>[
+  ('make', 15.5, 600, 0xfffbfcfe),
+  ('first answer', 15, 500, _foreground),
+  ('org name', 15, 500, _foreground),
+  ('documents', 15, 400, _muted),
+];
+const assigneeSheetIos = <Drawn>[
+  ('search', 20, 420, 350, 46),
+  ('first', 0, 474, 390, 56),
+  ('second', 0, 530, 390, 56),
+  ('first face', 20, 484, 36, 36),
+];
+const dueSheetIos = <Drawn>[
+  ('month', 16, 442, 358, 48),
+  ('sunday', 16, 490, 51.1, 32),
+  ('chosen day', 67.1, 570, 51.2, 48),
+];
+
+// A comment of the Inbox opened (phone-open-mention), iPhone alone. The
+// dot on the header's face is not built, there being nothing that says
+// whether a person is in.
+const commentIos = <Drawn>[
+  ('header', 0, 47, 500, 64),
+  ('back', 4, 56.5, 44, 44),
+  ('face', 48, 56.5, 44, 44),
+  ('name', 104, 57, null, 23),
+  ('org mark', 104, 81, 18, 18),
+  ('open', 398.5, 56.5, 85.5, 44),
+  ('title', 16, 133, null, 29.7),
+  ('first face', 16, 184.7, 32, 32),
+  ('first name', 60, 185.1, null, 23.3),
+  ('first time', 447.4, 186.6, 36.6, 20.3),
+  ('first words', 60, 218.7, null, 24),
+  ('second face', 16, 264.7, 32, 32),
+  ('second words', 60, 298.7, null, 24),
+  ('box', 16, 340.7, 468, 50),
+  ('hint', 31, null, null, 24),
+];
+
+final commentTexts = <(String, double, int, int)>[
+  ('name', 17, 650, _foreground),
+  ('title', 22, 680, _foreground),
+  ('first name', 15.5, 600, _foreground),
+  ('first time', 13.5, 400, _muted),
+];
+
+/// One task opened with its question, laid out 500x1300.
+const openTaskIos = <Drawn>[
+  ('header', 0, 47, 500, 64),
+  ('back', 4, 56.5, 44, 44),
+  ('org mark', 48, 69.5, 18, 18),
+  ('head', 371.1, 56.5, 80.9, 44),
+  ('more', 452, 56.5, 44, 44),
+  ('title', 16, 133, null, 29.7),
+  ('status label', 16, 181.1, null, 23.25),
+  ('glyph', 104, 183.7, 18, 18),
+  ('assignee face', 104, 223.7, 26, 26),
+  ('requester face', 104, 267.7, 26, 26),
+  ('due label', 16, 313.1, null, 23.25),
+  ('text', 16, 371.7, null, 49.6),
+  ('card', 16, 441.3, 468, 235.6),
+  ('asker face', 31, 455.3, 26, 26),
+  ('asker name', 66, 455.9, null, 24.8),
+  ('question', 31, 488.3, null, 49.6),
+  ('first button', 31, 551.9, 214, 48),
+  ('second button', 255, 551.9, 214, 48),
+  ('answer box', 31, 609.9, 438, 50),
+  ('link button', 398.5, 696.9, 85.5, 44),
+  ('first document', 16, 748.9, 468, 52),
+  ('second document', 16, 800.9, 468, 52),
+  ('first face', 16, 924.9, 32, 32),
+  ('first words', 60, 958.9, null, 24),
+  ('second face', 16, 1004.9, 32, 32),
+  ('second words', 60, 1038.9, null, 24),
+  ('box', 16, 1084.9, 468, 50),
+];
+
+final openTaskTexts = <(String, double, int, int)>[
+  ('title', 22, 680, _foreground),
+  ('status label', 15.5, 400, _muted),
+  ('status', 15.5, 650, _foreground),
+  ('assignee', 15.5, 400, _foreground),
+  ('asker name', 16.5, 600, _foreground),
+  ('asker time', 13.5, 400, _muted),
+  ('text', 16, 400, _foreground),
+];
+
+// A held line of the Inbox (phone-rest 1-가), iPhone alone, laid out
+// 390x850. Heights are read from the face of the line at the head.
+const lineSheetIos = <Drawn>[
+  ('head face', 20, 514, 48, 48),
+  ('head title', 82, 514.1, null, 24.8),
+  ('head time', 334.8, 516.8, 35.2, 19.5),
+  ('tomorrow', 0, 586, 390, 56),
+  ('tomorrow icon', 20, 603, 22, 22),
+  ('tomorrow words', 56, 601.3, null, 25.5),
+  ('next week', 0, 642, 390, 56),
+  ('done', 0, 698, 390, 56),
+  ('unread', 0, 754, 390, 56),
+];
+
+// Picking an organization (phone-rest 2-나), iPhone alone, 390x850.
+const orgChipIos = <Drawn>[('chip', 16, 112, 101.6, 34)];
+const orgSheetIos = <Drawn>[
+  ('all', 0, 642, 390, 56),
+  ('all icon', 22, 659, 22, 22),
+  ('all words', 60, 657.3, null, 25.5),
+  ('all check', 348, 659, 22, 22),
+  ('first', 0, 698, 390, 56),
+  ('first mark', 20, 713, 26, 26),
+  ('second', 0, 754, 390, 56),
+];
+
+// Changing a task, its comments and its question, and asking whether
+// its documents are shared (phone-rest 3 to 6), iPhone alone. A title
+// of a sheet is a block as wide as the sheet in the drawing, so only its
+// height and place from the top are read.
+const editIos = <Drawn>[
+  ('close', 4, 55, 44, 44),
+  ('save', 309.2, 57, 64.8, 40),
+  ('title', null, 107, null, 42),
+];
+const moreIos = <Drawn>[
+  ('edit row', 0, 692, 390, 56),
+  ('delete row', 0, 748, 390, 56),
+];
+const discardIos = <Drawn>[
+  ('title', null, 663.7, null, 31.1),
+  ('about', null, 700.8, null, 23.3),
+  ('no', 20, 748, 170, 54),
+  ('yes', 200, 748, 170, 54),
+];
+const withdrawAskIos = <Drawn>[
+  ('title', null, 640.5, null, 31.1),
+  ('about', null, 677.5, null, 46.5),
+  ('no', 20, 748, 170, 54),
+  ('yes', 200, 748, 170, 54),
+];
+const withdrawIos = <Drawn>[('button', 31, null, 102.4, 44)];
+const myCommentIos = <Drawn>[
+  ('face', 16, 672.5, 32, 32),
+  ('more', 342, 662.5, 44, 44),
+];
+// The drawing's keyboard is up and no picture here has one, so under
+// the dock there is the home indicator's room and its height is not
+// compared.
+const editCommentIos = <Drawn>[
+  ('dock', 0, 413, 390, null),
+  ('heading', 18, 431.1, null, 21.8),
+  ('stop', 342, 420, 44, 44),
+  ('box', 12, 462, 366, 54),
+];
+const mentionIos = <Drawn>[
+  ('list', null, 341, null, null),
+  ('first', null, 348, null, 52),
+  ('second', null, 400, null, 52),
+];
+const shareIos = <Drawn>[
+  ('title', 20, 579, null, 27),
+  ('first', 20, 620, 350, 52),
+  ('second', 20, 672, 350, 52),
+  ('role', 344.9, 635.6, 25.1, 21.8),
+  ('no', 20, 748, 170, 54),
+  ('yes', 200, 748, 170, 54),
+];
+
+// A bot's card (7-나). The drawing's button to the chat is not drawn.
+const cardIos = <Drawn>[
+  ('header', 0, 47, 390, 64),
+  ('back', 4, 56.5, 44, 44),
+  ('face', 48, 56.5, 44, 44),
+  ('name', 104, 57, null, 23),
+  ('question', 16, 133, null, 29.7),
+  ('first', 16, 180.7, 174, 48),
+  ('second', 200, 180.7, 174, 48),
+  ('box', 16, 238.7, 358, 50),
+];
+final cardTexts = <(String, double, int, int)>[
+  ('name', 17, 650, _foreground),
+  ('org', 14, 400, _muted),
+  ('question', 22, 680, _foreground),
+];
+
+// An organization's mail (7-가).
+const orgMailIos = <Drawn>[
+  ('header', 0, 47, 390, 64),
+  ('back', 4, 56.5, 44, 44),
+  ('face', 48, 56.5, 44, 44),
+  ('name', 104, 57, null, 23),
+  ('everyone', 104, 80, null, 20),
+  ('subject', 16, 133, null, 29.7),
+  ('body', 16, 172.7, 358, 132),
+];
+final orgMailTexts = <(String, double, int, int)>[
+  ('name', 17, 650, _foreground),
+  ('everyone', 14, 400, _muted),
+  ('subject', 22, 680, _foreground),
+  ('body', 16, 400, _foreground),
 ];

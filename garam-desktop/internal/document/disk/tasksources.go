@@ -17,6 +17,14 @@ import (
 	"github.com/garamsh/garam/lib/task"
 )
 
+// TaskRecords are the personal tasks kept beside the pages.
+func (s *Store) TaskRecords() *personaltask.Store {
+	if s == nil {
+		return nil
+	}
+	return s.personal
+}
+
 // TaskSources are the pages that are or were a task, those in the trash
 // among them, as the move to task files reads them (ADR-0475
 // decision 20). A page whose kind is no page gives no text, which stays
@@ -35,19 +43,26 @@ func (s *Store) TaskSources(_ context.Context) ([]personaltask.Page, error) {
 // first move of many keeps no reader of a page waiting for all of them.
 const moveBatch = 50
 
+// TasksMoved says a move of this run made the tasks, so the records
+// hold them. Single pages it left without one do not take that back.
+func (s *Store) TasksMoved() bool { return s.tasksMoved.Load() }
+
 // MoveTasks makes a personal task of each page of the personal Cowork
 // that is one, writing no page (ADR-0475 decision 20). From the first
 // move on, this store lists a page before it changes it or gives it an
 // assignee, so a later move reads as written only what an earlier
 // version wrote. It can be run again, as after the keychain opens. It
 // lets the store go between batches.
-func (s *Store) MoveTasks(ctx context.Context) (personaltask.Copied, error) {
+func (s *Store) MoveTasks(ctx context.Context) (_ personaltask.Copied, err error) {
 	ids, failed, unread, err := s.moveList(ctx)
 	if err != nil {
 		return personaltask.Copied{}, err
 	}
 	done := personaltask.Copied{Failed: failed}
 	errs := []error{unread}
+	// whole stays while what fails is single pages (ADR-0475 decision
+	// 20): one that never reads must not keep every other task shut.
+	whole := true
 	for first := true; first || len(ids) > 0; first = false {
 		n := min(len(ids), moveBatch)
 		some := ids[:n]
@@ -59,6 +74,7 @@ func (s *Store) MoveTasks(ctx context.Context) (personaltask.Copied, error) {
 		done.Failed = append(done.Failed, batch.Failed...)
 		if err != nil {
 			errs = append(errs, err)
+			whole = whole && errors.Is(err, personaltask.ErrLeft)
 			// A batch that wrote nothing would fail the rest alike.
 			if len(batch.Failed) == 0 {
 				copied := append(slices.Clone(batch.Made), batch.Again...)
@@ -73,6 +89,9 @@ func (s *Store) MoveTasks(ctx context.Context) (personaltask.Copied, error) {
 		if s.between != nil {
 			s.between()
 		}
+	}
+	if whole {
+		s.tasksMoved.Store(true)
 	}
 	return done, errors.Join(errs...)
 }

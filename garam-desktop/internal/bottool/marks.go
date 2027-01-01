@@ -5,12 +5,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/google/uuid"
 
 	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/lib/errorx"
+	"github.com/garamsh/garam/lib/task"
 )
 
 // A turn that a hub tool gave outside content marks all it writes from
@@ -327,11 +331,11 @@ func (t markedTasks) List(ctx context.Context, done bool) (tasktool.List, error)
 }
 
 // Read implements tasktool.Tasks.
-func (t markedTasks) Read(ctx context.Context, id string) (tasktool.Page, error) {
+func (t markedTasks) Read(ctx context.Context, id string) (tasktool.Detail, error) {
 	// Taken before the read: a change made meanwhile still wakes.
 	upTo, err := t.service.messages.Changes(ctx)
 	if err != nil {
-		return tasktool.Page{}, err
+		return tasktool.Detail{}, err
 	}
 	p, err := t.Tasks.Read(ctx, id)
 	if err != nil {
@@ -340,23 +344,69 @@ func (t markedTasks) Read(ctx context.Context, id string) (tasktool.Page, error)
 	if !t.limited {
 		open, err := t.service.open(ctx, t.call)
 		if err != nil {
-			return tasktool.Page{}, err
+			return tasktool.Detail{}, err
 		}
 		if open {
 			askers, err := t.service.askersOf(ctx, t.call, id)
 			if err != nil {
-				return tasktool.Page{}, err
+				return tasktool.Detail{}, err
 			}
 			if !asks(t.call, askers, p) {
-				return tasktool.Page{}, errWaiting
+				return tasktool.Detail{}, errWaiting
 			}
 			p = askedPage(t.call, askers, p)
 		}
 	}
-	if err := t.service.took(ctx, t.call, t.limited, p.Task.ID); err != nil {
+	// A turn a wake started is given no words of what a task links.
+	woken, err := t.service.messages.Woken(ctx, t.call.Bot, t.call.Task)
+	if err != nil {
+		return tasktool.Detail{}, err
+	}
+	if woken {
+		p.Links = untitled(p.Links)
+	}
+	items, err := t.linked(ctx, p.Links)
+	if err != nil {
+		return tasktool.Detail{}, err
+	}
+	if err := t.service.took(ctx, t.call, t.limited, append(items, p.Task.ID)...); err != nil {
 		return p, err
 	}
 	return p, t.service.messages.Seen(ctx, t.call.Bot, id, upTo)
+}
+
+// linked takes the titles of the pages links lead to as the read of a
+// page does: one the turn is not given is replaced, and the others mark
+// it as their page does, which are the pages it answers.
+func (t markedTasks) linked(ctx context.Context, links []tasktool.Link) ([]string, error) {
+	var pages []string
+	for i, l := range links {
+		page := linkedPage(l.ID)
+		if page == "" || l.Title == "" {
+			continue
+		}
+		instead, err := t.service.withheld(ctx, t.call, page)
+		if err != nil {
+			return nil, err
+		}
+		if instead != "" {
+			links[i].Title = instead
+		} else {
+			pages = append(pages, page)
+		}
+	}
+	return pages, nil
+}
+
+// linkedPage is the page a link's ID names, and empty of one that names
+// none: page/<id> of a personal task's, the GRN of an organization's.
+func linkedPage(id string) string {
+	id, _, _ = strings.Cut(id, "#")
+	if page, ok := strings.CutPrefix(id, "page/"); ok {
+		return page
+	}
+	_, page, _ := strings.Cut(id, "/iam/document/")
+	return page
 }
 
 // Give implements tasktool.Tasks.
@@ -430,20 +480,55 @@ func (t markedTasks) Answer(
 	if err := t.service.left(ctx, t.call, id); err != nil {
 		return tasktool.Task{}, err
 	}
+	// Who asked is read while the question is still open. A task the bot
+	// may not read is refused by the answer itself.
+	var asker string
+	if !t.limited {
+		asked, err := t.service.coworks.PersonalTasks.Questions(ctx, t.call.Bot, id)
+		if err == nil {
+			for _, q := range asked {
+				if q.ID == question {
+					asker = q.By.ID
+				}
+			}
+		}
+	}
 	answered, err := t.Tasks.Answer(ctx, id, question, d)
 	if answered, err = t.wrote(ctx, answered, err); err != nil || t.limited {
 		return answered, err
 	}
-	asked, err := t.service.coworks.PersonalTasks.Questions(ctx, t.call.Bot, id)
-	if err != nil {
-		return answered, err
+	return answered, t.tell(ctx, asker, id)
+}
+
+// Comment implements tasktool.Tasks. A comment wakes whom it mentions
+// and whoever has the task.
+func (t markedTasks) Comment(ctx context.Context, id, body string) (tasktool.Task, error) {
+	if err := t.mayWrite(ctx, id); err != nil {
+		return tasktool.Task{}, err
 	}
-	for _, q := range asked {
-		if q.ID == question {
-			return answered, t.tell(ctx, q.By.ID, id)
+	if err := t.service.left(ctx, t.call, id); err != nil {
+		return tasktool.Task{}, err
+	}
+	commented, err := t.Tasks.Comment(ctx, id, body)
+	if commented, err = t.wrote(ctx, commented, err); err != nil {
+		return commented, err
+	}
+	for _, to := range commentWakes(body, commented.Assignee.ID) {
+		if err := t.tell(ctx, to, commented.ID); err != nil {
+			return commented, err
 		}
 	}
-	return answered, nil
+	return commented, nil
+}
+
+// commentWakes are whom a comment on a task of assignee's may wake:
+// those it mentions and whoever has the task, but the owner.
+func commentWakes(body, assignee string) []string {
+	told := task.Mentions(body)
+	if !slices.Contains(told, assignee) {
+		told = append(told, assignee)
+	}
+	return slices.DeleteFunc(told, func(to string) bool { return to == "" || to == participant.OwnerID })
 }
 
 // wrote marks the page of a task that was written, which the answer

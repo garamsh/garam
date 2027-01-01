@@ -20,9 +20,11 @@ type HeldComment struct {
 	// Organization says the page is of the organization Bot is
 	// registered with, where Mentions are GRNs, and else one of the
 	// owner's own, where they are participants.
-	Organization bool   `json:"organization"`
-	Page         string `json:"page"`
-	Title        string `json:"title"`
+	Organization bool `json:"organization"`
+	// OnTask says Page is a task's ID and the comment is one on it.
+	OnTask bool   `json:"onTask,omitempty"`
+	Page   string `json:"page"`
+	Title  string `json:"title"`
 	// Thread is the conversation it replies in, empty for a new one, and
 	// Quote the words of the page a new one is on, empty for the page as
 	// a whole. Before and After are what stood right beside Quote when
@@ -44,6 +46,7 @@ type HeldComment struct {
 
 // keptComment is what a held comment says, as it is kept.
 type keptComment struct {
+	OnTask   bool                        `json:"onTask,omitempty"`
 	Body     string                      `json:"body"`
 	Thread   string                      `json:"thread,omitempty"`
 	Place    *document.CommentPlaceDraft `json:"place,omitempty"`
@@ -88,7 +91,7 @@ func (h *HeldTasks) Comments(ctx context.Context) ([]HeldComment, error) {
 		}
 		c := HeldComment{
 			ID: k.ID, Bot: k.Bot, Organization: k.Organization, Page: k.Page, Title: k.Title, Thread: k.Comment.Thread,
-			Body: k.Comment.Body, Mentions: k.Comment.Mentions, Scope: k.Scope, State: k.State, HeldAt: k.HeldAt,
+			Body: k.Comment.Body, Mentions: k.Comment.Mentions, OnTask: k.Comment.OnTask, Scope: k.Scope, State: k.State, HeldAt: k.HeldAt,
 		}
 		if k.Comment.Place != nil {
 			c.Quote, c.Before, c.After = k.Comment.Place.Quote, k.Comment.Place.Before, k.Comment.Place.After

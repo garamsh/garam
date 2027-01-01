@@ -152,7 +152,7 @@ export function SpaceMenu({
         }))}
         join={{ onSelect: join }}
         search={search}
-        mine={items.filter((item) => UPPER.includes(item)).map(row)}
+        mine={items.filter((item) => !org || UPPER.includes(item)).map(row)}
         organization={
           org ? items.filter((item) => !UPPER.includes(item)).map(row) : []
         }

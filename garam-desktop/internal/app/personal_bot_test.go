@@ -36,6 +36,8 @@ type garamBots struct {
 	// down is why garam is not reached; every call answers it.
 	down   error
 	serial int
+	// unplaced are the names whose record names no PC.
+	unplaced map[string]bool
 }
 
 func (g *garamBots) DeclarePersonalBot(_ context.Context, name string, _ account.Shown) (string, error) {
@@ -56,7 +58,11 @@ func (g *garamBots) PersonalBots(context.Context) ([]account.PersonalBot, error)
 	}
 	var bots []account.PersonalBot
 	for name, grn := range g.held {
-		bots = append(bots, account.PersonalBot{Name: name, GRN: grn, PC: "this-pc"})
+		pc := "this-pc"
+		if g.unplaced[name] {
+			pc = ""
+		}
+		bots = append(bots, account.PersonalBot{Name: name, GRN: grn, PC: pc})
 	}
 	return bots, nil
 }

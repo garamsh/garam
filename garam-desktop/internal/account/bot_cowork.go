@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/lib/errorx"
@@ -253,4 +254,14 @@ func (b BotCowork) Forget(ctx context.Context, bot, id string) error {
 // each as itself.
 func (p RegisteredBots) Cowork(acting Acting) bottool.Cowork {
 	return BotCowork{Client: p.Client, Acting: acting}
+}
+
+// PageQuestions implements bottool.PageQuestions: the questions a page
+// of the Cowork holds, which are no task route's.
+func (b BotCowork) PageQuestions(ctx context.Context, bot, page string) ([]tasktool.Question, error) {
+	api, org, _, _, err := b.as(ctx, bot, actionDocumentRead)
+	if err != nil {
+		return nil, err
+	}
+	return taskQuestions(ctx, api, org, page)
 }

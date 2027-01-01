@@ -2,6 +2,7 @@
 // Who may do what is the platform's answer alone.
 import type { Answer } from "../arrivals/port";
 import type {
+  Assignable,
   Draft,
   LinkPreview,
   MoveKind,
@@ -18,19 +19,27 @@ export interface TaskPort {
   list(): Promise<TaskRead>;
   get(id: string): Promise<TaskDetail>;
   documents(task: TaskDetail): Promise<readonly LinkPreview[]>;
-  // `to` names the new assignee of `assign`. Giving a task, here and
-  // in `create` and `give`, answers the pages to ask about sharing.
+  // `to` names the new assignee of `assign`, and `note` says why of a
+  // `return`, which is refused without one. Giving a task, here and in
+  // `create` and `give`, answers the pages to ask about sharing.
   move(
     task: TaskSummary,
     move: MoveKind,
     to?: string,
+    note?: string,
   ): Promise<readonly Unshared[]>;
+  // The day as YYYY-MM-DD, empty to take it off.
+  setDue(task: TaskDetail, day: string): Promise<void>;
   remove(task: TaskSummary): Promise<void>;
   answer(task: TaskDetail, question: string, answer: Answer): Promise<void>;
   comment(task: TaskDetail, body: string): Promise<void>;
   link(task: TaskDetail, link: string): Promise<void>;
-  // Who a task of this organization may be given to.
-  people(): Promise<readonly Sender[]>;
+  // The organization's name, where the reader's own tasks are listed
+  // beside its tasks and a new one may be either.
+  beside?: string;
+  // Who a task of this organization, or one of the reader's own, may be
+  // given to.
+  people(personal?: boolean): Promise<readonly Assignable[]>;
   create(draft: Draft): Promise<readonly Unshared[]>;
   // The reader's own bots, and handing one a task.
   myBots(): Promise<readonly Sender[]>;

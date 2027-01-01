@@ -13,8 +13,8 @@ import { Paused } from "../../bindings/github.com/garamsh/garam/garam-desktop/in
 import { Cowork } from "../cowork/Cowork";
 import { NodeType } from "../core/coworkCore";
 import { coworkPort } from "../cowork/coworkPort";
-import { Inbox } from "../inbox/Inbox";
 import { InboxSeat } from "../inbox/InboxSeat";
+import { WaitingAnswer } from "../inbox/WaitingAnswer";
 import type { SeatView } from "../core/registeredBots";
 import type { SkillCalls } from "../core/skillAdmin";
 import { seatSkillsPort, skillsPort } from "./skillsPort";
@@ -150,12 +150,10 @@ const seat = (skillsWaiting: number) =>
     skillsWaiting,
   }) as unknown as SeatView;
 
-const waitingRow = () =>
-  screen.queryByRole("button", { name: /Skills to accept/ });
-
-// The Inbox of a person whose seat's bot waits for `waiting` skills.
-async function inbox(waiting: () => number) {
+test("a skill is accepted where the Inbox's line of it is opened", async () => {
+  const accept = vi.fn(async () => {});
   const skills = calls({
+    accept,
     waiting: vi.fn(async () => [
       {
         skill: "k1",
@@ -167,42 +165,23 @@ async function inbox(waiting: () => number) {
       },
     ]),
   });
-  const core = stubCore({ skills, seats: async () => [seat(waiting())] });
-  render(<Inbox core={core} seats={core} cowork={core} account={SAM} />);
-  fireEvent.click(await screen.findByRole("tab", { name: /Notifications/ }));
-  return skills;
-}
-
-test("a skill accepted takes the Inbox's line with it", async () => {
-  let waiting = 1;
-  const skills = await inbox(() => waiting);
-  skills.accept = vi.fn(async () => {
-    waiting = 0;
-  });
-  const line = await screen.findByRole("button", {
-    name: /Skills to accept: 1/,
-  });
-  expect(line.textContent).not.toContain("Review");
-  fireEvent.click(line);
+  const core = stubCore({ skills, seats: async () => [seat(1)] });
+  const answered = vi.fn();
+  render(
+    <WaitingAnswer
+      core={core}
+      seats={core}
+      cowork={core}
+      account={SAM}
+      held={{ source: "seat_skills", id: "o1/s1" }}
+      answered={answered}
+    />,
+  );
 
   fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
 
-  await waitFor(() => expect(waitingRow()).toBeNull());
-  expect(skills.accept).toHaveBeenCalledWith(SAM, "o1", "s1", "k1", 2);
-});
-
-// Switched off, or the bot out of the team it went to: the seat says
-// none waits at its next read.
-test("the line goes once the seat says nothing waits", async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
-  let waiting = 2;
-  await inbox(() => waiting);
-  await screen.findByRole("button", { name: /Skills to accept: 2/ });
-
-  waiting = 0;
-  await act(() => vi.advanceTimersByTimeAsync(5_000));
-
-  expect(waitingRow()).toBeNull();
+  await waitFor(() => expect(answered).toHaveBeenCalled());
+  expect(accept).toHaveBeenCalledWith(SAM, "o1", "s1", "k1", 2);
 });
 
 // A space whose Cowork has the skills' page and one under it.

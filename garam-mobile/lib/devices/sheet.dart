@@ -4,7 +4,12 @@ import '../design/measures.dart';
 import '../design/theme.dart';
 
 /// A sheet that rises from the foot, as the drawings have one.
-Future<T?> showSheet<T>(BuildContext context, WidgetBuilder builder) {
+Future<T?> showSheet<T>(
+  BuildContext context,
+  WidgetBuilder builder, {
+  double radius = SheetMeasures.radius,
+  double scrim = SheetMeasures.scrim,
+}) {
   final dark = Theme.of(context).brightness == Brightness.dark;
   return showModalBottomSheet<T>(
     context: context,
@@ -12,12 +17,10 @@ Future<T?> showSheet<T>(BuildContext context, WidgetBuilder builder) {
     useSafeArea: true,
     backgroundColor: paletteOf(context).popover,
     barrierColor: Colors.black.withValues(
-      alpha: dark ? SheetMeasures.scrimDark : SheetMeasures.scrim,
+      alpha: dark ? SheetMeasures.scrimDark : scrim,
     ),
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(
-        top: Radius.circular(SheetMeasures.radius),
-      ),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(radius)),
     ),
     builder: builder,
   );

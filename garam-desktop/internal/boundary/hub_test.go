@@ -22,7 +22,7 @@ const (
 var hub = []string{
 	"participant", "permission", "message", "product", "document",
 	"automation", "connectors", "bottool", "organization", "store", "errand",
-	"personaltask",
+	"personaltask", "worktask", "inbox",
 }
 
 // hubPackages lists the directories under internal that hold a hub

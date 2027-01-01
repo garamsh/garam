@@ -31,6 +31,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/administration"
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/automation/filestore"
+	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors/keyring"
 	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
 	"github.com/garamsh/garam/garam-desktop/internal/documentask"
@@ -40,6 +41,8 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/engine/opencode"
 	"github.com/garamsh/garam/garam-desktop/internal/fileserve"
 	"github.com/garamsh/garam/garam-desktop/internal/handover"
+	"github.com/garamsh/garam/garam-desktop/internal/inbox"
+	inboxsqlite "github.com/garamsh/garam/garam-desktop/internal/inbox/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/launched"
 	organizationsqlite "github.com/garamsh/garam/garam-desktop/internal/organization/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
@@ -52,6 +55,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/store"
 	"github.com/garamsh/garam/garam-desktop/internal/update"
 	"github.com/garamsh/garam/garam-desktop/internal/webkitgtk"
+	"github.com/garamsh/garam/garam-desktop/internal/worktask"
 	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/versions"
 )
@@ -133,10 +137,18 @@ func main() {
 		runner = app.ExecRunner{}
 		gateway = gatewayRunner(run.Tool() != "")
 	}
+	// A Mac that can hold garam's Linux is joined to it from the start, and
+	// runs bots once one was set up and answers.
+	linux := joinLinux(working, hubPath)
+	egressDir, linuxEgress := gateway.Dir(), (*app.EgressLinux)(nil)
+	if linux != nil {
+		egressDir, linuxEgress = linuxGatewayDir(hubPath), &linux.egress
+	}
 	var wails *application.App
 	speech := app.NewSpeech(signedIn.Language, systemLocale())
-	db, hub, cowork, automations, err := openHub(context.Background(), local, signedIn, gateway.Dir(), app.HubParts{
+	db, hub, cowork, automations, err := openHub(context.Background(), local, signedIn, egressDir, app.HubParts{
 		PublicSkills: publicSkills, Tongue: speech.Tongue, OrgSkills: account.SkillAdmin{Client: signedIn},
+		EgressLinux: linuxEgress,
 	}, notices{
 		opened: func(n app.Notice) {
 			if wails != nil {
@@ -179,7 +191,7 @@ func main() {
 		log.Fatal(err)
 	}
 	garam := account.RegisteredBots{Client: signedIn, PC: pc}
-	personalBots := app.NewPersonalBotService(local, hub.Participants, hub.Registered, garam, hub.PersonalRemovals, hub.Errands.Removed, hub.Skills.Removed)
+	personalBots := app.NewPersonalBotService(botsOf(local, linux), hub.Participants, hub.Registered, garam, hub.PersonalRemovals, hub.Errands.Removed, hub.Skills.Removed)
 	app.ConnectRequests(hub, pc, garam.Webhooks(), app.RecordsOf(personalBots))
 	// What a start missed is taken up now, and what a sign-in comes
 	// after, by the account service below.
@@ -248,6 +260,13 @@ func main() {
 		hub.Organizations)
 	app.FinishSignOut(working, accountService)
 	moving := app.NewTaskMoving(working, parts.ready, cowork, place.ClockSleep)
+	ownName := app.NewOwnName(hub.Participants, signedIn, time.Now)
+	myInbox := app.NewMyInboxService(inbox.Tasks{Store: cowork.TaskRecords(), People: ownName},
+		inboxsqlite.New(db), signedIn, moving, time.Now,
+		app.WithWaiting(app.OwnerWaiting{Asked: chats, Sites: hub.Addresses, People: hub.Participants,
+			Seats: registeredBots}),
+		app.WithAnnouncements(signedIn), app.WithPageNotices(hub.Tasks))
+	moving.Then(myInbox.Settle)
 	pages := app.WithKeyringAsk(app.WithUnlocked(app.NewCoworkPageService(cowork, signedIn, coworkNodes,
 		disk.OpenMenus(disk.MenusPath(cowork.Location())), hub.Messages),
 		func(ctx context.Context) error {
@@ -293,6 +312,35 @@ func main() {
 	switcher := app.NewIsolationSwitchService(runner, local, hub.Registered,
 		hub.Participants, hub.Messages, hub.Automations.Purge, stops)
 	daemonService := app.NewDaemonService(runner, app.UserDaemonFolders())
+	places := app.NewPlaceService(local, personalBots, func(folder string) error {
+		return wails.Env.OpenFileManager(folder, false)
+	}, hub.Registered, app.WithChats(chats), app.WithPauses(hub.Errands), app.WithSpent(hub.Secrets.Spent), app.WithSecrets(hub.Secrets), app.WithStops(stops))
+	platformService := app.NewPlatformService(platform)
+	keeper := gatewayKeeper(nil)
+	if gateway != nil {
+		keeper = gateway
+	}
+	var linuxKept *linuxGateway
+	var here *app.LinuxHere
+	if linux != nil {
+		linux.setup.Bots = app.EveryBotOf(places, personalBots, hub.Registered, hub.Participants)
+		here = app.NewLinuxHere(linux, func(is bool) {
+			place.SetNoDaemon(!is)
+			platformService.SetBotsHere(is)
+			if is {
+				reporter.Again()
+				hub.Errands.Touch()
+				hub.Automations.Purge()
+				go personalBots.Retry(working)
+			}
+			if wails != nil {
+				wails.Event.Emit(app.PlatformChanged)
+			}
+		})
+		linuxKept = &linuxGateway{here: here, broker: linux.folder.TokenBroker(),
+			linux: linux.follower}
+		keeper = linuxKept
+	}
 	options := application.Options{
 		Name: "garam",
 		// Wails logs a bound call's arguments at debug, and the Claude
@@ -306,9 +354,7 @@ func main() {
 		// A quit that closes no window first is held the same way.
 		ShouldQuit: func() bool { return mayQuit(closing.Hold, func() { window.Show() }) },
 		Services: []application.Service{
-			app.Bound(app.NewPlaceService(local, personalBots, func(folder string) error {
-				return wails.Env.OpenFileManager(folder, false)
-			}, hub.Registered, app.WithChats(chats), app.WithPauses(hub.Errands), app.WithSpent(hub.Secrets.Spent), app.WithSecrets(hub.Secrets), app.WithStops(stops))),
+			app.Bound(places),
 			app.Bound(app.NewBotStatusService(local, hub.Participants, hub.Board, hub.Material)),
 			app.Bound(switcher),
 			app.Bound(app.NewMaterialService(hub.Material)),
@@ -341,14 +387,14 @@ func main() {
 			})),
 			parts.of(&skillList{publicSkills}),
 			app.Bound(app.WithKeyringAsk(app.NewSecretService(hub.Secrets, hub.Addresses), ask)),
-			parts.of(&gatewayStart{secrets: hub.Secrets, addresses: hub.Addresses, gateway: gateway, broker: hub.Broker, usage: hub.LLMUsage, account: accountChanged}),
+			parts.of(&gatewayStart{secrets: hub.Secrets, addresses: hub.Addresses, gateway: keeper, broker: hub.Broker, usage: hub.LLMUsage, account: accountChanged}),
 			app.Bound(app.NewUpdateService(app.Version, updates, nil,
 				app.FromRepository(executable, os.DirFS("/"), updates.Releases),
 				app.InApp(run, update.New(updates.Releases, versions.KeysPath), filepath.Dir(executable)), app.WithDaemon(daemon),
 				app.CutsWork(gateway.CutsWork), app.OnSystem(runtime.GOOS))),
 			parts.of(&daemonFollows{daemon}),
 			parts.of(&delivery{messages: hub.Messages, tools: hub.Tools, registered: hub.Registered, access: hub.Access,
-				egress: app.NewEgressNarrower(hub.Registered, hub.Decisions, local), apps: hub.Apps, presence: reporter, errands: hub.Errands,
+				egress: app.NewEgressNarrower(hub.Registered, hub.Decisions, local), apps: hub.Apps, appsHeld: appsHeld(linux), presence: reporter, errands: hub.Errands,
 				sweep: hub.SweepRequests}),
 			parts.of(&repair{participants: hub.Participants}),
 			app.Bound(app.NewAutomationService(hub.Automations, automations)),
@@ -361,7 +407,12 @@ func main() {
 					return wails.Dialog.SaveFile().SetFilename(name).PromptForSingleSelection()
 				})),
 			app.Bound(pages),
-			app.Bound(app.NewCoworkTaskService(hub.Tasks, signedIn, app.WithErrands(hub.Errands, pc))),
+			app.Bound(app.NewCoworkTaskService(hub.Tasks, signedIn, app.WithErrands(hub.Errands, pc),
+				app.WithMoved(moving.Moved))),
+			app.Bound(app.NewWorkTaskService(worktask.Personal{
+				Store: cowork.TaskRecords(), People: ownName, Pages: bottool.PersonalCowork{Nodes: cowork},
+			}, signedIn, moving, app.WithWorkErrands(hub.Errands), app.WithOwnName(ownName))),
+			app.Bound(myInbox),
 			app.Bound(app.NewCoworkUnsentService(unsent)),
 			app.Bound(shares),
 			app.Bound(comments),
@@ -370,6 +421,7 @@ func main() {
 				wails.Event.Emit(event, data)
 			})),
 			app.Bound(app.NewOrgCoworkService(signedIn)),
+			app.Bound(app.NewSharedWithService(signedIn)),
 			app.Bound(app.NewOrgCoworkLiveService(signedIn, func(event string, data any) {
 				wails.Event.Emit(event, data)
 			})),
@@ -395,11 +447,14 @@ func main() {
 			app.Bound(closing),
 			app.Bound(change),
 			app.Bound(app.NewLinkService(links)),
-			app.Bound(app.NewPlatformService(platform)),
+			app.Bound(platformService),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(dist),
 		},
+	}
+	if linux != nil {
+		options.Services = append(options.Services, app.Bound(app.NewLinuxService(working, linux.setup)))
 	}
 	if devices.runs != nil {
 		options.Services = append(options.Services, parts.of(devices.runs), *devices.screen)
@@ -407,6 +462,13 @@ func main() {
 	// What ends once the window has.
 	end := sync.OnceFunc(func() {
 		// Work with no end of its own may be refreshing the session still.
+		// A Mac's app ends for good, by a quit or by the system's end, and
+		// its Linux with it. A process ends inside Run there, so what ends
+		// the work beside the app is not left to main.
+		if linux != nil {
+			endWork()
+			linux.quit()
+		}
 		signedIn.Close()
 		if err := files.Close(); err != nil {
 			log.Print(err)
@@ -451,6 +513,11 @@ func main() {
 		window.UnMinimise()
 		window.Focus()
 	}, func() { wails.Event.Emit(app.LinkOpened) })
+	// Once the window is there to be told.
+	if linux != nil {
+		go here.Run(working, place.ClockSleep)
+		linux.start(working)
+	}
 	// The address this launch was made with, if any.
 	links.Launched(os.Args)
 	keepWindow(runtime.GOOS, wails, window, links, closing)
@@ -605,7 +672,7 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 		Foundry: app.FoundryOf(os.UserHomeDir),
 		Account: app.AccountOrganizations{Client: signedIn}, DecisionMaxAge: maxAge,
 		Registered: garam, Errands: garam.Errands(), Notify: notify.opened, NotifyEnded: notify.ended,
-		Isolation: app.IsolationOf(local), Egress: local, Seats: local, Cowork: cowork, Tasks: cowork, HeldTasks: cowork, Comments: cowork, Automations: automations,
+		Isolation: app.IsolationOf(local), Egress: local, Seats: local, Cowork: cowork, Tasks: cowork, TaskRecords: cowork.TaskRecords(), TasksMoved: cowork.TasksMoved, InboxMarks: inboxsqlite.New(db), HeldTasks: cowork, Comments: cowork, Automations: automations,
 		EgressDir: egressDir, TokenServices: services,
 		PersonalRemovals: app.OpenPersonalRemovals(filepath.Join(filepath.Dir(path), "personal-bot-removals.json")),
 		PublicSkills:     skills.PublicSkills, Tongue: skills.Tongue, OrgSkills: skills.OrgSkills,

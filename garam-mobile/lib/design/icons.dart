@@ -31,9 +31,19 @@ enum LineIcon {
   document,
   folder,
   paperclip,
+  tasks,
   image,
   chevronDown,
   bulb,
+  calendar,
+  search,
+  more,
+  reopen,
+  trash,
+  pencil,
+  sunrise,
+  undo,
+  list,
 }
 
 class Line extends StatelessWidget {
@@ -144,6 +154,20 @@ class _LinePainter extends CustomPainter {
             ..moveTo(4, 4)
             ..lineTo(20, 20);
         }
+      case LineIcon.calendar:
+        path
+          ..addRRect(RRect.fromLTRBR(3, 4, 21, 22, edge))
+          ..moveTo(8, 2)
+          ..lineTo(8, 6)
+          ..moveTo(16, 2)
+          ..lineTo(16, 6)
+          ..moveTo(3, 10)
+          ..lineTo(21, 10);
+      case LineIcon.search:
+        path
+          ..addOval(const Rect.fromLTRB(4, 4, 18, 18))
+          ..moveTo(20, 20)
+          ..lineTo(16, 16);
       case LineIcon.close:
         path
           ..moveTo(5, 5)
@@ -272,6 +296,12 @@ class _LinePainter extends CustomPainter {
           ..lineTo(8, 13)
           ..moveTo(16, 17)
           ..lineTo(8, 17);
+      case LineIcon.tasks:
+        path
+          ..addRRect(RRect.fromLTRBR(4, 4, 20, 20, const Radius.circular(3.5)))
+          ..moveTo(8.3, 12.3)
+          ..lineTo(10.8, 14.8)
+          ..lineTo(15.8, 9.5);
       case LineIcon.folder:
         path
           ..moveTo(3.5, 7)
@@ -318,6 +348,92 @@ class _LinePainter extends CustomPainter {
           ..moveTo(7, 10)
           ..lineTo(12, 15)
           ..lineTo(17, 10);
+      case LineIcon.more:
+        for (final x in const [5.5, 12.0, 18.5]) {
+          canvas.drawCircle(Offset(x, 12), 1.5, Paint()..color = color);
+        }
+      case LineIcon.reopen:
+        path
+          ..moveTo(3, 12)
+          ..arcToPoint(
+            const Offset(12, 3),
+            radius: const Radius.circular(9),
+            largeArc: true,
+            clockwise: false,
+          )
+          ..arcToPoint(
+            const Offset(5.26, 5.74),
+            radius: const Radius.circular(9.75),
+          )
+          ..lineTo(3, 8)
+          ..moveTo(3, 3)
+          ..lineTo(3, 8)
+          ..lineTo(8, 8);
+      case LineIcon.sunrise:
+        path
+          ..moveTo(12, 3)
+          ..lineTo(12, 8)
+          ..moveTo(9, 5.5)
+          ..lineTo(12, 3)
+          ..lineTo(15, 5.5)
+          ..moveTo(5.2, 10.2)
+          ..lineTo(6.6, 11.6)
+          ..moveTo(17.4, 11.6)
+          ..lineTo(18.8, 10.2)
+          ..moveTo(2, 18)
+          ..lineTo(4, 18)
+          ..moveTo(20, 18)
+          ..lineTo(22, 18)
+          ..moveTo(2, 22)
+          ..lineTo(22, 22)
+          ..moveTo(16, 18)
+          ..arcToPoint(
+            const Offset(8, 18),
+            radius: const Radius.circular(4),
+            clockwise: false,
+          );
+      case LineIcon.undo:
+        path
+          ..moveTo(9, 14)
+          ..lineTo(4, 9)
+          ..lineTo(9, 4)
+          ..moveTo(4, 9)
+          ..lineTo(14.5, 9)
+          ..arcToPoint(
+            const Offset(14.5, 20),
+            radius: const Radius.circular(5.5),
+          )
+          ..lineTo(11, 20);
+      case LineIcon.list:
+        path
+          ..moveTo(4, 7)
+          ..lineTo(20, 7)
+          ..moveTo(4, 12)
+          ..lineTo(20, 12)
+          ..moveTo(4, 17)
+          ..lineTo(20, 17);
+      case LineIcon.pencil:
+        path
+          ..moveTo(4, 20)
+          ..lineTo(8, 20)
+          ..lineTo(19, 9)
+          ..lineTo(15, 5)
+          ..lineTo(4, 16)
+          ..close()
+          ..moveTo(13.5, 6.5)
+          ..lineTo(17.5, 10.5);
+      case LineIcon.trash:
+        path
+          ..moveTo(4, 7)
+          ..lineTo(20, 7)
+          ..moveTo(9, 7)
+          ..lineTo(9, 4)
+          ..lineTo(15, 4)
+          ..lineTo(15, 7)
+          ..moveTo(6, 7)
+          ..lineTo(7, 20)
+          ..lineTo(17, 20)
+          ..lineTo(18, 7);
       case LineIcon.bulb:
         path
           ..moveTo(9, 18)

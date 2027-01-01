@@ -131,6 +131,56 @@ test("a spent balance is said for why a message failed", () => {
   expect(screen.queryByText(/답하지 못했습니다/)).toBeNull();
 });
 
+test.each([
+  ["balanceEmpty", /API 크레딧이 부족해 답하지 못했습니다/],
+  ["credentialRefused", /쓰는 키가 거절되어 답하지 못했습니다/],
+  ["usageLimit", /사용 한도에 닿아 답하지 못했습니다/],
+])(
+  "an organization's bot's answer says %s in the reader's language",
+  (reason, said) => {
+    const answer = (id: string, body: string, alone: boolean) =>
+      ({
+        id,
+        sender: "b",
+        recipient: "me",
+        body,
+        failure: { reason, alone },
+      }) as never;
+    korean(
+      <Transcript
+        entries={[
+          answer("1", "I could not do this.", true),
+          answer("2", "I looked at the report.", false),
+        ]}
+        left="b"
+        names={(id) => (id === "b" ? "Ada" : "나")}
+      />,
+    );
+    expect(screen.getAllByText(said)).toHaveLength(2);
+    expect(screen.queryByText("I could not do this.")).toBeNull();
+    expect(screen.getByText("I looked at the report.")).toBeTruthy();
+  },
+);
+
+test("a reason this app does not know is said with the bot's own sentence", () => {
+  korean(
+    <Transcript
+      entries={[
+        {
+          id: "1",
+          sender: "b",
+          recipient: "me",
+          body: "I could not do this.",
+          failure: { reason: "laterReason", alone: true },
+        } as never,
+      ]}
+      left="b"
+      names={(id) => (id === "b" ? "Ada" : "나")}
+    />,
+  );
+  expect(screen.getByText("I could not do this.")).toBeTruthy();
+});
+
 test("a key whose limit of the day is used up is said for why a message failed", () => {
   korean(
     <Transcript

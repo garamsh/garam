@@ -38,14 +38,21 @@ type Share struct {
 	Name      string    `json:"name"`
 	Bot       bool      `json:"bot"`
 	Role      ShareRole `json:"role"`
-	By        string    `json:"by"`
-	At        time.Time `json:"at"`
+	// PageOnly says it reaches this page and none of the pages under it
+	// (ADR-0377).
+	PageOnly bool      `json:"pageOnly,omitempty"`
+	By       string    `json:"by"`
+	At       time.Time `json:"at"`
 }
 
 // ShareDraft is one person or bot a page is to be shared with.
 type ShareDraft struct {
 	Recipient string    `json:"recipient"`
 	Role      ShareRole `json:"role"`
+	// PageOnly shares this page and none of the pages under it. A list
+	// replaces the page's shares, so a share read with it is written with
+	// it.
+	PageOnly bool `json:"pageOnly,omitempty"`
 }
 
 // Recipient is a person or bot a page may be shared with; Org is the
@@ -257,3 +264,32 @@ func CopyName(title string) string {
 	}
 	return cmp.Or(name, "Untitled")
 }
+
+// SharedPage is a page another person shared with this account: an
+// organization's page, or the copy of a personal one.
+type SharedPage struct {
+	Share string     `json:"share"`
+	Kind  SharedKind `json:"kind"`
+	// Org is the organization's slug and Node the page's ID, each for an
+	// organization's page alone.
+	Org       string    `json:"org,omitempty"`
+	Node      string    `json:"node,omitempty"`
+	OwnerName string    `json:"ownerName"`
+	Name      string    `json:"name"`
+	Body      string    `json:"body,omitempty"`
+	ChangedAt time.Time `json:"changedAt"`
+	// Version is what an edit is written over.
+	Version       int            `json:"version"`
+	Role          ShareRole      `json:"role"`
+	CommentsState *CommentsState `json:"commentsState,omitempty"`
+}
+
+// SharedKind is whether a page shared with this account is an
+// organization's page or a personal page's copy.
+type SharedKind string
+
+// The kinds of a shared page.
+const (
+	SharedNode   SharedKind = "node"
+	SharedCopyOf SharedKind = "copy"
+)

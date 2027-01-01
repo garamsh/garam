@@ -1,0 +1,126 @@
+{{- if include "garam-connector.bodiesOn" . }}
+{{- $sandbox := .Values.workspaces.agentSandbox }}
+{{- $bodies := $sandbox.bodies }}
+# The namespace of the bodies (bot ADR 0153 decision 5). It holds the bodies' volumes and the model keys'
+# Secrets, so it is kept on uninstall and where the value changes.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ $bodies.namespace }}
+  annotations:
+    helm.sh/resource-policy: keep
+  labels:
+    {{- include "garam-connector.labels" . | nindent 4 }}
+    bot.garam.sh/workspace-release: {{ printf "%s.%s" .Release.Namespace .Release.Name }}
+    pod-security.kubernetes.io/enforce: restricted
+---
+# No traffic of any Pod here in or out, whatever its labels. A body reaches what it reaches by the sockets of
+# the node's gateway alone, and the connector by exec. It is kept as long as the namespace is: a body the
+# connector made outlives the release's other objects.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-bodies-closed
+  namespace: {{ $bodies.namespace }}
+  annotations:
+    helm.sh/resource-policy: keep
+  labels:
+    {{- include "garam-connector.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+# The connector's rights in the bodies' namespace (decision 6), which the admission policy narrows. None on a
+# Secret, a network policy, or a kind that makes Pods by a controller.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ .Release.Name }}-connector-bodies
+  namespace: {{ $bodies.namespace }}
+  labels:
+    {{- include "garam-connector.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, create, delete]
+  - apiGroups: [""]
+    resources: [pods/exec, serviceaccounts/token]
+    verbs: [create]
+  - apiGroups: [""]
+    resources: [persistentvolumeclaims]
+    verbs: [get, create, delete]
+  - apiGroups: [""]
+    resources: [serviceaccounts]
+    verbs: [create, delete]
+  - apiGroups: [sandbox.garam.sh]
+    resources: [egresspolicies]
+    verbs: [get, list, create, update, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ .Release.Name }}-connector-bodies
+  namespace: {{ $bodies.namespace }}
+  labels:
+    {{- include "garam-connector.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ .Release.Name }}-connector-bodies
+subjects:
+  - kind: ServiceAccount
+    name: {{ .Release.Name }}-connector
+    namespace: {{ .Release.Namespace }}
+---
+# What gives each body its one Sandbox at the node API: a Role and a RoleBinding that the connector makes,
+# which the admission policy holds to that. The connector holds what it gives.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ .Release.Name }}-connector-bodies
+  namespace: {{ $sandbox.namespace }}
+  labels:
+    {{- include "garam-connector.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [roles, rolebindings]
+    verbs: [get, create, delete]
+  - apiGroups: [agents.x-k8s.io]
+    resources: [sandboxes/exec]
+    verbs: [create]
+  - apiGroups: [agents.x-k8s.io]
+    resources: [sandboxes/files]
+    verbs: [get, update]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ .Release.Name }}-connector-bodies
+  namespace: {{ $sandbox.namespace }}
+  labels:
+    {{- include "garam-connector.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ .Release.Name }}-connector-bodies
+subjects:
+  - kind: ServiceAccount
+    name: {{ .Release.Name }}-connector
+    namespace: {{ .Release.Namespace }}
+{{- range $bodies.routes }}
+---
+# The door of the brain on the model route of a ModelProvider (decision 7): it opens the API's host and
+# nothing else. The connector names it and may not change it.
+apiVersion: sandbox.garam.sh/v1alpha1
+kind: EgressPolicy
+metadata:
+  name: {{ include "garam-connector.routePolicy" .modelProvider }}
+  namespace: {{ $bodies.namespace }}
+  annotations:
+    bot.garam.sh/model-provider: {{ .modelProvider | quote }}
+  labels:
+    {{- include "garam-connector.labels" $ | nindent 4 }}
+spec:
+  hosts: [{{ .host | trimSuffix ":443" | quote }}]
+{{- end }}
+{{- end }}

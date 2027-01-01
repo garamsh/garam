@@ -21,6 +21,7 @@ import (
 	botaccesssqlite "github.com/garamsh/garam/garam-desktop/internal/botaccess/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	bottooldaemon "github.com/garamsh/garam/garam-desktop/internal/bottool/daemon"
+	"github.com/garamsh/garam/garam-desktop/internal/bridge"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors"
 	connectormcp "github.com/garamsh/garam/garam-desktop/internal/connectors/mcp"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors/oauth"
@@ -33,6 +34,7 @@ import (
 	erranddaemon "github.com/garamsh/garam/garam-desktop/internal/errand/daemon"
 	errandsqlite "github.com/garamsh/garam/garam-desktop/internal/errand/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/githubwait"
+	"github.com/garamsh/garam/garam-desktop/internal/inbox"
 	"github.com/garamsh/garam/garam-desktop/internal/material"
 	materialsqlite "github.com/garamsh/garam/garam-desktop/internal/material/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
@@ -50,6 +52,7 @@ import (
 	participantsqlite "github.com/garamsh/garam/garam-desktop/internal/participant/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
 	permissionsqlite "github.com/garamsh/garam/garam-desktop/internal/permission/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/personaltask"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	registeredbotsqlite "github.com/garamsh/garam/garam-desktop/internal/registeredbot/sqlite"
@@ -66,6 +69,10 @@ import (
 // Hub is the hub's services as the app wires them (ADR-0219): the one
 // graph cmd/garam-desktop runs and tests/scenario drives.
 type Hub struct {
+	// taskRecords are the personal tasks once tasksMoved says so, nil
+	// where none are kept.
+	taskRecords  *personaltask.Store
+	tasksMoved   func() bool
 	Participants participant.Service
 	Permissions  permission.Service
 	Messages     message.Service
@@ -212,6 +219,15 @@ type HubParts struct {
 	// Tasks are the pages of that Cowork as its tasks are kept, nil
 	// where Cowork is.
 	Tasks document.TaskPages
+	// TaskRecords are the personal tasks as the bots' tools keep them,
+	// nil where Tasks is.
+	TaskRecords *personaltask.Store
+	// TasksMoved says the records hold the personal tasks. Nil means they
+	// do.
+	TasksMoved func() bool
+	// InboxMarks keeps the marks a bot sets on the rows of the personal
+	// tasks. Nil has its notices hold none of them.
+	InboxMarks inbox.Repository
 	// HeldTasks keeps what a bot sends another in a task until the owner
 	// approves it, sealed. Nil keeps none, and refuses what would wait.
 	HeldTasks bottool.HeldStore
@@ -225,6 +241,22 @@ type HubParts struct {
 	// EgressDir is the folder of the egress gateway the app runs (bot ADR
 	// 0096); empty, the hub keeps no secret in a gateway.
 	EgressDir string
+	// EgressLinux has that gateway be the one of garam's Linux, where this
+	// PC runs none itself, with EgressDir its copy (ADR-0477).
+	EgressLinux *EgressLinux
+}
+
+// EgressLinux is the way to the egress gateway of garam's Linux.
+type EgressLinux struct {
+	Folder bridge.Folder
+	// Holds says whether this PC has a Linux that may hold anything: one
+	// that was set up and not wholly removed, or whose holder runs. While
+	// it has none the hub reaches no gateway.
+	Holds func() bool
+	// NotTakenBack is told that the Linux may hold what was revoked, and
+	// TakeBack is set to what takes it back.
+	NotTakenBack func()
+	TakeBack     func(ctx context.Context) error
 }
 
 // DecisionMaxAgeVariable names the environment variable that sets
@@ -401,20 +433,32 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		materialPrincipals{participants: participants, registered: registered}, documentAuthors{documents: documents}, parts.Now)
 	recorder.material = handled
 	connected := connectors.NewService(connectorsqlite.New(db), parts.Keyring, permissions, messages,
-		connectormcp.New(), oauth.New(), connectors.GitHub)
+		connectormcp.New(), oauth.New(), connectors.GitHub, connectors.Notion)
 	// The model usage the egress gateway records is read from its records
 	// while the app runs (bot ADR 0096), and the tokens of the day are
 	// kept, which hold the owner's limits (ADR-0444).
 	ledger := secret.NewLedger(secretRepository)
 	gatewayOpts := []secret.Option{secret.WithUsage(ledger)}
 	var gateway *egress.Gateway
+	// following is nil where the hub runs no gateway.
+	var following followingGateway
 	addresses := newSiteAddresses(siteaddresssqlite.New(db), func(ctx context.Context) (map[siteaddress.Use][]string, error) {
 		return sitesInUse(ctx, secretRepository, parts.TokenServices)
 	}, parts.Addresses)
 	if parts.EgressDir != "" {
-		gateway = egress.New(parts.EgressDir, addresses.Confirmed)
-		addresses.gateway = gateway
-		gatewayOpts = append(gatewayOpts, secret.WithGateway(gateway))
+		var kept secret.Gateway
+		if linux := parts.EgressLinux; linux != nil {
+			gateway = egress.NewInLinux(parts.EgressDir, linux.Folder, addresses.Confirmed)
+			gateway.OnNotTakenBack(linux.NotTakenBack)
+			held := heldGateway{gateway: gateway, holds: linux.Holds}
+			linux.TakeBack = held.TakeBack
+			kept, following = held, held
+		} else {
+			gateway = egress.New(parts.EgressDir, addresses.Confirmed)
+			kept, following = gateway, gateway
+		}
+		addresses.gateway = following
+		gatewayOpts = append(gatewayOpts, secret.WithGateway(kept))
 	}
 	workspaces := errandsqlite.New(db)
 	sites := parts.Sites
@@ -449,7 +493,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	if parts.Daemon != nil {
 		local = parts.Daemon
 	}
-	apps, broker := appsOf(platform2, registered, gateway, local, participants, parts.TokenServices, parts.PersonalRemovals)
+	apps, broker := appsOf(platform2, registered, following, local, participants, parts.TokenServices, parts.PersonalRemovals)
 	ownKept := skill.NewService(skillsqlite.New(db), ownBots(participants, registeredBots{registered}.Registered), parts.Now)
 	offers := skillOffers{kept: ownKept, list: parts.PublicSkills, tongue: parts.Tongue}
 	toolOptions := []bottool.Option{
@@ -490,11 +534,17 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		// bot's is (ADR-0394 decision 9).
 		coworks.Organization = bottool.MemoryHere{Cowork: coworks.Organization, Here: personal}
 		if tasks != nil {
-			coworks.PersonalTasks = bottool.PersonalTasks{Service: tasks, Cowork: personal}
+			if parts.TaskRecords != nil {
+				coworks.PersonalTasks = bottool.PersonalTasks{Store: parts.TaskRecords, People: participants, Cowork: personal, Moved: parts.TasksMoved}
+			}
 		}
 		if tasks != nil && parts.Comments != nil {
 			botComments = NewBotComments(parts.Tasks, parts.Comments, tasks, participants)
 			coworks.PersonalComments = botComments
+			if parts.TaskRecords != nil && parts.InboxMarks != nil && parts.TasksMoved != nil {
+				botComments.WithTaskRows(inbox.Tasks{Store: parts.TaskRecords, People: participants},
+					parts.InboxMarks, parts.TasksMoved)
+			}
 		}
 	}
 	var held *bottool.HeldTasks
@@ -505,9 +555,11 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		held.OnDone(messages.Happened)
 		toolOptions = append(toolOptions, bottool.WithHeldTasks(held))
 	}
+	// Its zero value answers no question, where no task is kept.
+	cardTasks, _ := coworks.PersonalTasks.(bottool.PersonalTasks)
 	cards := cardask.NewService(cardRepository, messages, permissions, cardWorld{
 		participants: participants, messages: kept, restricted: restricted, contacts: contactsOf(platform2, registered),
-		connectors: connected, held: held, tasks: tasks, skills: offers,
+		connectors: connected, held: held, tasks: cardTasks, skills: offers,
 		organization: func(ctx context.Context, bot string) (string, error) {
 			id, _, ok, err := registered.Standing(ctx, bot)
 			switch {
@@ -542,6 +594,8 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		participants, parts.Daemon, parts.Sleep, served...)
 	published := publishedBots{Service: participants, tools: tools}
 	return Hub{
+		taskRecords:      parts.TaskRecords,
+		tasksMoved:       parts.TasksMoved,
 		record:           kept,
 		Board:            board,
 		Organizations:    organizations,

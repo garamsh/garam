@@ -104,6 +104,7 @@ const OPEN_CHAT = "open-chat";
 // The event the core emits when a garam:// address is opened;
 // internal/app/link.go spells it too.
 const LINK_OPENED = "link:opened";
+const PLATFORM_CHANGED = "platform:changed";
 const WALK = "history:walk";
 
 // The chat a clicked notification names: the participant whose chat
@@ -424,9 +425,11 @@ const calls = {
   openLeftRecords: async (harness: string) =>
     await EngineAccountService.OpenLeftRecords(harness),
   // Opens a link in the system's browser, never in the app's window.
-  openLink: (url: string) => void Browser.OpenURL(url),
+  openLink: (url: string): void | Promise<unknown> => Browser.OpenURL(url),
   // What this computer runs.
   platform: async () => await PlatformService.Platform(),
+  onPlatformChanged: (changed: () => void) =>
+    Events.On(PLATFORM_CHANGED, () => changed()),
 };
 
 export type Calls = typeof calls;
@@ -434,7 +437,7 @@ export const core = countWrites(calls, NOT_WRITES);
 
 export type Core = Omit<
   typeof calls,
-  "accountSwitching" | "clouds" | "platform"
+  "accountSwitching" | "clouds" | "platform" | "onPlatformChanged"
 > & {
   // Absent where the app moves no bot between accounts.
   accountSwitching?: AccountSwitching;

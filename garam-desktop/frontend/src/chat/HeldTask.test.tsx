@@ -19,7 +19,7 @@ import {
 } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/registeredbot";
 import { Move } from "../../bindings/github.com/garamsh/garam/lib/cowork";
 import type { CoworkCore } from "../core/coworkCore";
-import { Inbox } from "../inbox/Inbox";
+import { WaitingAnswer } from "../inbox/WaitingAnswer";
 import { stubCore } from "../testing/stubCore";
 import { fakeCowork } from "../testing/stubCowork";
 import { TASK_WAIT } from "../core/tasks";
@@ -55,12 +55,17 @@ const participants = async () =>
 
 const show = async (
   over: Parameters<typeof stubCore>[0],
-  props: Partial<Parameters<typeof Inbox>[0]> = {},
+  props: Partial<Parameters<typeof WaitingAnswer>[0]> = {},
 ) => {
-  render(<Inbox core={stubCore({ participants, ...over })} {...props} />);
-  fireEvent.click(
-    await screen.findByRole("button", { name: /Ada wants to give/ }),
+  render(
+    <WaitingAnswer
+      core={stubCore({ participants, ...over })}
+      held={{ source: "held_task", id: "h1" }}
+      answered={() => {}}
+      {...props}
+    />,
   );
+  await screen.findByRole("heading", { name: /wants to give/ });
 };
 
 const press = (name: string) =>
@@ -175,8 +180,8 @@ test("takes one press while a decision is out, also on the task opened again", a
 
   press("Approve");
   press("Approve");
-  press("Leave it");
-  fireEvent.click(screen.getByRole("button", { name: /Ada wants to give/ }));
+  cleanup();
+  await show({ heldTasks: async () => [held()], approveTask });
   press("Approve");
 
   expect(approveTask).toHaveBeenCalledTimes(1);
@@ -354,4 +359,15 @@ test("approves nothing for one named before who has since left", async () => {
     (screen.getByRole("button", { name: "Approve" }) as HTMLButtonElement)
       .disabled,
   ).toBe(true);
+});
+
+test("shows every page it links before it is approved", async () => {
+  await show({
+    heldTasks: async () => [
+      held({ links: ["p1", "p2"], linkTitles: ["Budget", "p2"] }),
+    ],
+  });
+
+  expect(screen.getByText("Linked page: Budget")).toBeTruthy();
+  expect(screen.getByText("Linked page: p2")).toBeTruthy();
 });

@@ -16,11 +16,13 @@ export {
 export type {
     Ask,
     ChatChange,
+    ContentSource,
     Conversation,
     Cut,
     Deletion,
     Entry,
     Event,
+    Failure,
     FileInfo,
     Mail,
     Message,

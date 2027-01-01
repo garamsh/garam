@@ -40,6 +40,12 @@ const (
 	// gatewayToken is the gateway's projected ServiceAccount token, and gatewayUser whom it authenticates.
 	gatewayToken = "gateway-sa-token"
 	gatewayUser  = "system:serviceaccount:egress-gateway:sluice"
+	// gatewayPod is the gateway's Pod, by its uid.
+	gatewayPod = "gateway-pod-uid"
+	// gatewayNode is the node that Pod is on.
+	gatewayNode = "node-1"
+	// otherToken is another ServiceAccount's.
+	otherToken = "other-token"
 	// recordToken is the record's own token garam is asked under.
 	recordToken = "record-token"
 	// accessToken is the token garam issues, which no log may hold.
@@ -53,19 +59,29 @@ const (
 	botNamespace     = "team-a"
 )
 
-// reviewer stands for the API server's TokenReview: tokens are the users each token authenticates for
+// reviewer stands for the API server's TokenReview: tokens are the callers each token authenticates for
 // the broker's audience.
 type reviewer struct {
-	tokens map[string]string
+	mu     sync.Mutex
+	tokens map[string]tokenbroker.Caller
 	err    error
 }
 
-func (r reviewer) Review(_ context.Context, token, audience string) (string, bool, error) {
+func (r *reviewer) Review(_ context.Context, token, audience string) (tokenbroker.Caller, bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	if r.err != nil {
-		return "", false, r.err
+		return tokenbroker.Caller{}, false, r.err
 	}
-	user, ok := r.tokens[token]
-	return user, ok && audience == tokenbroker.DefaultAudience, nil
+	caller, ok := r.tokens[token]
+	return caller, ok && audience == tokenbroker.DefaultAudience, nil
+}
+
+// forget has token authenticate no one.
+func (r *reviewer) forget(token string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.tokens, token)
 }
 
 // garam stands for garam's interface 4: it records each request and answers what answer says.
@@ -132,6 +148,8 @@ func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
 
 type harness struct {
 	garam   *garam
+	broker  *tokenbroker.Broker
+	server  *httptest.Server
 	client  tokenv1.TokenBrokerClient
 	log     *bytes.Buffer
 	logMu   *sync.Mutex
@@ -168,7 +186,8 @@ func newHarness(t *testing.T, options ...func(*tokenbroker.Config)) *harness {
 	garamClient.Transport = bearer{base: garamClient.Transport}
 
 	h := &harness{garam: g, log: &bytes.Buffer{}, logMu: &sync.Mutex{},
-		reviews: &reviewer{tokens: map[string]string{gatewayToken: gatewayUser, "other-token": "system:serviceaccount:team-a:default"}}}
+		reviews: &reviewer{tokens: map[string]tokenbroker.Caller{gatewayToken: {User: gatewayUser, Pod: gatewayPod, Node: gatewayNode},
+			otherToken: {User: "system:serviceaccount:team-a:default", Pod: "other-pod-uid"}}}}
 	config := tokenbroker.Config{
 		Senders: []string{"egress-gateway/sluice"},
 		Reviews: h.reviews,
@@ -190,19 +209,31 @@ func newHarness(t *testing.T, options ...func(*tokenbroker.Config)) *harness {
 	for _, option := range options {
 		option(&config)
 	}
-	broker := tokenbroker.New(config)
-	server := httptest.NewUnstartedServer(broker)
-	server.EnableHTTP2 = true
-	server.StartTLS()
-	t.Cleanup(server.Close)
+	h.broker = tokenbroker.New(config)
+	h.server = httptest.NewUnstartedServer(h.broker)
+	h.server.EnableHTTP2 = true
+	h.server.StartTLS()
+	t.Cleanup(h.server.Close)
+	t.Cleanup(h.broker.Close)
+	h.client = h.dial(t)
+	return h
+}
+
+// tls trusts the broker's certificate.
+func (h *harness) tls() *tls.Config {
 	roots := x509.NewCertPool()
-	roots.AddCert(server.Certificate())
-	conn, err := grpc.NewClient("passthrough:///"+server.Listener.Addr().String(),
-		grpc.WithTransportCredentials(credentials.NewTLS(&tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS13})))
+	roots.AddCert(h.server.Certificate())
+	return &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS13}
+}
+
+// dial is a client of the broker on a connection of its own.
+func (h *harness) dial(t *testing.T) tokenv1.TokenBrokerClient {
+	t.Helper()
+	conn, err := grpc.NewClient("passthrough:///"+h.server.Listener.Addr().String(),
+		grpc.WithTransportCredentials(credentials.NewTLS(h.tls())))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = conn.Close() })
-	h.client = tokenv1.NewTokenBrokerClient(conn)
-	return h
+	return tokenv1.NewTokenBrokerClient(conn)
 }
 
 // request is the gateway's request for github, for the Sandbox garam-sandboxes/ws.
@@ -249,7 +280,7 @@ func TestIssueToken_RefusesACallerThatIsNotTheGatewaysServiceAccount(t *testing.
 	for name, token := range map[string]string{
 		"no token":                       "",
 		"a token the API server refuses": "forged-token",
-		"another ServiceAccount's token": "other-token",
+		"another ServiceAccount's token": otherToken,
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := newHarness(t)

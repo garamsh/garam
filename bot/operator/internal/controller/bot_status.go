@@ -23,8 +23,8 @@ const (
 // setRunning writes bot's Running condition from pod, the Pod of its StatefulSet, nil where there is
 // none: True while the runtime's container is ready and the Pod was made with digest, the template's
 // botDigest, and False otherwise (interface 1 STA-1). A ready Pod of another digest still runs an
-// earlier declaration.
-func setRunning(bot *botv1.Bot, pod *corev1.Pod, digest string) {
+// earlier declaration. generation is that of the declaration the Pod is built from, and note is added to the message.
+func setRunning(bot *botv1.Bot, generation int64, pod *corev1.Pod, digest, note string) {
 	status, reason, message := metav1.ConditionFalse, reasonStarting, "The runtime has not reported ready yet."
 	if container := runtimeStatus(pod); container != nil {
 		switch terminated := termination.Last(container); {
@@ -36,16 +36,16 @@ func setRunning(bot *botv1.Bot, pod *corev1.Pod, digest string) {
 			reason, message = termination.Reason(terminated)
 		}
 	}
-	setBotCondition(bot, status, reason, message)
+	setBotCondition(bot, generation, status, reason, message+note)
 }
 
-// setBotCondition writes bot's Running condition, for the generation it was built from.
-func setBotCondition(bot *botv1.Bot, status metav1.ConditionStatus, reason, message string) {
+// setBotCondition writes bot's Running condition, for the generation its process is built from.
+func setBotCondition(bot *botv1.Bot, generation int64, status metav1.ConditionStatus, reason, message string) {
 	meta.SetStatusCondition(&bot.Status.Conditions, metav1.Condition{
 		Type: botv1.ConditionRunning, Status: status, Reason: reason, Message: message,
-		ObservedGeneration: bot.Generation,
+		ObservedGeneration: generation,
 	})
-	bot.Status.ObservedGeneration = bot.Generation
+	bot.Status.ObservedGeneration = generation
 }
 
 func runtimeStatus(pod *corev1.Pod) *corev1.ContainerStatus {

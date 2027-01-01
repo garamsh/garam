@@ -290,3 +290,36 @@ func TestController_TellsTheRunABotIsAtByItsOpenWays(t *testing.T) {
 	g.mode.EndWays(uid)
 	is("", true, "garam judges a bot at none")
 }
+
+func TestController_IssuesByTheOneOpenWayAndKeepsItOpenNoLonger(t *testing.T) {
+	g := newControllerRig(t)
+	uid := g.sink.bot.UID
+	refused := func(why string) {
+		t.Helper()
+		_, _, err := g.mode.IssueOpen(t.Context(), g.sink.bot, "hub")
+		require.ErrorIs(t, err, toolproxy.ErrNoWay, why)
+		assert.False(t, g.mode.AtWay(uid), why)
+	}
+	refused("no way was opened")
+	g.wayToken(t, "one")
+	assert.True(t, g.mode.AtWay(uid))
+
+	g.ahead.Add(int64(toolproxyapi.MaxTokenLife / 4))
+	token, life, err := g.mode.IssueOpen(t.Context(), g.sink.bot, "hub")
+	require.NoError(t, err)
+	assert.Equal(t, toolproxyapi.MaxTokenLife*3/4, life, "what is left of the way")
+	assert.Equal(t, http.StatusOK, g.statusOf(t, token))
+
+	g.wayToken(t, "two")
+	refused("whose run it is of cannot be told")
+	g.mode.EndWay(uid, "two")
+	g.ahead.Add(int64(toolproxyapi.MaxTokenLife * 3 / 4))
+	refused("the way was kept open by its own tokens alone")
+
+	g.wayToken(t, "one")
+	token, _, err = g.mode.IssueOpen(t.Context(), g.sink.bot, "hub")
+	require.NoError(t, err)
+	g.mode.EndWay(uid, "one")
+	assert.Equal(t, http.StatusUnauthorized, g.statusOf(t, token), "it ends with its way")
+	refused("the way ended")
+}

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { EmptyPane } from "../components/empty-pane";
 import { Rows } from "../components/rows-loading";
 import { ScreenHead } from "../components/screen-head";
+import { useRetryAfter } from "../hooks/use-retry-after";
 import { OrgUnread } from "../inbox/org-filter";
 import { useRead } from "../skills/env";
 import { cn } from "../lib/class-names";
@@ -13,7 +14,15 @@ import { TaskTable } from "./list";
 import type { MoveKind, TaskSummary, Unshared } from "./model";
 import { NewTask } from "./new-task";
 import type { TaskPort } from "./port";
+import { NO_NARROW } from "./rows";
+import { ReturnWindow } from "./return-window";
 import { useShare } from "./share";
+
+const UNREAD = {
+  failed: "taskPages.orgFailed",
+  old: "taskPages.orgOld",
+  moving: "taskPages.orgMoving",
+} as const;
 
 /**
  * The tasks of one organization (ADR-0475): the list, one task's own
@@ -35,13 +44,15 @@ export function TasksScreen({
   useEffect(() => port.subscribe?.(changed), [port, changed]);
   const load = useCallback(() => port.list(), [port]);
   const read = useRead(load, stamp);
+  useRetryAfter(read.data?.unread, changed);
   const [writing, setWriting] = useState(false);
+  const [returning, setReturning] = useState<TaskSummary>();
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const [failed, setFailed] = useState<{ error: unknown }>();
+  const [narrow, setNarrow] = useState(NO_NARROW);
   const page = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const last = useRef<string>(undefined);
-  const create = useRef<HTMLDivElement>(null);
   const share = useShare((one, link) => port.share(one, link));
   // The focus goes to the page that opens, so its keys work at once, and
   // back to the task's line when it closes.
@@ -73,8 +84,16 @@ export function TasksScreen({
   // A task given asks about the pages its assignee cannot read.
   const giving = (id: string, call: () => Promise<readonly Unshared[]>) =>
     act(id, () => call().then((pages) => share.ask(id, pages)));
-  const move = (one: TaskSummary, to: MoveKind, assignee?: string) =>
-    giving(one.id, () => port.move(one, to, assignee));
+  const move = (one: TaskSummary, to: MoveKind, assignee?: string) => {
+    // A task is handed back with why, which is written first.
+    if (to === "return") setReturning(one);
+    else giving(one.id, () => port.move(one, to, assignee));
+  };
+  const handBack = async (one: TaskSummary, note: string) => {
+    const pages = await port.move(one, "return", undefined, note);
+    share.ask(one.id, pages);
+    changed();
+  };
   const remove = (one: TaskSummary) =>
     act(
       one.id,
@@ -91,6 +110,8 @@ export function TasksScreen({
 
   const tasks = read.data?.tasks;
   const none = tasks?.length === 0;
+  // Part was not read: what is not here may yet exist.
+  const partial = !!read.failure || !!read.data?.unread.length;
   const listed = (
     // Kept while a task is open, so its tab, filters and page stay.
     <div
@@ -104,34 +125,28 @@ export function TasksScreen({
       <NewTask
         port={port}
         open={writing}
+        personal={narrow.kind === "personal"}
         close={() => setWriting(false)}
         made={(id, unshared) => {
-          // Under "new task" where the list does not show the line.
-          share.ask(id, unshared, create.current);
+          share.ask(id, unshared);
           changed();
         }}
-      >
-        <ScreenHead title={t("taskPages.title")} lead={menu}>
-          {!none && (
-            <div ref={create}>
-              <Button
-                className="h-9 rounded-row px-3 text-sm font-semibold"
-                onClick={() => setWriting(true)}
-              >
-                {t("taskPages.new")}
-              </Button>
-            </div>
-          )}
-        </ScreenHead>
-      </NewTask>
+      />
+      <ScreenHead title={t("taskPages.title")} lead={menu}>
+        {!none && (
+          <Button
+            className="h-9 rounded-row px-3 text-sm font-semibold"
+            onClick={() => setWriting(true)}
+          >
+            {t("taskPages.new")}
+          </Button>
+        )}
+      </ScreenHead>
       <div className="mt-2 flex flex-1 flex-col pb-6">
         {read.data?.unread.map((one) => (
           <OrgUnread
             key={one.id}
-            line={t(
-              one.why === "old" ? "taskPages.orgOld" : "taskPages.orgFailed",
-              { name: one.name },
-            )}
+            line={t(UNREAD[one.why], { name: one.name })}
             retry={t("taskPages.retry")}
             onRetry={read.reload}
           />
@@ -154,7 +169,7 @@ export function TasksScreen({
             action={{ label: t("taskPages.retry"), run: read.reload }}
           />
         )}
-        {none && (
+        {none && !partial && (
           <div className="flex flex-1 flex-col items-center justify-center gap-4 pb-16">
             <p className="text-lg font-semibold">{t("taskPages.empty")}</p>
             <Button
@@ -168,6 +183,10 @@ export function TasksScreen({
         {tasks && !none && (
           <TaskTable
             tasks={tasks}
+            beside={port.beside}
+            partial={partial}
+            narrow={narrow}
+            setNarrow={setNarrow}
             busy={busy}
             open={choose}
             move={move}
@@ -181,6 +200,11 @@ export function TasksScreen({
     <>
       {listed}
       {share.question}
+      <ReturnWindow
+        task={returning}
+        send={handBack}
+        close={() => setReturning(undefined)}
+      />
       {task && (
         <div
           ref={page}

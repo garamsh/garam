@@ -10,6 +10,21 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:garam_mobile/seats/seats_port.dart';
+import 'package:garam_mobile/cards/card_screen.dart';
+import 'package:garam_mobile/cards/cards_port.dart';
+import 'package:garam_mobile/host/bot_look.dart';
+import 'package:garam_mobile/inbox/mail_screen.dart';
+import 'package:garam_mobile/tasks/task_list_screen.dart';
+import 'package:garam_mobile/tasks/task_sheets.dart';
+import 'package:garam_mobile/design/stage_glyph.dart';
+import 'package:garam_mobile/design/head_button.dart';
+import 'package:garam_mobile/comments/reply.dart';
+import 'package:garam_mobile/tasks/share_sheet.dart';
+import 'package:garam_mobile/comments/comment_row.dart';
+import 'package:garam_mobile/tasks/task_screen.dart';
+import 'package:garam_mobile/comments/comments_port.dart';
+import 'package:garam_mobile/comments/comment_screen.dart';
 import 'package:garam_mobile/design/segments.dart';
 import 'package:garam_mobile/cowork/page_body.dart';
 import 'package:garam_mobile/cowork/page_blocks.dart';
@@ -63,15 +78,20 @@ import 'package:garam_mobile/design/initial_avatar.dart';
 import 'package:garam_mobile/home/entry_card.dart';
 import 'package:garam_mobile/home/send_screen.dart';
 import 'package:garam_mobile/home/entry_row.dart';
-import 'package:garam_mobile/home/work_row.dart';
+import 'package:garam_mobile/inbox/inbox_port.dart';
 import 'package:garam_mobile/design/screen_header.dart';
 import 'package:garam_mobile/design/type.dart';
 import 'package:garam_mobile/host/host_port.dart';
 import 'package:garam_mobile/host/unlinked_host.dart';
+import 'package:garam_mobile/tasks/question_screen.dart';
 import 'package:garam_mobile/tasks/tasks_port.dart';
 
+import '../demo/fake_seats.dart';
+import '../demo/fake_comments.dart';
 import '../demo/fake_cowork.dart';
+import '../demo/fake_cards.dart';
 import '../demo/fake_host.dart';
+import '../demo/fake_inbox.dart';
 import '../demo/fake_devices.dart';
 import '../demo/fake_link.dart';
 import '../demo/fake_lock.dart';
@@ -124,6 +144,9 @@ Future<void> _show(
   DevicesPort? devices,
   NoticesPort? notices,
   TasksPort? tasks,
+  InboxPort? inbox,
+  CommentsPort? comments,
+  SeatsPort? seats,
 }) async {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = (size ?? phone.size) * 2;
@@ -144,6 +167,9 @@ Future<void> _show(
         devices: devices,
         notices: notices,
         tasks: tasks,
+        inbox: inbox,
+        comments: comments,
+        seats: seats,
         startTab: tab,
         themeMode: theme,
         locale: const Locale('ko'),
@@ -271,13 +297,14 @@ Map<String, Finder> _pageParts() {
   };
 }
 
-/// The task list, reached from the working line of the home tab.
+/// The task list, reached from the header of the home tab.
 Future<void> _showTasks(
   WidgetTester tester,
   Phone phone, {
   Size? size,
   ThemeMode theme = ThemeMode.light,
   double textScale = 1,
+  TaskQuestion? question,
 }) async {
   await _show(
     tester,
@@ -286,20 +313,284 @@ Future<void> _showTasks(
     theme: theme,
     textScale: textScale,
     tab: AppTab.home,
-    tasks: FakeTasks(),
+    tasks: FakeTasks(null, question),
   );
-  // Below the fold where the text is large.
-  await tester.scrollUntilVisible(
-    find.text('하는 일'),
-    100,
-    scrollable: find.byType(Scrollable).first,
-  );
-  await tester.ensureVisible(find.text('하는 일'));
-  await tester.pump();
-  await tester.tap(find.text('하는 일'));
+  await tester.tap(find.byTooltip('태스크'));
   await tester.pump();
   await tester.pump(const Duration(seconds: 1));
 }
+
+/// Home with a line held, as the drawing of the held line stands.
+Future<void> _showHeld(
+  WidgetTester tester,
+  Phone phone, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+  String line = '1월 매장 행사 안내',
+}) async {
+  await tester.pumpWidget(const SizedBox.shrink());
+  await _show(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    tab: AppTab.home,
+    tasks: FakeTasks(),
+    // Read, as the drawn line is, so it can be marked unread.
+    inbox: FakeInbox(
+      InboxList(
+        yours: demoInbox.yours,
+        rows: [
+          for (final row in demoInbox.rows)
+            InboxRow(
+              id: row.id,
+              link: row.link,
+              at: row.at,
+              what: row.what,
+              title: row.title,
+              from: row.from,
+              org: row.org,
+              orgName: row.orgName,
+              turn: row.turn,
+              read: row.title == line || row.read,
+            ),
+        ],
+      ),
+    ),
+  );
+  await tester.scrollUntilVisible(
+    find.text(line),
+    200,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.longPress(find.text(line));
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+  await _loadImages(tester);
+}
+
+/// Home of someone in two organizations, with the picker open or not.
+Future<void> _showOrgs(
+  WidgetTester tester,
+  Phone phone, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+  bool picking = false,
+}) async {
+  await tester.pumpWidget(const SizedBox.shrink());
+  await _show(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    tab: AppTab.home,
+    tasks: FakeTasks()
+      ..organizations = const [
+        TaskOrg(slug: demoMarker, name: '세움'),
+        TaskOrg(slug: 'hanbit', name: '한빛 디자인'),
+      ],
+    inbox: FakeInbox(),
+  );
+  await tester.pump(const Duration(seconds: 1));
+  if (!picking) return;
+  await tester.tap(find.text('모든 조직'));
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+}
+
+/// A seat that waits, opened from home.
+Future<void> _showSeat(
+  WidgetTester tester,
+  Phone phone, {
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+  bool older = false,
+}) async {
+  await tester.pumpWidget(const SizedBox.shrink());
+  await _show(
+    tester,
+    phone,
+    theme: theme,
+    textScale: textScale,
+    tab: AppTab.home,
+    tasks: FakeTasks(),
+    inbox: FakeInbox(),
+    seats: FakeSeats(older: older),
+  );
+  await tester.pump(const Duration(seconds: 1));
+  final line = find.textContaining('고객 응대');
+  await tester.scrollUntilVisible(
+    line,
+    200,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.tap(line.first);
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+}
+
+Map<String, Finder> _lineSheetParts() {
+  Finder row(String words) =>
+      find.ancestor(of: find.text(words), matching: find.byType(InkWell)).first;
+  final head = find.byType(BottomSheet);
+  Finder inHead(Finder f) => find.descendant(of: head, matching: f);
+  return {
+    'head face': inHead(find.byType(InitialAvatar)),
+    'head title': inHead(find.text('1월 매장 행사 안내')),
+    'head time': inHead(find.text('14:25')),
+    'tomorrow': row('내일 다시 보기'),
+    'tomorrow icon': find.descendant(
+      of: row('내일 다시 보기'),
+      matching: find.byType(Line),
+    ),
+    'tomorrow words': find.text('내일 다시 보기'),
+    'next week': row('다음 주에 다시 보기'),
+    'done': row('완료로 옮기기'),
+    'unread': row('읽지 않음으로 표시'),
+  };
+}
+
+Map<String, Finder> _orgChipParts() => {
+  'chip': find
+      .ancestor(of: find.text('모든 조직'), matching: find.byType(Container))
+      .first,
+  'chip name': find.text('모든 조직'),
+};
+
+Map<String, Finder> _orgSheetParts() {
+  Finder row(String words) => find
+      .ancestor(of: find.text(words).last, matching: find.byType(InkWell))
+      .first;
+  Finder lines(String words) =>
+      find.descendant(of: row(words), matching: find.byType(Line));
+  return {
+    'all': row('모든 조직'),
+    'all icon': lines('모든 조직').first,
+    'all words': find.text('모든 조직').last,
+    'all check': lines('모든 조직').last,
+    'first': row('세움'),
+    'first mark': find.descendant(
+      of: row('세움'),
+      matching: find.byType(OrgMark),
+    ),
+    'second': row('한빛 디자인'),
+  };
+}
+
+/// The new task of the drawing, with everything set.
+Future<void> _showNewTask(
+  WidgetTester tester,
+  Phone phone, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  await _showTasks(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+  );
+  await tester.tap(find.byTooltip('새 태스크'));
+  await tester.pumpAndSettle();
+  Future<void> tap(Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
+  Finder field(String hint) => find.widgetWithText(TextField, hint);
+  await tester.enterText(field('태스크 제목'), '연말 휴무 안내 문구 쓰기');
+  await tester.enterText(
+    field('내용'),
+    '12월 31일부터 1월 2일까지 쉽니다. 매장과 온라인 문의가 언제 다시 '
+    '열리는지 넣어 주세요.',
+  );
+  await tester.pumpAndSettle();
+  await tap(find.text('샘').last);
+  await tap(find.text('로아').last);
+  await tap(find.text('기한'));
+  await tap(find.byTooltip('다음 달'));
+  await tap(find.bySemanticsLabel('2027년 1월 4일'));
+  await tap(find.text('문서'));
+  await tap(find.text('휴무 일정'));
+  for (final label in ['이대로 써요', '고쳐 주세요']) {
+    await tap(find.text('답변 버튼'));
+    await tester.enterText(field('버튼 글'), label);
+    await tester.pumpAndSettle();
+    await tap(find.text('더하기'));
+  }
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pumpAndSettle();
+  await _loadImages(tester);
+}
+
+Map<String, Finder> _newTaskParts() {
+  Finder chip(String label) => find
+      .ancestor(of: find.text(label), matching: find.byType(Material))
+      .first;
+  Finder field(String said) =>
+      find.ancestor(of: find.text(said), matching: find.byType(TextField));
+  return {
+    'close': find.byTooltip('닫기'),
+    'make': find
+        .descendant(
+          of: find.byType(FilledButton),
+          matching: find.byType(Material),
+        )
+        .first,
+    'title': field('연말 휴무 안내 문구 쓰기'),
+    'text': find.byType(TextField).last,
+    'document chip': chip('휴무 일정'),
+    'first answer': chip('이대로 써요'),
+    'second answer': chip('고쳐 주세요'),
+    'org chip': chip('세움'),
+    'org name': find.text('세움'),
+    'assignee chip': chip('로아'),
+    'due chip': chip('1월 4일'),
+    'documents': chip('문서'),
+    'add answer': chip('답변 버튼'),
+  };
+}
+
+Map<String, Finder> _assigneeSheetParts() {
+  Finder option(String name) => find
+      .ancestor(
+        of: find.textContaining(name).last,
+        matching: find.byType(InkWell),
+      )
+      .first;
+  return {
+    'search': find.byWidgetPredicate(
+      (w) => w is TextField && w.decoration?.hintText == '찾기',
+    ),
+    'first': option('샘'),
+    'second': option('로아'),
+    'first face': find.descendant(
+      of: option('샘'),
+      matching: find.byType(InitialAvatar),
+    ),
+  };
+}
+
+Map<String, Finder> _dueSheetParts() => {
+  'month': find
+      .ancestor(of: find.text('2027년 1월'), matching: find.byType(SizedBox))
+      .first,
+  'sunday': find
+      .ancestor(of: find.text('일'), matching: find.byType(Center))
+      .first,
+  'chosen day': find.descendant(
+    of: find.bySemanticsLabel('2027년 1월 4일'),
+    matching: find.byType(Container),
+  ),
+};
 
 Map<String, Finder> _taskParts() {
   Finder row(String title) => find
@@ -325,6 +616,178 @@ Map<String, Finder> _taskParts() {
     'time': inFirst(find.text('14:31')),
     'who': inFirst(find.text('진')),
     'stage': inFirst(find.text('내 차례')),
+  };
+}
+
+/// A task's question, opened from its row of the list.
+Future<void> _showQuestion(
+  WidgetTester tester,
+  Phone phone, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+  bool answered = false,
+}) async {
+  await _showTasks(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    question: answered ? answeredDemoQuestion('2분으로', by: '이지민') : null,
+  );
+  // As the shell opens it from Home or the Inbox.
+  final tasks = tester
+      .widget<TaskListScreen>(find.byType(TaskListScreen))
+      .tasks;
+  unawaited(
+    Navigator.of(tester.element(find.byType(TaskListScreen))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => QuestionScreen(
+          tasks: tasks,
+          task: (org: demoMarker, id: '$demoMarker 결제 재시도 간격 정하기'),
+          now: () => demoNow,
+          onOpenTask: (_) {},
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+  await _loadImages(tester);
+}
+
+Map<String, Finder> _questionParts() {
+  final screen = find.byType(QuestionScreen);
+  Finder on(Finder finder) => _within(screen, finder);
+  Finder document(String title) => find
+      .ancestor(of: find.text(title), matching: find.byType(Container))
+      .first;
+  Finder button(String label) => find
+      .ancestor(of: find.text(label), matching: find.byType(Material))
+      .first;
+  return {
+    'header': find
+        .ancestor(
+          of: on(find.byType(BackArrow)),
+          matching: find.byType(Container),
+        )
+        .first,
+    'back': on(find.byType(BackArrow)),
+    'face': on(find.byType(BotAvatar)),
+    'name': on(find.textContaining('14:31', findRichText: true)).first,
+    'org': on(find.text('세움 개발팀')),
+    'question': find.text('재시도 간격을 2분으로 할까요?'),
+    'first': button('2분으로'),
+    'second': button('30초로'),
+    'box': on(find.byType(TextField)),
+    'first document': document('결제 실패 기록'),
+    'second document': document('결제사 점검 안내'),
+    'document icon': _within(document('결제 실패 기록'), find.byType(Line)),
+  };
+}
+
+Map<String, Finder> _answeredParts() => {
+  'check': find.byWidgetPredicate((w) => w is Line && w.icon == LineIcon.check),
+  'said': find.text('2분으로'),
+  'by': find.text('이지민, 14:33'),
+  'first document': find
+      .ancestor(of: find.text('결제 실패 기록'), matching: find.byType(Container))
+      .first,
+};
+
+/// A bot's card or an organization's mail, opened over Home.
+Future<void> _showOpened(
+  WidgetTester tester,
+  Phone phone,
+  Widget screen, {
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  await _show(
+    tester,
+    phone,
+    theme: theme,
+    textScale: textScale,
+    tab: AppTab.home,
+  );
+  unawaited(
+    Navigator.of(tester.element(find.byType(TabShell)))
+        .push(MaterialPageRoute<void>(builder: (_) => screen)),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+  await _loadImages(tester);
+}
+
+/// The demo's card, its content read from a service that asks to be
+/// named.
+Widget _cardFromScreen() => _cardScreen(
+  FakeCards(
+    ChatCard(
+      id: demoCard.id,
+      kind: demoCard.kind,
+      message: demoCard.message,
+      revision: demoCard.revision,
+      state: demoCard.state,
+      at: demoCard.at,
+      choices: demoCard.choices,
+      from: [CardSource(demoMarker, url: Uri.parse('https://example.com'))],
+    ),
+  ),
+);
+
+Widget _cardScreen([FakeCards? cards]) => CardScreen(
+  cards: cards ?? FakeCards(),
+  org: demoMarker,
+  orgName: '세움',
+  bot: demoMarker,
+  card: demoCard.id,
+  name: '카이',
+  look: const BotLook(BotColor.teal, head: BotHeadwear.antenna),
+  now: () => demoNow,
+);
+
+Widget _mailScreen() => MailScreen(
+  mail: const OrgMail(
+    subject: '연말 휴무 안내',
+    body:
+        '12월 31일부터 1월 2일까지 쉽니다.\n\n쉬는 동안 들어온 문의는 카이가 '
+        '받아 두고, 1월 3일 아침에 담당자에게 나눕니다. 급한 일은 이지민 '
+        '님에게 알려 주세요.',
+  ),
+  orgName: '세움',
+  at: DateTime(demoNow.year, demoNow.month, demoNow.day, 10),
+  now: () => demoNow,
+  onLink: (_, _) {},
+);
+
+Map<String, Finder> _openedParts(Type type) {
+  final screen = find.byType(type);
+  Finder on(Finder finder) => _within(screen, finder);
+  Finder button(String label) => find
+      .ancestor(of: find.text(label), matching: find.byType(Material))
+      .first;
+  Finder box(Finder finder) =>
+      find.ancestor(of: finder, matching: find.byType(Container)).first;
+  return {
+    'header': box(on(find.byType(BackArrow))),
+    'back': on(find.byType(BackArrow)),
+    if (type == CardScreen) ...{
+      'face': on(find.byType(BotAvatar)),
+      'name': on(find.textContaining('14:12', findRichText: true)).first,
+      'org': on(find.text('세움')),
+      'question': find.text(demoCard.message),
+      'first': button('문자로'),
+      'second': button('메일로'),
+      'box': on(find.byType(TextField)),
+    } else ...{
+      'face': box(on(find.text('세'))),
+      'name': on(find.textContaining('10:00', findRichText: true)).first,
+      'everyone': on(find.text('모든 구성원')),
+      'subject': on(find.text('연말 휴무 안내')),
+      'body': on(find.byType(MarkedWords)),
+    },
   };
 }
 
@@ -742,7 +1205,6 @@ Future<void> _showSend(
 Map<String, Finder> _homeParts() {
   final card = find.byType(EntryCard);
   final row = find.byType(EntryRow).first;
-  final work = find.byType(WorkRow).first;
   Finder button(String said) =>
       find.ancestor(of: find.text(said), matching: find.byType(Ink)).first;
   return {
@@ -758,11 +1220,457 @@ Map<String, Finder> _homeParts() {
     'row': row,
     'row face': _within(row, find.byType(BotAvatar)),
     'row title': _within(row, find.text('온보딩 문구 고르기')),
-    'section': find.text('하는 일'),
-    'work': work,
-    'work face': _within(work, find.byType(BotAvatar)),
-    'work bar': _within(work, find.byType(LinearProgressIndicator)),
-    'parts': _within(work, find.text('48개 중 17개')),
+  };
+}
+
+/// The mention of the drawing opened from the home, with the row of the
+/// other who wrote in it.
+Future<void> _showComment(
+  WidgetTester tester,
+  Phone phone, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  InboxRow row(String from, int minute) => InboxRow(
+    id: '$demoMarker $from',
+    link: 'grn:$demoMarker/iam/document/p#comment=$demoMarker c2',
+    at: DateTime(demoNow.year, demoNow.month, demoNow.day, 14, minute),
+    what: InboxWhat.mention,
+    title: '1월 매장 행사 안내',
+    from: InboxSender('$demoMarker $from', from),
+    org: demoMarker,
+    orgName: '세움',
+  );
+  await _show(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    tab: AppTab.home,
+    host: FakeHost(home: const HostHome()),
+    tasks: FakeTasks(
+      const TaskList(open: [], done: [], openCount: 0, doneCount: 0),
+    ),
+    inbox: FakeInbox(InboxList(rows: [row('이지민', 25), row('박서연', 40)])),
+    comments: FakeComments(),
+  );
+  await tester.tap(find.text('1월 매장 행사 안내'));
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+  await _loadImages(tester);
+}
+
+/// The tasks of the drawings of one task, by what a picture is named.
+const _drawnTasks = {
+  'task-doing': '신제품 소개 글 확인',
+  'task-asks': '결제 재시도 간격 정하기',
+  'task-done': '고객 문의 정리',
+  'task-turn': '1월 행사 포스터 확인',
+};
+
+Future<void> _showTask(
+  WidgetTester tester,
+  Phone phone,
+  String title, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  final tasks = FakeTasks();
+  await _show(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    tab: AppTab.home,
+    tasks: tasks,
+    comments: FakeComments(),
+  );
+  unawaited(
+    Navigator.of(tester.element(find.byType(TabShell))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TaskScreen(
+          tasks: tasks,
+          comments: FakeComments(),
+          cowork: FakeCowork(),
+          task: (org: demoMarker, id: title),
+          now: () => demoNow,
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+  await _loadImages(tester);
+}
+
+Map<String, Finder> _openTaskParts() {
+  final screen = find.byType(TaskScreen);
+  // Every match, since several parts here are of one kind.
+  Finder on(Finder finder) => find.descendant(of: screen, matching: finder);
+  Finder box(String words) => find
+      .ancestor(of: on(find.text(words)), matching: find.byType(Container))
+      .first;
+  Finder words(String part) =>
+      on(find.textContaining(part, findRichText: true)).first;
+  final faces = on(find.byType(TaskFace));
+  final said = on(find.byType(CommentRow));
+  Finder saidFace(int index) => _within(
+    said.at(index),
+    find.byWidgetPredicate(
+      (widget) => widget is BotAvatar || widget is InitialAvatar,
+    ),
+  );
+  return {
+    'header': find
+        .ancestor(
+          of: on(find.byType(BackArrow)),
+          matching: find.byType(Container),
+        )
+        .first,
+    'back': on(find.byType(BackArrow)),
+    'org mark': on(find.byType(OrgMark)),
+    'head': find.descendant(
+      of: on(find.byType(HeadButton)).first,
+      matching: find.byType(InkWell),
+    ),
+    'more': on(find.byType(IconButton)).first,
+    'title': on(find.text('결제 재시도 간격 정하기')),
+    'status label': on(find.text('상태')),
+    'status': on(find.text('내 차례')),
+    'assignee': on(find.text('진')).at(0),
+    'glyph': on(find.byType(StageGlyph)),
+    'assignee face': faces.at(0),
+    'requester face': faces.at(1),
+    'due label': on(find.text('기한')),
+    'text': words('결제사 점검이'),
+    // The card's own box, inside the room over it.
+    'card': find
+        .descendant(
+          of: find
+              .ancestor(
+                of: on(find.byType(QuestionAnswer)),
+                matching: find.byType(Container),
+              )
+              .first,
+          matching: find.byType(DecoratedBox),
+        )
+        .first,
+    'asker face': faces.at(2),
+    'asker name': on(find.text('진')).at(1),
+    'asker time': on(find.text('14:31')),
+    'question': words('재시도 간격을 2분으로'),
+    'first button': find
+        .ancestor(of: on(find.text('2분으로')), matching: find.byType(InkWell))
+        .first,
+    'second button': find
+        .ancestor(of: on(find.text('30초로')), matching: find.byType(InkWell))
+        .first,
+    'answer box': on(find.byType(TextField)).first,
+    'link button': find.descendant(
+      of: on(find.byType(HeadButton)).at(1),
+      matching: find.byType(InkWell),
+    ),
+    'first document': box('결제 실패 기록'),
+    'second document': box('결제사 점검 안내'),
+    'first face': saidFace(0),
+    'first words': words('실패한 건은'),
+    'second face': saidFace(1),
+    'second words': words('환불 문의가'),
+    'box': on(find.byType(TextField)).last,
+  };
+}
+
+Map<String, Finder> _commentParts() {
+  final screen = find.byType(CommentScreen);
+  Finder on(Finder finder) => _within(screen, finder);
+  // In the list, which the heading's face is not in.
+  Finder face(String letter) => find.ancestor(
+    of: _within(on(find.byType(ListView)), find.text(letter)),
+    matching: find.byType(InitialAvatar),
+  );
+  return {
+    'header': find
+        .ancestor(
+          of: on(find.byType(BackArrow)),
+          matching: find.byType(Container),
+        )
+        .first,
+    'back': on(find.byType(BackArrow)),
+    'face': on(find.byType(InitialAvatar)).first,
+    'name': on(find.text('박서연 외 1명')),
+    'org mark': on(find.byType(SpaceMark)),
+    'open': find
+        .ancestor(of: on(find.text('문서 열기')), matching: find.byType(InkWell))
+        .first,
+    'title': on(find.text('1월 매장 행사 안내')),
+    'first face': face('이'),
+    'first name': on(find.text('이지민')),
+    'first time': on(find.text('14:25')),
+    'first words': on(find.textContaining('행사 첫날', findRichText: true)),
+    'second face': face('박'),
+    'second words': on(find.textContaining('포스터도', findRichText: true)),
+    'box': on(find.byType(TextField)),
+    'hint': on(find.text('댓글로 답장')),
+  };
+}
+
+/// A task with a comment of the person's own, opened.
+Future<FakeTasks> _showWritten(
+  WidgetTester tester,
+  Phone phone, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+  bool asked = false,
+}) async {
+  const id = (org: demoMarker, id: '1월 행사 포스터 확인');
+  final base = demoOpenTask(id);
+  const sam = TaskPerson('샘');
+  final tasks = FakeTasks()
+    ..shown = OpenTask(
+      key: id,
+      orgName: base.orgName,
+      title: base.title,
+      text: base.text,
+      stage: base.stage,
+      assignee: asked ? const TaskPerson('박서연') : sam,
+      requester: asked ? sam : base.requester,
+      due: base.due,
+      steps: base.steps,
+      assigns: true,
+      writes: true,
+      deletes: true,
+      over: base.over,
+      version: 1,
+      documents: base.documents,
+      people: const [
+        Mentionable('person:jin', '진'),
+        Mentionable('person:jimin', '이지민'),
+      ],
+      question: !asked
+          ? null
+          : TaskQuestion(
+              id: 'q',
+              by: sam,
+              space: demoTaskQuestion.space,
+              at: DateTime(demoNow.year, demoNow.month, demoNow.day, 13, 40),
+              text: '포스터를 이대로 인쇄해도 될까요?',
+              outside: false,
+              withdrawal: const Withdrawal(answerer: '박서연', resumes: false),
+            ),
+    );
+  Said said(String id, String name, int minute, String body) => Said(
+    id: id,
+    name: name,
+    at: DateTime(demoNow.year, demoNow.month, demoNow.day, 14, minute),
+    body: body,
+    mine: name == '샘',
+  );
+  final comments = FakeComments(
+    CommentTalk(
+      mayReply: true,
+      said: [
+        said('c1', '이지민', 25, '첫날은 1월 10일로 바뀌었어요.'),
+        said('c2', '샘', 32, '첫날만 고치면 됩니다. 주소는 맞아요.'),
+      ],
+    ),
+  );
+  await _show(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    tab: AppTab.home,
+    tasks: tasks,
+    comments: comments,
+  );
+  unawaited(
+    Navigator.of(tester.element(find.byType(TabShell))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TaskScreen(
+          tasks: tasks,
+          comments: comments,
+          cowork: FakeCowork(),
+          task: id,
+          now: () => demoNow,
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  await _loadImages(tester);
+  return tasks;
+}
+
+/// The states of the drawings 3 to 6, by name.
+const _writingStates = [
+  'more',
+  'edit',
+  'discard',
+  'mine',
+  'comment-more',
+  'comment-edit',
+  'comment-delete',
+  'mention',
+  'asked',
+  'withdraw',
+  'share',
+];
+
+Future<void> _showWriting(
+  WidgetTester tester,
+  Phone phone,
+  String state, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  final tasks = await _showWritten(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    asked: state == 'asked' || state == 'withdraw',
+  );
+  Future<void> tap(Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
+  Finder mine() => find.byTooltip('댓글 더 보기');
+  // With the largest text the comments are not built until scrolled to.
+  final below = switch (state) {
+    'mention' => find.byType(ReplyBox),
+    'asked' || 'withdraw' => find.text('질문 거두기'),
+    'mine' || 'comment-more' || 'comment-edit' || 'comment-delete' => mine(),
+    _ => null,
+  };
+  if (below != null) {
+    await tester.scrollUntilVisible(
+      below,
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(TaskScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+  }
+  switch (state) {
+    case 'more' || 'edit' || 'discard':
+      await tap(find.byTooltip('더 보기'));
+      if (state == 'more') break;
+      await tap(find.text('제목과 내용 고치기'));
+      if (state == 'edit') break;
+      await tester.enterText(find.byType(TextField).first, '고친 제목');
+      await tester.pumpAndSettle();
+      await tap(find.byTooltip('닫기'));
+    case 'mine':
+      break;
+    case 'comment-more' || 'comment-edit' || 'comment-delete':
+      await tap(mine().first);
+      if (state == 'comment-edit') await tap(find.text('고치기'));
+      if (state == 'comment-delete') await tap(find.text('삭제'));
+    case 'mention':
+      await tester.enterText(find.byType(TextField).last, '주소도 한 번 더 봐 주세요 @');
+      await tester.pumpAndSettle();
+    case 'withdraw':
+      await tap(find.text('질문 거두기'));
+    case 'share':
+      unawaited(
+        askShare(
+          tester.element(find.byType(TaskScreen)),
+          tasks,
+          const TaskShare(
+            task: (org: demoMarker, id: 't'),
+            assignee: 'a',
+            name: '로아',
+            documents: [
+              TaskDocument('a', '신제품 소개 글'),
+              TaskDocument('b', '사양표 2027'),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+  }
+  await _loadImages(tester);
+}
+
+Finder _pressed(String words) => find
+    .ancestor(of: find.text(words).last, matching: find.byType(InkWell))
+    .first;
+
+Finder _row(String words) => find
+    .ancestor(of: find.text(words).last, matching: find.byType(Container))
+    .first;
+
+Map<String, Finder> _sureParts(String title, String about, String yes) => {
+  'title': find.text(title),
+  'about': find.textContaining(about),
+  'no': _pressed(yes == '버리기' ? '계속 고치기' : '취소'),
+  'yes': _pressed(yes),
+};
+
+/// The home with what garam holds and nothing on the PC.
+Future<void> _showNews(
+  WidgetTester tester,
+  Phone phone, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) => _show(
+  tester,
+  phone,
+  size: size,
+  theme: theme,
+  textScale: textScale,
+  tab: AppTab.home,
+  host: FakeHost(home: const HostHome()),
+  tasks: FakeTasks(
+    const TaskList(open: [], done: [], openCount: 0, doneCount: 0),
+  ),
+  inbox: FakeInbox(),
+);
+
+Map<String, Finder> _newsParts() {
+  Finder row(String title) =>
+      find.ancestor(of: find.text(title), matching: find.byType(HomeRow));
+  final first = row('금요일 회의를 3시로 옮길까요?');
+  final second = row('Google 캘린더 일정 수정');
+  final task = row('온보딩 문구 고르기');
+  final news = row('1월 매장 행사 안내');
+  return {
+    'row': first,
+    'row face': _within(first, find.byType(BotAvatar)),
+    'row title': _within(first, find.text('금요일 회의를 3시로 옮길까요?')),
+    'row time': _within(first, find.text('14:20')),
+    'row kind': _within(first, find.text('질문')),
+    'second row': second,
+    'second kind': _within(second, find.text('권한 요청')),
+    'second mark': _within(second, find.byType(SpaceMark)),
+    'task row': task,
+    'task kind': _within(task, find.text('새 태스크')),
+    'section title': find.text('소식'),
+    'section count': _within(
+      find.ancestor(of: find.text('소식'), matching: find.byType(Row)).first,
+      find.text('3'),
+    ),
+    'news row': news,
+    'news title': _within(news, find.text('1월 매장 행사 안내')),
+    'news mark': _within(news, find.byType(SpaceMark)),
+    'news kind': _within(news, find.text('멘션')),
+    'second news': row('1월 촬영 날짜가 정해졌습니다'),
   };
 }
 
@@ -2114,6 +3022,45 @@ void main() {
     )..addFont(rootBundle.load('assets/fonts/PretendardVariable.ttf'))).load();
   });
 
+  testWidgets('held lines, organizations and seats', (tester) async {
+    for (final phone in [_iphone, _android]) {
+      debugDefaultTargetPlatformOverride = phone.platform;
+      for (final theme in [ThemeMode.light, ThemeMode.dark]) {
+        for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
+          Future<void> save(String name) async {
+            expect(tester.takeException(), isNull);
+            await _save(tester, '${phone.name}-$name-${theme.name}$size');
+          }
+
+          await _showHeld(tester, phone, theme: theme, textScale: scale);
+          await save('held-line');
+          await _showOrgs(tester, phone, theme: theme, textScale: scale);
+          await save('org-chip');
+          await _showOrgs(
+            tester,
+            phone,
+            theme: theme,
+            textScale: scale,
+            picking: true,
+          );
+          await save('org-picker');
+          await _showSeat(tester, phone, theme: theme, textScale: scale);
+          await save('seat');
+          await _showSeat(
+            tester,
+            phone,
+            theme: theme,
+            textScale: scale,
+            older: true,
+          );
+          await save('seat-older');
+        }
+      }
+    }
+    debugDefaultTargetPlatformOverride = null;
+    tester.view.reset();
+  });
+
   testWidgets('notification screens', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     for (final theme in [ThemeMode.light, ThemeMode.dark]) {
@@ -2162,6 +3109,47 @@ void main() {
   });
 
   for (final phone in [_iphone, _android]) {
+    testWidgets('task screens: ${phone.name}', (tester) async {
+      debugDefaultTargetPlatformOverride = phone.platform;
+      for (final theme in [ThemeMode.light, ThemeMode.dark]) {
+        for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
+          for (final MapEntry(key: name, value: title) in _drawnTasks.entries) {
+            await _showTask(
+              tester,
+              phone,
+              title,
+              theme: theme,
+              textScale: scale,
+            );
+            expect(tester.takeException(), isNull);
+            await _save(tester, '${phone.name}-$name-${theme.name}$size');
+          }
+          await _showTask(
+            tester,
+            phone,
+            _drawnTasks['task-turn']!,
+            theme: theme,
+            textScale: scale,
+          );
+          await tester.tap(find.text('내 차례'));
+          await tester.pumpAndSettle();
+          await _save(tester, '${phone.name}-task-steps-${theme.name}$size');
+        }
+        // The whole of the longest of them.
+        await _showTask(
+          tester,
+          phone,
+          _drawnTasks['task-asks']!,
+          size: Size(phone.size.width, 1200),
+          theme: theme,
+        );
+        await _save(tester, '${phone.name}-task-asks-whole-${theme.name}');
+      }
+      debugDefaultTargetPlatformOverride = null;
+    });
+  }
+
+  for (final phone in [_iphone, _android]) {
     testWidgets('screens: ${phone.name}', (tester) async {
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         SystemChannels.platform_views,
@@ -2207,6 +3195,16 @@ void main() {
           }
         }
         for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
+          await _showNews(tester, phone, theme: theme, textScale: scale);
+          expect(tester.takeException(), isNull);
+          await _save(tester, '${phone.name}-home-news-${theme.name}$size');
+        }
+        for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
+          await _showComment(tester, phone, theme: theme, textScale: scale);
+          expect(tester.takeException(), isNull);
+          await _save(tester, '${phone.name}-comment-${theme.name}$size');
+        }
+        for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
           for (final (state, side, page) in [
             ('cowork', null, false),
             ('cowork-pages', '페이지', false),
@@ -2229,6 +3227,20 @@ void main() {
           await _showTasks(tester, phone, theme: theme, textScale: scale);
           expect(tester.takeException(), isNull);
           await _save(tester, '${phone.name}-tasks-${theme.name}$size');
+          await _showNewTask(tester, phone, theme: theme, textScale: scale);
+          await _save(tester, '${phone.name}-task-new-${theme.name}$size');
+          for (final answered in [false, true]) {
+            await tester.pumpWidget(const SizedBox.shrink());
+            await _showQuestion(
+              tester,
+              phone,
+              theme: theme,
+              textScale: scale,
+              answered: answered,
+            );
+            final state = answered ? 'answered' : 'question';
+            await _save(tester, '${phone.name}-$state-${theme.name}$size');
+          }
         }
         for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
           await _show(
@@ -2689,6 +3701,32 @@ void main() {
     });
   }
 
+  for (final phone in [_iphone, _android]) {
+    testWidgets('card and mail: ${phone.name}', (tester) async {
+      debugDefaultTargetPlatformOverride = phone.platform;
+      for (final theme in [ThemeMode.light, ThemeMode.dark]) {
+        for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
+          for (final (name, screen) in [
+            ('card', _cardScreen),
+            ('card-from', _cardFromScreen),
+            ('org-mail', _mailScreen),
+          ]) {
+            await _showOpened(
+              tester,
+              phone,
+              screen(),
+              theme: theme,
+              textScale: scale,
+            );
+            expect(tester.takeException(), isNull);
+            await _save(tester, '${phone.name}-$name-${theme.name}$size');
+          }
+        }
+      }
+      debugDefaultTargetPlatformOverride = null;
+    });
+  }
+
   testWidgets('the screens measure as drawn', (tester) async {
     // Apple's button is the system's own view and is not drawn here.
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -2781,12 +3819,92 @@ void main() {
     }
 
     const framed = Size(500, 900);
+    const tall = Size(390, 850);
+    await measure(
+      'held line',
+      [(_iphone, drawing.lineSheetIos)],
+      const [
+        ('tomorrow words', 17, 400, 0xff17181b),
+        ('head title', 16.5, 600, 0xff17181b),
+      ],
+      (phone) => _showHeld(tester, phone, size: tall),
+      _lineSheetParts,
+      from: 'head face',
+    );
+    await measure(
+      'organization chip',
+      [(_iphone, drawing.orgChipIos)],
+      const [('chip name', 14.5, 550, 0xff17181b)],
+      (phone) => _showOrgs(tester, phone, size: tall),
+      _orgChipParts,
+    );
+    await measure(
+      'organization sheet',
+      [(_iphone, drawing.orgSheetIos)],
+      const [('all words', 17, 400, 0xff17181b)],
+      (phone) => _showOrgs(tester, phone, size: tall, picking: true),
+      _orgSheetParts,
+    );
+    await measure(
+      'new task',
+      [(_iphone, drawing.newTaskIos)],
+      drawing.newTaskTexts,
+      (phone) => _showNewTask(tester, phone),
+      _newTaskParts,
+    );
+    await measure(
+      'assignee sheet',
+      [(_iphone, drawing.assigneeSheetIos)],
+      const [],
+      (phone) async {
+        await _showNewTask(tester, phone);
+        await tester.tap(find.text('로아').last);
+        await tester.pumpAndSettle();
+        await _loadImages(tester);
+      },
+      _assigneeSheetParts,
+    );
+    await measure('due sheet', [(_iphone, drawing.dueSheetIos)], const [], (
+      phone,
+    ) async {
+      await _showNewTask(tester, phone);
+      await tester.tap(find.text('1월 4일'));
+      await tester.pumpAndSettle();
+    }, _dueSheetParts);
     await measure(
       'task list',
       [(_iphone, drawing.tasksIos)],
       drawing.taskTexts,
       (phone) => _showTasks(tester, phone, size: framed),
       _taskParts,
+    );
+    await measure(
+      'task question',
+      [(_iphone, drawing.questionIos)],
+      drawing.questionTexts,
+      (phone) => _showQuestion(tester, phone, size: framed),
+      _questionParts,
+    );
+    await measure(
+      'bot card',
+      [(_iphone, drawing.cardIos)],
+      drawing.cardTexts,
+      (phone) => _showOpened(tester, phone, _cardScreen()),
+      () => _openedParts(CardScreen),
+    );
+    await measure(
+      'organization mail',
+      [(_iphone, drawing.orgMailIos)],
+      drawing.orgMailTexts,
+      (phone) => _showOpened(tester, phone, _mailScreen()),
+      () => _openedParts(MailScreen),
+    );
+    await measure(
+      'task question answered',
+      [(_iphone, drawing.answeredIos)],
+      drawing.answeredTexts,
+      (phone) => _showQuestion(tester, phone, size: framed, answered: true),
+      _answeredParts,
     );
     await measure(
       'chat list',
@@ -2815,6 +3933,33 @@ void main() {
       drawing.homeTexts,
       (phone) => _show(tester, phone, size: framed, tab: AppTab.home),
       _homeParts,
+    );
+    await measure(
+      'home news',
+      [(_iphone, drawing.homeNewsIos)],
+      drawing.homeNewsTexts,
+      (phone) => _showNews(tester, phone, size: framed),
+      _newsParts,
+      from: 'row',
+    );
+    await measure(
+      'comment',
+      [(_iphone, drawing.commentIos)],
+      drawing.commentTexts,
+      (phone) => _showComment(tester, phone, size: framed),
+      _commentParts,
+    );
+    await measure(
+      'task',
+      [(_iphone, drawing.openTaskIos)],
+      drawing.openTaskTexts,
+      (phone) => _showTask(
+        tester,
+        phone,
+        _drawnTasks['task-asks']!,
+        size: const Size(500, 1300),
+      ),
+      _openTaskParts,
     );
     await measure(
       'cowork recent',
@@ -3500,6 +4645,132 @@ void main() {
         (phone) => _showConnect(tester, phone, state, size: framed),
         parts,
       );
+    }
+    for (final (state, drawn, parts)
+        in <(String, List<drawing.Drawn>, Map<String, Finder> Function())>[
+          (
+            'more',
+            drawing.moreIos,
+            () => {
+              'edit row': _pressed('제목과 내용 고치기'),
+              'delete row': _pressed('삭제'),
+            },
+          ),
+          (
+            'edit',
+            drawing.editIos,
+            () => {
+              'close': find.byTooltip('닫기'),
+              'save': _pressed('저장'),
+              'title': find.byType(TextField).first,
+            },
+          ),
+          (
+            'discard',
+            drawing.discardIos,
+            () => _sureParts('고친 내용을 버릴까요?', '저장하지 않은', '버리기'),
+          ),
+          (
+            'mine',
+            drawing.myCommentIos,
+            () => {
+              'face': find.descendant(
+                of: find.byType(CommentRow).last,
+                matching: find.byType(InitialAvatar),
+              ),
+              'more': find.byTooltip('댓글 더 보기'),
+            },
+          ),
+          (
+            'comment-more',
+            drawing.moreIos,
+            () => {'edit row': _pressed('고치기'), 'delete row': _pressed('삭제')},
+          ),
+          (
+            'comment-edit',
+            drawing.editCommentIos,
+            () => {
+              'dock': find.byType(ChangeDock),
+              'heading': find.text('댓글 고치기'),
+              'stop': find.byTooltip('고치기 그만두기'),
+              'box': find
+                  .ancestor(
+                    of: find.descendant(
+                      of: find.byType(ChangeDock),
+                      matching: find.byType(TextField),
+                    ),
+                    matching: find.byType(DecoratedBox),
+                  )
+                  .first,
+            },
+          ),
+          (
+            'comment-delete',
+            drawing.discardIos,
+            () => _sureParts('이 댓글을 삭제할까요?', '되돌릴 수', '삭제'),
+          ),
+          (
+            'mention',
+            drawing.mentionIos,
+            () => {
+              'list': find.byType(MentionList),
+              'first': _pressed('진'),
+              'second': _pressed('이지민'),
+            },
+          ),
+          ('asked', drawing.withdrawIos, () => {'button': _pressed('질문 거두기')}),
+          (
+            'withdraw',
+            drawing.withdrawAskIos,
+            () => _sureParts('이 질문을 거둘까요?', '더 답할 수', '거두기'),
+          ),
+          (
+            'share',
+            drawing.shareIos,
+            () => {
+              'title': find.text('로아에게 이 문서도 공유할까요?'),
+              'first': _row('신제품 소개 글'),
+              'second': _row('사양표 2027'),
+              'role': find.text('편집').first,
+              'no': _pressed('안 함'),
+              'yes': _pressed('공유'),
+            },
+          ),
+        ]) {
+      await measure(
+        'writing $state',
+        [(_iphone, drawn)],
+        const [],
+        (phone) => _showWriting(tester, phone, state),
+        parts,
+        from: switch (state) {
+          'mine' => 'face',
+          'comment-edit' => 'dock',
+          'mention' => 'list',
+          _ => null,
+        },
+      );
+    }
+    for (final state in _writingStates) {
+      for (final phone in [_iphone, _android]) {
+        for (final theme in [ThemeMode.light, ThemeMode.dark]) {
+          for (final scale in [1.0, phone.largest]) {
+            debugDefaultTargetPlatformOverride = phone.platform;
+            await _showWriting(
+              tester,
+              phone,
+              state,
+              theme: theme,
+              textScale: scale,
+            );
+            await _save(
+              tester,
+              '${phone.name}-writing-$state-${theme.name}'
+              '${scale == 1 ? '' : '-largest'}',
+            );
+          }
+        }
+      }
     }
     debugDefaultTargetPlatformOverride = null;
     tester.view.reset();

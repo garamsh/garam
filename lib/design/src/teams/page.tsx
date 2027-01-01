@@ -318,7 +318,7 @@ export function TeamPage({
       </header>
       {GiveTask && (
         <GiveTask
-          team={team}
+          key={team.grn}
           candidates={candidates}
           on={writing}
           close={() => setWriting(undefined)}

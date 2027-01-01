@@ -26,6 +26,8 @@ export type Place =
   | { at: "home" }
   | { at: "files" }
   | { at: "page"; id: string }
+  // A copy of a personal page another person shared.
+  | { at: "shared"; share: string }
   | { at: "trash" };
 
 // What a space's Cowork keeps while its screen is down: the port, which

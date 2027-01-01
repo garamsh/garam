@@ -112,9 +112,9 @@ export function Chat({
   setFinding,
   organizations = NONE,
   cowork,
-  account,
   openCowork,
   openLink,
+  openTask,
   toldUnreached = false,
   openDevices,
 }: {
@@ -122,10 +122,10 @@ export function Chat({
   // The Cowork a task made from a message goes to; without tasks in it,
   // none is made.
   cowork?: CoworkCore;
-  // Who is signed in.
-  account?: string;
   openCowork?: (space: string, page: string, comment?: string) => void;
   openLink?: (url: string) => void;
+  // Opens the tasks' screen on a task made from a message.
+  openTask?: (space: string, task: string) => void;
   // A notice on the window already says a server was not reached.
   toldUnreached?: boolean;
   // The organizations joined.
@@ -537,16 +537,18 @@ export function Chat({
           }}
           tasks={
             cowork?.tasks &&
-            openLink && {
+            openTask && {
               cowork,
-              calls: cowork.tasks,
+              unsent: cowork.tasks,
               // The chat's own, whatever organization is chosen: a bot
               // of this PC is the person's, a cluster's its
               // organization's.
               space: onCluster.get(open.id)?.organization ?? "",
-              account,
-              openCowork,
-              openLink,
+              orgName:
+                organizations.find(
+                  (org) => org.id === onCluster.get(open.id)?.organization,
+                )?.name ?? "",
+              openTask,
             }
           }
           signIn={

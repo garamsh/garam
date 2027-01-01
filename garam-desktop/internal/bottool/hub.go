@@ -50,10 +50,11 @@ func (s *service) callHub(ctx context.Context, c Call, limited bool, standing er
 		place.Cowork = coworkAs{service: s, cowork: w, tasks: s.coworks.tasks(limited), call: c, limited: limited}
 	}
 	if all := s.coworks.comments(limited); all != nil {
-		place.Comments = commentsAs{service: s, comments: all, call: c, limited: limited}
+		as := commentsAs{service: s, comments: all, call: c, limited: limited}
+		place.Comments, place.Notices = as, as
 	}
 	if standing != nil {
-		place.Comments = unreadComments{err: standing}
+		place.Notices = unreadNotices{err: standing}
 	}
 	a, err := hubtool.Call(ctx, place, c.Name, c.Arguments)
 	if errors.Is(err, errHeld) {
@@ -65,14 +66,18 @@ func (s *service) callHub(ctx context.Context, c Call, limited bool, standing er
 	return Answer{Text: a.Text, Structured: a.Structured}
 }
 
-// unreadComments is the comments of a bot whose Cowork is not known, of
-// which an inbox alone asks.
-type unreadComments struct {
-	hubtool.Comments
-	err error
-}
+// unreadNotices is the rows of a bot whose standing is not known.
+type unreadNotices struct{ err error }
 
-func (u unreadComments) Notices(context.Context, bool) ([]hubtool.Notice, bool, error) {
+var _ hubtool.Notices = unreadNotices{}
+
+// Personal implements hubtool.Notices.
+func (unreadNotices) Personal() bool { return false }
+
+// ReadNotices implements hubtool.Notices.
+func (u unreadNotices) ReadNotices(context.Context, []string) error { return u.err }
+
+func (u unreadNotices) Notices(context.Context, bool) ([]hubtool.Notice, bool, error) {
 	return nil, false, u.err
 }
 
@@ -494,7 +499,7 @@ func (a coworkAs) linked(id string) bool {
 	}
 	// hubtool refused arguments it cannot read before it asked.
 	_ = json.Unmarshal(a.call.Arguments, &args)
-	return a.call.Name == hubtool.ReadNode && args.ID != id
+	return a.call.Name == hubtool.ReadNode && tasktool.PageOf(args.ID) != id
 }
 
 // keyed is d under the ID its node is to take.
@@ -512,6 +517,8 @@ func (a coworkAs) Children(ctx context.Context, parent string) ([]hubtool.Node, 
 
 // Node implements hubtool.Cowork.
 func (a coworkAs) Node(ctx context.Context, id string) (hubtool.Node, error) {
+	// A task answers a page by a link to it.
+	id = tasktool.PageOf(id)
 	n, err := a.cowork.Node(ctx, a.call.Bot, id)
 	if err == nil && !a.limited && a.linked(id) {
 		shown, err := a.shownPath(ctx, hubNode(n), map[string][]document.Node{})
@@ -557,10 +564,15 @@ func (a coworkAs) Change(ctx context.Context, id string, c hubtool.NodeChange) (
 
 // Questions implements hubtool.Cowork.
 func (a coworkAs) Questions(ctx context.Context, id string) ([]tasktool.Question, error) {
-	if a.tasks == nil {
+	var read func(context.Context, string, string) ([]tasktool.Question, error)
+	if pages, ok := a.cowork.(PageQuestions); ok {
+		read = pages.PageQuestions
+	} else if a.tasks != nil {
+		read = a.tasks.Questions
+	} else {
 		return nil, nil
 	}
-	questions, err := a.tasks.Questions(ctx, a.call.Bot, id)
+	questions, err := read(ctx, a.call.Bot, id)
 	if err != nil {
 		slog.WarnContext(ctx, "the questions of a page were not read", "bot", a.call.Bot, "error", err)
 		return nil, fmt.Errorf("read the page's questions: %w", err)

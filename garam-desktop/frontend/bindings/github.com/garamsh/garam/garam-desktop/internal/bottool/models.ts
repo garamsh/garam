@@ -24,6 +24,11 @@ export interface HeldComment {
      * owner's own, where they are participants.
      */
     "organization": boolean;
+
+    /**
+     * OnTask says Page is a task's ID and the comment is one on it.
+     */
+    "onTask"?: boolean;
     "page": string;
     "title": string;
 
@@ -80,7 +85,8 @@ export interface HeldTask {
 
     /**
      * Page is the task's page, empty for a new task. Title is its title,
-     * and Due and Parent are a new one's alone.
+     * and Due is a new one's alone. Parent is the page a new one that an
+     * earlier version kept was to go under; it is linked in its place.
      */
     "page": string;
     "title": string;
@@ -93,6 +99,13 @@ export interface HeldTask {
     "body": string;
     "due": string;
     "parent": string;
+
+    /**
+     * Links are what a new task links, by their pages' IDs, and
+     * LinkTitles what the owner is shown of each, which is never kept.
+     */
+    "links"?: string[] | null;
+    "linkTitles"?: string[] | null;
 
     /**
      * Question is what To is asked, null where nothing is.

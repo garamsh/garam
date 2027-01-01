@@ -262,21 +262,25 @@ images, its chart and its stack are garam-server's, and so are the
 workflows that build and test them (ADR-0334).
 
 - `.github/workflows/ci.yml` and `.github/workflows/bot-ci.yml` trigger
-  on `pull_request` into `main`, `dev` or a `goal/**` branch, on a push
-  to `dev`, and by hand. `.github/workflows/cache.yml` triggers on a
-  push to `dev`, and on a pull request into `dev` that changes the
-  caching itself. `.github/workflows/release.yml` triggers on a `v*` tag
+  on `pull_request` into `main`, `dev` or a `goal/**` branch, on
+  `merge_group`, the run of `dev`'s merge queue, on a push to `dev`,
+  every six hours on `dev`, and by hand. `.github/workflows/cache.yml`
+  triggers on a push to `dev`, and on a pull request into `dev` that
+  changes the caching itself. `.github/workflows/release.yml` triggers
+  on a `v*` tag
   (ADR-0039); `bot-release.yml` on a `bot/v*` tag and
   `operator-release.yml` on a `bot/operator/v*` tag, and each of the
-  three first stops unless `ci.yml` and `bot-ci.yml` have each passed
-  the tagged commit in a push to `dev` or a run by hand.
+  three first stops unless `ci.yml` and `bot-ci.yml` have each run every
+  job on the tagged commit and passed it, in `dev`'s merge queue, on
+  `dev` or by hand (`tooling/ci/passed.mjs`).
   `operator-checks.yml` runs only when `bot-ci.yml` calls it;
   `operator-connector-e2e.yml`, the connector chart's end-to-end run,
   when `bot-ci.yml` calls it or by hand. `dev` is the default branch,
   and every pull request but the promotion pull request targets it
   (`docs/convention/git.md` §Promotion).
-- **A pull request runs every fast gate, `dev` runs the whole set, and
-  one check per workflow reports it (#1661).** `ci.yml`'s `changes` job
+- **A pull request runs every fast gate, the merge queue the slow checks
+  it reaches, `dev` the whole set, and one check per workflow reports
+  each (#1661).** `ci.yml`'s `changes` job
   runs `make affected` against the pull request's base, which prints the
   jobs and the slow checks with their reasons
   (`tooling/ci/affected.sh`, over the table `tooling/ci/modules`). One
@@ -288,23 +292,26 @@ workflows that build and test them (ADR-0334).
   module whose tests read a file outside it runs them every time
   (`tooling/make/go.mk`,
   [ADR-0466](./adr/0466-a-pull-request-runs-every-fast-gate-and-only-the-slow-checks-are-chosen-by-path.md)).
-  `bot-ci.yml` selects
-  by path. The slow jobs wait for `dev`: `packages` (`make
-  packages-check`), `engines-privileged`, `mobile-android` and
-  `mobile-ios`, the operator's kind suite and the connector's. The whole
-  set, every module and every slow job, runs on a push to `dev`, on a
-  run by hand and on a promotion into `main`. A pull request that
-  carries the `full-ci` label or changes a path the same script names as
-  sensitive runs the slow jobs of what it reaches before the merge:
-  logins, permissions, secrets, data removed or moved, shapes hard to
-  take back, isolation, and the pipeline itself. `ci-ok` and `bot-ok`
+  `bot-ci.yml` selects by path, from the same script. The slow jobs wait
+  for the merge queue: `packages` (`make packages-check`),
+  `engines-privileged`, `desktop-macos`, `mobile-android` and
+  `mobile-ios`, the operator's kind suite and the connector's. The queue
+  runs those a change reaches on the squashed commit `dev` then moves to,
+  and every job where the change is to the pipeline, a root build file, a
+  lock or a path the script does not know (`reaches_everything`); the
+  `full-ci` label runs them on the pull request too. The push that
+  follows looks the queue's pass up and runs nothing. The whole set runs
+  on `dev` every six hours where it moved since the last such run, on a
+  push no queue read, on a run by hand and on a promotion into `main`.
+  `ci-ok` and `bot-ok`
   need their workflow's jobs and fail when one failed, was cancelled, or
   was skipped while selected. A draft runs none of these jobs, or
   `cache.yml`'s, `ci-ok` and `bot-ok` included, and marking it ready for
   review runs the checks on the same head. Each gate's name is an
   expression over the event, which a skipped job leaves unevaluated, so
   no `ci-ok` or `bot-ok` check is on a head before a run has read it.
-  Requiring `ci-ok` is a repository setting and so the account owner's
+  The queue is a ruleset on `dev` that requires both, a repository
+  setting and so the account owner's
   ([ADR-0392](./adr/0392-a-pull-request-skips-packaging-only-for-documents-and-tests-and-the-pipelines-caches-are-saved-on-dev-alone.md)).
   - **Caches are saved on `dev` and restored elsewhere (ADR-0392).**
   `.github/workflows/cache.yml` runs on a push to `dev` and saves the Go
@@ -316,13 +323,16 @@ workflows that build and test them (ADR-0334).
   429 or 403, the build waits and runs again, and no other failure does
   (`tooling/ci/retry-refused.sh`). No pnpm store is cached: restoring it took as long as
   installing without it. `tooling/ci/cache-key.sh` names their folders
-  and keys. The split between the two runs is
-  [ADR-0460](./adr/0460-a-pull-request-runs-the-fast-checks-and-the-run-on-dev-takes-the-whole-set.md).
+  and keys, and the run on `dev` leaves only the newest of each, the one
+  a restore takes (`tooling/ci/cache-prune.sh`). The split between the runs is
+  [ADR-0495](./adr/0495-the-merge-queue-runs-every-slow-check-a-change-reaches-and-dev-runs-the-whole-set-every-six-hours.md).
 - **A superseded pull request run is cancelled; a `dev` run and a
   release run are not.** `ci.yml` and `bot-ci.yml` each declare a
   concurrency group keyed on `github.workflow` and the pull request's
-  number or the ref. On a pull request it cancels in progress, so a push
-  that replaces a head stops the run reading the old one, and so does
+  number, or on the event and the ref, so that a push does not replace
+  the six-hourly run that waits. On a pull request it cancels in
+  progress, so a push that replaces a head stops the run reading the old
+  one, and so does
   closing or merging the pull request (`ci-closed.yml`,
   `bot-ci-closed.yml`), whose run takes no runner. On `dev` the run in
   progress finishes and the newest of those waiting replaces the rest,
@@ -2497,8 +2507,8 @@ ADRs:
   quoted material; an organization's chat holds a person and a bot,
   its member-to-member messages moving once into member mail;
   supersedes 0147, 0168, 0219 decision 12 rule 4 and decision 13's
-  switch, and 0274 on who chats with whom; superseded in part by 0393
-  and 0450; accepted (#2949)
+  switch, and 0274 on who chats with whom; superseded in part by 0393,
+  0450 and 0498; accepted (#2949)
 - [0322](./adr/0322-release-packages-are-signed-with-the-garam-packages-key-a-release-without-the-secret-ships-nothing-and-key-rotation-issues-a-new-subkey-under-the-same-primary.md)
   — release packages are signed with the garam packages key, the mvmd
   key (garamsh/mvmd#952): the `.deb` a `_gpgorigin` member, the `.rpm`
@@ -3338,7 +3348,8 @@ ADRs:
 - [0460](./adr/0460-a-pull-request-runs-the-fast-checks-and-the-run-on-dev-takes-the-whole-set.md)
   — a pull request waits for the fast checks over what it reaches and
   `dev` runs the whole set; sensitive changes run it before the merge,
-  and a release needs a commit it passed on; accepted, superseded in part by 0466
+  and a release needs a commit it passed on; superseded by 0466 in part
+  and by 0495
 - [0461](./adr/0461-the-phone-app-signs-and-seals-with-boringssl-through-one-file-and-writes-only-the-order-that-hpke-gives.md)
   — the phone app signs and seals with BoringSSL, which one file of
   `garam-mobile/remote/` calls; of HPKE we write only the order of its
@@ -3368,7 +3379,8 @@ ADRs:
 - [0466](./adr/0466-a-pull-request-runs-every-fast-gate-and-only-the-slow-checks-are-chosen-by-path.md)
   — a pull request runs every module's fast gate in three jobs, takes
   unchanged Go tests from the cache, and only the slow checks are chosen
-  by path; supersedes 0460 and 0392 in part; accepted
+  by path; supersedes 0460 and 0392 in part; accepted, where the slow
+  checks run superseded by 0495
 - [0467](./adr/0467-the-approved-browsers-format-is-a-typescript-package-of-its-own-that-holds-the-viewers-part-alone-and-loads-no-library.md)
   — the browser's form of `specs/remote-devices/` is the package
   `lib/remote-ts/`, which holds the viewer's part alone, loads no
@@ -3405,8 +3417,9 @@ ADRs:
   kind, whom and a link, and a preview is read by the reader's own
   right; the old task operations end with the move; the web keeps no
   screen for tasks or the Inbox; supersedes 0377, and 0379, 0380, 0383,
-  0398, 0432 and 0450 in part; amended by 0481 and 0482; accepted, not
-  built
+  0398, 0432 and 0450 in part; superseded in part by 0486, 0496,
+  0497 and 0499; amended by 0481 and 0482, qualified by 0490;
+  accepted, not built
 - [0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)
   — of its screens for work the web keeps the console alone, with
   sign-in, one account screen and the pages for anyone; an
@@ -3501,6 +3514,10 @@ ADRs:
   allow or always ask and mention nobody; a private channel's name is for
   who is in it; what was read goes within 3 days with its conversation;
   amends 0450 and 0481; accepted, not built
+- [0486](./adr/0486-who-is-accountable-for-a-task-is-changed-by-whoever-asked-for-it-or-is-accountable-and-not-by-its-assignee.md)
+  — who may delete a task is decided by those who may delete it, so its
+  assignee does not change who is accountable; supersedes 0475 in part;
+  accepted, not built in garam-server
 - [0487](./adr/0487-the-signed-list-of-garams-linux-is-one-file-replaced-in-place-numbered-and-expiring-with-its-files-licences-and-sources-at-paths-of-its-own.md)
   — the signed list of garam's Linux is one file,
   `garam/linux-system/list.json`, holding the list and its signature and
@@ -3525,3 +3542,37 @@ ADRs:
   what garam wrote, code and documents, carries no license, and what
   others made keeps its own; permission given by a published version is
   not taken back, so a changed text is a new version; accepted
+- [0490](./adr/0490-every-member-sees-how-much-the-organizations-bots-finished-and-that-one-waits-for-a-person-and-what-a-task-is-stays-with-who-is-in-it.md)
+  — every member sees each of the organization's bots with its state and
+  how many tasks it finished in 30 days, and that a task waits for a
+  person or was finished, by which bot and when; its title, what was
+  said, its people and its ID stay with who is in it, an owner and an
+  administrator being no exception; qualifies 0475; accepted, not built
+- [0491](./adr/0491-an-organizations-bot-names-what-its-task-failed-for-with-its-answer-and-a-screen-says-it-in-the-readers-language.md)
+  — `replyBotChat` takes what a bot's task failed for, `balanceEmpty`,
+  `credentialRefused` or `usageLimit`, told by the kind or the status of
+  the engine's error and never by its words, which are not sent; the
+  message keeps it, and a screen says it in the reader's language;
+  accepted
+- [0495](./adr/0495-the-merge-queue-runs-every-slow-check-a-change-reaches-and-dev-runs-the-whole-set-every-six-hours.md)
+  — a pull request runs its fast checks, the merge queue every slow check
+  the change reaches, and all of them where no list of paths can place it;
+  `dev` runs the whole set every six hours and a failure there stops other
+  merges; supersedes 0460, and 0466 in part; accepted, built
+- [0496](./adr/0496-the-inbox-has-three-groups-and-a-persons-turn-lists-their-unfinished-tasks-beside-its-rows.md)
+  — the Inbox has the person's turn, news and done, and their turn lists
+  their unfinished tasks beside its rows, each once; supersedes 0475 in
+  part; superseded in part by 0499; accepted, built on the desktop
+- [0497](./adr/0497-an-organization-whose-tasks-are-not-moved-answers-as-one-being-moved-does.md)
+  — an organization whose tasks are not moved yet answers 503
+  `cowork.tasks_moving` as one being moved does, and the app says so and
+  asks again; supersedes 0475 in part; accepted, built on the desktop
+- [0498](./adr/0498-people-and-bots-of-an-organization-send-each-other-messages-one-at-a-time-and-only-the-two-read-them.md)
+  — a person or a bot sends one message to a person or bot of the
+  organization by one operation, which to a bot is its mail; only the
+  sender and the recipient read it; a conversation is one line of the
+  Inbox; supersedes 0321 in part; accepted, not built
+- [0499](./adr/0499-the-inboxs-number-is-how-many-lines-the-persons-turn-lists.md)
+  — the Inbox's number, counted by the server, is how many lines the
+  person's turn lists, their unfinished tasks among them; supersedes
+  0475 and 0496 in part; accepted, not built

@@ -91,7 +91,7 @@ func (s *Store) Give(ctx context.Context, g Gift) (Task, error) {
 	}
 	t.moved(rules, Move{Move: string(task.MoveAssign), By: g.By, At: at, To: to})
 	if g.Ask != nil {
-		t.Moves[len(t.Moves)-1].Question = t.ask(*g.Ask, g.By, at)
+		t.Moves[len(t.Moves)-1].Question = t.ask(*g.Ask, g.By, to, at)
 	}
 	return s.Create(ctx, t)
 }
@@ -142,7 +142,7 @@ func (s *Store) Move(ctx context.Context, id, who string, step Step) (Task, erro
 		// The question is added after the move, which withdraws what was
 		// open before it.
 		if step.Ask != nil {
-			t.Moves[len(t.Moves)-1].Question = t.ask(*step.Ask, who, at)
+			t.Moves[len(t.Moves)-1].Question = t.ask(*step.Ask, who, m.To, at)
 		}
 		return nil
 	})
@@ -268,14 +268,14 @@ func (t Task) question(id string) int {
 	return slices.IndexFunc(t.Questions, func(q Question) bool { return q.ID == id })
 }
 
-// ask keeps a question of by's and answers its ID.
-func (t *Task) ask(q task.Question, by string, at time.Time) string {
+// ask keeps a question of by's to to and answers its ID.
+func (t *Task) ask(q task.Question, by, to string, at time.Time) string {
 	asked := Asked{Text: q.Text}
 	for _, b := range q.Buttons {
 		asked.Buttons = append(asked.Buttons, Button(b))
 	}
 	id := uuid.NewString()
-	t.Questions = append(t.Questions, Question{ID: id, Question: asked, By: by, At: at})
+	t.Questions = append(t.Questions, Question{ID: id, Question: asked, By: by, To: to, At: at})
 	return id
 }
 

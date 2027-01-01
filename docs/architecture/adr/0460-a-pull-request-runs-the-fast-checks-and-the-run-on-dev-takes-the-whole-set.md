@@ -1,7 +1,7 @@
 # ADR 0460: A pull request runs the fast checks, and the run on `dev` takes the whole set
 
-> Status: accepted; the modules a pull request checks and its use of
-> cached test results superseded by ADR-0466
+> Status: superseded by ADR-0495; the modules a pull request checks and
+> its use of cached test results by ADR-0466
 > Date: 2026-12-27
 
 ## Context

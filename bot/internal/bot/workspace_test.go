@@ -564,6 +564,8 @@ type trustingConnector struct {
 	// hold, where set, has a session tokens call wait until it is closed, holding telling of each.
 	hold    chan struct{}
 	holding chan struct{}
+	// slept are the waits the Workspace run against it asked for.
+	slept sleeps
 }
 
 // waits holds c's session tokens calls until the answer is called.
@@ -676,7 +678,7 @@ func startTrusting(t *testing.T, c *trustingConnector) (*bot.Workspace, *reporte
 	require.NoError(t, err)
 	w, err := bot.NewWorkspace(bot.WorkspaceConfig{
 		URL: server.URL, TrustFile: trustFile, CredentialFile: credentialFile, Attachment: attachment, Key: key,
-		Sleep: (&sleeps{}).sleep,
+		Sleep: c.slept.sleep,
 	})
 	require.NoError(t, err)
 	r := &reported{}

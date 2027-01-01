@@ -1,3 +1,5 @@
+import { useContext } from "react";
+import { ContentFrom } from "@garam/design/chat/content-from";
 import { quoteOf } from "@garam/design/chat/quote";
 import { type ChatLine, ChatTranscript } from "@garam/design/chat/transcript";
 import { Button } from "@garam/design/ui/button";
@@ -6,10 +8,12 @@ import type { ReactNode, Ref } from "react";
 
 import { accountLabel } from "../auth/accounts";
 import type { MessageTasks } from "./ChatTasks";
+import { failedWord } from "./failed";
 import { Disclosure } from "../components/Disclosure";
 import type { Entry } from "../core/hub";
 import { useFormat, useT } from "../i18n";
 import { Markdown, plainText } from "../components/Markdown";
+import { LinkOpener } from "../lib/linkOpener";
 import type { Word } from "../messages.en";
 import type { Names } from "../lib/names";
 import { dayClock } from "../lib/dayClock";
@@ -124,6 +128,7 @@ export function Transcript({
   changeKey?: () => void;
 }) {
   const t = useT();
+  const openLink = useContext(LinkOpener);
   const format = useFormat();
   const today = new Date().toDateString();
   const byId = new Map(all.map((entry) => [entry.id, entry]));
@@ -161,6 +166,11 @@ export function Transcript({
     const keyRefused = entry.task === "failed" && entry.reason === "keyRefused";
     const under = below?.(entry);
     const why = refused(entry);
+    const failure = failedWord(entry.failure?.reason);
+    const failed = failure && (
+      <span className="text-xs text-danger">{t(failure)}</span>
+    );
+    const unsaid = !!failure && !!entry.failure?.alone;
     // A bot's files stand with its words, over the time and the
     // actions; the reader's own stay under the bubble.
     const files = entry.files && entry.files.length > 0 && (
@@ -211,6 +221,8 @@ export function Transcript({
         >
           {entry.body}
         </Disclosure>
+      ) : unsaid ? (
+        failed
       ) : theirs && files ? (
         <div className="flex flex-col gap-2">
           <Markdown text={entry.body} />
@@ -225,6 +237,15 @@ export function Transcript({
           >
             {entry.outside}
           </Disclosure>
+        </div>
+      ) : entry.contentFrom ? (
+        <div className="flex flex-col gap-1.5">
+          <Markdown text={entry.body} />
+          <ContentFrom
+            sources={entry.contentFrom}
+            label={t("card.from")}
+            open={openLink}
+          />
         </div>
       ) : (
         <Markdown text={entry.body} />
@@ -297,6 +318,7 @@ export function Transcript({
             </span>
           )}
           {spent && <span className="text-xs text-danger">{t(spent)}</span>}
+          {!unsaid && failed}
           {why && <span className="text-xs text-danger">{t(why)}</span>}
           {keyRefused && !why && (
             <>
@@ -356,7 +378,7 @@ export function Transcript({
         </>
       ),
       below: under,
-      text: woke ? undefined : entry.body,
+      text: woke ? undefined : unsaid ? t(failure) : entry.body,
     };
   });
   return (

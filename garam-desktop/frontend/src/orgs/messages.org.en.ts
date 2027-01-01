@@ -125,7 +125,6 @@ export const orgEn = {
   "team.mail.action": "Message the team",
   "team.task.action": "Give a task",
   "team.task.given": "The task was given.",
-  "team.task.unready": "The people a task may go to are not read yet.",
   "team.mail.title": "Message to {name}",
   "team.mail.body": "Message",
   "team.mail.failed": "Not sent: {reason}",

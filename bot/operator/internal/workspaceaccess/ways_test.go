@@ -128,13 +128,13 @@ func TestWays_AreOpenedForTheRunTheBodyNames(t *testing.T) {
 	p, declared := waysHarness(t, entries)
 	open := func(body any) answered { return p.call(http.MethodPut, waysPath+"/one", body) }
 
-	require.Equal(t, http.StatusOK, open(access.WayRequest{Run: "run-1"}).status)
+	require.Equal(t, http.StatusOK, open(access.WayRequest{Run: oneRun}).status)
 	require.Equal(t, http.StatusOK, open(access.WayRequest{}).status)
 	assert.Equal(t, []string{mira + "/" + declared.UID + "/hub/one/run-1", mira + "/" + declared.UID + "/hub/one"}, entries.issued)
 
 	for name, body := range map[string]any{
 		"a name that is no run's":   access.WayRequest{Run: "run 1"},
-		"a member it does not know": map[string]string{"run": "run-1", "bot": "ada"},
+		"a member it does not know": map[string]string{"run": oneRun, "bot": "ada"},
 	} {
 		assert.Equal(t, http.StatusBadRequest, open(body).status, name)
 	}

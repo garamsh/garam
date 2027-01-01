@@ -26,11 +26,13 @@ import * as EngineAccountService from "./engineaccountservice.js";
 import * as EngineService from "./engineservice.js";
 import * as IsolationSwitchService from "./isolationswitchservice.js";
 import * as LinkService from "./linkservice.js";
+import * as LinuxService from "./linuxservice.js";
 import * as LoginService from "./loginservice.js";
 import * as MakerService from "./makerservice.js";
 import * as MaterialService from "./materialservice.js";
 import * as MemoryService from "./memoryservice.js";
 import * as MessageService from "./messageservice.js";
+import * as MyInboxService from "./myinboxservice.js";
 import * as OrgCoworkLiveService from "./orgcoworkliveservice.js";
 import * as OrgCoworkService from "./orgcoworkservice.js";
 import * as OrgKeyService from "./orgkeyservice.js";
@@ -47,6 +49,7 @@ import * as SeatAdminService from "./seatadminservice.js";
 import * as SeatMemoryService from "./seatmemoryservice.js";
 import * as SecretService from "./secretservice.js";
 import * as SettingsService from "./settingsservice.js";
+import * as SharedWithService from "./sharedwithservice.js";
 import * as ShopService from "./shopservice.js";
 import * as SkillAdminService from "./skilladminservice.js";
 import * as SkillService from "./skillservice.js";
@@ -54,6 +57,7 @@ import * as StopSwitchService from "./stopswitchservice.js";
 import * as TeamService from "./teamservice.js";
 import * as UpdateService from "./updateservice.js";
 import * as WakingService from "./wakingservice.js";
+import * as WorkTaskService from "./worktaskservice.js";
 export {
     AccountService,
     AdministrationService,
@@ -80,11 +84,13 @@ export {
     EngineService,
     IsolationSwitchService,
     LinkService,
+    LinuxService,
     LoginService,
     MakerService,
     MaterialService,
     MemoryService,
     MessageService,
+    MyInboxService,
     OrgCoworkLiveService,
     OrgCoworkService,
     OrgKeyService,
@@ -101,13 +107,15 @@ export {
     SeatMemoryService,
     SecretService,
     SettingsService,
+    SharedWithService,
     ShopService,
     SkillAdminService,
     SkillService,
     StopSwitchService,
     TeamService,
     UpdateService,
-    WakingService
+    WakingService,
+    WorkTaskService
 };
 
 export {

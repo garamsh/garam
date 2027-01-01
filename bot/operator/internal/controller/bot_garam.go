@@ -78,7 +78,7 @@ func (r *BotReconciler) standDown(ctx context.Context, bot *botv1.Bot) error {
 	}
 	const message = "garam did not declare this Bot, and a cluster connected to garam runs garam's Bots alone. " +
 		"Its workspace and its files are kept."
-	setBotCondition(bot, metav1.ConditionFalse, botv1.ReasonNotFromGaram, message)
+	setBotCondition(bot, bot.Generation, metav1.ConditionFalse, botv1.ReasonNotFromGaram, message)
 	meta.SetStatusCondition(&bot.Status.Conditions, metav1.Condition{
 		Type: botv1.ConditionAvailable, Status: metav1.ConditionFalse, Reason: botv1.ReasonNotFromGaram,
 		Message: message, ObservedGeneration: bot.Generation,

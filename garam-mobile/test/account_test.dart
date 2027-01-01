@@ -8,6 +8,9 @@ import 'package:garam_mobile/auth/dpop.dart';
 import 'package:garam_mobile/auth/first_run.dart';
 import 'package:garam_mobile/auth/session_port.dart';
 import 'package:garam_mobile/auth/token_vault.dart';
+import 'package:garam_mobile/inbox/mail_marks.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 import 'fake_issuer.dart';
 
@@ -235,6 +238,18 @@ void main() {
     expect(told.last, isFalse);
     expect(phone.leaving, isFalse);
     expect(phone.signedIn, isFalse);
+  });
+
+  test('signing out forgets what was done with organizations\' mail', () async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    const marks = MailMarks();
+    final phone = await signedIn();
+    await marks.mark(['pc:orgmail:a'], {'read': true});
+
+    await phone.signOut();
+
+    expect(await marks.read(), isEmpty);
   });
 
   test('signing out forgets the session where garam is not reached', () async {

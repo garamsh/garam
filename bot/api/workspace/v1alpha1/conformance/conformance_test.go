@@ -1,6 +1,10 @@
 package conformance_test
 
 import (
+	"context"
+	"errors"
+	"net"
+	"sync"
 	"testing"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
@@ -26,9 +30,30 @@ func TestReference(t *testing.T) {
 		{"no capability", v1alpha1.Capabilities{}, image},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			conformance.Run(t, conformance.Subject{Provider: workspacefake.New(tc.caps), Image: tc.image, Resources: resources, BoundSecret: "conformance"})
+			provider := &lateEcho{Provider: workspacefake.New(tc.caps)}
+			conformance.Run(t, conformance.Subject{Provider: provider, Image: tc.image, Resources: resources, BoundSecret: "conformance"})
 		})
 	}
+}
+
+// lateEcho is a provider whose workspaces run a moment before their entrypoints listen: the first
+// dial of each one's echo port is refused.
+type lateEcho struct {
+	*workspacefake.Provider
+	dialled sync.Map
+}
+
+func (p *lateEcho) Dial(ctx context.Context, name v1alpha1.Name, port uint16) (net.Conn, error) {
+	conn, err := p.Provider.Dial(ctx, name, port)
+	if err != nil || port != conformance.EchoPort {
+		return conn, err
+	}
+	if _, again := p.dialled.LoadOrStore(name, true); !again {
+		_ = conn.Close()
+		return nil, errors.New("connection refused")
+	}
+
+	return conn, nil
 }
 
 // TestReferenceCaller runs the caller suite against the reference caller.

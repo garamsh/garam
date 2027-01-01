@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { detail, person, task } from "../../task-pages/__tests__/records";
@@ -31,7 +31,7 @@ const fake = (over: Partial<PageTaskPort> = {}): PageTaskPort => ({
       ],
     }),
   ),
-  people: vi.fn(async () => [person("Roa", true)]),
+  people: vi.fn(async () => [{ ...person("Roa", true), you: true }]),
   create: vi.fn(async () => []),
   comment: vi.fn(async () => {}),
   share: vi.fn(async () => {}),
@@ -84,17 +84,15 @@ function Make({
   port: PageTaskPort;
   made: (task: string) => void;
 }) {
-  const at = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button ref={at} type="button" onClick={() => setOpen(true)}>
+      <button type="button" onClick={() => setOpen(true)}>
         line
       </button>
       <MakeTask
         port={port}
         page={{ link: "grn:page", title: "Plan" }}
-        at={at}
         open={open}
         close={() => setOpen(false)}
         made={made}
@@ -122,6 +120,19 @@ describe("MakeTask", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("gives it to no one where the reader is not listed", async () => {
+    const create = vi.fn<TaskPort["create"]>(async () => []);
+    const people = vi.fn(async () => [person("Roa", true)]);
+    draw(<Make port={fake({ create, people })} made={() => {}} />);
+    await userEvent.click(await button("line"));
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "taskPages.draft.title" }),
+      "Check{Enter}",
+    );
+    await waitFor(() => expect(people).toHaveBeenCalled());
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it("keeps what was written while closed, not once given up", async () => {
     draw(<Make port={fake()} made={() => {}} />);
     const title = () =>
@@ -129,6 +140,8 @@ describe("MakeTask", () => {
     await userEvent.click(await button("line"));
     await userEvent.type(title(), "Half");
     await userEvent.keyboard("{Escape}");
+    // The focus goes back to what opened the window.
+    expect(await button("line")).toHaveFocus();
     await userEvent.click(await button("line"));
     expect(title()).toHaveValue("Half");
     await userEvent.click(await button("taskPages.cancel"));

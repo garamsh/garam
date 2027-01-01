@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../auth/lock_gate.dart';
+import '../cards/cards_port.dart';
+import '../comments/comments_port.dart';
 import '../cowork/cowork_port.dart';
 import '../auth/lock_port.dart';
 import '../auth/session_gate.dart';
@@ -10,6 +12,8 @@ import '../devices/link_port.dart';
 import '../host/host_port.dart';
 import '../l10n/app_localizations.dart';
 import '../notices/notices_port.dart';
+import '../inbox/inbox_port.dart';
+import '../seats/seats_port.dart';
 import '../tasks/tasks_port.dart';
 import 'tab_shell.dart';
 import '../sign_ins/ways_port.dart';
@@ -24,6 +28,10 @@ class GaramApp extends StatelessWidget {
     this.devices,
     this.notices,
     this.tasks,
+    this.inbox,
+    this.seats,
+    this.comments,
+    this.cards,
     this.startTab = AppTab.home,
     required this.cowork,
     this.now = DateTime.now,
@@ -46,9 +54,14 @@ class GaramApp extends StatelessWidget {
   /// Null where this build sends no notifications.
   final NoticesPort? notices;
 
-  /// Null where this build has no tasks, which is every release until
-  /// garam serves them to the phone.
+  /// Null where this build has no tasks.
   final TasksPort? tasks;
+
+  /// Null where this build has no Inbox.
+  final InboxPort? inbox;
+  final SeatsPort? seats;
+  final CommentsPort? comments;
+  final CardsPort? cards;
   final AppTab startTab;
 
   /// Where Cowork is read from.
@@ -83,6 +96,10 @@ class GaramApp extends StatelessWidget {
         devices: devices,
         notices: notices,
         tasks: tasks,
+        inbox: inbox,
+        seats: seats,
+        comments: comments,
+        cards: cards,
         startTab: startTab,
         cowork: cowork,
         now: now,

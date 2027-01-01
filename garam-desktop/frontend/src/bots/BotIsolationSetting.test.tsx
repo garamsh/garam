@@ -137,6 +137,7 @@ test("isolation is turned off from its own screen, asking once", async () => {
   await user.click(await toggle());
   const button = await act();
   await vi.waitFor(() => expect(button.getAttribute("disabled")).toBeNull());
+  expect(screen.getByText(/It can also act as you in garam/)).toBeTruthy();
   await user.click(button);
 
   expect(turnIsolationOff).toHaveBeenCalledExactlyOnceWith("p1", false);
@@ -264,6 +265,7 @@ test("a switch on that failed says so though a sign-in was left", async () => {
   const user = userEvent.setup();
 
   await user.click(await toggle());
+  expect(screen.getByText(/A garam sign-in the bot copied/)).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Turn on isolation" }));
 
   expect(await screen.findByText(/wasn't turned on/)).toBeTruthy();

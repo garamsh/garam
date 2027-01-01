@@ -2,7 +2,6 @@ package account
 
 import (
 	"context"
-	"mime"
 	"net/http"
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
@@ -29,7 +28,11 @@ func sharesOf(drafts []document.ShareDraft, listedOnly *bool) platformsdk.Cowork
 		if role == "" {
 			role = platformsdk.CoworkShareComment
 		}
-		out.Shares = append(out.Shares, platformsdk.CoworkShareDraft{Recipient: d.Recipient, Role: &role})
+		share := platformsdk.CoworkShareDraft{Recipient: d.Recipient, Role: &role}
+		if d.PageOnly {
+			share.PageOnly = &d.PageOnly
+		}
+		out.Shares = append(out.Shares, share)
 	}
 	return out
 }
@@ -163,14 +166,7 @@ func (c *Client) ExportOrgCoworkNode(ctx context.Context, org, id string, format
 	if resp.StatusCode() != http.StatusOK {
 		return document.ExportFile{}, refusal(resp.HTTPResponse, resp.Body)
 	}
-	out := document.ExportFile{Name: "page." + exportExtension(format), MediaType: "text/markdown", Content: string(resp.Body)}
-	if format == document.ExportHTML {
-		out.MediaType = "text/html"
-	}
-	if _, params, err := mime.ParseMediaType(resp.HTTPResponse.Header.Get("Content-Disposition")); err == nil && params["filename"] != "" {
-		out.Name = params["filename"]
-	}
-	return out, nil
+	return exported(resp.HTTPResponse, resp.Body, format), nil
 }
 
 // exportExtension is the extension of a file of format.

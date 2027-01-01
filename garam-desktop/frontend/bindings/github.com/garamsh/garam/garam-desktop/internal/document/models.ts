@@ -1068,6 +1068,12 @@ export interface Share {
     "name": string;
     "bot": boolean;
     "role": ShareRole;
+
+    /**
+     * PageOnly says it reaches this page and none of the pages under it
+     * (ADR-0377).
+     */
+    "pageOnly"?: boolean;
     "by": string;
     "at": string;
 }
@@ -1078,6 +1084,13 @@ export interface Share {
 export interface ShareDraft {
     "recipient": string;
     "role": ShareRole;
+
+    /**
+     * PageOnly shares this page and none of the pages under it. A list
+     * replaces the page's shares, so a share read with it is written with
+     * it.
+     */
+    "pageOnly"?: boolean;
 }
 
 /**
@@ -1100,6 +1113,50 @@ export enum ShareRole {
     RoleEdit = "edit",
     RoleManage = "manage",
 };
+
+/**
+ * SharedKind is whether a page shared with this account is an
+ * organization's page or a personal page's copy.
+ */
+export enum SharedKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The kinds of a shared page.
+     */
+    SharedNode = "node",
+    SharedCopyOf = "copy",
+};
+
+/**
+ * SharedPage is a page another person shared with this account: an
+ * organization's page, or the copy of a personal one.
+ */
+export interface SharedPage {
+    "share": string;
+    "kind": SharedKind;
+
+    /**
+     * Org is the organization's slug and Node the page's ID, each for an
+     * organization's page alone.
+     */
+    "org"?: string;
+    "node"?: string;
+    "ownerName": string;
+    "name": string;
+    "body"?: string;
+    "changedAt": string;
+
+    /**
+     * Version is what an edit is written over.
+     */
+    "version": number;
+    "role": ShareRole;
+    "commentsState"?: CommentsState | null;
+}
 
 /**
  * Task is a page with an assignee, as one participant reads it.

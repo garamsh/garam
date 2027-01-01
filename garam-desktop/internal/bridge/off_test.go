@@ -98,6 +98,10 @@ func TestOff_IsKnownOnceTheHolderSaysSo(t *testing.T) {
 	defer cancel()
 	_, err = f.Runs(ctx, work)
 	require.ErrorIs(t, err, context.DeadlineExceeded, "another holder")
+	back := bridge.SetLingers(50 * time.Millisecond)
+	_, err = f.Runs(t.Context(), work)
+	back()
+	require.ErrorIs(t, err, bridge.ErrRuns, "another holder that goes on, where the caller sets no end")
 
 	require.NoError(t, release())
 	assert.True(t, f.Off())
@@ -142,9 +146,14 @@ func TestOff_IsNotSaidOfALinuxWhoseLockWasRemoved(t *testing.T) {
 	assert.Never(t, f.Off, 100*time.Millisecond, time.Millisecond)
 
 	require.NoError(t, os.Remove(at))
-	other, err := f.Runs(t.Context(), work)
+	// It waits where the first made the lock anew before it came.
+	ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
+	defer cancel()
+	other, err := f.Runs(ctx, work)
 	if err == nil { // it was there before the lock was made anew
 		require.NoError(t, other())
+	} else {
+		require.ErrorIs(t, err, context.DeadlineExceeded)
 	}
 	require.Eventually(t, func() bool { return !f.Off() }, 5*time.Second, time.Millisecond)
 	assert.Never(t, f.Off, 100*time.Millisecond, time.Millisecond)
@@ -178,4 +187,40 @@ func TestOff_IsKnownOfAHolderThatWasKilled(t *testing.T) {
 	require.NoError(t, holder.Process.Kill())
 	_ = holder.Wait()
 	assert.True(t, f.Off())
+}
+
+// A number that is left would name another program once the system gave
+// it out again, and the next holder to begin would be read as it.
+func TestAlone_LeavesNoProcessNumberBehind(t *testing.T) {
+	f := bridge.Folder(t.TempDir())
+	require.NoError(t, os.Chmod(string(f), 0o700)) //nolint:gosec // a folder
+	release, err := f.Alone(t.Context())
+	require.NoError(t, err)
+	pid, there := f.Holder()
+	assert.True(t, there)
+	assert.Equal(t, os.Getpid(), pid)
+	require.NoError(t, release())
+	found, err := os.ReadFile(filepath.Join(string(f), "holder.lock"))
+	require.NoError(t, err)
+	assert.Empty(t, found)
+}
+
+// What one holder was told is not said of the next, and nothing is said of
+// one that is gone.
+func TestEnding_IsSaidOfTheHolderThatWasToldAlone(t *testing.T) {
+	f := bridge.Folder(folder(t))
+	release, err := f.Alone(t.Context())
+	require.NoError(t, err)
+	assert.False(t, f.Ending())
+	require.NoError(t, f.Ends(os.Getpid()+1))
+	assert.False(t, f.Ending(), "another was told")
+	require.NoError(t, f.Ends(os.Getpid()))
+	assert.True(t, f.Ending())
+	require.NoError(t, release())
+	assert.False(t, f.Ending())
+
+	release, err = f.Alone(t.Context())
+	require.NoError(t, err)
+	defer func() { assert.NoError(t, release()) }()
+	assert.False(t, f.Ending(), "of the same number")
 }

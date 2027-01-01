@@ -197,6 +197,18 @@ spec:
             - --agent-sandbox-node-api-audience={{ required "workspaces.agentSandbox.nodeAPI.audience is required where the node API is on" .nodeAPI.audience }}
             - --agent-sandbox-node-api-ca-file=/etc/garam-connector/node-api-roots/{{ required "workspaces.agentSandbox.nodeAPI.caConfigMap.key is required where the node API is on" .nodeAPI.caConfigMap.key }}
             {{- end }}
+            {{- if include "garam-connector.bodiesOn" $ }}
+            # Bots on Adam (bot ADR 0153): the connector makes each body beside its Sandbox.
+            - --bodies-namespace={{ .bodies.namespace }}
+            - --bodies-adam-image={{ include "garam-connector.image" (dict "name" "adam" "ref" $.Values.images.adam) }}
+            - --bodies-adapter-image={{ include "garam-connector.image" (dict "name" "bodyAdapter" "ref" $.Values.images.bodyAdapter) }}
+            {{- $routes := list }}
+            {{- range .bodies.routes }}
+            {{- $routes = append $routes (set (deepCopy .) "egressPolicy" (include "garam-connector.routePolicy" .modelProvider)) }}
+            {{- end }}
+            - {{ printf "--bodies-routes=%s" (toJson $routes) | quote }}
+            - --bodies-policy-hash={{ include "garam-connector.bodiesPolicy" $ | sha256sum }}
+            {{- end }}
             {{- end }}
             {{- end }}
             {{- end }}

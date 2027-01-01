@@ -103,9 +103,11 @@ answered, or did not, no count of it or of who is in no team is given.
 Bots that could not be read are said, and the teams are drawn without
 their names. Teams whose parents lead back to them are drawn at the top,
 where they can be moved. Whether the dashboard or the list was chosen is
-kept on the PC. What a person is on is read from the tasks of the Inbox,
-which are those that name the viewer: no route reads an organization's
-tasks, so a person shown with none may still be doing some.
+kept on the PC. What a person is on is read from the viewer's list
+of tasks, which holds those that name them: a person shown with none may
+still be doing some. "Give a task" opens the window every task is made
+in, on the first of the team, its contact first, who may be given one,
+and else on the person themself.
 Who may change a team is the platform's answer, which the screen says
 where it refuses. The administration has no menu: its screens are Settings',
 and the requests of bots to register are answered in the Inbox's
@@ -265,15 +267,17 @@ replies to it, which takes the mark off, and to a bot of this PC it
 keeps the original's body, automation and author, so an automation's
 allowed tools still hold.
 A message's menu makes a task from it
-([ADR-0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)):
-the draft is kept on this PC until it is sent, and the task is drawn
-under the message as a card that opens the shared small window. A
-personal task names the message as its `origin` and is found by it
-again; an organization's gets none, since only this PC keeps the message,
-so this PC keeps the message and the page's ID, never a title, with what
-is unsent. A card in sight that the list does not read is read again as
-the screen polls: one the person may no longer open shows no title, one
-made a moment ago included.
+([ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md))
+in the window every task is made in, the task screens' own, with the
+message's first line as its title and its words as its text. The window
+holds what was written while the chat is open. The task is drawn under
+the message as a card of its stage, title and assignee, read again as
+the screen polls, which opens the task's screen; one the person may not
+read says that alone. A task names the message as its `origin`, but for
+an organization's task made from a message only this PC keeps, which
+names none. A personal task is found again by its `origin`; for an
+organization's, this PC keeps the message and the task's ID, never a
+title, and one it could not keep is said.
 An automation's form, on This computer and on a bot's profile, has "When a
 request comes in" beside its schedules
 ([ADR-0428](./adr/0428-an-automation-may-be-started-by-a-signed-request-from-outside-that-garam-holds-sealed-for-the-pc-and-a-confined-bot-reads-as-material.md)):
@@ -307,9 +311,10 @@ whoever gave it where it was given to them, and whoever has it where they
 gave it. A
 comment being written keeps the box at the foot when a question comes,
 which then takes its answer under its own buttons. The
-Inbox's row of the menu counts the tasks that are the person's turn and
-the held tasks and comments, read again as one is answered, moved or
-decided.
+Inbox's row of the menu and the head of its "your turn" say one number:
+garam's count of the lines that wait for the person, and the lines only
+this PC has. The menu says "+" where a part of it was not read, and it is
+read again every half minute and as a task or a row is changed here.
 Notifications holds what needs the person
 (the applications to register a bot that a bot asks to send, ADR-0335,
 grant requests, held mails, held tasks and comments), then the
@@ -403,11 +408,13 @@ assigned or answer for,
 ([ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)).
 The core joins garam's with the PC's own, a task's question is a row
 of its task and a chat's card a row of its own, and the menu counts
-what is the person's turn. A row is what came and does not change: it
-is answered once, by a button or one line, and holds no comments. A task
-has a screen that is no page, with its comments, and its links drawn as
-previews. The desktop and the phone alone have these screens; what they
-look like is not decided.
+what is the person's turn, which is to be the lines that group lists
+([ADR-0499](./adr/0499-the-inboxs-number-is-how-many-lines-the-persons-turn-lists.md)).
+A row is what came and does not change: it is answered once, by a
+button or one line, and holds no comments. A task has a screen that is
+no page, with its comments, and its links drawn as previews. The desktop
+and the phone alone have these screens; what they look like is not
+decided.
 
 A space's tasks reach the shared screens through one port of the core's,
 of one shape for both spaces: the personal tasks from this PC's pages, an
@@ -1431,6 +1438,19 @@ keyring, and calls the connectors' servers itself.
   `cowork-shares.json` beside the Cowork; the last share stopped
   deletes the copy
   ([ADR-0299](./adr/0299-a-cowork-page-is-shared-with-people-and-bots-an-organizations-page-is-published-at-a-public-link-a-shared-personal-page-keeps-a-copy-on-the-platform-and-any-page-exports.md)).
+- **What others shared stands apart** under "Shared with you" below the
+  pages, only when there is any: an organization's Cowork lists that
+  organization's pages shared with the account, which open as its pages
+  do and leave the tree, save one with pages under it, which stays in
+  the tree instead; the personal Cowork lists the copies of others'
+  personal pages, which are read, exported, commented and, where the
+  share lets them, edited; what is typed is given up only at the
+  person's word, through a refusal or the end of the share. An open copy
+  is read again every 15 seconds: one no longer shared is taken back,
+  and a read that does not get through says so over the text it had. The
+  list is read as the Cowork opens and as the window regains focus;
+  signed out it is empty, and a list that cannot be read is said under
+  its name.
 - **A page's comments are conversations held to its words**
   (`CoworkCommentService`,
   [ADR-0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)).
@@ -1678,13 +1698,80 @@ developer-mode on|off` under a polkit action of its own, which asks
   builds nothing, takes only the app whose SHA-256 the build job named,
   refuses a bundle that holds any file but garam's own, and signs with
   the hardened runtime and the entitlements of
-  `garam-desktop/packaging/macos/entitlements.plist`, which are none
-  until the app has code that needs one. A last job deletes the unsigned
-  artifacts, and the run keeps nothing unless `keep_locked` is chosen.
+  `garam-desktop/packaging/macos/entitlements.plist` and, for the program
+  that holds garam's Linux, of `linux-holder/entitlements.plist` beside
+  it: the keychain group that both read the key of, and for that program
+  alone `com.apple.security.virtualization`. The job's last step starts
+  what was signed, with no secret and only once the signing's keychain
+  and files are gone: the app is to stay up when started and when
+  started again, and the program that holds garam's Linux is to get past
+  its key twice and end for want of a system. A last job deletes the
+  unsigned artifacts, and the run keeps nothing unless `keep_locked` is
+  chosen.
   Then a person opens the locked image and sends it to Apple's notary
   with `garam-desktop/packaging/notarize`, whose API key never reaches
   GitHub, while the job waits, staples the ticket and requires that
   Gatekeeper is on and reads the image and the app as notarized.
+- **A disk of the logins is held to its key.** The program that holds
+  garam's Linux on a Mac keeps beside that disk a fingerprint of the key
+  that opened it. Where the keychain then gives another key, or none, as
+  to a build another team signed, it starts nothing and leaves the disk
+  as it is. A disk that was written and has no fingerprint is held so
+  too: no key is made for it. A disk that is gone takes the fingerprint
+  with it. The way out is the person's choice to sign in again, which is
+  taken of such a disk alone and puts it aside for a new one. A disk put
+  aside is removed by the person alone.
+- **Removing all of that Linux removes the bots first.** A mark is kept
+  before anything is removed, and until the removal ended the app sets
+  nothing up and the holder starts nothing. The person's bots are deleted
+  as the page deletes one. An organization's are taken off this PC and
+  the organization is told nothing, so its record stays. Chats stay,
+  archived. Where a bot is left, neither the Linux nor its disks are
+  touched. Where the daemon does not answer, as of a Linux that does not
+  start or whose disk of the logins does not open, the Linux is ended
+  first, then what the hub and garam keep of the bots is removed, and the
+  bots go with their disk. A daemon of another release answers, and
+  nothing is removed. A record garam could not be told to delete is
+  deleted once garam is reached again. The key goes after the disks it
+  opens.
+- **Turning the start at sign-in off ends nothing.** The choice is kept
+  in a file, and the login item is unregistered once no holder runs. One
+  that macOS starts at sign-in meanwhile reads the file and ends before
+  it opens a disk; one the app starts is told apart by an argument. It is
+  registered only where a system is here to start.
+- **The holder ends well where the app learns why elsewhere.** It leaves
+  the reason in a file that the app reads as one of a closed set, and
+  exits with no failure, so macOS does not start it again for it. The app
+  tells it to end only where the process number it left is of its
+  program, and waits longer than the Linux has to end in order.
+- **A Mac that can hold that Linux is joined to it from the start**
+  (ADR-0477): Apple silicon with 8 GiB of memory or more. The app's
+  daemon client and the gateway it follows are those of the Linux from
+  the start, and neither is asked while the Mac has no disk and no holder
+  of one, which keeps the secrets and the screens as on a Mac that holds
+  none. A removal that has not ended may have left either. No path of the
+  gateway sets one up: a secret, a site's address, an app connection and
+  taking back all pass the same check. The bots are here
+  from the first answer of the Linux's daemon until all of it is removed,
+  and the page follows each change without the app being opened again. A
+  Linux that stops is still here, as a daemon that is down is. At its
+  start the app starts one that was set up and no other, and quitting
+  tells it to end without waiting.
+- **What was revoked and cannot be taken back ends the Linux.** The app
+  counts it so where the Linux's gateway refuses the change or does not
+  answer, whatever step of the change met that: the key, the table, the
+  list of model keys, a full disk. It is asked again for a minute, which
+  is the bots' time to end what they do, and then the Linux is ended, and
+  started anew where one is still set up. The holder has no way to cut the
+  Linux's network while it runs, so what was revoked can be used for that
+  minute and for the order in which the Linux ends: at most the four
+  minutes the holder waits before it forces the machine off. A Linux that
+  did not end is tried again every 30 seconds, and the setup says so
+  meanwhile.
+- **A holder that is ending says so.** It leaves a mark beside its lock,
+  and an app that is opened meanwhile waits for it to be gone before it
+  opens another, showing the Linux as starting. A setup that is cancelled
+  or an app that quits while a holder is being opened has that holder end.
 - **Decided, not built:** macOS has a signed and notarized app in a disk
   image, which updates itself, and Windows an MSIX package in the
   Microsoft Store, which updates it. Neither carries the Linux bots work

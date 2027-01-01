@@ -11,11 +11,23 @@ class ChoiceButtons extends StatefulWidget {
     super.key,
     this.tall = false,
     this.gap = ButtonMeasures.gap,
+    this.warned = const {},
+    this.notes = const {},
+    this.stack = false,
   });
 
   final List<Choice> choices;
   final bool tall;
   final double gap;
+
+  /// The places of the choices whose words warn.
+  final Set<int> warned;
+
+  /// What is said small under a choice's words, by its place.
+  final Map<int, String> notes;
+
+  /// Whether they stand one over another at any text size.
+  final bool stack;
 
   @override
   State<ChoiceButtons> createState() => _ChoiceButtonsState();
@@ -48,9 +60,16 @@ class _ChoiceButtonsState extends State<ChoiceButtons> {
   @override
   Widget build(BuildContext context) {
     final stacked =
+        widget.stack ||
         MediaQuery.textScalerOf(context).scale(1) >= ButtonMeasures.stackFrom;
     final buttons = [
-      for (final choice in widget.choices) _button(context, choice),
+      for (final (index, choice) in widget.choices.indexed)
+        _button(
+          context,
+          choice,
+          warned: widget.warned.contains(index),
+          note: widget.notes[index],
+        ),
     ];
     return stacked
         ? Column(
@@ -67,7 +86,12 @@ class _ChoiceButtonsState extends State<ChoiceButtons> {
           );
   }
 
-  Widget _button(BuildContext context, Choice choice) {
+  Widget _button(
+    BuildContext context,
+    Choice choice, {
+    bool warned = false,
+    String? note,
+  }) {
     final palette = paletteOf(context);
     final action = choice.onPressed;
     final press = action == null || _busy ? null : () => _press(action);
@@ -78,6 +102,8 @@ class _ChoiceButtonsState extends State<ChoiceButtons> {
         ? palette.mutedForeground
         : choice.primary
         ? palette.primaryForeground
+        : warned
+        ? palette.danger
         : palette.foreground;
     return Semantics(
       container: true,
@@ -114,11 +140,33 @@ class _ChoiceButtonsState extends State<ChoiceButtons> {
               ),
               child: Center(
                 heightFactor: 1,
-                child: Text(
-                  choice.label,
-                  textAlign: TextAlign.center,
-                  style: ButtonMeasures.label.style(color),
-                ),
+                child: note == null
+                    ? Text(
+                        choice.label,
+                        textAlign: TextAlign.center,
+                        style: ButtonMeasures.label.style(color),
+                      )
+                    : Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: ButtonMeasures.gap,
+                          vertical: ButtonMeasures.noteInset,
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              choice.label,
+                              textAlign: TextAlign.center,
+                              style: ButtonMeasures.label.style(color),
+                            ),
+                            Text(
+                              note,
+                              textAlign: TextAlign.center,
+                              style: ButtonMeasures.note.style(color),
+                            ),
+                          ],
+                        ),
+                      ),
               ),
             ),
           ),

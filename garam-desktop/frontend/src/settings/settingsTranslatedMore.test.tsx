@@ -67,7 +67,7 @@ test("Connectors is in Korean", async () => {
   );
 
   expect(screen.getByRole("heading", { name: "서비스" })).toBeTruthy();
-  expect(await screen.findByText("아직 커넥터가 없습니다.")).toBeTruthy();
+  expect(await screen.findByText("페이지를 읽고 씁니다")).toBeTruthy();
   expect(
     screen.getByRole("button", { name: "고급: MCP 서버를 직접 추가" }),
   ).toBeTruthy();

@@ -9,6 +9,7 @@ export {
     Reserved,
     RunOutcome,
     ShareRole,
+    SharedKind,
     TodoStatus,
     View
 } from "./models.js";
@@ -75,6 +76,7 @@ export type {
     Schedule,
     Share,
     ShareDraft,
+    SharedPage,
     Task,
     TaskAnswer,
     TaskAnswerDraft,

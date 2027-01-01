@@ -160,6 +160,23 @@ func TestSweep_DeletesAGoneBotsWorkspaceOnceTheGraceHasPassedAndKeepsALivingOnes
 	}
 }
 
+func TestSweep_DeletesAGoneBotsWorkspaceWithItsBodyWhereBodiesAreOn(t *testing.T) {
+	h := newSweepHarness(t, workspace.Capabilities{Labels: true})
+	bodies := workspacefake.New(workspace.Capabilities{Labels: true})
+	h.service.cfg.Places["bodies"] = Place{Provider: bodies}
+	h.service.cfg.Engines = &Engines{Bodies: "bodies", Computers: podPlace}
+	gone := h.workspace(mira, miraUID, nil)
+	h.provider, bodies = bodies, h.provider
+	h.workspace(mira, miraUID, nil)
+
+	h.passAt(0)
+	h.passAt(sweepGrace)
+
+	assert.False(t, h.exists(gone), "it is deleted at the bodies' place")
+	_, err := bodies.Get(context.Background(), gone)
+	require.NoError(t, err, "no other place deletes the workspace and leaves the body")
+}
+
 func TestSweep_TouchesNoWorkspaceWithoutEvidenceItIsThisReleasesAndItsBotGone(t *testing.T) {
 	unlabelled := func(_ *workspace.Name, l map[string]string) {
 		for key := range l {

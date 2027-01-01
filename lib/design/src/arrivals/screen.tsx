@@ -3,15 +3,25 @@ import { useRef, useState } from "react";
 import { InboxHeading } from "../components/inbox";
 import { EmptyPane } from "../components/empty-pane";
 import { Rows } from "../components/rows-loading";
+import { ScreenHead } from "../components/screen-head";
+import { useRetryAfter } from "../hooks/use-retry-after";
 import { OrgFilter, OrgUnread } from "../inbox/org-filter";
 import { InboxChoose } from "../inbox/reading";
+import { Button } from "../ui/button";
 import { useEnv } from "./env";
 import type { InboxRow } from "./model";
 import type { Answering, InboxPort, Marks } from "./port";
-import { type Group, groupsOf, sectionsOf, settled } from "./group";
+import { doneOf, type Group, groupsOf, sectionsOf, settled } from "./group";
 import { InboxLines } from "./list";
+import { NewMessage } from "./new-message";
 import { InboxPane } from "./pane";
 import { type Lists, useInbox } from "./use-inbox";
+
+const UNREAD = {
+  failed: "arrivals.orgFailed",
+  old: "arrivals.orgOld",
+  moving: "arrivals.orgMoving",
+} as const;
 
 /**
  * The Inbox (ADR-0475 decision 9): one list of what came, and beside it
@@ -21,7 +31,9 @@ export function InboxScreen({ port }: { port: InboxPort }) {
   const { t, why, menu, open } = useEnv();
   const [org, setOrg] = useState<string>();
   const { lists, failed, reload, more } = useInbox(port, org);
+  useRetryAfter(lists?.open.unread, reload);
   const [showDone, setShowDone] = useState(false);
+  const [writing, setWriting] = useState(false);
   // The line last opened, as it stood then: it stays open where a read
   // no longer lists it.
   const [held, setHeld] = useState<Group>();
@@ -34,6 +46,7 @@ export function InboxScreen({ port }: { port: InboxPort }) {
   const list = useRef<HTMLDivElement>(null);
 
   const shown = lists && readOf(lists, marked);
+  const partial = !!failed || !!lists?.open.unread.length;
   const current =
     held &&
     ([...(shown?.open ?? []), ...(shown?.done ?? [])].find(
@@ -100,124 +113,183 @@ export function InboxScreen({ port }: { port: InboxPort }) {
       ?.focus();
   };
 
-  return (
-    <div
-      className="@container flex min-h-0 min-w-0 flex-1"
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && held && !event.defaultPrevented) close();
-      }}
+  const write = port.compose && (
+    <Button
+      variant="outline"
+      className="h-9 rounded-row px-3.5 text-sm"
+      onClick={() => setWriting(true)}
     >
-      <section
-        aria-label={t("arrivals.title")}
-        className="flex w-80 shrink-0 flex-col border-r @4xl:w-105"
-      >
-        <div className="px-2">
-          <InboxHeading title={t("arrivals.title")} lead={menu} />
-          {lists && (
-            <div className="px-3 pb-1 empty:hidden">
-              <OrgFilter
-                orgs={lists.open.orgs}
-                total={lists.open.yours}
-                only={org}
-                choose={(next) => {
-                  setOrg(next);
-                  setHeld(undefined);
-                }}
-                words={{
-                  label: t("arrivals.orgFilter"),
-                  all: t("arrivals.orgAll"),
-                  allShort: t("arrivals.orgAllShort"),
-                }}
-              />
-            </div>
-          )}
+      {t("arrivals.new")}
+    </Button>
+  );
+  // Beside either layout, so that it stays open as one gives way to the
+  // other.
+  const message = writing && port.compose && (
+    <NewMessage compose={port.compose} close={() => setWriting(false)} />
+  );
+  // With nothing to list the screen is one line and what writes a
+  // message, and no second pane (ADR-0430).
+  const bare =
+    !!shown &&
+    !org &&
+    !current &&
+    !failed &&
+    !unmarked &&
+    lists.open.unread.length === 0 &&
+    lists.open.mine.length === 0 &&
+    !lists.open.more &&
+    !lists.done.more &&
+    shown.open.length === 0 &&
+    shown.done.length === 0;
+  return (
+    <>
+      {bare ? (
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto px-10 pt-7 max-md:px-4 max-md:pt-0">
+          <ScreenHead title={t("arrivals.title")} lead={menu} />
+          <div className="flex flex-1 flex-col items-center justify-center gap-4 pb-16">
+            <p role="note" className="text-lg font-semibold">
+              {t("arrivals.empty")}
+            </p>
+            {write}
+          </div>
         </div>
-        <div ref={list} className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-          {lists?.open.unread.map((one) => (
-            <OrgUnread
-              key={one.id}
-              line={t(
-                one.why === "old" ? "arrivals.orgOld" : "arrivals.orgFailed",
-                { name: one.name },
+      ) : (
+        <div
+          className="@container flex min-h-0 min-w-0 flex-1"
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && held && !event.defaultPrevented)
+              close();
+          }}
+        >
+          <section
+            aria-label={t("arrivals.title")}
+            className="flex w-80 shrink-0 flex-col border-r @4xl:w-105"
+          >
+            <div className="px-2">
+              <InboxHeading title={t("arrivals.title")} lead={menu}>
+                {/* Not before the read: the button may move then. */}
+                {(lists || failed) && write}
+              </InboxHeading>
+              {lists && (
+                <div className="px-3 pb-1 empty:hidden">
+                  <OrgFilter
+                    orgs={lists.open.orgs}
+                    total={lists.open.yours}
+                    only={org}
+                    choose={(next) => {
+                      setOrg(next);
+                      setHeld(undefined);
+                    }}
+                    words={{
+                      label: t("arrivals.orgFilter"),
+                      all: t("arrivals.orgAll"),
+                      allShort: t("arrivals.orgAllShort"),
+                    }}
+                  />
+                </div>
               )}
-              retry={t("arrivals.retry")}
-              onRetry={() => void reload()}
-            />
-          ))}
-          {failed && lists && (
-            <OrgUnread
-              line={why(failed.error)}
-              retry={t("arrivals.retry")}
-              onRetry={() => void reload()}
-            />
-          )}
-          {unmarked && (
-            <OrgUnread
-              line={why(unmarked.error)}
-              retry={t("arrivals.retry")}
-              onRetry={unmarked.again}
-            />
-          )}
-          {!lists && !failed && <Rows label={t("arrivals.loading")} rows={4} />}
-          {!lists && failed && (
-            <EmptyPane
-              line={t("arrivals.failed")}
-              about={why(failed.error)}
-              action={{
-                label: t("arrivals.retry"),
-                run: () => void reload(),
-              }}
-            />
-          )}
-          {lists && shown && (
-            <InboxLines
-              sections={sectionsOf({ ...lists.open, rows: shown.openRows })}
-              current={current?.key}
-              select={select}
-              mark={mark}
-              openWorking={(task) =>
-                open({
-                  id: task.link,
-                  space: task.space,
-                  at: task.at,
-                  kind: "task",
-                  link: task.link,
-                  what: "take",
-                  title: task.title,
-                  turn: false,
-                  reply: "none",
-                  preview: "read",
-                  opens: "task",
-                  read: true,
-                  done: false,
-                })
-              }
-              more={lists.open.more ? () => more("open") : undefined}
-              done={{
-                open: showDone,
-                toggle: () => setShowDone((was) => !was),
-                groups: shown.done,
-                count: lists.done.more ? undefined : shown.done.length,
-                more: lists.done.more ? () => more("done") : undefined,
-              }}
-            />
-          )}
+            </div>
+            <div
+              ref={list}
+              className="min-h-0 flex-1 overflow-y-auto px-2 pb-2"
+            >
+              {lists?.open.unread.map((one) => (
+                <OrgUnread
+                  key={one.id}
+                  line={t(UNREAD[one.why], { name: one.name })}
+                  retry={t("arrivals.retry")}
+                  onRetry={() => void reload()}
+                />
+              ))}
+              {failed && lists && (
+                <OrgUnread
+                  line={why(failed.error)}
+                  retry={t("arrivals.retry")}
+                  onRetry={() => void reload()}
+                />
+              )}
+              {unmarked && (
+                <OrgUnread
+                  line={why(unmarked.error)}
+                  retry={t("arrivals.retry")}
+                  onRetry={unmarked.again}
+                />
+              )}
+              {!lists && !failed && (
+                <Rows label={t("arrivals.loading")} rows={4} />
+              )}
+              {!lists && failed && (
+                <EmptyPane
+                  line={t("arrivals.failed")}
+                  about={why(failed.error)}
+                  action={{
+                    label: t("arrivals.retry"),
+                    run: () => void reload(),
+                  }}
+                />
+              )}
+              {lists && shown && (
+                <InboxLines
+                  sections={sectionsOf({ ...lists.open, rows: shown.openRows })}
+                  // One organization's lines are counted as listed.
+                  count={org ? undefined : lists.open.yours}
+                  current={current?.key}
+                  select={select}
+                  mark={mark}
+                  openTask={(task) =>
+                    open({
+                      id: task.link,
+                      space: task.space,
+                      at: task.at,
+                      kind: "task",
+                      link: task.link,
+                      what: "take",
+                      title: task.title,
+                      turn: false,
+                      reply: "none",
+                      preview: "read",
+                      opens: "task",
+                      read: true,
+                      done: false,
+                    })
+                  }
+                  partial={partial}
+                  more={lists.open.more ? () => more("open") : undefined}
+                  done={{
+                    open: showDone,
+                    toggle: () => setShowDone((was) => !was),
+                    groups: shown.done,
+                    count:
+                      lists.done.more || partial
+                        ? undefined
+                        : shown.done.length,
+                    more: lists.done.more ? () => more("done") : undefined,
+                  }}
+                />
+              )}
+            </div>
+          </section>
+          {/* The app's frame holds the page's main landmark. */}
+          <section
+            aria-label={t("arrivals.opened")}
+            className="flex min-h-0 min-w-0 flex-1 flex-col"
+          >
+            {current ? (
+              <InboxPane
+                key={current.key}
+                group={current}
+                port={port}
+                answering={answering(current)}
+                answered={() => void reload()}
+              />
+            ) : (
+              <InboxChoose line={t("arrivals.choose")} />
+            )}
+          </section>
         </div>
-      </section>
-      <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-        {current ? (
-          <InboxPane
-            key={current.key}
-            group={current}
-            port={port}
-            answering={answering(current)}
-            answered={() => void reload()}
-          />
-        ) : (
-          <InboxChoose line={t("arrivals.choose")} />
-        )}
-      </main>
-    </div>
+      )}
+      {message}
+    </>
   );
 }
 
@@ -239,6 +311,6 @@ function readOf(lists: Lists, marked: readonly Marked[]) {
   return {
     openRows,
     open: groupsOf(openRows.filter((row) => !settled(row))),
-    done: groupsOf(rows.filter(settled)),
+    done: groupsOf(doneOf({ rows, mine: lists.open.mine })),
   };
 }

@@ -342,6 +342,11 @@ export function HeldTaskRequest({
           {t("heldTask.due", { due: held.due })}
         </p>
       )}
+      {held.linkTitles?.map((title, at) => (
+        <p key={at} className="text-sm wrap-anywhere text-muted-foreground">
+          {t("heldTask.link", { title })}
+        </p>
+      ))}
       {held.question && (
         <div className="flex flex-col gap-1 text-sm">
           <p className="wrap-anywhere whitespace-pre-wrap">

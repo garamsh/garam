@@ -18,7 +18,7 @@
 set -eu
 
 # The packages whose tests are each system's own, apart by a space.
-packages='./internal/secretservice/ ./internal/folders/ ./internal/instance/ ./internal/store/ ./internal/account/ ./internal/tokenbroker/ ./internal/document/disk/ ./internal/bridge/ ./internal/egress/ ./internal/thispc/ ./internal/holder/'
+packages='./internal/secretservice/ ./internal/folders/ ./internal/instance/ ./internal/store/ ./internal/account/ ./internal/tokenbroker/ ./internal/document/disk/ ./internal/bridge/ ./internal/egress/ ./internal/thispc/ ./internal/holder/ ./internal/linuxsetup/'
 
 fail() { echo "desktop-os: $*" >&2; exit 1; }
 
@@ -59,6 +59,11 @@ if test "$os" = darwin; then
 	go test -c -o "$out/holder.test" ./internal/holder/
 	codesign -s - -f --entitlements packaging/garam-linux-holder.entitlements "$out/holder.test"
 	GARAM_TEST_ENTITLED=1 "$out/holder.test" -test.count=1 -test.timeout 1m -test.v -test.run '^TestNewVM_IsOneThatMacOSTakes$'
+	# What a Mac brings of that Linux, whose files it opens in a way of its own.
+	go test -count=1 -timeout 1m -run '^Test(LinuxSystems|Look|Bring_(Takes|Leaves|Names|Keeps|Removes)|System|Before|Answered)_' ./internal/update/
+	# What the signing reads of a profile and of a signature, by the tools of
+	# a Mac. The rest of it is tested on Linux against tools that are not.
+	go test -count=1 -timeout 2m -run '^TestOnAMac_' ./packaging/macos/
 fi
 
 if test "$os" = windows; then
@@ -96,6 +101,14 @@ mkdir -p "$app/Contents/Resources"
 cp "$out/icons/garam.icns" "$app/Contents/Resources/"
 cp -R packaging/licenses "$app/Contents/Resources/"
 sed "s/@VERSION@/$version/g" packaging/macos/Info.plist >"$app/Contents/Info.plist"
+# That program is an app of its own in this one, as a login item is, so that
+# it carries a provisioning profile once it is signed for others.
+holder=$app/Contents/Library/LoginItems/garam-linux-holder.app
+mkdir -p "$holder/Contents/MacOS"
+GOARCH=arm64 go build -trimpath -buildvcs=false -ldflags="-w -s -X main.version=$version" \
+	-o "$holder/Contents/MacOS/garam-linux-holder" ./cmd/garam-linux-holder
+sed "s/@VERSION@/$version/g" packaging/macos/linux-holder/Info.plist >"$holder/Contents/Info.plist"
+codesign -s - -f --entitlements packaging/garam-linux-holder.entitlements "$holder"
 codesign -s - -f "$app"
 echo "desktop-os: built $app"
 log=$PWD/$out/app.log

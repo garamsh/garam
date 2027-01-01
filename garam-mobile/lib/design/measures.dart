@@ -230,6 +230,9 @@ abstract final class HomeMeasures {
   static const double sectionGap = 9;
   static const section = TextSpec(size: 18, weight: 650, letterSpacing: -0.01);
   static const sectionCount = TextSpec(size: 15, tabular: true);
+
+  /// What a line is, under its time.
+  static const kind = TextSpec(size: 14);
   static const unknown = TextSpec(size: 15);
   static const double unknownTop = 2;
 
@@ -270,6 +273,31 @@ abstract final class ButtonMeasures {
   /// Buttons stand one over another from this text scale.
   static const double stackFrom = 1.6;
   static const label = TextSpec(size: 16, weight: 600);
+
+  /// A choice's note, the second line in its button.
+  static const note = TextSpec(size: 13);
+  static const double noteInset = 7;
+
+  /// A choice longer than this many characters takes a line of its own.
+  static const int shortChoice = 10;
+}
+
+/// A mail an organization sent to every member, read.
+abstract final class OrgMailMeasures {
+  static const double mark = 44;
+  static const double markRadius = 12;
+  static const double bodyTop = 10;
+  static const double side = 16;
+  static const double top = 22;
+  static const double bottom = 24;
+  static const markLetter = TextSpec(size: 18, weight: 600);
+  static const subject = TextSpec(
+    size: 22,
+    weight: 680,
+    height: 1.35,
+    letterSpacing: -0.015,
+  );
+  static const body = TextSpec(size: 16, height: 1.65);
 }
 
 abstract final class SendMeasures {
@@ -702,7 +730,6 @@ abstract final class WaysMeasures {
   static const sheetText = TextSpec(size: 15.5, height: 1.5);
 }
 
-/// The task list.
 /// The word that the account's list is another (b-differ).
 abstract final class DifferMeasures {
   static const margin = EdgeInsets.fromLTRB(16, 4, 16, 10);
@@ -728,6 +755,7 @@ abstract final class SessionsMeasures {
   static const double retrySide = 24;
 }
 
+/// The task list.
 abstract final class TaskMeasures {
   static const double side = 16;
   static const double row = 68;
@@ -798,6 +826,43 @@ abstract final class WorkMeasures {
 
   /// The most of the screen the sheet of steps takes.
   static const double sheet = 0.8;
+}
+
+/// A task's question, opened.
+abstract final class QuestionMeasures {
+  static const double side = 16;
+  static const double top = 22;
+  static const double bottom = 24;
+  static const double answerTop = 18;
+  static const double outsideTop = 6;
+  static const outside = TextSpec(size: 14, height: 1.5);
+
+  /// The line of a card's sources: tall enough to press.
+  static const double sourceHeight = 44;
+  static const double sourceGap = 8;
+  static const double sourceBottom = 6;
+  static const double boxMin = 50;
+  static const double boxRadius = 12;
+  static const double boxSide = 14;
+  static const double boxPadding = 13;
+  static const double documentsTop = 24;
+  static const double document = 52;
+  static const double documentIcon = 19;
+  static const double documentGap = 12;
+  static const double answeredIcon = 19;
+  static const double answeredGap = 9;
+  static const double timeGap = 8;
+  static const text = TextSpec(
+    size: 22,
+    weight: 680,
+    height: 1.35,
+    letterSpacing: -0.015,
+  );
+  static const box = TextSpec(size: 16);
+  static const answered = TextSpec(size: 17, weight: 600);
+  static const answeredBy = TextSpec(size: 15);
+  static const documentTitle = TextSpec(size: 16);
+  static const time = TextSpec(size: 14, tabular: true);
 }
 
 /// The lists of Cowork.
@@ -891,4 +956,212 @@ abstract final class PageMeasures {
 
   /// The widest a column grows before its words wrap.
   static const double cellMost = 240;
+}
+
+/// The screen a new task is written on, and the sheets it chooses from.
+abstract final class NewTaskMeasures {
+  static const double bar = 60;
+  static const double closeStart = 2;
+  static const double closeSize = 44;
+  static const double closeIcon = 24;
+  static const double closeStroke = 1.8;
+  static const double side = 16;
+  static const double make = 40;
+  static const double makeSide = 19;
+  static const double titleTop = 12;
+  static const double textGap = 10;
+  static const double chip = 44;
+  static const double chipSide = 15;
+  static const double chipRadius = 12;
+  static const double chipGap = 8;
+  static const double chipInner = 7;
+  static const double chipIcon = 16;
+  static const double chipFace = 24;
+  static const double orgMark = 18;
+  static const double orgMarkRadius = 5;
+  static const double orgMarkTint = 0.13;
+  static const double rowsBottom = 12;
+  static const double sheetRadius = 20;
+  static const double sheetTop = 10;
+  static const double option = 56;
+  static const double optionSide = 20;
+  static const double optionGap = 14;
+  static const double optionFace = 36;
+  static const double optionIcon = 20;
+  static const double search = 46;
+  static const double searchTop = 6;
+  static const double searchBottom = 8;
+  static const double searchPad = 15;
+  static const double searchLine = 11;
+  static const double searchIcon = 16;
+  static const double searchGap = 10;
+  static const double calendarSide = 16;
+  static const double calendarTop = 6;
+  static const double month = 48;
+  static const double weekday = 32;
+  static const double day = 48;
+  static const double monthIcon = 22;
+  static const title = TextSpec(size: 22, weight: 650, height: 30 / 22);
+  static const text = TextSpec(size: 16, height: 26 / 16);
+  static const makeLabel = TextSpec(size: 15.5, weight: 600);
+  static const chosen = TextSpec(size: 15, weight: 500);
+  static const unset = TextSpec(size: 15);
+  static const orgInitial = TextSpec(size: 11, weight: 600);
+  static const name = TextSpec(size: 16);
+  static const monthName = TextSpec(size: 17, weight: 600, tabular: true);
+  static const weekdayName = TextSpec(size: 13);
+  static const date = TextSpec(size: 16, tabular: true);
+  static const chosenDate = TextSpec(size: 16, weight: 600, tabular: true);
+}
+
+abstract final class CommentMeasures {
+  /// The button beside a comment's time, which reaches past the row.
+  static const double more = 44;
+  static const double moreIcon = 20;
+  static const double moreTop = -10;
+  static const double moreEnd = -12;
+  static const double side = 16;
+  static const double top = 22;
+  static const double bottom = 24;
+  static const double gap = 22;
+  static const double face = 32;
+  static const double faceGap = 12;
+  static const double nameLine = 24;
+  static const double timeGap = 8;
+  static const double textTop = 2;
+  static const double boxTop = 18;
+  static const double boxMin = 50;
+  static const double boxRadius = 12;
+
+  /// With the 4 that an outlined field adds, the words start 14 inside
+  /// the border.
+  static const double boxSide = 11;
+  static const double boxPadding = 13;
+  static const double problemTop = 10;
+  static const double openHeight = 44;
+  static const double openSide = 14;
+  static const double openRadius = 12;
+  static const double openEnd = 10;
+  static const double openGap = 8;
+  static const title = TextSpec(
+    size: 22,
+    weight: 680,
+    height: 1.35,
+    letterSpacing: -0.015,
+  );
+  static const name = TextSpec(size: 15.5, weight: 600);
+  static const time = TextSpec(size: 13.5, tabular: true);
+  static const text = TextSpec(size: 16, height: 1.5);
+  static const box = TextSpec(size: 16);
+  static const note = TextSpec(size: 14, height: 1.5);
+  static const open = TextSpec(size: 15, weight: 550);
+}
+
+/// The screen of one task.
+abstract final class TaskScreenMeasures {
+  static const double bar = 64;
+  static const double orgStart = 48;
+  static const double end = 4;
+  static const double markGap = 7;
+  static const double headIcon = 18;
+  static const double more = 44;
+  static const double moreIcon = 24;
+  static const double side = 16;
+  static const double top = 22;
+  static const double bottom = 28;
+  static const double titleBottom = 8;
+  static const double label = 88;
+  static const double row = 44;
+  static const double valueGap = 9;
+  static const double face = 26;
+  static const double glyph = 18;
+  static const double chevron = 18;
+  static const double rowsBottom = 8;
+  static const double textTop = 16;
+  static const double cardTop = 20;
+  static const double cardRadius = 14;
+  static const double cardSide = 14;
+  static const double cardTopPad = 13;
+  static const double cardBottom = 16;
+  static const double cardText = 7;
+  static const double answerTop = 14;
+  static const double sectionTop = 20;
+  static const double section = 44;
+  static const double documentsTop = 8;
+  static const double commentsTop = 8;
+  static const double boxTop = 22;
+  static const double sheetTop = 10;
+  static const double sheetBottom = 6;
+  static const double sheetRow = 56;
+  static const double withdrawSide = 16;
+  static const double sheetSide = 20;
+  static const double sheetGap = 14;
+  static const double sheetIcon = 22;
+  static const double sheetScrim = 0.32;
+  static const double headSide = 4;
+  static const orgName = TextSpec(size: 15);
+  static const rowLabel = TextSpec(size: 15.5);
+  static const value = TextSpec(size: 15.5);
+  static const yours = TextSpec(size: 15.5, weight: 650);
+  static const text = TextSpec(size: 16, height: 1.55);
+  static const asker = TextSpec(size: 16.5, weight: 600);
+  static const heading = TextSpec(size: 17, weight: 650);
+  static const count = TextSpec(size: 15);
+  static const sheetName = TextSpec(size: 17);
+}
+
+abstract final class OrgFilterMeasures {
+  static const double target = 44;
+  static const double chip = 34;
+  static const double start = 13;
+  static const double end = 10;
+  static const double gap = 7;
+  static const double bottom = 2;
+  static const double chevron = 16;
+  static const double mark = 26;
+  static const name = TextSpec(size: 14.5, weight: 550);
+  static const count = TextSpec(size: 15, tabular: true);
+}
+
+/// Asking whether to share a task's documents too.
+abstract final class ShareMeasures {
+  static const title = TextSpec(
+    size: 20,
+    weight: 650,
+    height: 1.35,
+    letterSpacing: -0.02,
+  );
+  static const double listTop = 14;
+  static const double row = 52;
+  static const role = TextSpec(size: 14.5);
+}
+
+/// The list of whom to call, and the box a comment is changed in.
+abstract final class MentionMeasures {
+  static const double row = 52;
+  static const double shown = 4;
+  static const double side = 18;
+  static const double gap = 12;
+  static const double face = 32;
+  static const double top = 6;
+  static const double bottom = 2;
+  static const name = TextSpec(size: 16);
+
+  static const double dockTop = 6;
+  static const double listBottom = 8;
+  static const double dockBottom = 10;
+  static const double head = 44;
+  static const headWords = TextSpec(size: 14.5, weight: 600);
+  static const double headEnd = 4;
+  static const double stop = 20;
+  static const double boxMargin = 12;
+  static const double boxRadius = 18;
+  static const double boxPadding = 4;
+  static const double send = 44;
+  static const double sendRadius = 13;
+  static const double sendIcon = 20;
+  static const words = TextSpec(size: 16, height: 1.5);
+  static const double wordsStart = 12;
+  static const double wordsEnd = 8;
+  static const double wordsTop = 10;
 }

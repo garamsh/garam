@@ -103,3 +103,43 @@ func TestRegistration_IsHeldUntilReleasedAndSaveDoesNotWriteIt(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, got.Held)
 }
+
+func TestDrop_RemovesARegistrationWithAllKeptUnderItAndEveryChoice(t *testing.T) {
+	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	r := sqlite.New(db)
+	for _, id := range []string{"r1", "r2"} {
+		require.NoError(t, r.Add(t.Context(), registeredbot.Registration{
+			ID: id, Organization: "acme", Slug: id, Name: "Scout", State: registeredbot.StateActive,
+		}))
+		require.NoError(t, r.KeepMoved(t.Context(), id, registeredbot.MovedPage{ID: "p", Version: 1}))
+	}
+	// The organization's mail is a message of the hub, which is kept.
+	_, err = db.ExecContext(t.Context(), "INSERT INTO participants (id, kind, name, role) VALUES ('owner', 'person', 'Owner', ''), ('b1', 'bot', 'b1', '')")
+	require.NoError(t, err)
+	_, err = db.ExecContext(t.Context(), "INSERT INTO messages (id, sender, recipient, body, sent_at) VALUES ('m1', 'owner', 'b1', 'hi', 1)")
+	require.NoError(t, err)
+	require.NoError(t, r.AddMail(t.Context(), "r1", "m1", "remote-1", true))
+	require.NoError(t, r.Choose(t.Context(), registeredbot.Kept{Organization: "acme", Seat: "s1", Version: 1}))
+
+	require.NoError(t, r.Drop(t.Context(), "r1"))
+	require.NoError(t, r.DropChoices(t.Context()))
+
+	all, err := r.List(t.Context())
+	require.NoError(t, err)
+	require.Len(t, all, 1)
+	assert.Equal(t, "r2", all[0].ID)
+	moved, err := r.MovedMemory(t.Context(), "r1")
+	require.NoError(t, err)
+	assert.Empty(t, moved)
+	moved, err = r.MovedMemory(t.Context(), "r2")
+	require.NoError(t, err)
+	assert.Len(t, moved, 1)
+	_, chosen, err := r.Choice(t.Context(), "acme", "s1")
+	require.NoError(t, err)
+	assert.False(t, chosen)
+	var messages int
+	require.NoError(t, db.QueryRowContext(t.Context(), "SELECT count(*) FROM messages").Scan(&messages))
+	assert.Equal(t, 1, messages, "the chat stays")
+}

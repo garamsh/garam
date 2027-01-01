@@ -11,6 +11,7 @@ import (
 	"time"
 
 	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
+	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/operator/internal/keypins"
 )
@@ -58,6 +59,10 @@ type Place struct {
 	// gateway that reads it: a Bot's service is then held unavailable, and what the Bot declares it may
 	// reach is not applied (bot ADR 0108).
 	EgressHost EgressHost
+	// Boxes is set at a place whose workspaces are given placeholders, and the tokens to the gateway as a
+	// container of the bot's body asks for one (bot ADR 0153 decision 11). Nil, a workspace is given its
+	// tokens.
+	Boxes Boxes
 	// Providers names the model providers of the place's cluster, whose names a service cannot take. Nil,
 	// none is.
 	Providers ProviderNames
@@ -153,6 +158,9 @@ type Config struct {
 	// workspace is made at. The sweep deletes a gone Bot's workspace at any of them.
 	Places   map[string]Place
 	Provider string
+	// Engines is set where bodies are on, and nil where they are off: each Bot is then served the harness it
+	// declares.
+	Engines *Engines
 	// DefaultResources are what a workspace is given of each resource its Bot asks none of, each more
 	// than zero.
 	DefaultResources workspace.Resources
@@ -189,6 +197,12 @@ type Service interface {
 	// gone, deletes the workspaces of Bots that are gone, and writes each Bot's Available condition, until
 	// ctx ends (DIAL-3, DIAL-4, PIN-1, ADR 0099 decision 6, interface 9 REP-3).
 	Run(ctx context.Context) error
+	// Tool answers the tool name as WS-1 answers it now to the Bot of uid at the place provider, and false
+	// where it does not. Its error says that it cannot be told now.
+	Tool(ctx context.Context, bot Bot, uid, provider, name string) (PlaceTool, bool, error)
+	// Endpoints answers the tools WS-1 answers the Bot of uid at the place provider, each with its address at the
+	// tool proxy, and none for a Bot that is not that one. Its error says that they cannot be told now.
+	Endpoints(ctx context.Context, bot Bot, uid, provider string) ([]access.Tool, error)
 }
 
 type service struct {
@@ -206,7 +220,11 @@ type service struct {
 	dials      *dials
 	reads      *reads
 	sweeper    *sweeper
-	unnamed    *unnamed
+	// calls are those served now, and settled the workspace the last pass over the Bots' engines came to, empty
+	// where it came to all.
+	calls   *calls
+	settled workspace.Name
+	unnamed *unnamed
 	// pinsFailed is whether the last recheck of the pins failed.
 	pinsFailed atomic.Bool
 }
@@ -221,6 +239,9 @@ func NewService(cfg Config) (Service, error) {
 	}
 	if _, runs := cfg.Places[cfg.Provider]; !runs {
 		return nil, fmt.Errorf("workspaces are made at the provider %q, which is none of Places", cfg.Provider)
+	}
+	if err := cfg.Engines.check(cfg.Places); err != nil {
+		return nil, err
 	}
 	if d := cfg.DefaultResources; d.CPU == 0 || d.MemoryBytes == 0 || d.DiskBytes == 0 {
 		return nil, errors.New("DefaultResources names a CPU, a memory and a disk, each more than zero")
@@ -290,6 +311,7 @@ func NewService(cfg Config) (Service, error) {
 		dials:      newDials(cfg.MaxDials, cfg.Now),
 		reads:      newReads(),
 		sweeper:    newSweeper(),
+		calls:      newCalls(),
 		unnamed:    newUnnamed(),
 	}, nil
 }
@@ -336,6 +358,9 @@ func (s *service) Run(ctx context.Context) error {
 	every(s.cfg.SweepEvery, bounded(s.cfg.SweepEvery, func(ctx context.Context) { s.sweep(ctx, 0) }))
 	every(s.cfg.PluginsEvery, bounded(s.cfg.PluginsEvery, s.syncPlugins))
 	every(s.cfg.PluginsEvery, bounded(s.cfg.PluginsEvery, s.syncEgress))
+	if s.cfg.Engines != nil {
+		every(s.cfg.PluginsEvery, bounded(s.cfg.PluginsEvery, s.syncEngines))
+	}
 	<-ctx.Done()
 	loops.Wait()
 	return ctx.Err()

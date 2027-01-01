@@ -109,7 +109,7 @@ func (o *office) keep(store bottool.HeldStore, own app.OwnComments) {
 	comments := app.NewBotComments(o.home, own, tasks, o.folk)
 	comments.Through(o.comments)
 	coworks := bottool.Coworks{
-		Personal: cowork, PersonalTasks: bottool.PersonalTasks{Service: tasks, Cowork: cowork}, PersonalComments: comments,
+		Personal: cowork, PersonalTasks: bottool.PersonalTasks{Store: o.home.TaskRecords(), People: o.folk, Cowork: cowork}, PersonalComments: comments,
 	}
 	registered := func(_ context.Context, bot string) (bool, error) { return bot == "reg", nil }
 	o.held = bottool.NewHeldTasks(store, coworks, registered, func(_ context.Context, bot, to string) error {
@@ -641,7 +641,7 @@ func TestHeldComments_AreMadeOnceAsTheyWereWritten(t *testing.T) {
 	assert.Equal(t, []string{"mira", mention("noor"), "Ship"},
 		[]string{list.Comments[0].Author, list.Comments[0].Body, list.Threads[0].Place.Quote})
 	inbox := o.call(t, "noor", bottool.ListInbox, map[string]any{})
-	assert.Equal(t, 1, strings.Count(inbox.Text, `"kind":"mentioned"`), inbox.Text)
+	assert.Equal(t, 1, strings.Count(inbox.Text, `"what":"mentioned"`), inbox.Text)
 }
 
 // TestHeldComments_MadeAndNotKeptAsAllowedSayJustThat holds that a
@@ -750,8 +750,8 @@ func TestBotComments_TheInboxTellsOfMentionsAndReplies(t *testing.T) {
 	type inbox struct {
 		Mail    []any
 		Notices []struct {
-			ID, Kind, Page, Thread string
-			Unshared, Read         bool
+			ID, Kind, What, Page, Thread string
+			Unshared, Read               bool
 		}
 	}
 	read := func(unread bool) inbox {
@@ -763,7 +763,7 @@ func TestBotComments_TheInboxTellsOfMentionsAndReplies(t *testing.T) {
 	}
 	all := read(true)
 	require.Len(t, all.Notices, 2)
-	assert.Equal(t, []string{"mentioned", "replied"}, []string{all.Notices[0].Kind, all.Notices[1].Kind})
+	assert.Equal(t, []string{"mentioned", "replied"}, []string{all.Notices[0].What, all.Notices[1].What})
 	assert.Equal(t, began.ID, all.Notices[1].Thread)
 	opened := o.lists(t, map[string]any{"thread": all.Notices[1].Thread, "unshared": all.Notices[1].Unshared})
 	assert.Len(t, opened.Said, 2)

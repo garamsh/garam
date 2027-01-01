@@ -22,6 +22,8 @@ export interface TaskSummary {
   // The moves the reader may make, as garam says.
   moves: readonly string[];
   deletes: boolean;
+  // One of the reader's own, which no organization has.
+  personal?: boolean;
 }
 
 export interface Question {
@@ -32,6 +34,8 @@ export interface Question {
   at: string;
   // Whether the reader is the one to answer.
   yours: boolean;
+  // Whether somebody outside the organization may have had words in it.
+  outside?: boolean;
   outcome?: Outcome;
 }
 
@@ -50,7 +54,11 @@ export interface TaskDetail extends TaskSummary {
   unreadable?: boolean;
   links: readonly string[];
   questions: readonly Question[];
+  // Whether there are questions that are not here, the latest asked.
+  moreQuestions?: boolean;
   comments: readonly Comment[];
+  // Whether the reader may change the day it is due.
+  redates: boolean;
   // Whether the reader may link a page.
   writes: boolean;
   // Whether the reader may give it to a bot of their own.
@@ -60,7 +68,14 @@ export interface TaskDetail extends TaskSummary {
 export interface TaskRead {
   tasks: readonly TaskSummary[];
   // The organizations or places that could not be read, by name.
-  unread: readonly { id: string; name: string; why: "failed" | "old" }[];
+  unread: readonly {
+    id: string;
+    name: string;
+    // `moving`: its tasks are being moved, and reading again after
+    // retryAfter seconds may answer them.
+    why: "failed" | "old" | "moving";
+    retryAfter?: number;
+  }[];
 }
 
 // A linked page the assignee cannot read and the giver may share.
@@ -81,4 +96,9 @@ export interface Draft {
   due?: string;
   links: readonly string[];
   buttons: readonly AskButton[];
+  // Whether it is made as one of the reader's own.
+  personal?: boolean;
 }
+
+// One a task may be given to, and whether that is the reader.
+export type Assignable = Sender & { you?: boolean };

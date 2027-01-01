@@ -65,8 +65,8 @@ export function ExportDialog({
   node,
   close,
 }: {
-  cowork: CoworkSpace;
-  node: CoworkNode;
+  cowork: Pick<CoworkSpace, "exportPage">;
+  node: Pick<CoworkNode, "id" | "name">;
   close: () => void;
 }) {
   const t = useT();

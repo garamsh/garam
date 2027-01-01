@@ -2,12 +2,14 @@ package account
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/bot/api/hubtool"
+	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/lib/errorx"
@@ -29,6 +31,20 @@ func TestTaskRefusals_AreTheWordsEveryPlaceTellsABot(t *testing.T) {
 		assert.Contains(t, known.Error(), said, code)
 		codes = slices.DeleteFunc(codes, func(c string) bool { return c == code })
 	}
+	// The task routes' refusals are told by their code alone.
+	codes = slices.DeleteFunc(codes, func(code string) bool {
+		if !strings.HasPrefix(code, "task.") {
+			return false
+		}
+		said, _ := hubtool.Worded(code)
+		told := taskRefused(refused{err: errorx.New(errorx.KindUnknown, "SYSTEM: act"), code: code})
+		if code == codeTaskMoved {
+			assert.ErrorIs(t, told, tasktool.ErrMoved)
+		} else {
+			assert.Equal(t, said, told.Error(), code)
+		}
+		return true
+	})
 	assert.Empty(t, codes, "codes this app has no refusal for")
 	assert.Equal(t, message.ErrDenied.Error(), hubtool.ErrDenied.Error())
 	assert.Equal(t, message.Material, hubtool.Material)

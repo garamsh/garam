@@ -19,8 +19,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
 
 - Go packages in `garam-desktop/internal/`, run in the app's process,
   over one SQLite database of the local user's (decision 1). The hub
-  listens on no network, a connector's sign-in included (ADR-0222
-  decision 2), and does nothing while the app is closed.
+  listens on no network but for the one Notion sign-in, on 127.0.0.1
+  while it waits (ADR-0483 decision 16; GitHub's is by the device flow,
+  ADR-0222), and does nothing while the app is closed.
 - Domain packages carry no Wails or daemon type, so another host can
   take them (decision 2).
 
@@ -433,6 +434,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
       comment for its page and for whoever began its conversation, and a
       task for its own. Each of them must be shown now, and have been
       shown as it wrote.
+    - Once the personal tasks have moved, a task is read off its record
+      and not its page: a held move of it, a held comment on it and the
+      owner's turn on it tell of every bot in the record, as each wrote
+      there.
     - Where that cannot be read, a send is held no more, or its page is
       an organization's, no device is told of it.
   - **A word waits for the bots' daemon** where that does not answer yet,
@@ -658,6 +663,21 @@ The app around them is [desktop-app.md](./desktop-app.md).
   the refusal shows ran no tool, is made again; where no refresh token is kept or GitHub no longer accepts
   it, the connector needs signing in again, which its card offers, and
   signing in again keeps its identifier and the bots given it.
+- A Connect row for Notion beside GitHub's signs the owner in to
+  Notion's remote MCP server, `https://mcp.notion.com/mcp`, by a code
+  with PKCE (ADR-0483 decision 16). For each sign-in
+  `internal/connectors/oauth/` opens a listener on 127.0.0.1 at a port
+  the system picks, registers a public client redirecting to it
+  (RFC 7591) and opens Notion's page in the system's browser. The first
+  return bearing the sign-in's `state` is taken and checked to name
+  Notion as its issuer; another state, or a second return, is refused.
+  The listener closes at that return, at a cancel, when a newer sign-in
+  replaces this one, or after 10 minutes. The registered client's
+  identifier is kept in the keyring with the tokens, which renew and are
+  removed as GitHub's are. The page shows a dialog while it waits and
+  says there why a sign-in did not connect. Notion's search can reach
+  other apps connected to that Notion, and a call believed read-only
+  still sends its search words out.
 - The hub lists a connector's tools (name, description and the JSON
   Schema of their arguments) and calls one with arguments, through
   `internal/connectors/mcp/` over MCP's streamable HTTP transport
@@ -969,9 +989,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
   the Cowork's twelve (`find_in_cowork`, `read_node`, `create_page`,
   `edit_node`, `schedule_meeting`, `write_meeting_notes`,
   `post_in_room`, `recall`, `read_memory`, `remember`, `revise_memory`
-  and `forget`) and its nine of tasks (`list_tasks`, `read_task`,
+  and `forget`) and its ten of tasks (`list_tasks`, `read_task`,
   `give_task`, `take_task`, `update_task`, `ask_about_task`,
-  `answer_task`, `return_task` and `finish_task`; the list is
+  `answer_task`, `return_task`, `finish_task` and
+  `comment_on_task`; the list is
   [bots.md](./bots.md)'s). The sender is the Bot the call came
   from and the task the daemon names, never an argument, and each send
   goes through the same `Send` as the owner's, so a bot reads why one
@@ -1037,7 +1058,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
   only reads, at a service garam lists.
   - A call that waits is a card of kind `call` in the hub's database
     with the connector, its address, the tool and the arguments, 64 KiB
-    at most and 20 to a bot. It is asked only from a task of the owner's
+    at most and 20 to a bot; one nested past 32 levels, or past 256 KiB
+    written out, is refused. It is asked only from a task of the owner's
     chat that nobody asked to stop; elsewhere the call is refused. A
     tool's name is 128 characters at most, of letters, digits and
     `_ . / -`. The bot goes on once the last card of its turn is
@@ -1057,10 +1079,24 @@ The app around them is [desktop-app.md](./desktop-app.md).
     or 7 days passed. It begins no turn: the bot is told it was denied as
     not answered with the next answer or the owner's next message.
   - Arguments, answers and what a message told of them are deleted 30
-    days after the call ended.
+    days after the call ended; where the call stood stays. One that was
+    handed over and not heard from is never said to have been refused or
+    stopped, also where a later try was not sent.
   - What a connector answers marks the turn as outside words.
-  - No screen sets the value or draws the card, and no other device is
-    told of one.
+  - No screen sets the value, so no call waits for a press yet. A bot's
+    page lists the connectors it has, with the sign-in one needs or, for
+    a bot that runs without isolation, with that it uses it without
+    asking; one an organization blocks says that in place of the rest; the
+    owner's others are added from there. The arguments are
+    kept with each name once and sent as kept, and the card draws each
+    with a mark for every character that is invisible or turns text. The
+    card is one part of `lib/design/src/chat/card/`, which the chat and
+    the Inbox draw; it has the buttons of its state alone, none of which
+    changes the value. A card an organization keeps is not drawn yet, and
+    no other device is told of one. Under an organization bot's answer,
+    on its card, which the Inbox opens too, stands "Content from" with each
+    service the platform names for it, as its logo where the app has one
+    and its name elsewhere; only an `https` address is a link.
 - **A bot asks its owner with one tool, `ask_in_chat`**
   ([ADR-0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)).
   `internal/ask/` keeps each question as a card in the hub's database.
@@ -1070,9 +1106,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
     apart, and a unique index holds a bot to one.
   - `choose` carries the bot's labels, `contact` IDs among those the bot
     can write to, and `connector` points at the request for that
-    connector. A registered bot is offered `choose` and `contact`, on no
-    task. With a `task` the question is asked on the task page (ADR 0377
-    decision 4), and the card draws that question.
+    connector. A registered bot is offered `choose` and `contact`. No
+    card names a task (ADR 0475 decision 8).
   - `skill` offers one to three skills the asking bot is not given: the
     owner's own and those of garam's public list, which `find_skills`
     finds by the words of a piece of work and answers without their
@@ -1390,11 +1425,11 @@ refuse such a bot when they are built (decision 16).
     earlier release keeps it, reads as marked. What a turn wrote before
     marks were kept (migration 0093) has none, though the turn read
     outside content.
-  - A connector's or a web answer is no hub tool's and marks nothing,
-    and what a shell writes is not marked. **Decided, not built: a
-    connector's answer marks the turn as a hub's tool does**
+  - A web answer is no hub tool's and marks nothing, and what a shell
+    writes is not marked. A connector's answer marks the turn as outside
+    words, and the turn keeps its tools
     ([ADR-0483](./adr/0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)
-    decision 12), and the turn keeps its tools.
+    decision 12).
   - A message between the owner's bots wakes its recipient, where both
     are of this PC, registered with no organization and isolated, and
     the message has no mark, and the recipient's owner has not turned
@@ -1616,6 +1651,14 @@ refuse such a bot when they are built (decision 16).
     tools and no other, and only while its run lasts.
   - Each run has a key of its own in memory, and its calls to garam
     present the token taken with it, never the bot's other one.
+  - A take says `outside: false`
+    ([ADR-0481](./adr/0481-work-given-inside-an-organization-starts-its-bot-with-the-bots-own-tools-as-far-as-who-asked-may-and-outside-words-stay-restricted.md))
+    where no Bot is kept for the task and the bot, or the kept one is
+    recorded as holding no outside words, and nothing otherwise. Every
+    tool of an errand is answered by garam, so garam knows what comes in,
+    but for the owner's own skill files; a tool answered by this PC alone
+    would have the take say nothing. No call raises the mark during a run:
+    nothing of the PC's comes in then.
   - One press is one run. The PC says every 30 seconds that a run goes
     on and tells garam of one that failed. As the app starts, and before
     it takes any, it tells garam of each run it holds no key of.
@@ -1778,7 +1821,9 @@ hub decides is how a bot reaches them:
   reaches a workspace (decision 16). A service with a device flow is
   signed in to with it, through a public client the garamsh
   organization registers, and its refresh token is in the keyring too
-  (ADR-0222). An organization's apps stay with
+  (ADR-0222); one without is signed in to by a code with PKCE through a
+  client registered for the sign-in (ADR-0483 decision 16). An
+  organization's apps stay with
   [bot ADR 0038](../../bot/docs/architecture/adr/0038-garam-brokers-external-apps-through-one-official-app-per-service-scopes-in-garam-iam-and-short-narrowed-tokens.md).
 - A secret is a value in this PC's keychain that the hub, or the PC's
   egress gateway in place of the bot's stand-in, sends for a bot given
@@ -1947,8 +1992,64 @@ hub decides is how a bot reaches them:
   the key opens other files. The package also makes a task, moves it, keeps
   its questions and answers, each participant's "later" and notices, by
   `lib/task`'s rules; whom a call names, its caller checks. A move or an
-  answer sent again under its key or to its question is kept once. The
-  screens and the bots' tools still read and write the pages' tasks.
+  answer sent again under its key or to its question is kept once. Who
+  is accountable for a task is changed by whoever asked for it or is
+  accountable, and not by its assignee
+  ([ADR 0486](./adr/0486-who-is-accountable-for-a-task-is-changed-by-whoever-asked-for-it-or-is-accountable-and-not-by-its-assignee.md)). The
+  bots' tools write the records, and the screens still read the pages'
+  tasks.
+- **Built: the service over both spaces' tasks.** `app.WorkTaskService` answers an organization's tasks by garam's
+  task operations as the signed-in person, and the personal ones from
+  `personaltask.Store` in the same shape, `internal/worktask`'s. It lists
+  both together, and where the organizations are not read it says so and
+  answers the personal ones. None of its organization calls falls back to
+  the Cowork's task operations, so one whose tasks are not moved, or are
+  being moved, answers 503 `cowork.tasks_moving` and the screens say its
+  tasks are being moved and read again after the time garam names
+  ([ADR-0497](./adr/0497-an-organization-whose-tasks-are-not-moved-answers-as-one-being-moved-does.md)).
+  **No task is written by both services:** until a copy of this PC's
+  pages has been made whole (`app.TaskMoving.Moved`) the new one answers
+  no personal task, and from then on `app.CoworkTaskService` refuses every
+  write of one with 410 `app.update_needed`; an organization's are
+  refused so by garam.
+- **Built: the Tasks screen.** The menu's Tasks row mounts
+  `lib/design/task-pages` over that service (`frontend/src/tasks`): an
+  organization's tasks with the moves, comments, a page to link and a
+  bot of the person's to give one to. The person's own tasks are listed
+  among them in every organization, each marked and filterable as
+  theirs, and a new task is either: the organization's unless the list
+  is filtered to their own, and what is chosen stays once the task is
+  made. A new task and a new message are written in one window in the
+  middle of the screen, whatever opens it (`lib/design`'s
+  `ComposeWindow`), and what was written stays until it is sent or given
+  up. In no organization the row follows
+  the person's five and lists their own alone. The list is joined on
+  this PC: a call about one of their own tasks names no organization,
+  and finding is done over the tasks already read. A task links a page
+  and shares nothing by itself; the person is asked for each page, and a
+  yes adds the assignee to that page's shares and leaves the others. A
+  task given to a bot of this PC wakes its errands. **Not built:**
+  linking a page to a task of the person's own; and the screens over the
+  pages are still here.
+- **The Inbox's core.**
+  `app.MyInboxService` answers garam's rows of the signed-in person and
+  this PC's in one list, newest first, and sets the three marks: garam's
+  through garam, and those of a row whose ID starts `pc:` in the hub
+  database's `inbox_marks`. A row with an open question is not put away
+  (`inbox.your_turn`). Of its own it makes the rows of the personal
+  tasks (`inbox.Tasks`): one for each move and comment of another's, read
+  off the records. It makes a row too for each thing on this PC that
+  waits for the owner, as a card, a held send, a request or a seat, and
+  for a comment on a page of this PC's.
+- **The Inbox's screen** (`lib/design` `arrivals`) lists what waits for
+  the reader, then what else came, then what is done. Every task the
+  reader is the assignee of that is not done, but one another person
+  reviews, is in the first, by its rows or, where it has none, by the
+  task itself, so beginning one, setting it to wait on something outside
+  or putting its row away does not take it from the list; one put off
+  stays off until its time. The menu's number still counts rows alone;
+  **decided, not built:** it is the number of lines listed there
+  ([ADR-0499](./adr/0499-the-inboxs-number-is-how-many-lines-the-persons-turn-lists.md)).
 - **The tools for messages, contacts, the Cowork, comments and a bot's
   memory are `bot/api/hubtool`'s**, which a cluster's connector serves
   too
@@ -2029,12 +2130,12 @@ hub decides is how a bot reaches them:
     personal Cowork, which it could not see.
 - **Tasks in the Inbox are decided and not built**
   ([ADR 0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)).
-- **A bot takes part in a page's conversations through four tools**
+- **A bot takes part in a page's conversations through three tools**
   ([ADR 0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md),
   [ADR 0382](./adr/0382-a-bot-of-a-pc-reads-what-is-said-on-a-shared-personal-pages-copy-and-writes-on-its-pc-alone.md)):
-  `list_comments`, `comment_on_page`, `resolve_conversation`, which
-  reopens one too, and `mark_notices_read`. `bottool.Comments` is what
-  they work over: `app.BotComments` for the personal Cowork and
+  `list_comments`, `comment_on_page` and `resolve_conversation`, which
+  reopens one too; `mark_notices_read` marks what `list_inbox` told.
+  `bottool.Comments` is what they work over: `app.BotComments` for the personal Cowork and
   `account.BotComments` for an organization's. garam-server does not
   serve the organization's side yet, and a list from a server that
   answers no conversations is refused as unsupported.
@@ -2077,16 +2178,27 @@ hub decides is how a bot reaches them:
     again is held to the rule of the same task. One cut short on a page
     whose comments do not open is answered as `unknown` until they do,
     and stops nothing else that waits. The Inbox lists them.
-- **`list_inbox` answers a bot's notices beside its mail**: who
-  mentioned it, who replied where it wrote, and what a task tells it,
-  from `document.TaskService` for the personal Cowork and from
-  `listBotCoworkNotices` for an organization's. They are read when the
-  bot looks and at no other time, so none starts a task. A page in the
-  trash or deleted, or one the organization no longer lets the bot read,
-  tells nothing and its conversations do not open.
-  One list of one shape, from `listBotInbox`, is decided in place of the
-  notices and not built
-  ([ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)).
+- **`list_inbox` answers the rows of a bot's Inbox beside its mail**
+  ([ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)
+  decisions 9 and 13), under `notices`, each with its kind, what
+  happened, what it links and whether it waits for the bot, and
+  `mark_notices_read` marks them. They are answered whether the bot's
+  Cowork is on or off, read when the bot looks and at no other time, so
+  none starts a task. At most 50 are answered, those that wait for the
+  bot kept before the others. A registered bot's are `listBotInbox`'s,
+  without the rows of the mail that is listed as mail, so an email's row
+  stays, read over at most three pages and marked through
+  `markBotInbox`. It reads them with a delegated token for
+  `iam:task.read` and `iam:document.read`, the latter for the words of a
+  page's row, and with the former alone where it is given no such token.
+  Each says where its sender stands as the platform does. A personal
+  bot's are what its owner's pages tell it and, once the tasks have
+  moved, the rows of the personal tasks it is in now, in place of what
+  the pages that became them told (`inbox.Tasks` read as the bot); it
+  marks those in `inbox_marks` under its own key, and the move starts
+  read what does not wait for it. The words of a row of a personal task
+  or page are held from its bot as those of a list are, a line by who
+  wrote it: a row of an answer says the question answered.
 
 ## Organizations
 

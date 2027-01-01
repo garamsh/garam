@@ -18,8 +18,8 @@ again. It links to no PC, and says so on Home and Chat.
   the name a person reads is `garam`. It is built for the iPhone alone,
   not the iPad.
 - **Folders by subject under `lib/`**: `app`, `home`, `chat`, `cowork`,
-  `auth`, `settings`, `host`, `design`, and `l10n` for the Korean and
-  English words.
+  `auth`, `settings`, `host`, `tasks`, `inbox`, `api`, `design`, and
+  `l10n` for the Korean and English words.
 - **Every screen reaches a PC's data through one port,**
   `HostPort` (`lib/host/`). `lib/main.dart` is the composition site and
   gives it the implementation of a phone that no PC has approved, or in
@@ -429,10 +429,22 @@ again. It links to no PC, and says so on Home and Chat.
   build for Android, an unsigned one for iPhone and pictures from an
   iPhone simulator. It runs what the app seals with on an Android 11
   emulator and in the simulator. It keeps pictures and no build.
-- **Decided, not built: the phone has an Inbox and tasks**
+- **The Inbox and tasks are garam's, read over the session the person
+  signed in with**
   ([ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)),
-  by the same operations and rows as the desktop. The web has neither.
-
+  by the same operations and rows as the desktop. `InboxPort`
+  (`lib/inbox/`) reads `listMyInbox` and marks rows read, `TasksPort`
+  (`lib/tasks/`) reads and writes tasks, and `lib/api/` is what both ask
+  through. Nothing read is kept on the phone but the marks on an
+  organization's mail (below), and neither a log nor an error holds an
+  ID or a word of it. The web has neither.
+- **A list is read a page at a time,** the next once its end is in
+  sight, and again when the app returns to the front, when Home is
+  chosen and when a screen over it closes. Nothing asks by the clock.
+- **Nothing is not the same as not there.** A server that answers 404,
+  and an organization it answers as unavailable, are said to have none
+  yet; one that answers slowly is named; and a list that cannot be read
+  says so, over what the PC holds.
 - **What it encrypts with is listed in
   [mobile-cryptography.md](./mobile-cryptography.md).**
 - **Licences are read from Flutter's `LicenseRegistry`.** Settings lists
@@ -442,11 +454,128 @@ again. It links to no PC, and says so on Home and Chat.
   with remote use.
 - **The icon and the launch screen are drawn in `icon/`**; the two
   systems' resources are made from those files.
-- **Tasks are read through their own port,** `TasksPort` (`lib/tasks/`),
-  since they are garam's and no PC's
-  ([ADR-0475](adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)).
-  A build with no `TasksPort` has no way to the task screen, which is
-  every release until a port that reads them from garam is composed.
+- **A build with no `TasksPort` has no way to the task screens,** and
+  one with no `InboxPort` lists no news. A release composes both
+  (`lib/main.dart`).
+- **Home lists the person's turn, then what else came**
+  (ADR-0496, which [#4105](https://github.com/garamsh/garam/pull/4105)
+  records). The turn is what waits on the PCs, the Inbox's rows that are
+  the person's, and every task the port says is in their turn that no
+  row stands for, newest first. The rows of one thing are one line, but
+  two open questions are two. The bot seats that wait on the person are
+  lines of it too (below). A line opens its task's question, its
+  comment or its organization's page, and opening it marks it read; a
+  row of a kind the build does not know draws its title alone and opens
+  nothing. A question or a request that ended before the person read
+  it stays in the news until it is read, which pressing it does even
+  where the phone has nothing to open. News is counted only where
+  every page was read. The header leads to every task.
+- **The number of the person's turn is garam's count** of the lines
+  that are theirs (`yours`,
+  [ADR-0499](./adr/0499-the-inboxs-number-is-how-many-lines-the-persons-turn-lists.md)),
+  with what waits on the PCs and the seat lines the phone adds. A task
+  is not added to it a second time; only where garam's list was not
+  read are the person's tasks counted on the phone. The header and the
+  Home button ask one function (`lib/inbox/inbox_sections.dart`).
+- **A held line is put off or finished** (`lib/inbox/line_actions.dart`):
+  until tomorrow or next week at nine by the phone's clock, moved to
+  done, which marks it read, or marked unread. A line with an open question, or for an
+  unfinished task assigned to the person, is not moved to done, and a
+  line the PC or a seat holds has none of these.
+- **One organization is looked at alone** on Home and the task list, by
+  a person in more than one. What waits on a PC is of no organization
+  and shows under all of them.
+- **A bot seat is answered on the phone** (`SeatsPort`, `lib/seats/`).
+  garam writes no Inbox row for one, so the phone reads the person's
+  seats and each organization's, as the web does, and
+  `lib/seats/seat_rows.dart` alone makes lines of them; a server row
+  that links the seat's GRN stands in its place. An organization whose
+  seats cannot be read is named, and one that refuses them to this
+  person is not. An application is approved with the rights shown and
+  left on, and no approval is sent while they are unread; an older
+  app's application gets none and says so. A seat asked of the person
+  is only declined here. A refused answer reads the seat again and is
+  not sent again by itself.
+- **While an organization's tasks are being moved**
+  (`cowork.tasks_moving`) the task screens say so, and the other
+  organizations' tasks still list.
+- **A bot's card is answered on the phone where it asks for a choice**
+  (`CardsPort`, `lib/cards/`). A card's row opens it; its words are
+  read as plain outside words. A press sends one of its choices or the
+  words written, with the revision read, and nothing else is sent; the
+  card is read again after it. A kind the phone knows and does not
+  answer says to answer it on the desktop, and only one it does not know
+  asks for an update. Under its words it names the services whose
+  content was read and ask for it (`contentFrom`), in every state, and
+  leads only to an `https` address, once the person said so.
+- **An organization's mail is a line of the Inbox,** put together as
+  the desktop does: `listMyOrgMail` of each organization, the last
+  year's, beside the Inbox's rows. garam holds no mark for it, so read,
+  done and put off are kept on the phone by account
+  (`lib/inbox/mail_marks.dart`), may differ from the desktop's and are
+  cleared at sign-out. Its line's ID is the phone's alone and is never
+  sent to the Inbox. Mail that cannot be read is said, and the rest
+  lists.
+- **A comment is read as its line is opened** (`CommentsPort`,
+  `lib/comments/`), since a row holds no copy of the words: the page's
+  conversation the comment is in, found among the page's latest comments
+  where the row does not name it, or the task's comments. One that is
+  deleted is said to be gone, and one older than a page answers at once
+  to be read in the document. The box to reply in is there where the
+  person's rights on the page reach a comment and the conversation is
+  open, and on any task they read. A reply is sent once: where no answer
+  came the words stay in the box and the conversation is read again. A
+  task's comment goes under an ID kept while the words are the same; a
+  page takes none. A named person is drawn as words alone, and a link
+  opens as one on a page does. A page's comment leads to the page, and
+  a task's to the task's screen. The copy of a personal page does not
+  open.
+- **A comment is changed and deleted on the task's screen,** by the one
+  who wrote it; whoever asked for the task may also delete another's. A
+  change is written apart from a new comment, whose words are kept, and
+  one that did not go keeps its own. A reply calls a person or a bot by
+  name: on a task, those in the task; on a page, the organization's
+  members and bots. Whom the server did not tell is said.
+- **A task has one screen** (`TasksPort.open`, `lib/tasks/`), which
+  every row of a task opens: its state, assignee, requester, due date,
+  words, question, linked documents and comments. It offers only what
+  the contract says this person may do. It takes, hands back with a
+  reason, finishes and reopens it; gives it to another; sets or clears
+  the due date; links and unlinks a document; and deletes it after
+  asking once. A change whose answer is lost, or that finds the task
+  changed, is said and the task read again. The task and its comments
+  are dropped when the app locks. A linked document opens as its page,
+  and one the person cannot read is said to be one. Handing a
+  task to the person's own bot is not offered, the phone having no place
+  for what the bot then asks.
+- **Its title and words are changed on a screen of their own,** saved
+  over the version that was read: one changed meanwhile keeps what was
+  written and says so, and closing with changes asks first. A question
+  the person asked and nobody answered can be taken back, after asking
+  once.
+- **Sharing the linked documents is asked, never done by itself,** after
+  a task is made, given or linked, of those its assignee cannot read and
+  the person may share. Sharing adds the assignee as an editor of that
+  page alone and keeps everyone else's role and reach; where the task
+  has since left them, nothing is shared.
+- **A question a notification or Home opens has a screen of its own**:
+  the buttons it came with, each by its kind and with its note, a box
+  for other words, what it was answered with once it has an answer, the
+  titles of the linked documents, which open nothing there, and a way
+  to the whole task. Where
+  words from outside the organization are in the question, or that
+  cannot be told, a line says so; a question that cannot be read is
+  asked for again. The port answers as `answerTaskQuestion` takes it,
+  one button's place or words, and names a task by its organization and
+  ID.
+- **A task is made on a screen of its own** as `createTask` takes it, by
+  a person who has an organization and into one of theirs; a personal
+  task is a PC's record and the phone cannot make one. Only the title
+  and the assignee are asked for. With a button the body is the
+  question, which goes to another than the maker. The screen draws the
+  ID and keeps it while what is sent is the same, so a lost answer is
+  asked for again without a second task. What is written is kept
+  nowhere, and closing the screen drops it.
 
 ## Rationale
 

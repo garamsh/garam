@@ -27,6 +27,8 @@ import {
 import { orgColor, orgInitial } from "@garam/design/lib/org-color";
 import { stubCore } from "../testing/stubCore";
 import { taskCalls } from "../core/tasks";
+import { workTaskCalls } from "../core/workTasks";
+import { myInboxCalls } from "../inbox/arrivalsPort";
 import { coworkNode, fakeCowork } from "../testing/stubCowork";
 import { NodeType } from "../core/coworkCore";
 import { organizationsOf } from "../testing/stubOrganization";
@@ -37,6 +39,7 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 const orgs = [
@@ -83,7 +86,7 @@ const eight = Array.from({ length: 8 }, (_, i) => ({
   name: `Org ${i + 1}`,
 }));
 const upper = ["Chat", "Inbox", "My bots", "My documents", "Skills"];
-const lower = ["Teams", "Cowork"];
+const lower = ["Teams", "Tasks", "Cowork"];
 
 test.each([
   ["no", []],
@@ -92,7 +95,9 @@ test.each([
 ])("draws the menu of a person in %s organization", async (_, joined) => {
   await show(stubCore({ ...organizationsOf(joined, joined[0]?.id ?? "") }));
 
-  expect(rows()).toEqual(joined.length ? [...upper, ...lower] : upper);
+  expect(rows()).toEqual(
+    joined.length ? [...upper, ...lower] : [...upper, "Tasks"],
+  );
   expect(within(spaceMenu()).getByText("My space")).toBeDefined();
   expect(within(spaceMenu()).queryByText("Organization") === null).toBe(
     !joined.length,
@@ -186,7 +191,9 @@ test("lists the organization's bots and its people under Teams", async () => {
 
 test("gives a member the products alone in Settings", async () => {
   await show(stubCore({ ...organizationsOf(orgs, "o1", "member") }));
-  await waitFor(() => expect(rows()).toEqual([...upper, "Teams", "Cowork"]));
+  await waitFor(() =>
+    expect(rows()).toEqual([...upper, "Teams", "Tasks", "Cowork"]),
+  );
 
   click("Settings");
   const settings = await within(spaceMenu()).findByRole("list", {
@@ -204,28 +211,36 @@ test("gives a member the products alone in Settings", async () => {
 });
 
 test("keeps a chat with this PC's bot in the person's own space, whatever organization is chosen", async () => {
+  // Every card is in sight: one out of it is not read.
   vi.stubGlobal(
     "IntersectionObserver",
     class {
-      observe() {}
+      constructor(
+        private seen: (entries: { isIntersecting: boolean }[]) => void,
+      ) {}
+      observe() {
+        this.seen([{ isIntersecting: true }]);
+      }
       disconnect() {}
     },
   );
   const cards = vi.fn(async () => ({}));
-  const fromChat = vi.fn(async () => [
-    {
-      page: "t1",
-      title: "Ship the notes",
-      status: "planned",
-      stage: "delivered",
-      assignee: { id: "ada", name: "Ada", bot: true },
-      requestedBy: { id: "owner", name: "Sam", bot: false },
-      last: { id: "m1", move: "assign", at: "2026-12-22T09:00:00Z" },
-      questions: 0,
-      moves: [],
-      origin: "chat/m7",
-    } as never,
-  ]);
+  const made = {
+    org: "",
+    id: "t1",
+    title: "Ship the notes",
+    status: "todo",
+    stage: "delivered",
+    assignee: { id: "ada", name: "Ada", bot: true },
+    requestedBy: { id: "owner", name: "Sam", bot: false },
+    last: { id: "m1", move: "assign", at: "2026-12-22T09:00:00Z" },
+    questions: 0,
+    moves: [],
+    links: [],
+    origin: "chat/m7",
+  } as never;
+  vi.spyOn(workTaskCalls, "fromChat").mockResolvedValue([made]);
+  vi.spyOn(workTaskCalls, "task").mockResolvedValue({ task: made } as never);
   const said = {
     id: "m7",
     kind: "chat",
@@ -246,7 +261,7 @@ test("keeps a chat with this PC's bot in the person's own space, whatever organi
         { with: "ada", name: "", archived: false, unread: 0, last: said },
       ],
       conversation: async () => [said],
-      tasks: { ...taskCalls, fromChat, cards },
+      tasks: { ...taskCalls, cards },
     }),
   );
   toMenu("Chat");
@@ -319,9 +334,9 @@ test("gives a menu with no list no fold, and keeps its list on its screen", asyn
   expect(inbox.hasAttribute("aria-expanded")).toBe(false);
   expect(inbox.querySelector("svg.lucide-chevron-right")).toBeNull();
   expect(
-    within(screen.getByRole("main")).getByRole("tablist", { name: "Inbox" }),
+    within(screen.getByRole("main")).getByRole("region", { name: "Inbox" }),
   ).toBeDefined();
-  expect(within(spaceMenu()).queryByRole("tablist")).toBeNull();
+  expect(within(spaceMenu()).queryByRole("region")).toBeNull();
 });
 
 test("walks the menu by the keys: Up and Down, Right to fold out, Left to fold", async () => {
@@ -389,33 +404,36 @@ test("opens the Store from Ctrl+K in an organization's space", async () => {
   ).toBeDefined();
 });
 
-// An address the owner confirmed, which asks nothing of them.
-const KNOWN = {
-  host: "nas.example",
-  confirmed: ["10.1.0.5"],
-  found: [],
-  barred: [],
-  taken: false,
-};
-
 test("shows beside Inbox how much waits for the person", async () => {
-  const counts = { yours: 3, delivered: 0, doing: 0, waiting: 0, done: 0 };
-  await show({
-    ...stubCore({
-      heldComments: async () => [{ id: "c1" }] as never,
-      siteAddresses: async () => [
-        { ...KNOWN, found: ["10.1.0.6"] },
-        { ...KNOWN, host: "other.example" },
-        { ...KNOWN, host: "blocked.example", barred: ["0.0.0.0"] },
-      ],
-    }),
-    tasks: {
-      ...taskCalls,
-      inbox: async () => ({ tasks: [], counts, orgsUnread: false }),
-    },
+  // A row of this PC's own, which garam's count leaves out.
+  const here = (source: string, id: string) => ({
+    id: `pc:${source}:${id}`,
+    at: "2027-01-01T09:00:00Z",
+    kind: "request",
+    link: `pc:${source}:${id}`,
+    of: { type: "request", id, source },
+    turn: "yours",
+    reply: "none",
+    preview: "read",
+    title: id,
+    read: true,
+    done: false,
   });
+  vi.spyOn(myInboxCalls, "list").mockResolvedValue({
+    rows: [here("held_comment", "c1"), here("address", "nas.example")],
+    yours: 3,
+    unread: 0,
+    orgs: [],
+    orgsUnread: false,
+    pcUnread: false,
+    moving: false,
+    more: false,
+  } as never);
+  vi.spyOn(workTaskCalls, "list").mockResolvedValue({ tasks: [] } as never);
 
-  // Three tasks, a held comment and an address that waits.
+  await show();
+
+  // Three of garam's, and a held comment and an address of this PC's.
   expect(
     (await screen.findByText("5 waiting for you")).previousSibling?.textContent,
   ).toBe("5");
@@ -516,6 +534,7 @@ test("Ctrl+K lists the ways to go and the commands with their keys before a word
     ["My documents", "false"],
     ["Skills", "false"],
     ["Teams", "false"],
+    ["Tasks", "false"],
     ["Cowork", "false"],
     ["Organization bots", "false"],
     ["Store", "false"],
@@ -676,6 +695,7 @@ test("words the column and the menu in Korean", async () => {
     "내 문서",
     "스킬",
     "팀",
+    "태스크",
     "Cowork",
   ]);
 });

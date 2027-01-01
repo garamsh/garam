@@ -28,6 +28,7 @@ import (
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/workspacefake"
+	"github.com/garamsh/garam/bot/operator/internal/enginechange"
 	"github.com/garamsh/garam/bot/operator/internal/keypins"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
 )
@@ -41,6 +42,8 @@ const (
 	token       = access.TokenDir + "agent/token"
 	// podProvider is the provider the place runs.
 	podProvider = "pod"
+	// oneRun is a run the Bot opens a way for.
+	oneRun = "run-1"
 	// mainPath is the Bot's one attachment's workspace.
 	mainPath = access.WorkspacesPath + "main"
 	// nameClaim and uidClaim name an object in a credential's kubernetes.io claim.
@@ -403,6 +406,12 @@ type options struct {
 	egress *egressHost
 	// controllers serves the place's controller-mode tools.
 	controllers workspaceaccess.ControllerIssuer
+	// boxes keeps the place's tokens out of its workspaces.
+	boxes workspaceaccess.Boxes
+	// engines, where set, turns bodies on: bodyPlace is beside the harness's own, over the same workspaces.
+	engines workspaceaccess.EngineChange
+	// bodies takes the word of each Bot's body.
+	bodies workspaceaccess.BodyStatusWriter
 	// noToolIssuer gives the place no tool issuer.
 	noToolIssuer bool
 	// placeAudiences are the audiences of the place's other services.
@@ -426,6 +435,8 @@ type options struct {
 	hosts workspaceaccess.Hosts
 	// startedAgo is how long before the harness is made its service started, by the service's clock.
 	startedAgo time.Duration
+	// after, where set, is the harness whose API server and Bots the service starts over.
+	after *harness
 }
 
 // advance moves the service's clock by d. Proofs are signed by the wall clock, so a test that
@@ -448,6 +459,9 @@ func newHarness(t *testing.T, o options) *harness {
 		issuer: &issuer{catalog: []workspaceaccess.PlaceTool{{Name: "github"}}},
 		log:    &syncBuffer{},
 	}
+	if o.after != nil {
+		h.api, h.namespaces = o.after.api, o.after.namespaces
+	}
 	place := workspaceaccess.Place{
 		Provider: h.provider, ModelURL: "https://gateway.invalid/v1", ToolProxyURL: "https://tools.invalid",
 		Model: h.issuer, Tools: h.issuer, Providers: h.issuer,
@@ -455,7 +469,7 @@ func newHarness(t *testing.T, o options) *harness {
 	if o.egress != nil {
 		place.EgressHost = o.egress
 	}
-	place.Controllers = o.controllers
+	place.Controllers, place.Boxes = o.controllers, o.boxes
 	if o.noToolIssuer {
 		place.Tools = nil
 	}
@@ -472,6 +486,15 @@ func newHarness(t *testing.T, o options) *harness {
 		other := place
 		other.Provider = o.beside
 		places[otherPlace] = other
+	}
+	var engines *workspaceaccess.Engines
+	passes := time.Duration(0)
+	if o.engines != nil {
+		body := place
+		body.Boxes = &boxes{}
+		places[bodyPlace] = body
+		engines = &workspaceaccess.Engines{Change: o.engines, Bodies: bodyPlace, Computers: podProvider, Status: o.bodies}
+		passes = pluginsEvery
 	}
 	if o.madeAt != "" {
 		madeAt = o.madeAt
@@ -491,9 +514,9 @@ func newHarness(t *testing.T, o options) *harness {
 		Namespaces: []string{watched}, Origins: []string{h.server.URL},
 		Keys: h.api, Pods: h.api, Bots: h.namespaces, LiveBots: h.namespaces, Pins: o.pins,
 		Hosts: o.hosts, AvailabilityEvery: 20 * time.Millisecond,
-		Places: places, Provider: madeAt, DefaultResources: defaults,
+		Places: places, Provider: madeAt, DefaultResources: defaults, Engines: engines, PluginsEvery: passes,
 		PlaceAudiences: o.placeAudiences, Principal: principal,
-		Images:   map[string]string{harnessName: image},
+		Images:   map[string]string{harnessName: image, enginechange.Body: image},
 		MaxDials: o.maxDials, BindingFresh: o.bindingFresh, Recheck: 20 * time.Millisecond, DialTimeout: o.dialTimeout,
 		Now: func() time.Time { return time.Now().Add(time.Duration(h.offset.Load())) },
 		Log: slog.New(slog.NewJSONHandler(h.log, &slog.HandlerOptions{Level: slog.LevelDebug})),
@@ -515,6 +538,7 @@ func (h *harness) botIn(namespace string) workspaceaccess.Declared {
 	// It reaches its model with an API key, so it allows its harness a paid key (ACCT-2).
 	declared := workspaceaccess.Declared{
 		UID: "bot-" + rand.Text(), Harness: harnessName, Tools: []string{"github"}, PaidKeys: true,
+		First:       "main",
 		Attachments: map[string]workspaceaccess.Attachment{"main": {}},
 	}
 	h.namespaces.mu.Lock()

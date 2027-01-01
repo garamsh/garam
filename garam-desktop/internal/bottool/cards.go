@@ -79,12 +79,8 @@ var _ hubtool.Asks = asksAs{}
 // Ask implements hubtool.Asks.
 func (a asksAs) Ask(ctx context.Context, d hubtool.AskDraft) (bool, error) {
 	s, c := a.service, a.call
-	switch {
-	// A registered bot asks on no task by a card.
-	case a.limited && (d.Kind == hubtool.AskSkill || d.Kind == hubtool.AskConnector || d.Task != nil):
+	if a.limited && (d.Kind == hubtool.AskSkill || d.Kind == hubtool.AskConnector) {
 		return false, errKind
-	case d.Task != nil:
-		return true, a.onTask(ctx, d)
 	}
 	draft := card.Draft{Kind: card.Kind(d.Kind), Message: d.Question, Refs: d.Contacts}
 	for _, one := range d.Choices {
@@ -100,22 +96,6 @@ func (a asksAs) Ask(ctx context.Context, d hubtool.AskDraft) (bool, error) {
 		return false, err
 	}
 	return true, nil
-}
-
-// onTask asks d on the task it names: the task's question is the
-// record, and the card draws it.
-func (a asksAs) onTask(ctx context.Context, d hubtool.AskDraft) error {
-	s, c := a.service, a.call
-	if err := s.cards.Askable(ctx, c.Bot, c.Task); err != nil {
-		return err
-	}
-	question := askOwnerArguments{Question: d.Question, ID: d.Task.ID, Over: &d.Task.Over}
-	var buttons []card.Choice
-	for _, one := range d.Choices {
-		buttons = append(buttons, card.Choice{Title: one.Label, Note: one.Note})
-		question.Buttons = append(question.Buttons, tasktool.Button{Label: one.Label, Note: one.Note})
-	}
-	return s.askCardOnTask(ctx, c, question, buttons)
 }
 
 // askCardOnTask asks a on its task and keeps the card of the question.

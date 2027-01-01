@@ -4,6 +4,7 @@ import 'package:garam_mobile/app/garam_app.dart';
 import 'package:garam_mobile/app/tab_shell.dart';
 import 'package:garam_mobile/design/bot_avatar.dart';
 import 'package:garam_mobile/design/initial_avatar.dart';
+import 'package:garam_mobile/tasks/org_filter.dart';
 import 'package:garam_mobile/tasks/task_list_screen.dart';
 import 'package:garam_mobile/tasks/tasks_port.dart';
 
@@ -32,7 +33,7 @@ Future<void> _home(WidgetTester tester, {TasksPort? tasks}) async {
 
 Future<void> _open(WidgetTester tester, {TaskList? list}) async {
   await _home(tester, tasks: FakeTasks(list));
-  await tester.tap(find.text('하는 일'));
+  await tester.tap(find.byTooltip('태스크'));
   await tester.pump();
   await tester.pump(const Duration(seconds: 1));
 }
@@ -41,15 +42,10 @@ void main() {
   testWidgets('a build with no tasks has no way to them', (tester) async {
     usePhone(tester);
     await _home(tester);
-    await tester.tap(find.text('하는 일'));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.byType(TaskListScreen), findsNothing);
+    expect(find.byTooltip('태스크'), findsNothing);
   });
 
-  testWidgets('the working line opens the tasks, open ones first', (
-    tester,
-  ) async {
+  testWidgets('the header opens the tasks, open ones first', (tester) async {
     usePhone(tester);
     await _open(tester);
     expect(find.text('결제 재시도 간격 정하기'), findsOneWidget);
@@ -99,11 +95,14 @@ void main() {
         open: [
           for (var i = 0; i < 1000; i++)
             TaskSummary(
+              org: 'o',
               id: '$i',
               title: 'task $i',
               who: const TaskPerson('a'),
               at: demoNow,
               stage: TaskStage.doing,
+              requester: const TaskPerson('a'),
+              orgName: 'o',
             ),
         ],
       ),
@@ -117,9 +116,61 @@ void main() {
   testWidgets('the largest text fits', (tester) async {
     usePhone(tester, size: const Size(375, 667), textScale: 3.1);
     await tester.pumpWidget(
-      appOn(TaskListScreen(tasks: FakeTasks(), now: () => demoNow)),
+      appOn(
+        TaskListScreen(
+          tasks: FakeTasks(),
+          now: () => demoNow,
+          onOpen: (_) {},
+          onNew: (_) {},
+        ),
+      ),
     );
     await tester.pump();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a task is made only where there is an organization', (
+    tester,
+  ) async {
+    Future<void> show(FakeTasks tasks) async {
+      usePhone(tester);
+      await tester.pumpWidget(
+        appOn(
+          TaskListScreen(
+            key: ValueKey(tasks),
+            tasks: tasks,
+            now: () => demoNow,
+            onOpen: (_) {},
+            onNew: (_) {},
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    await show(FakeTasks()..organizations = const []);
+    expect(find.byTooltip('새 태스크'), findsNothing);
+    await show(FakeTasks());
+    expect(find.byTooltip('새 태스크'), findsOneWidget);
+  });
+
+  testWidgets('one organization of two is looked at alone', (tester) async {
+    usePhone(tester);
+    final tasks = FakeTasks()
+      ..organizations = const [
+        TaskOrg(slug: 'dami', name: '다미'),
+        TaskOrg(slug: demoMarker, name: '세움'),
+      ];
+    await _home(tester, tasks: tasks);
+    await tester.tap(find.byTooltip('태스크'));
+    await tester.pumpAndSettle();
+    expect(find.text('결제 재시도 간격 정하기'), findsOneWidget);
+    await tester.tap(
+      find.descendant(of: find.byType(OrgChip), matching: find.byType(InkWell)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(InkWell, '다미').last);
+    await tester.pumpAndSettle();
+    expect(find.text('결제 재시도 간격 정하기'), findsNothing);
   });
 }

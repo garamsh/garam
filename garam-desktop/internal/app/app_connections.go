@@ -43,6 +43,22 @@ type localBots interface {
 
 var _ localBots = (*place.Client)(nil)
 
+// LinuxBots are the bots of a PC whose bots work in garam's Linux: none
+// once Gone says that no Linux is there, with no daemon to ask. So what
+// is pending of deleted bots is taken up after all of it was removed.
+type LinuxBots struct {
+	Daemon localBots
+	Gone   func() bool
+}
+
+// Bots answers the daemon's.
+func (l LinuxBots) Bots(ctx context.Context) ([]place.Bot, error) {
+	if l.Gone() {
+		return nil, nil
+	}
+	return l.Daemon.Bots(ctx)
+}
+
 // typedNames reads the names the person gave the bots of this PC and
 // the looks they are drawn with, which the hub keeps by the ID the
 // place knows a bot by. participant.Service is it.
@@ -56,7 +72,7 @@ type typedNames interface {
 // services are the connections the broker exchanges for itself
 // (ADR-0372) and are bound to every bot of the PC, the personal ones
 // too.
-func appsOf(platform registeredbot.Platform, registered registeredbot.Service, gateway *egress.Gateway, bots localBots, names typedNames, services map[string]tokenbroker.Service, removed *PersonalRemovals) (*tokenbroker.Binder, *tokenbroker.Broker) {
+func appsOf(platform registeredbot.Platform, registered registeredbot.Service, gateway followingGateway, bots localBots, names typedNames, services map[string]tokenbroker.Service, removed *PersonalRemovals) (*tokenbroker.Binder, *tokenbroker.Broker) {
 	p, ok := platform.(appPlatform)
 	if !ok || gateway == nil {
 		return nil, nil

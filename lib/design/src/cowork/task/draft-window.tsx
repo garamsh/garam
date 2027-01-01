@@ -1,6 +1,15 @@
-import { ChevronDownIcon, XIcon } from "lucide-react";
+import { ChevronDownIcon, PlusIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 
+import {
+  Attached,
+  Chip,
+  chipClass,
+  ChipRow,
+  ComposeText,
+  ComposeTitle,
+  ComposeWindow,
+} from "../../components/compose-window";
 import { Button } from "../../ui/button";
 import {
   DropdownMenu,
@@ -16,7 +25,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../ui/select";
-import { Textarea } from "../../ui/textarea";
 import { PersonChip, useEnv } from "../env/env";
 import {
   BUTTON_KINDS,
@@ -25,11 +33,11 @@ import {
   type TaskDraft,
 } from "../port/model";
 import type { Refusal } from "../port/port";
-import { type Opener, SmallWindow } from "../window/small-window";
+import type { Opener } from "../window/small-window";
 import { MAX_BUTTONS, problemOf } from "./draft";
 import { useTaskEnv } from "./env";
 
-// A new task as it is written: a title, whom it is for, one box of text
+// A new task as it is written: a title, one box of text, whom it is for
 // and the buttons of an answer. With a button the text is the question
 // the task asks, and with none it is the task's body.
 export function DraftWindow({
@@ -81,66 +89,39 @@ export function DraftWindow({
   };
 
   return (
-    <SmallWindow label={t("task.new")} opener={opener} close={close}>
-      <div className="flex items-center text-muted-foreground">
-        <span className="flex-1">{t("task.new")}</span>
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={sending}
-          onClick={discard}
-          className="-mr-2 touch:h-11"
-        >
-          {t("task.discard")}
-        </Button>
-      </div>
-      <Input
-        autoFocus
+    <ComposeWindow
+      label={t("task.new")}
+      close={close}
+      back={() => opener.back ?? opener.element}
+      cancel={{ label: t("task.cancel"), run: discard, disabled: sending }}
+      submit={{
+        label: t("task.send"),
+        run: go,
+        // A task is someone's: with nobody picked there is none to send.
+        disabled: sending || !draft.assignee,
+        refused: !!problem,
+        busy: sending,
+      }}
+    >
+      <ComposeTitle
         value={draft.title}
         readOnly={sending}
         placeholder={t("task.title")}
         aria-label={t("task.title")}
         onChange={(e) => set({ title: e.target.value })}
-        className="font-semibold touch:h-11"
       />
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            disabled={sending}
-            title={t("task.assignee")}
-            className="-ml-2 self-start touch:h-11"
-          >
-            <span className="sr-only">{t("task.assignee")}</span>
-            <PersonChip id={draft.assignee} />
-            <ChevronDownIcon className="text-muted-foreground" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-auto min-w-44">
-          {people.map((p) => (
-            <DropdownMenuItem
-              key={p.id}
-              onSelect={() => set({ assignee: p.id })}
-            >
-              <PersonChip id={p.id} />
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <Textarea
+      <ComposeText
         value={draft.text}
         readOnly={sending}
         placeholder={t("task.text")}
         aria-label={t("task.text")}
         onChange={(e) => set({ text: e.target.value })}
-        className="resize-none"
       />
       {buttons.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <p className="text-xs text-muted-foreground">{t("task.buttons")}</p>
+        <Attached>
           {buttons.map((b, i) => (
             // A button has no name of its own but its place.
-            <div key={i} className="flex items-center gap-2">
+            <div key={i} className="flex w-full items-center gap-2">
               <Input
                 value={b.label}
                 readOnly={sending}
@@ -182,55 +163,73 @@ export function DraftWindow({
               </Button>
             </div>
           ))}
-        </div>
+        </Attached>
       )}
-      {buttons.length < MAX_BUTTONS ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={sending}
-          onClick={() =>
-            set({ buttons: [...buttons, { label: "", kind: "default" }] })
-          }
-          className="-ml-2 self-start text-muted-foreground touch:h-11"
-        >
-          {t("task.addButton")}
-        </Button>
-      ) : (
-        <p className="text-xs text-muted-foreground">
-          {t("task.problem.buttonsMany")}
-        </p>
-      )}
-      {told && (
-        <p role="alert" className="text-xs text-destructive">
-          {t(`task.problem.${told}`)}
-        </p>
-      )}
-      {failed && !told && (
-        <p role="alert" className="text-xs text-destructive">
-          {/* The task may have been made all the same. */}
-          {t(failed === "offline" ? "task.unsure" : `task.failed.${failed}`)}
-        </p>
-      )}
-      {sending && (
-        <p role="status" className="text-xs text-muted-foreground">
-          {t("task.sending")}
-        </p>
-      )}
-      {unkept && (
-        <p role="status" className="text-xs text-muted-foreground">
-          {t("task.unkept")}
-        </p>
-      )}
-      <Button
-        // A task is someone's: with nobody picked there is none to send.
-        disabled={sending || !draft.assignee}
-        aria-disabled={problem ? true : undefined}
-        onClick={go}
-        className="w-full bg-foreground text-background hover:bg-foreground/85 touch:h-11"
-      >
-        {t("task.send")}
-      </Button>
-    </SmallWindow>
+      <ChipRow>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="outline"
+              disabled={sending}
+              title={t("task.assignee")}
+              className={chipClass(true)}
+            >
+              <span className="sr-only">{t("task.assignee")}</span>
+              <PersonChip id={draft.assignee} />
+              <ChevronDownIcon className="text-muted-foreground" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-auto min-w-44">
+            {people.map((p) => (
+              <DropdownMenuItem
+                key={p.id}
+                onSelect={() => set({ assignee: p.id })}
+              >
+                <PersonChip id={p.id} />
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        {buttons.length < MAX_BUTTONS && (
+          <Chip
+            disabled={sending}
+            onClick={() =>
+              set({ buttons: [...buttons, { label: "", kind: "default" }] })
+            }
+          >
+            <PlusIcon aria-hidden />
+            {t("task.addButton")}
+          </Chip>
+        )}
+      </ChipRow>
+      <div className="flex flex-col gap-1 px-6 pb-3 empty:hidden">
+        {buttons.length >= MAX_BUTTONS && (
+          <p className="text-xs text-muted-foreground">
+            {t("task.problem.buttonsMany")}
+          </p>
+        )}
+        {told && (
+          <p role="alert" className="text-xs text-destructive">
+            {t(`task.problem.${told}`)}
+          </p>
+        )}
+        {failed && !told && (
+          <p role="alert" className="text-xs text-destructive">
+            {/* The task may have been made all the same. */}
+            {t(failed === "offline" ? "task.unsure" : `task.failed.${failed}`)}
+          </p>
+        )}
+        {sending && (
+          <p role="status" className="text-xs text-muted-foreground">
+            {t("task.sending")}
+          </p>
+        )}
+        {unkept && (
+          <p role="status" className="text-xs text-muted-foreground">
+            {t("task.unkept")}
+          </p>
+        )}
+      </div>
+    </ComposeWindow>
   );
 }

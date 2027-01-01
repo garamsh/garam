@@ -112,6 +112,7 @@ func TestABotReachesNoOperationThatDecidesItsWork(t *testing.T) {
 // with why every word of it is garam's or the organization's own.
 var withoutOutsideWords = map[string]string{
 	"listOrgServices": "garam's own names of its services",
+	"listWorkBots":    "names, states and numbers of the organization's bots, and no word of a task",
 	"listBotSkills":   "what an administrator of the organization gave its bots to follow",
 	"listBotConnectionTools": "what a service the deployment named says of its tools " +
 		"(garam-server ADR-0477 decision 6)",
@@ -196,23 +197,25 @@ func namesTheMark(text string, all map[string]string, seen map[string]bool) bool
 	return false
 }
 
-// garam alone sets the mark of outside words (ADR-0481 decision 17).
-// Two requests may raise it, both a desktop's for its owner's bot, and no
-// other names it: neither in its body, inline or by a schema of any
-// depth, nor as a parameter.
+// garam alone keeps the mark of outside words (ADR-0481 decision 17).
+// Four requests name it, each a desktop's for its owner's bot: three may
+// raise it, and takeMyErrand may say the PC holds none, which takes back
+// nothing garam knows of. No other names it: neither in its body, inline
+// or by a schema of any depth, nor as a parameter.
 func TestNoRequestLowersTheMarkOfOutsideWords(t *testing.T) {
 	all := components(t)
-	raising := map[string]bool{}
+	naming := map[string]bool{}
 	for id, op := range operations(t, api.OpenAPI) {
 		request, _, _ := strings.Cut(op.text, "\n      responses:\n")
 		// What the operation says of itself is prose.
 		_, request, _ = strings.Cut(request, "\n      summary:")
 		if namesTheMark(request, all, map[string]bool{}) {
-			raising[id] = true
+			naming[id] = true
 		}
 	}
-	if want := map[string]bool{"beginBotRun": true, "renewBotRun": true}; !maps.Equal(raising, want) {
-		t.Errorf("the operations whose request names outside words are %v, want %v", raising, want)
+	want := map[string]bool{"beginBotRun": true, "renewBotRun": true, "takeMyErrand": true, "keepMyErrandRun": true}
+	if !maps.Equal(naming, want) {
+		t.Errorf("the operations whose request names outside words are %v, want %v", naming, want)
 	}
 	if !marked.MatchString(all["schemas/Task"]) {
 		t.Error("control: a task does not say whether outside words are in it")
@@ -571,6 +574,35 @@ func TestARunOfEmailCallsItsListAloneAndNoBotPicksItsPages(t *testing.T) {
 	want := "getBotEmailThread getBotEmailAttachment sendBotEmail createTask listBotEmailRunPages getBotEmailRunPage"
 	if strings.Join(got, " ") != want {
 		t.Errorf("a run of email may call %q, want %q", got, want)
+	}
+}
+
+// Who is not in a task is told that a bot has it and when, and nothing
+// else: every other member of a row can be left out, and the row holds no
+// member of its own that says more (ADR-0490).
+func TestARowOfABotsWorkCanLeaveOutWhatItsTaskIs(t *testing.T) {
+	all := components(t)
+	row := all["schemas/WorkTask"]
+	var got []string
+	for _, m := range regexp.MustCompile(`(?m)^        (\w+):`).FindAllStringSubmatch(row, -1) {
+		got = append(got, m[1])
+	}
+	if want := "bot at task said"; strings.Join(got, " ") != want {
+		t.Errorf("a row of a bot's work has %q, want %q", got, want)
+	}
+	if !strings.Contains(row, "      required: [bot, at]\n") {
+		t.Error("a row requires what who is not in the task may not be told")
+	}
+	if strings.Contains(all["schemas/WorkBot"], "schemas/Task'") {
+		t.Error("the bots, which every member reads, name a task")
+	}
+	ops := operations(t, api.OpenAPI)
+	for id, answer := range map[string]string{
+		"listWorkBots": "WorkBotList", "listWorkWaiting": "WorkTaskList", "listBotFinishedTasks": "WorkTaskList",
+	} {
+		if !strings.Contains(ops[id].text, "'#/components/schemas/"+answer+"'") {
+			t.Errorf("%s does not answer %s", id, answer)
+		}
 	}
 }
 

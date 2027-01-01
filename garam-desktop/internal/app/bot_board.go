@@ -162,6 +162,10 @@ func (signedOutTasks) MoveApproved(
 	return errSignedOut
 }
 
+func (signedOutTasks) CommentApproved(context.Context, string, string, string, string) error {
+	return errSignedOut
+}
+
 func (s signedOutTasks) As(string, string) tasktool.Tasks { return s }
 
 func (signedOutTasks) Questions(context.Context, string, string) ([]tasktool.Question, error) {
@@ -174,8 +178,8 @@ func (signedOutTasks) List(context.Context, bool) (tasktool.List, error) {
 	return tasktool.List{}, errSignedOut
 }
 
-func (signedOutTasks) Read(context.Context, string) (tasktool.Page, error) {
-	return tasktool.Page{}, errSignedOut
+func (signedOutTasks) Read(context.Context, string) (tasktool.Detail, error) {
+	return tasktool.Detail{}, errSignedOut
 }
 
 func (signedOutTasks) Give(context.Context, tasktool.Draft) (tasktool.Task, error) {
@@ -187,6 +191,10 @@ func (signedOutTasks) Move(context.Context, string, tasktool.MoveDraft) (tasktoo
 }
 
 func (signedOutTasks) Answer(context.Context, string, string, tasktool.AnswerDraft) (tasktool.Task, error) {
+	return tasktool.Task{}, errSignedOut
+}
+
+func (signedOutTasks) Comment(context.Context, string, string) (tasktool.Task, error) {
 	return tasktool.Task{}, errSignedOut
 }
 
@@ -230,7 +238,7 @@ func (signedOutComments) Resolve(context.Context, string, document.CommentedPage
 	return errSignedOut
 }
 
-func (signedOutComments) Notices(context.Context, string, bool) ([]document.TaskNotice, bool, error) {
+func (signedOutComments) Notices(context.Context, string, bool) ([]bottool.Notice, bool, error) {
 	return nil, false, errSignedOut
 }
 

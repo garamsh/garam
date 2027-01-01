@@ -129,7 +129,7 @@ func inbox(ctx context.Context, p Place, arguments json.RawMessage) (Answer, err
 		More bool       `json:"moreMail,omitempty"`
 		inboxTeams
 		inboxNotices
-	}{listed, more, teamsOf(ctx, p.Messages, a.UnreadOnly), noticesOf(ctx, p.Comments, a.UnreadOnly)})
+	}{listed, more, teamsOf(ctx, p.Messages, a.UnreadOnly), noticesOf(ctx, p.Notices, a.UnreadOnly)})
 }
 
 // inboxTeams is what an inbox answers of the teams the bot receives for.

@@ -569,3 +569,26 @@ Each is filled in here before the part that first writes it is merged.
     of 4096 bytes, which says `garam-data: making`. The system makes a file
     system only on a disk that says so, and leaves any other as it is,
     however empty it looks.
+- 2027-01-01 — Decision 46 says that the app and the program that holds
+  the virtual machine carry `com.apple.security.virtualization`. Only
+  that program carries it: the app holds no virtual machine.
+- 2027-01-01 — The table of §Hard to change after release has no row for
+  the names by which the app and the program that holds garam's Linux on
+  macOS find what an earlier release left. They cannot change once
+  released, and are filled in here.
+  - The program's bundle identifier, which is also the login item, is
+    `sh.garam.desktop.linux`. The app starts it with `--by-app`; one
+    started without it is a start at sign-in.
+  - The key of the logins is the keychain item of service
+    `sh.garam.desktop.linux` and account `logins`, in the access group
+    whose name ends in `.sh.garam.desktop.logins`.
+  - `logins.img.fingerprint` holds the form's version, `1`, on its first
+    line and on its second the SHA-256, in hexadecimal, of
+    `garam-logins key`, a newline and the key.
+  - A disk of the logins put aside is `logins-<time>.img`, the time in
+    UTC as `20060102T150405.000`.
+  - Beside the disks, `holder.why` holds why the program last ended,
+    `login.off` says that the person turned the start at sign-in off, and
+    `removing` that a removal of all of it has not ended.
+  - `holder.lock` in the bridge's folder holds the process number of the
+    program that holds the Linux, and nothing once it ended.

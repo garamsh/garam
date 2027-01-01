@@ -6,7 +6,13 @@ import {
   ChevronUpIcon,
   SearchIcon,
 } from "lucide-react";
-import { type KeyboardEvent, type MouseEvent, useState } from "react";
+import {
+  type Dispatch,
+  type KeyboardEvent,
+  type MouseEvent,
+  type SetStateAction,
+  useState,
+} from "react";
 
 import { Face } from "../arrivals/face";
 import { PAGE_TAB, PAGE_TABS } from "../components/page-tabs";
@@ -40,27 +46,46 @@ const PAGE = 50;
 
 // The columns, and those of a narrow holder, which drops who asked and
 // when it changed.
+// On a narrow page the rows share the table's tracks, so that the
+// title takes what the other columns' words leave; the due column goes
+// first. A page wide enough that the title still has room beside them
+// gives every column its own width.
+const TRACKS =
+  "grid gap-x-4 grid-cols-[auto_minmax(0,1fr)_fit-content(180px)_auto] @xl:grid-cols-[auto_minmax(0,1fr)_fit-content(180px)_fit-content(130px)_auto] @6xl:block";
 const COLUMNS =
-  "grid items-center gap-4 px-3 grid-cols-[130px_minmax(0,1fr)_180px_130px_28px] @4xl:grid-cols-[130px_minmax(0,1fr)_180px_180px_130px_130px_28px]";
-const WIDE = "hidden @4xl:flex";
+  "col-span-full grid grid-cols-subgrid items-center gap-4 px-3 @6xl:grid-cols-[130px_minmax(0,1fr)_180px_180px_130px_130px_28px]";
+const DUE = "hidden @xl:flex";
+const WIDE = "hidden @6xl:flex";
 
 export function TaskTable({
   tasks,
+  beside,
+  partial,
   busy,
+  narrow,
+  setNarrow,
   open,
   move,
   remove,
 }: {
   tasks: readonly TaskSummary[];
+  // The organization's name, where the reader's own tasks are among
+  // its tasks.
+  beside?: string;
+  // Not all of them were read, so none is counted or said to be missing.
+  partial?: boolean;
   // The tasks a move of which is on its way.
   busy: ReadonlySet<string>;
+  // What the list is narrowed to, kept by the screen: a new task
+  // starts as the kind chosen here.
+  narrow: Narrow;
+  setNarrow: Dispatch<SetStateAction<Narrow>>;
   open: (id: string) => void;
   move: (task: TaskSummary, to: MoveKind) => void;
   remove: (task: TaskSummary) => void;
 }) {
   const { t, when, due } = useEnv();
   const [done, setDone] = useState(false);
-  const [narrow, setNarrow] = useState<Narrow>(NO_NARROW);
   const [chosen, setSort] = useState<Sort>();
   const [page, setPage] = useState(0);
 
@@ -130,13 +155,15 @@ export function TaskTable({
           {(["open", "done"] as const).map((key) => (
             <TabsTrigger key={key} value={key} className={PAGE_TAB}>
               {t(`taskPages.${key}`)}
-              <span className="text-xs font-normal text-muted-foreground tabular-nums">
-                {
-                  tasks.filter(
-                    (task) => (task.stage === "done") === (key === "done"),
-                  ).length
-                }
-              </span>
+              {!partial && (
+                <span className="text-xs font-normal text-muted-foreground tabular-nums">
+                  {
+                    tasks.filter(
+                      (task) => (task.stage === "done") === (key === "done"),
+                    ).length
+                  }
+                </span>
+              )}
             </TabsTrigger>
           ))}
         </TabsList>
@@ -178,6 +205,17 @@ export function TaskTable({
           options={people((task) => task.requestedBy)}
           onChange={(requester) => narrowBy({ requester })}
         />
+        {beside !== undefined && (
+          <Filter
+            label={t("taskPages.kind")}
+            value={narrow.kind}
+            options={[
+              ["org", beside],
+              ["personal", t("taskPages.personal")],
+            ]}
+            onChange={(kind) => narrowBy({ kind })}
+          />
+        )}
         <div className="ml-auto flex items-center gap-1 text-sm text-muted-foreground tabular-nums">
           <span>
             {t("taskPages.range", {
@@ -206,7 +244,12 @@ export function TaskTable({
           </Button>
         </div>
       </div>
-      <div role="table" aria-label={t("taskPages.title")} onKeyDown={walk}>
+      <div
+        role="table"
+        aria-label={t("taskPages.title")}
+        onKeyDown={walk}
+        className={TRACKS}
+      >
         <div
           role="row"
           className={cn(
@@ -218,7 +261,7 @@ export function TaskTable({
           {head("title")}
           {head("assignee")}
           {head("requester", WIDE)}
-          {head("due")}
+          {head("due", DUE)}
           {head("changed", WIDE)}
           <div role="columnheader" />
         </div>
@@ -239,19 +282,24 @@ export function TaskTable({
             <div role="cell" className="min-w-0">
               <StageMark stage={task.stage} />
             </div>
-            <div role="cell" className="min-w-0">
+            <div role="cell" className="flex min-w-0 items-center gap-2">
               <button
                 type="button"
                 data-row={task.id}
                 onClick={() => open(task.id)}
-                className="block w-full truncate rounded-sm text-left font-choice outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="min-w-0 truncate rounded-sm text-left font-choice outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {task.title || t("taskPages.untitled")}
               </button>
+              {beside !== undefined && task.personal && (
+                <span className="shrink-0 rounded-md bg-muted px-2 text-caption leading-5 font-medium text-muted-foreground">
+                  {t("taskPages.personal")}
+                </span>
+              )}
             </div>
             <Person person={task.assignee} />
             <Person person={task.requestedBy} className={WIDE} />
-            <div role="cell" className="truncate">
+            <div role="cell" className={cn("min-w-0 truncate", DUE)}>
               {task.due && due(task.due)}
             </div>
             <div
@@ -270,7 +318,7 @@ export function TaskTable({
           </div>
         ))}
       </div>
-      {shown.length === 0 && (
+      {shown.length === 0 && !(partial && tab.length === 0) && (
         <p
           role="note"
           className="px-3 py-6 text-center text-sm text-muted-foreground"

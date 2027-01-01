@@ -17,6 +17,7 @@ import {
 } from "../ui/dropdown-menu";
 import { TaskMenu } from "./actions";
 import { CommentBox } from "./comment-box";
+import { DueField } from "./due-field";
 import { useEnv } from "./env";
 import type { MoveKind, Question, Sender, TaskDetail } from "./model";
 import type { TaskPort } from "./port";
@@ -140,9 +141,22 @@ export function TaskPage({
                 <Property name={t("taskPages.column.requester")}>
                   <Who person={task.requestedBy} />
                 </Property>
-                {task.due && (
+                {port.beside !== undefined && (
+                  <Property name={t("taskPages.kind")}>
+                    {task.personal ? t("taskPages.personal") : port.beside}
+                  </Property>
+                )}
+                {(task.due || task.redates) && (
                   <Property name={t("taskPages.column.due")}>
-                    {env.due(task.due)}
+                    {task.redates ? (
+                      <DueField
+                        value={task.due ?? ""}
+                        disabled={busy}
+                        onChange={(day) => act(() => port.setDue(task, day))}
+                      />
+                    ) : (
+                      env.due(task.due!)
+                    )}
                   </Property>
                 )}
               </dl>
@@ -165,6 +179,11 @@ export function TaskPage({
                   changed={changed}
                 />
               ))}
+              {task.moreQuestions && (
+                <p className="pt-4 text-sm text-muted-foreground">
+                  {t("taskPages.moreQuestions")}
+                </p>
+              )}
               <Documents
                 of={`${task.id} ${task.links.join(" ")}`}
                 load={() => port.documents(task)}
@@ -275,7 +294,7 @@ function Assignee({
   if (!task.moves.includes("assign")) return <Who person={task.assignee} />;
   return (
     <Pick
-      load={() => port.people()}
+      load={() => port.people(task.personal)}
       none=""
       choose={(person) => move(task, "assign", person.id)}
     >
@@ -378,6 +397,11 @@ function Asked({
       <p className="mb-3 text-read whitespace-pre-wrap wrap-anywhere">
         <Mentions text={question.text} />
       </p>
+      {question.outside && (
+        <p className="-mt-2 mb-3 text-sm text-muted-foreground">
+          {t("taskPages.outside")}
+        </p>
+      )}
       {question.outcome ? (
         <Ended
           outcome={question.outcome}
@@ -388,6 +412,7 @@ function Asked({
         question.yours && (
           <Answers
             low
+            about={question.id}
             buttons={question.buttons.map((button, place) => ({
               ...button,
               press: () => answer({ button: place }),

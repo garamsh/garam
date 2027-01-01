@@ -22,7 +22,7 @@ export const sender = (name: string, bot = false) => ({ id: name, name, bot });
 
 export const read = (over: Partial<InboxRead> = {}): InboxRead => ({
   rows: [],
-  working: [],
+  mine: [],
   orgs: [],
   yours: 0,
   unread: [],

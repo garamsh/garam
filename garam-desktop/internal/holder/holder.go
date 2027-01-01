@@ -6,24 +6,37 @@ package holder
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
+	"net/http"
 	"time"
 
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/garam-desktop/internal/bridge"
 )
 
-// ErrStopped is a Linux that ended though nobody asked it to.
-var ErrStopped = errors.New("garam's Linux ended by itself")
+var (
+	// ErrStopped is a Linux that ended though nobody asked it to.
+	ErrStopped = errors.New("garam's Linux ended by itself")
+	// ErrNotStarted is a Linux whose machine did not start, or whose disk
+	// of the logins did not open. It runs no more.
+	ErrNotStarted = errors.New("start garam's Linux")
+	// ErrNotStopped is a Linux that could not be ended, and may run still.
+	ErrNotStopped = errors.New("stop garam's Linux")
+	// errSilent is a Linux whose daemon did not answer in the time it had.
+	errSilent = errors.New("the daemon of garam's Linux did not answer")
+)
 
 const (
-	// offLimit is how long a Linux that was told to turn off has for it. Its
+	// OffLimit is how long a Linux that was told to turn off has for it. Its
 	// daemon has 210 seconds, for the bots' tool calls in hand and a login's
 	// renewal under way (garam-bot-daemon.service), and the manager of the
 	// daemon a little longer (packaging/linux-system).
-	offLimit = 4 * time.Minute
+	OffLimit = 4 * time.Minute
 	// pressAgain is how long the next press of the power button waits. A
 	// Linux that has just started hears none yet.
 	pressAgain = 5 * time.Second
@@ -36,6 +49,10 @@ const (
 	// joinAgain is how long the next try waits. A Linux that starts takes
 	// about two seconds before it answers.
 	joinAgain = 200 * time.Millisecond
+	// askLimit is how long one question to the daemon may take, and
+	// askAnswer bounds what is read of its answer.
+	askLimit  = 5 * time.Second
+	askAnswer = 64 << 10
 )
 
 // Machine is what a Linux runs in. It starts once.
@@ -63,11 +80,20 @@ type Holder struct {
 	// Sleeps calls will before the PC sleeps, which waits for it, and woke
 	// once it woke, until stop is called. nil is a PC that never sleeps.
 	Sleeps func(will, woke func()) (stop func(), err error)
-	Log    *slog.Logger
+	// Key opens the disk of the logins.
+	Key *Key
+	Log *slog.Logger
 
 	// offLimit and pressAgain are those above where they are not set.
 	offLimit, pressAgain time.Duration
-	sleep                sleeper
+	// booted is called once the disk of the logins is open, and answered
+	// once the daemon answered. Where within is set, a daemon that did not
+	// answer by then has the Linux ended, or, of a patient holder, is said
+	// in the log.
+	booted, answered func()
+	within           time.Duration
+	patient          bool
+	sleep            sleeper
 }
 
 // Run runs the Linux in m until ctx ends, and then ends it in order. It
@@ -83,11 +109,22 @@ func (h *Holder) Run(ctx context.Context, m Machine) error {
 		return errors.Join(err, off())
 	}
 	defer stop()
-	if err := m.Start(ctx); err != nil {
-		if gone(m) {
-			err = errors.Join(err, off())
+	// failed is err of a machine that is ended before it was any use.
+	failed := func(err error) error {
+		if !gone(m) {
+			return fmt.Errorf("%w, which did not start: %w", ErrNotStopped, err)
 		}
-		return fmt.Errorf("start garam's Linux: %w", err)
+		return fmt.Errorf("%w: %w", ErrNotStarted, errors.Join(err, off()))
+	}
+	if err := m.Start(ctx); err != nil {
+		return failed(err)
+	}
+	if err := h.Key.open(ctx, m); err != nil {
+		// No bot is there yet, so nothing is lost by ending it at once.
+		return failed(err)
+	}
+	if h.booted != nil {
+		h.booted()
 	}
 	// What the Linux ends in order may still need the PC.
 	joined, leave := context.WithCancel(context.WithoutCancel(ctx))
@@ -95,15 +132,90 @@ func (h *Holder) Run(ctx context.Context, m Machine) error {
 	go func() { defer close(left); h.join(joined, m) }()
 	defer func() { leave(); <-left }()
 
-	select {
-	case <-m.Done():
-		return errors.Join(ErrStopped, off())
-	case <-ctx.Done():
+	var answers <-chan struct{}
+	var late <-chan time.Time
+	if h.answered != nil {
+		answers = h.awaits(joined)
+		if h.within > 0 {
+			late = time.After(h.within)
+		}
+	}
+	var silent error
+	for waiting := true; waiting; {
+		select {
+		case <-m.Done():
+			return errors.Join(ErrStopped, off())
+		case <-answers:
+			answers, late = nil, nil
+			h.answered()
+		case <-late:
+			if h.patient {
+				late = nil
+				h.Log.Warn("the daemon of the system of garam's Linux that was gone back to does not answer", "after", h.within)
+				continue
+			}
+			silent, waiting = fmt.Errorf("%w in %s", errSilent, h.within), false
+		case <-ctx.Done():
+			waiting = false
+		}
 	}
 	if err := h.end(m); err != nil {
-		return err
+		return errors.Join(silent, err)
 	}
-	return off()
+	return errors.Join(silent, off())
+}
+
+// Answers says whether the daemon of the Linux behind folder answers.
+func Answers(ctx context.Context, folder bridge.Folder) bool {
+	client := daemonOf(folder)
+	defer client.CloseIdleConnections()
+	return asked(ctx, client)
+}
+
+// daemonOf calls the daemon of the Linux behind folder.
+func daemonOf(folder bridge.Folder) *http.Client {
+	return &http.Client{Timeout: askLimit, Transport: &http.Transport{
+		DisableKeepAlives: true,
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, "unix", folder.Daemon())
+		},
+	}}
+}
+
+// awaits is closed once the daemon answered over the bridge, and never
+// where ctx ends first.
+func (h *Holder) awaits(ctx context.Context) <-chan struct{} {
+	answered := make(chan struct{})
+	client := daemonOf(h.Folder)
+	go func() {
+		for {
+			if asked(ctx, client) {
+				close(answered)
+				return
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(joinAgain):
+			}
+		}
+	}()
+	return answered
+}
+
+// asked says whether the daemon told which versions it serves.
+func asked(ctx context.Context, client *http.Client) bool {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://daemon"+v1alpha1.VersionsPath, nil)
+	if err != nil {
+		return false
+	}
+	response, err := client.Do(request)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = response.Body.Close() }()
+	var said v1alpha1.Versions
+	return response.StatusCode == http.StatusOK && json.NewDecoder(io.LimitReader(response.Body, askAnswer)).Decode(&said) == nil && len(said.Versions) > 0
 }
 
 // follow has the Linux hold no addresses of the PC's while the PC sleeps.
@@ -147,7 +259,7 @@ func stopped(m Machine) error {
 
 // end turns m off, and stops it where it takes too long.
 func (h *Holder) end(m Machine) error {
-	limit, again := cmp.Or(h.offLimit, offLimit), cmp.Or(h.pressAgain, pressAgain)
+	limit, again := cmp.Or(h.offLimit, OffLimit), cmp.Or(h.pressAgain, pressAgain)
 	late := time.After(limit)
 	var last error
 	for {
@@ -165,7 +277,7 @@ func (h *Holder) end(m Machine) error {
 	}
 	h.Log.Warn("garam's Linux did not turn off and is stopped", "after", limit, "error", last)
 	if err := stopped(m); err != nil {
-		return fmt.Errorf("stop garam's Linux: %w", err)
+		return fmt.Errorf("%w: %w", ErrNotStopped, err)
 	}
 	return nil
 }

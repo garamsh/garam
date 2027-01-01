@@ -1,7 +1,6 @@
 import { useHanded } from "@garam/design/hooks/use-handed";
 import { Toaster } from "@garam/design/ui/toast";
 import { KeptNotices } from "./chat/KeptNotices";
-import { orgMailCore } from "./core/orgMail";
 import { saysUnreached } from "./core/unreached";
 import { MENU_ICONS } from "@garam/design/menu/space-menu";
 import { Button } from "@garam/design/ui/button";
@@ -51,14 +50,17 @@ import { VIEW_KEYS, VIEWS } from "@garam/design/cowork/editor/keys";
 import { keys } from "@garam/design/lib/keys";
 import type { ViewType } from "@garam/design/cowork/port/model";
 import { Chat } from "./chat/Chat";
+import { SHOW_BOT } from "./chat/cardsPort";
 import type { OfferViews } from "./cowork/CoworkPageScreen";
 import { BotProfile, ClusterProfile } from "./bots/BotProfile";
 import { Skills } from "./skills/Skills";
 import { type BotSkillsSource, SkillsLine } from "./skills/botSkills";
-import { Inbox } from "./inbox/Inbox";
+import { ArrivalsPage } from "./inbox/ArrivalsPage";
+import { SeatLinkDialog } from "./inbox/SeatLinkDialog";
 import { OrgBots } from "./bots/OrgBots";
 import { OrgHome } from "./orgs/OrgHome";
 import { OrgPeople } from "./orgs/OrgPeople";
+import { TasksPage } from "./tasks/TasksPage";
 import { Teams, type TeamsPart } from "./teams/Teams";
 import { HeldFor } from "@garam/design/hooks/use-held";
 import { InSettings } from "./settings/InSettings";
@@ -82,9 +84,8 @@ import { failedParts } from "./bots/madeParts";
 import { type Core, ListingState, type OpenedChat } from "./core/place";
 import { PlaceStateContext } from "./computer/PlaceState";
 import { DaemonAnsweredContext } from "./lib/useDaemonRead";
+import { useArrivalsCalls } from "./inbox/useArrivalsCalls";
 import {
-  useHeldCount,
-  useSeatCount,
   useUnreadChats,
   useWaitingCount,
   useYoursCount,
@@ -259,11 +260,11 @@ function Screens({ core }: { core: Core }) {
   // Whether the dialog a chat is started from is open.
   const [finding, setFinding] = useState(false);
   // Whether the Inbox shows a new message being written.
-  const [composing, setComposing] = useHanded("app.composing", false);
   // Whether the list of the menu shown is folded out under its row.
   const [folded, setFolded] = useHanded("app.folded", false);
   // What the search asked Cowork and People to open.
   const [opening, setOpening] = useState<CoworkOpening>();
+  const [openedTask, setOpenedTask] = useState<string>();
   const [member, setMember] = useState<{ id: string }>();
   const forgetMember = useCallback(() => setMember(undefined), []);
   const [undo, setUndo] = useState<Undoable>();
@@ -325,20 +326,19 @@ function Screens({ core }: { core: Core }) {
   );
   const openInConsole = (of: string, screen?: ConsoleScreen | "products") =>
     void core.web().then((web) => core.openLink(web + consolePath(of, screen)));
-  // With no organization there is nothing of one to be on.
-  const shown = ofOrganization(view) && !screenOrg ? "bots" : view;
-  useEffect(() => {
-    if (shown !== "inbox") setReviewing(false);
-  }, [shown]);
+  // With no organization there is nothing of one to be on, but the
+  // tasks, which are then the person's own.
+  const shown =
+    ofOrganization(view) && view !== "tasks" && !screenOrg ? "bots" : view;
   const [yoursPartial, setYoursPartial] = useState(false);
-  const yours = useYoursCount(core.tasks, shown, setYoursPartial);
-  const held = useHeldCount(core, shown);
-  const seatsAsking = useSeatCount(
-    signedIn ? core : undefined,
-    shown,
-    orgs.map((one) => one.id).join(" "),
-    person?.id,
-  );
+  const arrivals = useArrivalsCalls({
+    core,
+    cowork: core,
+    keeper: signedIn ? core : undefined,
+    account: person?.id,
+    organizations: orgNames,
+  });
+  const yours = useYoursCount(arrivals, shown, setYoursPartial);
   const { count: unread, read: unreadChats } = useUnreadChats(
     core,
     shown,
@@ -390,8 +390,8 @@ function Screens({ core }: { core: Core }) {
       askedView.current = to as View;
       setOpenedChat(undefined);
       setOpening(undefined);
+      setOpenedTask(undefined);
       setMember(undefined);
-      setComposing(false);
       setOffering(false);
     },
   });
@@ -405,6 +405,21 @@ function Screens({ core }: { core: Core }) {
       }),
     [onOpenBot],
   );
+  // What a card's "Open settings" asks for: the bot's connector settings.
+  const [connectorsOf, setConnectorsOf] = useState<string>();
+  // One function for good: the page acts when it first appears.
+  const connectorsShown = useCallback(() => setConnectorsOf(undefined), []);
+  useEffect(() => {
+    const show = (event: Event) => {
+      moved();
+      setView("bots");
+      const { detail } = event as CustomEvent<string>;
+      setOpen(detail);
+      setConnectorsOf(detail);
+    };
+    addEventListener(SHOW_BOT, show);
+    return () => removeEventListener(SHOW_BOT, show);
+  }, [moved]);
   const { onOpenChat } = core;
   useEffect(
     () =>
@@ -420,12 +435,8 @@ function Screens({ core }: { core: Core }) {
   // that is the person's, and does nothing else (ADR-0426). It waits out a sign-in and the making of a bot, the
   // first one included.
   const [linked, setLinked] = useState<SeatLink>();
-  // Set where the Inbox is opened for the applications to review.
-  const [reviewing, setReviewing] = useHanded("app.reviewing", false);
-  const review = () => {
-    setReviewing(true);
-    setView("inbox");
-  };
+  // The applications to review are rows of the Inbox that wait.
+  const review = () => setView("inbox");
   useLinkOpening(
     core,
     signingIn || view === "new" || shown === "first",
@@ -454,6 +465,7 @@ function Screens({ core }: { core: Core }) {
       setSigningIn(false);
       setOpenedChat(undefined);
       setOpening(undefined);
+      setOpenedTask(undefined);
       setMember(undefined);
       setView(to);
       then?.();
@@ -509,6 +521,8 @@ function Screens({ core }: { core: Core }) {
       section?: SettingsSection;
       // The page the screen opens on.
       opening?: CoworkOpening;
+      // The task the screen opens on.
+      task?: string;
     } = { drill: true },
   ) =>
     leave(() => {
@@ -520,6 +534,7 @@ function Screens({ core }: { core: Core }) {
       if (to.menu === "settings") showSection(how.section ?? "profile");
       else go(to.menu);
       if (how.opening) setOpening(how.opening);
+      if (how.task) setOpenedTask(how.task);
       passing.current = asked;
     });
   // Signing out from the menu without reaching garam shows the screen
@@ -792,6 +807,7 @@ function Screens({ core }: { core: Core }) {
                     ((shown === "chat" ||
                       shown === "settings" ||
                       shown === "teams" ||
+                      shown === "tasks" ||
                       shown === "skills" ||
                       shown === "inbox" ||
                       shown === "cowork" ||
@@ -853,7 +869,7 @@ function Screens({ core }: { core: Core }) {
                       fold={(out) => setFolded(!out)}
                       pick={(menu) => enter(screenOf(menu, orgId))}
                       waiting={org ? waiting : 0}
-                      yours={yours + held + seatsAsking}
+                      yours={yours}
                       yoursPartial={yoursPartial}
                       unread={unread}
                       search={() => {
@@ -1101,9 +1117,14 @@ function Screens({ core }: { core: Core }) {
                       openDevices={openDevices}
                       organizations={orgs}
                       cowork={core}
-                      account={person?.id}
                       openCowork={openCowork}
                       openLink={core.openLink}
+                      openTask={(org, task) =>
+                        enter(screenOf("tasks", org || screenOrg?.id), {
+                          drill: true,
+                          task,
+                        })
+                      }
                       profile={({ id, cluster }, close, quote) =>
                         cluster ? (
                           <ClusterProfile
@@ -1131,37 +1152,30 @@ function Screens({ core }: { core: Core }) {
                       }
                     />
                   ) : shown === "inbox" ? (
-                    <Inbox
+                    <ArrivalsPage
                       core={core}
-                      // Signed out, there is no organization mail to
-                      // read.
-                      orgMail={signedIn ? orgMailCore.list : undefined}
-                      olderOrgMail={signedIn ? orgMailCore.older : undefined}
-                      orgMailOf={signedIn ? orgMailCore.ofOrg : undefined}
+                      cowork={core}
+                      registrations={core.registrations}
                       seats={signedIn ? core : undefined}
                       keeper={signedIn ? core : undefined}
                       organizations={orgNames}
-                      registrations={core.registrations}
-                      cowork={core}
+                      newAccount={openAccounts}
                       account={person?.id}
-                      // Held until it is known who is signed in and which
-                      // organizations were joined, which the request
-                      // is matched against.
-                      linked={person && overview ? linked : undefined}
-                      review={reviewing}
-                      onLinked={(link) =>
-                        setLinked((held) => (held === link ? undefined : held))
+                      openTask={(org, task) =>
+                        enter(screenOf("tasks", org || screenOrg?.id), {
+                          drill: true,
+                          task,
+                        })
+                      }
+                      openPage={(org, page, comment) =>
+                        openCowork(org || YOU, page, comment)
+                      }
+                      openChat={(participant) =>
+                        go("chat", () =>
+                          setOpenedChat({ participant, message: "" }),
+                        )
                       }
                       openLink={core.openLink}
-                      openCowork={openCowork}
-                      newBot={newBot}
-                      openAccounts={openAccounts}
-                      composing={composing}
-                      setComposing={setComposing}
-                      openChat={(participant, message) => {
-                        go("chat");
-                        setOpenedChat({ participant, message });
-                      }}
                     />
                   ) : shown === "cowork" || shown === "documents" ? (
                     <Cowork
@@ -1214,6 +1228,16 @@ function Screens({ core }: { core: Core }) {
                         if (askedView.current === "home")
                           enter(screenOf("chat"));
                       }}
+                    />
+                  ) : shown === "tasks" ? (
+                    <TasksPage
+                      key={screenOrg?.id ?? ""}
+                      core={core}
+                      org={screenOrg?.id ?? ""}
+                      name={screenOrg?.name ?? ""}
+                      openPage={openCowork}
+                      opened={openedTask}
+                      seen={() => setOpenedTask(undefined)}
                     />
                   ) : shown === "teams" && screenOrg ? (
                     <Teams
@@ -1285,10 +1309,11 @@ function Screens({ core }: { core: Core }) {
                         signOut,
                         unreached,
                         rename,
-                        openAccount: async () =>
-                          core.openLink(
+                        openAccount: async () => {
+                          await core.openLink(
                             myAccount(await core.web(), person?.id),
-                          ),
+                          );
+                        },
                       }}
                     />
                   ) : shown === undefined && state.read ? (
@@ -1305,6 +1330,9 @@ function Screens({ core }: { core: Core }) {
                       admitAsked={admitAsked}
                       chat={chatWith}
                       skills={skillsFrom}
+                      showConnectors={
+                        connectorsOf === open ? connectorsShown : undefined
+                      }
                     />
                   )}
                   <Commands
@@ -1343,6 +1371,16 @@ function Screens({ core }: { core: Core }) {
                     discarded={() => parting && void part(parting.end)}
                   />
                 </Shell>
+                {linked && signedIn && overview && (
+                  <SeatLinkDialog
+                    core={core}
+                    participants={core.participants}
+                    link={linked}
+                    organizations={orgNames}
+                    addAccount={openAccounts}
+                    close={() => setLinked(undefined)}
+                  />
+                )}
               </UpdatesProvider>
             </AccountsProvider>
           </HeldFor>

@@ -36,8 +36,14 @@ func (s *service) tokens(w http.ResponseWriter, r *http.Request, c caller) error
 	if err != nil {
 		return err
 	}
+	if err := s.withWay(tools); err != nil {
+		return err
+	}
 	if err := s.checkSubjects(ctx, c, tools, request.Subjects); err != nil {
 		return err
+	}
+	if t.place.Boxes != nil {
+		return s.placeholders(ctx, w, c, t, tools, request.Subjects, unread)
 	}
 	model, issuer := t.place.model(), t.place.Tools
 	if model == nil || len(tools) > 0 && issuer == nil {
@@ -50,10 +56,8 @@ func (s *service) tokens(w http.ResponseWriter, r *http.Request, c caller) error
 	if route == "" {
 		return fmt.Errorf("%w: the place takes no model route of the Bot now", errWaitingForGateway)
 	}
-	for _, tool := range tools {
-		if tool.Audience != "" && request.Subjects[tool.Name] == "" {
-			return fmt.Errorf("%w: the call carries no subject for the federated tool %q", errWaitingForGateway, tool.Name)
-		}
+	if err := subjectsFor(tools, request.Subjects); err != nil {
+		return err
 	}
 	// The Bot's limit is taken before the first call that reaches the provider (LIMIT-1).
 	if err := s.botLimits.take(c.declared.UID); err != nil {
@@ -93,6 +97,16 @@ func (s *service) tokens(w http.ResponseWriter, r *http.Request, c caller) error
 		shorten(&answer)
 	}
 	writeJSON(w, http.StatusOK, answer)
+	return nil
+}
+
+// subjectsFor refuses a call whose subjects hold none for a federated tool of tools.
+func subjectsFor(tools []PlaceTool, subjects map[string]string) error {
+	for _, tool := range tools {
+		if tool.Audience != "" && subjects[tool.Name] == "" {
+			return fmt.Errorf("%w: the call carries no subject for the federated tool %q", errWaitingForGateway, tool.Name)
+		}
+	}
 	return nil
 }
 

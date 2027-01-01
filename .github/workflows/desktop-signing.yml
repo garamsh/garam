@@ -3,7 +3,9 @@ name: desktop-signing
 # The Mac app, signed with the Developer ID Application certificate
 # (ADR-0477 §Installing, signing and updating the app). It starts by hand
 # and runs on `dev` alone. The environment `desktop-signing` holds the
-# certificate, and lets no other branch read it. What builds the app runs
+# certificate and the two provisioning profiles, of the app and of the
+# program in it that holds garam's Linux, and lets no other branch read
+# them. What builds the app runs
 # every dependency and is given no secret; what holds the key builds
 # nothing, and one step of it is given the secrets.
 #
@@ -128,6 +130,8 @@ jobs:
           GARAM_MAC_SIGNING_P12_BASE64: ${{ secrets.GARAM_MAC_SIGNING_P12_BASE64 }}
           GARAM_MAC_SIGNING_P12_PASSWORD: ${{ secrets.GARAM_MAC_SIGNING_P12_PASSWORD }}
           GARAM_MAC_SIGNING_FINGERPRINT: ${{ secrets.GARAM_MAC_SIGNING_FINGERPRINT }}
+          GARAM_MAC_PROFILE_APP_BASE64: ${{ secrets.GARAM_MAC_PROFILE_APP_BASE64 }}
+          GARAM_MAC_PROFILE_LINUX_BASE64: ${{ secrets.GARAM_MAC_PROFILE_LINUX_BASE64 }}
         run: >-
           garam-desktop/packaging/macos/sign.sh
           "$RUNNER_TEMP/unpacked/garam.app" "$RUNNER_TEMP/garam.dmg"
@@ -165,6 +169,11 @@ jobs:
           path: ${{ runner.temp }}/locked/garam.dmg.cms
           retention-days: 1
           if-no-files-found: error
+      # A signature its profile does not bear out shows only when the app
+      # starts. It is last, is given no secret, and starts the stapled
+      # image where there is one.
+      - name: start the signed app
+        run: garam-desktop/packaging/macos/launch.sh "$RUNNER_TEMP/garam.dmg"
 
   # The one job that may delete, and it does nothing else.
   clean:

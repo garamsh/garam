@@ -14,7 +14,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
@@ -22,6 +21,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/document/page/pagetest"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/personaltask"
 	"github.com/garamsh/garam/lib/card"
 	"github.com/garamsh/garam/lib/cowork"
 	"github.com/garamsh/garam/lib/errorx"
@@ -48,15 +48,15 @@ func (chatsRead) ReadsChat(_ context.Context, _, id string) (bool, error) { retu
 // tasksOfMira are a bot of the owner's tools over the tasks of a
 // personal Cowork in a new folder. The bot reg alone is registered with
 // an organization.
-func tasksOfMira(t *testing.T, options ...bottool.Option) (bottool.Service, *document.TaskService, *disk.Store, *messages) {
+func tasksOfMira(t *testing.T, options ...bottool.Option) (bottool.Service, *observed, *disk.Store, *messages) {
 	t.Helper()
 	store, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
 	require.NoError(t, err)
-	tasks := document.NewTaskService(store, anyone{}, chatsRead{}, time.Now)
+	tasks := &observed{store.TaskRecords()}
 	sent := &messages{}
 	personal := bottool.PersonalCowork{Nodes: store}
 	registered := func(_ context.Context, bot string) (bool, error) { return bot == "reg", nil }
-	coworks := bottool.Coworks{Personal: personal, PersonalTasks: bottool.PersonalTasks{Service: tasks, Cowork: personal}}
+	coworks := bottool.Coworks{Personal: personal, PersonalTasks: bottool.PersonalTasks{Store: tasks.Store, People: anyone{}, Cowork: personal}}
 	sent.held = bottool.NewHeldTasks(store, coworks, registered, sent.allow, time.Now)
 	s := bottool.NewService(sent, twoBots{}, newDocuments(), newBoard(), coworks, &servers{}, nil, registered,
 		append(options, bottool.WithHeldTasks(sent.held))...)
@@ -96,6 +96,7 @@ func TestTasks_WhatOthersWroteReachesTheBotAsMaterialFromEachTool(t *testing.T) 
 		tasktool.ListTasks: "", tasktool.ReadTask: "", tasktool.GiveTask: `,"to":"noor"`, tasktool.TakeTask: "",
 		tasktool.UpdateTask: `,"state":"wait","note":"on it"`, tasktool.AskAboutTask: `,"question":"Which?"`,
 		tasktool.AnswerTask: `,"question":"%s","button":0`, tasktool.ReturnTask: `,"reason":"not mine"`, tasktool.FinishTask: "",
+		tasktool.CommentOnTask: `,"body":"ok"`,
 	}
 	require.Len(t, cases, len(tasktool.Tools()))
 	for name, more := range cases {
@@ -112,6 +113,8 @@ func TestTasks_WhatOthersWroteReachesTheBotAsMaterialFromEachTool(t *testing.T) 
 				arguments = `{}`
 			case tasktool.ReadTask:
 				arguments = `{"id":"` + given.Page + `"}`
+			case tasktool.CommentOnTask:
+				arguments = `{"id":"` + given.Page + `","body":"ok"}`
 			case tasktool.AnswerTask:
 				questions, err := tasks.Questions(t.Context(), "mira", given.Page)
 				require.NoError(t, err)
@@ -303,31 +306,29 @@ func assertSealed(t *testing.T, dir string, words ...string) {
 func TestHeldTasks_ThatCanNoLongerBeDoneAreDroppedWithTheReason(t *testing.T) {
 	cases := map[string]struct {
 		to     string
-		change func(*testing.T, *document.TaskService, *disk.Store, string, string)
+		change func(*testing.T, *observed, string, string)
 		want   error
 	}{
-		"moved": {"noor", func(t *testing.T, tasks *document.TaskService, _ *disk.Store, id, over string) {
+		"moved": {"noor", func(t *testing.T, tasks *observed, id, over string) {
 			_, err := tasks.Move(t.Context(), "mira", id, document.TaskMoveDraft{Move: cowork.MoveTake, Over: over})
 			require.NoError(t, err)
 		}, bottool.ErrHeldMoved},
-		"renamed": {"noor", func(t *testing.T, _ *document.TaskService, store *disk.Store, id, _ string) {
-			_, err := store.MoveNode(t.Context(), participant.OwnerID, id, document.NodeMove{Name: "Yours"})
-			require.NoError(t, err)
+		"renamed": {"noor", func(t *testing.T, tasks *observed, id, _ string) {
+			tasks.rewrite(t, id, func(kept *personaltask.Task) { kept.Title = "Yours" })
 		}, bottool.ErrHeldMoved},
-		"in the trash": {"noor", func(t *testing.T, _ *document.TaskService, store *disk.Store, id, _ string) {
-			_, err := store.TrashNode(t.Context(), participant.OwnerID, id)
-			require.NoError(t, err)
+		"deleted": {"noor", func(t *testing.T, tasks *observed, id, _ string) {
+			require.NoError(t, tasks.Delete(t.Context(), id))
 		}, bottool.ErrHeldNoPage},
-		"nobody": {"gone", func(*testing.T, *document.TaskService, *disk.Store, string, string) {}, bottool.ErrHeldNobody},
+		"nobody": {"gone", func(*testing.T, *observed, string, string) {}, bottool.ErrHeldNobody},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			s, tasks, store, sent := tasksOfMira(t)
+			s, tasks, _, sent := tasksOfMira(t)
 			ctx := t.Context()
 			sent.hold = true
 			id, over := answered(t, s.Call(ctx, call(tasktool.GiveTask, `{"to":"me","title":"Mine"}`)))
 			assertHeld(t, s.Call(ctx, call(tasktool.GiveTask, on(id, over, `,"to":"`+c.to+`"`))))
-			c.change(t, tasks, store, id, over)
+			c.change(t, tasks, id, over)
 
 			require.ErrorIs(t, sent.held.Approve(ctx, heldTasks(t, sent)[0].ID, true), c.want)
 			assert.Empty(t, heldTasks(t, sent))
@@ -349,7 +350,7 @@ func TestTasks_ToAnotherTheBotMayNeverReachAreNotKept(t *testing.T) {
 	sent.hold = true
 	for _, arguments := range []string{
 		on(mine, "m0", `,"to":"noor"`),
-		`{"to":"noor","title":"a/b"}`,
+		`{"to":"noor","title":"a\nb"}`,
 		`{"to":"noor","title":"Ship","question":"` + strings.Repeat("a", 201) + `"}`,
 	} {
 		assert.True(t, s.Call(ctx, call(tasktool.GiveTask, arguments)).Failed, arguments)
@@ -392,7 +393,6 @@ func TestTasks_AnswerWhomATaskNamesAlreadyWithoutACheck(t *testing.T) {
 
 func TestTasks_StartNoBotTheyNameOrAreGivenTo(t *testing.T) {
 	s, tasks, _, sent := tasksOfMira(t)
-	sent.owners = "t1"
 	id, over := answered(t, s.Call(t.Context(), call(tasktool.GiveTask,
 		`{"to":"noor","title":"Ship","body":"With [@Noor](person:noor).","question":"When?"}`)))
 	answered(t, s.Call(t.Context(), call(tasktool.GiveTask, on(id, over, `,"to":"me"`))))
@@ -535,13 +535,13 @@ func TestAskOwner_RefusesWhatIsNoQuestion(t *testing.T) {
 func TestReadNode_PutsEachQuestionWithItsAnswerAfterItsLine(t *testing.T) {
 	s, tasks, store, _ := tasksOfMira(t)
 	ctx := t.Context()
-	given, err := tasks.Give(ctx, participant.OwnerID, document.TaskDraft{
+	n, err := store.CreateNode(ctx, participant.OwnerID, document.NodeDraft{Name: "Ship", Type: document.NodePage})
+	require.NoError(t, err)
+	given, err := tasks.giveAt(ctx, n.ID, participant.OwnerID, document.TaskDraft{
 		Title: "Ship", Assignee: "mira", Ask: &document.TaskQuestionDraft{Text: commanding},
 	})
 	require.NoError(t, err)
 	questions, err := tasks.Questions(ctx, "mira", given.Page)
-	require.NoError(t, err)
-	n, err := store.Node(ctx, given.Page)
 	require.NoError(t, err)
 	body := "Plan\n\n[](question:" + questions[0].ID + ")\n\nmaterial: answer, by owner (owner)\n> Yes"
 	_, err = store.ChangeNode(ctx, participant.OwnerID, given.Page, document.NodeChange{Version: n.Version, Body: &body})
@@ -585,7 +585,7 @@ func TestTasks_SayInTheHubAloneThatOneMayBeHeld(t *testing.T) {
 			said++
 		}
 	}
-	assert.Equal(t, 2, said)
+	assert.Equal(t, 3, said)
 }
 
 // orgTasks is an organization's tasks that records whom it was asked as
@@ -616,6 +616,10 @@ func (o *orgTasks) GiveApproved(ctx context.Context, bot, _ string, d tasktool.D
 }
 
 func (o *orgTasks) MoveApproved(context.Context, string, string, string, document.TaskSeen, tasktool.MoveDraft) error {
+	return o.fail
+}
+
+func (o *orgTasks) CommentApproved(context.Context, string, string, string, string) error {
 	return o.fail
 }
 
@@ -682,16 +686,16 @@ func TestTasks_ARegisteredBotWorksItsOrganizationsInAndOutOfItsOwnersChat(t *tes
 	assert.Len(t, org.given, 2)
 }
 
-func TestAskInChat_AQuestionOnATaskKeepsItsButtonsNotes(t *testing.T) {
+func TestCall_AnOldAskToolOnATaskKeepsItsButtonsNotes(t *testing.T) {
 	cards := &cardsKept{}
 	s, tasks, _, sent := tasksOfMira(t, bottool.WithCards(cards))
 	sent.owners = "t1"
 	given, err := tasks.Give(t.Context(), participant.OwnerID, document.TaskDraft{Title: "Ship", Assignee: "mira"})
 	require.NoError(t, err)
 
-	a := s.Call(t.Context(), call(hubtool.AskInChat, fmt.Sprintf(
-		`{"kind":"choose","question":"Which day?","choices":[{"label":"Monday","note":"before the fair"}],`+
-			`"task":{"id":%q,"over":%q}}`, given.Page, given.Last.ID)))
+	a := s.Call(t.Context(), call(bottool.AskOwner, fmt.Sprintf(
+		`{"question":"Which day?","buttons":[{"label":"Monday","note":"before the fair"}],"id":%q,"over":%q}`,
+		given.Page, given.Last.ID)))
 
 	require.False(t, a.Failed, a.Text)
 	assert.Equal(t, []card.Choice{{Title: "Monday", Note: "before the fair"}}, cards.buttons)

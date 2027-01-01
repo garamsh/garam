@@ -291,7 +291,7 @@ metadata: {name: garam-connector-runtime-class}
 // valueSets are the renders every invariant is checked on: the full values, the connector off, a
 // proxy, metrics on, the bots' workspaces, with the agent-sandbox
 // place too, garam off, garam's binding, directly and through a proxy, a controller binding of the
-// place's own, and the tool proxy.
+// place's own, the tool proxy, and bots on Adam.
 var valueSets = map[string][]string{
 	"full":          nil,
 	"connector off": {connectorOffFlag},
@@ -308,16 +308,32 @@ var valueSets = map[string][]string{
 	"garam machine proxy":      machineProxyValues,
 	"controllers":              controllerValues,
 	"tool proxy":               proxyValues,
+	"bodies":                   bodiesValues,
+}
+
+// bodiesClusterObjects are what bots on Adam add at the cluster's scope: the connector's token review of
+// the senders of bodies' tokens, and the admission policy over the bodies' namespace.
+var bodiesClusterObjects = []string{
+	"ClusterRole " + releaseName + "-connector-token-review",
+	"ClusterRoleBinding " + releaseName + "-connector-token-review",
+	"ValidatingAdmissionPolicy " + releaseNamespace + "." + releaseName + "-bodies",
+	"ValidatingAdmissionPolicyBinding " + releaseNamespace + "." + releaseName + "-bodies",
 }
 
 // Every value set renders no cluster right and no inbound path from outside but the definitions read the
-// chart renders by default (TestChart_GrantsTheConnectorTheDefinitionsReadAloneByDefault).
+// chart renders by default (TestChart_GrantsTheConnectorTheDefinitionsReadAloneByDefault), and, with bots
+// on Adam, bodiesClusterObjects.
 func TestChart_RendersNoClusterRightButTheDefinitionsReadAndNoInboundPathFromOutside(t *testing.T) {
 	for name, args := range valueSets {
 		t.Run(name, func(t *testing.T) {
+			var want []string
+			if name == "bodies" {
+				want = bodiesClusterObjects
+			}
 			found := beyondDefinitionsRead(render(t, args...))
-			if len(found) > 0 {
-				t.Fatalf("the chart renders %q", found)
+			slices.Sort(found)
+			if !slices.Equal(found, want) {
+				t.Fatalf("the chart renders %q, want %q", found, want)
 			}
 		})
 	}

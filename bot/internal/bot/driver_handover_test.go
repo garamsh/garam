@@ -639,10 +639,10 @@ func (s *turns) Next(ctx context.Context) (bot.Message, error) {
 
 func (*turns) Done(context.Context, bot.Message, agent.Outcome) error { return nil }
 
-func (s *turns) Answer(_ context.Context, m bot.Message, outcome agent.Outcome, said string) error {
+func (s *turns) Answer(_ context.Context, m bot.Message, end bot.Ended) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.answers[m.ID] += string(outcome) + ": " + said
+	s.answers[m.ID] += string(end.Outcome) + ": " + end.Said
 
 	return nil
 }

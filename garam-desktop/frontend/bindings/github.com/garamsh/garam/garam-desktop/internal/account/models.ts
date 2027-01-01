@@ -9,6 +9,9 @@ import * as ask$0 from "../ask/models.js";
 import * as document$0 from "../document/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as message$0 from "../message/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as card$0 from "../../../lib/card/models.js";
 
 /**
@@ -404,6 +407,17 @@ export interface OrgCard {
     "gone": boolean;
 
     /**
+     * EndedAt is when a card that was withdrawn ended, absent for any
+     * other.
+     */
+    "endedAt"?: string | null;
+
+    /**
+     * ContentFrom is filled for a platform's card alone.
+     */
+    "contentFrom"?: message$0.ContentSource[] | null;
+
+    /**
      * Unread is set on an open card whose asked text could not be read
      * just now, so what it points at is listed where it waits too.
      */
@@ -436,6 +450,12 @@ export interface OrgChat {
      */
     "lastId"?: string;
     "lastBody"?: string;
+
+    /**
+     * LastFailure is what the bot's task failed for, where LastBody is only
+     * an English sentence of it (ADR-0491).
+     */
+    "lastFailure"?: string;
     "lastSender"?: string;
     "lastAt": string;
     "unread": number;

@@ -22,11 +22,14 @@ type OrgChat struct {
 	With  string `json:"with"`
 	Group bool   `json:"group"`
 	// LastID is empty, and LastAt zero, where nothing was said.
-	LastID     string    `json:"lastId,omitempty"`
-	LastBody   string    `json:"lastBody,omitempty"`
-	LastSender string    `json:"lastSender,omitempty"`
-	LastAt     time.Time `json:"lastAt"`
-	Unread     int       `json:"unread"`
+	LastID   string `json:"lastId,omitempty"`
+	LastBody string `json:"lastBody,omitempty"`
+	// LastFailure is what the bot's task failed for, where LastBody is only
+	// an English sentence of it (ADR-0491).
+	LastFailure string    `json:"lastFailure,omitempty"`
+	LastSender  string    `json:"lastSender,omitempty"`
+	LastAt      time.Time `json:"lastAt"`
+	Unread      int       `json:"unread"`
 	// Teams are the teams the other one is in there, by name, at most
 	// three of those the person may read, and MoreTeams how many more.
 	Teams     []string `json:"teams,omitempty"`
@@ -50,6 +53,9 @@ func orgChat(org, with string, group bool, unread int, last *platformsdk.ChatMes
 	out := OrgChat{Org: org, With: with, Group: group, Unread: unread}
 	if last != nil {
 		out.LastID, out.LastBody, out.LastSender, out.LastAt = last.Id, last.Body, last.Sender, last.SentAt
+		if f := last.Failure; f != nil && f.Alone {
+			out.LastFailure = f.Reason
+		}
 	}
 	return out
 }

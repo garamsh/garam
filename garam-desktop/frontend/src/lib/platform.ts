@@ -1,4 +1,11 @@
-import { createContext, useContext } from "react";
+import {
+  createContext,
+  createElement,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 
 import type { Word } from "../messages.en";
 import { useT } from "../i18n";
@@ -15,6 +22,48 @@ export interface Platform {
 export const LINUX: Platform = { os: "linux", botsHere: true, noBots: "" };
 
 export const PlatformContext = createContext<Platform>(LINUX);
+
+export interface PlatformSource {
+  platform: () => Promise<Platform>;
+  // Calls changed each time what platform answers may be another, and
+  // returns what ends that.
+  onPlatformChanged: (changed: () => void) => () => void;
+}
+
+// Provides first, and what the core says after each change: a Mac comes
+// to run bots, and runs none any more, while the window is open.
+export function PlatformProvider({
+  source,
+  first,
+  children,
+}: {
+  source: PlatformSource;
+  first: Platform;
+  children?: ReactNode;
+}) {
+  const [platform, setPlatform] = useState(first);
+  useEffect(() => {
+    let current = true;
+    // The answer of a later ask is not replaced by that of an earlier one.
+    let asked = 0;
+    const read = () => {
+      const ask = ++asked;
+      source.platform().then(
+        (now) => current && ask === asked && setPlatform(now),
+        (error: unknown) =>
+          console.error("what this computer runs is not known", error),
+      );
+    };
+    const off = source.onPlatformChanged(read);
+    // One may have changed since first was asked.
+    read();
+    return () => {
+      current = false;
+      off();
+    };
+  }, [source]);
+  return createElement(PlatformContext.Provider, { value: platform }, children);
+}
 
 export const usePlatform = () => useContext(PlatformContext);
 

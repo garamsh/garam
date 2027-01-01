@@ -33,11 +33,20 @@ func reviewing(status authenticationv1.TokenReviewStatus, err error) *kubefake.C
 
 func TestKubeReviewer_AnswersTheUserOnlyForATokenAuthenticatedForTheAudience(t *testing.T) {
 	authenticated := authenticationv1.TokenReviewStatus{Authenticated: true,
-		Audiences: []string{tokenbroker.DefaultAudience}, User: authenticationv1.UserInfo{Username: gatewayUser}}
-	user, ok, err := tokenbroker.KubeReviewer{Kube: reviewing(authenticated, nil)}.Review(context.Background(), gatewayToken, tokenbroker.DefaultAudience)
+		Audiences: []string{tokenbroker.DefaultAudience}, User: authenticationv1.UserInfo{Username: gatewayUser,
+			Extra: map[string]authenticationv1.ExtraValue{"authentication.kubernetes.io/pod-uid": {gatewayPod},
+				"authentication.kubernetes.io/node-name": {gatewayNode}}}}
+	caller, ok, err := tokenbroker.KubeReviewer{Kube: reviewing(authenticated, nil)}.Review(context.Background(), gatewayToken, tokenbroker.DefaultAudience)
 	require.NoError(t, err)
 	assert.True(t, ok)
-	assert.Equal(t, gatewayUser, user)
+	assert.Equal(t, tokenbroker.Caller{User: gatewayUser, Pod: gatewayPod, Node: gatewayNode}, caller)
+
+	unbound := authenticated
+	unbound.User.Extra = nil
+	caller, ok, err = tokenbroker.KubeReviewer{Kube: reviewing(unbound, nil)}.Review(context.Background(), gatewayToken, tokenbroker.DefaultAudience)
+	require.NoError(t, err)
+	assert.True(t, ok)
+	assert.Equal(t, tokenbroker.Caller{User: gatewayUser}, caller, "a token bound to no Pod names none")
 
 	for name, status := range map[string]authenticationv1.TokenReviewStatus{
 		"not authenticated":  {Audiences: []string{tokenbroker.DefaultAudience}, User: authenticated.User},

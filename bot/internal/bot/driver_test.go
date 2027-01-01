@@ -2,6 +2,7 @@ package bot_test
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -46,6 +47,8 @@ type adapterPlace struct {
 	t      *testing.T
 	server *httptest.Server
 	dials  atomic.Int32
+	// redialled counts the dials the place was told were answered after a break or a dial that failed.
+	redialled atomic.Int32
 	// tokens is whether the adapter's token is written, and ready whether the session's are.
 	tokens, ready atomic.Bool
 	refuse        atomic.Bool
@@ -57,6 +60,8 @@ type adapterPlace struct {
 	refuseInfo atomic.Bool
 	// release, where set, is the specRelease the adapter's info answers in place of agentfake's.
 	release atomic.Pointer[string]
+	// harness is what the info names where release stands in for it, agentfake's where empty.
+	harness string
 	// cutForget has the connection of a forget cut with no answer.
 	cutForget atomic.Bool
 	// holding is the number of events reads the adapter holds open, held how many it has held, and
@@ -125,7 +130,9 @@ func startAdapter(t *testing.T) *adapterPlace {
 		}
 		if release := p.release.Load(); release != nil && strings.HasSuffix(r.URL.Path, "/info") {
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(agent.Info{Harness: agentfake.Harness, SpecRelease: *release, Services: p.serves, SeesLeft: !p.blind.Load()})
+			_ = json.NewEncoder(w).Encode(agent.Info{
+				Harness: cmp.Or(p.harness, agentfake.Harness), SpecRelease: *release, Services: p.serves, SeesLeft: !p.blind.Load(),
+			})
 			return
 		}
 		if p.ending.Load() && r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/sessions/bot") {
@@ -211,6 +218,8 @@ func (c *countedConn) Close() error {
 	c.once.Do(func() { c.open.Add(-1) })
 	return c.Conn.Close()
 }
+
+func (p *adapterPlace) Redialled() { p.redialled.Add(1) }
 
 func (p *adapterPlace) AdapterTokens() (string, string) {
 	if !p.tokens.Load() {
@@ -552,6 +561,7 @@ func TestDriver_DialsAgainAfterABrokenConnectionFromOneSecondDoublingTo60ResetBy
 	working := func() bool { s, ok := p.session(); return ok && s.State == agent.SessionWorking }
 	require.Eventually(t, working, 5*time.Second, time.Millisecond)
 	assert.Empty(t, backoffs(waits), "control: no wait before a connection breaks")
+	assert.Zero(t, p.redialled.Load(), "control: the place is told of no break")
 
 	// Two breaks of the held events read: each is dialled again after a second, the dial between
 	// answered 101.
@@ -559,6 +569,7 @@ func TestDriver_DialsAgainAfterABrokenConnectionFromOneSecondDoublingTo60ResetBy
 	p.breakHeldRead()
 	p.awaitHeldRead()
 	require.Len(t, backoffs(waits), 2)
+	assert.Equal(t, int32(2), p.redialled.Load())
 
 	// A break whose dials then fail: the waits double while they fail, and a dial answered starts
 	// them again from a second.
@@ -569,6 +580,7 @@ func TestDriver_DialsAgainAfterABrokenConnectionFromOneSecondDoublingTo60ResetBy
 	p.refuse.Store(false)
 	require.Eventually(t, func() bool { return p.answered.Load() > answered }, 5*time.Second, time.Millisecond)
 	p.awaitHeldRead()
+	assert.Equal(t, int32(3), p.redialled.Load(), "a dial that failed is told of")
 	recovered := len(backoffs(waits))
 	p.breakHeldRead()
 	require.Eventually(t, func() bool { return len(backoffs(waits)) > recovered }, 5*time.Second, time.Millisecond)

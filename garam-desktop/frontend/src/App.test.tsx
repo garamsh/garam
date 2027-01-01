@@ -13,6 +13,7 @@ import { stubLocalStorage } from "@garam/design/testing/storage";
 
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { App } from "./App";
+import { SHOW_BOT } from "./chat/cardsPort";
 import {
   Kind as MessageKind,
   State,
@@ -260,6 +261,25 @@ test("opens a bot's profile on a click, and another on the next", async () => {
   expect(opened("reviewer")).toBeDefined();
 });
 
+test("a card's Open settings opens the bot's connector settings", async () => {
+  show([bot("helper")]);
+  await screen.findByText("helper");
+
+  act(() => {
+    dispatchEvent(new CustomEvent(SHOW_BOT, { detail: "helper" }));
+  });
+
+  // By its words: a role query over the whole app takes seconds.
+  await waitFor(() => {
+    const section = screen.getByText("Connectors").closest("button");
+    expect(section?.ariaExpanded).toBe("true");
+    // The tab that holds it is the one shown.
+    expect(section?.closest<HTMLElement>("[role=tabpanel]")?.hidden).toBe(
+      false,
+    );
+  });
+});
+
 test("says how to get a first bot where the place holds none", async () => {
   const title = await show([]);
 
@@ -392,7 +412,7 @@ test("opens the chat with no account, where this PC holds no bot", async () => {
   expect(await screen.findByRole("button", { name: "New bot" })).toBeDefined();
 
   toMenu("Inbox");
-  expect(await screen.findByRole("list", { name: "Messages" })).toBeDefined();
+  expect(await screen.findByRole("region", { name: "Inbox" })).toBeDefined();
 
   fireEvent.click(screen.getByRole("button", { name: "Settings" }));
   fireEvent.click(screen.getByRole("button", { name: "This computer" }));
@@ -479,7 +499,7 @@ test("opens the chat a clicked chat names at its message, from any screen", asyn
     />,
   );
   toMenu("Inbox");
-  await screen.findByRole("list", { name: "Messages" });
+  await screen.findByRole("region", { name: "Inbox" });
 
   act(() => openChat({ participant: "ada", message: "m2" }));
 

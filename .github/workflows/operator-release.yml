@@ -3,9 +3,10 @@ name: operator release
 # Publishes a release to the configured registry, registry.garam.sh where it is deployed (operator ADR
 # 0114 decision 8, ADR 0118), so an organization installs from it alone: the manager's image to
 # garam/bot/operator-manager, the connector's to garam/bot/operator-connector and the tool proxy's to
-# garam/bot/operator-tool-proxy (garam-bot ADR 0041); the bot runtime, the workspace helper and the
-# Claude Code workspace the chart names to garam/bot/runtime, garam/bot/workspacefile and
-# garam/bot/claude-code; and the connector chart to garam/charts/garam-connector. Every one is
+# garam/bot/operator-tool-proxy (garam-bot ADR 0041); the bot runtime, the workspace helper, the
+# Claude Code workspace and the body adapter the chart names to garam/bot/runtime,
+# garam/bot/workspacefile, garam/bot/claude-code and garam/bot/body-adapter; and the connector chart
+# to garam/charts/garam-connector. Every one is
 # tagged with the version its git tag names without the bot/operator/v, from a
 # bot/operator/vH.M.L, vH.M.L-dev.N or vH.M.L-rc.N tag on main (operator
 # ADR 0051, ADR 0133, operator/docs/architecture/delivery.md). Then it writes the release notes,
@@ -71,11 +72,12 @@ jobs:
       # fails at `docker tag` before anything is pushed.
       OPERATOR_IMAGES: manager connector tool-proxy
       # The bot's images the connector chart names (images.runtime, images.workspaceHelper,
-      # images.agents.claude-code), by the name that follows garam/bot/ and garam-bot-: `make
-      # build-images` in bot/ writes each as garam-bot-<name>:<revision>, and the release pushes it to
+      # images.agents.claude-code, images.bodyAdapter), by the name that follows garam/bot/ and
+      # garam-bot-: `make build-images` in bot/ writes each as garam-bot-<name>:<revision>, and the
+      # release pushes it to
       # garam/bot/<name> under the operator's version, so one version names every image an
       # installation pulls (ADR 0118).
-      BOT_IMAGES: runtime workspacefile claude-code
+      BOT_IMAGES: runtime workspacefile claude-code body-adapter
     permissions:
       # A job's block replaces the workflow's rather than adding to it. This job
       # writes nothing back to the repository (ci.md §Security baseline).
@@ -93,28 +95,26 @@ jobs:
         ports:
           - 5000:5000
     steps:
-      # A tag releases only a commit the whole set passed on: a run of
-      # each check workflow on it by a push to dev, or by hand (ci.md
-      # §What runs before and after a merge).
-      - name: Check that the whole set passed on this commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          for workflow in ci.yml bot-ci.yml; do
-            passed="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?head_sha=$GITHUB_SHA&status=success&per_page=100" \
-              -q '[.workflow_runs[] | select(.event == "workflow_dispatch" or (.event == "push" and .head_branch == "dev"))] | length')"
-            if [ "$passed" -eq 0 ]; then
-              echo "::error::$workflow has no successful run of the whole set on $GITHUB_SHA: wait for dev's run, or run it by hand on this tag, then run this release again"
-              exit 1
-            fi
-          done
-
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The whole history, so that the commit the tag names can be found on
           # main below.
           fetch-depth: 0
           persist-credentials: false
+
+      # A tag releases only a commit the whole set passed on: a run of
+      # each check workflow on it that took every job, in dev's merge
+      # queue, on dev or by hand (ci.md §What runs before and after a
+      # merge).
+      - name: Check that the whole set passed on this commit
+        working-directory: ${{ github.workspace }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! node tooling/ci/passed.mjs whole "$GITHUB_SHA" ci.yml bot-ci.yml; then
+            echo "::error::the whole set has not passed on $GITHUB_SHA: run ci.yml and bot-ci.yml by hand on this tag, then run this release again"
+            exit 1
+          fi
 
       # The Go toolchain `make verify-image-ref` runs on, before the push below.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -170,7 +170,7 @@ jobs:
       # a person also uses (ci.md §One entry point per task); the Makefiles own the
       # commands and push nothing. Each is one linux/amd64 manifest, labelled
       # with the commit the tag names. bot/'s target builds the bot's images,
-      # among them the three BOT_IMAGES names.
+      # among them the BOT_IMAGES names.
       - run: make build-images REVISION="$GITHUB_SHA"
       - run: make -C .. build-images REVISION="$GITHUB_SHA"
 

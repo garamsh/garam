@@ -1,6 +1,7 @@
 package bot_test
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -38,6 +39,9 @@ type turn struct {
 	traceparent string
 	// run is the run garam made for the turn.
 	run string
+	// kind is what started the turn, and outside whether its run began with the mark of outside words.
+	kind    string
+	outside bool
 }
 
 // chatFake is the bot's chat at garam: the turns not yet handed out, the one handed out and not
@@ -50,8 +54,12 @@ type chatFake struct {
 	replies map[string]string
 	// suggestions is the suggestion posted with each turn's answer, where one was.
 	suggestions map[string]string
+	// failures is the failure posted with each turn's answer, as it was written, where one was.
+	failures map[string]string
 	// cursors is the cursor each poll named.
-	cursors  []string
+	cursors []string
+	// asked are the parameters a poll named beside its cursor.
+	asked    []string
 	statuses []int
 	// forgets is the deleted conversations not yet acknowledged.
 	forgets []string
@@ -119,6 +127,11 @@ func (g *garam) chatPoll(w http.ResponseWriter, r *http.Request) {
 	g.mu.Lock()
 	g.chat.polls++
 	g.chat.cursors = append(g.chat.cursors, r.URL.Query().Get("cursor"))
+	for name := range r.URL.Query() {
+		if name != "cursor" {
+			g.chat.asked = append(g.chat.asked, name)
+		}
+	}
 	if len(g.chat.statuses) > 0 {
 		status := g.chat.statuses[0]
 		g.chat.statuses = g.chat.statuses[1:]
@@ -162,6 +175,12 @@ func (g *garam) chatPoll(w http.ResponseWriter, r *http.Request) {
 	if run := g.chat.out.run; run != "" {
 		handed["run"] = run
 	}
+	if kind := g.chat.out.kind; kind != "" {
+		handed["kind"] = kind
+	}
+	if g.chat.out.outside {
+		handed["outside"] = true
+	}
 	delivery := map[string]any{"cursor": g.chat.cursor, "attempt": 1, "turn": handed}
 	g.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
@@ -174,14 +193,20 @@ func (g *garam) chatReply(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"kind":"unauthenticated","message":"refused"}`, http.StatusUnauthorized)
 		return
 	}
-	var submitted struct{ Body, Suggestion string }
+	var submitted struct {
+		Body, Suggestion string
+		Failure          json.RawMessage
+	}
 	if err := json.NewDecoder(r.Body).Decode(&submitted); err != nil {
 		http.Error(w, `{"kind":"invalid_argument","message":"body"}`, http.StatusBadRequest)
 		return
 	}
 	g.mu.Lock()
 	if g.chat.replies == nil {
-		g.chat.replies = map[string]string{}
+		g.chat.replies, g.chat.failures = map[string]string{}, map[string]string{}
+	}
+	if submitted.Failure != nil {
+		g.chat.failures[r.PathValue("turn")] = string(submitted.Failure)
 	}
 	g.chat.replies[r.PathValue("turn")] = submitted.Body
 	if submitted.Suggestion != "" {
@@ -330,9 +355,98 @@ func TestChatSource_AnswersATaskThatSaidNothingWithHowItEnded(t *testing.T) {
 	m, err := chat.Next(t.Context())
 	require.NoError(t, err)
 
-	require.NoError(t, chat.Answer(t.Context(), m, agent.OutcomeFailed, " "))
+	require.NoError(t, chat.Answer(t.Context(), m, bot.Ended{Outcome: agent.OutcomeFailed, Said: " "}))
 	_, replies := g.chatRecord()
 	assert.Equal(t, "The task ended failed without an answer.", replies["turn-1"])
+}
+
+// The engine's own words of a refusal are of the account that pays for it, and go to nobody.
+func TestChatSource_SaysWhatATaskFailedForAndNotTheEnginesWordsOfIt(t *testing.T) {
+	const notice = "Credit balance is too low"
+	for name, c := range map[string]struct {
+		events  []agent.Event
+		cause   agent.Cause
+		outcome agent.Outcome
+		reply   string
+		failure string
+	}{
+		"a spent credit": {
+			events: []agent.Event{{Text: notice, Notice: true}}, cause: agent.CauseBalanceEmpty,
+			reply: "I could not do this: the API credit I run on is used up.", failure: `{"reason":"balanceEmpty","alone":true}`,
+		},
+		"a refused key": {
+			events: []agent.Event{{Text: notice, Notice: true}}, cause: agent.CauseCredentialRefused,
+			reply: "I could not do this: the credential I run on was refused.", failure: `{"reason":"credentialRefused","alone":true}`,
+		},
+		"a usage limit after the model spoke": {
+			events: []agent.Event{{Text: "I looked at "}, {Text: "the report.", Continued: true}, {Text: "Now the next."}, {Text: notice, Notice: true}},
+			cause:  agent.CauseUsageLimit,
+			reply:  "I looked at the report.\n\nNow the next.", failure: `{"reason":"usageLimit","alone":false}`,
+		},
+		// Adam's brain names no cause for these, so its sentence is what the person reads (bot ADR 0153).
+		"a model API that takes no payment": {
+			events: []agent.Event{{Text: "the model's API did not take the request: status 402 billing_error", Notice: true}},
+			reply:  "the model's API did not take the request: status 402 billing_error",
+		},
+		"a model API that refuses the key": {
+			events: []agent.Event{{Text: "the model's API did not take the request: the key was refused (status 403)", Notice: true}},
+			reply:  "the model's API did not take the request: the key was refused (status 403)",
+		},
+		"a failure the engine does not explain": {
+			events: []agent.Event{{Text: notice, Notice: true}},
+			reply:  notice,
+		},
+		"a cause this release does not know": {
+			events: []agent.Event{{Text: notice, Notice: true}}, cause: "laterCause",
+			reply: notice,
+		},
+		"a task that did not fail": {
+			events: []agent.Event{{Text: "done"}}, cause: agent.CauseUsageLimit, outcome: agent.OutcomeCompleted,
+			reply: "done",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			g := startGaram(t)
+			place, adapter := startAdapter(t), &told{}
+			place.mu.Lock()
+			place.adapter = adapter
+			place.mu.Unlock()
+			out := &logs{}
+			runDriverOn(t, place, driverBot(agentfake.Harness), chatBot(t, g, out), &sleeps{}, out)
+			g.chatPost(turn{id: "turn-1", sender: person, body: "ping"})
+			require.Eventually(t, adapter.runs1("turn-1"), 10*time.Second, time.Millisecond)
+
+			for _, e := range c.events {
+				e.Type = agent.EventMessage
+				adapter.add(e)
+			}
+			adapter.add(agent.Event{Type: agent.EventTaskDone, Outcome: cmp.Or(c.outcome, agent.OutcomeFailed), Cause: c.cause})
+
+			require.Eventually(t, func() bool { _, replies := g.chatRecord(); return replies["turn-1"] != "" }, 10*time.Second, time.Millisecond)
+			_, replies := g.chatRecord()
+			assert.Equal(t, c.reply, replies["turn-1"])
+			g.mu.Lock()
+			defer g.mu.Unlock()
+			assert.Equal(t, c.failure, g.chat.failures["turn-1"])
+			assert.NotContains(t, out.String(), notice, "the engine's words are logged")
+		})
+	}
+}
+
+// A poll names no turns it takes, so garam hands out those a person wrote and none of another origin, which the
+// body's adapter could not tell apart (bot ADR 0153).
+func TestChatSource_AsksForTurnsByItsCursorAlone(t *testing.T) {
+	g := startGaram(t)
+	chat := chatBot(t, g, &logs{})
+	g.chatPost(turn{id: "turn-1", sender: person, body: "ping"})
+
+	m, err := chat.Next(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, "turn-1", m.ID)
+
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	assert.Empty(t, g.chat.asked)
 }
 
 func TestChatSource_GivesATurnClaimedForAPollItsCallerStoppedWaitingOnAtTheNextAsk(t *testing.T) {
@@ -568,4 +682,45 @@ func TestDriver_WaitsAsBeforeWhereGaramRefusesTheTokenObtained(t *testing.T) {
 	require.Eventually(t, func() bool { g.identity.hold("refused"); return len(backoffs(waits)) >= 4 }, 10*time.Second, time.Millisecond)
 
 	assert.Equal(t, []time.Duration{time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second}, backoffs(waits)[:4])
+}
+
+func TestChatSource_GivesABodyOnlyWhatAPersonWrote(t *testing.T) {
+	turns := []turn{
+		{id: "turn-1", sender: person, body: "two arrived", kind: "given"},
+		{id: "turn-2", sender: person, body: "the daily round", kind: "automation"},
+		{id: "turn-3", sender: person, body: "the wait ended", kind: "wait"},
+		{id: "turn-4", sender: person, body: "something new", kind: "no-such-kind"},
+		{id: "turn-5", sender: person, body: "read this page", kind: "chat", outside: true},
+		{id: "turn-6", sender: person, body: "ping", kind: "chat"},
+		{id: "turn-7", sender: person, body: "pong"},
+	}
+	for harness, given := range map[string][]string{
+		"adam":            {"turn-6", "turn-7"},
+		agentfake.Harness: {"turn-1", "turn-2", "turn-3", "turn-4", "turn-5", "turn-6", "turn-7"},
+	} {
+		t.Run(harness, func(t *testing.T) {
+			g := startGaram(t)
+			p := startAdapter(t)
+			release := agent.SpecRelease
+			p.harness = harness
+			p.release.Store(&release)
+			runDriverOn(t, p, driverBot(harness), chatBot(t, g, &logs{}), &sleeps{}, &logs{})
+
+			g.chatPost(turns...)
+			require.Eventually(t, func() bool { acked, _ := g.chatRecord(); return len(acked) == len(turns) },
+				10*time.Second, time.Millisecond)
+
+			var ids []string
+			for _, task := range p.tasksGiven() {
+				ids = append(ids, task.ID)
+			}
+			assert.Equal(t, given, ids)
+			_, replies := g.chatRecord()
+			for _, turn := range turns {
+				if !slices.Contains(given, turn.id) {
+					assert.Equal(t, bot.NoticeNotAPersons, replies[turn.id], turn.id)
+				}
+			}
+		})
+	}
 }

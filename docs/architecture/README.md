@@ -3168,7 +3168,7 @@ ADRs:
 - [0426](./adr/0426-a-web-page-opens-a-seat-request-in-the-desktop-app-by-a-garam-address-that-only-moves-the-screen-and-the-app-is-one-to-a-session-bus.md)
   — a web page opens a seat request in the desktop app by a garam address
   that only moves the screen, and the app is one to a session bus;
-  accepted
+  amended by 0489; accepted
 - [0427](./adr/0427-the-settings-are-one-menu-of-the-persons-and-the-organizations-screens-and-the-administration-has-no-menu-of-its-own.md)
   — Settings is the menu entered, holding the person's screens and the
   chosen organization's; a member sees its products alone; no overview;
@@ -3542,6 +3542,9 @@ ADRs:
   what garam wrote, code and documents, carries no license, and what
   others made keeps its own; permission given by a published version is
   not taken back, so a changed text is a new version; accepted
+- [0489](./adr/0489-a-web-page-opens-the-slack-row-of-the-desktops-settings-by-a-second-garam-address-that-only-moves-the-screen.md)
+  — a web page opens the Slack row of the desktop's Settings by a second
+  garam address, which begins nothing; amends 0426; accepted
 - [0490](./adr/0490-every-member-sees-how-much-the-organizations-bots-finished-and-that-one-waits-for-a-person-and-what-a-task-is-stays-with-who-is-in-it.md)
   — every member sees each of the organization's bots with its state and
   how many tasks it finished in 30 days, and that a task waits for a

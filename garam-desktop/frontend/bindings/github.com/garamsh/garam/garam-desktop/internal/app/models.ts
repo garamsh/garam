@@ -563,6 +563,49 @@ export interface LeftAnswer {
 }
 
 /**
+ * Link is what a garam:// address names. Any web page can open one, so
+ * its values are only matched against what the app read from garam, and
+ * never put in a request, a command or a log.
+ */
+export interface Link {
+    /**
+     * Screen is the screen it moves to.
+     */
+    "screen": LinkScreen;
+
+    /**
+     * Organization is the organization whose screen it is.
+     */
+    "organization": string;
+
+    /**
+     * Request is the seat request of a [LinkSeat], empty of another.
+     */
+    "request": string;
+}
+
+/**
+ * LinkScreen is a screen an address moves to.
+ */
+export enum LinkScreen {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * LinkSeat is the Inbox at a seat request (ADR-0426).
+     */
+    LinkSeat = "seat",
+
+    /**
+     * LinkSlack is Settings at the person's own Slack account
+     * (ADR-0489).
+     */
+    LinkSlack = "slack",
+};
+
+/**
  * Listing is the place's Bots, or why there is no list of them.
  */
 export interface Listing {
@@ -1551,17 +1594,6 @@ export interface ScreenActivity {
      * Watched is true while a watch of this app is open on it.
      */
     "watched": boolean;
-}
-
-/**
- * SeatLink is what a garam://inbox/seat/ address names (ADR-0426). Any
- * web page can open one, so the two are only matched against what the
- * Inbox read from garam, and never put in a request, a command or a
- * log.
- */
-export interface SeatLink {
-    "organization": string;
-    "request": string;
 }
 
 /**

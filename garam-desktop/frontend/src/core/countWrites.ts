@@ -130,6 +130,7 @@ export const NOT_WRITES: Uncounted<Calls> = {
   siteAddresses: true,
   checkSites: true,
   orgKeys: true,
+  slackLink: true,
   groups: true,
   // The update itself, which goes on or begins again on its own.
   checkUpdate: true,

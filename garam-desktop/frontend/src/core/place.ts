@@ -242,9 +242,9 @@ const calls = {
   // and answers what ends that.
   onWalk: (walk: (by: -1 | 1) => void) =>
     Events.On(WALK, (event) => walk(event.data === 1 ? 1 : -1)),
-  // The seat request an address named and the page has not taken, or
-  // null. Any web page can have made it: the Inbox only matches it
-  // against what it read, and sends neither value anywhere.
+  // What an address named and the page has not taken, or null. Any web
+  // page can have made it: the page only matches it against what it
+  // read, and sends no value of it anywhere.
   takeLink: async () => await LinkService.Take(),
   copy: (text: string) => Clipboard.SetText(text),
   stop: async (name: string, mode: place.StopMode) =>

@@ -42,7 +42,14 @@ export type { ConnectorsCore };
 
 // The owner's connectors: each one's server, its tools and the bots
 // given it, and adding one by hand.
-export function Connectors({ core }: { core: ConnectorsCore }) {
+export function Connectors({
+  core,
+  children,
+}: {
+  core: ConnectorsCore;
+  // The rows of what an organization connected.
+  children?: React.ReactNode;
+}) {
   const t = useT();
   const { data: all, failure, refresh } = usePolled(core.connectors);
   const participants = usePolled(core.participants).data;
@@ -100,6 +107,7 @@ export function Connectors({ core }: { core: ConnectorsCore }) {
           </SettingsRow>
         </article>
       ))}
+      {children}
       <Advanced core={core} added={refresh} />
     </SettingsSection>
   );

@@ -1,7 +1,7 @@
 import { Dialog, DialogContent, DialogTitle } from "@garam/design/ui/dialog";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { SeatLink } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
+import type { Link } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import { Kind } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
 import type { HubCore } from "../core/hub";
 import { useT } from "../i18n";
@@ -22,7 +22,7 @@ export function SeatLinkDialog({
 }: {
   core: SeatCore;
   participants: HubCore["participants"];
-  link: SeatLink;
+  link: Link;
   organizations: ReadonlyMap<string, string>;
   addAccount: () => void;
   close: () => void;

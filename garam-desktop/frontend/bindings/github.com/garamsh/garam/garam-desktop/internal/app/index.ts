@@ -53,6 +53,7 @@ import * as SharedWithService from "./sharedwithservice.js";
 import * as ShopService from "./shopservice.js";
 import * as SkillAdminService from "./skilladminservice.js";
 import * as SkillService from "./skillservice.js";
+import * as SlackLinkService from "./slacklinkservice.js";
 import * as StopSwitchService from "./stopswitchservice.js";
 import * as TeamService from "./teamservice.js";
 import * as UpdateService from "./updateservice.js";
@@ -111,6 +112,7 @@ export {
     ShopService,
     SkillAdminService,
     SkillService,
+    SlackLinkService,
     StopSwitchService,
     TeamService,
     UpdateService,
@@ -123,6 +125,7 @@ export {
     AdmitOutcome,
     ConnectorState,
     IsolationState,
+    LinkScreen,
     ListingState,
     LoginState,
     MemoryState,
@@ -156,6 +159,7 @@ export type {
     Import,
     IsolationSwitch,
     LeftAnswer,
+    Link,
     Listing,
     LoginAnswer,
     MemoryLine,
@@ -193,7 +197,6 @@ export type {
     RemoteOther,
     RemoteStatus,
     ScreenActivity,
-    SeatLink,
     SecretAnswer,
     Sender,
     SignedOut,

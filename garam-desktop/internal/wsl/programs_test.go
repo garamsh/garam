@@ -55,9 +55,15 @@ func programs(t *testing.T) (wsl.Distributions, string, string) {
 	// mounted holds the file that is mounted.
 	for name, body := range map[string]string{
 		"mountpoint": `test -f "$ROOT/mounted"`,
-		"mount":      `shift 4; echo "$1" >"$ROOT/mounted"; echo "$1" >>"$ROOT/mounts"`,
-		"umount":     `rm "$ROOT/mounted"`,
-		"losetup":    `grep -qxF "$2" "$ROOT/mounted" && echo "/dev/loop0: $2"; true`,
+		// The device is a copy of the file, or of what the test puts in its
+		// place.
+		"mount":  `test "$4 $5" = "ro,nosuid,nodev $ROOT/loop" || exit 1; cat "$ROOT/backing" >"$ROOT/mounted"; cat "$ROOT/backing" >>"$ROOT/mounts"`,
+		"umount": `rm "$ROOT/mounted"`,
+		"losetup": `case $1 in
+-j) grep -qxF "$2" "$ROOT/mounted" && echo "/dev/loop0: $2"; true ;;
+--find) echo "$4" >"$ROOT/backing"; if test -e "$ROOT/swapped"; then cp "$ROOT/swapped" "$ROOT/loop"; else cp "$4" "$ROOT/loop"; fi; echo "$ROOT/loop" ;;
+-d) rm "$ROOT/loop" ;;
+esac`,
 	} {
 		require.NoError(t, os.WriteFile(filepath.Join(root, "bin", name), []byte("#!/bin/sh\n"+body+"\n"), 0o700)) //nolint:gosec // a stand-in that has to run
 	}
@@ -109,8 +115,13 @@ func TestPrograms_AreKeptAndMountedWhereTheyAreWhatWasChecked(t *testing.T) {
 	require.NoError(t, d.PutPrograms(t.Context(), name, strings.NewReader("third"), third, second))
 	assert.NoFileExists(t, file(first))
 
-	// What was changed since is not mounted, and neither is a link.
+	// What was changed since is not mounted, and neither is a link. The
+	// device is what is hashed, and none stays.
 	require.NoError(t, os.Remove(filepath.Join(root, "mounted")))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "swapped"), []byte("another"), 0o600))
+	require.ErrorIs(t, d.AttachPrograms(t.Context(), name, third), wsl.ErrPrograms)
+	require.NoError(t, os.Remove(filepath.Join(root, "swapped")))
+	assert.NoFileExists(t, filepath.Join(root, "loop"))
 	require.NoError(t, os.WriteFile(file(third), []byte("changed"), 0o600))
 	require.ErrorIs(t, d.AttachPrograms(t.Context(), name, third), wsl.ErrPrograms)
 	elsewhere := filepath.Join(root, "elsewhere")

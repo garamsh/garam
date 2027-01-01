@@ -86,8 +86,10 @@ func (d Distributions) PutPrograms(ctx context.Context, name string, image io.Re
 }
 
 // AttachPrograms mounts the image of sum that name keeps, read-only, once
-// root there finds it whole. It is for each start of the distribution, and
-// does nothing where that image is mounted already.
+// root there finds it whole. What it hashes is the read-only device that it
+// then mounts, so that no other file takes its place between. It is for each
+// start of the distribution, and does nothing where that image is mounted
+// already.
 func (d Distributions) AttachPrograms(ctx context.Context, name, sum string) error {
 	if err := d.mine(ctx, name, sum); err != nil {
 		return err
@@ -97,8 +99,11 @@ func (d Distributions) AttachPrograms(ctx context.Context, name, sum string) err
 		"if mountpoint -q " + programsMount + "; then " +
 		"if test x$(losetup -j " + file + " | cut -c 1) != x; then exit 0; fi; umount " + programsMount + "; fi; " +
 		"test -f " + file + " && test ! -L " + file + " || exit 3; " +
-		"test $(sha256sum " + file + " | cut -c 1-64) = " + sum + " || exit 3; " +
-		"mount -t squashfs -o ro,nosuid,nodev,loop " + file + " " + programsMount
+		"dev=$(losetup --find --show --read-only " + file + "); " +
+		"test $(sha256sum $dev | cut -c 1-64) = " + sum + " || { losetup -d $dev; exit 3; }; " +
+		"mount -t squashfs -o ro,nosuid,nodev $dev " + programsMount + " || { losetup -d $dev; exit 1; }; " +
+		// The device goes with the mount.
+		"losetup -d $dev"
 	if err := d.asRoot(ctx, name, script, nil); err != nil {
 		return fmt.Errorf("mount garam's programs in %s: %w", name, err)
 	}

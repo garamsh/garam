@@ -2072,9 +2072,9 @@ const taskSpaceOf = async (create: ReturnType<typeof vi.fn>) => {
   await userEvent.click(
     await screen.findByRole("menuitem", { name: "Create task" }),
   );
-  // The task's window, whose Send is not the composer's.
+  // The task's window, whose button is not the composer's.
   const window = await screen.findByRole("dialog");
-  fireEvent.click(within(window).getByRole("button", { name: "Send" }));
+  fireEvent.click(within(window).getByRole("button", { name: "Create" }));
   await waitFor(() => expect(create).toHaveBeenCalled());
   return create.mock.calls[0][0] as string;
 };

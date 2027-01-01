@@ -271,6 +271,123 @@ describe("TasksScreen", () => {
     expect(title()).toHaveValue("");
   });
 
+  const titleBox = () =>
+    screen.getByRole("textbox", { name: "taskPages.draft.title" });
+
+  it.each([
+    ["Escape", () => userEvent.keyboard("{Escape}")],
+    [
+      "the other button",
+      async () => {
+        await userEvent.click(await button("taskPages.cancel"));
+      },
+    ],
+  ])("gives the focus back to what opened it, left by %s", async (_, leave) => {
+    show([task()]);
+    const opener = await button("taskPages.new");
+    await userEvent.click(opener);
+    expect(titleBox()).toHaveFocus();
+    await leave();
+    await waitFor(() => expect(opener).toHaveFocus());
+  });
+
+  it("stays open on the Escape that ends a composed character", async () => {
+    show([task()]);
+    await userEvent.click(await button("taskPages.new"));
+    fireEvent.keyDown(titleBox(), { key: "Escape", isComposing: true });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("keeps the Tab key inside the window", async () => {
+    show([task()]);
+    await userEvent.click(await button("taskPages.new"));
+    const window = screen.getByRole("dialog");
+    for (let press = 0; press < 12; press++) {
+      await userEvent.tab();
+      expect(window).toContainElement(document.activeElement as HTMLElement);
+    }
+  });
+
+  it("keeps what was written through a press outside the window", async () => {
+    show([task()]);
+    await userEvent.click(await button("taskPages.new"));
+    await userEvent.type(titleBox(), "Half");
+    await userEvent.click(
+      document.querySelector<HTMLElement>('[data-slot="dialog-overlay"]')!,
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await userEvent.click(await button("taskPages.new"));
+    expect(titleBox()).toHaveValue("Half");
+  });
+
+  it("empties the linked pages when the task becomes the reader's own", async () => {
+    const port = show([task()], { beside: "Acme" });
+    await userEvent.click(await button("taskPages.new"));
+    await userEvent.type(titleBox(), "Mine");
+    await userEvent.click(await button("taskPages.draft.link"));
+    expect(await screen.findByText("Plan")).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("combobox", { name: "taskPages.kind" }),
+    );
+    await userEvent.click(
+      screen.getByRole("option", { name: "taskPages.personal" }),
+    );
+    expect(screen.queryByText("Plan")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "taskPages.draft.link" }),
+    ).toBeNull();
+    await userEvent.click(await button("taskPages.create"));
+    expect(port.create).toHaveBeenCalledWith(
+      expect.objectContaining({ links: [] }),
+    );
+  });
+
+  it("picks a due day on its chip, and takes it off again", async () => {
+    const port = show([task()]);
+    await userEvent.click(await button("taskPages.new"));
+    await userEvent.type(titleBox(), "Dated");
+    await userEvent.click(await button("taskPages.draft.due"));
+    await userEvent.click(
+      document.querySelector<HTMLElement>('[aria-current="date"]')!,
+    );
+    await userEvent.click(await button("taskPages.draft.clearDue"));
+    expect(await button("taskPages.draft.due")).toBeInTheDocument();
+    await userEvent.click(await button("taskPages.draft.due"));
+    await userEvent.click(
+      document.querySelector<HTMLElement>('[aria-current="date"]')!,
+    );
+    await userEvent.click(await button("taskPages.create"));
+    expect(port.create).toHaveBeenCalledWith(
+      expect.objectContaining({ due: expect.stringMatching(/^\d{4}-/) }),
+    );
+  });
+
+  it("asks in the middle where the task it made has no line", async () => {
+    const share = vi.fn(async () => {});
+    show([task()], {
+      create: vi.fn(async () => [
+        { link: "grn:page", title: "Plan", to: "Jin" },
+      ]),
+      share,
+    });
+    await userEvent.click(await button("taskPages.new"));
+    await userEvent.type(titleBox(), "Shared");
+    await userEvent.click(await button("taskPages.create"));
+    const ask = await screen.findByRole(
+      "dialog",
+      { name: "taskPages.share.title Jin" },
+      { timeout: 3000 },
+    );
+    expect(ask).toHaveTextContent("Plan");
+    expect(ask).toHaveTextContent("taskPages.share.role");
+    expect(share).not.toHaveBeenCalled();
+    await userEvent.click(
+      within(ask).getByRole("button", { name: "taskPages.share.yes" }),
+    );
+    expect(share).toHaveBeenCalledWith(expect.any(String), "grn:page");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
   it("says nothing is here yet, with the way to make one", async () => {
     show([]);
     expect(await screen.findByText("taskPages.empty")).toBeInTheDocument();

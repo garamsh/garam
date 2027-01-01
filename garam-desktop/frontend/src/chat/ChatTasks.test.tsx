@@ -151,7 +151,7 @@ test("makes a personal task from a message, naming the message as its origin", a
   show("", { create, keepDraft });
 
   await makeFromMessage();
-  fireEvent.click(await screen.findByRole("button", { name: "Send" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Create" }));
 
   await waitFor(() =>
     expect(create).toHaveBeenCalledWith(
@@ -179,7 +179,7 @@ test("gives an organization's task no origin and still draws its card", async ()
   show("acme", { create });
 
   await makeFromMessage();
-  fireEvent.click(await screen.findByRole("button", { name: "Send" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Create" }));
 
   expect(
     await screen.findByRole("button", { name: /Ship the notes.*Your turn/ }),
@@ -202,7 +202,7 @@ test("keeps what was written when the task is refused", async () => {
   show("", { create });
 
   await makeFromMessage();
-  fireEvent.click(await screen.findByRole("button", { name: "Send" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Create" }));
 
   await waitFor(() => expect(create).toHaveBeenCalled());
   expect(screen.getByDisplayValue("Ship the notes")).toBeDefined();
@@ -283,7 +283,7 @@ test("keeps the message and the page of an organization's task, not its title", 
   show("acme", { create: async () => made({ origin: "" }), keepCard });
 
   await makeFromMessage();
-  fireEvent.click(await screen.findByRole("button", { name: "Send" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Create" }));
 
   await waitFor(() =>
     expect(keepCard).toHaveBeenCalledWith("acme", "m7", "t1"),
@@ -381,7 +381,7 @@ test("takes the title off a card made here once it may not be opened", async () 
     },
   });
   await makeFromMessage();
-  fireEvent.click(await screen.findByRole("button", { name: "Send" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Create" }));
   await screen.findByRole("button", { name: /Ship the notes.*Your turn/ });
 
   shut = true;

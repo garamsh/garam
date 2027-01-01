@@ -49,6 +49,7 @@ export type Word =
   | "taskPages.answer.takenBack"
   | "taskPages.documents"
   | "taskPages.link"
+  | "taskPages.draft.link"
   | "taskPages.doc.hidden"
   | "taskPages.doc.hiddenMany"
   | "taskPages.doc.loading"

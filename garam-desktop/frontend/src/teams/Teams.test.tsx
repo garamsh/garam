@@ -727,10 +727,10 @@ test("writes a task from a team’s page for who receives the team’s mail", as
   );
 
   fireEvent.click(screen.getByRole("button", { name: "Give a task" }));
-  fireEvent.change(await screen.findByRole("textbox", { name: "Title" }), {
+  fireEvent.change(await screen.findByRole("textbox", { name: "Task title" }), {
     target: { value: "Fix the retry" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  fireEvent.click(screen.getByRole("button", { name: "Create" }));
 
   expect(await screen.findByText("The task was given.")).toBeDefined();
   expect(made).toHaveBeenCalledOnce();
@@ -808,7 +808,7 @@ test("says the people are not read, and does not open the window by itself later
     answer([{ id: "u/ann", name: "Ann", bot: false, you: true }]),
   );
 
-  expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
+  expect(screen.queryByRole("textbox", { name: "Task title" })).toBeNull();
   expect(
     screen.queryByText("The people a task may go to are not read yet."),
   ).toBeNull();
@@ -838,11 +838,13 @@ test("sends no task until someone is picked to do it", async () => {
   );
 
   fireEvent.click(screen.getByRole("button", { name: "Give a task" }));
-  fireEvent.change(await screen.findByRole("textbox", { name: "Title" }), {
+  fireEvent.change(await screen.findByRole("textbox", { name: "Task title" }), {
     target: { value: "Fix the retry" },
   });
 
-  const send = screen.getByRole<HTMLButtonElement>("button", { name: "Send" });
+  const send = screen.getByRole<HTMLButtonElement>("button", {
+    name: "Create",
+  });
   expect(send.disabled).toBe(true);
 });
 

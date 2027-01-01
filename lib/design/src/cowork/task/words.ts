@@ -21,6 +21,7 @@ export type TaskWord =
   | "task.text"
   | "task.discard"
   | "task.send"
+  | "task.cancel"
   | "task.sending"
   | "task.buttons"
   | "task.button"

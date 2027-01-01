@@ -43,7 +43,6 @@ export function TasksScreen({
   const page = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const last = useRef<string>(undefined);
-  const create = useRef<HTMLDivElement>(null);
   const share = useShare((one, link) => port.share(one, link));
   // The focus goes to the page that opens, so its keys work at once, and
   // back to the task's line when it closes.
@@ -109,24 +108,20 @@ export function TasksScreen({
         personal={narrow.kind === "personal"}
         close={() => setWriting(false)}
         made={(id, unshared) => {
-          // Under "new task" where the list does not show the line.
-          share.ask(id, unshared, create.current);
+          share.ask(id, unshared);
           changed();
         }}
-      >
-        <ScreenHead title={t("taskPages.title")} lead={menu}>
-          {!none && (
-            <div ref={create}>
-              <Button
-                className="h-9 rounded-row px-3 text-sm font-semibold"
-                onClick={() => setWriting(true)}
-              >
-                {t("taskPages.new")}
-              </Button>
-            </div>
-          )}
-        </ScreenHead>
-      </NewTask>
+      />
+      <ScreenHead title={t("taskPages.title")} lead={menu}>
+        {!none && (
+          <Button
+            className="h-9 rounded-row px-3 text-sm font-semibold"
+            onClick={() => setWriting(true)}
+          >
+            {t("taskPages.new")}
+          </Button>
+        )}
+      </ScreenHead>
       <div className="mt-2 flex flex-1 flex-col pb-6">
         {read.data?.unread.map((one) => (
           <OrgUnread

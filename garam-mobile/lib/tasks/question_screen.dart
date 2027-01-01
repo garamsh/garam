@@ -268,7 +268,9 @@ class _Answer extends StatefulWidget {
 class _AnswerState extends State<_Answer> {
   final _words = TextEditingController();
   var _sending = false;
-  var _failed = false;
+
+  /// What is said under the box where an answer did not go.
+  String? _problem;
 
   @override
   void dispose() {
@@ -280,7 +282,7 @@ class _AnswerState extends State<_Answer> {
     if (_sending) return;
     setState(() {
       _sending = true;
-      _failed = false;
+      _problem = null;
     });
     try {
       await widget.tasks.answer(
@@ -289,11 +291,17 @@ class _AnswerState extends State<_Answer> {
         button: button,
         words: words,
       );
+    } on TaskUnsure {
+      if (mounted) {
+        setState(() => _problem = Words.of(context).answerUnsure);
+      }
     } catch (error, stack) {
       FlutterError.reportError(
         FlutterErrorDetails(exception: error, stack: stack, library: 'garam'),
       );
-      if (mounted) setState(() => _failed = true);
+      if (mounted) {
+        setState(() => _problem = Words.of(context).answerFailed);
+      }
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -364,11 +372,11 @@ class _AnswerState extends State<_Answer> {
             ),
           ),
         ),
-        if (_failed)
+        if (_problem case final problem?)
           Semantics(
             liveRegion: true,
             child: Text(
-              words.answerFailed,
+              problem,
               style: QuestionMeasures.answeredBy.style(palette.danger),
             ),
           ),

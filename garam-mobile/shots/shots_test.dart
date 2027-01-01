@@ -63,6 +63,7 @@ import 'package:garam_mobile/design/initial_avatar.dart';
 import 'package:garam_mobile/home/entry_card.dart';
 import 'package:garam_mobile/home/send_screen.dart';
 import 'package:garam_mobile/home/entry_row.dart';
+import 'package:garam_mobile/inbox/inbox_port.dart';
 import 'package:garam_mobile/design/screen_header.dart';
 import 'package:garam_mobile/design/type.dart';
 import 'package:garam_mobile/host/host_port.dart';
@@ -72,6 +73,7 @@ import 'package:garam_mobile/tasks/tasks_port.dart';
 
 import '../demo/fake_cowork.dart';
 import '../demo/fake_host.dart';
+import '../demo/fake_inbox.dart';
 import '../demo/fake_devices.dart';
 import '../demo/fake_link.dart';
 import '../demo/fake_lock.dart';
@@ -124,6 +126,7 @@ Future<void> _show(
   DevicesPort? devices,
   NoticesPort? notices,
   TasksPort? tasks,
+  InboxPort? inbox,
 }) async {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = (size ?? phone.size) * 2;
@@ -144,6 +147,7 @@ Future<void> _show(
         devices: devices,
         notices: notices,
         tasks: tasks,
+        inbox: inbox,
         startTab: tab,
         themeMode: theme,
         locale: const Locale('ko'),
@@ -925,6 +929,58 @@ Map<String, Finder> _homeParts() {
     'row': row,
     'row face': _within(row, find.byType(BotAvatar)),
     'row title': _within(row, find.text('온보딩 문구 고르기')),
+  };
+}
+
+/// The home with what garam holds and nothing on the PC.
+Future<void> _showNews(
+  WidgetTester tester,
+  Phone phone, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) => _show(
+  tester,
+  phone,
+  size: size,
+  theme: theme,
+  textScale: textScale,
+  tab: AppTab.home,
+  host: FakeHost(home: const HostHome()),
+  tasks: FakeTasks(
+    const TaskList(open: [], done: [], openCount: 0, doneCount: 0),
+  ),
+  inbox: FakeInbox(),
+);
+
+Map<String, Finder> _newsParts() {
+  Finder row(String title) =>
+      find.ancestor(of: find.text(title), matching: find.byType(HomeRow));
+  final first = row('금요일 회의를 3시로 옮길까요?');
+  final second = row('Google 캘린더 일정 수정');
+  final task = row('온보딩 문구 고르기');
+  final news = row('1월 매장 행사 안내');
+  return {
+    'row': first,
+    'row face': _within(first, find.byType(BotAvatar)),
+    'row title': _within(first, find.text('금요일 회의를 3시로 옮길까요?')),
+    'row time': _within(first, find.text('14:20')),
+    'row kind': _within(first, find.text('질문')),
+    'second row': second,
+    'second kind': _within(second, find.text('권한 요청')),
+    'second mark': _within(second, find.byType(SpaceMark)),
+    'task row': task,
+    'task kind': _within(task, find.text('새 태스크')),
+    'section title': find.text('소식'),
+    'section count': _within(
+      find.ancestor(of: find.text('소식'), matching: find.byType(Row)).first,
+      find.text('3'),
+    ),
+    'news row': news,
+    'news title': _within(news, find.text('1월 매장 행사 안내')),
+    'news mark': _within(news, find.byType(SpaceMark)),
+    'news kind': _within(news, find.text('멘션')),
+    'second news': row('1월 촬영 날짜가 정해졌습니다'),
   };
 }
 
@@ -2369,6 +2425,11 @@ void main() {
           }
         }
         for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
+          await _showNews(tester, phone, theme: theme, textScale: scale);
+          expect(tester.takeException(), isNull);
+          await _save(tester, '${phone.name}-home-news-${theme.name}$size');
+        }
+        for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
           for (final (state, side, page) in [
             ('cowork', null, false),
             ('cowork-pages', '페이지', false),
@@ -3031,6 +3092,14 @@ void main() {
       drawing.homeTexts,
       (phone) => _show(tester, phone, size: framed, tab: AppTab.home),
       _homeParts,
+    );
+    await measure(
+      'home news',
+      [(_iphone, drawing.homeNewsIos)],
+      drawing.homeNewsTexts,
+      (phone) => _showNews(tester, phone, size: framed),
+      _newsParts,
+      from: 'row',
     );
     await measure(
       'cowork recent',

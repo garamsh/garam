@@ -1,0 +1,168 @@
+/// garam's API as the person signed in, read for the screens. Nothing
+/// read here is kept on the phone or written to a log.
+library;
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+
+import '../host/bot_look.dart';
+import 'gaps.dart';
+
+/// One call of the API, as `Account.callApi` answers it.
+typedef ApiCall = Future<(int, Map<String, Object?>)> Function(
+  String method,
+  String path, [
+  Object? body,
+]);
+
+/// No answer to read, so what was asked for may have been done.
+class ApiUnanswered implements Exception {
+  const ApiUnanswered();
+}
+
+/// An answer that refused. It carries no words of what was asked.
+class ApiRefused implements Exception {
+  const ApiRefused(this.status, [this.reason]);
+
+  final int status;
+  final String? reason;
+
+  @override
+  String toString() => 'ApiRefused($status)';
+}
+
+/// The body of an answer of [status] 2xx. What is thrown holds neither
+/// the path nor anything of the answer, either of which may hold IDs and
+/// words.
+Future<Map<String, Object?>> ask(
+  ApiCall call,
+  String method,
+  Uri path, [
+  Object? body,
+]) async {
+  final int status;
+  final Map<String, Object?> answer;
+  try {
+    (status, answer) = await call(method, '$path', body);
+  } on Exception catch (error) {
+    debugPrint('garam unanswered: ${error.runtimeType}');
+    if (error is IOException || error is TimeoutException) {
+      throw const ApiUnanswered();
+    }
+    throw const ApiRefused(0);
+  }
+  if (status >= 200 && status < 300) return answer;
+  final reason = text(answer['reason']);
+  // A server error that names no rule does not say that nothing was done.
+  if (status >= 500 && reason == null) throw const ApiUnanswered();
+  throw ApiRefused(status, reason);
+}
+
+Uri apiPath(List<String> segments, [Map<String, String>? query]) => Uri(
+  pathSegments: ['', 'v1', ...segments],
+  queryParameters: query == null || query.isEmpty ? null : query,
+);
+
+String? text(Object? value) => switch (value) {
+  final String text when text.isNotEmpty => text,
+  _ => null,
+};
+
+DateTime? time(Object? value) => switch (value) {
+  final String at => DateTime.tryParse(at)?.toLocal(),
+  _ => null,
+};
+
+/// The objects of a list; what is not one is left out.
+Iterable<Map<String, Object?>> objects(Object? value) => switch (value) {
+  final List<Object?> list => list.whereType<Map<String, Object?>>(),
+  _ => const [],
+};
+
+/// How each organization of an answer's `orgs` was read.
+Gaps gapsOf(Object? orgs) {
+  List<String> names(String state) => [
+    for (final org in objects(orgs))
+      if (org['state'] == state) ?text(org['name']),
+  ];
+  return Gaps(notYet: names('unavailable'), slow: names('slow'));
+}
+
+/// A bot's look as garam answers it, a part that is not known left out.
+BotLook? lookOf(Object? value) {
+  if (value is! Map) return null;
+  return BotLook(
+    BotColor.values.asNameMap()[value['color']] ?? BotColor.indigo,
+    face: BotFace.values.asNameMap()[value['face']],
+    head: BotHeadwear.values.asNameMap()[value['head']],
+    tool: BotTool.values.asNameMap()[value['tool']],
+  );
+}
+
+/// The lists someone is watching, each read again as a whole: as many
+/// pages as were asked for, and no more.
+class Feeds<T> {
+  Feeds(this._reader);
+
+  /// A reader for one watcher, so that nothing read for one sign-in is
+  /// held for the next.
+  final Future<T> Function(int pages, int others) Function() _reader;
+
+  final _live = <_Feed<T>>{};
+
+  Stream<T> watch() {
+    final controller = StreamController<T>.broadcast();
+    final feed = _Feed<T>(controller, _reader());
+    controller
+      ..onListen = () {
+        _live.add(feed);
+        unawaited(feed.load());
+      }
+      ..onCancel = () {
+        _live.remove(feed);
+      };
+    return controller.stream;
+  }
+
+  Future<void> refresh() => Future.wait([for (final f in _live) f.load()]);
+
+  /// Reads one page further of the first list, or of the [other] one,
+  /// where [has] says there is one.
+  Future<void> more(bool Function(T) has, {bool other = false}) => Future.wait([
+    for (final feed in _live)
+      if (feed.last case final last? when !feed.loading && has(last))
+        (feed..deeper(other)).load(),
+  ]);
+}
+
+class _Feed<T> {
+  _Feed(this._controller, this._read);
+
+  final StreamController<T> _controller;
+  final Future<T> Function(int pages, int others) _read;
+  var _pages = 1;
+  var _others = 0;
+  var _asked = 0;
+  var loading = false;
+  T? last;
+
+  void deeper(bool other) => other ? _others++ : _pages++;
+
+  /// Only the answer of the latest read is told.
+  Future<void> load() async {
+    final asked = ++_asked;
+    loading = true;
+    try {
+      final value = await _read(_pages, _others);
+      if (asked == _asked && !_controller.isClosed) {
+        _controller.add(last = value);
+      }
+    } on Exception catch (error) {
+      if (asked == _asked && !_controller.isClosed) _controller.addError(error);
+    } finally {
+      if (asked == _asked) loading = false;
+    }
+  }
+}

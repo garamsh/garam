@@ -2502,9 +2502,11 @@ hub decides is how a bot reaches them:
   - Each call has an identifier of its own. One whose answer was lost is
     sent again under the same one, which garam-server makes once, until
     it says how the call ended or 115 s passed. The bot is then told that
-    it is not known whether it was done, unless the tool only reads, and
-    nothing tells it to make that call again, a handover between two
-    versions of the app included.
+    nobody can tell whether it was done. Where the tool may have changed
+    something, nothing tells the bot to make that call again, a handover
+    between two versions of the app included.
+  - How a call ended, and why garam refused one, is told in the words a
+    cluster's bot is told them in (`bot/api/hubtool`).
   - What the service answered is outside words. The turn is marked
     before the bot is given them, and where it cannot be marked the bot
     is told only how the call ended.

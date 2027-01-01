@@ -184,3 +184,10 @@ func isObject(data json.RawMessage) bool {
 	var object map[string]json.RawMessage
 	return len(bytes.TrimSpace(data)) > 0 && json.Unmarshal(data, &object) == nil && object != nil
 }
+
+// unsettled is a, of a call that may have been done.
+func unsettled(a Answer) Answer {
+	a.Text += notKnown
+	a.Unknown = true
+	return a
+}

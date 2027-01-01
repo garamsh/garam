@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/botrun"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
@@ -53,11 +54,11 @@ func TestBotConnections_ListsEveryPageInTheRun(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Len(t, tools, 2)
-	assert.JSONEq(t, `{"type":"object","required":["text"]}`, string(tools[0].Schema))
-	tools[0].Schema = nil
-	assert.Equal(t, []bottool.ConnectionTool{
+	assert.JSONEq(t, `{"type":"object","required":["text"]}`, string(tools[0].InputSchema))
+	tools[0].InputSchema = nil
+	assert.Equal(t, []hubtool.ConnectionTool{
 		{Name: "slack__post", Connection: "slack", Tool: "post", Description: "Posts."},
-		{Name: "slack__find", Connection: "slack", Tool: "find", Schema: json.RawMessage(`{"type":"object"}`), Reads: true},
+		{Name: "slack__find", Connection: "slack", Tool: "find", Reads: true},
 	}, tools)
 	assertScopes(t, garam, map[string]string{"GET " + toolsRoute: "iam:bot.tool-call"})
 	assert.Equal(t, aRun, garam.issuer.Exchanges[0].Run)
@@ -122,12 +123,12 @@ func TestBotConnections_CallsInTheRunAndAnswersHowItEnded(t *testing.T) {
 			`"state":"failed","reason":"refused","answer":"a","words":"w","cut":true}`)
 	})
 
-	got, err := connections.Call(botrun.WithID(t.Context(), aRun), "keeper", bottool.ConnectionCall{
+	got, err := connections.Call(botrun.WithID(t.Context(), aRun), "keeper", bottool.ConnectionRequest{
 		Request: request, Connection: "slack", Tool: "post", Arguments: json.RawMessage(`{"ts":12345678901234567890}`),
 	})
 
 	require.NoError(t, err)
-	assert.Equal(t, bottool.ConnectionAnswer{State: "failed", Reason: "refused", Answer: "a", Words: "w", Cut: true}, got)
+	assert.Equal(t, hubtool.ConnectionCall{ID: "c1", Service: "Slack", State: "failed", Reason: "refused", Answer: "a", Words: "w", Cut: true}, got)
 	assertScopes(t, garam, map[string]string{"POST " + callsRoute: "iam:bot.tool-call"})
 	assert.Equal(t, aRun, garam.issuer.Exchanges[0].Run)
 }
@@ -138,9 +139,9 @@ func TestBotConnections_TellsARefusedCallFromOneThatMayHaveBeenMade(t *testing.T
 		unsure bool
 		says   string
 	}{
-		"taken back":         {refuses(http.StatusForbidden, "connection.not_given"), false, "you do not have this connection any more"},
+		"taken back":         {refuses(http.StatusForbidden, "connection.not_given"), false, "you are not given that connection any more"},
 		"by a rule":          {refuses(http.StatusForbidden, "connection.blocked"), false, "a rule of your organization"},
-		"too often":          {refuses(http.StatusTooManyRequests, "connection.call_limit"), false, "Wait a minute"},
+		"too often":          {refuses(http.StatusTooManyRequests, "connection.call_limit"), false, "Try again in a minute"},
 		"the run is over":    {refuses(http.StatusForbidden, "bot.run_over"), false, "the work this belongs to has ended"},
 		"for a newer reason": {refuses(http.StatusConflict, "connection.newer"), false, "garam's words"},
 		"garam failed":       {refuses(http.StatusInternalServerError, ""), true, ""},
@@ -155,7 +156,7 @@ func TestBotConnections_TellsARefusedCallFromOneThatMayHaveBeenMade(t *testing.T
 		t.Run(name, func(t *testing.T) {
 			connections, _ := connectionsOver(t, tt.handle)
 
-			_, err := connections.Call(botrun.WithID(t.Context(), aRun), "keeper", bottool.ConnectionCall{
+			_, err := connections.Call(botrun.WithID(t.Context(), aRun), "keeper", bottool.ConnectionRequest{
 				Request: uuid.New(), Connection: "slack", Tool: "post", Arguments: json.RawMessage(`{}`),
 			})
 
@@ -170,7 +171,7 @@ func TestBotConnections_ACallOfARunThatIsOverIsNotMade(t *testing.T) {
 	connections, garam := connectionsOver(t, refuses(http.StatusTeapot, ""))
 	garam.issuer.Over = func(run string) bool { return run == aRun }
 
-	_, err := connections.Call(botrun.WithID(t.Context(), aRun), "keeper", bottool.ConnectionCall{
+	_, err := connections.Call(botrun.WithID(t.Context(), aRun), "keeper", bottool.ConnectionRequest{
 		Request: uuid.New(), Connection: "slack", Tool: "post", Arguments: json.RawMessage(`{}`),
 	})
 

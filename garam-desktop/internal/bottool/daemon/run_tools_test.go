@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/garam-desktop/internal/botrun"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool/daemon"
@@ -92,19 +93,19 @@ type posting struct{ called chan struct{} }
 
 const postTool = "team-slack__post"
 
-func (posting) Tools(ctx context.Context, _ string) ([]bottool.ConnectionTool, error) {
+func (posting) Tools(ctx context.Context, _ string) ([]hubtool.ConnectionTool, error) {
 	if botrun.Of(ctx) != "r1" {
 		return nil, nil
 	}
-	return []bottool.ConnectionTool{{
-		Name: postTool, Connection: "team-slack", Tool: "post", Schema: json.RawMessage(`{"type":"object"}`),
+	return []hubtool.ConnectionTool{{
+		Name: postTool, Connection: "team-slack", Tool: "post", InputSchema: json.RawMessage(`{"type":"object"}`),
 	}}, nil
 }
 
-func (p posting) Call(ctx context.Context, _ string, _ bottool.ConnectionCall) (bottool.ConnectionAnswer, error) {
+func (p posting) Call(ctx context.Context, _ string, _ bottool.ConnectionRequest) (hubtool.ConnectionCall, error) {
 	p.called <- struct{}{}
 	<-ctx.Done()
-	return bottool.ConnectionAnswer{}, bottool.ErrUnsure
+	return hubtool.ConnectionCall{}, bottool.ErrUnsure
 }
 
 // organizationHub is the server of the bot mira, which an organization
@@ -177,6 +178,6 @@ func TestHandOver_ACallThatMayHaveBeenDoneIsNotToBeMadeAgain(t *testing.T) {
 	require.NoError(t, server.HandOver(t.Context(), 50*time.Millisecond))
 
 	said := text(t, <-client.answers)
-	assert.Contains(t, said, "It is not known whether it was done")
+	assert.Contains(t, said, "nobody can tell whether it was done")
 	assert.NotContains(t, said, "make it again")
 }

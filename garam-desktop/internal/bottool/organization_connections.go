@@ -5,35 +5,20 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/google/uuid"
 
-	"github.com/garamsh/garam/bot/api/tasktool"
+	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/garam-desktop/internal/botrun"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/lib/errorx"
 )
 
-// ConnectionTool is one tool of an organization's connection that a bot
-// has.
-type ConnectionTool struct {
-	// Name is garam's of it, which the bot calls it by.
-	Name       string
-	Connection string
-	// Tool is the service's name of it.
-	Tool        string
-	Description string
-	Schema      json.RawMessage
-	// Reads says garam knows that it only reads.
-	Reads bool
-}
-
-// ConnectionCall is one call of a connection's tool.
-type ConnectionCall struct {
+// ConnectionRequest asks garam for one call of a connection's tool.
+type ConnectionRequest struct {
 	// Request names the call: sent again under it, it is made no second
 	// time.
 	Request    uuid.UUID
@@ -42,50 +27,16 @@ type ConnectionCall struct {
 	Arguments  json.RawMessage
 }
 
-// The states of a call in garam's words. It may say one that is not
-// here.
-const (
-	connectionWaiting  = "waiting"
-	connectionHanding  = "handing"
-	connectionDone     = "done"
-	connectionFailed   = "failed"
-	connectionDenied   = "denied"
-	connectionCanceled = "canceled"
-	connectionLapsed   = "lapsed"
-	connectionEnded    = "ended"
-)
-
-// connectionFailures are what a bot is told of each reason a call failed
-// for.
-var connectionFailures = map[string]string{
-	"not_handed": "It was not made: the service could not be reached.",
-	"refused":    "It was not made: the service refused it.",
-	"reconnect_needed": "It was not made: the connection has to be connected again first. Tell whoever gave you " +
-		"the work that somebody who manages your organization's connections has to do that.",
-}
-
-// ConnectionAnswer is garam's answer of a call.
-type ConnectionAnswer struct {
-	State  string
-	Reason string
-	// Answer is what the service answered, and Words what it said of a
-	// call that did not go well.
-	Answer string
-	Words  string
-	// Cut says Answer is not all of it.
-	Cut bool
-}
-
 // OrganizationConnections is the connections of their organizations that
 // garam calls for the registered bots (ADR-0483 decision 12), each call
 // of the run that ctx names.
 type OrganizationConnections interface {
 	// Tools answers the tools bot has in the run, none where garam gives
 	// it none or knows of no such tools.
-	Tools(ctx context.Context, bot string) ([]ConnectionTool, error)
+	Tools(ctx context.Context, bot string) ([]hubtool.ConnectionTool, error)
 	// Call answers ErrUnsure of a call that may have been made, and any
 	// other error of one that was not.
-	Call(ctx context.Context, bot string, c ConnectionCall) (ConnectionAnswer, error)
+	Call(ctx context.Context, bot string, c ConnectionRequest) (hubtool.ConnectionCall, error)
 }
 
 // WithOrganizationConnections has the registered bots call the tools of
@@ -97,19 +48,19 @@ func WithOrganizationConnections(o OrganizationConnections) Option {
 // connectionTools is the tools each bot had when last asked.
 type connectionTools struct {
 	mu   sync.Mutex
-	kept map[string][]ConnectionTool
+	kept map[string][]hubtool.ConnectionTool
 }
 
-func (t *connectionTools) keep(bot string, tools []ConnectionTool) {
+func (t *connectionTools) keep(bot string, tools []hubtool.ConnectionTool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if t.kept == nil {
-		t.kept = map[string][]ConnectionTool{}
+		t.kept = map[string][]hubtool.ConnectionTool{}
 	}
 	t.kept[bot] = tools
 }
 
-func (t *connectionTools) of(bot string) []ConnectionTool {
+func (t *connectionTools) of(bot string) []hubtool.ConnectionTool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return t.kept[bot]
@@ -132,11 +83,12 @@ func (s *service) Ready(ctx context.Context, bot string) (Lists, bool, error) {
 func (s *service) restrictedList(bot string) []Tool {
 	list := restrictedTools()
 	for _, t := range s.connectionTools.of(bot) {
-		description := fmt.Sprintf("A tool of your organization's connection %s.", t.Connection)
-		if d := strings.TrimSpace(t.Description); d != "" {
-			description += " " + d
+		said := t.Listed()
+		tool := Tool{Name: said.Name, Description: said.Description, Schema: said.Schema}
+		if t.Reads {
+			tool.Annotations = json.RawMessage(`{"readOnlyHint":true}`)
 		}
-		list = append(list, Tool{Name: t.Name, Description: description, Schema: t.Schema})
+		list = append(list, tool)
 	}
 	return list
 }
@@ -158,7 +110,7 @@ func (s *service) askConnections(ctx context.Context, bot string) error {
 
 // connectionTool is the tool bot calls by name. One that is not kept is
 // asked for, since the app may have begun in the middle of the run.
-func (s *service) connectionTool(ctx context.Context, bot, name string) (ConnectionTool, error) {
+func (s *service) connectionTool(ctx context.Context, bot, name string) (hubtool.ConnectionTool, error) {
 	for range 2 {
 		for _, t := range s.connectionTools.of(bot) {
 			if t.Name == name {
@@ -166,10 +118,10 @@ func (s *service) connectionTool(ctx context.Context, bot, name string) (Connect
 			}
 		}
 		if err := s.askConnections(ctx, bot); err != nil {
-			return ConnectionTool{}, err
+			return hubtool.ConnectionTool{}, err
 		}
 	}
-	return ConnectionTool{}, errorx.New(errorx.KindNotFound,
+	return hubtool.ConnectionTool{}, errorx.New(errorx.KindNotFound,
 		fmt.Sprintf("your organization's connections give you no tool %q now", name))
 }
 
@@ -188,25 +140,22 @@ func (s *service) callConnection(ctx context.Context, c Call) Answer {
 	if !isObject(given) {
 		return failed(connectors.ErrArguments.Error())
 	}
-	got, err := s.settled(ctx, c.Bot, ConnectionCall{
+	made, err := s.settled(ctx, c.Bot, t, ConnectionRequest{
 		Request: uuid.New(), Connection: t.Connection, Tool: t.Tool, Arguments: given,
 	})
 	if err != nil {
-		said := failed(err.Error())
-		if errors.Is(err, ErrUnsure) && !t.Reads {
-			said = unsettled(said)
-		}
-		return said
+		return failed(err.Error())
 	}
-	said := connectionSaid(t, got)
-	if got.Answer == "" && got.Words == "" {
+	said := connectionSaid(t, made)
+	if made.Answer == "" && made.Words == "" {
 		return said
 	}
 	if err := s.gave(ctx, c, message.MarkOutside); err != nil {
-		without := connectionSaid(t, ConnectionAnswer{State: got.State, Reason: got.Reason})
+		made.Answer, made.Words = "", ""
+		without := connectionSaid(t, made)
 		without.Text = fmt.Sprintf("%s\nWhat the service said is not given to you: %v", without.Text, err)
+		without.Unknown = without.Unknown || !without.Failed
 		without.Failed = true
-		without.Unknown = without.Unknown || got.State == connectionDone
 		return without
 	}
 	return said
@@ -224,35 +173,37 @@ const (
 	connectionSeldom = 15 * time.Second
 )
 
-// settled sends call until garam says how it ended. It is made once
-// however often it is sent, since each names the same request.
-func (s *service) settled(ctx context.Context, bot string, call ConnectionCall) (ConnectionAnswer, error) {
+// settled sends call of t until garam says how it ended, which nobody can
+// tell where it does not in time. It is made once however often it is
+// sent, since each names the same request.
+func (s *service) settled(
+	ctx context.Context, bot string, t hubtool.ConnectionTool, call ConnectionRequest,
+) (hubtool.ConnectionCall, error) {
 	end := time.Now().Add(connectionWithin)
 	if by, ok := ctx.Deadline(); ok && by.Add(-connectionSpare).Before(end) {
 		end = by.Add(-connectionSpare)
 	}
 	ctx, cancel := context.WithDeadline(ctx, end)
 	defer cancel()
+	unclear := hubtool.ConnectionCall{Service: t.Connection, State: hubtool.CallUnclear}
 	// open is set once the call may have been made.
-	var open error
+	open := false
 	for wait := connectionAgain; ; wait = min(2*wait, connectionSeldom) {
-		got, err := s.connections.Call(ctx, bot, call)
+		made, err := s.connections.Call(ctx, bot, call)
 		switch {
-		case err == nil && got.State != connectionHanding:
-			return got, nil
-		case err == nil:
-			open = fmt.Errorf("the service has not answered yet: %w", ErrUnsure)
-		case errors.Is(err, ErrUnsure):
-			open = err
-		case open == nil:
-			return ConnectionAnswer{}, err
+		case err == nil && !made.Handing():
+			return made, nil
+		case err == nil, errors.Is(err, ErrUnsure):
+			open = true
+		case !open:
+			return hubtool.ConnectionCall{}, err
 		case !mayAnswerSoon(err):
 			// This sending was refused, and an earlier one may not have been.
-			return ConnectionAnswer{}, open
+			return unclear, nil
 		}
 		select {
 		case <-ctx.Done():
-			return ConnectionAnswer{}, open
+			return unclear, nil
 		case <-time.After(wait):
 		}
 	}
@@ -268,54 +219,12 @@ func mayAnswerSoon(err error) bool {
 }
 
 // connectionSaid is what a bot is told of how its call of t ended.
-func connectionSaid(t ConnectionTool, got ConnectionAnswer) Answer {
-	switch got.State {
-	case connectionDone:
-		said := Answer{Text: got.Answer}
-		if said.Text == "" {
-			said.Text = "It was done."
-		}
-		if got.Cut {
-			said.Text += "\n\n[The answer was longer: garam gives no more of it.]"
-		}
-		return said
-	case connectionWaiting:
-		return Answer{Text: "It was not made yet: the person who answers for you is asked first, and garam makes it " +
-			"once they allow it. End your turn now. Do not make the call again."}
-	case connectionDenied:
-		return failed("It was not made: the person who answers for you did not allow it. Do not make it again " +
-			"unless they ask you to.")
-	case connectionCanceled:
-		return failed("It was not made: the work it was asked in stopped first.")
-	case connectionLapsed:
-		return failed("It was not made: nobody answered whether you may.")
-	case connectionEnded:
-		return unsettled(failed("It is closed, and it makes no difference to send it again."))
-	case connectionFailed:
-		why, ok := connectionFailures[got.Reason]
-		if !ok {
-			why = "It was not made."
-		}
-		return failed(why + serviceSaid(got.Words))
+func connectionSaid(t hubtool.ConnectionTool, made hubtool.ConnectionCall) Answer {
+	if made.Waiting() {
+		// No turn begins here once it is answered, as Said would have it.
+		return Answer{Text: "Waiting: nothing was sent yet, because a person is asked first, and garam makes the call " +
+			"once they allow it. End your turn now. Do not make this call again."}
 	}
-	said := failed("The service did not say that it was done." + serviceSaid(got.Words))
-	if t.Reads {
-		return said
-	}
-	return unsettled(said)
-}
-
-// serviceSaid quotes a service's own words as material.
-func serviceSaid(words string) string {
-	if strings.TrimSpace(words) == "" {
-		return ""
-	}
-	return "\n\nmaterial: what the service said\n" + tasktool.Quote(words) + "\n\n" + tasktool.Note
-}
-
-// unsettled is a, of a call that may have been done.
-func unsettled(a Answer) Answer {
-	a.Text += notKnown
-	a.Unknown = true
-	return a
+	said, failed := made.Said()
+	return Answer{Text: said.Text, Failed: failed, Unknown: made.Unknown() && !t.Reads}
 }

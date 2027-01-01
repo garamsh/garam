@@ -139,9 +139,9 @@ type Gateway struct {
 	// may hold what an app before this one gave.
 	took bool
 	apps []App
-	// errands are the bots that do errands Set was last given, by whose
-	// they are.
-	errands map[string][]string
+	// sides are the errands' bots and workers Set was last given, by
+	// whose they are.
+	sides map[string][]string
 	// listed says that the lists of model keys made of copies are the
 	// hub's: the last Set succeeded, and no UnlistModelKeys came since.
 	listed bool
@@ -189,15 +189,15 @@ func (g *Gateway) Ready(ctx context.Context) (bool, error) {
 // (bot files): its destination list, so the daemon sends a bot's
 // requests to the gateway for the sites its table holds alone, its
 // model keys, which the daemon hands the bot's engine, and the CA the
-// gateway makes for it, which the bot trusts. An errand's bot has the
-// list of model keys of the bot it is of, and a link to that bot's LLM
-// socket for its own.
-func (g *Gateway) Set(ctx context.Context, copies []secret.Copy, errands map[string][]string) (secret.LeftOut, error) {
+// gateway makes for it, which the bot trusts. A side, an errand's bot or
+// a worker, has the list of model keys of the bot it is of, and a link to
+// that bot's LLM socket for its own.
+func (g *Gateway) Set(ctx context.Context, copies []secret.Copy, sides map[string][]string) (secret.LeftOut, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	// They are kept before anything can fail, so that no SetApps puts a
 	// copy left out of them back, and what they take away is told of.
-	g.copies, g.errands, g.set = slices.Clone(copies), errands, true
+	g.copies, g.sides, g.set = slices.Clone(copies), sides, true
 	if err := g.unlist(ctx); err != nil {
 		g.unmet(ctx, g.apps)
 		return nil, err
@@ -459,15 +459,26 @@ func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, err
 		return nil, ErrNoKey
 	}
 	table, files, left := tableOf(g.workspace, keys[0], g.copies, apps, g.addresses(ctx))
-	for bot, errands := range g.errands {
-		f := files[bot]
-		if f == nil || len(f.models) == 0 {
-			continue
-		}
-		// The gateway counts use by the workspace a request came for, so an
-		// errand's comes by its bot's own socket.
-		for _, errand := range errands {
-			files[errand] = &botFiles{models: f.models, of: bot}
+	for bot, sides := range g.sides {
+		for _, side := range sides {
+			// A worker with secrets of its own has a workspace, which binds
+			// no model key: it names no LLM socket, so that the gateway
+			// makes none where the link is.
+			for i := range table.Workspaces {
+				if table.Workspaces[i].ID == egresssocket.ID(side) {
+					table.Workspaces[i].LLMSocket = ""
+				}
+			}
+			f := files[bot]
+			if f == nil || len(f.models) == 0 {
+				continue
+			}
+			// The gateway counts use by the workspace a request came for, so
+			// a side's model request comes by its bot's own socket.
+			if files[side] == nil {
+				files[side] = &botFiles{}
+			}
+			files[side].models, files[side].of = f.models, bot
 		}
 	}
 	grants, addresses := grantsOf(table), addressesOf(table)
@@ -547,8 +558,8 @@ type botFiles struct {
 	// bot reaches it by its LLM socket, or as one without a gateway.
 	hosts  []string
 	models []egresssocket.Model
-	// of is the bot whose errands this one does, whose LLM socket it has
-	// a link to; empty for any other.
+	// of is the bot this side works for, whose LLM socket it has a link
+	// to; empty for any other.
 	of string
 }
 

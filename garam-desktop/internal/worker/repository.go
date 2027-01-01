@@ -23,7 +23,8 @@ type Repository interface {
 	// one, the oldest first.
 	Workers(ctx context.Context, bot string) ([]Worker, error)
 	// Apply keeps what e does to the worker. Where it stops or
-	// dismisses, no turn of the worker's stays queued or given.
+	// dismisses, no turn of the worker's stays queued or given. One it
+	// dismisses has its files kept, until SetKept says they are gone.
 	Apply(ctx context.Context, id string, e Event, at time.Time) (Worker, error)
 	// Mark adds marks to the worker's. None is ever taken away.
 	Mark(ctx context.Context, id string, marks message.Marks) error

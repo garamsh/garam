@@ -117,7 +117,7 @@ func newPC(t *testing.T, gibibytes uint64) *pc {
 
 // restart is the app started again over what it kept.
 func (p *pc) restart() {
-	p.service = worker.NewService(p.repository, p, p, p, p, p.clock)
+	p.service = worker.NewService(p.repository, p, p, p, p, p, p, p.clock)
 }
 
 func (p *pc) start(t *testing.T, bot, name string) worker.Worker {
@@ -474,7 +474,7 @@ func (w *writes) EndTurn(ctx context.Context, turn, result string, failed worker
 func TestService_WritesNothingInARoundThatChangesNothing(t *testing.T) {
 	p := newPC(t, 4)
 	counted := &writes{Repository: p.repository}
-	p.service = worker.NewService(counted, p, p, p, p, p.clock)
+	p.service = worker.NewService(counted, p, p, p, p, p, p, p.clock)
 	first := p.start(t, "scout", "0")
 	for i := range 29 {
 		p.start(t, "scout", fmt.Sprint(i+1))

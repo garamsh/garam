@@ -248,7 +248,16 @@ func (r *Repository) change(ctx context.Context, what string, do func(tx *sql.Tx
 // Apply implements worker.Repository.
 func (r *Repository) Apply(ctx context.Context, id string, e worker.Event, at time.Time) (worker.Worker, error) {
 	return r.change(ctx, "change a worker's state", func(tx *sql.Tx) (string, error) {
-		return id, apply(ctx, tx, id, e, at)
+		if err := apply(ctx, tx, id, e, at); err != nil {
+			return id, err
+		}
+		if e.Kind != worker.EventDismissed {
+			return id, nil
+		}
+		// A dismissed worker's folder stands until SetKept says it is
+		// gone, whatever ends the app in between.
+		_, err := tx.ExecContext(ctx, "UPDATE workers SET kept_bytes = 0 WHERE id = ?", id)
+		return id, err
 	})
 }
 

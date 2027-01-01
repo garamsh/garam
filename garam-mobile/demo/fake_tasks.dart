@@ -46,7 +46,7 @@ class FakeTasks implements TasksPort {
   }
 
   @override
-  Future<void> create(String org, NewTask task) async {
+  Future<TaskShare?> create(String org, NewTask task) async {
     final error = unmade;
     if (error != null) {
       unmade = null;
@@ -54,7 +54,15 @@ class FakeTasks implements TasksPort {
       throw error;
     }
     made.add((org, task));
+    return unshared;
   }
+
+  /// What giving, linking or making answers as not read by the assignee.
+  TaskShare? unshared;
+
+  /// Every page shared, and set to make the next one fail.
+  final sharedPages = <String>[];
+  Object? unshares;
 
   /// Set to make the next answer fail.
   Object? refuses;
@@ -168,16 +176,42 @@ class FakeTasks implements TasksPort {
   }
 
   @override
-  Future<void> assign(OpenTask task, String assignee) async =>
-      _change('assign', assignee);
+  Future<TaskShare?> assign(OpenTask task, String assignee) async {
+    _change('assign', assignee);
+    return unshared;
+  }
+
+  @override
+  Future<void> write(OpenTask task, {String? title, String? text}) async =>
+      _change('write', (title, text));
+
+  @override
+  Future<void> withdraw(OpenTask task, String questionId) async =>
+      _change('withdraw', questionId);
+
+  @override
+  Future<void> share(TaskShare asked, String link) async {
+    final error = unshares;
+    if (error != null && sharedPages.isNotEmpty) {
+      unshares = null;
+      throw error;
+    }
+    sharedPages.add(link);
+  }
 
   @override
   Future<void> setDue(OpenTask task, DateTime? due) async =>
       _change('due', due);
 
   @override
-  Future<void> link(OpenTask task, String link, {required bool on}) async =>
-      _change('link', (link, on));
+  Future<TaskShare?> link(
+    OpenTask task,
+    String link, {
+    required bool on,
+  }) async {
+    _change('link', (link, on));
+    return on ? unshared : null;
+  }
 
   @override
   Future<void> delete(OpenTask task) async => _change('delete', task.key);

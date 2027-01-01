@@ -21,7 +21,9 @@ import '../design/notice.dart';
 import '../design/stage_glyph.dart';
 import '../design/theme.dart';
 import '../l10n/app_localizations.dart';
+import 'edit_task_screen.dart';
 import 'question_screen.dart';
+import 'share_sheet.dart';
 import 'task_list_screen.dart' show taskTime;
 import 'task_sheet_rows.dart';
 import 'task_sheets.dart';
@@ -68,6 +70,20 @@ class TaskScreen extends StatefulWidget {
 
 class _TaskScreenState extends State<TaskScreen> {
   late final _reply = ReplyDraft()..addListener(() => setState(() {}));
+
+  /// The words a comment is changed to, apart from the one being
+  /// written, which stays.
+  late final _edit = ReplyDraft()..addListener(() => setState(() {}));
+
+  /// The comment being changed, and what it said when that began.
+  String? _editing;
+  var _before = '';
+
+  /// What is said where a comment was not deleted.
+  String? _talkProblem;
+
+  /// The question taken back here.
+  TaskQuestion? _takenBack;
   StreamSubscription<OpenTask>? _reading;
   OpenTask? _task;
   CommentTalk? _talk;
@@ -97,6 +113,9 @@ class _TaskScreenState extends State<TaskScreen> {
       _asked++;
       _task = null;
       _talk = null;
+      _takenBack = null;
+      _editing = null;
+      _edit.words.clear();
     } else {
       unawaited(_read());
     }
@@ -106,6 +125,7 @@ class _TaskScreenState extends State<TaskScreen> {
   void dispose() {
     unawaited(_reading?.cancel());
     _reply.dispose();
+    _edit.dispose();
     super.dispose();
   }
 
@@ -273,7 +293,16 @@ class _TaskScreenState extends State<TaskScreen> {
       found.where((one) => one.ref == task.assigneeRef).firstOrNull,
     );
     if (chosen == null || chosen.ref == task.assigneeRef) return;
-    await _do(() => widget.tasks.assign(task, chosen.ref));
+    TaskShare? share;
+    await _do(() async {
+      share = await widget.tasks.assign(task, chosen.ref);
+    });
+    await _askShare(share);
+  }
+
+  Future<void> _askShare(TaskShare? share) async {
+    if (share == null || !mounted || _shut) return;
+    await askShare(context, widget.tasks, share);
   }
 
   Future<void> _chooseDue(OpenTask task) async {
@@ -287,25 +316,187 @@ class _TaskScreenState extends State<TaskScreen> {
     await _do(() => widget.tasks.setDue(task, day == noDay ? null : day));
   }
 
+  /// Whether the title and text can be written over, which words that
+  /// do not open cannot.
+  static bool _editable(OpenTask task) => task.writes && !task.unreadable;
+
   Future<void> _chooseMore(OpenTask task) async {
     final words = Words.of(context);
-    final picked = await chooseRow<bool>(context, [
-      (
-        value: true,
-        leading: Line(
-          LineIcon.trash,
-          size: TaskScreenMeasures.sheetIcon,
-          color: paletteOf(context).mutedForeground,
-        ),
-        label: words.openDelete,
-      ),
-    ]);
-    if (picked == null || !mounted) return;
-    if (!await askDeleteTask(context) || !mounted) return;
+    final palette = paletteOf(context);
+    Widget icon(LineIcon icon, Color color) =>
+        Line(icon, size: TaskScreenMeasures.sheetIcon, color: color);
+    final edit = await chooseRow<bool>(
+      context,
+      [
+        if (_editable(task))
+          (
+            value: true,
+            leading: icon(LineIcon.pencil, palette.mutedForeground),
+            label: words.taskEdit,
+          ),
+        if (task.deletes)
+          (
+            value: false,
+            leading: icon(LineIcon.trash, palette.danger),
+            label: words.openDelete,
+          ),
+      ],
+      danger: {false},
+    );
+    if (edit == null || !mounted) return;
+    if (edit) return _editTask(task);
+    final sure = await askSure(
+      context,
+      title: words.openDeleteAsk,
+      about: words.openDeleteAbout,
+      yes: words.openDelete,
+    );
+    if (!sure || !mounted) return;
     final navigator = Navigator.of(context);
     if (await _do(() => widget.tasks.delete(task)) && mounted) {
       navigator.pop();
     }
+  }
+
+  Future<void> _editTask(OpenTask task) async {
+    final words = Words.of(context);
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => EditTaskScreen(
+          title: task.title,
+          text: task.text,
+          save: (title, text) async {
+            final end = await _change(
+              () => widget.tasks.write(task, title: title, text: text),
+            );
+            return switch (end) {
+              ChangeFailed(:final problem) when problem == words.openChanged =>
+                ChangeFailed(words.editStale),
+              _ => end,
+            };
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _withdraw(OpenTask task, TaskQuestion question) async {
+    final words = Words.of(context);
+    final withdrawal = question.withdrawal!;
+    final after = withdrawal.resumes
+        ? words.withdrawResumes
+        : words.withdrawStays;
+    final sure = await askSure(
+      context,
+      title: words.withdrawAsk,
+      about: '${words.withdrawAbout(withdrawal.answerer)}\n$after',
+      yes: words.withdrawYes,
+    );
+    if (!sure || !mounted) return;
+    final end = await _change(() => widget.tasks.withdraw(task, question.id));
+    if (!mounted) return;
+    setState(() {
+      switch (end) {
+        case ChangeDone():
+          _takenBack = question.takenBack();
+        // Where it was answered meanwhile, the answer read again says so.
+        case ChangeFailed(:final problem) when problem != words.openChanged:
+          _problem = problem;
+        case ChangeFailed() || ChangeSkipped():
+      }
+    });
+  }
+
+  Future<void> _chooseComment(OpenTask task, Said said) async {
+    final words = Words.of(context);
+    final palette = paletteOf(context);
+    Widget icon(LineIcon icon, Color color) =>
+        Line(icon, size: TaskScreenMeasures.sheetIcon, color: color);
+    final edit = await chooseRow<bool>(
+      context,
+      [
+        if (said.mine && !said.unreadable)
+          (
+            value: true,
+            leading: icon(LineIcon.pencil, palette.mutedForeground),
+            label: words.commentEdit,
+          ),
+        (
+          value: false,
+          leading: icon(LineIcon.trash, palette.danger),
+          label: words.openDelete,
+        ),
+      ],
+      danger: {false},
+    );
+    if (edit == null || !mounted) return;
+    if (edit) {
+      if (!await _leaveEdit() || !mounted) return;
+      _edit.start(said.body);
+      _before = _edit.body;
+      return setState(() {
+        _editing = said.id;
+        _talkProblem = null;
+      });
+    }
+    final sure = await askSure(
+      context,
+      title: words.commentDeleteAsk,
+      about: words.commentDeleteAbout,
+      yes: words.openDelete,
+    );
+    if (!sure || !mounted) return;
+    setState(() => _talkProblem = null);
+    try {
+      await widget.comments!.delete(_place(task), said.id);
+    } on ReplyUnsure {
+      _talkProblem = words.commentChangeUnsure;
+    } on ReplyRefused {
+      _talkProblem = words.commentChangeFailed;
+    }
+    if (!mounted) return;
+    setState(() {
+      if (_talkProblem == null && _editing == said.id) _editing = null;
+    });
+    await _readTalk();
+  }
+
+  Future<void> _sendChange(OpenTask task) async {
+    final comment = _editing;
+    final comments = widget.comments;
+    if (comment == null || comments == null) return;
+    // Words left as they were are not sent.
+    if (_edit.body == _before) return setState(() => _editing = null);
+    final kept = await _edit.change(
+      comments,
+      _place(task),
+      comment,
+      Words.of(context),
+      then: _readTalk,
+    );
+    if (kept && mounted && _editing == comment) {
+      setState(() => _editing = null);
+    }
+  }
+
+  /// Ends the changing of a comment, asking first where its words were
+  /// changed. False where the person goes on with it.
+  Future<bool> _leaveEdit() async {
+    final comment = _editing;
+    if (comment == null) return true;
+    if (_edit.body != _before) {
+      final words = Words.of(context);
+      final sure = await askSure(
+        context,
+        title: words.editDiscardAsk,
+        about: words.editDiscardAbout,
+        no: words.editKeep,
+        yes: words.editDiscard,
+      );
+      if (!sure || !mounted) return false;
+    }
+    if (_editing == comment) setState(() => _editing = null);
+    return true;
   }
 
   Future<void> _chooseLink(OpenTask task) async {
@@ -324,13 +515,15 @@ class _TaskScreenState extends State<TaskScreen> {
       full: linked.length >= _linkLimit,
     );
     if (chosen == null) return;
-    await _do(
-      () => widget.tasks.link(
+    TaskShare? share;
+    await _do(() async {
+      share = await widget.tasks.link(
         task,
         chosen.link,
         on: !linked.contains(chosen.link),
-      ),
-    );
+      );
+    });
+    await _askShare(share);
   }
 
   Future<void> _openDocument(OpenTask task, String id) =>
@@ -363,7 +556,7 @@ class _TaskScreenState extends State<TaskScreen> {
     final words = Words.of(context);
     final task = _task;
     final failed = _failed;
-    return Scaffold(
+    final screen = Scaffold(
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -385,9 +578,34 @@ class _TaskScreenState extends State<TaskScreen> {
                       onRetry: _read,
                     ),
             ),
+            if (task != null && _editing != null) ...[
+              if (_edit.problem case final problem?)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: TaskScreenMeasures.side,
+                  ),
+                  child: _Line(
+                    problem,
+                    CommentMeasures.note.style(paletteOf(context).danger),
+                  ),
+                ),
+              ChangeDock(
+                _edit,
+                people: task.people,
+                onSend: () => _sendChange(task),
+                onStop: () => unawaited(_leaveEdit()),
+              ),
+            ],
           ],
         ),
       ),
+    );
+    return PopScope(
+      canPop: _editing == null,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) unawaited(_leaveEdit());
+      },
+      child: screen,
     );
   }
 
@@ -448,7 +666,7 @@ class _TaskScreenState extends State<TaskScreen> {
                 color: palette.foreground,
               ),
             ),
-          if (task != null && task.deletes)
+          if (task != null && (task.deletes || _editable(task)))
             IconButton(
               tooltip: words.openMore,
               onPressed: _busy ? null : () => _chooseMore(task),
@@ -475,7 +693,15 @@ class _TaskScreenState extends State<TaskScreen> {
     final palette = paletteOf(context);
     final muted = palette.mutedForeground;
     final talk = _talk;
-    final question = task.question;
+    // One taken back here stays said, until another can be answered or
+    // taken back.
+    final question = switch (task.question) {
+      final open?
+          when open.id != _takenBack?.id &&
+              (open.yours || open.withdrawal != null) =>
+        open,
+      final other => _takenBack ?? other,
+    };
     final now = widget.now();
     final note = CommentMeasures.note.style(muted);
     final moves =
@@ -578,6 +804,11 @@ class _TaskScreenState extends State<TaskScreen> {
       for (final (index, said) in (talk?.said ?? const <Said>[]).indexed)
         CommentRow(
           said,
+          // Its writer changes and deletes it; whoever asked for the
+          // task deletes it.
+          onMore: said.mine || task.asked
+              ? () => _chooseComment(task, said)
+              : null,
           now: widget.now,
           onLink: _follow,
           top: index == 0
@@ -590,11 +821,15 @@ class _TaskScreenState extends State<TaskScreen> {
           (label: words.retry, primary: false, onPressed: _readTalk),
         ]),
       ],
-      if (talk != null && talk.mayReply)
+      if (_talkProblem case final problem?)
+        _Line(problem, CommentMeasures.note.style(palette.danger)),
+      // The box a comment is changed in takes its place meanwhile.
+      if (talk != null && talk.mayReply && _editing == null)
         Padding(
           padding: const EdgeInsets.only(top: TaskScreenMeasures.boxTop),
           child: ReplyBox(
             _reply,
+            people: task.people,
             hint: words.openComment,
             sendLabel: words.openSend,
             onSend: _send,
@@ -602,6 +837,7 @@ class _TaskScreenState extends State<TaskScreen> {
         ),
       if (_reply.problem case final problem?)
         _Line(problem, CommentMeasures.note.style(palette.danger)),
+      if (_reply.note case final told?) _Line(told, note),
     ];
     return ListView.builder(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -633,6 +869,15 @@ class _TaskScreenState extends State<TaskScreen> {
         key: ValueKey(question.id),
         tasks: widget.tasks,
         task: widget.task,
+      ),
+      TaskQuestion(withdrawal: _?) => Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: HeadButton(
+          words.withdraw,
+          side: TaskScreenMeasures.withdrawSide,
+          scaler: MediaQuery.textScalerOf(context),
+          onPressed: _busy ? null : () => _withdraw(task, question),
+        ),
       ),
       _ => null,
     };

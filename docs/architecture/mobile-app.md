@@ -503,6 +503,12 @@ again. It links to no PC, and says so on Home and Chat.
   opens as one on a page does. A page's comment leads to the page, and
   a task's to the task's screen. The copy of a personal page does not
   open.
+- **A comment is changed and deleted on the task's screen,** by the one
+  who wrote it; whoever asked for the task may also delete another's. A
+  change is written apart from a new comment, whose words are kept, and
+  one that did not go keeps its own. A reply calls a person or a bot by
+  name: on a task, those in the task; on a page, the organization's
+  members and bots. Whom the server did not tell is said.
 - **A task has one screen** (`TasksPort.open`, `lib/tasks/`), which
   every row of a task opens: its state, assignee, requester, due date,
   words, question, linked documents and comments. It offers only what
@@ -515,6 +521,16 @@ again. It links to no PC, and says so on Home and Chat.
   and one the person cannot read is said to be one. Handing a
   task to the person's own bot is not offered, the phone having no place
   for what the bot then asks.
+- **Its title and words are changed on a screen of their own,** saved
+  over the version that was read: one changed meanwhile keeps what was
+  written and says so, and closing with changes asks first. A question
+  the person asked and nobody answered can be taken back, after asking
+  once.
+- **Sharing the linked documents is asked, never done by itself,** after
+  a task is made, given or linked, of those its assignee cannot read and
+  the person may share. Sharing adds the assignee as an editor of that
+  page alone and keeps everyone else's role and reach; where the task
+  has since left them, nothing is shared.
 - **A question a notification or Home opens has a screen of its own**:
   the buttons it came with, each by its kind and with its note, a box
   for other words, what it was answered with once it has an answer, the

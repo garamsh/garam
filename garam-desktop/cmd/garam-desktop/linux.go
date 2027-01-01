@@ -84,12 +84,21 @@ func newMacLinux(m mac, gateway string, log *slog.Logger) (*macLinux, error) {
 			return nil, err
 		}
 	}
+	// The app's copy of what it gave the gateway names sites and addresses.
+	// It is made anew, empty, for a Linux that is set up next.
+	l.setup.Files.Forget = func() error {
+		if err := os.RemoveAll(gateway); err != nil {
+			return err
+		}
+		_, err := egress.NewLinux(gateway, folder, log)
+		return err
+	}
 	follower, err := egress.NewLinux(gateway, folder, log)
 	if err != nil {
 		return nil, err
 	}
 	l.follower = follower
-	l.egress = app.EgressLinux{Folder: folder, SetUp: l.SetUp}
+	l.egress = app.EgressLinux{Folder: folder, Holds: l.holds}
 	return l, nil
 }
 
@@ -117,7 +126,7 @@ func joinLinux(ctx context.Context, hubPath string) *macLinux {
 // takesBack has the Linux ended where what was revoked cannot be taken
 // back from it.
 func (l *macLinux) takesBack(ctx context.Context) {
-	taking := app.NewTakingBack(ctx, func(ctx context.Context) error { return l.egress.TakeBack(ctx) }, l.restart, l.log)
+	taking := app.NewTakingBack(ctx, func(ctx context.Context) error { return l.egress.TakeBack(ctx) }, l.restart, l.setup.SetStuck, l.log)
 	l.egress.NotTakenBack = taking.Failed
 }
 
@@ -147,6 +156,10 @@ func (l *macLinux) SetUp() bool {
 	_, err := os.Lstat(l.setup.Files.Work())
 	return !errors.Is(err, fs.ErrNotExist)
 }
+
+// holds says whether a Linux of this Mac may hold anything. A removal
+// that has not ended may have left a disk or a holder.
+func (l *macLinux) holds() bool { return l.SetUp() || l.There() }
 
 // There implements app.LinuxSeen.
 func (l *macLinux) There() bool { return l.program.There() }
@@ -182,13 +195,13 @@ func (l *macLinux) quit() {
 	}
 }
 
-// restart ends the Linux and starts a new one, which holds nothing of the
-// one before.
+// restart ends the Linux, and starts a new one where this Mac still has
+// one set up: it holds nothing of the one before. It never sets one up.
 func (l *macLinux) restart(ctx context.Context) error {
 	if err := l.program.Stop(ctx); err != nil {
 		return err
 	}
-	if ctx.Err() == nil {
+	if ctx.Err() == nil && l.SetUp() {
 		l.setup.SetUp(ctx)
 	}
 	return nil
@@ -215,7 +228,9 @@ func (g *linuxGateway) Keep(ctx context.Context, up func(context.Context, bool))
 				cancel()
 			}
 		}()
-		g.linux.Keep(while, func(ctx context.Context, again bool) {
+		g.linux.Keep(while, func(_ context.Context, again bool) {
+			// With the app's context: the token broker that up starts lives on
+			// it, through a Linux that is removed and set up again.
 			up(ctx, again || came)
 			came = true
 		})

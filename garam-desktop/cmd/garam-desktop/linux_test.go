@@ -4,14 +4,18 @@ package main
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"sync/atomic"
+	"syscall"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
@@ -150,4 +154,114 @@ func TestLinuxGateway_FollowsOnlyWhileTheBotsAreInTheLinux(t *testing.T) {
 	here.Look(ctx)
 	require.Eventually(t, func() bool { return ups.Load() == 2 }, 5*time.Second, 10*time.Millisecond)
 	assert.Equal(t, true, again.Load())
+}
+
+// Taking back what was revoked ends a Linux and starts it anew only where
+// this Mac still has one: never before it was set up, during a removal or
+// after one.
+func TestMacLinux_RestartSetsNoneUp(t *testing.T) {
+	l, systems, opened := macIn(t)
+	restarts := func() {
+		require.NoError(t, l.restart(t.Context()))
+		l.setup.Cancel()
+	}
+	restarts()
+	assert.Zero(t, systems.looked.Load(), "none was set up")
+
+	require.NoError(t, os.WriteFile(l.setup.Files.Work(), nil, 0o600))
+	removing := folders.Linux{Disks: filepath.Dir(l.setup.Files.Work())}.Removing()
+	require.NoError(t, os.WriteFile(removing, nil, 0o600))
+	restarts()
+	assert.Zero(t, systems.looked.Load(), "it is being removed")
+	assert.Zero(t, opened.Load())
+
+	require.NoError(t, os.Remove(removing))
+	require.NoError(t, l.restart(t.Context()))
+	require.Eventually(t, func() bool { return systems.looked.Load() > 0 }, 5*time.Second, 10*time.Millisecond)
+}
+
+// A removal that has not ended may have left a disk or a holder, which may
+// hold what was revoked.
+func TestMacLinux_HoldsWhatADiskOrAHolderMayHave(t *testing.T) {
+	l, _, _ := macIn(t)
+	assert.False(t, l.egress.Holds())
+
+	release, err := l.folder.Alone(t.Context())
+	require.NoError(t, err)
+	assert.True(t, l.egress.Holds(), "a holder")
+	require.NoError(t, release())
+	assert.False(t, l.egress.Holds())
+
+	require.NoError(t, os.WriteFile(l.setup.Files.Work(), nil, 0o600))
+	assert.True(t, l.egress.Holds(), "a disk")
+}
+
+// The app's end tells the holder to end, and marks that it was told.
+func TestMacLinux_QuitTellsTheHolderToEnd(t *testing.T) {
+	l, _, _ := macIn(t)
+	told := make(chan os.Signal, 1)
+	signal.Notify(told, syscall.SIGTERM)
+	defer signal.Stop(told)
+	release, err := l.folder.Alone(t.Context())
+	require.NoError(t, err)
+	defer func() { assert.NoError(t, release()) }()
+
+	l.quit()
+
+	select {
+	case <-told:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the holder was not told")
+	}
+	assert.True(t, l.folder.Ending())
+}
+
+// What was revoked and cannot be taken back has the Linux ended, which the
+// hub is wired to say.
+func TestMacLinux_TakesBackWhatTheHubSaysWasNot(t *testing.T) {
+	l, _, _ := macIn(t)
+	var asked atomic.Int32
+	l.egress.TakeBack = func(context.Context) error { asked.Add(1); return nil }
+	l.takesBack(t.Context())
+	require.NotNil(t, l.egress.NotTakenBack)
+	l.egress.NotTakenBack()
+	require.Eventually(t, func() bool { return asked.Load() == 1 }, 5*time.Second, 10*time.Millisecond)
+}
+
+// Removing it all removes the app's copy of what it gave the gateway, and
+// leaves the folder for the Linux that is set up next.
+func TestMacLinux_ForgetsWhatItGaveTheGateway(t *testing.T) {
+	l, _, _ := macIn(t)
+	gateway := filepath.Join(filepath.Dir(string(l.folder)), "g")
+	kept := filepath.Join(gateway, "granted.json")
+	require.NoError(t, os.WriteFile(kept, []byte(`["a"]`), 0o600))
+
+	require.NoError(t, l.setup.Files.Forget())
+
+	assert.NoFileExists(t, kept)
+	assert.DirExists(t, gateway)
+}
+
+// A Linux that may hold what was revoked and did not end is what the setup
+// says of it.
+func TestMacLinux_SaysThatTheLinuxThatMayHoldWhatWasRevokedDidNotEnd(t *testing.T) {
+	// The holder here is this process, which goes on though it is told to end.
+	signal.Ignore(syscall.SIGTERM)
+	defer signal.Reset(syscall.SIGTERM)
+	synctest.Test(t, func(t *testing.T) {
+		l, _, _ := macIn(t)
+		release, err := l.folder.Alone(t.Context())
+		require.NoError(t, err)
+		defer func() { assert.NoError(t, release()) }()
+		l.egress.TakeBack = func(context.Context) error { return errors.New("refused") }
+		ctx, cancel := context.WithCancel(t.Context())
+		l.takesBack(ctx)
+
+		l.egress.NotTakenBack()
+		time.Sleep(10 * time.Minute)
+
+		assert.Equal(t, linuxsetup.NotEnded, l.setup.Status(ctx).Reason)
+		cancel()
+		synctest.Wait()
+	})
 }

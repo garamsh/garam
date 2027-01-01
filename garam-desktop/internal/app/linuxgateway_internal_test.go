@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/garam-desktop/internal/egress"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
 )
 
@@ -20,6 +21,10 @@ type calledGateway struct {
 	secret.Gateway
 	calls int
 }
+
+func (g *calledGateway) Again(context.Context) error                 { g.calls++; return nil }
+func (g *calledGateway) SetApps(context.Context, []egress.App) error { g.calls++; return nil }
+func (g *calledGateway) TakeBack(context.Context) error              { g.calls++; return nil }
 
 func (g *calledGateway) Ready(context.Context) (bool, error) { g.calls++; return true, nil }
 func (g *calledGateway) Set(context.Context, []secret.Copy, map[string][]string) (secret.LeftOut, error) {
@@ -41,7 +46,7 @@ func (g *calledGateway) HoldNoModelKeys(context.Context) error { g.calls++; retu
 // A Mac that set up no Linux reaches no gateway, as before it could.
 func TestHeldGateway_IsNoGatewayUntilALinuxIsSetUp(t *testing.T) {
 	inner, setUp := &calledGateway{}, false
-	held := heldGateway{gateway: inner, setUp: func() bool { return setUp }}
+	held := heldGateway{gateway: inner, holds: func() bool { return setUp }}
 	every := func() (ready, took bool) {
 		ready, err := held.Ready(t.Context())
 		require.NoError(t, err)
@@ -53,6 +58,9 @@ func TestHeldGateway_IsNoGatewayUntilALinuxIsSetUp(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, held.UnlistModelKeys(t.Context()))
 		require.NoError(t, held.HoldNoModelKeys(t.Context()))
+		require.NoError(t, held.Again(t.Context()))
+		require.NoError(t, held.SetApps(t.Context(), nil))
+		require.NoError(t, held.TakeBack(t.Context()))
 		return ready, took
 	}
 
@@ -64,7 +72,7 @@ func TestHeldGateway_IsNoGatewayUntilALinuxIsSetUp(t *testing.T) {
 	ready, took = every()
 	assert.True(t, ready)
 	assert.True(t, took)
-	assert.Equal(t, 7, inner.calls)
+	assert.Equal(t, 10, inner.calls)
 }
 
 func TestTakingBack_EndsTheLinuxOnlyOnceItsTimeIsOverAndNothingWasTaken(t *testing.T) {
@@ -79,7 +87,7 @@ func TestTakingBack_EndsTheLinuxOnlyOnceItsTimeIsOverAndNothingWasTaken(t *testi
 			endedAfter = time.Since(started)
 			ended.Add(1)
 			return nil
-		}, slog.New(slog.DiscardHandler))
+		}, nil, slog.New(slog.DiscardHandler))
 
 		back.Failed()
 		back.Failed()
@@ -105,7 +113,7 @@ func TestTakingBack_LeavesALinuxThatTookItBack(t *testing.T) {
 		}, func(context.Context) error {
 			t.Error("it was ended")
 			return nil
-		}, slog.New(slog.DiscardHandler))
+		}, nil, slog.New(slog.DiscardHandler))
 
 		back.Failed()
 		back.Wait()
@@ -126,11 +134,44 @@ func TestTakingBack_GivesUpWithTheApp(t *testing.T) {
 			func(context.Context) error {
 				t.Error("it was ended")
 				return nil
-			}, slog.New(slog.DiscardHandler))
+			}, nil, slog.New(slog.DiscardHandler))
 
 		back.Failed()
 		time.Sleep(time.Second)
 		cancel()
 		back.Wait()
+	})
+}
+
+// A word that comes while one is taken back is not lost, and a Linux that
+// did not end is ended again.
+func TestTakingBack_TakesAgainWhatWasSaidMeanwhileAndEndsUntilItDid(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var asked int
+		var back *TakingBack
+		back = NewTakingBack(t.Context(), func(context.Context) error {
+			if asked++; asked == 1 {
+				back.Failed()
+			}
+			return nil
+		}, func(context.Context) error { return nil }, nil, slog.New(slog.DiscardHandler))
+		back.Failed()
+		back.Wait()
+		assert.Equal(t, 2, asked)
+
+		var ends int
+		var stuck []bool
+		back = NewTakingBack(t.Context(), func(context.Context) error { return errors.New("refused") },
+			func(context.Context) error {
+				if ends++; ends < 3 {
+					return errors.New("it did not end")
+				}
+				return nil
+			}, nil, slog.New(slog.DiscardHandler))
+		back.stuck = func(is bool) { stuck = append(stuck, is) }
+		back.Failed()
+		back.Wait()
+		assert.Equal(t, 3, ends)
+		assert.Equal(t, []bool{true, true, false}, stuck)
 	})
 }

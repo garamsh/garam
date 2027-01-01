@@ -1,6 +1,7 @@
 package linuxsetup
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -31,11 +32,50 @@ type Program struct {
 	// left may be another program's by now.
 	Is func(pid int) bool
 
-	// endsWithin is that above where it is not set.
-	endsWithin time.Duration
+	// endsWithin and abandonWithin are those below where they are not set.
+	endsWithin, abandonWithin time.Duration
 }
 
 var _ Holding = (*Program)(nil)
+
+// Ending implements Holding.
+func (p *Program) Ending() bool { return p.Folder.Ending() }
+
+// Outlast implements Holding.
+func (p *Program) Outlast(ctx context.Context) error {
+	within := p.endsWithin
+	if within == 0 {
+		within = endsWithin
+	}
+	late := time.After(within)
+	for p.Folder.Ending() {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-late:
+			return errors.New("the holder of garam's Linux that was told to end did not")
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+	return nil
+}
+
+// abandonWithin bounds how long one that was opened is waited for to be
+// told to end.
+const abandonWithin = 5 * time.Second
+
+// Abandon implements Holding.
+func (p *Program) Abandon() {
+	until := time.Now().Add(cmp.Or(p.abandonWithin, abandonWithin))
+	for !p.There() {
+		if p.Why() != holder.WhyNone || time.Now().After(until) {
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	// It is what cannot be told that stays.
+	_ = p.Tell(time.Until(until))
+}
 
 // Start implements Holding. One that runs is left as it is.
 func (p *Program) Start(ctx context.Context) error {
@@ -64,7 +104,7 @@ func (p *Program) Stop(ctx context.Context) error {
 		}
 		// One that has just begun has not said which process it is.
 		if pid != 0 && pid != told && p.Is(pid) {
-			if err := end(pid); err != nil {
+			if err := p.end(pid); err != nil {
 				return err
 			}
 			told = pid
@@ -88,7 +128,7 @@ func (p *Program) Tell(within time.Duration) error {
 			return nil
 		}
 		if pid != 0 && p.Is(pid) {
-			return end(pid)
+			return p.end(pid)
 		}
 		if time.Now().After(until) {
 			return errors.New("the holder of garam's Linux did not say which process it is")
@@ -97,8 +137,11 @@ func (p *Program) Tell(within time.Duration) error {
 	}
 }
 
-// end tells the process pid to end.
-func end(pid int) error {
+// end tells the process pid to end, and marks first that it was told.
+func (p *Program) end(pid int) error {
+	if err := p.Folder.Ends(pid); err != nil {
+		return fmt.Errorf("end the holder of garam's Linux: %w", err)
+	}
 	process, err := os.FindProcess(pid)
 	if err == nil {
 		err = process.Signal(syscall.SIGTERM)

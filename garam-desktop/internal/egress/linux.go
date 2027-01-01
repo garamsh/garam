@@ -2,6 +2,8 @@ package egress
 
 import (
 	"context"
+	"crypto/ecdh"
+	"crypto/rand"
 	"errors"
 	"io/fs"
 	"log/slog"
@@ -15,6 +17,7 @@ import (
 	"time"
 
 	"github.com/garamsh/sluice/egressapi"
+	"github.com/garamsh/sluice/sealed"
 
 	"github.com/garamsh/garam/garam-desktop/internal/bridge"
 )
@@ -96,6 +99,26 @@ func (g *Gateway) TakeBack(ctx context.Context) error {
 func (g *Gateway) mayStillHold() {
 	if g.linux != "" && g.notTaken != nil {
 		g.notTaken()
+	}
+}
+
+// unmet tells of it where the table of g.copies and apps, which the
+// gateway was not given, takes something away from what garam's Linux may
+// hold. The table is made with a key nobody holds, as what it grants does
+// not depend on the key.
+func (g *Gateway) unmet(ctx context.Context, apps []App) {
+	if g.linux == "" {
+		return
+	}
+	key, err := ecdh.X25519().GenerateKey(rand.Reader)
+	if err != nil {
+		g.mayStillHold()
+		return
+	}
+	public := key.PublicKey().Bytes()
+	table, _, _ := tableOf(g.workspace, egressapi.Key{ID: sealed.KeyID(public), PublicKey: public}, g.copies, apps, g.addresses(ctx))
+	if g.holdsRevoked(ctx, among(grantsOf(table))) {
+		g.mayStillHold()
 	}
 }
 

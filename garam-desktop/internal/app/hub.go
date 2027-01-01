@@ -249,9 +249,10 @@ type HubParts struct {
 // EgressLinux is the way to the egress gateway of garam's Linux.
 type EgressLinux struct {
 	Folder bridge.Folder
-	// SetUp says whether a Linux was set up on this PC and not removed.
-	// Until then the hub keeps no secret in a gateway.
-	SetUp func() bool
+	// Holds says whether this PC has a Linux that may hold anything: one
+	// that was set up and not wholly removed, or whose holder runs. While
+	// it has none the hub reaches no gateway.
+	Holds func() bool
 	// NotTakenBack is told that the Linux may hold what was revoked, and
 	// TakeBack is set to what takes it back.
 	NotTakenBack func()
@@ -439,6 +440,8 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	ledger := secret.NewLedger(secretRepository)
 	gatewayOpts := []secret.Option{secret.WithUsage(ledger)}
 	var gateway *egress.Gateway
+	// following is nil where the hub runs no gateway.
+	var following followingGateway
 	addresses := newSiteAddresses(siteaddresssqlite.New(db), func(ctx context.Context) (map[siteaddress.Use][]string, error) {
 		return sitesInUse(ctx, secretRepository, parts.TokenServices)
 	}, parts.Addresses)
@@ -447,13 +450,14 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		if linux := parts.EgressLinux; linux != nil {
 			gateway = egress.NewInLinux(parts.EgressDir, linux.Folder, addresses.Confirmed)
 			gateway.OnNotTakenBack(linux.NotTakenBack)
-			linux.TakeBack = gateway.TakeBack
-			kept = heldGateway{gateway: gateway, setUp: linux.SetUp}
+			held := heldGateway{gateway: gateway, holds: linux.Holds}
+			linux.TakeBack = held.TakeBack
+			kept, following = held, held
 		} else {
 			gateway = egress.New(parts.EgressDir, addresses.Confirmed)
-			kept = gateway
+			kept, following = gateway, gateway
 		}
-		addresses.gateway = gateway
+		addresses.gateway = following
 		gatewayOpts = append(gatewayOpts, secret.WithGateway(kept))
 	}
 	workspaces := errandsqlite.New(db)
@@ -489,7 +493,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	if parts.Daemon != nil {
 		local = parts.Daemon
 	}
-	apps, broker := appsOf(platform2, registered, gateway, local, participants, parts.TokenServices, parts.PersonalRemovals)
+	apps, broker := appsOf(platform2, registered, following, local, participants, parts.TokenServices, parts.PersonalRemovals)
 	ownKept := skill.NewService(skillsqlite.New(db), ownBots(participants, registeredBots{registered}.Registered), parts.Now)
 	offers := skillOffers{kept: ownKept, list: parts.PublicSkills, tongue: parts.Tongue}
 	toolOptions := []bottool.Option{

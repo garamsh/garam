@@ -54,6 +54,9 @@ const (
 	// OtherKey is a disk of the logins of another key. The way out is to
 	// sign in anew (SignInAnew).
 	OtherKey Reason = "otherKey"
+	// NotEnded is a Linux that may hold what was revoked and did not end.
+	// Ending it is tried again meanwhile.
+	NotEnded Reason = "notEnded"
 )
 
 // Status is garam's Linux as it is now.
@@ -102,6 +105,13 @@ type Holding interface {
 	Stop(ctx context.Context) error
 	// There says whether one runs.
 	There() bool
+	// Ending says whether the one that runs was told to end.
+	Ending() bool
+	// Outlast returns once no holder that was told to end runs.
+	Outlast(ctx context.Context) error
+	// Abandon has one that was just started end, once it is there to be
+	// told, and waits at most a moment for that.
+	Abandon()
 	// Answers says whether the daemon of its Linux answers.
 	Answers(ctx context.Context) bool
 	// Why is why the last one ended, where it said.
@@ -134,6 +144,8 @@ type Setup struct {
 	reason   Reason
 	// listed says that the list of the system came, for what NotReady says.
 	listed bool
+	// stuck says what NotEnded does.
+	stuck bool
 
 	// login is held while the login item is told what to do, which is not
 	// what ends a set-up (alone).
@@ -141,6 +153,14 @@ type Setup struct {
 
 	// startWithin is that below where it is not set.
 	startWithin time.Duration
+}
+
+// SetStuck keeps whether the Linux that may hold what was revoked did not
+// end, which Status says until it did.
+func (s *Setup) SetStuck(stuck bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.stuck = stuck
 }
 
 // startWithin is how long a holder that was started may take to be there
@@ -214,6 +234,7 @@ func (s *Setup) setUp(ctx context.Context) error {
 		case <-late:
 			return errors.New("the holder of garam's Linux did not begin")
 		case <-ctx.Done():
+			s.Holding.Abandon()
 			return ctx.Err()
 		case <-time.After(100 * time.Millisecond):
 		}
@@ -223,18 +244,29 @@ func (s *Setup) setUp(ctx context.Context) error {
 
 // start has a holder run, and the login item as the person chose. A
 // set-up that was cancelled starts nothing, though a system is here.
-func (s *Setup) start(ctx context.Context) error {
+func (s *Setup) start(ctx context.Context) (err error) {
+	// One that ends is no holder, and holds the next one back.
+	if err := s.Holding.Outlast(ctx); err != nil {
+		return err
+	}
 	s.login.Lock()
 	defer s.login.Unlock()
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if !s.Holding.There() {
+	ran := s.Holding.There()
+	if !ran {
 		if err := s.Login.follow(); err != nil {
 			s.Log.Warn("the login item of garam's Linux is not as it was chosen", "error", err)
 		}
 	}
-	if err := s.Holding.Start(ctx); err != nil {
+	err = s.Holding.Start(ctx)
+	// One that was cancelled as the holder opened is told to end.
+	if !ran && ctx.Err() != nil {
+		s.Holding.Abandon()
+		return ctx.Err()
+	}
+	if err != nil {
 		return fmt.Errorf("start the holder of garam's Linux: %w", err)
 	}
 	return nil
@@ -381,11 +413,13 @@ func (s *Setup) Cancel() {
 // Status is how far garam's Linux is now.
 func (s *Setup) Status(ctx context.Context) Status {
 	s.mu.Lock()
-	working, bringing, reason := s.working != nil, s.bringing, s.reason
+	working, bringing, reason, stuck := s.working != nil, s.bringing, s.reason, s.stuck
 	s.mu.Unlock()
 	switch {
 	case s.Files.removing():
 		return Status{State: Removing}
+	case stuck:
+		return Status{State: Failed, Reason: NotEnded}
 	case bringing:
 		// Until there is a list, nothing is known of how much is to come.
 		got, total, err := s.Systems.Progress()
@@ -393,6 +427,9 @@ func (s *Setup) Status(ctx context.Context) Status {
 			got, total = 0, 0
 		}
 		return Status{State: Downloading, Got: got, Total: total}
+	case working && s.Holding.Ending():
+		// The one before is waited for.
+		return Status{State: Starting}
 	case s.Holding.There():
 		if s.Holding.Answers(ctx) {
 			return Status{State: Ready}

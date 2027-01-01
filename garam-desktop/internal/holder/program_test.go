@@ -720,3 +720,17 @@ func TestProgram_BeginsOnlyWhereNoOtherHolds(t *testing.T) {
 	p.holdsUntil(t, "new")
 	assert.Equal(t, 1, began)
 }
+
+// An app that opens while the Linux ends in order reads that this holder
+// ends, as when the app was replaced.
+func TestProgram_SaysThatItEndsWhileItsLinuxDoes(t *testing.T) {
+	p := programOf(t, func(_ string, _ int, m *linux) { m.hangs = true })
+	p.Holder.offLimit, p.Holder.pressAgain = time.Second, 10*time.Millisecond
+	end, over := p.goes(t)
+	require.Eventually(t, func() bool { return len(p.s.said()) > 0 }, soon, time.Millisecond)
+	assert.False(t, p.Holder.Folder.Ending())
+	end()
+	require.Eventually(t, p.Holder.Folder.Ending, soon, time.Millisecond)
+	require.NoError(t, came(t, over))
+	assert.False(t, p.Holder.Folder.Ending(), "one that is gone does not end")
+}

@@ -196,12 +196,13 @@ func (g *Gateway) Ready(ctx context.Context) (bool, error) {
 func (g *Gateway) Set(ctx context.Context, copies []secret.Copy, errands map[string][]string) (secret.LeftOut, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	// They are kept before anything can fail, so that no SetApps puts a
+	// copy left out of them back, and what they take away is told of.
+	g.copies, g.errands, g.set = slices.Clone(copies), errands, true
 	if err := g.unlist(ctx); err != nil {
+		g.unmet(ctx, g.apps)
 		return nil, err
 	}
-	// They are kept before the gateway takes them, so that no SetApps puts
-	// a copy left out of them back where this fails part way.
-	g.copies, g.errands, g.set = slices.Clone(copies), errands, true
 	left, err := g.setTable(ctx, g.apps)
 	if err != nil {
 		return nil, err
@@ -275,8 +276,12 @@ func (g *Gateway) empty(ctx context.Context) error {
 	err := g.put(ctx, egressapi.Table{Forbidden: []netip.Prefix{}, Workspaces: g.bare()})
 	switch {
 	case g.notRunning(err):
-		// One that starts holds nothing.
+		// One that starts holds nothing. What a Linux that is off held is
+		// not held against the one that starts next.
 		err = nil
+		if g.linux != "" {
+			err = errors.Join(writeHeld(g.dir, grantedFile, []string{}), writeHeld(g.dir, addressesFile, []string{}))
+		}
 	case err == nil:
 		err = errors.Join(writeHeld(g.dir, grantedFile, []string{}), writeHeld(g.dir, addressesFile, []string{}))
 	default:
@@ -447,12 +452,11 @@ func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, err
 		return nil, errors.Join(called(err), others)
 	}
 	if err != nil {
-		if g.holdsRevoked(ctx, g.wanted(apps)) {
-			g.mayStillHold()
-		}
+		g.unmet(ctx, apps)
 		return nil, called(err)
 	}
 	if len(keys) == 0 {
+		g.unmet(ctx, apps)
 		return nil, ErrNoKey
 	}
 	table, files, left := tableOf(g.workspace, keys[0], g.copies, apps, g.addresses(ctx))
@@ -472,6 +476,7 @@ func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, err
 		return nil, g.withheld(ctx, grants, err)
 	}
 	if err := errors.Join(g.willHold(grantedFile, grants), g.willHold(addressesFile, addresses)); err != nil {
+		g.unmet(ctx, apps)
 		return nil, err
 	}
 	err = called(g.put(ctx, table))

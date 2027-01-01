@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"os"
 	"os/exec"
@@ -13,6 +14,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"syscall"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/api/egresssocket"
@@ -398,7 +400,7 @@ func hostSandboxConfig(cfg daemonConfig, place string, network bool) hostworkspa
 		AccountOwner:   owner,
 		LoginStops:     loginStops,
 		ClaudeCommand:  sb.claudeCommand,
-		Unisolates:     cfg.options.Unisolates,
+		Unisolates:     unisolatesOf(cfg),
 		Limits:         ceilings,
 		Room:           sb.room,
 		Chosen:         sb.chosen,
@@ -422,7 +424,7 @@ func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, 
 	if err != nil {
 		return daemon.WorkspaceProvider{}, nil, fmt.Errorf("link the host sandbox: %w", err)
 	}
-	linked := daemon.WorkspaceProvider{Name: hostProvider, Provider: provider, Images: hostImages(), EgressGateway: egressGatewayOf(cfg), Unisolates: cfg.options.Unisolates != nil, Loginless: cfg.loginsDir == "", Unlimited: sb.unlimitedBy()}
+	linked := daemon.WorkspaceProvider{Name: hostProvider, Provider: provider, Images: hostImages(), EgressGateway: egressGatewayOf(cfg), Unisolates: unisolatesOf(cfg) != nil, Loginless: cfg.loginsDir == "", Unlimited: sb.unlimitedBy()}
 	if cfg.workspaceNetwork {
 		isolated, err := link(place+isolatedPlaceSuffix, false)
 		if err != nil {
@@ -511,6 +513,15 @@ func egressGatewayOf(cfg daemonConfig) string {
 	return egresssocket.DefaultDir()
 }
 
+// unisolatesOf is how the host sandbox learns which Bots run with none, nil where no Bot does: where the
+// place turns no isolation off, and where it fetches engines, which a Bot with no sandbox could rewrite.
+func unisolatesOf(cfg daemonConfig) func(uid string) bool {
+	if cfg.options.IsolationRefused {
+		return nil
+	}
+	return cfg.options.Unisolates
+}
+
 // enginesOf is what fetches the engines into the folder cfg names, nil where it names none. The engines
 // run in the host sandbox alone, so a daemon with none is refused the folder.
 func enginesOf(cfg daemonConfig) (*engines.Manager, error) {
@@ -527,9 +538,18 @@ func enginesOf(cfg daemonConfig) (*engines.Manager, error) {
 	// What is installed is not hashed again, so no Bot may write where it lies.
 	written := []string{filepath.Join(cfg.options.StateDir, hostProvider), cfg.loginsDir, cfg.userLoginDir, sb.runtimeDir, sb.runnersDir}
 	for _, dir := range written {
-		if dir != "" && (holds(dir, sb.enginesDir) || holds(sb.enginesDir, dir)) {
-			return nil, fmt.Errorf("--engines-dir %q holds or lies in %q, which a Bot writes", sb.enginesDir, dir)
+		if dir == "" {
+			continue
 		}
+		// As written and by where the links lead.
+		for _, pair := range [][2]string{{dir, sb.enginesDir}, {resolved(dir), resolved(sb.enginesDir)}} {
+			if holds(pair[0], pair[1]) || holds(pair[1], pair[0]) {
+				return nil, fmt.Errorf("--engines-dir %q holds or lies in %q, which a Bot writes", sb.enginesDir, dir)
+			}
+		}
+	}
+	if err := checkEnginesDir(sb.enginesDir); err != nil {
+		return nil, err
 	}
 	list := sb.engineList
 	if list == nil {
@@ -541,6 +561,36 @@ func enginesOf(cfg daemonConfig) (*engines.Manager, error) {
 	}
 
 	return engines.New(engines.Options{Dir: sb.enginesDir, List: *list, Arch: runtime.GOARCH, Client: sb.engineClient}), nil
+}
+
+// checkEnginesDir refuses a folder that is there and is not the daemon's own, or that others write.
+func checkEnginesDir(dir string) error {
+	info, err := os.Stat(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("--engines-dir: %w", err)
+	}
+	owner, ok := info.Sys().(*syscall.Stat_t)
+	if !info.IsDir() || !ok || int(owner.Uid) != os.Geteuid() || info.Mode().Perm()&0o022 != 0 {
+		return fmt.Errorf("--engines-dir %q is not a folder of the daemon's own that no one else writes", dir)
+	}
+	return nil
+}
+
+// resolved is path with the links of as much of it as there is followed.
+func resolved(path string) string {
+	var rest []string
+	for at := path; ; at = filepath.Dir(at) {
+		if real, err := filepath.EvalSymlinks(at); err == nil {
+			return filepath.Join(append([]string{real}, rest...)...)
+		}
+		if at == filepath.Dir(at) {
+			return path
+		}
+		rest = append([]string{filepath.Base(at)}, rest...)
+	}
 }
 
 // holds reports whether path is dir or lies in it.

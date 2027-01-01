@@ -58,6 +58,9 @@ func (s *service) waitsForEngineLocked(bot *declaration.Bot) bool {
 func (s *service) waitReasonLocked(bot *declaration.Bot) string {
 	agent := bot.Spec.Agent
 	confined := s.confinedReasonLocked(bot)
+	if s.stops[bot.Name] != stopDone && s.refusedLocked(bot) {
+		return v1alpha1.ReasonIsolationRefused
+	}
 	if s.stops[bot.Name] != stopDone && confined != "" && !confinedPasses(confined) {
 		return confined
 	}

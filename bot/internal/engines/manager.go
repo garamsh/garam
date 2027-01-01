@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"time"
 
 	"github.com/garamsh/garam/bot/pkg/pinfetch"
 )
@@ -58,6 +59,10 @@ type Options struct {
 	// which the caller's context ends. It follows no redirect that leaves
 	// https.
 	Client *http.Client
+	// Grace is how long after its path was handed out a folder is kept
+	// whether or not anything is said to use it, which covers a start that
+	// has its paths and runs nothing yet. Zero is ten minutes.
+	Grace time.Duration
 }
 
 // Manager keeps the engines of one folder.
@@ -70,8 +75,8 @@ type Manager struct {
 	// folders are removed, so that neither comes between the other's look
 	// and its act.
 	handing sync.Mutex
-	// handed are the folders a path was handed out of.
-	handed map[string]bool
+	// handed is when a path was last handed out of each folder.
+	handed map[string]time.Time
 }
 
 // New returns a Manager.
@@ -81,8 +86,11 @@ func New(opts Options) *Manager {
 		client = *opts.Client
 	}
 	client.CheckRedirect = pinfetch.HTTPSOnly
+	if opts.Grace == 0 {
+		opts.Grace = 10 * time.Minute
+	}
 	opts.Client = &client
-	return &Manager{opts: opts, handed: map[string]bool{}}
+	return &Manager{opts: opts, handed: map[string]time.Time{}}
 }
 
 // lock waits for the engine's lock until ctx ends, and answers what
@@ -150,7 +158,7 @@ func (m *Manager) Installed(name string) (Installed, bool) {
 	if err != nil {
 		return Installed{}, false
 	}
-	if found, ok := m.version(name, listed.folder(m.opts.Arch)); ok {
+	if found, ok := m.listedVersion(listed); ok {
 		return found, true
 	}
 	entries, err := os.ReadDir(filepath.Join(m.opts.Dir, name))
@@ -161,7 +169,8 @@ func (m *Manager) Installed(name string) (Installed, bool) {
 	var when int64
 	for _, entry := range entries {
 		info, err := entry.Info()
-		if err != nil || !folderPattern.MatchString(entry.Name()) {
+		// The listed version's folder has been looked at.
+		if err != nil || !folderPattern.MatchString(entry.Name()) || entry.Name() == listed.folder(m.opts.Arch) {
 			continue
 		}
 		if found, ok := m.version(name, entry.Name()); ok && info.ModTime().UnixNano() >= when {
@@ -169,6 +178,18 @@ func (m *Manager) Installed(name string) (Installed, bool) {
 		}
 	}
 	return last, last.Version != ""
+}
+
+// listedVersion reads the folder of the version as listed, which counts only with every program the list
+// names, so that one that lacks any is fetched again.
+func (m *Manager) listedVersion(listed Engine) (Installed, bool) {
+	found, ok := m.version(listed.Name, listed.folder(m.opts.Arch))
+	for program := range listed.Programs {
+		if found.Programs[program] == "" {
+			return Installed{}, false
+		}
+	}
+	return found, ok
 }
 
 // version reads one folder of an engine.
@@ -179,7 +200,7 @@ func (m *Manager) version(name, folder string) (Installed, bool) {
 		return Installed{}, false
 	}
 	var h held
-	if err := json.Unmarshal(data, &h); err != nil || h.Name != name || !folderOf(folder, h.Version) {
+	if err := json.Unmarshal(data, &h); err != nil || h.Name != name || !folderOf(folder, h.Version) || len(h.Programs) == 0 {
 		return Installed{}, false
 	}
 	found := Installed{Version: h.Version, Dir: dir, Programs: map[string]string{}}
@@ -231,7 +252,7 @@ func (m *Manager) Install(ctx context.Context, name string, told func(int64)) er
 		return err
 	}
 	folder := e.folder(m.opts.Arch)
-	if _, ok := m.version(name, folder); ok {
+	if _, ok := m.listedVersion(e); ok {
 		return nil
 	}
 	if err := pinfetch.Sync(m.opts.Dir); err != nil {
@@ -306,9 +327,8 @@ func seal(staging string, e Engine) error {
 }
 
 // Program answers the file of the program of that name among the engines
-// there are, empty where there is none, and marks its folder as handed out:
-// Prune leaves it for as long as this Manager lives, since whoever got the
-// path may run it at any time from now on.
+// there are, empty where there is none, and marks its folder as handed out,
+// which Prune leaves for the Manager's Grace.
 func (m *Manager) Program(program string) string {
 	m.handing.Lock()
 	defer m.handing.Unlock()
@@ -317,7 +337,7 @@ func (m *Manager) Program(program string) string {
 			continue
 		}
 		if found, ok := m.Installed(e.Name); ok {
-			m.handed[found.Dir] = true
+			m.handed[found.Dir] = time.Now()
 			return found.Programs[program]
 		}
 	}
@@ -338,12 +358,10 @@ func (m *Manager) Outdated() []string {
 }
 
 // Prune removes the folders of the engine that no longer run: every one but
-// that of Installed and those a path was handed out of. It waits for a
-// download of the engine until ctx ends.
-//
-// A sandbox that an earlier daemon started keeps a program whose folder is
-// removed here, since it was bound the file itself.
-func (m *Manager) Prune(ctx context.Context, name string) error {
+// that of Installed, those holding one of used, which are the files the runs
+// that go on were given, and those a path was handed out of within Grace. It
+// waits for a download of the engine until ctx ends.
+func (m *Manager) Prune(ctx context.Context, name string, used []string) error {
 	unlock, err := m.lock(ctx, name)
 	if err != nil {
 		return err
@@ -358,6 +376,8 @@ func (m *Manager) Prune(ctx context.Context, name string) error {
 	}
 	dir := filepath.Join(m.opts.Dir, name)
 	return pinfetch.Prune(dir, folderPattern.MatchString, func(folder string) bool {
-		return folder == filepath.Base(found.Dir) || m.handed[filepath.Join(dir, folder)]
+		path := filepath.Join(dir, folder)
+		return folder == filepath.Base(found.Dir) || time.Since(m.handed[path]) < m.opts.Grace ||
+			slices.ContainsFunc(used, func(file string) bool { return strings.HasPrefix(file, path+string(filepath.Separator)) })
 	})
 }

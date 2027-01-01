@@ -57,6 +57,25 @@ func (p *Provider) fetchedMount(s *sandboxSpec, harness string) (map[string]stri
 	return within, nil
 }
 
+// FetchesEngines reports whether the place runs the engines it fetched and no other.
+func (p *Provider) FetchesEngines() bool { return p.cfg.Fetched != nil }
+
+// ProgramsInUse are the fetched files that the runs that go on were given.
+func (p *Provider) ProgramsInUse() []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	var files []string
+	for _, run := range p.live {
+		if run.alive() {
+			for _, file := range run.made.Programs {
+				files = append(files, file)
+			}
+		}
+	}
+
+	return files
+}
+
 // onPath reports whether path, a PATH, names dir.
 func onPath(dir, path string) bool {
 	return slices.Contains(filepath.SplitList(path), dir)

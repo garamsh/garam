@@ -77,6 +77,16 @@ func (c *claudeProgram) isFile(file string, info os.FileInfo) bool {
 	return c.file == file && os.SameFile(c.info, info) && c.info.Size() == info.Size() && c.info.ModTime().Equal(info.ModTime())
 }
 
+// notThere is why a place takes no account of an engine that lacks the programs missing, by whether it
+// is one that fetches them.
+func notThere(missing []string, fetches bool) error {
+	why := "is not on the system's paths, or links to a file no bot sees"
+	if fetches {
+		why = "has not been downloaded"
+	}
+	return fmt.Errorf("%w: %s %s", daemon.ErrNoEngine, strings.Join(missing, " and "), why)
+}
+
 // madeUpLogin is a login of nobody's, in the form Claude Code (2.1.354) keeps one.
 const madeUpLogin = `{"claudeAiOauth":{"accessToken":"made-up","refreshToken":"made-up","expiresAt":4102444800000,"scopes":["user:inference","user:profile"],"subscriptionType":"max"}}`
 
@@ -90,7 +100,7 @@ const madeUpLogin = `{"claudeAiOauth":{"accessToken":"made-up","refreshToken":"m
 func (e *Engines) Takes(ctx context.Context, harness string) error {
 	if harness != hostworkspace.ClaudeHarness {
 		if missing := e.Provider.MissingPrograms(harness); len(missing) > 0 {
-			return fmt.Errorf("%w: %s is not on the system's paths, or links to a file no bot sees", daemon.ErrNoEngine, strings.Join(missing, " and "))
+			return notThere(missing, e.Provider.FetchesEngines())
 		}
 		return nil
 	}

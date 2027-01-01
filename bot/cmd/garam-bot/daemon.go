@@ -185,6 +185,19 @@ func containerSet(cfg daemonConfig) int {
 
 // workspacesOf links the providers cfg's flags name for the place: the host sandbox at a PC unless
 
+// programsInUse are the fetched files the runs of workspaces that go on were given.
+func programsInUse(workspaces []daemon.WorkspaceProvider) []string {
+	var files []string
+	for _, w := range workspaces {
+		for _, p := range []workspace.Provider{w.Provider, w.Isolated} {
+			if held, ok := p.(interface{ ProgramsInUse() []string }); ok {
+				files = append(files, held.ProgramsInUse()...)
+			}
+		}
+	}
+	return files
+}
+
 // isolationRound is how often the daemon looks for a Bot whose isolation was turned on again.
 const isolationRound = 2 * time.Second
 
@@ -333,6 +346,8 @@ func daemonOptions(cfg daemonConfig) (daemon.Options, error) {
 		// The entries are of a person's account at their own PC (garam ADR-0451).
 		if cfg.sandbox.personHome != "" {
 			opts.Unisolates, opts.HostProvider = isolation.New(os.Getuid()).Off, hostProvider
+			// The choices are still read, so that a Bot turned off before says why it does not work.
+			opts.IsolationRefused = cfg.sandbox.enginesDir != ""
 		}
 	}
 	// A login is the place owner's, and the connector that reaches everything else is refused it
@@ -407,10 +422,12 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 		return err
 	}
 	var downloads *daemon.EngineDownloads
+	// The providers are linked below, before anything asks.
+	var linked []daemon.WorkspaceProvider
 	hold := svc.SetNoRoom
 	if cfg.sandbox.engines != nil {
 		fetching, stopFetching := context.WithCancel(ctx)
-		downloads = daemon.NewEngineDownloads(fetching, cfg.sandbox.engines, diskRefuses(pcdisk.FromEnvironment()), svc.EngineFetched, cfg.options.Logger)
+		downloads = daemon.NewEngineDownloads(fetching, cfg.sandbox.engines, diskRefuses(pcdisk.FromEnvironment()), svc.EngineFetched, func() []string { return programsInUse(linked) }, cfg.options.Logger)
 		defer func() {
 			stopFetching()
 			downloads.Wait()
@@ -422,9 +439,6 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	}
 	// Before the host child runs, so that it is assigned no Bot where there is no room.
 	followDisk(ctx, pcdisk.FromEnvironment(), diskLook, hold)
-	if downloads != nil {
-		downloads.Resume()
-	}
 	cfg.progress()
 	// Before the socket, through which a Bot could be made: only the Bots the place already holds
 	// take the browser folders named after theirs.
@@ -451,6 +465,10 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	workspaces, closeProvider, unlinked, err := workspacesOf(ctx, cfg, svc.Place().ID)
 	if err != nil {
 		return errors.Join(err, listener.Close())
+	}
+	linked = workspaces
+	if downloads != nil {
+		downloads.Resume()
 	}
 	cfg.progress()
 	serving := make(chan daemon.HostRunner, 1)

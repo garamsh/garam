@@ -291,6 +291,9 @@ const (
 	// ReasonOutOfMemory is that of a task that failed as its conversation was ended for memory (MSG-18).
 	// Since 0.55.0.
 	ReasonOutOfMemory = "outOfMemory"
+	// ReasonIsolationRefused is that of a Bot whose owner turned its isolation off at a place that fetches
+	// engines, which runs no Bot so (ENGINE-7). Since 0.66.0.
+	ReasonIsolationRefused = "isolationRefused"
 )
 
 // The reasons of a provider's workspaces with no limit (PLACE-3). The enumeration is open (VER-5).

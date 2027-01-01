@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -125,6 +126,23 @@ func TestFetched_LooksForEnginesNowhereElse(t *testing.T) {
 	file, _, err := p.ClaudeProgram()
 	require.NoError(t, err)
 	assert.Equal(t, files["claude"], file)
+}
+
+// TestFetched_TellsWhatItsRunsWereGiven holds that the place says which fetched files its runs that go
+// on were given, and none once they ended.
+func TestFetched_TellsWhatItsRunsWereGiven(t *testing.T) {
+	requireSandbox(t)
+	files := map[string]string{"claude": fetchedProgram(t, "claude", "fetched")}
+	p := newTestProvider(t, aFetchingPlace(t, files))
+	assert.True(t, p.FetchesEngines())
+	assert.Empty(t, p.ProgramsInUse())
+
+	running(t, p, "w", v1alpha1.Spec{Resources: resources})
+	assert.Equal(t, []string{files["claude"]}, p.ProgramsInUse())
+
+	require.NoError(t, p.Delete(t.Context(), "w"))
+	assert.Eventually(t, func() bool { return len(p.ProgramsInUse()) == 0 }, 10*time.Second, 10*time.Millisecond)
+	assert.False(t, (&Provider{}).FetchesEngines())
 }
 
 // TestFetched_ChangesNothingWhereThePlaceFetchesNone holds the settings of a place that fetches nothing

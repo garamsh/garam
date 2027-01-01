@@ -394,7 +394,7 @@ func TestPruneKeepsWhatWasHandedOut(t *testing.T) {
 	handed := sut.Program("claude")
 	install(t, manager(dir, m.plain("2.0", "2.0")))
 	install(t, sut)
-	if err := sut.Prune(t.Context(), "claude-code"); err != nil {
+	if err := sut.Prune(t.Context(), "claude-code", nil); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{"claude-code/1.0/bin/tool 700 1.0", "claude-code/3.0/bin/tool 700 3.0"}
@@ -406,6 +406,59 @@ func TestPruneKeepsWhatWasHandedOut(t *testing.T) {
 	}
 	if got := sut.Program("opencode"); got != "" {
 		t.Fatalf("Program of an engine that is not there = %q", got)
+	}
+}
+
+// Past its Grace, a folder is kept for what a run was given of it and for nothing else.
+func TestPruneKeepsWhatARunWasGiven(t *testing.T) {
+	m := newMaker(t)
+	dir := t.TempDir()
+	list := m.plain("1.0", "1.0")
+	install(t, manager(dir, list))
+	sut := engines.New(engines.Options{Dir: dir, List: m.plain("2.0", "2.0"), Arch: "arm64", Client: trusting(), Grace: time.Nanosecond})
+	handed := sut.Program("claude")
+	install(t, sut)
+	if err := sut.Prune(t.Context(), "claude-code", []string{handed}); err != nil {
+		t.Fatal(err)
+	}
+	if got := files(t, dir); len(got) != 2 {
+		t.Fatalf("left %q while a run goes on", got)
+	}
+	if err := sut.Prune(t.Context(), "claude-code", nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := files(t, dir); !slices.Equal(got, []string{"claude-code/2.0/bin/tool 700 2.0"}) {
+		t.Fatalf("left %q", got)
+	}
+}
+
+// A record that names no program is of nothing that runs: the engine is not there, and is fetched again.
+func TestARecordWithNoProgramsIsNotInstalled(t *testing.T) {
+	m := newMaker(t)
+	dir := t.TempDir()
+	sut := manager(dir, m.plain("1.0", "tool"))
+	held := install(t, sut)
+	record := filepath.Join(held.Dir, ".engine.json")
+	data, err := os.ReadFile(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fields map[string]any
+	if err := json.Unmarshal(data, &fields); err != nil {
+		t.Fatal(err)
+	}
+	delete(fields, "programs")
+	if data, err = json.Marshal(fields); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(record, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if found, ok := sut.Installed("claude-code"); ok {
+		t.Fatalf("Installed = %+v", found)
+	}
+	if again := install(t, sut); again.Programs["claude"] == "" {
+		t.Fatalf("Installed again = %+v", again)
 	}
 }
 
@@ -587,7 +640,7 @@ func TestWaitingForAnEngineCanBeCancelled(t *testing.T) {
 	stalled(t, m, sut)
 	for name, wait := range map[string]func(context.Context) error{
 		"an install": func(ctx context.Context) error { return sut.Install(ctx, "claude-code", nil) },
-		"a prune":    func(ctx context.Context) error { return sut.Prune(ctx, "claude-code") },
+		"a prune":    func(ctx context.Context) error { return sut.Prune(ctx, "claude-code", nil) },
 	} {
 		ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 		answer := make(chan error, 1)
@@ -695,7 +748,7 @@ func TestPruneDuringADownloadKeepsWhatArrives(t *testing.T) {
 		fetched <- sut.Install(t.Context(), "claude-code", func(int64) { once.Do(func() { close(started) }) })
 	}()
 	<-started
-	go func() { pruned <- sut.Prune(t.Context(), "claude-code") }()
+	go func() { pruned <- sut.Prune(t.Context(), "claude-code", nil) }()
 	// Nothing tells that the prune has reached the lock: it is given the
 	// time to.
 	time.Sleep(100 * time.Millisecond)

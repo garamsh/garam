@@ -55,8 +55,12 @@ type Options struct {
 	// Unisolates reports whether the owner turned off, at this PC, the isolation of the Bot of an identity
 	// (garam ADR-0451). HostProvider names the provider whose workspaces can then run with no sandbox.
 	// Nil, every Bot is isolated.
-	Unisolates   func(uid string) bool
-	HostProvider string
+	Unisolates func(uid string) bool
+	// IsolationRefused is set for a place that fetches engines (garam ADR-0502): one that runs with no
+	// sandbox could write the engines the others run, so no Bot's isolation is off there, and one whose
+	// owner turned it off before does not work until they turn it on again.
+	IsolationRefused bool
+	HostProvider     string
 	// EgressResolver resolves a declared egress host to its addresses; the host's own resolver where
 	// nil. The conformance fixture names a stand-in, so no test reaches DNS.
 	EgressResolver func(host string) ([]netip.Addr, error)

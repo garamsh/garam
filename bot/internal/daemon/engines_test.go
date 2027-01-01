@@ -77,8 +77,12 @@ func (m *engineMaker) manager(dir, version string) *engines.Manager {
 }
 
 // downloads are those of manager, with what they tell of.
-func downloads(t *testing.T, manager *engines.Manager, refuses func() string) (*daemon.EngineDownloads, func() []string) {
+func downloads(t *testing.T, manager *engines.Manager, refuses func() string, used ...func() []string) (*daemon.EngineDownloads, func() []string) {
 	t.Helper()
+	var inUse func() []string
+	if len(used) > 0 {
+		inUse = used[0]
+	}
 	var mu sync.Mutex
 	var told []string
 	f := newFixture(t)
@@ -86,7 +90,7 @@ func downloads(t *testing.T, manager *engines.Manager, refuses func() string) (*
 		mu.Lock()
 		defer mu.Unlock()
 		told = append(told, harness)
-	}, f.opts.Logger)
+	}, inUse, f.opts.Logger)
 	// t.Context ends before the cleanups run, and with it each download.
 	t.Cleanup(d.Wait)
 
@@ -211,7 +215,7 @@ func TestResumeFetchesTheLaterVersionOfWhatWasAskedFor(t *testing.T) {
 	dir := t.TempDir()
 	untouched, _ := downloads(t, m.manager(dir, "1.0"), nil)
 	untouched.Resume()
-	untouched.Wait()
+	assert.Nil(t, theEngine(t, untouched).Download)
 	assert.Zero(t, m.asked.Load())
 	require.NoError(t, m.manager(dir, "1.0").Install(t.Context(), "claude-code", nil))
 
@@ -222,4 +226,72 @@ func TestResumeFetchesTheLaterVersionOfWhatWasAskedFor(t *testing.T) {
 		left, err := os.ReadDir(filepath.Join(dir, "claude-code"))
 		return err == nil && len(left) == 1
 	}, 10*time.Second, time.Millisecond)
+}
+
+// Each version of claude-code dir holds.
+func versions(t *testing.T, dir string) int {
+	t.Helper()
+	left, err := os.ReadDir(filepath.Join(dir, "claude-code"))
+	require.NoError(t, err)
+
+	return len(left)
+}
+
+// A new version that could not be had is asked for again by itself, and the old one stays until it is.
+func TestANewVersionThatCouldNotBeHadIsAskedForAgain(t *testing.T) {
+	m := newEngineMaker(t)
+	dir := t.TempDir()
+	require.NoError(t, m.manager(dir, "1.0").Install(t.Context(), "claude-code", nil))
+	m.answer("gone")
+	d, _ := downloads(t, m.manager(dir, "2.0"), nil)
+	daemon.SetEngineRounds(d, time.Millisecond, 4*time.Millisecond)
+	d.Resume()
+	require.Eventually(t, func() bool { return m.asked.Load() > 2 }, 10*time.Second, time.Millisecond)
+	assert.Equal(t, "1.0", theEngine(t, d).Installed)
+
+	m.answer("")
+	require.Eventually(t, func() bool { return theEngine(t, d).Installed == "2.0" }, 10*time.Second, time.Millisecond)
+}
+
+// What a person cancelled is not begun again by itself.
+func TestACancelledNewVersionIsNotAskedForAgain(t *testing.T) {
+	m := newEngineMaker(t)
+	dir := t.TempDir()
+	require.NoError(t, m.manager(dir, "1.0").Install(t.Context(), "claude-code", nil))
+	m.answer("stall")
+	d, _ := downloads(t, m.manager(dir, "2.0"), nil)
+	daemon.SetEngineRounds(d, time.Millisecond, time.Millisecond)
+	d.Resume()
+	require.Eventually(t, func() bool { return m.asked.Load() == 2 }, 10*time.Second, time.Millisecond)
+	_, err := d.Cancel("claude-code")
+	require.NoError(t, err)
+
+	time.Sleep(50 * time.Millisecond)
+	assert.EqualValues(t, 2, m.asked.Load())
+}
+
+// An old version a run goes on with is left, and removed once the run has ended.
+func TestAnOldVersionGoesWhenTheRunOnItEnds(t *testing.T) {
+	m := newEngineMaker(t)
+	dir := t.TempDir()
+	old := m.manager(dir, "1.0")
+	require.NoError(t, old.Install(t.Context(), "claude-code", nil))
+	found, ok := old.Installed("claude-code")
+	require.True(t, ok)
+	var running atomic.Bool
+	running.Store(true)
+	d, told := downloads(t, m.manager(dir, "2.0"), nil, func() []string {
+		if running.Load() {
+			return []string{found.Programs["claude"]}
+		}
+		return nil
+	})
+	daemon.SetEngineRounds(d, time.Millisecond, time.Millisecond)
+	d.Resume()
+	require.Eventually(t, func() bool { return len(told()) == 1 }, 10*time.Second, time.Millisecond)
+	time.Sleep(20 * time.Millisecond)
+	assert.Equal(t, 2, versions(t, dir))
+
+	running.Store(false)
+	require.Eventually(t, func() bool { return versions(t, dir) == 1 }, 10*time.Second, time.Millisecond)
 }

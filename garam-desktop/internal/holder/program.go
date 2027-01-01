@@ -1,14 +1,16 @@
 package holder
 
 import (
+	"bytes"
 	"cmp"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 	"time"
 
@@ -77,7 +79,7 @@ func (p *Program) Run(ctx context.Context) (err error) {
 	if err := MakeWork(p.Holder.Work, WorkSize); err != nil {
 		return err
 	}
-	key, err := KeyIn(p.Keys)
+	key, err := p.key()
 	if err != nil {
 		return err
 	}
@@ -209,7 +211,13 @@ func (p *Program) once(ctx context.Context, which func() (update.LinuxSystem, er
 	of := p.Holder
 	h := &Holder{
 		Folder: of.Folder, Work: of.Work, Told: of.Told, Sleeps: of.Sleeps, Key: of.Key, Log: of.Log,
-		offLimit: of.offLimit, pressAgain: of.pressAgain, booted: end,
+		offLimit: of.offLimit, pressAgain: of.pressAgain,
+	}
+	h.booted = func() {
+		end()
+		if err := p.keepPrint(*of.Key); err != nil {
+			h.Log.Warn("it is not kept which key opens the disk of the logins", "error", err)
+		}
 	}
 	// A first daemon is installed in the Linux, which takes as long as it
 	// does, and says nothing of the system.
@@ -265,17 +273,93 @@ func (p *Program) changes(ctx context.Context, change func() error) error {
 	return errors.Join(change(), release())
 }
 
+// ErrOtherKey is a disk of the logins that was opened by another key than
+// the one this program reads, as of a build that another team signed,
+// which reads a keychain group of its own. The disk is left as it is. The
+// person who removes it signs in again on a new one.
+var ErrOtherKey = errors.New("the disk of the logins is of another key")
+
+// printMark is the file beside the disk of the logins that holds the
+// fingerprint of the key that opened it.
+func (p *Program) printMark() string { return p.Logins + ".key" }
+
+// fingerprint tells one key from another and gives nothing of either.
+func fingerprint(k Key) []byte {
+	sum := sha256.Sum256(append([]byte("garam-logins key\n"), k.Bytes()...))
+	return hex.AppendEncode(nil, sum[:])
+}
+
+// key is the key of the logins. Where a disk was opened before it is that
+// disk's or none, and none is made.
+func (p *Program) key() (Key, error) {
+	// What was kept of a disk that is gone says nothing of the next.
+	if _, err := os.Lstat(p.Logins); errors.Is(err, fs.ErrNotExist) {
+		if err := p.forgetPrint(); err != nil {
+			return Key{}, err
+		}
+	}
+	had, err := os.ReadFile(p.printMark())
+	if errors.Is(err, fs.ErrNotExist) {
+		return KeyIn(p.Keys)
+	}
+	if err != nil {
+		return Key{}, fmt.Errorf("read the fingerprint of the key of the logins: %w", err)
+	}
+	kept, err := p.Keys.Read()
+	if errors.Is(err, ErrNoKey) {
+		return Key{}, fmt.Errorf("%w: %w", ErrOtherKey, err)
+	}
+	if err != nil {
+		return Key{}, fmt.Errorf("read the key of the logins: %w", err)
+	}
+	key, err := KeyOf(kept)
+	if err == nil && !bytes.Equal(had, fingerprint(key)) {
+		err = ErrOtherKey
+	}
+	return key, err
+}
+
+// keepPrint has the fingerprint of k, which opened the disk of the
+// logins, beside that disk. It is whole once it is there.
+func (p *Program) keepPrint(k Key) (err error) {
+	want := fingerprint(k)
+	if had, err := os.ReadFile(p.printMark()); err == nil && bytes.Equal(had, want) {
+		return nil
+	}
+	f, err := os.CreateTemp(filepath.Dir(p.Logins), ".new-*.key")
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(want)
+	if err = errors.Join(err, f.Sync(), f.Close()); err == nil {
+		err = os.Rename(f.Name(), p.printMark())
+	}
+	if err != nil {
+		err = errors.Join(err, os.Remove(f.Name()))
+	}
+	return err
+}
+
+func (p *Program) forgetPrint() error {
+	if err := os.Remove(p.printMark()); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
 // newLogins puts the disk of the logins aside, which keeps what it
 // holds, and makes a new one.
 func (p *Program) newLogins() error {
-	ext := filepath.Ext(p.Logins)
-	aside := strings.TrimSuffix(p.Logins, ext) + "-" + time.Now().UTC().Format("20060102T150405.000") + ext
+	aside := filepath.Join(filepath.Dir(p.Logins), asideName(p.Logins, time.Now()))
 	// A link takes the place of nothing.
 	if err := os.Link(p.Logins, aside); err != nil {
 		return fmt.Errorf("put the disk of the logins aside: %w", err)
 	}
 	if err := os.Remove(p.Logins); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("put the disk of the logins aside: %w", err)
+	}
+	if err := p.forgetPrint(); err != nil {
+		return err
 	}
 	return MakeLogins(p.Logins)
 }

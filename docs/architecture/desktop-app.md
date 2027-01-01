@@ -1701,6 +1701,13 @@ developer-mode on|off` under a polkit action of its own, which asks
   with `garam-desktop/packaging/notarize`, whose API key never reaches
   GitHub, while the job waits, staples the ticket and requires that
   Gatekeeper is on and reads the image and the app as notarized.
+- **A disk of the logins is held to its key.** The program that holds
+  garam's Linux on a Mac keeps beside that disk a fingerprint of the key
+  that opened it. Where the keychain then gives another key, or none, as
+  to a build another team signed, it starts nothing and leaves the disk
+  as it is. A disk that is gone takes the fingerprint with it. The way
+  out is the person's choice to sign in again, which puts the disk aside
+  for a new one. A disk put aside is removed by the person alone.
 - **Decided, not built:** macOS has a signed and notarized app in a disk
   image, which updates itself, and Windows an MSIX package in the
   Microsoft Store, which updates it. Neither carries the Linux bots work

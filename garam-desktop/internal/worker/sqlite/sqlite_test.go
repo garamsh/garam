@@ -70,7 +70,7 @@ func TestRepository_ReadsTheSameAfterTheAppStartsAgain(t *testing.T) {
 	require.NoError(t, err)
 	w, first := newWorker("w1")
 	w.Beginner = worker.Beginner{Kind: worker.BeginnerBot, ID: "mira"}
-	w.Given = []worker.Item{{Kind: worker.ItemConnector, ID: "c1", Name: "mail"}, {Kind: worker.ItemSecret, ID: "s1", Name: "token"}}
+	w.Given = []worker.Item{{Kind: worker.ItemConnection, ID: "o1", Name: "crm"}, {Kind: worker.ItemConnector, ID: "c1", Name: "mail"}, {Kind: worker.ItemSecret, ID: "s1", Name: "token"}}
 	w.Clones = []worker.Clone{{Folder: "app", Name: "app", Branch: "worker/tests", Base: "abc"}}
 	require.NoError(t, r.Create(t.Context(), w, first))
 	_, err = r.BeginTurn(t.Context(), first.ID, at(2))
@@ -185,6 +185,42 @@ func TestRepository_AWorkersWordsAnswerAndMakeItWait(t *testing.T) {
 	got, err = r.EndTurn(t.Context(), "w1-t3", "", worker.WhyMemory, at(12))
 	require.NoError(t, err)
 	assert.Equal(t, worker.Status{State: worker.StateFailed, Why: worker.WhyMemory, Since: at(12)}, got.Status)
+}
+
+// The lead is told of each turn's end by the turn, since a worker with
+// words already waiting reads as waiting at once.
+func TestRepository_AnEndBeforeWaitingWordsIsStillTheLeadsToRead(t *testing.T) {
+	_, r := fresh(t)
+	create(t.Context(), t, r, "w1")
+	create(t.Context(), t, r, "w2")
+	for _, id := range []string{"w1", "w2"} {
+		_, err := r.BeginTurn(t.Context(), id+"-t1", at(2))
+		require.NoError(t, err)
+		_, err = r.QueueTurn(t.Context(), worker.Turn{ID: id + "-t2", Worker: id, Words: "and then", Queued: at(3)})
+		require.NoError(t, err)
+	}
+
+	got, err := r.EndTurn(t.Context(), "w1-t1", "", worker.WhyEngine, at(4))
+	require.NoError(t, err)
+	assert.Equal(t, worker.StateWaiting, got.State)
+	all, err := r.Turns(t.Context(), "w1")
+	require.NoError(t, err)
+	assert.Equal(t, worker.WhyEngine, all[0].Failed)
+	assert.False(t, all[0].Told)
+	assert.Empty(t, all[1].Failed)
+
+	require.NoError(t, r.Ask(t.Context(), worker.Question{ID: "q1", Worker: "w2", Turn: "w2-t1", Text: "which?", Asked: at(4)}))
+	got, err = r.EndTurn(t.Context(), "w2-t1", "", "", at(5))
+	require.NoError(t, err)
+	assert.Equal(t, worker.StateWaiting, got.State)
+	questions, err := r.Questions(t.Context(), "w2")
+	require.NoError(t, err)
+	assert.Equal(t, []worker.Question{{ID: "q1", Worker: "w2", Turn: "w2-t1", Text: "which?", Asked: at(4)}}, questions,
+		"words that waited before it was asked do not answer it")
+	all, err = r.Turns(t.Context(), "w2")
+	require.NoError(t, err)
+	assert.Equal(t, worker.TurnEnded, all[0].State)
+	assert.False(t, all[0].Told)
 }
 
 func TestRepository_StoppingOrDismissingLeavesNoTurnToRun(t *testing.T) {

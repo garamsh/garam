@@ -192,10 +192,12 @@ type ItemKind string
 const (
 	ItemSecret    ItemKind = "secret"
 	ItemConnector ItemKind = "connector"
+	// ItemConnection is a connection of the bot's organization.
+	ItemConnection ItemKind = "connection"
 )
 
-// Item is a secret or a connector the lead picked for a worker, by its
-// ID and name.
+// Item is a secret, a connector or a connection the lead picked for a
+// worker, by its ID and name.
 type Item struct {
 	Kind ItemKind
 	ID   string
@@ -233,7 +235,7 @@ type Worker struct {
 	// StartedBy is the lead's turn that started it.
 	StartedBy string
 	Beginner  Beginner
-	// HeldAny says it was handed a secret or a connector at all.
+	// HeldAny says it was handed anything at all.
 	HeldAny bool
 	// Isolation is how its lead's isolation stood (decision 19).
 	Isolation string
@@ -272,7 +274,7 @@ func (w Worker) Check() error {
 		return errorx.Wrap(ErrInvalid, "a marked worker is given nothing")
 	}
 	for _, i := range w.Given {
-		if i.Kind != ItemSecret && i.Kind != ItemConnector {
+		if i.Kind != ItemSecret && i.Kind != ItemConnector && i.Kind != ItemConnection {
 			return errorx.Wrap(ErrInvalid, "no such item")
 		}
 		if i.Kind == ItemSecret && w.Beginner.Kind == BeginnerAutomation {
@@ -308,6 +310,9 @@ type Turn struct {
 	Began  time.Time
 	Ended  time.Time
 	Result string
+	// Failed says why the turn failed, empty where it did not. The
+	// worker may stand otherwise by now, with its next turn waiting.
+	Failed Why
 	// Told says the lead was told how it ended.
 	Told bool
 }

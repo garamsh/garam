@@ -23,7 +23,7 @@ func New(db *sql.DB) *Repository { return &Repository{db: db} }
 const columns = "id, bot, chat, side_bot, name, work, model, state, why, why_until, since, marks, " +
 	"started_by, beginner_kind, beginner, held_any, isolation, created_at, spoken_at, kept_bytes"
 
-const turnColumns = "place, id, worker, words, state, queued_at, began_at, ended_at, result, told"
+const turnColumns = "place, id, worker, words, state, queued_at, began_at, ended_at, result, failed, told"
 
 // queryer is a database or a transaction of it.
 type queryer interface {
@@ -389,8 +389,8 @@ func (r *Repository) EndTurn(ctx context.Context, turn, result string, failed wo
 				return "", err
 			}
 		}
-		_, err = tx.ExecContext(ctx, "UPDATE worker_turns SET state = ?, ended_at = ?, result = ? WHERE id = ?",
-			worker.TurnEnded, nanos(at), result, turn)
+		_, err = tx.ExecContext(ctx, "UPDATE worker_turns SET state = ?, ended_at = ?, result = ?, failed = ? WHERE id = ?",
+			worker.TurnEnded, nanos(at), result, failed, turn)
 		return id, err
 	})
 }
@@ -400,7 +400,7 @@ func scanTurn(s scanner) (worker.Turn, error) {
 		t                    worker.Turn
 		queued, began, ended int64
 	)
-	if err := s.Scan(&t.Place, &t.ID, &t.Worker, &t.Words, &t.State, &queued, &began, &ended, &t.Result, &t.Told); err != nil {
+	if err := s.Scan(&t.Place, &t.ID, &t.Worker, &t.Words, &t.State, &queued, &began, &ended, &t.Result, &t.Failed, &t.Told); err != nil {
 		return worker.Turn{}, err
 	}
 	t.Queued, t.Began, t.Ended = instant(queued), instant(began), instant(ended)

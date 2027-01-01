@@ -43,6 +43,9 @@ CREATE TABLE worker_turns (
     began_at  INTEGER NOT NULL DEFAULT 0,
     ended_at  INTEGER NOT NULL DEFAULT 0,
     result    TEXT NOT NULL DEFAULT '',
+    -- Why it failed, which the worker's state no longer says once its
+    -- next turn waits.
+    failed    TEXT NOT NULL DEFAULT '',
     told      INTEGER NOT NULL DEFAULT 0
 ) STRICT;
 
@@ -62,7 +65,7 @@ CREATE TABLE worker_questions (
 -- The names of what the lead picked for a worker. No value is kept.
 CREATE TABLE worker_given (
     worker TEXT NOT NULL REFERENCES workers (id) ON DELETE CASCADE,
-    kind   TEXT NOT NULL CHECK (kind IN ('secret', 'connector')),
+    kind   TEXT NOT NULL CHECK (kind IN ('secret', 'connector', 'connection')),
     item   TEXT NOT NULL,
     name   TEXT NOT NULL,
     PRIMARY KEY (worker, kind, item)

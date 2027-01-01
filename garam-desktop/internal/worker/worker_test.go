@@ -87,25 +87,29 @@ func TestWorker_CheckRefusesWhatMayNotStart(t *testing.T) {
 	assert.NoError(t, good.Check())
 	secret := []worker.Item{{Kind: worker.ItemSecret, ID: "s1", Name: "token"}}
 	connector := []worker.Item{{Kind: worker.ItemConnector, ID: "c1", Name: "mail"}}
+	connection := []worker.Item{{Kind: worker.ItemConnection, ID: "o1", Name: "crm"}}
 
 	automation := good
 	automation.Beginner = worker.Beginner{Kind: worker.BeginnerAutomation, ID: "a1"}
 	automation.Given = connector
 	assert.NoError(t, automation.Check(), "control: an automation gives connectors")
+	automation.Given = connection
+	assert.NoError(t, automation.Check(), "control: and the organization's connections")
 	holding := good
 	holding.Given = secret
 	assert.NoError(t, holding.Check(), "control: the owner's turn gives secrets")
 
 	for name, change := range map[string]func(*worker.Worker){
-		"an automation's secret":  func(w *worker.Worker) { *w = automation; w.Given = secret },
-		"a marked one's secret":   func(w *worker.Worker) { w.Marks, w.Given = message.MarkOutside, secret },
-		"a marked one's tool":     func(w *worker.Worker) { w.Marks, w.Given = message.MarkOutside, connector },
-		"no such item":            func(w *worker.Worker) { w.Given = []worker.Item{{Kind: "key"}} },
-		"an owner with an ID":     func(w *worker.Worker) { w.Beginner.ID = "x" },
-		"a bot without an ID":     func(w *worker.Worker) { w.Beginner = worker.Beginner{Kind: worker.BeginnerBot} },
-		"no such beginner":        func(w *worker.Worker) { w.Beginner.Kind = "member" },
-		"no name":                 func(w *worker.Worker) { w.Name = "" },
-		"no turn that started it": func(w *worker.Worker) { w.StartedBy = "" },
+		"an automation's secret":    func(w *worker.Worker) { *w = automation; w.Given = secret },
+		"a marked one's secret":     func(w *worker.Worker) { w.Marks, w.Given = message.MarkOutside, secret },
+		"a marked one's tool":       func(w *worker.Worker) { w.Marks, w.Given = message.MarkOutside, connector },
+		"a marked one's connection": func(w *worker.Worker) { w.Marks, w.Given = message.MarkOutside, connection },
+		"no such item":              func(w *worker.Worker) { w.Given = []worker.Item{{Kind: "key"}} },
+		"an owner with an ID":       func(w *worker.Worker) { w.Beginner.ID = "x" },
+		"a bot without an ID":       func(w *worker.Worker) { w.Beginner = worker.Beginner{Kind: worker.BeginnerBot} },
+		"no such beginner":          func(w *worker.Worker) { w.Beginner.Kind = "member" },
+		"no name":                   func(w *worker.Worker) { w.Name = "" },
+		"no turn that started it":   func(w *worker.Worker) { w.StartedBy = "" },
 	} {
 		w := good
 		change(&w)

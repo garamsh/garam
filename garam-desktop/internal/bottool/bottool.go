@@ -144,6 +144,8 @@ type service struct {
 	secrets      Secrets
 	// restricted says whether a bot is served the messaging tools alone.
 	restricted Restricted
+	// inRun is WithRuns's; nil names no run.
+	inRun func(ctx context.Context, bot, task string) (context.Context, error)
 	// automations holds the task of an automation's firing to what it
 	// allows; nil holds none.
 	automations Automations
@@ -207,6 +209,13 @@ func WithKeptHere(kept func(ctx context.Context, bot string) (bool, error)) Opti
 // have it act on (ADR-0451 decision 12).
 func WithUnisolated(unisolated func(ctx context.Context, bot string) (bool, error)) Option {
 	return func(s *service) { s.unisolated = unisolated }
+}
+
+// WithRuns has each call name the run of the task it comes from to
+// garam: in answers ctx naming it, and ctx itself of a task that is
+// none.
+func WithRuns(in func(ctx context.Context, bot, task string) (context.Context, error)) Option {
+	return func(s *service) { s.inRun = in }
 }
 
 // WithAutomations holds each task an automation's firing gives to the

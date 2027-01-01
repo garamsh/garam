@@ -4,6 +4,13 @@ import "context"
 
 // MarkTurn implements Service.
 func (s *service) MarkTurn(ctx context.Context, bot, task string, marks Marks) error {
+	// Told first: once the words are in the turn it may not be unmarked at
+	// garam.
+	if marks.Outside() && s.runs != nil {
+		if err := s.runs.Outside(ctx, bot, task); err != nil {
+			return err
+		}
+	}
 	return s.repository.MarkTurn(ctx, bot, task, marks)
 }
 

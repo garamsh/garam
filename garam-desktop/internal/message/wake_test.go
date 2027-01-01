@@ -587,7 +587,7 @@ func TestWoken_StaysWithWhatAWokenTurnLeadsTo(t *testing.T) {
 	input, _ = h.inputs.Load(wake.ID)
 	assert.Contains(t, input, "From: garam (not the owner)\n\n")
 
-	pressed, err := h.Following(wake.Message, "Monday", "card", "note")
+	pressed, err := h.Following(wake.Message, "Monday", "card", "note", true)
 	require.NoError(t, err)
 	assert.True(t, pressed.Wake)
 

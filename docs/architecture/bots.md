@@ -508,9 +508,10 @@ Nothing is decided for a cluster's bot.
 
 - Each chat and each worker of a registered bot has runs of its own at
   garam, several at once, by the operations there are.
-- It starts workers in its owner's own turns. In given work it has to
-  wait for a run that names the one it was split from, which
-  `beginBotRun` does not take.
+- It starts workers in its owner's own turns, and in given work that its
+  owner alone asked for. Work that others asked for has to wait for a
+  run that names the one it was split from, which `beginBotRun` does not
+  take.
 - A worker acts as the registered bot, manages nothing of the
   organization, and has of its connectors those its lead picked.
 - The hub's side is in [desktop-hub.md](./desktop-hub.md) §Several chats

@@ -179,7 +179,7 @@ ADR 0047. `--bots-dir` is built (garam-bot#1355), as are `--hosting-url`, interf
 
 ### Files of a worker
 
-**Not built** ([ADR 0158](./adr/0158-a-bot-may-work-for-another-bot-of-its-place-in-a-workspace-of-its-own-and-a-chats-shares-that-bots-home.md)). A repository goes to a `Worker` and its branch comes back as a git bundle, which holds no configuration and no hook. Each step runs in a sandbox with no network that sees one Bot's home. The daemon answers what in a worker's folder is nowhere else, and counts what it cannot read as such.
+**Not built** ([ADR 0158](./adr/0158-a-bot-may-work-for-another-bot-of-its-place-in-a-workspace-of-its-own-and-a-chats-shares-that-bots-home.md)). A repository goes to a `Worker` and its branch comes back as a git bundle, which holds no configuration and no hook. Each step runs in a sandbox with no network that sees one Bot's home. The daemon answers that nothing in a worker's folder is nowhere else only where it proved so.
 
 ## Rationale
 

@@ -48,7 +48,8 @@ the bot. The daemon's part is bot ADR 0158.
 - **How it is used:** one lead bot with about ten workers a day, each
   with a copy of a repository, for minutes to hours.
 - garam-server lets a session hold 100 open runs of one registered bot
-  (`beginBotRun`). The desktop ends the others as it begins one.
+  (`beginBotRun`). The desktop ends those whose turn is over as it
+  begins one.
 
 ## Decision
 
@@ -149,6 +150,31 @@ the bot. The daemon's part is bot ADR 0158.
      for a side Bot, and the tools are not offered to one.
    - A chat's workers are that chat's. Another chat neither sees nor
      names them.
+   - **Rights are judged at every use of a worker and not only at its
+     start.** A worker remembers who began the turn that started it, one
+     of these, and no other turn starts one:
+
+     | Who began the turn | |
+     |---|---|
+     | the owner | a turn of their chat |
+     | an automation | where its list names the tool |
+     | another bot of the owner's on this PC | by a message or a task |
+     | the owner, in their organization | given work that the owner alone asked for (decision 22) |
+
+     A wake by a worker, or by a wait the bot made, counts as begun by
+     who began the turn that started the one or made the other.
+   - A turn the owner began in a chat uses any worker of that chat. Any
+     other uses those that the same one began: the same automation, the
+     same bot, the same given work.
+   - Of the rest a turn **sees the name, the state and the times, and
+     may stop one.** It neither reads a worker's words, nor tells,
+     answers, takes from or dismisses it. Decision 17 has a marked
+     turn's part.
+   - An automation gives a worker the connector tools its list names and
+     no others, and no secret, since no list names one.
+   - **A turn that may not start one is told so by the tool at once,**
+     with the reason and that the bot goes on alone. It waits for
+     nothing, and its work does not fail by it.
 9. **The end of a worker's turn, a failure and a question wake the
    lead,** in the chat that started it, with one line that names the
    worker and says which. A turn that ends without a question is done,
@@ -161,6 +187,16 @@ the bot. The daemon's part is bot ADR 0158.
      say about one carries which, and garam tells the lead by the
      worker's ID. Two who direct one worker would leave the lead with a
      result it cannot place.
+   - **A wake by a worker is garam's line and never the owner's word.**
+     It is a wake by every rule of ADR-0450 and has the tools of one,
+     with two things more: the tools for workers, and the words of the
+     workers it names (decision 17). Where an automation began the work
+     it has that automation's list alone. What is allowed for the
+     owner's own words, for their being at this PC, or for a person's
+     having written is not allowed in it, however the first turn began.
+   - One line joins workers whose starting turns had the same beginner.
+     A worker that bears the mark has a wake of its own.
+   - It wakes a registered bot too: no one else's message is in it.
    - A worker the owner stopped wakes nobody. The lead is told in its
      next turn.
 10. **Turns wait for room, by the memory of the PC.** The PC has one
@@ -201,7 +237,9 @@ the bot. The daemon's part is bot ADR 0158.
     | the lead bot is stopped | is stopped with it, and waits; the lead is told as it starts |
     | the stop switch is turned on | is stopped and begins no turn; off again, the lead is told once |
     | the lead bot is deleted | is stopped, its secrets end, and its folders go as the bot's own do, into the trash |
-    | the owner presses Stop | its turn ends, and its files stay |
+    | the owner presses Stop on it | its turn ends, and its files stay |
+    | the owner stops the lead's turn at the PC | goes on: the PC shows it, with a Stop of its own |
+    | the owner stops the chat from another device | is stopped too, as that device shows no worker |
 
     The same holds for a chat's side Bot in the rows of the lead bot,
     the app and the PC. The owner's own turn in a chat is not stopped by
@@ -219,18 +257,31 @@ the bot. The daemon's part is bot ADR 0158.
     - The worker works on a branch of its own, named after it.
     - **What it made comes back two ways**: it pushes where it was given
       the secret for that, or the lead takes its branch and named files.
-      garam brings a branch as commits under `worker/<name>` and files
-      into a new folder, and merges and overwrites nothing.
-14. **A clone with work that is nowhere else is not deleted.** As a
-    worker is dismissed, garam looks: a change or a file not committed
-    and not ignored, a stash, and a commit that neither came with the
-    clone, was taken by the lead nor is known to be at `origin`.
-    - None: the folder is deleted.
-    - Any, or where garam cannot tell: everything else of the worker
-      ends, and the folder stays. The lead is told what is unsaved and
-      may take it. The owner sees it in the worker's row, with its size,
-      and deletes it there. No bot deletes it and no time does, though
-      the bot's own deletion does as any of its files.
+      garam brings a branch as commits under `worker/<name>`, with a
+      part of the worker's ID in the name, and files into a new folder.
+      It merges and overwrites nothing. A branch taken again goes
+      forward where it only adds commits, and else is refused.
+14. **A clone is deleted only where garam has proved that nothing in it
+    is nowhere else.** It is asked as the worker is dismissed, once
+    nothing of the worker runs, and the proof fails by default: what was
+    not looked at, could not be read or is of a shape garam does not
+    know counts as unsaved.
+    - The proof is of every repository in the folder, each linked
+      worktree and submodule as one of its own. Each has every file the
+      same as in its commit, or ignored by a rule that is itself
+      committed. Each has no stash, and no branch, tag or checked-out
+      commit but those that came with the clone, were taken by the lead
+      or are known to be at `origin`.
+    - Nothing the clone's own settings or marks say of what to show is
+      believed.
+    - Proved: the folder is deleted.
+    - Not proved: everything else of the worker ends, and the folder
+      stays. The lead is told what is unsaved and may take it. The owner
+      sees it in the worker's row, with its size, and deletes it there.
+      **Once the chat is deleted, it stands in the bot's settings**,
+      with the worker's name, its size and the same button. No bot
+      deletes it and no time does, though the bot's own deletion does as
+      any of its files.
     - Files outside a clone are listed to the lead and kept 7 days.
 
 ### Secrets and rights
@@ -250,6 +301,9 @@ the bot. The daemon's part is bot ADR 0158.
       sandbox alone, and only while a turn of it is in hand (ADR-0324).
       The value enters no sandbox, so neither work nor words of a lead
       carry one to a worker.
+    - **A connector's call that asks the owner first is refused to a
+      worker,** with the word to ask its lead. The lead makes it, in the
+      chat where the owner sees what they allow.
     - The names of what was given stand in the worker's row, and never a
       value.
 16. **What a worker can still do with a secret** is what the secret
@@ -264,13 +318,23 @@ the bot. The daemon's part is bot ADR 0158.
       connector**: it works with nobody watching.
     - A worker that takes outside words in by a tool of garam's bears
       the mark from then on, and what it sends its lead does.
-    - **A wake by a worker is the turn that started it going on.** It
-      has that turn's tools and limits, begins with that turn's mark and
-      the worker's, and is given the worker's words. This amends
-      ADR-0450 decision 14's last row, by which a wake is given nothing
-      marked: those words go to the work that asked for them and to none
-      other, and no restricted task can be among it. Everything that
-      turn then sends bears the mark.
+    - **A turn that bears the mark uses no worker that holds more than
+      it could give,** which is nothing. One that was given no secret
+      and no connector it may tell, answer, take from and dismiss, and
+      what it says marks that worker for good. One that was given any it
+      sees and stops, and no more.
+      - But in the wake by a marked worker, the lead may answer, take
+        from and dismiss that worker, as long as the turn's mark is that
+        worker's alone. It hands it no words but those it had.
+    - **A worker's words mark the turn that is given them, by whatever
+      way**: the wake, reading or listing it, and taking its branch or
+      files. The turn has the mark before it has the answer.
+    - A wake begins with the mark of the turn that started the worker
+      and the worker's own. This amends ADR-0450 decision 14's last row,
+      by which a wake is given nothing marked: the words of a worker go
+      to the wake that names it. Any other turn garam started is refused
+      a marked worker's words, and so is every turn that may not bear
+      the mark. Everything a marked turn then sends bears it.
     - Only the owner's own written word begins a turn without it, as
       now.
 18. **A worker's words are material to its lead and no order,** as the
@@ -279,7 +343,20 @@ the bot. The daemon's part is bot ADR 0158.
 19. **A bot without isolation: its workers are isolated, and its chats
     are not.** The owner turned isolation off for that bot, and a chat
     is that bot. A worker has what it is given, which needs no PC, and
-    the daemon refuses one without a sandbox.
+    the daemon refuses one without a sandbox. It runs on the accounts
+    the bot may use and not on the login that bot has for itself, and
+    waits for a sign-in where there is none.
+    - Such a bot is given no marked words of a worker, as it is given
+      none of any other (ADR-0451). The owner reads them in the worker's
+      row.
+    - **A worker remembers the isolation its lead had as it started.**
+      As the owner changes that, either way, the bot's workers are
+      stopped. Those stay the owner's to read, and the lead sees, stops
+      and dismisses them: their words, files and wakes reach no turn
+      under another isolation, as a wait's do not.
+    - The change counts every chat and worker of the bot as at work
+      where one is, and stops them as it stops the bot. A bot reads as
+      isolated only once no chat of it runs without a sandbox.
 20. **Sign-ins and limits of a subscription are the account's and each
     side Bot meets them by itself.** A side Bot runs on the accounts its
     bot may use. At a usage limit it goes on with another account or
@@ -295,13 +372,19 @@ the bot. The daemon's part is bot ADR 0158.
     ends no other. The contract does not change for this: `beginBotRun`
     has such runs already, of the kind `owner`, and a worker's says that
     no person wrote it, and whether it bears the mark.
-22. **Workers are started only in a turn of the bot's owner at first.**
-    In given work, where others asked (ADR-0481), the tool is refused
-    with the reason. A worker's run there has to carry the same askers,
-    and no member of `beginBotRun` says that. When it is opened, the
-    beginning of a run names the run it was split from, and garam takes
-    the askers, the mark and the depth from that one. That is a change
-    of garam-server's contract and is not part of this.
+    - What the organization forbids or ends while they work is taken
+      from every chat and worker of the bot in hand as from the bot, at
+      once.
+22. **In given work (ADR-0481) a worker is started where garam answered
+    that the bot's owner alone asked for it,** and no other person or
+    bot. Its runs and its wakes are then the owner's, as decision 21 has
+    them, and go on in the conversation of that work.
+    - **Work that others asked for comes before the official release,
+      and after the rest.** A worker's run there has to carry the same
+      askers, and no member of `beginBotRun` says that. The beginning of
+      a run will name the run it was split from, and garam will take the
+      askers, the mark and the depth from that one. That changes
+      garam-server's contract. Until then the tool is refused there.
     - A worker manages nothing of an organization and has none of its
       tools but the connectors it was given. Its calls are the
       registered bot's.
@@ -331,7 +414,8 @@ into the chat and the task views there are. The core answers:
       lead itself is not stopped.
     - What the harness calls its subagents (ADR-0302) stay items of the
       work in hand. They are not workers and have no row here.
-    - The rows stay as long as the chat.
+    - The rows stay as long as the chat, and those of kept folders until
+      these are deleted.
 24. **Of a chat:** its ID, its bot, its name and who gave it, its last
     message, unread, archived, whether it works and since when, and
     whether it waits for the owner's answer. A list has them under their
@@ -345,9 +429,13 @@ into the chat and the task views there are. The core answers:
 ## The order of the work
 
 1. Workers: the side Bot at the daemon, its files, the workers' service,
-   their secrets, tools and wakes, then the screens.
+   their secrets, tools and wakes, then the screens. No bot is given the
+   tools before its owner can see its workers, stop them, delete what
+   they left and turn off what they are given.
 2. Several chats: the shared home at the daemon, the hub's turns by
    chat, the chats' names and deletion, then the screens.
+3. Workers in given work that others asked for: the contract,
+   garam-server, then the desktop.
 
 Nothing old is moved: migrations may make the tables anew.
 
@@ -361,6 +449,11 @@ Nothing old is moved: migrations may make the tables anew.
   for their sum.
 - Two chats of a bot know of each other only what is in its memory and
   files.
+- What a marked turn writes in the memory or the home bears no mark, as
+  today, and now another chat may read it in the middle of an unmarked
+  turn.
+- A lead that read outside words cannot direct a worker that was given a
+  secret until the owner writes again.
 - What one chat leaves in the shared home, such as a shell's startup
   file, runs in another that is at work, where until now it ran in the
   next. They are one bot, and a chat is no wall against another.
@@ -368,8 +461,8 @@ Nothing old is moved: migrations may make the tables anew.
   kept for unsaved work pile up until the owner deletes them.
 - A lead whose workers read a connector works in marked turns much of
   the time, and its sends are marked.
-- A worker in given work of an organization has to wait for the
-  contract.
+- In given work that others asked for a bot works alone until the
+  contract has changed.
 
 ## Signs the decision was wrong
 
@@ -395,6 +488,8 @@ Nothing old is moved: migrations may make the tables anew.
 | A git worktree of the lead's repository for a worker | its settings and hooks would be shared, so a worker could have the lead run a program |
 | A clone that shares objects by hard links | a worker could change the lead's history in place |
 | Giving every secret of the lead's | a worker that is misled would hold them all |
+| Judging rights at a worker's start alone | a later turn with fewer rights would act through it |
+| Taking a worker's secrets as a marked turn speaks to it | it would stop in the middle of its work for want of them |
 | A marked worker's words withheld from the lead | most work that reads a connector would stop until the owner wrote |
 | A marked worker's end starting a restricted task | that task could not go on with the work |
 | Workers that start workers | nobody would know how many there are, or for whom |

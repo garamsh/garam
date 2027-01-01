@@ -1838,15 +1838,23 @@ What is built gives a bot one task at a time and one chat.
 - **Turns wait for room:** a place for each 2 GiB of the limit of all
   bots, one of them left to chats. A chat's turn never waits for one.
 - **A worker has a clone and not a worktree.** One with work that is
-  nowhere else is kept until the owner deletes it or the bot goes.
+  not proved to be elsewhere too is kept until the owner deletes it or
+  the bot goes.
 - **A worker holds the secrets and connectors its lead picked, none at
   first,** of those the owner lets workers have, while its turn is in
   hand. One started in a turn with outside words is given none.
 - **The mark of outside words goes to a worker and comes back with its
-  words.** A lead woken by a worker goes on as the turn that started it,
-  with that turn's tools and both marks.
+  words.** A lead woken by a worker begins with both marks, and never as
+  the owner's own word.
+- **Who may use a worker is judged at each use.** The owner's turns use
+  those of their chat, and an automation's or another bot's its own. A
+  marked turn uses none that was given a secret or a connector. Any
+  other turn sees the state and may stop one.
+- **A change of the bot's isolation stops its chats and workers,** and
+  what a worker made under the other isolation stays from the lead.
 - **A registered bot has a run at garam for each turn of each work.** It
-  starts workers in its owner's turns alone at first.
+  starts no worker yet in given work that anyone but its owner asked
+  for.
 
 ## Products
 

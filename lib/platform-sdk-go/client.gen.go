@@ -6078,6 +6078,9 @@ type BotAnswerer struct {
 	// HasEmail Whether garam keeps any email of the bot, also where its email is off; who is named reads it. Absent means a screen says that they may.
 	HasEmail *bool `json:"hasEmail,omitempty"`
 
+	// MayChange Whether the caller may name somebody else, where `settable` says anybody can be. Absent means they may.
+	MayChange *bool `json:"mayChange,omitempty"`
+
 	// Settable Whether somebody else can be named, which a cluster's bot alone allows.
 	Settable bool `json:"settable"`
 }
@@ -6276,7 +6279,7 @@ type BotAvailabilityStatus string
 
 // BotConnection A connection a bot can have.
 type BotConnection struct {
-	// Account The account at the service; absent where the service names none.
+	// Account The account at the service; absent where the service names none, and for who holds neither `iam:org.update` nor `iam:bot.configure`.
 	Account *string `json:"account,omitempty"`
 
 	// Attribution What the provider asks to be shown. A screen that does not draw the line of `ContentSource` offers no connection that has this.
@@ -6306,6 +6309,9 @@ type BotConnection struct {
 type BotConnectionList struct {
 	// Connections By name; at most 100.
 	Connections []BotConnection `json:"connections"`
+
+	// MayChange Whether the caller may give, take and set these. Absent means they may.
+	MayChange *bool `json:"mayChange,omitempty"`
 }
 
 // BotConnectionSettings defines model for BotConnectionSettings.
@@ -7930,6 +7936,9 @@ type Connection struct {
 	// Name The connection's name within the organization.
 	Name string `json:"name"`
 
+	// PersonOnly Whether the deployment takes the service for work a person asked for alone, so that no automation uses it; absent means it does not.
+	PersonOnly *bool `json:"personOnly,omitempty"`
+
 	// Provider The id of the provider it is connected to.
 	Provider string `json:"provider"`
 
@@ -8128,6 +8137,9 @@ type ConnectionProvider struct {
 
 	// DisplayName The app's name as a person reads it.
 	DisplayName string `json:"displayName"`
+
+	// EveryScope Whether the service is asked for every permission it has, whatever the organization's bots go on to use; a screen says so before a connection is made. Absent means the scopes are what is asked.
+	EveryScope *bool `json:"everyScope,omitempty"`
 
 	// Hosts The hosts a gateway sends the connection's access token to; none where `tools` is true.
 	Hosts []string `json:"hosts"`
@@ -20423,9 +20435,9 @@ type ClientInterface interface {
 	// Corresponds with PATCH /v1/orgs/{org}/bots/{bot} (the `RenameBot` operationId).
 	RenameBot(ctx context.Context, org Org, botSlug BotSlug, body RenameBotJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetBotAnswerer Read who a bot's asks go to. Requires `iam:bot.configure`.
+	// GetBotAnswerer Read who a bot's asks go to. Requires `iam:bot.configure`, or the registered bot's ownership.
 	//
-	// Takes a person's session and no bot's token. It is the one person who answers for the bot's connectors and for its email (ADR-0483 decision 7).
+	// Takes a person's session and no bot's token. It is the one person who answers for the bot's connectors and for its email (ADR-0483 decision 7). The owner of a registered bot reads it without `iam:bot.configure` and changes nothing by that: `mayChange` says which.
 	//
 	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/answerer (the `GetBotAnswerer` operationId).
 	GetBotAnswerer(ctx context.Context, org Org, botSlug BotSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -20624,9 +20636,9 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/connection-tools (the `ListBotConnectionTools` operationId).
 	ListBotConnectionTools(ctx context.Context, org Org, botSlug BotSlug, params *ListBotConnectionToolsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListBotConnections List the connections a bot can have, and which it has. Requires `iam:bot.configure`.
+	// ListBotConnections List the connections a bot can have, and which it has. Requires `iam:bot.configure`, or the registered bot's ownership.
 	//
-	// Takes a person's session and no bot's token. It is every connection whose list of bots has this one, given or not, by name (ADR-0483 decisions 1, 5 and 14).
+	// Takes a person's session and no bot's token. It is every connection whose list of bots has this one, given or not, by name (ADR-0483 decisions 1, 5 and 14). The owner of a registered bot reads it without `iam:bot.configure` and changes nothing by that: `mayChange` says which. Who holds neither `iam:org.update` nor `iam:bot.configure` is told no account.
 	//
 	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/connections (the `ListBotConnections` operationId).
 	ListBotConnections(ctx context.Context, org Org, botSlug BotSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -29969,9 +29981,9 @@ func (c *Client) RenameBot(ctx context.Context, org Org, botSlug BotSlug, body R
 	return c.Client.Do(req)
 }
 
-// GetBotAnswerer Read who a bot's asks go to. Requires `iam:bot.configure`.
+// GetBotAnswerer Read who a bot's asks go to. Requires `iam:bot.configure`, or the registered bot's ownership.
 //
-// Takes a person's session and no bot's token. It is the one person who answers for the bot's connectors and for its email (ADR-0483 decision 7).
+// Takes a person's session and no bot's token. It is the one person who answers for the bot's connectors and for its email (ADR-0483 decision 7). The owner of a registered bot reads it without `iam:bot.configure` and changes nothing by that: `mayChange` says which.
 //
 // Corresponds with GET /v1/orgs/{org}/bots/{bot}/answerer (the `GetBotAnswerer` operationId).
 func (c *Client) GetBotAnswerer(ctx context.Context, org Org, botSlug BotSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -30350,9 +30362,9 @@ func (c *Client) ListBotConnectionTools(ctx context.Context, org Org, botSlug Bo
 	return c.Client.Do(req)
 }
 
-// ListBotConnections List the connections a bot can have, and which it has. Requires `iam:bot.configure`.
+// ListBotConnections List the connections a bot can have, and which it has. Requires `iam:bot.configure`, or the registered bot's ownership.
 //
-// Takes a person's session and no bot's token. It is every connection whose list of bots has this one, given or not, by name (ADR-0483 decisions 1, 5 and 14).
+// Takes a person's session and no bot's token. It is every connection whose list of bots has this one, given or not, by name (ADR-0483 decisions 1, 5 and 14). The owner of a registered bot reads it without `iam:bot.configure` and changes nothing by that: `mayChange` says which. Who holds neither `iam:org.update` nor `iam:bot.configure` is told no account.
 //
 // Corresponds with GET /v1/orgs/{org}/bots/{bot}/connections (the `ListBotConnections` operationId).
 func (c *Client) ListBotConnections(ctx context.Context, org Org, botSlug BotSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -76161,9 +76173,9 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /v1/orgs/{org}/bots/{bot} (the `RenameBot` operationId).
 	RenameBotWithResponse(ctx context.Context, org Org, botSlug BotSlug, body RenameBotJSONRequestBody, reqEditors ...RequestEditorFn) (*RenameBotResponse, error)
 
-	// GetBotAnswererWithResponse Read who a bot's asks go to. Requires `iam:bot.configure`.
+	// GetBotAnswererWithResponse Read who a bot's asks go to. Requires `iam:bot.configure`, or the registered bot's ownership.
 	//
-	// Takes a person's session and no bot's token. It is the one person who answers for the bot's connectors and for its email (ADR-0483 decision 7).
+	// Takes a person's session and no bot's token. It is the one person who answers for the bot's connectors and for its email (ADR-0483 decision 7). The owner of a registered bot reads it without `iam:bot.configure` and changes nothing by that: `mayChange` says which.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -76378,9 +76390,9 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/connection-tools (the `ListBotConnectionTools` operationId).
 	ListBotConnectionToolsWithResponse(ctx context.Context, org Org, botSlug BotSlug, params *ListBotConnectionToolsParams, reqEditors ...RequestEditorFn) (*ListBotConnectionToolsResponse, error)
 
-	// ListBotConnectionsWithResponse List the connections a bot can have, and which it has. Requires `iam:bot.configure`.
+	// ListBotConnectionsWithResponse List the connections a bot can have, and which it has. Requires `iam:bot.configure`, or the registered bot's ownership.
 	//
-	// Takes a person's session and no bot's token. It is every connection whose list of bots has this one, given or not, by name (ADR-0483 decisions 1, 5 and 14).
+	// Takes a person's session and no bot's token. It is every connection whose list of bots has this one, given or not, by name (ADR-0483 decisions 1, 5 and 14). The owner of a registered bot reads it without `iam:bot.configure` and changes nothing by that: `mayChange` says which. Who holds neither `iam:org.update` nor `iam:bot.configure` is told no account.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -130558,9 +130570,9 @@ func (c *ClientWithResponses) RenameBotWithResponse(ctx context.Context, org Org
 	return ParseRenameBotResponse(rsp)
 }
 
-// GetBotAnswererWithResponse Read who a bot's asks go to. Requires `iam:bot.configure`.
+// GetBotAnswererWithResponse Read who a bot's asks go to. Requires `iam:bot.configure`, or the registered bot's ownership.
 //
-// Takes a person's session and no bot's token. It is the one person who answers for the bot's connectors and for its email (ADR-0483 decision 7).
+// Takes a person's session and no bot's token. It is the one person who answers for the bot's connectors and for its email (ADR-0483 decision 7). The owner of a registered bot reads it without `iam:bot.configure` and changes nothing by that: `mayChange` says which.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -130883,9 +130895,9 @@ func (c *ClientWithResponses) ListBotConnectionToolsWithResponse(ctx context.Con
 	return ParseListBotConnectionToolsResponse(rsp)
 }
 
-// ListBotConnectionsWithResponse List the connections a bot can have, and which it has. Requires `iam:bot.configure`.
+// ListBotConnectionsWithResponse List the connections a bot can have, and which it has. Requires `iam:bot.configure`, or the registered bot's ownership.
 //
-// Takes a person's session and no bot's token. It is every connection whose list of bots has this one, given or not, by name (ADR-0483 decisions 1, 5 and 14).
+// Takes a person's session and no bot's token. It is every connection whose list of bots has this one, given or not, by name (ADR-0483 decisions 1, 5 and 14). The owner of a registered bot reads it without `iam:bot.configure` and changes nothing by that: `mayChange` says which. Who holds neither `iam:org.update` nor `iam:bot.configure` is told no account.
 //
 // Returns a wrapper object for the known response body format(s).
 //

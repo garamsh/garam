@@ -155,7 +155,11 @@ func (a *workAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		a.queried = append(a.queried, r.URL.Query())
 		out := map[string]any{"tasks": []any{workTask("b")}}
 		if first {
-			out["tasks"], out["nextPageToken"] = []any{workTask("a")}, "a"
+			one := workTask("a")
+			if a.assignee != "" {
+				one["assignee"] = map[string]any{"id": a.assignee, "name": "Me", "bot": false}
+			}
+			out["tasks"], out["nextPageToken"] = []any{one}, "a"
 		}
 		answer(http.StatusOK, out)
 	case path == "/v1/orgs/acme/tasks" && r.Method == http.MethodPost:
@@ -491,12 +495,16 @@ func TestOrgLists_NameAnOrganizationBeingMovedWhereNoneWasRead(t *testing.T) {
 func TestOrgWorkLinking_AsksByThePagesLinkAndReadsEveryPage(t *testing.T) {
 	api := &workAPI{}
 	client := api.client(t)
+	me, err := client.Person()
+	require.NoError(t, err)
+	api.assignee = me
 
 	got, err := client.OrgWorkLinking(t.Context(), "acme", "d")
 
 	require.NoError(t, err)
 	require.Len(t, got, 2)
 	assert.True(t, got[0].Mine)
+	assert.False(t, got[1].Mine)
 	require.Len(t, api.queried, 2)
 	assert.Equal(t, "grn:acme/iam/document/d", api.queried[0].Get("link"))
 	assert.Empty(t, api.queried[0]["id"])

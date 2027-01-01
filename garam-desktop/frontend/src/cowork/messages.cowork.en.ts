@@ -55,6 +55,8 @@ export const coworkEn = {
   "cowork.nextMonth": "Next month",
   "cowork.clearDue": "Clear due date",
   "cowork.start": "Starts",
+  "cowork.timeOf": "{name} time",
+  "cowork.endEarly": "Ends before it starts",
   "cowork.end": "Ends",
   "cowork.noRoom": "No room",
   "cowork.addAttendee": "Add an attendee",

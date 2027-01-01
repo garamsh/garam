@@ -12,6 +12,8 @@ import { Button } from "@garam/design/ui/button";
 import { CheckIcon, XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { TIME_OF_DAY, TimeField } from "../components/TimeField";
+
 import {
   type CoworkNode,
   NodeType,
@@ -68,15 +70,69 @@ function localDay(at: string) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-// An instant as a datetime-local input holds it, in this PC's time.
+// An instant as a schedule's fields hold it, "YYYY-MM-DDTHH:MM" in this
+// PC's time.
 function localInput(at: string | null | undefined) {
   if (!at) return "";
   const d = new Date(at);
   return `${localDay(at)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-// What a datetime-local input holds, as the instant the API takes.
+// What the fields hold, as the instant the API takes.
 const instant = (value: string) => new Date(value).toISOString();
+
+// The day and the time of what the fields hold, either of which may not
+// be written yet.
+const partsOf = (value: string) => {
+  const [day = "", time = ""] = value.split("T");
+  return { day, time };
+};
+const joined = (day: string, time: string) =>
+  day || time ? `${day}T${time}` : "";
+const whole = (value: string) => {
+  const { day, time } = partsOf(value);
+  return !!day && TIME_OF_DAY.test(time);
+};
+
+// A day and a time of day on a 24-hour clock. The system's own field
+// for both writes the hour as the system's language has it.
+function DayAndTime({
+  id,
+  name,
+  value,
+  change,
+}: {
+  id: string;
+  name: string;
+  value: string;
+  change: (value: string) => void;
+}) {
+  const t = useT();
+  const { spoken } = useLanguage();
+  const { day, time } = partsOf(value);
+  return (
+    <div className="flex gap-2">
+      <DateField
+        id={id}
+        value={day}
+        onChange={(next) => change(joined(next, next ? time : ""))}
+        language={spoken}
+        words={{
+          none: t("cowork.noDue"),
+          prevMonth: t("cowork.prevMonth"),
+          nextMonth: t("cowork.nextMonth"),
+          clear: t("cowork.clearDue"),
+        }}
+        className="min-w-0 flex-1"
+      />
+      <TimeField
+        aria-label={t("cowork.timeOf", { name })}
+        value={time}
+        change={(next) => change(joined(day, next))}
+      />
+    </div>
+  );
+}
 
 // A schedule's time, as a cell shows it.
 export function useScheduleTime() {
@@ -226,6 +282,9 @@ function ScheduleFields({
   const [room, setRoom] = useHanded(`schedule.room ${id}`, schedule.room ?? "");
   const [saving, setSaving] = useState(false);
   const saved = useSaved(id);
+  // An end may be left out, but not half written, nor before the start.
+  const early = whole(start) && whole(end) && end < start;
+  const ready = whole(start) && (!end || whole(end)) && !early;
   const others = people.filter((p) => !attendees.includes(p.id));
   return (
     <form
@@ -234,7 +293,7 @@ function ScheduleFields({
       onChange={saved.changed}
       onSubmit={(e) => {
         e.preventDefault();
-        if (!start) return;
+        if (!ready) return;
         setSaving(true);
         void save({
           start: instant(start),
@@ -249,24 +308,26 @@ function ScheduleFields({
       <label htmlFor="cowork-start" className={label}>
         {t("cowork.start")}
       </label>
-      <input
+      <DayAndTime
         id="cowork-start"
-        type="datetime-local"
-        required
+        name={t("cowork.start")}
         value={start}
-        onChange={(e) => setStart(e.target.value)}
-        className={input}
+        change={(next) => {
+          setStart(next);
+          saved.changed();
+        }}
       />
       <label htmlFor="cowork-end" className={label}>
         {t("cowork.end")}
       </label>
-      <input
+      <DayAndTime
         id="cowork-end"
-        type="datetime-local"
+        name={t("cowork.end")}
         value={end}
-        min={start}
-        onChange={(e) => setEnd(e.target.value)}
-        className={input}
+        change={(next) => {
+          setEnd(next);
+          saved.changed();
+        }}
       />
       <span className={label}>{t("cowork.column.attendees")}</span>
       <div className="flex flex-wrap items-center gap-1">
@@ -323,9 +384,14 @@ function ScheduleFields({
       </select>
       <span />
       <div className="flex gap-2">
-        <Button type="submit" size="sm" disabled={saving}>
+        <Button type="submit" size="sm" disabled={saving || !ready}>
           {t("cowork.save")}
         </Button>
+        {early && (
+          <span role="alert" className="self-center text-xs text-danger">
+            {t("cowork.endEarly")}
+          </span>
+        )}
         {saved.saved && <Saved />}
       </div>
     </form>

@@ -58,6 +58,8 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "cowork.nextMonth": "다음 달",
   "cowork.clearDue": "마감 지우기",
   "cowork.start": "시작",
+  "cowork.timeOf": "{name} 시각",
+  "cowork.endEarly": "시작보다 먼저 끝납니다",
   "cowork.end": "끝",
   "cowork.noRoom": "회의실 없음",
   "cowork.addAttendee": "참석자 추가",

@@ -8,15 +8,14 @@ import type { CoworkCore } from "../core/coworkCore";
 import type { HubCore } from "../core/hub";
 import type { Core } from "../core/place";
 import type { Registration } from "../core/registeredBots";
-import { workTaskCalls } from "../core/workTasks";
 import { useFormat, useLanguage, useT } from "../i18n";
 import { arrivalsWhen } from "../lib/arrivalsWhen";
 import { message } from "../lib/message";
 import { useBotsHere } from "../lib/platform";
 import type { Word as AppWord } from "../messages.en";
-import { readApplications } from "./applications";
-import { type ArrivalsCalls, arrivalsPort, myInboxCalls } from "./arrivalsPort";
+import { type ArrivalsCalls, arrivalsPort } from "./arrivalsPort";
 import type { SeatCore } from "./InboxSeat";
+import { useArrivalsCalls } from "./useArrivalsCalls";
 import { WaitingAnswer } from "./WaitingAnswer";
 
 // The links a row or a linked page holds, in the forms garam and this
@@ -64,28 +63,16 @@ export function ArrivalsPage({
   const format = useFormat();
   // Where no bot runs on this PC there is none to write to.
   const botsHere = useBotsHere();
+  const built = useArrivalsCalls({
+    core,
+    cowork,
+    keeper,
+    account,
+    organizations,
+  });
   const read = useMemo(
-    () =>
-      arrivalsPort(
-        calls ?? {
-          ...myInboxCalls,
-          tasks: workTaskCalls,
-          sendMail: core.sendMail,
-          participants: core.participants,
-          exchanged: core.exchanged,
-          applications:
-            keeper &&
-            (() =>
-              readApplications(keeper, account ?? "", [
-                ...(organizations?.keys() ?? []),
-              ])),
-          replyPage: async (org, page, thread, body) => {
-            await cowork.comments!.add({ space: org, page }, { body, thread });
-          },
-        },
-        (key) => t(key as AppWord),
-      ),
-    [calls, core, cowork, keeper, account, organizations, t],
+    () => arrivalsPort(calls ?? built, (key) => t(key as AppWord)),
+    [calls, built, t],
   );
   const port = useMemo(
     () => (botsHere ? read : { ...read, compose: undefined }),

@@ -75,10 +75,12 @@ void main() {
     expect([for (final line in sections.news) line.head.id], ['2']);
   });
 
-  test('no thing is counted twice', () {
+  test('garam\'s count is said, and tasks counted where it has none', () {
     final inbox = InboxList(rows: [_row('1', 'a', turn: true)], yours: 5);
-    expect(turnCount(2, inbox, [_task('a'), _task('b')], _now), 2 + 5 + 1);
-    expect(turnCount(0, null, [_task('a')], _now), 1);
+    expect(turnCount(2, inbox, [_task('a'), _task('b')]), 2 + 5);
+    expect(turnCount(0, null, [_task('a')]), 1);
+    const unread = InboxList(yours: 1, counted: false);
+    expect(turnCount(0, unread, [_task('a')]), 2);
   });
 
   test('a line of a task that can be read opens it', () {

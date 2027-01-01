@@ -5534,10 +5534,10 @@ paths:
         `q` finds nothing by a name the caller may not read.
 
 
-        A change can be undone from its line by `undoable`, `undoneBy`
-        and `undoes`. In this version of the API no change can be
-        undone: `undoable` is false and `undoneBy` and `undoes` are
-        absent on every line.
+        A change is undone from its line: `undoable` says the caller can
+        undo it now, and `undoOrgChange` does. A line that was undone
+        names the line that undid it in `undoneBy`, and that line names
+        it in `undoes`.
 
 
         Where one of the two databases the list is read from does not
@@ -5650,6 +5650,55 @@ paths:
         '401':
           $ref: '#/components/responses/Error'
         '403':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/access-log/{line}/undo:
+    post:
+      operationId: undoOrgChange
+      tags: [org]
+      summary: Undo the change of one line of the access log. Takes a person's session alone.
+      description: >-
+        Does the reverse of the line's operation, with all that the
+        reverse asks of the caller: giving a right back and loosening a
+        guardrail are asked as they are when done by hand. It asks
+        `iam:audit.read` on the organization too, as reading the line
+        does (garam-server ADR-0473 decision 10).
+
+
+        What is there must still be what the line left, and no later line
+        may have changed the same: both are asked again at the press. The
+        undoing is a line of its own. Neither it nor a line that was
+        undone can be undone.
+
+
+        A line that has no reverse is refused with 409, `reason`
+        `undo_none`. So are a line that was already undone, with
+        `changedBy` and `changedAt` saying who undid it and when, so that
+        one who presses twice sees it was done; a line that undid
+        another; and a line written before garam kept the values its
+        reverse needs. `undoable` is false on all of these. One whose thing was changed since is refused with
+        409, `reason` `undo_changed`, with `changedBy` and `changedAt`
+        of the last change.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - name: line
+          in: path
+          required: true
+          description: The line's `id`.
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        '204':
+          description: The change was undone.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
@@ -28345,13 +28394,13 @@ components:
             `signIn` is.
         undoable:
           type: boolean
-          description: Whether the caller can undo this line now. False on every line in this version.
+          description: Whether the caller can undo this line now, by `undoOrgChange`.
         undoneBy:
           $ref: '#/components/schemas/AccessLogUndo'
-          description: Absent on every line in this version.
+          description: Present where this line was undone.
         undoes:
           $ref: '#/components/schemas/AccessLogUndone'
-          description: Absent on every line in this version.
+          description: Present where this line undid another.
         call:
           type: object
           description: >-
@@ -33128,7 +33177,8 @@ components:
         An RFC 9457 Problem Details object, served as
         `application/problem+json` (ADR-0327). `type`, `title`, `status`,
         `detail` and `instance` are RFC 9457's members; `kind`, `reason`,
-        `path`, `resource` and `line` are garam's extension members.
+        `path`, `resource`, `line`, `changedBy` and `changedAt` are garam's
+        extension members.
       required: [type, title, status, kind]
       properties:
         type:
@@ -33435,9 +33485,26 @@ components:
             no more can wait; `remote.no_approval`, on the 404 where
             none is open; `remote.approval_over`, `remote.part_given`
             and `remote.part_order`, on the 409s of an approval's part.
+            Access log: `undo_none`, on the 409 that refuses undoing a
+            line that has no reverse, that was already undone (with
+            `changedBy` and `changedAt`), that undid another, or that was
+            written without the values its reverse needs, and `undo_changed`, on the 409 that
+            says its thing was changed since, with `changedBy` and
+            `changedAt`.
             Writes: `other_site`, on the 403 that refuses a write
             authenticated by the session cookie and made from another
             origin.
+        changedBy:
+          $ref: '#/components/schemas/AccessLogName'
+          description: >-
+            Who changed the thing last, its name only where the caller
+            may read it. Present with `undo_changed`, and with
+            `undo_none` for a line already undone, where it is who undid
+            it.
+        changedAt:
+          type: string
+          format: date-time
+          description: When it was. Present where `changedBy` is.
         path:
           type: string
           description: >-

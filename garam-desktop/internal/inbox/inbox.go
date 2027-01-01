@@ -175,8 +175,9 @@ type Row struct {
 // List is the rows, the newest first.
 type List struct {
 	Rows []Row `json:"rows"`
-	// Yours is how many links wait for the person, and Unread how many
-	// rows they have not opened.
+	// Yours is garam's count of the lines that wait for the person, which
+	// leaves this PC's rows out, and Unread how many rows of both they
+	// have not opened.
 	Yours  int                `json:"yours"`
 	Unread int                `json:"unread"`
 	Orgs   []worktask.OrgRead `json:"orgs"`

@@ -273,6 +273,31 @@ abstract final class ButtonMeasures {
   /// Buttons stand one over another from this text scale.
   static const double stackFrom = 1.6;
   static const label = TextSpec(size: 16, weight: 600);
+
+  /// A choice's note, the second line in its button.
+  static const note = TextSpec(size: 13);
+  static const double noteInset = 7;
+
+  /// A choice longer than this many characters takes a line of its own.
+  static const int shortChoice = 10;
+}
+
+/// A mail an organization sent to every member, read.
+abstract final class OrgMailMeasures {
+  static const double mark = 44;
+  static const double markRadius = 12;
+  static const double bodyTop = 10;
+  static const double side = 16;
+  static const double top = 22;
+  static const double bottom = 24;
+  static const markLetter = TextSpec(size: 18, weight: 600);
+  static const subject = TextSpec(
+    size: 22,
+    weight: 680,
+    height: 1.35,
+    letterSpacing: -0.015,
+  );
+  static const body = TextSpec(size: 16, height: 1.65);
 }
 
 abstract final class SendMeasures {
@@ -811,6 +836,11 @@ abstract final class QuestionMeasures {
   static const double answerTop = 18;
   static const double outsideTop = 6;
   static const outside = TextSpec(size: 14, height: 1.5);
+
+  /// The line of a card's sources: tall enough to press.
+  static const double sourceHeight = 44;
+  static const double sourceGap = 8;
+  static const double sourceBottom = 6;
   static const double boxMin = 50;
   static const double boxRadius = 12;
   static const double boxSide = 14;

@@ -124,7 +124,6 @@ export const orgKo: Record<keyof typeof orgEn, string> = {
   "team.mail.action": "팀에 메시지",
   "team.task.action": "태스크 맡기기",
   "team.task.given": "태스크를 맡겼습니다.",
-  "team.task.unready": "태스크를 맡길 사람을 아직 읽지 못했습니다.",
   "team.mail.title": "{name}에 메시지",
   "team.mail.body": "내용",
   "team.mail.failed": "보내지 못했습니다: {reason}",

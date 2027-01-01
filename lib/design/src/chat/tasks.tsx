@@ -7,16 +7,9 @@ import {
   useState,
 } from "react";
 
-import { useEnv } from "../cowork/env/env";
-import type { Party, Stage, Task, TaskDraft } from "../cowork/port/model";
-import { refusalOf } from "../cowork/port/port";
-import { cut, MAX_TITLE, taskOf } from "../cowork/task/draft";
-import { DraftWindow } from "../cowork/task/draft-window";
-import { usePartyName } from "../cowork/task/party";
-import { TaskChatCard } from "../cowork/task/task-frame";
-import { TaskWindow } from "../cowork/task/task-window";
-import { useDrafts } from "../cowork/task/use-drafts";
-import { refuseSending, sentAs, takeToSend } from "../cowork/window/sending";
+import { Face } from "../arrivals/face";
+import { StageGlyph } from "../inbox/stage-glyph";
+import type { Sender, Stage } from "../task-pages/model";
 import { Button } from "../ui/button";
 import {
   DropdownMenu,
@@ -27,39 +20,33 @@ import {
 } from "../ui/dropdown-menu";
 
 /** A task as a card draws it. */
-export interface TaskSeen {
+export interface ChatTaskSeen {
   title: string;
-  stage: string;
-  assignee: Party;
+  stage: Stage;
+  assignee: Sender;
 }
 
 /**
  * What a card knows of its task: the task; that the person may no longer
- * open it; that it could not be read; that its page is a task no more;
- * or nothing yet.
+ * open it; that it could not be read; or nothing yet.
  */
-export type CardRead = TaskSeen | "shut" | "unread" | "plain" | undefined;
+export type CardRead = ChatTaskSeen | "shut" | "unread" | undefined;
 
-/** A task made from a message, by its page. */
-export interface ChatTaskCard {
-  page: string;
+export interface ChatMessage {
+  id: string;
+  body: string;
+  sentAt: string;
 }
 
-/** What an app keeps of the tasks made from one chat's messages. */
-export interface ChatTaskPort<C extends ChatTaskCard> {
-  // The cards under a message.
-  cardsOf: (message: string) => readonly C[];
-  // Whether the task made from a message names it as its origin.
-  named: boolean;
-  // Keeps a task just made from a message. A rejection says the card
-  // may be lost; the task stands.
-  made: (message: string, task: Task) => void | Promise<unknown>;
-  // Reads a card's task. A card out of sight is not read. changed reads
-  // it again and keeps its identity.
-  useRead: (
-    card: C,
-    visible: boolean,
-  ) => { seen: CardRead; changed: (task?: TaskSeen) => void };
+/** What an app does with the tasks of one chat's messages. */
+export interface ChatTaskPort {
+  // The IDs of the tasks made from a message.
+  cardsOf: (message: string) => readonly string[];
+  // Reads a card's task. A card out of sight is not read.
+  useRead: (task: string, visible: boolean) => CardRead;
+  open: (task: string) => void;
+  // Opens the window a task of the message is written in.
+  write: (message: ChatMessage) => void;
   // When a message was sent, as the app writes a time of day.
   time: (at: string) => string;
 }
@@ -67,183 +54,59 @@ export interface ChatTaskPort<C extends ChatTaskCard> {
 export interface ChatTaskWords {
   // A message's ⋯.
   actions: string;
-  untitled: string;
-  // A page that is a task no more, where an app tells one.
-  plain?: string;
   make: string;
-  // A task is being written from the message already.
-  writing: string;
+  untitled: string;
   // Of a card's task.
   shut: string;
   unread: string;
   stage: (stage: Stage) => string;
   assignedTo: (name: string) => string;
-  // What was written could not be read back, or a card may be lost.
-  draftsUnread: string;
-  unkept: string;
 }
 
 interface Chat {
-  port: ChatTaskPort<ChatTaskCard>;
+  port: ChatTaskPort;
   words: ChatTaskWords;
-  drafts: ReturnType<typeof useDrafts>;
-  page: string;
-  // The person's own ID, empty while it is not known.
-  viewer: string;
-  // The draft whose window is open, and the element it opens from.
-  writing: Writing | undefined;
-  write: (writing: Writing | undefined) => void;
-  send: (draft: TaskDraft) => Promise<void>;
 }
-
-type Writing = { id: string; on: HTMLElement };
 
 const ChatContext = createContext<Chat | null>(null);
 
-const firstLine = (text: string) =>
-  text
-    .split("\n")
-    .find((line) => line.trim() !== "")
-    ?.trim() ?? "";
-
 /**
- * The tasks of one chat (ADR-0377): a task is made from a message's menu
- * and drawn under the message as a card that opens the shared small
- * window. Stands inside a CoworkProvider with tasks.
+ * The tasks of one chat (ADR-0475): a task is made from a message's
+ * menu and drawn under the message as a card that opens the task.
  */
-export function ChatTaskProvider<C extends ChatTaskCard>({
-  other,
+export function ChatTaskProvider({
   port,
   words,
-  readable = true,
-  unkept: lost = false,
   notices,
   children,
 }: {
-  // Whom the chat is with, whose tasks being written are kept together.
-  other: string;
-  port: ChatTaskPort<C>;
+  port: ChatTaskPort;
   words: ChatTaskWords;
-  // False while what is written and not sent may not be read.
-  readable?: boolean;
-  // A card may be lost, as the app found before a task was made here.
-  unkept?: boolean;
   // Lines over the chat that only one app says.
   notices?: ReactNode;
   children: ReactNode;
 }) {
-  const env = useEnv();
-  const tasks = env.tasks;
-  const page = `chat/${other}`;
-  const drafts = useDrafts(page);
-  const [unkept, setUnkept] = useState(false);
-  const [writing, write] = useState<Writing>();
-
-  const send = async (draft: TaskDraft) => {
-    if (!tasks || !takeToSend(draft.id)) return;
-    try {
-      const task = await tasks.port.createTask({
-        ...taskOf(draft),
-        parent: "",
-        ...(port.named && { origin: `chat/${draft.after.id}` }),
-      });
-      sentAs(draft.id, task.page);
-      const kept = port.made(draft.after.id, task);
-      drafts.drop(draft.id);
-      write(undefined);
-      // The task is made whatever this answers.
-      void Promise.resolve(kept).catch(() => setUnkept(true));
-    } catch (error) {
-      refuseSending(draft.id, refusalOf(error));
-    }
-  };
-
-  const chat: Chat = {
-    // A card is only ever read by the port that gave it.
-    port: port as unknown as ChatTaskPort<ChatTaskCard>,
-    words,
-    drafts,
-    page,
-    viewer: env.viewer,
-    writing,
-    write,
-    send,
-  };
-  const line = (text: string) => (
-    <p role="status" className="text-xs text-muted-foreground">
-      {text}
-    </p>
-  );
   return (
-    <ChatContext.Provider value={chat}>
+    <ChatContext.Provider value={{ port, words }}>
       {notices}
-      {readable && drafts.unread && line(words.draftsUnread)}
-      {(unkept || lost) && line(words.unkept)}
       {children}
     </ChatContext.Provider>
   );
 }
 
-/**
- * Whether a message here has a menu: the chat is given tasks and who
- * writes them is known.
- */
+/** Whether a message here has a menu: the chat is given tasks. */
 export function useMessageMenu() {
-  const chat = useContext(ChatContext);
-  // A chat given no tasks may stand outside any CoworkProvider.
-  return !!chat?.viewer && chat.drafts.writer !== undefined;
-}
-
-interface Message {
-  id: string;
-  body: string;
-  sentAt: string;
+  return useContext(ChatContext) !== null;
 }
 
 /** The ⋯ of one message, which says when it was sent and makes a task. */
-export function MessageMenu(message: Message) {
+export function MessageMenu(message: ChatMessage) {
   const chat = useContext(ChatContext);
-  return chat && <MenuOf chat={chat} {...message} />;
-}
-
-function MenuOf({
-  chat,
-  id,
-  body,
-  sentAt,
-}: Message & {
-  chat: Chat;
-}) {
-  const env = useEnv();
-  const { drafts } = chat;
-  const [button, setButton] = useState<HTMLButtonElement | null>(null);
-  // A task is made by someone known: who is signed in, and who they are
-  // in the space.
-  const writer = env.viewer === "" ? undefined : drafts.writer;
-  const written = drafts.drafts.find((d) => d.after.id === id);
-  if (!writer || !env.tasks) return null;
-
-  const start = () => {
-    if (!button) return;
-    const draft = written ?? {
-      id: crypto.randomUUID(),
-      writer,
-      page: chat.page,
-      after: { id, text: "", at: 0 },
-      title: cut(firstLine(body), MAX_TITLE),
-      assignee: env.viewer,
-      text: body,
-      buttons: [],
-    };
-    drafts.keep(draft);
-    chat.write({ id: draft.id, on: button });
-  };
-
+  if (!chat) return null;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
-          ref={setButton}
           data-more
           variant="ghost"
           size="icon-sm"
@@ -255,9 +118,9 @@ function MenuOf({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-auto min-w-44">
-        <DropdownMenuLabel>{chat.port.time(sentAt)}</DropdownMenuLabel>
-        <DropdownMenuItem onSelect={start}>
-          {written ? chat.words.writing : chat.words.make}
+        <DropdownMenuLabel>{chat.port.time(message.sentAt)}</DropdownMenuLabel>
+        <DropdownMenuItem onSelect={() => chat.port.write(message)}>
+          {chat.words.make}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -265,39 +128,16 @@ function MenuOf({
 }
 
 /**
- * The cards of the tasks made from one message, and the window a task of
- * it is written in. Nothing where the chat is given no tasks.
+ * The cards of the tasks made from one message. Nothing where the chat
+ * is given no tasks.
  */
 export function MessageCards({ id }: { id: string }) {
   const chat = useContext(ChatContext);
-  return chat && <CardsOf chat={chat} id={id} />;
-}
-
-function CardsOf({ chat, id }: { chat: Chat; id: string }) {
-  const { drafts, writing } = chat;
-  const written = drafts.drafts.find((d) => d.after.id === id);
   return (
-    <>
-      {chat.port.cardsOf(id).map((card) => (
-        <Card key={card.page} chat={chat} card={card} />
-      ))}
-      {written && writing?.id === written.id && (
-        <DraftWindow
-          draft={written}
-          opener={{ element: writing.on }}
-          keep={drafts.keep}
-          discard={() => {
-            drafts.drop(written.id);
-            chat.write(undefined);
-          }}
-          send={chat.send}
-          sending={drafts.sending.has(written.id)}
-          failed={drafts.refused.get(written.id)}
-          unkept={drafts.unkept.has(written.id)}
-          close={() => chat.write(undefined)}
-        />
-      )}
-    </>
+    chat &&
+    chat.port
+      .cardsOf(id)
+      .map((task) => <Card key={task} chat={chat} task={task} />)
   );
 }
 
@@ -315,52 +155,44 @@ function useVisible(element: Element | null) {
   return visible;
 }
 
-function Card({ chat, card }: { chat: Chat; card: ChatTaskCard }) {
-  const tasks = useEnv().tasks;
-  const [open, setOpen] = useState<HTMLElement>();
+function Card({ chat, task }: { chat: Chat; task: string }) {
   const [button, setButton] = useState<HTMLButtonElement | null>(null);
-  const { seen, changed } = chat.port.useRead(card, useVisible(button));
-  const task = typeof seen === "object" ? seen : undefined;
-  const called = usePartyName();
-  const assignee = task && called(task.assignee);
-  if (!tasks) return null;
-  // No title or stage is shown of a task that could not be opened.
+  const read = chat.port.useRead(task, useVisible(button));
+  const seen = typeof read === "object" ? read : undefined;
+  const { words } = chat;
+  // No title or stage is shown of a task that could not be read.
   return (
-    <>
-      <TaskChatCard
-        ref={setButton}
-        onClick={(event) => {
-          if (seen === "plain") tasks.port.openTask(card.page);
-          else setOpen(event.currentTarget);
-        }}
-        stage={task?.stage as Stage | undefined}
-        title={
-          task
-            ? task.title || chat.words.untitled
-            : seen === "shut" || seen === "unread"
-              ? chat.words[seen]
-              : (seen === "plain" && chat.words.plain) || "…"
-        }
-        state={task && chat.words.stage(task.stage as Stage)}
-        who={
-          task && assignee
-            ? {
-                id: task.assignee.id,
-                called: assignee,
-                line: chat.words.assignedTo(assignee),
-              }
-            : undefined
-        }
-      />
-      {/* Its window closes as the page stops being a task. */}
-      {open && seen !== "plain" && (
-        <TaskWindow
-          page={card.page}
-          opener={{ element: open }}
-          close={() => setOpen(undefined)}
-          changed={changed}
-        />
+    <button
+      ref={setButton}
+      type="button"
+      data-share-at={task}
+      data-share-side="start"
+      onClick={() => chat.port.open(task)}
+      className="flex w-full max-w-117.5 min-w-0 flex-col gap-2 rounded-xl border border-border bg-background px-4 py-3 text-left outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50 [&_span]:leading-read"
+    >
+      <span className="flex min-w-0 items-center gap-2">
+        {seen && <StageGlyph stage={seen.stage} />}
+        <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+          {seen
+            ? seen.title || words.untitled
+            : read === "shut" || read === "unread"
+              ? words[read]
+              : "…"}
+        </span>
+        {seen && (
+          <span className="shrink-0 text-xs text-muted-foreground">
+            {words.stage(seen.stage)}
+          </span>
+        )}
+      </span>
+      {seen && (
+        <span className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Face sender={seen.assignee} size={24} />
+          <span className="min-w-0 truncate">
+            {words.assignedTo(seen.assignee.name)}
+          </span>
+        </span>
       )}
-    </>
+    </button>
   );
 }

@@ -124,13 +124,13 @@ test("a PC that runs bots offers them", async () => {
   expect(screen.getByRole("button", { name: "AI accounts" })).toBeTruthy();
 });
 
-const space = (state = "notReady") =>
+const space = (state = "notReady", reason = "") =>
   ({
     status: vi.fn(async () => ({
       state,
       got: 0,
       total: 0,
-      reason: "",
+      reason,
       download: 165_000_000,
       need: 165_000_000,
       more: 0,
@@ -197,4 +197,25 @@ test("where bots work apart nothing of this PC's service is offered", async () =
     screen.queryByRole("button", { name: "Start the service" }),
   ).toBeNull();
   expect(earlierMode).not.toHaveBeenCalled();
+}, 30_000);
+
+test("where that space is down, its state stands for the service's", async () => {
+  const core = stubCore({
+    linux: space("failed", "notStarted"),
+    listBots: async () => ({
+      state: ListingState.ListingDown,
+      bots: [],
+      detail: "",
+      user: "",
+      daemonOlder: false,
+    }),
+  });
+  show({ os: "darwin", botsHere: true, noBots: "", botsApart: true }, core);
+  toMenu("My bots");
+  expect(
+    await screen.findByRole("heading", { name: "Setup didn’t finish" }),
+  ).toBeTruthy();
+  expect(
+    screen.queryByRole("button", { name: /Turn on|Turn it back on/ }),
+  ).toBeNull();
 }, 30_000);

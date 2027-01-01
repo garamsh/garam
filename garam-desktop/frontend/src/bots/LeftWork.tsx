@@ -1,4 +1,3 @@
-import { SettingsButton } from "@garam/design/settings/frame";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -71,7 +70,10 @@ export function LeftWork({ items, remove }: LeftWorkPort) {
                 {sizeOf(item.bytes)}
               </span>
               <span className="ml-3.5 shrink-0">
-                <SettingsButton
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="px-2.5"
                   aria-label={t("leftWork.removeNamed", { name: item.worker })}
                   disabled={working}
                   onClick={() => {
@@ -80,7 +82,7 @@ export function LeftWork({ items, remove }: LeftWorkPort) {
                   }}
                 >
                   {t("leftWork.remove")}
-                </SettingsButton>
+                </Button>
               </span>
             </li>
           ))}
@@ -92,18 +94,21 @@ export function LeftWork({ items, remove }: LeftWorkPort) {
           onOpenChange={(open) => !open && !working && setAsking(undefined)}
         >
           <AlertDialogContent className="gap-2 p-6 data-[size=default]:max-w-105 data-[size=default]:sm:max-w-105">
-            <AlertDialogTitle className="text-lg font-title">
+            <AlertDialogTitle className="text-lg leading-6.25 font-title">
               {t("leftWork.ask", { name: asking.worker })}
             </AlertDialogTitle>
-            <AlertDialogDescription className="text-name">
+            <AlertDialogDescription className="text-name leading-5.75 break-keep">
               {t("leftWork.warn", { size: sizeOf(asking.bytes) })}
             </AlertDialogDescription>
             <div className="mt-3.5 flex justify-end gap-2">
-              <AlertDialogCancel disabled={working}>
+              <AlertDialogCancel
+                className="h-9 px-4 font-choice!"
+                disabled={working}
+              >
                 {t("ask.cancel")}
               </AlertDialogCancel>
               <Button
-                variant="destructive"
+                className="h-9 bg-danger px-4 font-choice text-background hover:bg-danger/90"
                 disabled={working}
                 onClick={() => confirm(asking)}
               >

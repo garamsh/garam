@@ -39,6 +39,8 @@ import (
 // workspaceOptions configure interface 7 and the providers it runs (ADR 0099). With namespace empty it
 // is off, and every other option must be too.
 type workspaceOptions struct {
+	// bodies turn bots on Adam on.
+	bodies    bodiesOptions
 	namespace string
 	// provider is the provider new workspaces are made at, and defaultCPU, defaultMemory and
 	// defaultDisk what each is given of a resource its Bot asks none of (garam ADR 0442 decision 13).
@@ -100,6 +102,7 @@ func (s *stringList) String() string     { return strings.Join(*s, ",") }
 func (s *stringList) Set(v string) error { *s = append(*s, v); return nil }
 
 func (o *workspaceOptions) register(fs *flag.FlagSet) {
+	o.bodies.register(fs)
 	fs.StringVar(&o.namespace, "workspace-namespace", "",
 		"The one namespace every Pod workspace lives in, never a watched one. Empty, interface 7 is off.")
 	fs.StringVar(&o.provider, "workspace-provider", "",
@@ -234,6 +237,13 @@ type workspaceEnv struct {
 	log               *slog.Logger
 	// controllers serves the tools the places' tool proxy relays to the connector, nil where it serves none.
 	controllers workspaceaccess.ControllerIssuer
+	// reads is rest with a timeout, and tasks the task tools, which the bodies' tokens are of.
+	reads *rest.Config
+	tasks *taskTools
+	// bodyStatus writes the Bots' body conditions.
+	bodyStatus workspaceaccess.BodyStatusWriter
+	// bodies takes the bodies' place once it is built.
+	bodies **bodies
 }
 
 // workspaceAccess builds interface 7 from o, or answers nil where it is off. A partial configuration
@@ -288,6 +298,10 @@ func workspaceAccess(ctx context.Context, o workspaceOptions, env workspaceEnv) 
 	if err != nil {
 		return nil, err
 	}
+	on, err := bodiesOf(o, env, places[sandboxworkspace.Name], sandboxes)
+	if err != nil {
+		return nil, err
+	}
 	origins, err := originsOf(env.service, env.release.Namespace, env.address)
 	if err != nil {
 		return nil, err
@@ -298,7 +312,20 @@ func workspaceAccess(ctx context.Context, o workspaceOptions, env workspaceEnv) 
 	config := accessConfig(o, env)
 	config.Origins, config.Images = origins, images
 	config.Places, config.Provider, config.DefaultResources = places, provider, defaults
-	return workspaceaccess.NewService(config)
+	if on != nil {
+		places[bodiesPlaceName] = on.place
+		config.Engines = &workspaceaccess.Engines{
+			Change: on.change, Bodies: bodiesPlaceName, Computers: sandboxworkspace.Name, Status: env.bodyStatus,
+		}
+	}
+	service, err := workspaceaccess.NewService(config)
+	if err == nil && on != nil {
+		on.service = service
+		if env.bodies != nil {
+			*env.bodies = on
+		}
+	}
+	return service, err
 }
 
 // accessConfig is interface 7's configuration as far as o and env name it.

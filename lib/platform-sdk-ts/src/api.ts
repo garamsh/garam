@@ -17623,9 +17623,15 @@ export interface components {
             rows: components["schemas"]["InboxRow"][];
             /** @description The links of `rows`, without locators, that have rows older than those answered; absent where none does. */
             more?: components["schemas"]["ResourceLink"][];
-            /** @description The menu's number: the rows, one for a link, that are the reader's turn and neither put away nor put off. Counted over the whole Inbox of what was read: `org` narrows it, and `done`, `unread`, `link` and the page do not. */
+            /**
+             * @description The menu's number: how many lines the reader's turn lists of what is kept in garam (ADR-0499). A line is of a link, compared without its locator, and is counted once for a link that has a row that is the reader's turn, neither put away nor put off, or that is a task they are the assignee of that is not done. Each open question or call of a link beyond the first is a line of its own.
+             *
+             *     A task of the reader's is counted whether they gave it to themselves, have begun it or it waits, and with its rows put away. It is not counted where another person reviews it, nor while a row of it that is not put away is put off, unless another of its rows is the reader's turn. A task the reader may not read is not counted.
+             *
+             *     Counted over the whole Inbox of what was read: `org` narrows it, and `done`, `unread`, `link` and the page do not.
+             */
             yours: number;
-            /** @description The rows not read, which is not that number; counted as `yours` is. */
+            /** @description The rows not read, which is not that number; counted over what `yours` is counted over. */
             unread: number;
             orgs?: components["schemas"]["OrgReads"];
             /** @description How reading the rows of no organization went, in `listMyInbox`. Where it is not `read`, they are not in the list. */

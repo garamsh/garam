@@ -210,10 +210,18 @@ func (p *Provider) withBody(ctx context.Context, ws v1alpha1.Workspace) (v1alpha
 	}
 	err := p.putBody(ctx, ws.Name)
 	var noPolicy *noPolicyError
-	if errors.As(err, &noPolicy) {
+	var unmet *UnmetError
+	reason := ""
+	switch {
+	case errors.As(err, &noPolicy):
+		reason = noPolicy.status()
+	case errors.As(err, &unmet):
+		reason = unmet.Error()
+	}
+	if reason != "" {
 		p.cfg.Log.Error("a body is not made", "workspace", ws.Name, "error", err)
-		p.hold(ws.Name, noPolicy.status())
-		ws.Status = noPolicyStatus(noPolicy.status())
+		p.hold(ws.Name, reason)
+		ws.Status = heldStatus(reason)
 		return ws, nil
 	}
 	if err != nil {
@@ -235,9 +243,32 @@ func (p *Provider) hold(name v1alpha1.Name, reason string) {
 	p.held[name] = reason
 }
 
+// leftBehind is what a status says besides why no body is made, where the Bot is leaving its body.
+const leftBehind = "; the Bot is leaving this body: set its engine back, or have the change done at once " +
+	"(chart README, Bots on Adam)"
+
 // putBody has the cluster hold the body of name in the form it is now wanted in.
 func (p *Provider) putBody(ctx context.Context, name v1alpha1.Name) error {
+	held, err := p.bodyPod(ctx, name)
+	if err != nil {
+		return err
+	}
+	runs := held != nil && held.DeletionTimestamp == nil && !ended(held)
+	leaving, err := p.cfg.Bodies.Leaving(ctx, name)
+	if err != nil {
+		return fmt.Errorf("whether the Bot of %s leaves its body: %w", name, err)
+	}
+	// A body its Bot is leaving stays as it is, so that it ends the turns it has: what is declared now is the
+	// other engine's.
+	if runs && leaving {
+		return nil
+	}
 	body, err := p.cfg.Bodies.Body(ctx, name)
+	var unmet *UnmetError
+	if leaving && errors.As(err, &unmet) {
+		// The body that held the turns is gone, and only what is declared now could make another.
+		return &UnmetError{Why: unmet.Why + leftBehind}
+	}
 	if err != nil {
 		return fmt.Errorf("what the body of %s is: %w", name, err)
 	}
@@ -252,12 +283,7 @@ func (p *Provider) putBody(ctx context.Context, name v1alpha1.Name) error {
 	if err != nil {
 		return fmt.Errorf("the policies of the body of %s: %w", name, err)
 	}
-	held, err := p.bodyPod(ctx, name)
-	if err != nil {
-		return err
-	}
-	if held != nil && held.DeletionTimestamp == nil && !ended(held) &&
-		held.Annotations[annotationForm] == pod.Annotations[annotationForm] {
+	if runs && held.Annotations[annotationForm] == pod.Annotations[annotationForm] {
 		return p.putPolicies(ctx, name, policies)
 	}
 
@@ -265,12 +291,17 @@ func (p *Provider) putBody(ctx context.Context, name v1alpha1.Name) error {
 	if err := p.findPolicy(ctx, pod); err != nil {
 		return err
 	}
+	// An administrator reads this before putting a route's key in.
+	p.cfg.Log.Info("the bodies' admission policy was found", "workspace", name)
 	if held != nil {
 		if err := p.endPod(ctx, held); err != nil {
 			return err
 		}
 	}
 	if err := p.clearTokens(ctx, name); err != nil {
+		return err
+	}
+	if err := p.endProcesses(ctx, name); err != nil {
 		return err
 	}
 	if err := p.putIdentity(ctx, name); err != nil {
@@ -281,6 +312,10 @@ func (p *Provider) putBody(ctx context.Context, name v1alpha1.Name) error {
 		return err
 	}
 	if err := p.putClaim(ctx, name); err != nil {
+		return err
+	}
+	// Looked at again, since ending what was before may have taken minutes.
+	if err := p.findPolicy(ctx, pod); err != nil {
 		return err
 	}
 	// One that another call made meanwhile is looked at by the next.
@@ -424,7 +459,7 @@ func (p *Provider) statusOf(name v1alpha1.Name, pod *corev1.Pod) v1alpha1.Status
 	p.mu.Unlock()
 	switch {
 	case reason != "":
-		return noPolicyStatus(reason)
+		return heldStatus(reason)
 	case pod == nil || ended(pod):
 		return v1alpha1.Status{Phase: v1alpha1.PhaseStopped}
 	case pod.DeletionTimestamp != nil:

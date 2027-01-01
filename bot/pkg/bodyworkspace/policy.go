@@ -145,7 +145,7 @@ func (p *Provider) findPolicy(ctx context.Context, pod *corev1.Pod) error {
 	return &noPolicyError{why: fmt.Sprintf("a Pod it refuses was refused for another reason (%s)", answer.Reason), err: err}
 }
 
-// noPolicyStatus is the status of a workspace whose body waits for the policy.
-func noPolicyStatus(reason string) v1alpha1.Status {
+// heldStatus is the status of a workspace whose body is not made.
+func heldStatus(reason string) v1alpha1.Status {
 	return v1alpha1.Status{Phase: v1alpha1.PhaseUnknown, Reason: reason}
 }

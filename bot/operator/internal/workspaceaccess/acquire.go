@@ -275,14 +275,7 @@ func (s *service) writeWorkspace(w http.ResponseWriter, r *http.Request, c calle
 	}
 	tools := make([]access.Tool, 0, len(held))
 	for _, tool := range held {
-		path := interface8.ToolsPath
-		if tool.Controller {
-			path = interface8.ControllerPath
-		}
-		answered := access.Tool{
-			Name: tool.Name, URL: strings.TrimRight(t.place.ToolProxyURL, "/") + path + tool.Name,
-			Trust: trust, Way: tool.Controller,
-		}
+		answered := access.Tool{Name: tool.Name, URL: toolURL(t.place, tool), Trust: trust, Way: tool.Controller}
 		if tool.Audience != "" {
 			answered.Federated = &access.Federated{Audience: tool.Audience}
 		}
@@ -361,4 +354,14 @@ func providerError(err error) error {
 	}
 	// ErrConflict among them: the server's names are its own, so a conflict is the server's to cure.
 	return err
+}
+
+// toolURL is the address of tool at place's tool proxy.
+func toolURL(place Place, tool PlaceTool) string {
+	path := interface8.ToolsPath
+	if tool.Controller {
+		path = interface8.ControllerPath
+	}
+
+	return strings.TrimRight(place.ToolProxyURL, "/") + path + tool.Name
 }

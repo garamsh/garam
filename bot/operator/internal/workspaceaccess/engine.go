@@ -24,6 +24,14 @@ type Engines struct {
 	// Bodies is the place of the Bots whose engine is the body, and Computers the one that makes their
 	// workspaces. The two hold the same workspaces, under the same names.
 	Bodies, Computers string
+	// Status takes what the bodies' place says of each Bot's body. Nil, it is written nowhere.
+	Status BodyStatusWriter
+}
+
+// BodyStatusWriter writes whether a Bot's body runs, and why not, to the Bot's status. A nil status is of a
+// Bot that declares no body, whose word of one is taken off.
+type BodyStatusWriter interface {
+	WriteBody(ctx context.Context, bot Bot, uid string, status *workspace.Status) error
 }
 
 // EngineChange keeps each Bot's runs, and says when its engine may change. enginechange.Service is one.
@@ -33,6 +41,7 @@ type EngineChange interface {
 	Ended(ctx context.Context, call enginechange.Call, way string) error
 	Loose(ctx context.Context, call enginechange.Call) error
 	Settle(ctx context.Context, pass enginechange.Pass) error
+	Engine(ctx context.Context, workspaceName string) (string, error)
 }
 
 // check refuses Engines whose places are none of places.
@@ -183,6 +192,33 @@ func (s *service) syncEngine(ctx context.Context, ws workspace.Workspace) {
 	if err != nil {
 		log.Warn("a Bot's change of engine is left for the next pass", "error", err)
 	}
+	if err := s.syncBody(ctx, o.bot, o.uid, declared.Harness, ws.Name); err != nil {
+		log.Warn("the state of a Bot's body is not written", "error", err)
+	}
+}
+
+// syncBody tells the Bot's status what the bodies' place says of the body beside the workspace name, while the
+// Bot declares the body or still runs in it.
+func (s *service) syncBody(ctx context.Context, bot Bot, uid, harness string, name workspace.Name) error {
+	writer := s.cfg.Engines.Status
+	if writer == nil {
+		return nil
+	}
+	if harness != enginechange.Body {
+		runs, err := s.cfg.Engines.Change.Engine(ctx, string(name))
+		if err != nil {
+			return fmt.Errorf("read the engine the Bot runs on: %w", err)
+		}
+		if runs != enginechange.Body {
+			return writer.WriteBody(ctx, bot, uid, nil)
+		}
+	}
+	held, err := s.cfg.Places[s.cfg.Engines.Bodies].Provider.Get(ctx, name)
+	if err != nil {
+		return fmt.Errorf("read the body: %w", err)
+	}
+
+	return writer.WriteBody(ctx, bot, uid, &held.Status)
 }
 
 // endEngine has nothing of the engine of the Bot of uid go on by this server, whose further calls are refused by then:

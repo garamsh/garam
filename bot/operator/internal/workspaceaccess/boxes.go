@@ -55,22 +55,7 @@ func (s *service) placeholders(
 
 // Tool implements Service.
 func (s *service) Tool(ctx context.Context, bot Bot, uid, provider, name string) (PlaceTool, bool, error) {
-	place, ok := s.cfg.Places[provider]
-	if !ok {
-		return PlaceTool{}, false, fmt.Errorf("the connector runs no place %q", provider)
-	}
-	declared, err := s.declared(ctx, bot)
-	switch {
-	case errors.Is(err, errUnknownBot):
-		return PlaceTool{}, false, nil
-	case err != nil:
-		return PlaceTool{}, false, err
-	case declared.UID != uid || declared.NotFromGaram:
-		return PlaceTool{}, false, nil
-	}
-	// Asked before the tools are read, as tokens asks it.
-	unread := place.Controllers != nil && place.Controllers.Unread(ctx, bot, uid)
-	tools, err := s.toolsOf(ctx, caller{bot: bot, declared: declared}, target{provider: provider, place: place})
+	tools, unread, err := s.placeTools(ctx, bot, uid, provider)
 	if err != nil {
 		return PlaceTool{}, false, err
 	}
@@ -79,8 +64,50 @@ func (s *service) Tool(ctx context.Context, bot Bot, uid, provider, name string)
 	case at >= 0:
 		return tools[at], true, nil
 	case unread:
-		return PlaceTool{}, false, errors.New("the Bot's controller-mode tools are not read yet")
+		return PlaceTool{}, false, errToolsUnread
 	}
 
 	return PlaceTool{}, false, nil
+}
+
+// Endpoints implements Service.
+func (s *service) Endpoints(ctx context.Context, bot Bot, uid, provider string) ([]access.Tool, error) {
+	tools, unread, err := s.placeTools(ctx, bot, uid, provider)
+	switch {
+	case err != nil:
+		return nil, err
+	case unread:
+		return nil, errToolsUnread
+	}
+	endpoints := make([]access.Tool, 0, len(tools))
+	for _, tool := range tools {
+		endpoints = append(endpoints, access.Tool{Name: tool.Name, URL: toolURL(s.cfg.Places[provider], tool)})
+	}
+
+	return endpoints, nil
+}
+
+var errToolsUnread = errors.New("the Bot's controller-mode tools are not read yet")
+
+// placeTools are the tools WS-1 answers the Bot of uid at the place provider, and whether the place's own of
+// them are still to be read.
+func (s *service) placeTools(ctx context.Context, bot Bot, uid, provider string) ([]PlaceTool, bool, error) {
+	place, ok := s.cfg.Places[provider]
+	if !ok {
+		return nil, false, fmt.Errorf("the connector runs no place %q", provider)
+	}
+	declared, err := s.declared(ctx, bot)
+	switch {
+	case errors.Is(err, errUnknownBot):
+		return nil, false, nil
+	case err != nil:
+		return nil, false, err
+	case declared.UID != uid || declared.NotFromGaram:
+		return nil, false, nil
+	}
+	// Asked before the tools are read, as tokens asks it.
+	unread := place.Controllers != nil && place.Controllers.Unread(ctx, bot, uid)
+	tools, err := s.toolsOf(ctx, caller{bot: bot, declared: declared}, target{provider: provider, place: place})
+
+	return tools, unread, err
 }

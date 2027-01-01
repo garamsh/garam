@@ -63,6 +63,9 @@ spec:
             - --release-namespace={{ .Release.Namespace }}
             - --release-name={{ .Release.Name }}
             - --bot-image={{ include "garam-connector.image" (dict "name" "runtime" "ref" .Values.images.runtime) }}
+            {{- if include "garam-connector.bodiesOn" . }}
+            - --bodies
+            {{- end }}
             {{- if include "garam-connector.toolProxyOn" . }}
             # Each Bot's tools are copied for the chart's tool proxy (operator ADR 0101 decision 2).
             - --tool-credentials-namespace={{ .Values.toolProxy.credentialsNamespace }}

@@ -1,6 +1,7 @@
 package workspaceaccess
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
+	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/operator/internal/enginechange"
 )
 
@@ -30,7 +32,7 @@ type EngineChange interface {
 	Open(ctx context.Context, call enginechange.Call, way, run string) error
 	Ended(ctx context.Context, call enginechange.Call, way string) error
 	Loose(ctx context.Context, call enginechange.Call) error
-	Settle(ctx context.Context, workspace string, bot enginechange.Bot, declared string, word bool) error
+	Settle(ctx context.Context, pass enginechange.Pass) error
 }
 
 // check refuses Engines whose places are none of places.
@@ -78,6 +80,15 @@ func waitFor(reason string) error {
 	return RetryError{Wait: engineRetry, Err: fmt.Errorf("%w: %s", errWaitingForGateway, reason)}
 }
 
+// waited is err, and for a call that is not served until the Bot's engine has changed, one that says to ask again.
+func waited(err error) error {
+	if errors.Is(err, enginechange.ErrWait) {
+		return waitFor(err.Error())
+	}
+
+	return err
+}
+
 // engineCall is the call of c on the workspace at t, as the change of engines takes it.
 func engineCall(c caller, t target) enginechange.Call {
 	return enginechange.Call{
@@ -105,12 +116,8 @@ func (s *service) mayOpen(ctx context.Context, c caller, t target, way, run stri
 	if !s.cfg.Engines.keeps(t.provider) {
 		return nil
 	}
-	err := s.cfg.Engines.Change.Open(ctx, engineCall(c, t), way, run)
-	if errors.Is(err, enginechange.ErrWait) {
-		return waitFor(err.Error())
-	}
 
-	return err
+	return waited(s.cfg.Engines.Change.Open(ctx, engineCall(c, t), way, run))
 }
 
 // loosened takes note of files that hold a token of a tool of a way, which a process writes with no way in hand
@@ -125,41 +132,73 @@ func (s *service) loosened(ctx context.Context, c caller, t target, files []acce
 	}) {
 		return nil
 	}
-	err := s.cfg.Engines.Change.Loose(ctx, engineCall(c, t))
-	if errors.Is(err, enginechange.ErrWait) {
-		return waitFor(err.Error())
-	}
 
-	return err
+	return waited(s.cfg.Engines.Change.Loose(ctx, engineCall(c, t)))
 }
 
 // syncEngines has each served Bot's change of engine go on without a call of its process. What cannot be read or
-// written is left for the next pass.
+// written is left for the next pass, which begins after the last workspace this one came to, so that none waits for
+// ever behind slow ones.
 func (s *service) syncEngines(ctx context.Context) {
 	all, err := s.cfg.Places[s.cfg.Engines.Computers].Provider.List(ctx)
 	if err != nil {
 		s.cfg.Log.Warn("the pass over the Bots' engines cannot list the workspaces", "error", err)
 		return
 	}
-	for _, ws := range all {
-		o, ok := s.ownerOf(ws.Name, ws.Spec.Labels)
-		if !ok || !s.stillServed(ctx, o.bot) {
-			continue
-		}
-		log := s.cfg.Log.With("namespace", o.bot.Namespace, "bot", o.bot.Name, "attachment", o.attachment)
-		declared, exists, err := s.cfg.Bots.Bot(ctx, o.bot)
-		if err != nil {
-			log.Warn("the pass over the Bots' engines cannot read a Bot", "error", err)
-			continue
-		}
-		if !exists || declared.UID != o.uid || declared.NotFromGaram {
-			continue
-		}
-		err = s.cfg.Engines.Change.Settle(ctx, string(ws.Name), engineBot(o.bot, o.uid), declared.Harness, declared.EngineWord)
-		if err != nil {
-			log.Warn("a Bot's change of engine is left for the next pass", "error", err)
+	slices.SortFunc(all, func(a, b workspace.Workspace) int { return cmp.Compare(a.Name, b.Name) })
+	first := 0
+	for first < len(all) && all[first].Name <= s.settled {
+		first++
+	}
+	s.settled = ""
+	for _, ws := range slices.Concat(all[first:], all[:first]) {
+		s.syncEngine(ctx, ws)
+		if ctx.Err() != nil {
+			s.settled = ws.Name
+			return
 		}
 	}
+}
+
+// syncEngine is syncEngines for one workspace. Of a Bot with more than one it takes that alone its process works in,
+// since the word is the Bot's.
+func (s *service) syncEngine(ctx context.Context, ws workspace.Workspace) {
+	o, ok := s.ownerOf(ws.Name, ws.Spec.Labels)
+	if !ok || !s.stillServed(ctx, o.bot) {
+		return
+	}
+	log := s.cfg.Log.With("namespace", o.bot.Namespace, "bot", o.bot.Name, "attachment", o.attachment)
+	declared, exists, err := s.cfg.Bots.Bot(ctx, o.bot)
+	if err != nil {
+		log.Warn("the pass over the Bots' engines cannot read a Bot", "error", err)
+		return
+	}
+	if !exists || declared.UID != o.uid || declared.NotFromGaram || declared.First != o.attachment {
+		return
+	}
+	err = s.cfg.Engines.Change.Settle(ctx, enginechange.Pass{
+		Workspace: string(ws.Name), Bot: engineBot(o.bot, o.uid), Declared: declared.Harness, Word: declared.EngineWord,
+		EndWays: func(ctx context.Context) error { return s.endEngine(ctx, o.uid) },
+	})
+	if err != nil {
+		log.Warn("a Bot's change of engine is left for the next pass", "error", err)
+	}
+}
+
+// endEngine has nothing of the engine of the Bot of uid go on by this server, whose further calls are refused by then:
+// the calls in hand end, and then its dials and every way of it, by which its writes are taken.
+func (s *service) endEngine(ctx context.Context, uid string) error {
+	if err := s.calls.wait(ctx, uid); err != nil {
+		return err
+	}
+	s.dials.closeWhere(func(d *dial) bool { return d.botUID == uid })
+	for _, provider := range []string{s.cfg.Engines.Bodies, s.cfg.Engines.Computers} {
+		if issuer := s.cfg.Places[provider].Controllers; issuer != nil {
+			issuer.EndWays(uid)
+		}
+	}
+
+	return nil
 }
 
 // providers are the places but the bodies', whose workspaces another of them holds too.

@@ -10,6 +10,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	"github.com/garamsh/garam/bot/operator/internal/declaration"
+	"github.com/garamsh/garam/bot/operator/internal/enginechange"
 )
 
 const (
@@ -73,4 +74,19 @@ func TestTraceparent_AnObjectOfADeclarationWithNoneCarriesNoAnnotation(t *testin
 	require.True(t, ok)
 	assert.NotContains(t, made.GetAnnotations(), declaration.AnnotationTraceparent,
 		"the annotation is the connector's: a declaration cannot name the trace the operator continues")
+}
+
+func TestApply_TakesNoMarkToChangeAnEngineAtOnceFromADeclaration(t *testing.T) {
+	h := newHarness(t)
+	forged := bot(watched, "mira")
+	forged["metadata"].(map[string]any)["annotations"] = map[string]any{enginechange.AnnotationNow: "1", "team": "a"}
+	h.declare(botMira, forged)
+	service := h.run(h.config())
+
+	h.settled(service, hasOutcome(botMira, declaration.Applied))
+
+	made, ok := h.objects.get(miraRef)
+	require.True(t, ok)
+	assert.NotContains(t, made.GetAnnotations(), enginechange.AnnotationNow, "the mark is the cluster's administrator's")
+	assert.Equal(t, "a", made.GetAnnotations()["team"], "control: its other annotations are applied")
 }

@@ -58,6 +58,10 @@ func play(t *testing.T, p plan) *world {
 			continue
 		}
 		assert.Len(t, turn.answers, 1, "%s was answered by two", turn.name)
+		if slices.Contains(w.ended, turn.name) {
+			assert.LessOrEqual(t, w.done[turn.name], 2, "%s was done so often", turn.name)
+			continue
+		}
 		assert.Equal(t, 1, w.done[turn.name], "%s was done so often", turn.name)
 	}
 	assert.Empty(t, w.cut, "work in hand as the process was replaced")

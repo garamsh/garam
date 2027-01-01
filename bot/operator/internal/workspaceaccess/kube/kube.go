@@ -120,6 +120,9 @@ func (b Bots) Bot(ctx context.Context, bot workspaceaccess.Bot) (workspaceaccess
 	}
 	declared.EngineWord = apimeta.FindStatusCondition(read.Status.Conditions, enginechange.ConditionReady) != nil
 	declared.NotFromGaram = b.Record != nil && !declaration.OfRecord(&read, b.Record())
+	if len(read.Spec.Workspaces) > 0 {
+		declared.First = read.Spec.Workspaces[0].Name
+	}
 	for _, attachment := range read.Spec.Workspaces {
 		declared.Attachments[attachment.Name] = attachmentOf(attachment)
 	}

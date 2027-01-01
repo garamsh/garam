@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -300,6 +301,7 @@ type controllers struct {
 	unread   bool
 	// wayErr is what WayToken fails with, and ended the ways ended, "*" for every one of a Bot.
 	wayErr error
+	mu     sync.Mutex
 	ended  []string
 }
 
@@ -324,9 +326,15 @@ func (c *controllers) WayToken(_ context.Context, bot workspaceaccess.Bot, uid, 
 	return access.Token{Token: "token-of-" + tool + "-of-" + way, ExpiresIn: 600}, nil
 }
 
-func (c *controllers) EndWay(uid, way string) { c.ended = append(c.ended, uid+"/"+way) }
+func (c *controllers) EndWay(uid, way string) { c.end(uid + "/" + way) }
 
-func (c *controllers) EndWays(uid string) { c.ended = append(c.ended, uid+"/*") }
+func (c *controllers) EndWays(uid string) { c.end(uid + "/*") }
+
+func (c *controllers) end(what string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.ended = append(c.ended, what)
+}
 
 func TestTokens_StandAShortWhileWhereAControllerModeToolCannotYetBeSaidServed(t *testing.T) {
 	entries := &controllers{unread: true}

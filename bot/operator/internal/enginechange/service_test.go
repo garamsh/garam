@@ -3,6 +3,8 @@ package enginechange_test
 import (
 	"context"
 	"errors"
+	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
@@ -17,6 +19,10 @@ const (
 	codex  = "codex"
 	adam   = enginechange.Body
 	space  = "w-mira"
+	// endsWays is what a place notes as the ways of its bot end.
+	endsWays = "end ways"
+	// halts is what it notes as its engine is ended.
+	halts = "halt"
 )
 
 var mira = enginechange.Bot{Namespace: "team-a", Name: "mira", UID: "mira-uid"}
@@ -31,7 +37,12 @@ type place struct {
 	said    []string
 	body    bool
 	failing error
-	service *enginechange.Service
+	// did is what was done for an end of the engine, pods whether a Pod of it is left, and calls and halt the
+	// errors of waiting for its calls and of ending it.
+	did         []string
+	pods        bool
+	calls, halt error
+	service     *enginechange.Service
 }
 
 func newPlace(t *testing.T, declared string) *place {
@@ -67,9 +78,23 @@ func (p *place) Live(context.Context, enginechange.Bot) (enginechange.Live, erro
 
 func (p *place) SetWord(_ context.Context, _ enginechange.Bot, _ enginechange.Live, engine string) error {
 	p.said = append(p.said, engine)
-	p.live.Word, p.live.WordAt = engine, p.live.Generation
+	p.live.Word, p.live.WordAt, p.live.Waiting = engine, p.live.Generation, ""
+	p.did = append(p.did, "word "+engine)
 
 	return nil
+}
+
+func (p *place) SetWaiting(_ context.Context, _ enginechange.Bot, _ enginechange.Live, what string) error {
+	p.live.Word, p.live.WordAt, p.live.Waiting = "", 0, what
+	p.did = append(p.did, "waits")
+
+	return nil
+}
+
+func (p *place) Halt(context.Context, string) (bool, error) {
+	p.did = append(p.did, halts)
+
+	return !p.pods, p.halt
 }
 
 func (p *place) DeleteBody(context.Context, string) error {
@@ -102,7 +127,17 @@ func (p *place) run(process, engine, run string) {
 // settle runs the pass over the bots.
 func (p *place) settle() {
 	p.t.Helper()
-	require.NoError(p.t, p.service.Settle(p.t.Context(), space, mira, p.live.Engine, p.live.Word != ""))
+	require.NoError(p.t, p.pass())
+}
+
+func (p *place) pass() error {
+	return p.service.Settle(p.t.Context(), enginechange.Pass{
+		Workspace: space, Bot: mira, Declared: p.live.Engine, Word: p.live.Word != "" || p.live.Waiting != "",
+		EndWays: func(context.Context) error {
+			p.did = append(p.did, endsWays)
+			return p.calls
+		},
+	})
 }
 
 // settled is a place whose bot runs on engine with nothing left of before.
@@ -331,4 +366,158 @@ func TestCalled_OnAnotherEngineWithoutAWordCountsAsAnyStart(t *testing.T) {
 	p.run("two", adam, "c")
 
 	assert.Empty(t, p.said, "a turn of before may be left")
+}
+
+// broken is a place on engine whose process left a turn and a run in hand, and asks for no other. Its Bot declares to.
+func broken(t *testing.T, engine, to string) *place {
+	t.Helper()
+	p := settled(t, engine)
+	require.NoError(t, p.service.Called(t.Context(), p.by("two", engine)))
+	require.NoError(t, p.service.Open(t.Context(), p.by("two", engine), "way-of-a", "a"))
+	p.declare(to, false)
+	p.settle()
+	require.Empty(t, p.said, "nothing gives a run up by itself")
+	p.did = nil
+
+	return p
+}
+
+func TestSettle_ChangesABrokenEngineAtOnceOnAnAdministratorsMark(t *testing.T) {
+	for _, way := range [][2]string{{adam, claude}, {claude, adam}} {
+		t.Run(way[0]+" to "+way[1], func(t *testing.T) {
+			p := broken(t, way[0], way[1])
+			p.live.Now = p.live.Generation
+
+			p.settle()
+
+			assert.Equal(t, []string{endsWays, halts, "word " + way[1]}, p.did, "its ways end before the word")
+			require.ErrorIs(t, p.service.Called(t.Context(), p.by("two", way[0])), enginechange.ErrWait)
+			require.ErrorIs(t, p.service.Open(t.Context(), p.by("two", way[0]), "way-of-a", "a"), enginechange.ErrWait)
+			p.restart()
+			require.ErrorIs(t, p.service.Called(t.Context(), p.by("three", way[0])), enginechange.ErrWait)
+			require.NoError(t, p.service.Called(t.Context(), p.by("four", way[1])))
+			assert.Empty(t, p.live.Word, "the word was for one change")
+			p.run("four", way[1], "b")
+		})
+	}
+}
+
+func TestSettle_TakesAMarkForTheDeclarationAsItStandsAlone(t *testing.T) {
+	p := broken(t, adam, claude)
+	for _, generation := range []int64{0, p.live.Generation - 1, p.live.Generation + 1} {
+		p.live.Now = generation
+		p.settle()
+		require.Empty(t, p.did, "a mark for the generation %d", generation)
+	}
+	require.NoError(t, p.service.Called(t.Context(), p.by("two", adam)), "its process goes on")
+}
+
+func TestSettle_TakesAMarkOnce(t *testing.T) {
+	p := broken(t, adam, claude)
+	p.live.Now = p.live.Generation
+	p.settle()
+	require.NoError(t, p.service.Called(t.Context(), p.by("three", claude)))
+	p.run("three", claude, "b")
+	p.did = nil
+
+	// The Pod is on the engine before again with no change of the declaration, as by a hand.
+	require.NoError(t, p.service.Called(t.Context(), p.by("four", adam)))
+	require.NoError(t, p.service.Open(t.Context(), p.by("four", adam), "way-of-c", "c"))
+	p.settle()
+	assert.Empty(t, p.did, "the mark was used")
+
+	p.declare(adam, true)
+	p.declare(claude, false)
+	p.settle()
+	assert.Empty(t, p.did, "and is for no later declaration")
+}
+
+func TestSettle_GivesNoWordWhileAPodOfTheEngineBeforeMayRun(t *testing.T) {
+	p := broken(t, adam, claude)
+	p.live.Now, p.pods = p.live.Generation, true
+
+	p.settle()
+	assert.Equal(t, []string{endsWays, halts, "waits"}, p.did)
+	assert.Contains(t, p.live.Waiting, "Pods")
+	p.did = nil
+	p.restart()
+	p.settle()
+	assert.Equal(t, []string{endsWays, halts}, p.did, "what it waits for is written once")
+	require.ErrorIs(t, p.service.Called(t.Context(), p.by("two", adam)), enginechange.ErrWait)
+	require.ErrorIs(t, p.service.Called(t.Context(), p.by("three", claude)), enginechange.ErrWait, "no other engine is served yet")
+
+	p.halt, p.pods = errors.New("no answer"), false
+	require.Error(t, p.pass())
+	assert.Empty(t, p.said, "what is not known is not taken for gone")
+
+	p.halt = nil
+	p.settle()
+	assert.Equal(t, []string{claude}, p.said)
+	assert.Empty(t, p.live.Waiting)
+}
+
+func TestSettle_EndsNothingWhileACallOfTheEngineBeforeIsInHand(t *testing.T) {
+	p := broken(t, adam, claude)
+	p.live.Now, p.calls = p.live.Generation, errors.New("a call has not ended")
+
+	require.Error(t, p.pass())
+	assert.Equal(t, []string{endsWays, "waits"}, p.did)
+	assert.Contains(t, p.live.Waiting, "calls")
+
+	p.calls = nil
+	p.settle()
+	assert.Equal(t, []string{claude}, p.said)
+}
+
+func TestSettle_LetsTheEngineGoOnWhereTheDeclarationChangesBeforeItHasEnded(t *testing.T) {
+	p := broken(t, adam, claude)
+	p.live.Now, p.pods = p.live.Generation, true
+	p.settle()
+	p.did = nil
+
+	p.declare(codex, false)
+	p.pods = false
+	p.settle()
+	assert.Equal(t, []string{"word "}, p.did, "the mark was for the declaration before, and no word is given")
+	assert.Empty(t, p.live.Waiting)
+	require.NoError(t, p.service.Open(t.Context(), p.by("two", adam), "way-of-a", "a"), "its run goes on")
+}
+
+func TestSettle_LetsTheEngineGoOnWhereTheDeclarationWantsItAgainAfterTheWord(t *testing.T) {
+	p := broken(t, adam, claude)
+	p.live.Now = p.live.Generation
+	p.settle()
+
+	p.declare(adam, false)
+	p.settle()
+	assert.Empty(t, p.live.Word)
+	require.ErrorIs(t, p.service.Called(t.Context(), p.by("two", adam)), enginechange.ErrWait, "the manager may act on the word yet")
+	p.live.Observed = p.live.Generation
+	p.settle()
+	require.NoError(t, p.service.Open(t.Context(), p.by("two", adam), "way-of-a", "a"))
+}
+
+func TestSettle_SaysOnceWhyAChangeWaits(t *testing.T) {
+	var out strings.Builder
+	p := settled(t, adam)
+	var err error
+	p.service, err = enginechange.New(enginechange.Config{
+		Records: p, Words: p, Bodies: p, Now: func() time.Time { return p.now }, Log: slog.New(slog.NewTextHandler(&out, nil)),
+	})
+	require.NoError(t, err)
+	require.NoError(t, p.service.Open(t.Context(), p.by("one", adam), "way-of-a", "a"))
+	p.declare(claude, false)
+	for range 3 {
+		p.settle()
+	}
+	assert.Equal(t, 1, strings.Count(out.String(), "waits to change"))
+	assert.Contains(t, out.String(), "turnsLeft=0 wayInHand=true")
+
+	require.NoError(t, p.service.Called(t.Context(), p.by("two", adam)))
+	for range 3 {
+		p.settle()
+	}
+	assert.Equal(t, 2, strings.Count(out.String(), "waits to change"))
+	assert.Contains(t, out.String(), "turnsLeft=1 wayInHand=true")
+	assert.NotContains(t, out.String(), "way-of-a")
 }

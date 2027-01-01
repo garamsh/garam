@@ -52,6 +52,24 @@ func TestWords_AreTheBotsConditionBesideTheOthers(t *testing.T) {
 	require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(bot), held))
 	assert.Len(t, held.Status.Conditions, 1)
 
+	require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(bot), held))
+	held.Annotations = map[string]string{enginechange.AnnotationNow: "7"}
+	require.NoError(t, c.Update(t.Context(), held))
+	read, err = words.Live(t.Context(), mira)
+	require.NoError(t, err)
+	assert.Equal(t, int64(7), read.Now)
+	require.NoError(t, words.SetWaiting(t.Context(), mira, read, "It waits."))
+	require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(bot), held))
+	assert.Len(t, held.Status.Conditions, 2)
+	assert.False(t, enginechange.Ready(held.Status.Conditions, 7, "It waits."), "what it waits for is no word")
+	read, err = words.Live(t.Context(), mira)
+	require.NoError(t, err)
+	assert.Equal(t, "It waits.", read.Waiting)
+	assert.Empty(t, read.Word)
+	require.NoError(t, words.SetWord(t.Context(), mira, read, ""))
+	require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(bot), held))
+	assert.Len(t, held.Status.Conditions, 1)
+
 	again := mira
 	again.UID = "another"
 	_, err = words.Live(t.Context(), again)

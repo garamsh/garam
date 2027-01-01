@@ -11,6 +11,7 @@ import (
 	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -56,10 +57,12 @@ func (w Words) Live(ctx context.Context, bot enginechange.Bot) (enginechange.Liv
 	}
 	live := enginechange.Live{
 		Engine: held.Spec.Agent.Harness, Generation: held.Generation, Observed: held.Status.ObservedGeneration,
-		Version: held.ResourceVersion,
+		Version: held.ResourceVersion, Now: enginechange.Now(held.Annotations),
 	}
 	if word := apimeta.FindStatusCondition(held.Status.Conditions, enginechange.ConditionReady); word != nil {
-		live.Word, live.WordAt = word.Message, word.ObservedGeneration
+		if live.Waiting = enginechange.Waiting(held.Status.Conditions); live.Waiting == "" {
+			live.Word, live.WordAt = word.Message, word.ObservedGeneration
+		}
 	}
 
 	return live, nil
@@ -67,6 +70,21 @@ func (w Words) Live(ctx context.Context, bot enginechange.Bot) (enginechange.Liv
 
 // SetWord implements enginechange.Words. It leaves the other conditions as they are.
 func (w Words) SetWord(ctx context.Context, bot enginechange.Bot, read enginechange.Live, engine string) error {
+	return w.write(ctx, bot, read, func(held *botv1.Bot) []metav1.Condition {
+		return enginechange.WithWord(held.Status.Conditions, held.Generation, engine)
+	})
+}
+
+// SetWaiting implements enginechange.Words. It leaves the other conditions as they are.
+func (w Words) SetWaiting(ctx context.Context, bot enginechange.Bot, read enginechange.Live, what string) error {
+	return w.write(ctx, bot, read, func(held *botv1.Bot) []metav1.Condition {
+		return enginechange.WithWaiting(held.Status.Conditions, held.Generation, what)
+	})
+}
+
+func (w Words) write(
+	ctx context.Context, bot enginechange.Bot, read enginechange.Live, conditions func(*botv1.Bot) []metav1.Condition,
+) error {
 	held, err := w.read(ctx, bot)
 	if err != nil {
 		return err
@@ -78,7 +96,7 @@ func (w Words) SetWord(ctx context.Context, bot enginechange.Bot, read enginecha
 	// version they were read at.
 	raw, err := json.Marshal(map[string]any{
 		"metadata": map[string]any{"uid": bot.UID, "resourceVersion": held.ResourceVersion},
-		"status":   map[string]any{"conditions": enginechange.WithWord(held.Status.Conditions, held.Generation, engine)},
+		"status":   map[string]any{"conditions": conditions(held)},
 	})
 	if err != nil {
 		return fmt.Errorf("encode the Bot's conditions: %w", err)

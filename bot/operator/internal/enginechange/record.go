@@ -31,8 +31,28 @@ type record struct {
 	Counts bool   `json:"counts,omitempty"`
 	// Next is the engine the word is given for. No way opens while it is set.
 	Next string `json:"next,omitempty"`
+	// Forced is the last generation whose change an administrator had done at once, which serves for no other
+	// change, and End how far the end of Engine is for it.
+	Forced int64  `json:"forced,omitempty"`
+	End    ending `json:"end,omitempty"`
 	// Body is whether a body of the bot may be there.
 	Body bool `json:"body,omitempty"`
+}
+
+// ending is how far the end of an engine is that an administrator had changed at once. No call of its process is
+// served while it is set.
+type ending string
+
+const (
+	// endsNow is from the mark until no Pod of the engine is left, and hasEnded from then until a process on
+	// another engine calls.
+	endsNow  ending = "now"
+	hasEnded ending = "done"
+)
+
+// refuses is whether a call of a process on engine is not served, since Engine is ended or has been.
+func (r record) refuses(engine string) bool {
+	return r.End == endsNow || r.End == hasEnded && engine == r.Engine
 }
 
 // parse reads the record raw holds, the zero one where it is empty.
@@ -57,8 +77,11 @@ func (r record) calledBy(engine, process string, now time.Time) record {
 	case r.Engine == engine && r.Process == process:
 		return r
 	case r.Engine != engine && r.Next != "":
-		// The change is done. No run has begun since the word, which was given once no turn of before was left.
-		return record{Engine: engine, Process: process, Started: now, Unused: true, Body: r.Body || engine == Body}
+		// The change is done. No run has begun since the word, which was given once no turn of before was left, or
+		// where an administrator gave the last one up.
+		return record{
+			Engine: engine, Process: process, Started: now, Unused: true, Body: r.Body || engine == Body, Forced: r.Forced,
+		}
 	}
 	r.Engine, r.Process, r.Started = engine, process, now
 	r.Body = r.Body || engine == Body

@@ -5,11 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"iter"
+	"slices"
+	"strconv"
 	"testing"
 	"time"
 
 	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/garamsh/garam/bot/api/declaration/v1alpha1/manifest"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"
 	coordinationv1 "k8s.io/api/coordination/v1"
@@ -63,15 +66,24 @@ type plan struct {
 	itself bool
 	// nameless is whether garam names no run.
 	nameless bool
+	// breaks is the second from which the first engine does nothing any more, 0 for none, and inRun whether that
+	// comes in the middle of a run. Its process then asks for no other turn.
+	breaks int
+	inRun  bool
+	// marked is the second an administrator asks at for the change at once, 0 for none, and lingers the seconds from
+	// and to which the Pods of an engine that is ended are still there, as on a node that does not answer.
+	marked  int
+	lingers [2]int
 }
 
 // world is a bot with its process, the connector and its manager, each of which does one step at a time, over the
 // real decision of enginechange and the real reconciler.
 type world struct {
-	t    *testing.T
-	ctx  context.Context
-	plan plan
-	now  time.Time
+	t     *testing.T
+	ctx   context.Context
+	plan  plan
+	began time.Time
+	now   time.Time
 	// moment counts the moments before and after each step.
 	moment int
 	// by is the number of moments passed by each second.
@@ -103,6 +115,11 @@ type world struct {
 	// done counts how often each turn was done, and cut names the work that a change cut off.
 	done map[string]int
 	cut  []string
+	// runs is whether a Pod of the engine is there, ways the open ways with the engine of each, and ended the
+	// turns that were not answered as the engine was ended at once.
+	runs  bool
+	ways  map[string]string
+	ended []string
 }
 
 // killed unwinds a part that was killed in the middle of a step.
@@ -128,7 +145,8 @@ func newWorld(t *testing.T, p plan) *world {
 	// The API server applies the schema's defaults, which the fake one does not.
 	parsed, err := manifest.Parse([]byte(`{"apiVersion": "` + botv1.GroupVersion.String() + `", "kind": "Bot",
 		"metadata": {"namespace": "team-a", "name": "mira"}, 
-		"spec": {"persona": {"role": "helper"}, "agent": {"harness": "` + p.from + `"}}}`))
+		"spec": {"persona": {"role": "helper"}, "agent": {"harness": "` + p.from + `"},
+			"workspaces": [{"name": "main", "template": {"lifetime": "Bot"}}]}}`))
 	require.NoError(t, err)
 	bot := parsed.(*botv1.Bot)
 	bot.UID, bot.Generation = "mira-uid", 1
@@ -140,8 +158,9 @@ func newWorld(t *testing.T, p plan) *world {
 		t: t, ctx: t.Context(), plan: p, declared: p.from, now: time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC), stale: true,
 		api: fake.NewClientBuilder().WithScheme(scheme).WithObjects(bot, claim).
 			WithStatusSubresource(&botv1.Bot{}).Build(),
-		sessions: map[string]map[string]string{}, done: map[string]int{}, body: p.from == adam,
+		sessions: map[string]map[string]string{}, done: map[string]int{}, body: p.from == adam, ways: map[string]string{},
 	}
+	w.began = w.now
 	w.garam = &garam{deafFrom: w.at(p.deaf[0]), deafTo: w.at(p.deaf[1])}
 	w.startConnector()
 	w.startManager()
@@ -269,6 +288,34 @@ func (w *world) DeleteBody(context.Context, string) error {
 	return nil
 }
 
+// Halt implements enginechange.Bodies.
+func (w *world) Halt(context.Context, string) (bool, error) {
+	w.step(func() {
+		for _, t := range w.garam.turns {
+			if t.outs > 0 && t.answered == 0 && !t.acked && !slices.Contains(w.ended, t.name) {
+				w.ended = append(w.ended, t.name)
+			}
+		}
+		w.runs = !w.now.Before(w.start(w.plan.lingers[0])) && w.now.Before(w.start(w.plan.lingers[1]))
+	})
+
+	return !w.runs, nil
+}
+
+func (w *world) endWays(context.Context) error {
+	w.step(func() { clear(w.ways) })
+
+	return nil
+}
+
+// start is the time of second.
+func (w *world) start(second int) time.Time { return w.began.Add(time.Duration(second) * time.Second) }
+
+// broken is whether the first engine does nothing any more, on which p runs.
+func (w *world) broken(p *process) bool {
+	return w.plan.breaks > 0 && p.engine == w.plan.from && !w.now.Before(w.start(w.plan.breaks))
+}
+
 func (w *world) bot() *botv1.Bot {
 	bot := &botv1.Bot{}
 	require.NoError(w.t, w.api.Get(w.ctx, client.ObjectKey{Namespace: namespace, Name: mira}, bot))
@@ -286,6 +333,11 @@ func (w *world) run() {
 			bot.Generation++
 			require.NoError(w.t, w.api.Update(w.ctx, bot))
 			w.stale = true
+		}
+		if w.plan.marked > 0 && second == w.plan.marked {
+			bot := w.bot()
+			bot.Annotations = map[string]string{enginechange.AnnotationNow: strconv.FormatInt(bot.Generation, 10)}
+			require.NoError(w.t, w.api.Update(w.ctx, bot))
 		}
 		if w.stale {
 			w.stale, w.applied = false, true
@@ -306,7 +358,9 @@ func (w *world) run() {
 				for _, c := range bot.Status.Conditions {
 					word = word || c.Type == enginechange.ConditionReady
 				}
-				_ = w.connector.Settle(w.ctx, workspace, w.asked(), bot.Spec.Agent.Harness, word)
+				_ = w.connector.Settle(w.ctx, enginechange.Pass{
+					Workspace: workspace, Bot: w.asked(), Declared: bot.Spec.Agent.Harness, Word: word, EndWays: w.endWays,
+				})
 			})
 		}
 		if w.process != nil {
@@ -339,7 +393,8 @@ func (w *world) kubelet() {
 	engine := set.Spec.Template.Annotations[enginechange.AnnotationEngine]
 	if w.process != nil {
 		ordinary := w.process.engine != engine && !enginechange.Waits(w.process.engine, engine)
-		if running := w.process.running; !ordinary && w.process.form != form && running != nil && w.process.id != "" {
+		if running := w.process.running; !ordinary && w.process.form != form && running != nil && w.process.id != "" &&
+			!slices.Contains(w.ended, running.name) {
 			w.cut = append(w.cut, running.name)
 		}
 		for _, t := range w.garam.turns {
@@ -347,6 +402,10 @@ func (w *world) kubelet() {
 		}
 		w.process.stop()
 		if w.process.engine != engine {
+			if w.plan.marked > 0 {
+				assert.False(w.t, w.runs, "the next engine starts beside the one before")
+				assert.Empty(w.t, w.ways, "a way of the engine before is open as the next one starts")
+			}
 			// What the engine before knew is not known to the next one.
 			delete(w.sessions, w.process.engine)
 		}

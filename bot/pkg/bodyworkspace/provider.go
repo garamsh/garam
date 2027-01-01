@@ -21,6 +21,8 @@ import (
 type Workspaces interface {
 	v1alpha1.Provider
 	v1alpha1.BoundedReader
+	// Ended is whether the workspace is stopped and its Pod is known to be gone.
+	Ended(ctx context.Context, name v1alpha1.Name) (bool, error)
 }
 
 // Route is what a place holds for one model route.

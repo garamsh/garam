@@ -194,6 +194,7 @@ func TestBots_ReadsTheBotsAttachmentsAndToolsAndRefusesWhatThisReleaseDoesNotSer
 	assert.Equal(t, "claude-code", declared.Harness)
 	assert.Equal(t, []string{"github", "linear"}, declared.Tools)
 	assert.Equal(t, workspaceaccess.Attachment{}, declared.Attachments["main"])
+	assert.Equal(t, "main", declared.First)
 	assert.NotEmpty(t, declared.Attachments["scratch"].Unsupported, "the Session lifetime")
 	assert.NotEmpty(t, declared.Attachments["shared"].Unsupported, "a ref")
 	_, ok, err = bots.Bot(context.Background(), workspaceaccess.Bot{Namespace: team, Name: rin})

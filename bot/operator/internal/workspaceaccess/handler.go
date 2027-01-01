@@ -61,7 +61,7 @@ func (s *service) serve(name string, run call) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c, err := s.authenticate(r)
 		if err == nil {
-			err = run(w, r, c)
+			err = s.run(w, r, c, run)
 		}
 		log := s.cfg.Log.With("call", name, "namespace", c.bot.Namespace, "bot", c.bot.Name,
 			"attachment", r.PathValue("attachment"))
@@ -71,6 +71,14 @@ func (s *service) serve(name string, run call) http.Handler {
 		}
 		log.Info("workspace call refused", "outcome", s.refuse(w, err), "error", err)
 	})
+}
+
+// run serves the call of c, which the end of the Bot's engine waits for where bodies are on.
+func (s *service) run(w http.ResponseWriter, r *http.Request, c caller, run call) error {
+	if s.cfg.Engines != nil {
+		defer s.calls.begin(c.declared.UID)()
+	}
+	return run(w, r, c)
 }
 
 // headerBot is interface 7's Garam-Bot header, which the pinned api module does not name yet.

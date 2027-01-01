@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"sync"
 	"testing"
@@ -29,6 +30,9 @@ type engineCalls struct {
 	called  []enginechange.Call
 	told    []string
 	settled map[string]string
+	// refused is the answer to Called, and slow, where set, is run by each Settle.
+	refused error
+	slow    func(context.Context, enginechange.Pass)
 }
 
 func (e *engineCalls) tell(what string) error {
@@ -44,7 +48,7 @@ func (e *engineCalls) Called(_ context.Context, call enginechange.Call) error {
 	defer e.mu.Unlock()
 	e.called = append(e.called, call)
 
-	return nil
+	return e.refused
 }
 
 func (e *engineCalls) Open(_ context.Context, call enginechange.Call, way, run string) error {
@@ -57,9 +61,16 @@ func (e *engineCalls) Ended(_ context.Context, _ enginechange.Call, way string) 
 
 func (e *engineCalls) Loose(context.Context, enginechange.Call) error { return e.tell("loose") }
 
-func (e *engineCalls) Settle(_ context.Context, _ string, bot enginechange.Bot, declared string, word bool) error {
+func (e *engineCalls) Settle(ctx context.Context, pass enginechange.Pass) error {
+	e.mu.Lock()
+	slow := e.slow
+	e.mu.Unlock()
+	if slow != nil {
+		slow(ctx, pass)
+	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	bot, declared, word := pass.Bot, pass.Declared, pass.Word
 	if e.settled == nil {
 		e.settled = map[string]string{}
 	}
@@ -102,6 +113,12 @@ func withBodies(t *testing.T, harness, engine string, entries *controllers) (*pr
 
 	return p, calls, declared
 }
+
+// spacePath is the workspace of the Bot.
+const spacePath = access.WorkspacesPath + "main"
+
+// pluginsEvery is how often a place with bodies on is gone over.
+const pluginsEvery = 20 * time.Millisecond
 
 func served() *controllers {
 	return &controllers{served: []string{taskEntry}, reserved: []string{taskEntry}}
@@ -265,4 +282,123 @@ func TestNewService_RefusesBodiesWithoutTheirPlaces(t *testing.T) {
 		Engines: &workspaceaccess.Engines{Change: &engineCalls{}, Bodies: bodyPlace, Computers: podProvider},
 	})
 	require.ErrorContains(t, err, bodyPlace)
+}
+
+func TestEngine_AnswersToAskAgainWhereTheEngineOfTheProcessHasEnded(t *testing.T) {
+	p, calls, _ := withBodies(t, harnessName, enginechange.Body, served())
+	calls.mu.Lock()
+	calls.refused = enginechange.ErrWait
+	calls.mu.Unlock()
+	for _, method := range []string{http.MethodPut, http.MethodGet} {
+		answer := p.call(method, spacePath, nil)
+		assert.Equal(t, http.StatusServiceUnavailable, answer.status)
+		assert.Equal(t, access.CodeWaitingForGateway, answer.code)
+	}
+	all, err := p.h.provider.List(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, all, "no workspace is made or started for it")
+}
+
+func TestEngine_RefusesABodyWhoseWorkspaceIsAtAPlaceWithoutBodies(t *testing.T) {
+	unsupported := func(t *testing.T, p *process) {
+		t.Helper()
+		answer := p.acquire()
+		assert.Equal(t, http.StatusUnprocessableEntity, answer.status)
+		assert.Equal(t, access.CodeUnsupported, answer.code)
+	}
+	for _, engine := range []string{harnessName, enginechange.Body} {
+		t.Run("a workspace that is there, on "+engine, func(t *testing.T) {
+			beside := &provider{
+				Provider: workspacefake.New(workspace.Capabilities{Labels: true}), failWith: map[string]error{}, calls: map[string]int{},
+			}
+			h := newHarness(t, options{engines: &engineCalls{}, controllers: served(), beside: beside, madeAt: otherPlace})
+			declared := h.bot()
+			h.instance(declared).running()
+
+			declared.Harness = enginechange.Body
+			h.declare(declared)
+			p := h.instance(declared)
+			p.pod.Engine = engine
+			h.api.setPod(p.podName, p.pod)
+			unsupported(t, p)
+		})
+	}
+	t.Run("none yet, where new ones are made elsewhere", func(t *testing.T) {
+		beside := &provider{
+			Provider: workspacefake.New(workspace.Capabilities{Labels: true}), failWith: map[string]error{}, calls: map[string]int{},
+		}
+		h := newHarness(t, options{engines: &engineCalls{}, controllers: served(), beside: beside, madeAt: otherPlace})
+		declared := h.bot()
+		declared.Harness = enginechange.Body
+		h.declare(declared)
+		p := h.instance(declared)
+		p.pod.Engine = harnessName
+		h.api.setPod(p.podName, p.pod)
+		unsupported(t, p)
+		all, err := beside.List(t.Context())
+		require.NoError(t, err)
+		assert.Empty(t, all)
+	})
+}
+
+func TestEngine_HasThePassTakeTheFirstWorkspaceOfABotAlone(t *testing.T) {
+	p, calls, declared := withBodies(t, enginechange.Body, harnessName, served())
+	p.running()
+	declared.Attachments["other"], declared.First = workspaceaccess.Attachment{}, "other"
+	p.h.declare(declared)
+	// A pass that read the Bot before may still be on its way.
+	time.Sleep(2 * pluginsEvery)
+	calls.mu.Lock()
+	calls.settled = nil
+	calls.mu.Unlock()
+
+	time.Sleep(10 * pluginsEvery)
+
+	calls.mu.Lock()
+	defer calls.mu.Unlock()
+	assert.Empty(t, calls.settled)
+}
+
+func TestEngine_EndsTheCallsInHandAndTheDialsBeforeTheWays(t *testing.T) {
+	entries := served()
+	p, calls, declared := withBodies(t, enginechange.Body, harnessName, entries)
+	p.running()
+	status, conn := p.dial(t)
+	require.Equal(t, http.StatusSwitchingProtocols, status)
+	stuck := make(chan struct{})
+	release := sync.OnceFunc(func() { close(stuck) })
+	t.Cleanup(release)
+	p.h.provider.set(func(held *provider) { held.stuckGet = stuck })
+	answered := make(chan struct{})
+	go func() {
+		defer close(answered)
+		p.call(http.MethodGet, spacePath, nil)
+	}()
+	ended := func() []string {
+		entries.mu.Lock()
+		defer entries.mu.Unlock()
+		return append([]string(nil), entries.ended...)
+	}
+	before := p.h.provider.gets()
+	require.Eventually(t, func() bool { return p.h.provider.gets() > before }, 5*time.Second, time.Millisecond)
+	passes := make(chan error)
+	calls.mu.Lock()
+	calls.slow = func(ctx context.Context, pass enginechange.Pass) {
+		select {
+		case passes <- pass.EndWays(ctx):
+		case <-t.Context().Done():
+		}
+	}
+	calls.mu.Unlock()
+
+	require.Error(t, <-passes, "a call is in hand")
+	assert.Empty(t, ended())
+	p.h.provider.set(func(held *provider) { held.stuckGet = nil })
+	release()
+	<-answered
+	require.Eventually(t, func() bool { return <-passes == nil }, 5*time.Second, time.Millisecond)
+	assert.Contains(t, ended(), declared.UID+"/*")
+	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	_, err := conn.Read(make([]byte, 1))
+	require.ErrorIs(t, err, io.EOF)
 }

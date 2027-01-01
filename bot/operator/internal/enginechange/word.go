@@ -5,6 +5,8 @@
 package enginechange
 
 import (
+	"strconv"
+
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
@@ -17,8 +19,13 @@ const (
 	ConditionReady = "bot.garam.sh/EngineReady"
 	// AnnotationEngine is the annotation on the Pod of a bot's process that names the engine it runs on.
 	AnnotationEngine = "bot.garam.sh/engine"
+	// AnnotationNow is the annotation of a Bot by which an administrator of the cluster has its engine changed
+	// without waiting for its runs (bot ADR 0153 decision 20). Its value is the generation of the declaration it
+	// is for.
+	AnnotationNow = "bot.garam.sh/change-engine-now"
 
-	reasonReady = "BetweenRuns"
+	reasonReady   = "BetweenRuns"
+	reasonWaiting = "EndingEngine"
 )
 
 // Waits is whether a change from one engine to another waits for the connector's word.
@@ -32,6 +39,36 @@ func Ready(conditions []metav1.Condition, generation int64, engine string) bool 
 	word := meta.FindStatusCondition(conditions, ConditionReady)
 
 	return word != nil && word.Status == metav1.ConditionTrue && word.ObservedGeneration == generation && word.Message == engine
+}
+
+// Now is the generation the mark of annotations is for, and 0 where there is none that can be read.
+func Now(annotations map[string]string) int64 {
+	generation, err := strconv.ParseInt(annotations[AnnotationNow], 10, 64)
+	if err != nil {
+		return 0
+	}
+
+	return generation
+}
+
+// Waiting is what conditions say that the end of the engine before waits for, and empty where they say nothing.
+func Waiting(conditions []metav1.Condition) string {
+	word := meta.FindStatusCondition(conditions, ConditionReady)
+	if word == nil || word.Status == metav1.ConditionTrue {
+		return ""
+	}
+
+	return word.Message
+}
+
+// WithWaiting answers conditions with what the end of the engine before waits for, in the place of the word.
+func WithWaiting(conditions []metav1.Condition, generation int64, what string) []metav1.Condition {
+	next := append([]metav1.Condition(nil), conditions...)
+	meta.SetStatusCondition(&next, metav1.Condition{
+		Type: ConditionReady, Status: metav1.ConditionFalse, Reason: reasonWaiting, Message: what, ObservedGeneration: generation,
+	})
+
+	return next
 }
 
 // WithWord answers conditions with the word for engine at generation, and without one where engine is empty.

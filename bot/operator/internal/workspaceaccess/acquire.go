@@ -41,18 +41,31 @@ func (s *service) targetOf(ctx context.Context, c caller) (target, error) {
 	t := target{name: name, provider: provider, place: s.cfg.Places[provider], asked: attachment.Resources}
 	if s.cfg.Engines.keeps(provider) {
 		if err := s.cfg.Engines.Change.Called(ctx, engineCall(c, t)); err != nil {
-			return target{}, fmt.Errorf("take note of the Bot's process: %w", err)
+			return target{}, fmt.Errorf("take note of the Bot's process: %w", waited(err))
 		}
 	}
 	return t, nil
 }
 
-// placeOf is the provider of the caller's workspace name: the bodies' for one that runs on a body.
+// placeOf is the provider of the caller's workspace name: the bodies' for one that runs on a body. A Bot that runs on
+// one or declares it, and whose workspace is at a place without bodies, is refused, since its engine would never
+// change (bot ADR 0153 decision 2).
 func (s *service) placeOf(ctx context.Context, c caller, name workspace.Name) (string, error) {
-	if s.cfg.Engines != nil && c.declared.Harness == enginechange.Body {
+	onBody := s.cfg.Engines != nil && c.declared.Harness == enginechange.Body
+	if !onBody && c.wanted != enginechange.Body {
+		return s.providerOf(ctx, name)
+	}
+	provider, held, err := s.heldAt(ctx, name)
+	switch {
+	case err != nil:
+		return "", err
+	case held && provider != s.cfg.Engines.Computers, !held && !onBody && s.cfg.Provider != s.cfg.Engines.Computers:
+		return "", fmt.Errorf("%w: the harness %q runs beside a workspace of the place %s, and the Bot's is at %s",
+			errUnsupported, enginechange.Body, s.cfg.Engines.Computers, provider)
+	case onBody:
 		return s.cfg.Engines.Bodies, nil
 	}
-	return s.providerOf(ctx, name)
+	return provider, nil
 }
 
 // providerOf is the provider the workspace name is at: the installation's, and where that holds none,
@@ -62,6 +75,12 @@ func (s *service) providerOf(ctx context.Context, name workspace.Name) (string, 
 	if len(s.cfg.Places) == 1 {
 		return s.cfg.Provider, nil
 	}
+	provider, _, err := s.heldAt(ctx, name)
+	return provider, err
+}
+
+// heldAt is the provider that holds the workspace name, and the installation's and false where none does.
+func (s *service) heldAt(ctx context.Context, name workspace.Name) (string, bool, error) {
 	providers := []string{s.cfg.Provider}
 	for _, provider := range s.providers() {
 		if provider != s.cfg.Provider {
@@ -72,12 +91,12 @@ func (s *service) providerOf(ctx context.Context, name workspace.Name) (string, 
 		_, err := s.cfg.Places[provider].Provider.Get(ctx, name)
 		switch {
 		case err == nil:
-			return provider, nil
+			return provider, true, nil
 		case !errors.Is(err, workspace.ErrNotFound):
-			return "", providerError(err)
+			return "", false, providerError(err)
 		}
 	}
-	return s.cfg.Provider, nil
+	return s.cfg.Provider, false, nil
 }
 
 // resourcesOf are the resources the workspace at t is acquired with: what the Bot asks, and the

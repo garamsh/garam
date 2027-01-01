@@ -22,3 +22,10 @@ func TestReady_BelievesAWordOfThisDeclarationAndThisEngineAlone(t *testing.T) {
 	assert.False(t, enginechange.Ready(said, 4, adam))
 	assert.Equal(t, []metav1.Condition{other}, enginechange.WithWord(said, 4, ""))
 }
+
+func TestNow_IsAGenerationAndNothingElse(t *testing.T) {
+	for raw, want := range map[string]int64{"7": 7, "": 0, "true": 0, "7.0": 0, " 7": 0} {
+		assert.Equal(t, want, enginechange.Now(map[string]string{enginechange.AnnotationNow: raw}), raw)
+	}
+	assert.Zero(t, enginechange.Now(nil))
+}

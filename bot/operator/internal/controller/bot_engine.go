@@ -29,7 +29,8 @@ func (r *BotReconciler) botFileNameOf(engine string) string {
 // asRun is bot as its process is to run it: as it is declared, and as it was last run while the declaration
 // changes the engine to or from the body and the connector has not said that it may (bot ADR 0153 decision 14).
 func (r *BotReconciler) asRun(ctx context.Context, bot *botv1.Bot) (*botv1.Bot, error) {
-	if r.Bodies == nil {
+	if r.Bodies == nil || len(bot.Spec.Workspaces) == 0 {
+		// Without a workspace no engine runs, and none has a run to end.
 		return bot, nil
 	}
 	set := &appsv1.StatefulSet{}
@@ -63,6 +64,23 @@ func (r *BotReconciler) asRun(ctx context.Context, bot *botv1.Bot) (*botv1.Bot, 
 		held.Spec.Agent.Harness, held.Generation = engine, bot.Status.ObservedGeneration
 	}
 	return held, nil
+}
+
+// engineNote is what the Running condition adds of the engine of bot while ran is run in its place: that its change
+// waits, and that it declares the body without the workspace it runs beside (bot ADR 0153 decisions 2 and 14).
+func (r *BotReconciler) engineNote(bot, ran *botv1.Bot) string {
+	from, to := ran.Spec.Agent.Harness, bot.Spec.Agent.Harness
+	switch {
+	case r.Bodies != nil && to == enginechange.Body && len(bot.Spec.Workspaces) == 0:
+		return " The harness " + to + " is unsupported here: it runs beside the bot's workspace, and the Bot declares none."
+	case from == to:
+		return ""
+	}
+	if waiting := enginechange.Waiting(bot.Status.Conditions); waiting != "" {
+		return " " + waiting
+	}
+	return fmt.Sprintf(" The engine of the bot's process is still %s. It changes to %s, with the rest of the declaration, once "+
+		"the bot is between two runs.", from, to)
 }
 
 // heldBot is the Bot in the Bot file its process on engine runs, and nil where there is none that can be read.

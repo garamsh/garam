@@ -216,7 +216,11 @@ type service struct {
 	dials      *dials
 	reads      *reads
 	sweeper    *sweeper
-	unnamed    *unnamed
+	// calls are those served now, and settled the workspace the last pass over the Bots' engines came to, empty
+	// where it came to all.
+	calls   *calls
+	settled workspace.Name
+	unnamed *unnamed
 	// pinsFailed is whether the last recheck of the pins failed.
 	pinsFailed atomic.Bool
 }
@@ -303,6 +307,7 @@ func NewService(cfg Config) (Service, error) {
 		dials:      newDials(cfg.MaxDials, cfg.Now),
 		reads:      newReads(),
 		sweeper:    newSweeper(),
+		calls:      newCalls(),
 		unnamed:    newUnnamed(),
 	}, nil
 }

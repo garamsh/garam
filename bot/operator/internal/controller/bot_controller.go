@@ -215,7 +215,7 @@ func (r *BotReconciler) Reconcile(ctx context.Context, req ctrl.Request) (result
 	} else if !metav1.IsControlledBy(pod, set) {
 		pod = nil
 	}
-	setRunning(bot, ran.Generation, pod, set.Spec.Template.Annotations[annotationBotDigest])
+	setRunning(bot, ran.Generation, pod, set.Spec.Template.Annotations[annotationBotDigest], r.engineNote(bot, ran))
 	return r.refresh(), r.writeBotStatus(ctx, bot)
 }
 

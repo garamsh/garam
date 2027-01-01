@@ -3,6 +3,7 @@ package enginechange_test
 import (
 	"errors"
 	"fmt"
+	"maps"
 
 	"github.com/stretchr/testify/assert"
 
@@ -22,6 +23,40 @@ var (
 	errGone = errors.New("the process is gone")
 	errAway = errors.New("the connector is away")
 )
+
+// begin tells garam that t has begun where it is work that starts by itself.
+func (t *turn) begin(do func(func())) {
+	if t.itself {
+		do(func() { t.begun = true })
+	}
+}
+
+// openWay asks the connector for way, which no way of another engine may be beside.
+func (w *world) openWay(call enginechange.Call, way, run string) error {
+	err := w.connector.Open(w.ctx, call, way, run)
+	if err != nil {
+		return err
+	}
+	for other, engine := range w.ways {
+		assert.Equal(w.t, call.Engine, engine, "%s opens beside %s of another engine", way, other)
+	}
+	w.ways[way] = call.Engine
+
+	return nil
+}
+
+// hang begins t on an engine that never ends it. One given a run again that it has goes on with it, and does not
+// begin it anew.
+func (w *world) hang(t *turn, session map[string]string, do func(func())) {
+	hung := t.name + " hangs"
+	if session[hung] != "" {
+		return
+	}
+	do(func() {
+		w.done[t.name]++
+		session[hung] = "yes"
+	})
+}
 
 // live is the bot's program as internal/bot runs it: it polls garam, ends the ways of before, opens one for the run
 // and asks again until it has it, gives the turn to the engine, answers it, and ends the way. Its next poll
@@ -67,6 +102,7 @@ func (w *world) live(p *process, yield func(struct{}) bool) {
 				}
 				answer := w.connector.Called(w.ctx, call)
 				if answer == nil {
+					w.runs = true // as it is acquired
 					answer = what(call)
 				}
 				err = answer
@@ -76,7 +112,7 @@ func (w *world) live(p *process, yield func(struct{}) bool) {
 		return err
 	}
 	open := func(way, run string) error {
-		return ask(func(call enginechange.Call) error { return w.connector.Open(w.ctx, call, way, run) })
+		return ask(func(call enginechange.Call) error { return w.openWay(call, way, run) })
 	}
 	for ask(func(enginechange.Call) error { return nil }) != nil {
 		wait(1)
@@ -92,7 +128,10 @@ func (w *world) live(p *process, yield func(struct{}) bool) {
 		if !cleared {
 			ending = ""
 		}
-		err := ask(func(call enginechange.Call) error { return w.connector.Ended(w.ctx, call, ending) })
+		err := ask(func(call enginechange.Call) error {
+			maps.DeleteFunc(w.ways, func(way, _ string) bool { return ending == "" || way == ending })
+			return w.connector.Ended(w.ctx, call, ending)
+		})
 		if err == nil {
 			cleared, way = true, ""
 		}
@@ -100,6 +139,10 @@ func (w *world) live(p *process, yield func(struct{}) bool) {
 		return err
 	}
 	for {
+		if !w.plan.inRun && w.broken(p) {
+			_ = ask(func(enginechange.Call) error { return nil })
+			continue
+		}
 		t := w.garam.poll(w.now, done)
 		done = nil
 		if t == nil {
@@ -124,13 +167,18 @@ func (w *world) live(p *process, yield func(struct{}) bool) {
 			wait(1)
 		}
 		p.running = t
-		if t.itself {
-			do(func() { t.begun = true })
-		}
+		t.begin(do)
 		session := w.sessions[p.engine]
 		if session == nil {
 			session = map[string]string{}
 			w.sessions[p.engine] = session
+		}
+		if w.broken(p) {
+			w.hang(t, session, do)
+			for {
+				_ = open(way, run)
+				wait(renewing)
+			}
 		}
 		if session[t.name] == "" {
 			do(func() {
@@ -142,12 +190,8 @@ func (w *world) live(p *process, yield func(struct{}) bool) {
 				assert.NotErrorIs(w.t, open(way, run), enginechange.ErrWait, "a way in hand was refused")
 			}
 		}
-		for range answers {
-			taken := false
+		for taken, tries := false, 0; !taken && tries < answers; tries++ {
 			do(func() { taken = w.garam.answer(w.now, t, session[t.name]) })
-			if taken {
-				break
-			}
 		}
 		done = t
 		p.running = nil

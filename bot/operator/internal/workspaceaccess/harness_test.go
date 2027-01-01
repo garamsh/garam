@@ -486,13 +486,13 @@ func newHarness(t *testing.T, o options) *harness {
 		places[otherPlace] = other
 	}
 	var engines *workspaceaccess.Engines
-	pluginsEvery := time.Duration(0)
+	passes := time.Duration(0)
 	if o.engines != nil {
 		body := place
 		body.Boxes = &boxes{}
 		places[bodyPlace] = body
 		engines = &workspaceaccess.Engines{Change: o.engines, Bodies: bodyPlace, Computers: podProvider}
-		pluginsEvery = 20 * time.Millisecond
+		passes = pluginsEvery
 	}
 	if o.madeAt != "" {
 		madeAt = o.madeAt
@@ -512,7 +512,7 @@ func newHarness(t *testing.T, o options) *harness {
 		Namespaces: []string{watched}, Origins: []string{h.server.URL},
 		Keys: h.api, Pods: h.api, Bots: h.namespaces, LiveBots: h.namespaces, Pins: o.pins,
 		Hosts: o.hosts, AvailabilityEvery: 20 * time.Millisecond,
-		Places: places, Provider: madeAt, DefaultResources: defaults, Engines: engines, PluginsEvery: pluginsEvery,
+		Places: places, Provider: madeAt, DefaultResources: defaults, Engines: engines, PluginsEvery: passes,
 		PlaceAudiences: o.placeAudiences, Principal: principal,
 		Images:   map[string]string{harnessName: image, enginechange.Body: image},
 		MaxDials: o.maxDials, BindingFresh: o.bindingFresh, Recheck: 20 * time.Millisecond, DialTimeout: o.dialTimeout,
@@ -536,6 +536,7 @@ func (h *harness) botIn(namespace string) workspaceaccess.Declared {
 	// It reaches its model with an API key, so it allows its harness a paid key (ACCT-2).
 	declared := workspaceaccess.Declared{
 		UID: "bot-" + rand.Text(), Harness: harnessName, Tools: []string{"github"}, PaidKeys: true,
+		First:       "main",
 		Attachments: map[string]workspaceaccess.Attachment{"main": {}},
 	}
 	h.namespaces.mu.Lock()

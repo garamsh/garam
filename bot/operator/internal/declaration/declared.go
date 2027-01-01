@@ -10,6 +10,7 @@ import (
 
 	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/garamsh/garam/bot/api/declaration/v1alpha1/manifest"
+	"github.com/garamsh/garam/bot/operator/internal/enginechange"
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -174,6 +175,9 @@ func applyObject(record string, d declared, parsed manifest.Object) (*unstructur
 	// The annotation is the connector's to write: a declaration's own is dropped, so no declaration names
 	// the trace the operator continues.
 	delete(annotations, AnnotationTraceparent)
+	// Nor does one have a bot's engine changed in the middle of a run, which is the cluster's administrator's to
+	// ask for.
+	delete(annotations, enginechange.AnnotationNow)
 	if d.traceparent != "" {
 		annotations[AnnotationTraceparent] = d.traceparent
 	}

@@ -9,13 +9,18 @@ import (
 	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/garamsh/garam/bot/operator/internal/enginechange"
 	appsv1 "k8s.io/api/apps/v1"
+	authorizationv1 "k8s.io/api/authorization/v1"
 	corev1 "k8s.io/api/core/v1"
+	rbacv1 "k8s.io/api/rbac/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 const otherHarness = "codex"
+
+// mainWorkspace is the workspace mira works in.
+var mainWorkspace = botv1.WorkspaceAttachment{Name: "main", Template: &botv1.WorkspaceTemplate{Lifetime: botv1.LifetimeBot}}
 
 // declare has mira of namespace declare harness.
 func declare(namespace, harness string) {
@@ -71,6 +76,7 @@ var _ = Describe("Bot engine", func() {
 		publishTrust(botTrustBundle)
 		namespace = newBotNamespace(botRelease, nil)
 		bot = createMira(namespace)
+		updateMira(namespace, func(bot *botv1.Bot) { bot.Spec.Workspaces = []botv1.WorkspaceAttachment{mainWorkspace} })
 		r = newBotReconciler()
 		r.Bodies = k8sClient
 	})
@@ -130,6 +136,78 @@ var _ = Describe("Bot engine", func() {
 		Entry("to the body", toolBotHarness, enginechange.Body, botFileName, bodyBotFileName),
 		Entry("from the body", enginechange.Body, toolBotHarness, bodyBotFileName, botFileName),
 	)
+
+	It("says in the Running condition that the change waits, and what an administrator's waits for", func() {
+		reconcileBot(r, bot)
+		Expect(runningOf(namespace, "mira").Message).NotTo(ContainSubstring("engine"))
+		declare(namespace, enginechange.Body)
+		reconcileBot(r, bot)
+		Expect(runningOf(namespace, "mira").Message).To(ContainSubstring(
+			"is still " + toolBotHarness + ". It changes to " + enginechange.Body))
+
+		held := getIn(namespace, "mira", &botv1.Bot{})
+		held.Status.Conditions = enginechange.WithWaiting(held.Status.Conditions, held.Generation, "It waits for a Pod.")
+		Expect(k8sClient.Status().Update(ctx, held)).To(Succeed())
+		reconcileBot(r, bot)
+		Expect(runningOf(namespace, "mira").Message).To(HaveSuffix(" It waits for a Pod."))
+		engine, _ := engineOf(namespace)
+		Expect(engine).To(Equal(toolBotHarness), "what it waits for is no word")
+
+		say(namespace, enginechange.Body, held.Generation)
+		reconcileBot(r, bot)
+		Expect(runningOf(namespace, "mira").Message).NotTo(ContainSubstring("engine"))
+	})
+
+	It("holds no Bot without a workspace, and says that the body is unsupported for it", func() {
+		updateMira(namespace, func(bot *botv1.Bot) { bot.Spec.Workspaces = nil })
+		reconcileBot(r, bot)
+		declare(namespace, enginechange.Body)
+		reconcileBot(r, bot)
+		engine, _ := engineOf(namespace)
+		Expect(engine).To(Equal(enginechange.Body), "no other engine is run in its place")
+		Expect(runningOf(namespace, "mira").Message).To(ContainSubstring("unsupported"))
+		held := getIn(namespace, "mira", &botv1.Bot{})
+		Expect(held.Status.ObservedGeneration).To(Equal(held.Generation))
+
+		declare(namespace, toolBotHarness)
+		reconcileBot(r, bot)
+		engine, _ = engineOf(namespace)
+		Expect(engine).To(Equal(toolBotHarness))
+		Expect(runningOf(namespace, "mira").Message).NotTo(ContainSubstring("unsupported"))
+	})
+
+	It("gives a Bot's own ServiceAccount no right to have its engine changed at once", func() {
+		declare(namespace, enginechange.Body)
+		reconcileBot(r, bot)
+		account := getIn(namespace, "mira", &corev1.ServiceAccount{})
+		may := func(user, verb, subresource string) bool {
+			review := &authorizationv1.SubjectAccessReview{Spec: authorizationv1.SubjectAccessReviewSpec{
+				User: user, Groups: []string{"system:serviceaccounts", "system:serviceaccounts:" + namespace, "system:authenticated"},
+				ResourceAttributes: &authorizationv1.ResourceAttributes{
+					Namespace: namespace, Name: "mira", Group: botv1.GroupVersion.Group, Resource: "bots", Subresource: subresource, Verb: verb,
+				},
+			}}
+			Expect(k8sClient.Create(ctx, review)).To(Succeed())
+			return review.Status.Allowed
+		}
+		user := "system:serviceaccount:" + namespace + ":" + account.Name
+		for _, verb := range []string{"create", "update", "patch", "delete"} {
+			Expect(may(user, verb, "")).To(BeFalse(), verb)
+			Expect(may(user, verb, "status")).To(BeFalse(), verb+" its status")
+		}
+
+		writer := metav1.ObjectMeta{Namespace: namespace, Name: "bot-writer"}
+		role := &rbacv1.Role{ObjectMeta: writer, Rules: []rbacv1.PolicyRule{{
+			APIGroups: []string{botv1.GroupVersion.Group}, Resources: []string{"bots"}, Verbs: []string{"patch"},
+		}}}
+		Expect(k8sClient.Create(ctx, role)).To(Succeed())
+		Expect(k8sClient.Create(ctx, &rbacv1.RoleBinding{
+			ObjectMeta: writer,
+			RoleRef:    rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "Role", Name: writer.Name},
+			Subjects:   []rbacv1.Subject{{Kind: rbacv1.UserKind, APIGroup: rbacv1.GroupName, Name: "an-administrator"}},
+		})).To(Succeed())
+		Eventually(func() bool { return may("an-administrator", "patch", "") }).Should(BeTrue(), "control: the API server asks for the right")
+	})
 
 	It("waits for no word between two engines that are no body", func() {
 		reconcileBot(r, bot)

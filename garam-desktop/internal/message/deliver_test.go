@@ -113,6 +113,11 @@ type hub struct {
 	boundless bool
 	// onKey and givenKey are what the bot's engine runs on and was given.
 	onKey, givenKey bool
+	// workWaits says that work given to a bot is about to start, and
+	// workLate that it is late.
+	workWaits, workLate bool
+	// told is what a turn is told as it begins, by its identifier.
+	told map[string]string
 	// unreadable fails every read of a bot's suggestion setting.
 	unreadable error
 	// stops counts the stops asked of the daemon.
@@ -230,6 +235,8 @@ func (h *hub) start(t *testing.T) {
 		}))
 	h.Service = message.NewService(settings{kept, h}, participants, h.permissions, h, h.now, message.WithRegistrar(&h.applications),
 		message.WithRuns(h.runs),
+		message.WithTold(func(bot, turn string) string { return h.told[bot+" "+turn] }),
+		message.WithGivenWaiting(func(string) (bool, bool) { return h.workWaits, h.workLate }),
 		message.WithOwnerName(func(context.Context) string { return h.signedIn }),
 		message.WithKeptHere(func(_ context.Context, bot string) (bool, error) { return h.keptHere == bot, h.keptUnknown }),
 		message.WithEngines(h),

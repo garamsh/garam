@@ -41,14 +41,18 @@ func (m Message) turnOfChat() bool {
 // A bot at a daemon that continues none is given the message alone, as
 // every other task is.
 func (s *service) converse(ctx context.Context, task Task, given *Given) error {
-	if !task.Message.turnOfChat() {
+	apart := task.Message.givenApart()
+	if !apart && !task.Message.turnOfChat() {
 		return nil
 	}
 	continues, err := s.bots.Converses(ctx)
 	if err != nil || !continues {
 		return err
 	}
-	name, err := s.repository.ChatConversation(ctx, task.Bot, rand.Text())
+	if apart {
+		return s.converseGiven(ctx, task, given)
+	}
+	name, err := s.repository.ChatConversation(ctx, task.Message.Chat, rand.Text())
 	if err != nil {
 		return err
 	}

@@ -338,7 +338,7 @@ func (r *Repository) DropWakeEvents(ctx context.Context, ids []int64) error {
 // AddWake implements message.Repository.
 func (r *Repository) AddWake(ctx context.Context, m message.Message, events []int64, senders []string) error {
 	err := r.write(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, insert, values(m)...); err != nil {
+		if err := insertMessage(ctx, tx, m, ""); err != nil {
 			return err
 		}
 		if err := addTask(ctx, tx, m.ID, m.Recipient); err != nil {

@@ -31,6 +31,8 @@ type messages struct {
 	happened []string
 	// woken says the turn is one a wake started.
 	woken bool
+	// work says the turn is of work given to the bot.
+	work bool
 	// turns are the turns marked, by bot and task, and items what was.
 	turns, items map[string]message.Marks
 	// markFails is what keeping an item's mark answers.
@@ -159,6 +161,10 @@ func (m *messages) AskersOf(_ context.Context, _, ref string) ([]string, error) 
 
 func (m *messages) Woken(context.Context, string, string) (bool, error) {
 	return m.woken, nil
+}
+
+func (m *messages) GivenWork(context.Context, string, string) (bool, error) {
+	return m.work, nil
 }
 
 func (m *messages) ItemsMarked(_ context.Context, items []string) (message.Marks, error) {

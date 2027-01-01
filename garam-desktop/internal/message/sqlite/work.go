@@ -51,8 +51,20 @@ func (r *Repository) StopsOwed(ctx context.Context) ([]message.Task, error) {
 
 // Ended implements message.Repository.
 func (r *Repository) Ended(ctx context.Context, id string, at time.Time) error {
-	return r.set(ctx, "record the task's end", "UPDATE tasks SET ended_at = ? WHERE message = ? AND ended_at IS NULL",
-		at.UnixMilli(), id)
+	err := r.write(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, "UPDATE tasks SET ended_at = ? WHERE message = ? AND ended_at IS NULL",
+			at.UnixMilli(), id); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx,
+			"UPDATE chats SET turned_at = max(turned_at, ?) WHERE id = (SELECT chat FROM messages WHERE id = ?)",
+			at.UnixMilli(), id)
+		return err
+	})
+	if err != nil {
+		return fmt.Errorf("record the task's end: %w", err)
+	}
+	return nil
 }
 
 // set runs one statement that keeps something of a task.
@@ -209,8 +221,8 @@ func (r *Repository) Works(ctx context.Context, since time.Time) ([]message.Work
 }
 
 // ChatWorks implements message.Repository.
-func (r *Repository) ChatWorks(ctx context.Context, bot string) ([]message.Work, error) {
-	return r.works(ctx, "t.bot = ?", bot)
+func (r *Repository) ChatWorks(ctx context.Context, id string) ([]message.Work, error) {
+	return r.works(ctx, "m.chat = ?1 OR (m.chat IS NULL AND t.bot = ?1)", id)
 }
 
 // WorksOf implements message.Repository.
@@ -225,7 +237,7 @@ func (r *Repository) WorksOf(ctx context.Context, messages []string) ([]message.
 // works answers the works where holds, in the order of their messages.
 func (r *Repository) works(ctx context.Context, where string, args ...any) (all []message.Work, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT t.message, t.bot, t.state, t.stop, t.started_at, t.ended_at, t.news_at, "+
+		"SELECT t.message, t.bot, COALESCE(m.chat, ''), t.state, t.stop, t.started_at, t.ended_at, t.news_at, "+
 			"t.work_name, t.work_done, t.work_total, t.steps_total "+
 			"FROM tasks t JOIN messages m ON m.id = t.message WHERE "+where+" ORDER BY m.seq", args...)
 	if err != nil {
@@ -238,7 +250,7 @@ func (r *Repository) works(ctx context.Context, where string, args ...any) (all 
 		var state message.TaskState
 		var stop bool
 		var started, ended, news sql.NullInt64
-		if err := rows.Scan(&w.Message, &w.Bot, &state, &stop, &started, &ended, &news,
+		if err := rows.Scan(&w.Message, &w.Bot, &w.Chat, &state, &stop, &started, &ended, &news,
 			&w.Name, &w.Done, &w.Total, &w.Steps); err != nil {
 			return nil, fmt.Errorf("list the works: %w", err)
 		}

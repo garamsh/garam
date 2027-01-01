@@ -385,6 +385,48 @@ export interface FileInfo {
 }
 
 /**
+ * GivenWork is what waited in a bot's Inbox at its organization and
+ * began a turn (ADR-0481).
+ */
+export interface GivenWork {
+    /**
+     * Thing is the link of what the work is about, and On what that is,
+     * one of [GivenTask] and [GivenPage].
+     */
+    "thing"?: string;
+    "on"?: string;
+
+    /**
+     * Changes and Comments count what happened to it.
+     */
+    "changes"?: number;
+    "comments"?: number;
+
+    /**
+     * Calls are garam's IDs of the answered calls of a tool of the
+     * organization.
+     */
+    "calls"?: string[] | null;
+
+    /**
+     * Conversation is garam's name for the conversation it goes on in.
+     */
+    "conversation"?: string;
+
+    /**
+     * Owners says it is what the bot asked for in the chat with its
+     * owner, so that it is a turn of that chat.
+     */
+    "owners"?: boolean;
+
+    /**
+     * Late says it waited so long that it goes before the owner's own
+     * words.
+     */
+    "late"?: boolean;
+}
+
+/**
  * Kind says whether a message wakes its recipient.
  */
 export enum Kind {
@@ -826,6 +868,12 @@ export interface Woke {
      * isolated was switched. A line that holds them gives no task.
      */
     "switched"?: SwitchedWait[] | null;
+
+    /**
+     * Given is the given work the line is of, where it is of one: the rest
+     * is empty then.
+     */
+    "given"?: GivenWork | null;
 
     /**
      * Stopped says the bot started on none of it, as the owner's stop

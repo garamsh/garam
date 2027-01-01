@@ -51,17 +51,25 @@ func (r *Repository) Add(ctx context.Context, row ask.Row, withdraw bool) error 
 		return errorx.Wrap(err, "keep the card")
 	}
 	err = r.write(ctx, func(tx *sql.Tx) error {
+		// A card is in the chat of the turn that asked, and else in the
+		// bot's first chat. A chat has one open question.
+		var chat string
+		if err := tx.QueryRowContext(ctx,
+			"SELECT COALESCE((SELECT c.id FROM messages m JOIN chats c ON c.id = m.chat WHERE m.id = ?1 AND c.bot = ?2), ?2)",
+			row.Task, row.Bot).Scan(&chat); err != nil {
+			return err
+		}
 		if withdraw {
 			if _, err := tx.ExecContext(ctx,
-				"UPDATE cards SET state = ? WHERE bot = ? AND state = ? AND kind NOT IN (?, ?)",
-				card.StateWithdrawn, row.Bot, card.StateOpen, card.KindSend, card.KindCall); err != nil {
+				"UPDATE cards SET state = ? WHERE chat = ? AND state = ? AND kind NOT IN (?, ?)",
+				card.StateWithdrawn, chat, card.StateOpen, card.KindSend, card.KindCall); err != nil {
 				return err
 			}
 		}
 		_, err := tx.ExecContext(ctx,
-			"INSERT INTO cards ("+columns+") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, 0, ?, 0, 0, '', '')",
+			"INSERT INTO cards ("+columns+", chat) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, 0, ?, 0, 0, '', '', ?)",
 			row.ID, row.Bot, row.Task, row.Kind, row.Message, string(choices), string(facts), row.Effect,
-			row.Revision, row.State, row.RefKind, row.Ref, row.AskedAt.UnixMilli())
+			row.Revision, row.State, row.RefKind, row.Ref, row.AskedAt.UnixMilli(), chat)
 		return err
 	})
 	if err != nil {

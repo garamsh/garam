@@ -24,6 +24,7 @@ export type {
     Event,
     Failure,
     FileInfo,
+    GivenWork,
     Mail,
     Message,
     Offer,

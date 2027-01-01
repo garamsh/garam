@@ -1399,10 +1399,10 @@ refuse such a bot when they are built (decision 16).
     and all a turn writes by a hub tool once one gave it outside
     content, comments and meetings among them. Only the owner's own
     written words lift it.
-  - A bot registered with an organization is not woken yet. Decided:
-    what its own organization gives it starts it, once its owner turns
-    that on here for the senders they choose
-    ([ADR-0481](./adr/0481-work-given-inside-an-organization-starts-its-bot-with-the-bots-own-tools-as-far-as-who-asked-may-and-outside-words-stay-restricted.md)).
+  - A bot registered with an organization is woken by none of these.
+    What its own organization gives it starts it, once its owner turns
+    that on for those they choose ("A registered bot starts on what it
+    is given" below).
     A message between the owner's bots goes with no allow
     ([ADR-0453](./adr/0453-a-letter-between-the-owners-bots-on-one-pc-goes-with-no-allow.md)).
   - A wait is one wake for a time, a pull request or a CI run: 7 days,
@@ -1863,8 +1863,8 @@ hub decides is how a bot reaches them:
   one in place of a schedule, as a restricted task that reads the pages
   the owner picked in it, decided and not built
   ([ADR-0482](./adr/0482-a-bot-may-have-an-address-on-its-organizations-own-email-domain-what-comes-to-it-is-outside-words-and-what-it-sends-goes-at-once-or-by-a-persons-press.md)).
-  A wake by a change in the Inbox or the end of a
-  wait is decided and not built (§Chat, mail and permission).
+  Another wake by a change in the Inbox or by the end
+  of a wait is decided and not built (§Chat, mail and permission).
 - **A request from outside is read by a confined Bot**
   ([ADR-0428](./adr/0428-an-automation-may-be-started-by-a-signed-request-from-outside-that-garam-holds-sealed-for-the-pc-and-a-confined-bot-reads-as-material.md)).
   It is an automation's firing that
@@ -2615,7 +2615,49 @@ it, and ends it with the turn.
   Where garam begins none, nothing is done and a held action stays held.
 - What a screen shows the owner of a page, a comment or a contact is
   read with the owner's session, never as the bot.
+- The tools of the organization's connections are put on the bot before
+  its turn is given, for ten seconds at most. Where they do not come, the
+  turn opens with garam's line that some may be missing.
 - A personal bot has no run.
+
+**A registered bot starts on what it is given**
+([ADR-0481](./adr/0481-work-given-inside-an-organization-starts-its-bot-with-the-bots-own-tools-as-far-as-who-asked-may-and-outside-words-stay-restricted.md)
+decisions 5, 9, 11 and 15). `internal/givenwork/` reads the rows of the
+bot's Inbox at its organization and asks garam for a run of them
+(`beginBotRun` with `rows`), and the bot has one turn for that run.
+
+- What starts it: a task given, given back, finished or answered, or
+  opened again; a comment on a task of its, and one on a page that
+  mentions it; the answer to a call of a tool of the organization. A row
+  with outside words starts nothing, and neither does a message, an
+  automation's or a wait's.
+- It is off until the bot's owner turns it on in the bot's settings,
+  under Access, for everybody who may write to the bot or for the
+  people, teams and bots they choose (`given_work`). Of a bot's work the
+  people who asked that bot are looked at too. While it is off the rows
+  stay in the Inbox, and the owner is told once that they wait. What the
+  owner gives the bot in a task starts it whatever is set.
+- The setting holds for the engine and the sign-in or the key that the
+  bot had when it was turned on. With another it is off again. A bot
+  that runs without isolation is started on nothing.
+- The turn is told with one line that counts what waits and holds none
+  of its words. It is in a conversation of its own for each piece of
+  work, and in the owner's chat where it goes on with a call the owner
+  asked for there.
+- Such a turn is given no mail, and nothing else that bears the mark of
+  outside content, by any tool; what the organization keeps at garam is
+  judged there, by the run. The tool says that it came from outside, for
+  the bot to tell who asked.
+- It goes after the owner's words and before what began by itself, and
+  before the owner's words too once it waited 30 minutes. It is at work
+  an hour at most. One cut off partway is not done again by itself.
+- garam counts the limits. Work that it refuses for now, or that did not
+  start, rests for a minute, twice as long each time, to an hour.
+- The rows of a run are kept with it (`bot_runs`), so the same work is
+  begun once over a restart. garam lets the rows of a run that did not
+  begin wait again.
+- A garam from before such runs, and one that cannot be reached, start
+  nothing, and the rows wait.
 [ADR-0367](./adr/0367-a-bots-token-is-obtained-by-its-device-and-held-by-its-egress-gateway-a-device-is-a-session-or-an-instance-bound-to-a-key-and-each-bot-has-its-own-gateway-sockets.md)
 decides what replaces them, and garam-server ADR-0362 what the issuer
 signs.

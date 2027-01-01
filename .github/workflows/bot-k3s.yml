@@ -74,6 +74,8 @@ jobs:
         run: sudo env "PATH=$PATH" operator/test/k3s/move.sh
       - name: The engine changes in the middle of a run
         run: sudo env "PATH=$PATH" operator/test/k3s/change.sh
+      - name: A command left running ends with its turn
+        run: sudo env "PATH=$PATH" operator/test/k3s/left.sh
       - name: A body keeps to its addresses and its key
         run: sudo env "PATH=$PATH" operator/test/k3s/body.sh "$PWD/operator/bin/helm"
       - name: Print what a failure is read from

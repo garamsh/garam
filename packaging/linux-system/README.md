@@ -96,7 +96,8 @@ Launchpad, and holds each file to the hashes of its `.dsc`; one that cannot be h
 not removed while a system that holds its package can be had.
 
 `oldest` is written in the file of that name here, and a change raises it where an older system is not to
-run. `oldestApp` is in `oldest-app`, and a change raises it where the units of a system need a newer
+run. A change that raises the form of a disk of garam's Linux raises `oldest` to its system: an older
+one leaves the disk as it is and brings no daemon up. `oldestApp` is in `oldest-app`, and a change raises it where the units of a system need a newer
 daemon than an older app brings. A list is published only where its `number` is above the published one's,
 its `snapshot`, `oldest` and `release` are not before, and its `snapshot` is not after it was made. A
 development build or a candidate publishes only until a release has.
@@ -127,7 +128,8 @@ The first released app fixes these.
   the list is kept. Where it cannot be read the kept list's number counts, and where neither can, no list
   is taken.
 - **Which files.** The kernel and the initial RAM disk start from copies that were made as their hashes were
-  checked and that have no path. The app keeps the system it has and the one before, and removes older ones.
+  checked and that have no path. The app keeps the system it has and the one before, and removes older ones, but never one that a
+  machine runs. One older than `oldest` is not kept to go back to.
 - **Which system.** An app older than `oldestApp` takes no system from the list.
 - **Sizes.** The app sets a largest size for `list.json`, for each file and for each unpacked file, and
   stops reading a file at its listed size.

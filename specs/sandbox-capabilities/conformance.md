@@ -111,6 +111,7 @@ An implementation conforms to spec version X when it passes every statement for 
 - **EGR-11.** A name that is in both `routes` and `connections` of one policy has nothing put in.
 - **EGR-12.** A `ModelProvider` whose Secret or key is missing is `Ready` `False` with `KeyMissing`, one the implementation cannot use is `Rejected`, and neither condition holds a value or a part of one.
 - **EGR-13.** A Pod whose policy names a `ModelProvider` in `routes`, and neither its host in `hosts` nor `internet`, does not reach that host itself, and its request at the LLM listener is answered.
+- **EGR-14.** A Pod whose policy's `hosts` names an IPv4 address and port reaches that address on that port, and that entry opens no other port of the address. Where the address is of the table of [`internet-egress`](capabilities.md#internet-egress), INET-6 holds for it.
 
 ## internet-egress (INET)
 

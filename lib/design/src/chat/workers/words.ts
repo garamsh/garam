@@ -16,7 +16,19 @@ export type WorkerWord =
   | "worker.cancel"
   | "worker.split"
   | "worker.split.count"
+  | "worker.work"
+  | "worker.progress"
+  | "worker.result"
+  | "worker.secrets"
+  | "worker.connectors"
+  | "worker.question"
+  | "worker.tell"
+  | "worker.quote"
   | "worker.files"
+  | "worker.files.kept"
+  | "worker.files.delete"
+  | "worker.files.title"
+  | "worker.files.line"
   | `worker.state.${"working" | "waiting" | "asking" | "done" | "failed" | "stopped" | "dismissed"}`
   | `worker.waits.${"room" | "usage_limit" | "usage_limit_until" | "sign_in" | "stop_switch" | "lead_stopped"}`
   | `worker.failed.${"memory" | "too_long" | "engine" | "key_limit" | "unknown" | "said"}`

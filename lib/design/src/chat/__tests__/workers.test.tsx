@@ -3,7 +3,8 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { WorkerList, WorkersLine } from "../workers/list";
-import type { Worker } from "../workers/model";
+import type { Worker, WorkerDetail } from "../workers/model";
+import { WorkerView } from "../workers/view";
 import { type WorkerSay, whyLine } from "../workers/words";
 import type { Say } from "../words";
 
@@ -151,6 +152,101 @@ describe("why a worker stands so", () => {
       "worker.dismissed.idle 로아/가",
     );
     expect(line({ state: "done" })).toBeUndefined();
+  });
+});
+
+const detail = (over: Partial<WorkerDetail> = {}): WorkerDetail => ({
+  ...worker("안내문", { workedMs: 12_000 }),
+  work: "행사 안내문을 씁니다.",
+  steps: [
+    {
+      id: "s2",
+      label: "초안 쓰기",
+      state: "running",
+      startedAt: ago(100),
+    },
+    {
+      id: "s1",
+      label: "작년 글 읽기",
+      state: "done",
+      startedAt: ago(200),
+      endedAt: ago(197),
+    },
+  ],
+  questions: [
+    { id: "q", text: "몇 시인가요?", asked: ago(150), answer: "11시" },
+  ],
+  given: [
+    { id: "1", kind: "secret", name: "사진 저장소" },
+    { id: "2", kind: "connector", name: "메일" },
+  ],
+  ...over,
+});
+
+function view(over: Partial<WorkerDetail> = {}) {
+  const props = {
+    stop: vi.fn(),
+    tell: vi.fn(),
+    removeFiles: vi.fn(),
+    close: vi.fn(),
+  };
+  render(
+    <WorkerView
+      {...words}
+      {...props}
+      worker={detail(over)}
+      closeLabel="close"
+      size={(bytes) => `${bytes}B`}
+    />,
+  );
+  return props;
+}
+
+describe("a worker opened", () => {
+  test("lists steps and questions in the order they came, and what it was given by name", () => {
+    view();
+    const progress = screen.getByRole("region", { name: "worker.progress" });
+    const text = progress.textContent ?? "";
+    expect(text.indexOf("작년 글 읽기")).toBeLessThan(
+      text.indexOf("몇 시인가요?"),
+    );
+    expect(text.indexOf("몇 시인가요?")).toBeLessThan(
+      text.indexOf("초안 쓰기"),
+    );
+    expect(
+      screen.getByRole("region", { name: "worker.secrets" }).textContent,
+    ).toContain("사진 저장소");
+    expect(
+      screen.getByRole("region", { name: "worker.connectors" }).textContent,
+    ).toContain("메일");
+  });
+
+  test("stops a worker at work and puts it over the next message", () => {
+    const { stop, tell } = view();
+    fireEvent.click(button("worker.stop"));
+    fireEvent.click(button("worker.tell 로아/가"));
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(tell).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  test("offers neither stop nor word about one that was let go", () => {
+    view({ state: "dismissed", why: "lead" });
+    absent("worker.stop");
+    absent(/worker\.tell/);
+  });
+
+  test("deletes the files left only after asking", () => {
+    const { removeFiles } = view({
+      state: "dismissed",
+      why: "lead",
+      kept: 42,
+    });
+    expect(screen.getByText("worker.files.kept 42B")).toBeTruthy();
+    fireEvent.click(button("worker.files.delete"));
+    expect(removeFiles).not.toHaveBeenCalled();
+    fireEvent.click(button("worker.files.delete"));
+    expect(removeFiles).toHaveBeenCalledTimes(1);
   });
 });
 

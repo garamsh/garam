@@ -1,6 +1,7 @@
 // What the screens of a bot's workers are given (ADR-0505 decision 23).
 // An app maps what its core answers into these; a value of a secret has
 // no place in any of it.
+import type { WorkStep } from "../work";
 
 export type WorkerState =
   | "working"
@@ -44,6 +45,29 @@ export interface Worker {
   workedMs: number;
   // The size of the unsaved files its dismissal left behind.
   kept?: number;
+}
+
+export interface WorkerQuestion {
+  id: string;
+  text: string;
+  asked: string;
+  answer?: string;
+}
+
+export interface WorkerGiven {
+  id: string;
+  kind: "secret" | "connector" | "connection";
+  name: string;
+}
+
+export interface WorkerDetail extends Worker {
+  // The work as it was given.
+  work: string;
+  // In the order they started, as a chat's work has them.
+  steps: readonly WorkStep[];
+  questions: readonly WorkerQuestion[];
+  given: readonly WorkerGiven[];
+  result?: string;
 }
 
 // A worker whose work is not over: it is listed among the workers and

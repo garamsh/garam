@@ -1165,3 +1165,54 @@ abstract final class MentionMeasures {
   static const double wordsEnd = 8;
   static const double wordsTop = 10;
 }
+
+/// A message being written, read and answered.
+abstract final class MessageMeasures {
+  static const double scrim = 0.32;
+  static const double sheetTop = 292;
+  static const double searchingTop = 15;
+  static const double row = 56;
+  static const double face = 42;
+  static const double searchTop = 16;
+  static const double searchBottom = 10;
+  static const double chipFace = 24;
+  static const double chipInner = 7;
+  static const double chipBottom = 16;
+  static const double textTop = 12;
+  static const double textBottom = 10;
+
+  static const double head = 64;
+  static const double headSide = 4;
+  static const double headFace = 44;
+  static const double headGap = 12;
+  static const double timeGap = 8;
+  static const double listTop = 22;
+  static const double listSide = 16;
+  static const double listBottom = 28;
+  static const double said = 22;
+  static const double saidFace = 32;
+  static const double saidGap = 12;
+  static const double bodyTop = 2;
+  static const double box = 50;
+  static const double boxSide = 14;
+  static const double boxRadius = 12;
+  static const double dockTop = 8;
+  static const double dockBottom = 10;
+  static const double dockSide = 12;
+  static const double dockPad = 4;
+  static const double dockRadius = 18;
+  static const dockText = EdgeInsets.fromLTRB(12, 10, 8, 10);
+  static const int dockLines = 8;
+  static const double send = 44;
+  static const double sendRadius = 13;
+  static const double sendIcon = 20;
+
+  static const text = TextSpec(size: 16, height: 1.625);
+  static const person = TextSpec(size: 16);
+  static const org = TextSpec(size: 14.5);
+  static const title = TextSpec(size: 17, weight: 650, height: 1.353);
+  static const time = TextSpec(size: 14, tabular: true);
+  static const name = TextSpec(size: 15.5, weight: 600);
+  static const saidTime = TextSpec(size: 13.5, tabular: true);
+  static const body = TextSpec(size: 16, height: 1.5);
+}

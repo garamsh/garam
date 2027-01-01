@@ -17476,6 +17476,8 @@ export interface components {
              * @enum {string}
              */
             standing: "in_org" | "out_of_org" | "unknown";
+            /** @description Whether it is a person who deleted their account, whom a screen names as one who left. Absent means not. A screen does not infer it from an empty `name`, which a person who set none has too. */
+            deleted?: boolean;
         };
         /** @description The move, comment, question, card, mail, request, event or company matter a row is of. */
         InboxSubject: {

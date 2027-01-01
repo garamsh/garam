@@ -12007,6 +12007,9 @@ type InboxSender struct {
 	Address *string `json:"address,omitempty"`
 	Bot     bool    `json:"bot"`
 
+	// Deleted Whether it is a person who deleted their account, whom a screen names as one who left. Absent means not. A screen does not infer it from an empty `name`, which a person who set none has too.
+	Deleted *bool `json:"deleted,omitempty"`
+
 	// Id The person's or the bot's GRN. Empty for the sender of an email from outside, whose `standing` is `unknown` and whose `name` is their own claim.
 	Id   string `json:"id"`
 	Name string `json:"name"`

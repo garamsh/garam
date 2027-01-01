@@ -48,6 +48,14 @@ type Service interface {
 	// Granting runs grant, a step that may grant a bot the secret id some
 	// other way than Give, and brings the gateway in step as Give does.
 	Granting(ctx context.Context, id string, grant func(context.Context) error) error
+	// GrantedToWorkers answers the secrets bot may pick for a worker:
+	// each HTTP secret it is given whose switch is on, without its uses.
+	GrantedToWorkers(ctx context.Context, bot string) ([]Secret, error)
+	// SetForWorkers sets the switch "Give to workers too" of the secret
+	// id for bot, which is on as a bot is given the secret and goes with
+	// that grant. It answers ErrNoSwitch for a secret that is no HTTP
+	// one, and permission.ErrNotGiven for a bot not given it.
+	SetForWorkers(ctx context.Context, id, bot string, on bool) error
 	// TakeBack takes the secret id back from a bot.
 	TakeBack(ctx context.Context, id, bot string) error
 	// TakeAllBack takes back every secret a bot was given, as TakeBack

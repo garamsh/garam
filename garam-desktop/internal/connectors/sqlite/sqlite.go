@@ -42,6 +42,59 @@ func (r *Repository) Add(ctx context.Context, c connectors.Connector) error {
 	return nil
 }
 
+// KeptFromWorkers implements connectors.Repository.
+func (r *Repository) KeptFromWorkers(ctx context.Context, id string) ([]string, error) {
+	return r.strings(ctx, "read who keeps the connector "+id+" from workers",
+		"SELECT bot FROM bot_worker_items WHERE kind = 'connector' AND item = ? ORDER BY bot", id)
+}
+
+// ConnectionsKeptFromWorkers implements connectors.Repository.
+func (r *Repository) ConnectionsKeptFromWorkers(ctx context.Context, bot string) ([]string, error) {
+	return r.strings(ctx, "read the connections "+bot+" keeps from workers",
+		"SELECT item FROM bot_worker_items WHERE kind = 'connection' AND bot = ? ORDER BY item", bot)
+}
+
+// SetForWorkers implements connectors.Repository.
+func (r *Repository) SetForWorkers(ctx context.Context, id, bot string, on bool) error {
+	return r.setForWorkers(ctx, "connector", id, bot, on)
+}
+
+// SetConnectionForWorkers implements connectors.Repository.
+func (r *Repository) SetConnectionForWorkers(ctx context.Context, connection, bot string, on bool) error {
+	return r.setForWorkers(ctx, "connection", connection, bot, on)
+}
+
+func (r *Repository) setForWorkers(ctx context.Context, kind, item, bot string, on bool) error {
+	query := "INSERT INTO bot_worker_items (bot, kind, item) VALUES (?, ?, ?) ON CONFLICT DO NOTHING"
+	if on {
+		query = "DELETE FROM bot_worker_items WHERE bot = ? AND kind = ? AND item = ?"
+	}
+	if _, err := r.db.ExecContext(ctx, query, bot, kind, item); err != nil {
+		return fmt.Errorf("keep whether workers may be given the %s %q: %w", kind, item, err)
+	}
+	return nil
+}
+
+func (r *Repository) strings(ctx context.Context, doing, query, arg string) (_ []string, err error) {
+	rows, err := r.db.QueryContext(ctx, query, arg)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", doing, err)
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	var all []string
+	for rows.Next() {
+		var s string
+		if err := rows.Scan(&s); err != nil {
+			return nil, fmt.Errorf("%s: %w", doing, err)
+		}
+		all = append(all, s)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("%s: %w", doing, err)
+	}
+	return all, nil
+}
+
 // Connected implements connectors.Repository.
 func (r *Repository) Connected(ctx context.Context, id, connected string) error {
 	if _, err := r.db.ExecContext(ctx, "UPDATE connectors SET connected = ? WHERE id = ?", connected, id); err != nil {

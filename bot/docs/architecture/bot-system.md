@@ -396,10 +396,12 @@ A key made in code from a template that names it in no document or script is out
 
 ### Bots that work for another
 
-**Not built** ([ADR 0158](./adr/0158-a-bot-may-work-for-another-bot-of-its-place-in-a-workspace-of-its-own-and-a-chats-shares-that-bots-home.md)).
+([ADR 0158](./adr/0158-a-bot-may-work-for-another-bot-of-its-place-in-a-workspace-of-its-own-and-a-chats-shares-that-bots-home.md)) **Not built:** the `Chat`, which the daemon refuses, and the files of a worker.
 
 - A Bot of a PC may name the Bot it works for, as a `Chat` or a `Worker`. It is a Bot in every other way, so a place still gives each one task at a time.
-- It stops, is held and is deleted with the Bot it works for, and none works for it.
+- It stops, is paused and is deleted with the Bot it works for, and none works for it. The daemon keeps that Bot's identity with its name, so it never works for one made again under that name.
+- What calls of tools are forbidden that Bot are forbidden it too.
+- A `Worker`'s unit has half the CPU weight of a Bot's.
 - A `Chat`'s workspace is given the data volume and the `HOME` of that Bot, with its own sandbox, sockets, engine's folder and adapter's folders. A `Worker`'s shares nothing and always has a sandbox.
 - The host sandbox alone serves `Chat`. A cluster serves neither.
 

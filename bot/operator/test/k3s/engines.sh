@@ -7,11 +7,11 @@ bodies() { kubectl -n garam-bodies get pods -o name; }
 a_body_is_there() { [ -n "$(bodies)" ]; }
 no_body_is_left() { [ -z "$(bodies)" ]; }
 
-# moved HARNESS TEST declares the Bot on HARNESS and asks it until TEST holds: the engine changes between two
+# moved HARNESS TEST [MODEL] declares the Bot on HARNESS and asks it until TEST holds: the engine changes between two
 # runs, and the turns before may still end on the engine before.
 moved() {
   local turn end
-  declare_bot "$1"
+  declare_bot "$1" "${3:-}"
   for _ in 1 2 3 4 5 6; do
     # A run counts as one after the process's last start only a minute on.
     sleep 70

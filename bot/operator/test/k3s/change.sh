@@ -104,7 +104,7 @@ grep -q 'ran: ' <<<"$reply"
 seen | jq -e --argjson before "$before" \
   '.calls[$before:][0] | (.agent | startswith("claude-cli") | not) and .model == "claude-test-1"' >/dev/null
 echo "change.sh: $(answered "$second")"
-moved claude-code no_body_is_left
+moved claude-code no_body_is_left claude-test-2
 before=$(calls)
 works
 seen | jq -e --argjson before "$before" '.calls[$before:] | any(.model == "claude-test-2")' >/dev/null

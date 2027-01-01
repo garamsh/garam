@@ -372,7 +372,10 @@ func TestServe_TheAppsConnectionsToTheGatewayHoldTheLease(t *testing.T) {
 	}
 	pc, there := net.Pipe()
 	served := make(chan struct{})
-	go func() { defer close(served); assert.NoError(t, serve(t.Context(), there, c, slog.New(slog.DiscardHandler))) }()
+	go func() {
+		defer close(served)
+		assert.NoError(t, serve(t.Context(), there, c, slog.New(slog.DiscardHandler)))
+	}()
 	b, err := bridge.Join(t.Context(), pc, bridge.PC, nil, slog.New(slog.DiscardHandler))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = b.Close(); <-served })

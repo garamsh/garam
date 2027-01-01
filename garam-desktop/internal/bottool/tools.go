@@ -158,7 +158,7 @@ func restrictedTools() []Tool {
 // isCommentTool says name is a tool for what is said about pages.
 func isCommentTool(name string) bool {
 	switch name {
-	case ListComments, CommentOnPage, ResolveConversation, MarkNoticesRead:
+	case ListComments, CommentOnPage, ResolveConversation:
 		return true
 	}
 	return false

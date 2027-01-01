@@ -50,10 +50,11 @@ func (s *service) callHub(ctx context.Context, c Call, limited bool, standing er
 		place.Cowork = coworkAs{service: s, cowork: w, tasks: s.coworks.tasks(limited), call: c, limited: limited}
 	}
 	if all := s.coworks.comments(limited); all != nil {
-		place.Comments = commentsAs{service: s, comments: all, call: c, limited: limited}
+		as := commentsAs{service: s, comments: all, call: c, limited: limited}
+		place.Comments, place.Notices = as, as
 	}
 	if standing != nil {
-		place.Comments = unreadComments{err: standing}
+		place.Notices = unreadNotices{err: standing}
 	}
 	a, err := hubtool.Call(ctx, place, c.Name, c.Arguments)
 	if errors.Is(err, errHeld) {
@@ -65,14 +66,18 @@ func (s *service) callHub(ctx context.Context, c Call, limited bool, standing er
 	return Answer{Text: a.Text, Structured: a.Structured}
 }
 
-// unreadComments is the comments of a bot whose Cowork is not known, of
-// which an inbox alone asks.
-type unreadComments struct {
-	hubtool.Comments
-	err error
-}
+// unreadNotices is the rows of a bot whose standing is not known.
+type unreadNotices struct{ err error }
 
-func (u unreadComments) Notices(context.Context, bool) ([]hubtool.Notice, bool, error) {
+var _ hubtool.Notices = unreadNotices{}
+
+// Personal implements hubtool.Notices.
+func (unreadNotices) Personal() bool { return false }
+
+// ReadNotices implements hubtool.Notices.
+func (u unreadNotices) ReadNotices(context.Context, []string) error { return u.err }
+
+func (u unreadNotices) Notices(context.Context, bool) ([]hubtool.Notice, bool, error) {
 	return nil, false, u.err
 }
 

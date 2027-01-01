@@ -33,6 +33,7 @@ import (
 	erranddaemon "github.com/garamsh/garam/garam-desktop/internal/errand/daemon"
 	errandsqlite "github.com/garamsh/garam/garam-desktop/internal/errand/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/githubwait"
+	"github.com/garamsh/garam/garam-desktop/internal/inbox"
 	"github.com/garamsh/garam/garam-desktop/internal/material"
 	materialsqlite "github.com/garamsh/garam/garam-desktop/internal/material/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
@@ -219,6 +220,9 @@ type HubParts struct {
 	// TasksMoved says the records hold the personal tasks. Nil means they
 	// do.
 	TasksMoved func() bool
+	// InboxMarks keeps the marks a bot sets on the rows of the personal
+	// tasks. Nil has its notices hold none of them.
+	InboxMarks inbox.Repository
 	// HeldTasks keeps what a bot sends another in a task until the owner
 	// approves it, sealed. Nil keeps none, and refuses what would wait.
 	HeldTasks bottool.HeldStore
@@ -500,6 +504,10 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		if tasks != nil && parts.Comments != nil {
 			botComments = NewBotComments(parts.Tasks, parts.Comments, tasks, participants)
 			coworks.PersonalComments = botComments
+			if parts.TaskRecords != nil && parts.InboxMarks != nil && parts.TasksMoved != nil {
+				botComments.WithTaskRows(inbox.Tasks{Store: parts.TaskRecords, People: participants},
+					parts.InboxMarks, parts.TasksMoved)
+			}
 		}
 	}
 	var held *bottool.HeldTasks

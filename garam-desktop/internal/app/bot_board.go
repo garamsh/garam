@@ -238,7 +238,7 @@ func (signedOutComments) Resolve(context.Context, string, document.CommentedPage
 	return errSignedOut
 }
 
-func (signedOutComments) Notices(context.Context, string, bool) ([]document.TaskNotice, bool, error) {
+func (signedOutComments) Notices(context.Context, string, bool) ([]bottool.Notice, bool, error) {
 	return nil, false, errSignedOut
 }
 

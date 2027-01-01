@@ -419,8 +419,9 @@ How garam-server stores, wakes and judges these is garam-server's
   ([ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)
   decision 24): a task is no page, on the PC a sealed record and in an
   organization a row the task routes hold, taking `iam:task.read` and
-  `iam:task.write`. **Decided, not built:** `list_inbox` answers one
-  shape of row with the bot's mail in it.
+  `iam:task.write`. `list_inbox` answers the rows of the bot's Inbox
+  under `notices` beside its mail, and `mark_notices_read` marks them,
+  whether the bot's Cowork is on or off.
 
   The task tools are `bot/api/tasktool`'s, the same at every place that
   serves them. Each write names the task's last move as the bot read

@@ -2034,12 +2034,12 @@ hub decides is how a bot reaches them:
     personal Cowork, which it could not see.
 - **Tasks in the Inbox are decided and not built**
   ([ADR 0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)).
-- **A bot takes part in a page's conversations through four tools**
+- **A bot takes part in a page's conversations through three tools**
   ([ADR 0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md),
   [ADR 0382](./adr/0382-a-bot-of-a-pc-reads-what-is-said-on-a-shared-personal-pages-copy-and-writes-on-its-pc-alone.md)):
-  `list_comments`, `comment_on_page`, `resolve_conversation`, which
-  reopens one too, and `mark_notices_read`. `bottool.Comments` is what
-  they work over: `app.BotComments` for the personal Cowork and
+  `list_comments`, `comment_on_page` and `resolve_conversation`, which
+  reopens one too; `mark_notices_read` marks what `list_inbox` told.
+  `bottool.Comments` is what they work over: `app.BotComments` for the personal Cowork and
   `account.BotComments` for an organization's. garam-server does not
   serve the organization's side yet, and a list from a server that
   answers no conversations is refused as unsupported.
@@ -2082,16 +2082,20 @@ hub decides is how a bot reaches them:
     again is held to the rule of the same task. One cut short on a page
     whose comments do not open is answered as `unknown` until they do,
     and stops nothing else that waits. The Inbox lists them.
-- **`list_inbox` answers a bot's notices beside its mail**: who
-  mentioned it, who replied where it wrote, and what a task tells it,
-  from `document.TaskService` for the personal Cowork and from
-  `listBotCoworkNotices` for an organization's. They are read when the
-  bot looks and at no other time, so none starts a task. A page in the
-  trash or deleted, or one the organization no longer lets the bot read,
-  tells nothing and its conversations do not open.
-  One list of one shape, from `listBotInbox`, is decided in place of the
-  notices and not built
-  ([ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)).
+- **`list_inbox` answers the rows of a bot's Inbox beside its mail**
+  ([ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)
+  decisions 9 and 13), under `notices`, each with its kind, what
+  happened, what it links and whether it waits for the bot, and
+  `mark_notices_read` marks them. They are answered whether the bot's
+  Cowork is on or off, read when the bot looks and at no other time, so
+  none starts a task. A registered bot's are `listBotInbox`'s without
+  the mail's rows, marked through `markBotInbox`, with a delegated token
+  for `iam:task.read`. A personal bot's are what its owner's pages tell
+  it and, once the tasks have moved, the rows of the personal tasks in
+  place of what the task pages told (`inbox.Tasks` read as the bot); it
+  marks those in `inbox_marks` under its own key, and the move starts
+  read what does not wait for it. The words of a row of a personal task
+  or page are held from its bot as those of a list are.
 
 ## Organizations
 

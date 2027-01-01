@@ -3,10 +3,14 @@ package app
 import (
 	"context"
 	"regexp"
+	"slices"
+	"strings"
 	"sync/atomic"
+	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
+	"github.com/garamsh/garam/garam-desktop/internal/inbox"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/lib/errorx"
 )
@@ -28,6 +32,8 @@ type BotComments struct {
 	tasks    *document.TaskService
 	people   participant.Service
 	comments atomic.Pointer[CoworkCommentService]
+	// rows is nil where no personal task is kept.
+	rows *botRows
 }
 
 var _ bottool.OwnersComments = (*BotComments)(nil)
@@ -194,26 +200,109 @@ func (b *BotComments) Here(ctx context.Context, who string) error {
 // maxNotices is how many notices a bot is answered at once.
 const maxNotices = 50
 
-// Notices implements bottool.Comments.
-func (b *BotComments) Notices(ctx context.Context, bot string, unread bool) ([]document.TaskNotice, bool, error) {
-	all, err := b.tasks.Notices(ctx, bot)
+// botRows are the personal tasks' rows of a bot's Inbox and the marks
+// it set on them.
+type botRows struct {
+	tasks inbox.Tasks
+	marks inbox.Repository
+	// moved says the records hold the personal tasks.
+	moved func() bool
+}
+
+// WithTaskRows has a bot's notices hold the rows of the personal tasks,
+// once moved says the records hold them.
+func (b *BotComments) WithTaskRows(tasks inbox.Tasks, marks inbox.Repository, moved func() bool) {
+	b.rows = &botRows{tasks: tasks, marks: marks, moved: moved}
+}
+
+// Notices implements bottool.Comments: what the pages tell bot, and once
+// the tasks have moved the rows of the personal tasks in place of what
+// their pages told.
+func (b *BotComments) Notices(ctx context.Context, bot string, unread bool) ([]bottool.Notice, bool, error) {
+	pages, err := b.tasks.Notices(ctx, bot)
 	if err != nil {
 		return nil, false, err
 	}
-	out := []document.TaskNotice{}
-	for _, n := range all {
-		if unread && n.Read {
+	all, err := b.taskNotices(ctx, bot)
+	if err != nil {
+		return nil, false, err
+	}
+	moved := b.rows != nil && b.rows.moved()
+	for _, n := range pages {
+		// A notice of a task's page is left out: the task's rows tell it.
+		if moved && n.Comment == "" {
 			continue
 		}
-		if len(out) == maxNotices {
-			return out, true, nil
-		}
-		out = append(out, n)
+		all = append(all, bottool.Notice{
+			ID: n.ID, Kind: "event", What: n.Kind, Page: n.Page, Share: n.Share, Comment: n.Comment, Thread: n.Thread,
+			Title: n.Title, By: document.CommentPerson{ID: n.By.ID, Name: n.By.Name, Bot: n.By.Bot}, At: n.At, Read: n.Read,
+		})
 	}
-	return out, false, nil
+	slices.SortStableFunc(all, func(x, y bottool.Notice) int { return y.At.Compare(x.At) })
+	if unread {
+		all = slices.DeleteFunc(all, func(n bottool.Notice) bool { return n.Read })
+	}
+	if len(all) > maxNotices {
+		return all[:maxNotices], true, nil
+	}
+	return all, false, nil
 }
 
-// ReadNotices implements bottool.Comments.
+// taskNotices are the rows of the personal tasks for bot, as far back as
+// the owner's go.
+func (b *BotComments) taskNotices(ctx context.Context, bot string) ([]bottool.Notice, error) {
+	if b.rows == nil || !b.rows.moved() {
+		return []bottool.Notice{}, nil
+	}
+	own := b.rows.tasks
+	own.Reader = bot
+	rows, _, err := own.Rows(ctx, time.Now().AddDate(-inboxKept, 0, 0))
+	if err != nil {
+		return nil, err
+	}
+	marks, err := b.rows.marks.Marks(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]bottool.Notice, 0, len(rows))
+	for _, r := range rows {
+		_, id, _ := strings.Cut(r.Link, ":")
+		one := bottool.Notice{
+			ID: r.ID, Kind: r.Kind, What: r.Of.Move, Link: r.Link, Task: id, Title: r.Title, Line: r.Line,
+			Turn: r.Turn == inbox.TurnYours, At: r.At, Read: marks[inbox.BotMarkID(bot, r.ID)].Read,
+		}
+		if r.Of.Type == "comment" {
+			one.What = r.Of.Type
+			if r.Of.Mentioned {
+				one.What = "mentioned"
+			}
+		}
+		if r.From != nil {
+			one.By = document.CommentPerson{ID: r.From.ID, Name: r.From.Name, Bot: r.From.Bot}
+		}
+		out = append(out, one)
+	}
+	return out, nil
+}
+
+// ReadNotices implements bottool.Comments. An ID that is none of the
+// bot's is passed over.
 func (b *BotComments) ReadNotices(ctx context.Context, bot string, ids []string) error {
+	rows, err := b.taskNotices(ctx, bot)
+	if err != nil {
+		return err
+	}
+	var marked []string
+	for _, r := range rows {
+		if slices.Contains(ids, r.ID) {
+			marked = append(marked, inbox.BotMarkID(bot, r.ID))
+		}
+	}
+	read := true
+	if len(marked) > 0 {
+		if err := b.rows.marks.Set(ctx, marked, inbox.Change{Read: &read}); err != nil {
+			return err
+		}
+	}
 	return b.tasks.ReadNotices(ctx, bot, ids, "")
 }

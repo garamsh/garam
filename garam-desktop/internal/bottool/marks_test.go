@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
 	"github.com/garamsh/garam/garam-desktop/internal/document/page/pagetest"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/lib/cowork"
 )
 
@@ -225,6 +227,8 @@ func TestCall_AnOrganizationsCoworkIsOutside(t *testing.T) {
 type comments struct {
 	bottool.OwnersComments
 	shared bool
+	// rows are answered in place of the one notice.
+	rows []bottool.Notice
 }
 
 func (c *comments) Title(context.Context, string, string) (string, error) { return "Plan", nil }
@@ -322,8 +326,11 @@ func TestCall_ATeamsMailIsOutside(t *testing.T) {
 }
 
 // Notices answers one notice of a comment on the page p1.
-func (c *comments) Notices(context.Context, string, bool) ([]document.TaskNotice, bool, error) {
-	return []document.TaskNotice{{ID: "n1", Page: "p1", Title: "Plan"}}, false, nil
+func (c *comments) Notices(context.Context, string, bool) ([]bottool.Notice, bool, error) {
+	if c.rows != nil {
+		return c.rows, false, nil
+	}
+	return []bottool.Notice{{ID: "n1", Page: "p1", Title: "Plan"}}, false, nil
 }
 
 // TestCall_ANoticeOfAMarkedPageHasItsTitleWithheld holds that the
@@ -650,5 +657,41 @@ func TestCall_EveryToolTheHubServesHasItsMarkDecided(t *testing.T) {
 	}
 	for name := range markings {
 		assert.Contains(t, served, name, "%s is not served", name)
+	}
+}
+
+// TestCall_ATasksRowIsHeldAsItsListIs holds that the words of a task's
+// row are withheld from its bot as those of a list of tasks are.
+func TestCall_ATasksRowIsHeldAsItsListIs(t *testing.T) {
+	unisolated := func(context.Context, string) (bool, error) { return true, nil }
+	for name, c := range map[string]struct {
+		by           string
+		marked       bool
+		title, words bool
+	}{
+		"the owner's":        {participant.OwnerID, false, true, true},
+		"another bot's line": {"noor", false, true, false},
+		"of a marked task":   {participant.OwnerID, true, false, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			sent := &messages{}
+			rows := []bottool.Notice{{
+				ID: "n1", Kind: "task", Task: "k1", Title: "the title", Line: "the words",
+				By: document.CommentPerson{ID: c.by},
+			}}
+			s := bottool.NewService(sent, twoBots{}, newDocuments(), newBoard(),
+				bottool.Coworks{PersonalComments: &comments{rows: rows}}, &servers{}, nil, never,
+				bottool.WithUnisolated(unisolated))
+			if c.marked {
+				require.NoError(t, sent.MarkItems(t.Context(), []string{"k1"}, message.MarkOutside))
+			}
+
+			got := s.Call(t.Context(), in("t1", bottool.ListInbox, `{}`))
+
+			succeeded(t, got)
+			assert.Contains(t, got.Text, `"task":"k1"`)
+			assert.Equal(t, c.title, strings.Contains(got.Text, "the title"), got.Text)
+			assert.Equal(t, c.words, strings.Contains(got.Text, "the words"), got.Text)
+		})
 	}
 }

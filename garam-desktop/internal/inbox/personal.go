@@ -25,11 +25,20 @@ type Tasks struct {
 	Store *personaltask.Store
 	// People names who did what a row tells.
 	People document.Participants
+	// Reader is whose rows these are, the owner's where empty.
+	Reader string
+}
+
+func (t Tasks) reader() string {
+	if t.Reader == "" {
+		return me
+	}
+	return t.Reader
 }
 
 // Rows answers a row for each thing another did in a task that names
-// the owner, and for each comment that mentions them: those since the
-// time given and every one that is the owner's turn. None is marked.
+// the reader, and for each comment that mentions them: those since the
+// time given and every one that is the reader's turn. None is marked.
 // unopened are the IDs of the tasks whose record does not open.
 func (t Tasks) Rows(ctx context.Context, since time.Time) (rows []Row, unopened []string, err error) {
 	all, unopened, err := t.Store.List(ctx)
@@ -49,7 +58,8 @@ func (t Tasks) Rows(ctx context.Context, since time.Time) (rows []Row, unopened 
 // Settle answers the marks the rows of the tasks ids start with, as the
 // move off the pages made them: what waits for the owner is new, what
 // happened before is read, and what they had put off stays put off
-// (ADR-0475 decision 20).
+// (ADR-0475 decision 20). The marks of the rows of a bot in those tasks
+// are keyed by BotMarkID.
 func (t Tasks) Settle(ctx context.Context, ids []string) (map[string]Mark, error) {
 	out := map[string]Mark{}
 	if len(ids) == 0 {
@@ -63,10 +73,17 @@ func (t Tasks) Settle(ctx context.Context, ids []string) (map[string]Mark, error
 		if !slices.Contains(ids, kept.ID) {
 			continue
 		}
-		for _, r := range t.of(ctx, kept) {
-			m := Mark{Read: r.Turn != TurnYours, Later: kept.Later[me]}
-			if m.Read || !m.Later.IsZero() {
-				out[r.ID] = m
+		for _, reader := range append([]string{me}, botsIn(kept)...) {
+			for _, r := range (Tasks{Store: t.Store, People: t.People, Reader: reader}).of(ctx, kept) {
+				m, id := Mark{Read: r.Turn != TurnYours}, r.ID
+				if reader == me {
+					m.Later = kept.Later[me]
+				} else {
+					id = BotMarkID(reader, id)
+				}
+				if m.Read || !m.Later.IsZero() {
+					out[id] = m
+				}
 			}
 		}
 	}
@@ -88,22 +105,38 @@ func (t Tasks) Gone(ctx context.Context, ids []string) ([]string, error) {
 	}), nil
 }
 
+// botsIn are the bots a task could have rows for.
+func botsIn(kept personaltask.Task) []string {
+	named := append(kept.Rules().Parties(), kept.Readers...)
+	for _, m := range kept.Moves {
+		named = append(named, m.By, m.To)
+	}
+	for _, c := range kept.Comments {
+		named = append(named, task.Mentions(c.Body)...)
+	}
+	slices.Sort(named)
+	return slices.DeleteFunc(slices.Compact(named), func(id string) bool {
+		return id == "" || document.IsPerson(id)
+	})
+}
+
 // of is the rows of one task.
 func (t Tasks) of(ctx context.Context, kept personaltask.Task) []Row {
+	reader := t.reader()
 	// What came to the owner stays after they answered it or handed the
 	// task on, when they may be in it no longer.
-	party := kept.In(me) || slices.ContainsFunc(kept.Moves, func(m personaltask.Move) bool {
-		return m.To == me || m.By == me
+	party := kept.In(reader) || slices.ContainsFunc(kept.Moves, func(m personaltask.Move) bool {
+		return m.To == reader || m.By == reader
 	})
 	var out []Row
 	for _, m := range kept.Moves {
-		if party && m.By != me && slices.Contains(told, m.Move) {
+		if party && m.By != reader && slices.Contains(told, m.Move) {
 			out = append(out, t.moved(ctx, kept, m))
 		}
 	}
 	for _, c := range kept.Comments {
-		mentioned := slices.Contains(task.Mentions(c.Body), me)
-		if c.By != me && (party || mentioned) {
+		mentioned := slices.Contains(task.Mentions(c.Body), reader)
+		if c.By != reader && (party || mentioned) {
 			out = append(out, t.commented(ctx, kept, c, mentioned))
 		}
 	}
@@ -138,7 +171,7 @@ func (t Tasks) moved(ctx context.Context, kept personaltask.Task, m personaltask
 			}
 		case q.WithdrawnAt != nil:
 			out.Outcome = &Outcome{At: *q.WithdrawnAt, TakenBack: true}
-		case rules.Answers(me, q.By):
+		case rules.Answers(t.reader(), q.By):
 			out.Ask = &Ask{Question: q.ID, Text: q.Question.Text, Buttons: []worktask.Button{}}
 			for _, b := range q.Question.Buttons {
 				out.Ask.Buttons = append(out.Ask.Buttons,
@@ -150,7 +183,7 @@ func (t Tasks) moved(ctx context.Context, kept personaltask.Task, m personaltask
 	// A task given, returned or answered is the reader's while its stage
 	// is, and only the last such move says so: a move that makes no row,
 	// as a question taken back, does not take the turn away.
-	if m.ID == handed(kept) && rules.StageFor(me) == task.StageYours {
+	if m.ID == handed(kept) && rules.StageFor(t.reader()) == task.StageYours {
 		out.Turn = TurnYours
 	}
 	return out

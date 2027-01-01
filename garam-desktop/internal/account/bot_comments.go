@@ -3,6 +3,7 @@ package account
 import (
 	"context"
 	"slices"
+	"strings"
 
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
@@ -153,45 +154,104 @@ func (b BotComments) Resolve(
 	return nil
 }
 
-// noticesListed is how many notices the bot's inbox asks for.
+// noticesListed is how many rows the bot's inbox asks for.
 const noticesListed = 50
+
+// rowMail is the kind of a mail's row, which list_inbox lists as mail.
+const rowMail = "mail"
 
 // Notices implements bottool.Comments. Reading them starts nothing: the
 // platform answers them and sends none.
-func (b BotComments) Notices(ctx context.Context, bot string, unread bool) ([]document.TaskNotice, bool, error) {
-	api, a, err := b.as(ctx, bot, actionDocumentRead)
+func (b BotComments) Notices(ctx context.Context, bot string, unread bool) ([]bottool.Notice, bool, error) {
+	api, a, err := b.as(ctx, bot, actionTaskRead)
 	if err != nil {
 		return nil, false, err
 	}
 	size := platformsdk.PageSize(noticesListed)
-	params := &platformsdk.ListBotCoworkNoticesParams{PageSize: &size}
+	params := &platformsdk.ListBotInboxParams{PageSize: &size}
 	if unread {
 		params.Unread = &unread
 	}
-	resp, err := api.ListBotCoworkNoticesWithResponse(ctx, a.Organization, a.Slug, params)
+	resp, err := api.ListBotInboxWithResponse(ctx, a.Organization, a.Slug, params)
 	if err != nil {
-		return nil, false, errorx.Wrap(err, "list the bot's notices", errorx.KindUnavailable)
+		return nil, false, errorx.Wrap(err, "list the bot's inbox", errorx.KindUnavailable)
 	}
 	if resp.JSON200 == nil {
 		return nil, false, taskRefusal(resp.HTTPResponse, resp.Body)
 	}
-	var out []document.TaskNotice
-	err = convert(resp.JSON200.Notices, &out)
-	return out, resp.JSON200.NextPageToken != nil, err
+	var out []bottool.Notice
+	for _, r := range resp.JSON200.Rows {
+		if r.Kind != rowMail {
+			out = append(out, noticeOfRow(r))
+		}
+	}
+	more := resp.JSON200.NextPageToken != nil || resp.JSON200.More != nil && len(*resp.JSON200.More) > 0
+	return out, more, nil
+}
+
+// noticeOfRow is a row of garam's Inbox as a bot reads it. Its title
+// and line are empty where the bot may not read what it links.
+func noticeOfRow(r platformsdk.InboxRow) bottool.Notice {
+	out := bottool.Notice{
+		ID: r.Id, Kind: string(r.Kind), What: whatOfRow(r.Of), Link: string(r.Link),
+		Title: deref(r.Title), Line: deref(r.Line), Turn: r.Turn == "yours", At: r.At, Read: r.Read,
+	}
+	if r.From != nil {
+		out.By = document.CommentPerson{ID: r.From.Id, Name: r.From.Name, Bot: r.From.Bot}
+	}
+	// grn:<org>/iam/task/<id> and grn:<org>/iam/document/<page>, each
+	// perhaps with the place in it.
+	at, place, _ := strings.Cut(out.Link, "#")
+	parts := strings.Split(at, "/")
+	if len(parts) != 4 {
+		return out
+	}
+	switch parts[2] {
+	case "task":
+		out.Task = parts[3]
+	case "document":
+		out.Page = parts[3]
+		if id, ok := strings.CutPrefix(place, "comment="); ok {
+			out.Comment = id
+		}
+	}
+	return out
+}
+
+// whatOfRow is the move, comment, question or event a row is of.
+func whatOfRow(of platformsdk.InboxSubject) string {
+	switch {
+	case of.Move != nil:
+		return string(*of.Move)
+	case of.Event != nil:
+		return string(*of.Event)
+	case of.Type == "comment" && of.Mentioned != nil && *of.Mentioned:
+		return "mentioned"
+	}
+	return string(of.Type)
 }
 
 // ReadNotices implements bottool.Comments.
 func (b BotComments) ReadNotices(ctx context.Context, bot string, ids []string) error {
-	api, a, err := b.as(ctx, bot, actionDocumentRead)
+	api, a, err := b.as(ctx, bot, actionTaskRead)
 	if err != nil {
 		return err
 	}
-	resp, err := api.ReadBotCoworkNoticesWithResponse(ctx, a.Organization, a.Slug, platformsdk.CoworkNoticesRead{Ids: &ids})
+	read := true
+	resp, err := api.MarkBotInboxWithResponse(ctx, a.Organization, a.Slug, platformsdk.InboxMarks{Ids: ids, Read: &read})
 	if err != nil {
-		return errorx.Wrap(err, "mark the bot's notices read", errorx.KindUnavailable)
+		return errorx.Wrap(err, "mark the bot's inbox read", errorx.KindUnavailable)
 	}
 	if resp.StatusCode() >= 300 {
 		return taskRefusal(resp.HTTPResponse, resp.Body)
 	}
 	return nil
+}
+
+// deref is what s points at, empty where it points at nothing.
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }

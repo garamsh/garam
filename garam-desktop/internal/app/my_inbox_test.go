@@ -2,8 +2,10 @@ package app_test
 
 import (
 	"context"
+	"maps"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -11,6 +13,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/garam-desktop/internal/app"
+	"github.com/garamsh/garam/garam-desktop/internal/bottool"
+	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/inbox"
 	inboxsqlite "github.com/garamsh/garam/garam-desktop/internal/inbox/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
@@ -123,4 +127,76 @@ func TestMyInboxService_AnswersThisPCsRowsWhereGaramIsNotRead(t *testing.T) {
 
 func giftOfBot(to string, ask *task.Question) personaltask.Gift {
 	return personaltask.Gift{ID: "t1", By: "bot", To: to, Title: "pick", Ask: ask}
+}
+
+// TestBotComments_TheInboxHoldsTheRowsOfItsTasks holds that a bot's
+// inbox has the rows of the personal tasks once they have moved, and
+// that what the bot marks there is its mark alone.
+func TestBotComments_TheInboxHoldsTheRowsOfItsTasks(t *testing.T) {
+	o := newOffice(t, "Body.")
+	own := ownRecords(t)
+	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, db.Close()) })
+	marks := inboxsqlite.New(db)
+	_, err = own.Store.Give(t.Context(), personaltask.Gift{ID: "t1", By: participant.OwnerID, To: "mira", Title: "pick"})
+	require.NoError(t, err)
+	comments := app.NewBotComments(o.home, o.home, document.NewTaskService(o.home, o.folk, nil, time.Now), o.folk)
+	moved := false
+	comments.WithTaskRows(inbox.Tasks{Store: own.Store, People: ownerAndBots{}}, marks, func() bool { return moved })
+	rows := func(bot string, unread bool) []bottool.Notice {
+		out, _, err := comments.Notices(t.Context(), bot, unread)
+		require.NoError(t, err)
+		return out
+	}
+	assert.Empty(t, rows("mira", false), "the pages tell the tasks until they move")
+
+	moved = true
+	all := rows("mira", true)
+	require.Len(t, all, 1)
+	assert.Equal(t, []string{"task", "assign", "t1", "pick", participant.OwnerID},
+		[]string{all[0].Kind, all[0].What, all[0].Task, all[0].Title, all[0].By.ID})
+	assert.True(t, all[0].Turn)
+	assert.Empty(t, rows("noor", false), "a bot not in the task is told nothing of it")
+
+	require.NoError(t, comments.ReadNotices(t.Context(), "noor", []string{all[0].ID}))
+	assert.Len(t, rows("mira", true), 1, "another bot marks nothing of mira's")
+	require.NoError(t, comments.ReadNotices(t.Context(), "mira", []string{all[0].ID}))
+	assert.Empty(t, rows("mira", true))
+	assert.Len(t, rows("mira", false), 1)
+	kept, err := marks.Marks(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, []string{inbox.BotMarkID("mira", all[0].ID)}, slices.Collect(maps.Keys(kept)))
+}
+
+// TestMyInboxService_SettlesWhatABotSawBeforeTheMove holds that the
+// rows of a task made of a page that do not wait for a bot start read,
+// and that a bot's marks go with their task.
+func TestMyInboxService_SettlesWhatABotSawBeforeTheMove(t *testing.T) {
+	own := ownRecords(t)
+	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, db.Close()) })
+	marks := inboxsqlite.New(db)
+	_, err = own.Store.Give(t.Context(), personaltask.Gift{ID: "t1", By: participant.OwnerID, To: "mira", Title: "pick"})
+	require.NoError(t, err)
+	require.NoError(t, own.Comment(t.Context(), "t1", "c1", "Start with the books."))
+	s := app.NewMyInboxService(inbox.Tasks{Store: own.Store, People: ownerAndBots{}}, marks, &orgInbox{},
+		movedTo{is: true}, time.Now)
+	stale := inbox.BotMarkID("mira", "pc:task:gone:m1")
+	require.NoError(t, marks.Start(t.Context(), map[string]inbox.Mark{stale: {Read: true}}))
+
+	require.NoError(t, s.Settle(t.Context(), []string{"t1"}))
+
+	kept, err := marks.Marks(t.Context())
+	require.NoError(t, err)
+	assert.NotContains(t, kept, stale)
+	var read []string
+	for id, m := range kept {
+		if m.Read {
+			read = append(read, id)
+		}
+	}
+	require.Len(t, read, 1)
+	assert.True(t, strings.HasPrefix(read[0], inbox.BotMarkID("mira", "pc:comment:t1:")), read[0])
 }

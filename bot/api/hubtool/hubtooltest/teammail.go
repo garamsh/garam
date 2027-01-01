@@ -79,7 +79,7 @@ func (p *post) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	page := object{"mail": []any{answer("a1", "Done", false), answer("a2", "It was deleted", true)}}
 	switch q := r.URL.Query(); {
 	case !strings.HasSuffix(r.URL.Path, "/mail"):
-		page = object{"notices": []any{}, "unread": 0}
+		page = object{"rows": []any{}, "yours": 0, "unread": 0}
 	case q.Get("teamMail") == "true" && q.Get("pageToken") == "":
 		page = object{"nextPageToken": "more", "mail": []any{
 			piece("held", "Held?", object{"heldAt": now, "holder": object{"id": lee, "name": "Lee"}}),

@@ -48,11 +48,21 @@ func AnnouncementID(id string) string { return announcement + id }
 // OfAnnouncement says whether the row id is one of such a mail's.
 func OfAnnouncement(id string) bool { return strings.HasPrefix(id, announcement) }
 
+// botMark starts the key a bot's marks of a row are kept under: a bot
+// marks its own rows (ADR-0475 decision 13).
+const botMark = "bot:"
+
+// BotMarkID is the key of bot's marks of the row id.
+func BotMarkID(bot, id string) string { return botMark + bot + "/" + id }
+
 // OfTask says whether the row id is one of a personal task's.
 func OfTask(id string) bool { _, ok := taskOf(id); return ok }
 
 // taskOf is the ID of the task whose row id is.
 func taskOf(id string) (string, bool) {
+	if marked, ok := strings.CutPrefix(id, botMark); ok {
+		_, id, _ = strings.Cut(marked, "/")
+	}
 	rest, ok := strings.CutPrefix(id, own)
 	kind, rest, _ := strings.Cut(rest, ":")
 	kept, _, _ := strings.Cut(rest, ":")

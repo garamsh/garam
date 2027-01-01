@@ -136,7 +136,8 @@ class InboxLineRow extends StatelessWidget {
       InboxWhat.reply => words.whyReply,
       InboxWhat.shared => words.whyShared,
       InboxWhat.gone => words.whyGone,
-      InboxWhat.mail => words.whyMail,
+      InboxWhat.mail =>
+        head.mail == null ? words.whyMail : words.whyAnnouncement,
       InboxWhat.permission => words.whyPermission,
       InboxWhat.send => words.whySend,
       InboxWhat.connector => words.whyConnector,

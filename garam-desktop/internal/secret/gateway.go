@@ -641,7 +641,10 @@ func (s *service) sync(ctx context.Context) (left LeftOut, err error) {
 		s.waits.Store(locked)
 		// One that did not answer is tried again, whatever the keyring does.
 		s.behind.Store(again || odd != nil || err != nil && (!locked || unanswered != nil))
-		err = errors.Join(err, odd)
+		// Joined only where there is one: a join of one hides its kind.
+		if odd != nil {
+			err = errors.Join(err, odd)
+		}
 	}()
 	s.countSpent(ctx)
 	if !s.listed {

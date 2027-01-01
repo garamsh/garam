@@ -356,5 +356,8 @@ func (s *service) SetForWorkers(ctx context.Context, id, bot string, on bool) er
 		// one gave.
 		return gatewayFailed(s.gateway.Leave(ctx, nil, nil))
 	}
-	return errors.Join(dropErr, err)
+	if dropErr != nil {
+		return errors.Join(dropErr, err)
+	}
+	return err
 }

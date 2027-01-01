@@ -641,11 +641,14 @@ The app around them is [desktop-app.md](./desktop-app.md).
   picked for the worker, the switch is on, and a turn of the worker is in
   hand. Its copy in the gateway and its stand-in are its own. A take-back
   or a switch turned off drops the copy at once; the end of a turn drops
-  it with the next sync. The worker's record keeps identifiers and names
-  alone. It is lent no model key: it reaches its bot's model by its bot's
-  LLM socket, as an errand does, and its use counts as the bot's.
-  **Not built:** workers, so the hub is told of no turn of one and lends
-  nothing.
+  it with the next sync. Where the workers, their grants or their names
+  cannot be read, every worker's copy goes and the bots keep theirs; a
+  worker whose name is not its own is lent nothing. The worker's record
+  keeps identifiers and names alone, and no removed secret's identifier
+  is used again, so a secret added later is not the one picked. It is lent
+  no model key: as long as it is there it reaches its bot's model by its
+  bot's LLM socket, as an errand does, and its use counts as the bot's.
+  **Not built:** workers, so the hub is told of none and lends nothing.
 - The bots given a connector are the `tool.call` grants on its
   identifier, which `internal/permission/` now also takes back.
   Removing a connector deletes its keyring entry, then closes every

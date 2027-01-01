@@ -100,6 +100,20 @@ func TestFollowSides_KeepsAWorkingWorkersCopyWhileTheKeyringIsLocked(t *testing.
 	assert.Contains(t, g.held, secret.GatewayName(added.ID, "w1"))
 }
 
+// Nor does a start of the app with the keyring locked forget it.
+func TestSyncGateway_KeepsAWorkingWorkersCopyOfAnAppBefore(t *testing.T) {
+	open, k, _ := restartable(t)
+	g, w := &gateway{held: map[string]kept{}}, &workers{}
+	before := open(g, secret.WithSides(w))
+	added := github(t, before, "ann")
+	w.all = []secret.SideUse{working("w1", "ann", added.ID)}
+	require.NoError(t, before.FollowSides(t.Context()))
+
+	k.locked, g.earlier = true, true
+	require.ErrorIs(t, open(g, secret.WithSides(w)).SyncGateway(t.Context()), secret.ErrKeyringLocked)
+	assert.Contains(t, g.held, secret.GatewayName(added.ID, "w1"))
+}
+
 // Where the workers cannot be told, theirs alone go: the bots' table is
 // set, and each worker keeps its way to its bot's model.
 func TestFollowSides_LeavesNoWorkerACopyWhereTheWorkersCannotBeTold(t *testing.T) {
@@ -242,7 +256,21 @@ func TestSetForWorkers_FailsWhereTheCopyStays(t *testing.T) {
 	t.Run("of this app", func(t *testing.T) {
 		secrets, g, k, _, added := lending(t)
 		k.locked, g.dropFails = true, errors.New("it does not answer")
-		require.ErrorIs(t, secrets.SetForWorkers(t.Context(), added.ID, "ann", false), g.dropFails)
+		require.ErrorIs(t, secrets.SetForWorkers(t.Context(), added.ID, "ann", false), secret.ErrGateway)
+	})
+	t.Run("of an app before, once the check ran", func(t *testing.T) {
+		open, k, _ := restartable(t)
+		g, w := &gateway{held: map[string]kept{}}, &workers{}
+		before := open(g, secret.WithSides(w))
+		added := github(t, before, "ann")
+		w.all = []secret.SideUse{working("w1", "ann", added.ID)}
+		require.NoError(t, before.FollowSides(t.Context()))
+
+		after := open(g, secret.WithSides(w))
+		k.locked, g.earlier = true, true
+		require.ErrorIs(t, after.SyncGateway(t.Context()), secret.ErrKeyringLocked)
+		g.earlier, g.leaveFails = true, errors.New("it does not answer")
+		require.ErrorIs(t, after.SetForWorkers(t.Context(), added.ID, "ann", false), secret.ErrGateway)
 	})
 	t.Run("of an app before", func(t *testing.T) {
 		open, k, _ := restartable(t)
@@ -254,7 +282,7 @@ func TestSetForWorkers_FailsWhereTheCopyStays(t *testing.T) {
 
 		after := open(g, secret.WithSides(w))
 		k.locked, g.earlier, g.leaveFails = true, true, errors.New("it does not answer")
-		require.ErrorIs(t, after.SetForWorkers(t.Context(), added.ID, "ann", false), g.leaveFails)
+		require.ErrorIs(t, after.SetForWorkers(t.Context(), added.ID, "ann", false), secret.ErrGateway)
 		require.Contains(t, g.held, secret.GatewayName(added.ID, "w1"))
 		g.leaveFails = nil
 		require.NoError(t, after.SetForWorkers(t.Context(), added.ID, "ann", false))
@@ -262,12 +290,13 @@ func TestSetForWorkers_FailsWhereTheCopyStays(t *testing.T) {
 	})
 }
 
-// dropLent takes the copy where no value can be read and no later step
-// would.
-func TestSetForWorkers_TakesTheCopyWhileTheKeyringIsLocked(t *testing.T) {
+// The switch takes the copy itself: the sync after it, which may fail
+// before it drops any, is not waited for.
+func TestSetForWorkers_TakesTheCopyThoughTheSyncFails(t *testing.T) {
 	secrets, g, k, _, added := lending(t)
-	k.locked = true
-	require.NoError(t, secrets.SetForWorkers(t.Context(), added.ID, "ann", false))
+	require.NoError(t, secrets.SyncGateway(t.Context()), "a check ran, so the sync has Leave tell the gateway first")
+	k.locked, g.leaveFails = true, errors.New("it does not answer")
+	require.ErrorIs(t, secrets.SetForWorkers(t.Context(), added.ID, "ann", false), secret.ErrGateway)
 	assert.NotContains(t, g.held, secret.GatewayName(added.ID, "w1"))
 	assert.Contains(t, g.held, secret.GatewayName(added.ID, "ann"))
 }

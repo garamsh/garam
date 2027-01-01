@@ -26,6 +26,8 @@ export const workTaskCalls = {
   give: WorkTaskService.Give,
   share: WorkTaskService.Share,
   errandBots: CoworkTaskService.ErrandBots,
+  // What the person is called where they are signed in, else empty.
+  ownName: WorkTaskService.OwnName,
   // The personal tasks made from chat messages.
   fromChat: WorkTaskService.FromChat,
 };

@@ -2,6 +2,7 @@
 library;
 
 import '../api/gaps.dart';
+import '../comments/comments_port.dart' show Mentionable;
 import '../host/bot_look.dart';
 import '../host/host_port.dart' show BotState, Space;
 
@@ -122,7 +123,24 @@ class TaskQuestion {
     this.answered,
     this.withdrawn = false,
     this.outside = true,
+    this.withdrawal,
   });
+
+  /// Set where the person asked it and may take it back.
+  final Withdrawal? withdrawal;
+
+  /// The same once it was taken back here.
+  TaskQuestion takenBack() => TaskQuestion(
+    id: id,
+    by: by,
+    byState: byState,
+    space: space,
+    at: at,
+    text: text,
+    documents: documents,
+    withdrawn: true,
+    outside: outside,
+  );
 
   final String id;
   final TaskPerson by;
@@ -149,6 +167,38 @@ class TaskQuestion {
   /// Whether words from outside the organization are in it, or it cannot
   /// be told. True where garam does not say.
   final bool outside;
+}
+
+/// What taking a question back does.
+class Withdrawal {
+  const Withdrawal({required this.answerer, this.resumes = false});
+
+  /// Who can no longer answer.
+  final String answerer;
+
+  /// Whether the task goes back to being done, which it does where its
+  /// assignee asked.
+  final bool resumes;
+}
+
+/// Linked documents the assignee of a task cannot read, which the person
+/// may share with them.
+class TaskShare {
+  const TaskShare({
+    required this.task,
+    required this.assignee,
+    required this.name,
+    required this.documents,
+  });
+
+  final TaskKey task;
+
+  /// The assignee's GRN and name.
+  final String assignee, name;
+  final List<TaskDocument> documents;
+
+  TaskShare only(List<TaskDocument> left) =>
+      TaskShare(task: task, assignee: assignee, name: name, documents: left);
 }
 
 /// An organization a task can be made in.
@@ -247,7 +297,15 @@ class OpenTask {
     this.deletes = false,
     this.documents = const [],
     this.question,
+    this.asked = false,
+    this.people = const [],
   });
+
+  /// Whether the person asked for it, who may delete its comments.
+  final bool asked;
+
+  /// Whom a comment on it can call, the person themself not among them.
+  final List<Mentionable> people;
 
   final TaskKey key;
   final String orgName, title;
@@ -303,7 +361,11 @@ class TaskRefused implements Exception {
     this.notHere = false,
     this.changed = false,
     this.moving = false,
+    this.reassigned = false,
   });
+
+  /// Whether someone else has the task now.
+  final bool reassigned;
 
   /// The organization's tasks are being moved.
   final bool moving;
@@ -339,14 +401,26 @@ abstract interface class TasksPort {
   /// Takes a step. [note] is why, which [TaskStep.handBack] needs.
   Future<void> step(OpenTask task, TaskStep step, {String? note});
 
-  /// Gives it to the [TaskAssignee.ref] of one of its organization.
-  Future<void> assign(OpenTask task, String assignee);
+  /// Gives it to the [TaskAssignee.ref] of one of its organization. It
+  /// answers what can be shared with them.
+  Future<TaskShare?> assign(OpenTask task, String assignee);
+
+  /// Changes the title or the text over the version read. Only what is
+  /// given changes.
+  Future<void> write(OpenTask task, {String? title, String? text});
+
+  /// Takes back a question the person asked.
+  Future<void> withdraw(OpenTask task, String questionId);
+
+  /// Shares the page at [link] with the assignee of [asked], that page
+  /// alone and to edit. It throws as a change does.
+  Future<void> share(TaskShare asked, String link);
 
   /// Sets the due day, or takes it off where null.
   Future<void> setDue(OpenTask task, DateTime? due);
 
   /// Links a document, or takes its link off where not [on].
-  Future<void> link(OpenTask task, String link, {required bool on});
+  Future<TaskShare?> link(OpenTask task, String link, {required bool on});
 
   Future<void> delete(OpenTask task);
 
@@ -357,7 +431,7 @@ abstract interface class TasksPort {
 
   /// Throws where the task was not made, and [TaskUnsure] where that
   /// cannot be told.
-  Future<void> create(String org, NewTask task);
+  Future<TaskShare?> create(String org, NewTask task);
 
   /// Answers with the button at [button], counted from 0, or with
   /// [words]: exactly one of the two. It throws where the answer was

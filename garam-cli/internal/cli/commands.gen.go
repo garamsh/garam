@@ -2651,6 +2651,37 @@ var apiOperations = []apiOperation{
 		},
 	},
 	{
+		ID: "listDirectMessages", Method: "GET", Path: "/v1/orgs/{org}/direct-messages",
+		Words: []string{"direct-messages"}, Verb: "list", Short: "Read the caller's messages with one person or bot.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "with", In: "query", Kind: "string", Required: true, Help: "The other, by the address `Contact.id` has: a person's GRN, a declared bot's, or a seat's for a member's bot."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"id", "from", "to", "body", "outside", "createdAt"},
+		Rows:    "messages",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListDirectMessagesRequest(server, path[0], nil)
+		},
+	},
+	{
+		ID: "sendDirectMessage", Method: "POST", Path: "/v1/orgs/{org}/direct-messages",
+		Words: []string{"direct-messages"}, Verb: "send", Short: "Send a message to a person or a bot of the organization. Requires `iam:message.send`.",
+		Args: []string(nil), FromOrg: true,
+		Fields: []apiField{
+			{Name: "requestId", In: "body", Kind: "string", Required: true, Help: "The sender's name for this send, made once and sent again with a retry."},
+			{Name: "to", In: "body", Kind: "string", Required: true, Help: "The recipient by the address `Contact.id` has: a person's GRN, a declared bot's, or a seat's for a member's bot."},
+			{Name: "body", In: "body", Kind: "string", Required: true, Help: "Plain text, up to 32 KiB of UTF-8."},
+			{Name: "status", In: "body", Kind: "boolean", Required: false, Help: "As `BotMailBody.status`, where a bot writes to a bot; it says nothing otherwise."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"id", "from", "to", "body", "outside", "createdAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewSendDirectMessageRequestWithBody(server, path[0], contentType, body)
+		},
+	},
+	{
 		ID: "listChatMessages", Method: "GET", Path: "/v1/orgs/{org}/chat/messages",
 		Words: []string{"chat", "messages"}, Verb: "list", Short: "Read one conversation. Requires `iam:chat.read`.",
 		Args: []string(nil), FromOrg: true,
@@ -5626,6 +5657,22 @@ var apiOperations = []apiOperation{
 				return nil, err
 			}
 			return sdk.NewDeleteBotWaitRequest(server, path[0], path[1], p2)
+		},
+	},
+	{
+		ID: "listMyDirectMessageRecipients", Method: "GET", Path: "/v1/me/direct-message-recipients",
+		Words: []string{"me", "direct-message-recipients"}, Verb: "list", Short: "List whom the caller may send a message, in every organization.",
+		Args: []string(nil), FromOrg: false,
+		Fields: []apiField{
+			{Name: "q", In: "query", Kind: "string", Required: false, Help: "Lists those whose name holds this anywhere, whatever the case of the letters."},
+			{Name: "org", In: "query", Kind: "string", Required: false, Help: "Reads this organization alone, by its identifier."},
+			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
+			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
+		},
+		Columns: []string{"org", "orgName", "id", "name", "kind", "look.color", "look.head", "look.face", "look.tool", "lastAt"},
+		Rows:    "recipients",
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewListMyDirectMessageRecipientsRequest(server, nil)
 		},
 	},
 	{

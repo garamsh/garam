@@ -36,6 +36,9 @@ type delivery struct {
 	// apps binds each registered bot the app connections its
 	// organization allows it (ADR-0346); nil binds none.
 	apps *tokenbroker.Binder
+	// appsHeld says whether they are to be bound now; nil has them always
+	// bound.
+	appsHeld func() bool
 	// presence tells garam what this PC's bots are doing (ADR-0398).
 	presence presence.Service
 	// errands runs the tasks given to the owner's personal bots
@@ -77,6 +80,17 @@ func (d *delivery) ServiceShutdown() error {
 // garam of this PC's bots.
 func (d *delivery) HandOver() { d.running.Wait() }
 
+// onlyWhile is run, and nothing while held says no. A nil held holds
+// nothing back.
+func onlyWhile(held func() bool, run func(context.Context) error) func(context.Context) error {
+	return func(ctx context.Context) error {
+		if held != nil && !held() {
+			return nil
+		}
+		return run(ctx)
+	}
+}
+
 // carry reads where each registration stands, binds each registered
 // bot's app connections, carries each registered bot's mail with the
 // bot's delegated token and tells the organizations of the opens they
@@ -96,7 +110,7 @@ func (d *delivery) carry(ctx context.Context) {
 	}
 	steps := []step{{d.registered.Sync, true}, {d.egress.Narrow, true}}
 	if d.apps != nil {
-		steps = append(steps, step{d.apps.Bind, true})
+		steps = append(steps, step{onlyWhile(d.appsHeld, d.apps.Bind), true})
 	}
 	steps = append(steps, step{d.registered.Deliver, true}, step{d.access.Flush, false})
 	for {

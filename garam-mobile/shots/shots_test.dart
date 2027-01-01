@@ -15,6 +15,8 @@ import 'package:garam_mobile/tasks/task_list_screen.dart';
 import 'package:garam_mobile/tasks/task_sheets.dart';
 import 'package:garam_mobile/design/stage_glyph.dart';
 import 'package:garam_mobile/design/head_button.dart';
+import 'package:garam_mobile/comments/reply.dart';
+import 'package:garam_mobile/tasks/share_sheet.dart';
 import 'package:garam_mobile/comments/comment_row.dart';
 import 'package:garam_mobile/tasks/task_screen.dart';
 import 'package:garam_mobile/comments/comments_port.dart';
@@ -1315,6 +1317,210 @@ Map<String, Finder> _commentParts() {
     'hint': on(find.text('댓글로 답장')),
   };
 }
+
+/// A task with a comment of the person's own, opened.
+Future<FakeTasks> _showWritten(
+  WidgetTester tester,
+  Phone phone, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+  bool asked = false,
+}) async {
+  const id = (org: demoMarker, id: '1월 행사 포스터 확인');
+  final base = demoOpenTask(id);
+  const sam = TaskPerson('샘');
+  final tasks = FakeTasks()
+    ..shown = OpenTask(
+      key: id,
+      orgName: base.orgName,
+      title: base.title,
+      text: base.text,
+      stage: base.stage,
+      assignee: asked ? const TaskPerson('박서연') : sam,
+      requester: asked ? sam : base.requester,
+      due: base.due,
+      steps: base.steps,
+      assigns: true,
+      writes: true,
+      deletes: true,
+      over: base.over,
+      version: 1,
+      documents: base.documents,
+      people: const [
+        Mentionable('person:jin', '진'),
+        Mentionable('person:jimin', '이지민'),
+      ],
+      question: !asked
+          ? null
+          : TaskQuestion(
+              id: 'q',
+              by: sam,
+              space: demoTaskQuestion.space,
+              at: DateTime(demoNow.year, demoNow.month, demoNow.day, 13, 40),
+              text: '포스터를 이대로 인쇄해도 될까요?',
+              outside: false,
+              withdrawal: const Withdrawal(answerer: '박서연', resumes: false),
+            ),
+    );
+  Said said(String id, String name, int minute, String body) => Said(
+    id: id,
+    name: name,
+    at: DateTime(demoNow.year, demoNow.month, demoNow.day, 14, minute),
+    body: body,
+    mine: name == '샘',
+  );
+  final comments = FakeComments(
+    CommentTalk(
+      mayReply: true,
+      said: [
+        said('c1', '이지민', 25, '첫날은 1월 10일로 바뀌었어요.'),
+        said('c2', '샘', 32, '첫날만 고치면 됩니다. 주소는 맞아요.'),
+      ],
+    ),
+  );
+  await _show(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    tab: AppTab.home,
+    tasks: tasks,
+    comments: comments,
+  );
+  unawaited(
+    Navigator.of(tester.element(find.byType(TabShell))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TaskScreen(
+          tasks: tasks,
+          comments: comments,
+          cowork: FakeCowork(),
+          task: id,
+          now: () => demoNow,
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  await _loadImages(tester);
+  return tasks;
+}
+
+/// The states of the drawings 3 to 6, by name.
+const _writingStates = [
+  'more',
+  'edit',
+  'discard',
+  'mine',
+  'comment-more',
+  'comment-edit',
+  'comment-delete',
+  'mention',
+  'asked',
+  'withdraw',
+  'share',
+];
+
+Future<void> _showWriting(
+  WidgetTester tester,
+  Phone phone,
+  String state, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  final tasks = await _showWritten(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    asked: state == 'asked' || state == 'withdraw',
+  );
+  Future<void> tap(Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
+  Finder mine() => find.byTooltip('댓글 더 보기');
+  // With the largest text the comments are not built until scrolled to.
+  final below = switch (state) {
+    'mention' => find.byType(ReplyBox),
+    'asked' || 'withdraw' => find.text('질문 거두기'),
+    'mine' || 'comment-more' || 'comment-edit' || 'comment-delete' => mine(),
+    _ => null,
+  };
+  if (below != null) {
+    await tester.scrollUntilVisible(
+      below,
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(TaskScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+  }
+  switch (state) {
+    case 'more' || 'edit' || 'discard':
+      await tap(find.byTooltip('더 보기'));
+      if (state == 'more') break;
+      await tap(find.text('제목과 내용 고치기'));
+      if (state == 'edit') break;
+      await tester.enterText(find.byType(TextField).first, '고친 제목');
+      await tester.pumpAndSettle();
+      await tap(find.byTooltip('닫기'));
+    case 'mine':
+      break;
+    case 'comment-more' || 'comment-edit' || 'comment-delete':
+      await tap(mine().first);
+      if (state == 'comment-edit') await tap(find.text('고치기'));
+      if (state == 'comment-delete') await tap(find.text('삭제'));
+    case 'mention':
+      await tester.enterText(find.byType(TextField).last, '주소도 한 번 더 봐 주세요 @');
+      await tester.pumpAndSettle();
+    case 'withdraw':
+      await tap(find.text('질문 거두기'));
+    case 'share':
+      unawaited(
+        askShare(
+          tester.element(find.byType(TaskScreen)),
+          tasks,
+          const TaskShare(
+            task: (org: demoMarker, id: 't'),
+            assignee: 'a',
+            name: '로아',
+            documents: [
+              TaskDocument('a', '신제품 소개 글'),
+              TaskDocument('b', '사양표 2027'),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+  }
+  await _loadImages(tester);
+}
+
+Finder _pressed(String words) => find
+    .ancestor(of: find.text(words).last, matching: find.byType(InkWell))
+    .first;
+
+Finder _row(String words) => find
+    .ancestor(of: find.text(words).last, matching: find.byType(Container))
+    .first;
+
+Map<String, Finder> _sureParts(String title, String about, String yes) => {
+  'title': find.text(title),
+  'about': find.textContaining(about),
+  'no': _pressed(yes == '버리기' ? '계속 고치기' : '취소'),
+  'yes': _pressed(yes),
+};
 
 /// The home with what garam holds and nothing on the PC.
 Future<void> _showNews(
@@ -4299,6 +4505,132 @@ void main() {
         (phone) => _showConnect(tester, phone, state, size: framed),
         parts,
       );
+    }
+    for (final (state, drawn, parts)
+        in <(String, List<drawing.Drawn>, Map<String, Finder> Function())>[
+          (
+            'more',
+            drawing.moreIos,
+            () => {
+              'edit row': _pressed('제목과 내용 고치기'),
+              'delete row': _pressed('삭제'),
+            },
+          ),
+          (
+            'edit',
+            drawing.editIos,
+            () => {
+              'close': find.byTooltip('닫기'),
+              'save': _pressed('저장'),
+              'title': find.byType(TextField).first,
+            },
+          ),
+          (
+            'discard',
+            drawing.discardIos,
+            () => _sureParts('고친 내용을 버릴까요?', '저장하지 않은', '버리기'),
+          ),
+          (
+            'mine',
+            drawing.myCommentIos,
+            () => {
+              'face': find.descendant(
+                of: find.byType(CommentRow).last,
+                matching: find.byType(InitialAvatar),
+              ),
+              'more': find.byTooltip('댓글 더 보기'),
+            },
+          ),
+          (
+            'comment-more',
+            drawing.moreIos,
+            () => {'edit row': _pressed('고치기'), 'delete row': _pressed('삭제')},
+          ),
+          (
+            'comment-edit',
+            drawing.editCommentIos,
+            () => {
+              'dock': find.byType(ChangeDock),
+              'heading': find.text('댓글 고치기'),
+              'stop': find.byTooltip('고치기 그만두기'),
+              'box': find
+                  .ancestor(
+                    of: find.descendant(
+                      of: find.byType(ChangeDock),
+                      matching: find.byType(TextField),
+                    ),
+                    matching: find.byType(DecoratedBox),
+                  )
+                  .first,
+            },
+          ),
+          (
+            'comment-delete',
+            drawing.discardIos,
+            () => _sureParts('이 댓글을 삭제할까요?', '되돌릴 수', '삭제'),
+          ),
+          (
+            'mention',
+            drawing.mentionIos,
+            () => {
+              'list': find.byType(MentionList),
+              'first': _pressed('진'),
+              'second': _pressed('이지민'),
+            },
+          ),
+          ('asked', drawing.withdrawIos, () => {'button': _pressed('질문 거두기')}),
+          (
+            'withdraw',
+            drawing.withdrawAskIos,
+            () => _sureParts('이 질문을 거둘까요?', '더 답할 수', '거두기'),
+          ),
+          (
+            'share',
+            drawing.shareIos,
+            () => {
+              'title': find.text('로아에게 이 문서도 공유할까요?'),
+              'first': _row('신제품 소개 글'),
+              'second': _row('사양표 2027'),
+              'role': find.text('편집').first,
+              'no': _pressed('안 함'),
+              'yes': _pressed('공유'),
+            },
+          ),
+        ]) {
+      await measure(
+        'writing $state',
+        [(_iphone, drawn)],
+        const [],
+        (phone) => _showWriting(tester, phone, state),
+        parts,
+        from: switch (state) {
+          'mine' => 'face',
+          'comment-edit' => 'dock',
+          'mention' => 'list',
+          _ => null,
+        },
+      );
+    }
+    for (final state in _writingStates) {
+      for (final phone in [_iphone, _android]) {
+        for (final theme in [ThemeMode.light, ThemeMode.dark]) {
+          for (final scale in [1.0, phone.largest]) {
+            debugDefaultTargetPlatformOverride = phone.platform;
+            await _showWriting(
+              tester,
+              phone,
+              state,
+              theme: theme,
+              textScale: scale,
+            );
+            await _save(
+              tester,
+              '${phone.name}-writing-$state-${theme.name}'
+              '${scale == 1 ? '' : '-largest'}',
+            );
+          }
+        }
+      }
     }
     debugDefaultTargetPlatformOverride = null;
     tester.view.reset();

@@ -34,6 +34,25 @@ const gatewayRecheck = 10 * time.Minute
 // owner, or did not answer yet, are looked up again.
 const addressLook = time.Minute
 
+// gatewayKeeper has an egress gateway run for the app (egress.Runner),
+// or follows the one of garam's Linux.
+type gatewayKeeper interface {
+	Keep(ctx context.Context, up func(ctx context.Context, again bool))
+	TokenBroker() string
+	Synced(ok bool) error
+	End() error
+	Leave() error
+}
+
+// laterKeeper is a gatewayKeeper of a gateway that may never run in this
+// run of the app.
+type laterKeeper interface {
+	gatewayKeeper
+	// Await returns once the gateway may answer, or ctx ended, which it
+	// answers.
+	Await(ctx context.Context) error
+}
+
 // gatewayStart is the gateway's part of the app's start, once the
 // window is up: the egress gateway started as the owner's process (bot
 // ADR 0096) with the token broker it asks served beside it
@@ -47,7 +66,7 @@ type gatewayStart struct {
 	// and then for as long as the app runs (ADR-0449, ADR-0454).
 	addresses *app.SiteAddresses
 	// gateway runs the egress gateway until the app ends; nil runs none.
-	gateway *egress.Runner
+	gateway gatewayKeeper
 	// broker answers the gateway's requests for app connection tokens
 	// once it runs (ADR-0346); nil answers none, and the gateway's asks
 	// fail.
@@ -83,6 +102,12 @@ func (m *gatewayStart) ServiceStartup(ctx context.Context, _ application.Service
 			close(served)
 		}
 		if m.gateway != nil {
+			wait := time.After(gatewayWait)
+			// One that may never run holds nothing else up.
+			_, may := m.gateway.(laterKeeper)
+			if may {
+				wait = time.After(0)
+			}
 			go func() {
 				defer close(kept)
 				m.gateway.Keep(ctx, func(ctx context.Context, again bool) {
@@ -115,10 +140,12 @@ func (m *gatewayStart) ServiceStartup(ctx context.Context, _ application.Service
 			case <-first:
 			case <-kept:
 			case <-ctx.Done():
-			case <-time.After(gatewayWait):
+			case <-wait:
 				// The set-up goes on without the gateway, which Keep goes on
 				// trying to start; its first answer brings it in step below.
-				slog.Warn("the egress gateway did not answer in time; the set-up goes on without it")
+				if !may {
+					slog.Warn("the egress gateway did not answer in time; the set-up goes on without it")
+				}
 			}
 			defer func() { <-kept; <-served }()
 		}
@@ -129,6 +156,11 @@ func (m *gatewayStart) ServiceStartup(ctx context.Context, _ application.Service
 			m.retry(ctx, time.Tick(gatewayRetry), time.Tick(gatewayRecheck))
 		}()
 		defer func() { <-retried }()
+		// A gateway that never ran has no records, and that they are not read
+		// is not held against the limits.
+		if later, may := m.gateway.(laterKeeper); may && later.Await(ctx) != nil {
+			return
+		}
 		if m.usage != nil {
 			m.usage.Run(ctx)
 		}
@@ -171,17 +203,17 @@ func (m *gatewayStart) retry(ctx context.Context, tick, recheck <-chan time.Time
 
 // ServiceShutdown waits for the start to end, and the gateway with it,
 // so that nothing writes to the hub's database once main closes it.
-func (m *gatewayStart) ServiceShutdown() error { return m.end((*egress.Runner).End) }
+func (m *gatewayStart) ServiceShutdown() error { return m.end(gatewayKeeper.End) }
 
 // HandOver is ServiceShutdown for the app that follows this one, which
 // the gateway is left to.
 func (m *gatewayStart) HandOver() {
-	if err := m.end((*egress.Runner).Leave); err != nil {
+	if err := m.end(gatewayKeeper.Leave); err != nil {
 		slog.Error("leave the egress gateway to the app that follows", "error", err)
 	}
 }
 
-func (m *gatewayStart) end(gateway func(*egress.Runner) error) error {
+func (m *gatewayStart) end(gateway func(gatewayKeeper) error) error {
 	if m.done != nil {
 		<-m.done
 	}

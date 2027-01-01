@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -24,6 +25,10 @@ import (
 // told to end.
 const aHolder = "GARAM_TEST_HOLDS"
 
+// slowHolder has that process go on once it is told to end, as one whose
+// Linux takes long to end does.
+const slowHolder = "GARAM_TEST_SLOW"
+
 func TestMain(m *testing.M) {
 	dir := os.Getenv(aHolder)
 	if dir == "" {
@@ -36,6 +41,9 @@ func TestMain(m *testing.M) {
 	}
 	_, _ = os.Stdout.WriteString("held\n")
 	<-ctx.Done()
+	if os.Getenv(slowHolder) != "" {
+		select {}
+	}
 	stop()
 	_ = release()
 	os.Exit(0)
@@ -126,4 +134,85 @@ func TestProgram_TellsNoProcessThatIsNoHolder(t *testing.T) {
 // A holder's Linux ends in order, for as long as it has for that.
 func TestProgram_WaitsLongerThanAHolderTakesToEnd(t *testing.T) {
 	assert.Greater(t, endsWithin, holder.OffLimit)
+}
+
+// The app's end says so to the holder and does not wait for its Linux to
+// end.
+func TestProgram_TellsTheOneThatRunsToEnd(t *testing.T) {
+	p := programIn(t)
+	require.NoError(t, p.Tell(time.Second), "none holds")
+	holds(t, p)
+
+	require.NoError(t, p.Tell(time.Second))
+
+	assert.Eventually(t, func() bool { return !p.There() }, 10*time.Second, 10*time.Millisecond)
+}
+
+// A number that a holder left may be another program's by now.
+func TestProgram_TellsNothingToWhatIsNoHolder(t *testing.T) {
+	p := programIn(t)
+	p.Is = func(int) bool { return false }
+	holds(t, p)
+
+	require.Error(t, p.Tell(200*time.Millisecond))
+
+	assert.True(t, p.There())
+	p.Is = func(int) bool { return true }
+	require.NoError(t, p.Stop(t.Context()))
+}
+
+// opens counts the holders p opens.
+func opens(p *Program) *atomic.Int32 {
+	opened := &atomic.Int32{}
+	p.Open = func(context.Context) error { opened.Add(1); return nil }
+	return opened
+}
+
+func TestProgram_OpensOneAfterTheOneItToldToEndIsGone(t *testing.T) {
+	t.Setenv(slowHolder, "1")
+	p := programIn(t)
+	opened := opens(p)
+	holds(t, p)
+	require.NoError(t, p.Outlast(t.Context()), "one that runs is not waited for")
+	require.NoError(t, p.Tell(time.Second))
+	assert.True(t, p.There())
+	assert.True(t, p.Ending())
+
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+	require.ErrorIs(t, p.Outlast(ctx), context.DeadlineExceeded)
+	waited := make(chan error)
+	go func() { waited <- p.Outlast(t.Context()) }()
+	select {
+	case err := <-waited:
+		t.Fatal("it did not wait", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+	// It dies as it ends.
+	pid, _ := p.Folder.Holder()
+	require.NoError(t, syscall.Kill(pid, syscall.SIGKILL))
+	require.NoError(t, <-waited)
+	assert.False(t, p.Ending())
+	require.NoError(t, p.Start(t.Context()))
+	assert.Equal(t, int32(1), opened.Load())
+}
+
+func TestProgram_AbandonsTheOneThatComesLate(t *testing.T) {
+	p := programIn(t)
+	told := make(chan os.Signal, 1)
+	signal.Notify(told, syscall.SIGTERM)
+	defer signal.Stop(told)
+	abandoned := make(chan struct{})
+	go func() { defer close(abandoned); p.Abandon() }()
+	time.Sleep(200 * time.Millisecond)
+	release, err := p.Folder.Alone(t.Context())
+	require.NoError(t, err)
+	defer func() { assert.NoError(t, release()) }()
+	select {
+	case <-told:
+	case <-time.After(5 * time.Second):
+		t.Fatal("it was not told to end")
+	}
+	<-abandoned
+	assert.True(t, p.Ending())
 }

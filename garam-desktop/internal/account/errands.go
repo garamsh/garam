@@ -110,7 +110,7 @@ func (e Errands) ClosedAt(ctx context.Context, id string) (time.Time, error) {
 
 // Take implements errand.Garam. The run's key is made here and lives in
 // what Take answers alone, so a run whose answer is lost is nobody's.
-func (e Errands) Take(ctx context.Context, one errand.Errand) (errand.Taken, error) {
+func (e Errands) Take(ctx context.Context, one errand.Errand, clean bool) (errand.Taken, error) {
 	id, err := errandID(one.ID)
 	if err != nil {
 		return errand.Taken{}, err
@@ -127,7 +127,11 @@ func (e Errands) Take(ctx context.Context, one errand.Errand) (errand.Taken, err
 	if err != nil {
 		return errand.Taken{}, err
 	}
-	resp, err := api.TakeMyErrandWithResponse(ctx, id, platformsdk.ErrandTake{Key: thumbprint, Pc: e.bots.PC})
+	take := platformsdk.ErrandTake{Key: thumbprint, Pc: e.bots.PC}
+	if clean {
+		take.Outside = new(bool)
+	}
+	resp, err := api.TakeMyErrandWithResponse(ctx, id, take)
 	if err != nil {
 		return errand.Taken{}, errorx.Wrap(err, "take the errand", errorx.KindUnavailable)
 	}

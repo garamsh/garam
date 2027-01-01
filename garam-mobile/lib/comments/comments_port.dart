@@ -39,9 +39,13 @@ class Said {
     this.look,
     this.outside = false,
     this.unreadable = false,
+    this.mine = false,
   });
 
   final String id;
+
+  /// Whether the person wrote it.
+  final bool mine;
 
   /// Empty where neither a nickname nor a name is kept.
   final String name;
@@ -57,6 +61,17 @@ class Said {
 
   /// Whether it does not open.
   final bool unreadable;
+}
+
+/// A person or a bot a comment can call.
+class Mentionable {
+  const Mentionable(this.ref, this.name, {this.bot = false, this.look});
+
+  /// What names them in a mention.
+  final String ref;
+  final String name;
+  final bool bot;
+  final BotLook? look;
 }
 
 /// Why no words are drawn where the place itself was read.
@@ -113,11 +128,22 @@ abstract interface class CommentsPort {
   Future<CommentTalk> read(CommentPlace place);
 
   /// Sends once. A task takes [id], and answers the same comment to the
-  /// same ID again; a page takes none.
-  Future<void> reply(
+  /// same ID again; a page takes none. It answers the names of those
+  /// it calls who may not read the page, and so were not told.
+  Future<List<String>> reply(
     CommentPlace place,
     CommentTalk talk,
     String body, {
     required String id,
   });
+
+  /// Changes the words of a comment on a task. Throws as [reply] does.
+  Future<void> change(CommentPlace place, String comment, String body);
+
+  /// Deletes a comment on a task. Throws as [reply] does.
+  Future<void> delete(CommentPlace place, String comment);
+
+  /// Whom a reply on a page can call, the person themself not among
+  /// them. None where that cannot be read. A task names its own.
+  Future<List<Mentionable>> mentionable(CommentPlace place);
 }

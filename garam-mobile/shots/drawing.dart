@@ -1922,3 +1922,56 @@ const orgSheetIos = <Drawn>[
   ('first mark', 20, 713, 26, 26),
   ('second', 0, 754, 390, 56),
 ];
+
+// Changing a task, its comments and its question, and asking whether
+// its documents are shared (phone-rest 3 to 6), iPhone alone. A title
+// of a sheet is a block as wide as the sheet in the drawing, so only its
+// height and place from the top are read.
+const editIos = <Drawn>[
+  ('close', 4, 55, 44, 44),
+  ('save', 309.2, 57, 64.8, 40),
+  ('title', null, 107, null, 42),
+];
+const moreIos = <Drawn>[
+  ('edit row', 0, 692, 390, 56),
+  ('delete row', 0, 748, 390, 56),
+];
+const discardIos = <Drawn>[
+  ('title', null, 663.7, null, 31.1),
+  ('about', null, 700.8, null, 23.3),
+  ('no', 20, 748, 170, 54),
+  ('yes', 200, 748, 170, 54),
+];
+const withdrawAskIos = <Drawn>[
+  ('title', null, 640.5, null, 31.1),
+  ('about', null, 677.5, null, 46.5),
+  ('no', 20, 748, 170, 54),
+  ('yes', 200, 748, 170, 54),
+];
+const withdrawIos = <Drawn>[('button', 31, null, 102.4, 44)];
+const myCommentIos = <Drawn>[
+  ('face', 16, 672.5, 32, 32),
+  ('more', 342, 662.5, 44, 44),
+];
+// The drawing's keyboard is up and no picture here has one, so under
+// the dock there is the home indicator's room and its height is not
+// compared.
+const editCommentIos = <Drawn>[
+  ('dock', 0, 413, 390, null),
+  ('heading', 18, 431.1, null, 21.8),
+  ('stop', 342, 420, 44, 44),
+  ('box', 12, 462, 366, 54),
+];
+const mentionIos = <Drawn>[
+  ('list', null, 341, null, null),
+  ('first', null, 348, null, 52),
+  ('second', null, 400, null, 52),
+];
+const shareIos = <Drawn>[
+  ('title', 20, 579, null, 27),
+  ('first', 20, 620, 350, 52),
+  ('second', 20, 672, 350, 52),
+  ('role', 344.9, 635.6, 25.1, 21.8),
+  ('no', 20, 748, 170, 54),
+  ('yes', 200, 748, 170, 54),
+];

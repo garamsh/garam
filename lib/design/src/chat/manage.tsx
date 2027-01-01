@@ -55,6 +55,7 @@ export function ManagedChatRow({
   remove,
   select,
   star,
+  narrow = false,
   children,
 }: {
   name: string;
@@ -73,11 +74,14 @@ export function ManagedChatRow({
   archive: () => void;
   // Left out where the chat is one that is not deleted.
   remove?: () => void;
-  // Starts picking, with this chat picked.
-  select: () => void;
+  // Starts picking, with this chat picked; left out where chats are not
+  // picked.
+  select?: () => void;
   // Stars the chat or takes its star off; left out where stars are not
   // kept.
   star?: { label: string; toggle: () => void; on: boolean };
+  // A menu no wider than its few items, for a row inside another.
+  narrow?: boolean;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -154,7 +158,7 @@ export function ManagedChatRow({
         if (!held.current && !picks) return;
         event.preventDefault();
         event.stopPropagation();
-        if (picks) select();
+        if (picks) select?.();
         held.current = false;
       }}
     >
@@ -169,7 +173,7 @@ export function ManagedChatRow({
             <EllipsisIcon aria-hidden className="size-4" />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-44">
+        <DropdownMenuContent align="end" className={narrow ? "w-37.5" : "w-44"}>
           {star && (
             <DropdownMenuItem onSelect={star.toggle}>
               <StarIcon
@@ -191,10 +195,12 @@ export function ManagedChatRow({
             )}
             {archived ? words.unarchive : words.archive}
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={select}>
-            <CheckSquareIcon aria-hidden />
-            {words.select}
-          </DropdownMenuItem>
+          {select && (
+            <DropdownMenuItem onSelect={select}>
+              <CheckSquareIcon aria-hidden />
+              {words.select}
+            </DropdownMenuItem>
+          )}
           {remove && (
             <>
               <DropdownMenuSeparator />

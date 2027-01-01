@@ -129,6 +129,9 @@ func (s *service) sweepAttachmentsLocked() error {
 		return fmt.Errorf("read the attachments: %w", err)
 	}
 	for _, b := range bots {
+		if s.withheld[b.Name()] {
+			continue
+		}
 		botDir := filepath.Join(AttachmentsDir(s.opts.StateDir), b.Name())
 		messages, err := os.ReadDir(botDir)
 		if err != nil {

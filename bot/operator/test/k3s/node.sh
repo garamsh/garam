@@ -22,6 +22,15 @@ export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
 node=$(hostname | tr '[:upper:]' '[:lower:]')
 registry=registry.test:5443
 
+echo "node.sh: Docker on containerd's image store"
+# registry.garam.sh answers its root 200 with a Basic challenge, which Docker's own store takes to ask for
+# a login. containerd's store pulls as containerd does, with none.
+mkdir -p /etc/docker
+[ -s /etc/docker/daemon.json ] || echo '{}' >/etc/docker/daemon.json
+jq '.features["containerd-snapshotter"] = true' /etc/docker/daemon.json >/etc/docker/daemon.json.new
+mv /etc/docker/daemon.json.new /etc/docker/daemon.json
+systemctl restart docker
+
 echo "node.sh: the registry"
 run=/run/k3s-test-registry
 mkdir -p "$run" /var/lib/k3s-test/registry

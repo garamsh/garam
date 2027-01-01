@@ -10,6 +10,8 @@ set -euo pipefail
 bot=$(cd "$(dirname "$0")/../../.." && pwd)
 out=${1:?usage: images.sh <out>}
 : >"$out"
+# One manifest for each image, with no attestation beside it.
+export BUILDX_NO_DEFAULT_ATTESTATIONS=1
 here=$bot/operator/test/k3s
 # shellcheck source=versions.env
 . "$here/versions.env"

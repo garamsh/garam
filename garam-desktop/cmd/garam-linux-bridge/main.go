@@ -14,6 +14,7 @@ import (
 	"log/slog"
 	"net"
 	"os"
+	"os/exec"
 	"os/signal"
 	"strconv"
 	"sync"
@@ -30,16 +31,22 @@ import (
 // of the standard input that waits for the PC ends by nothing else.
 const endWait = 3 * time.Second
 
+// gatewayUnit is the unit of the account's manager that runs the gateway
+// in garam's Linux on macOS (packaging/linux-system).
+const gatewayUnit = "garam-egress.service"
+
 type config struct {
 	vsock                               bool
 	daemon, egress, broker, lists, told string
+	// held is the lease that the app's connections to the gateway hold.
+	held *bridge.Lease
 }
 
 func main() {
 	var c config
 	flag.BoolVar(&c.vsock, "vsock", false, "take the PC's stream at the vsock socket the service manager hands over; unset, the stream is the standard input and output")
 	flag.StringVar(&c.daemon, "daemon", v1alpha1.SocketPath(), "the daemon's socket")
-	flag.StringVar(&c.egress, "egress", "", "the socket of the gateway's keeper")
+	flag.StringVar(&c.egress, "egress", "", "the control socket of the gateway")
 	flag.StringVar(&c.broker, "token-broker", "", "the socket to serve the PC's token broker on")
 	flag.StringVar(&c.lists, "lists", "", "the folder of the gateway's lists")
 	flag.StringVar(&c.told, "told", "", "the folder of what the PC tells of itself")
@@ -70,6 +77,7 @@ func run(ctx context.Context, c config, log *slog.Logger) error {
 			return fmt.Errorf("the folder of %s: %w", what, err)
 		}
 	}
+	c.held = bridge.NewLease(ctx, bridge.LeaseTime, endGateway, log)
 	if !c.vsock {
 		return serve(ctx, stdio{}, c, log)
 	}
@@ -82,6 +90,20 @@ func run(ctx context.Context, c config, log *slog.Logger) error {
 			log.Warn("the PC's stream ended", "error", err)
 		}
 	}, log)
+}
+
+// endGateway has the account's manager start the gateway again, which
+// holds nothing then. The app that comes back sees another gateway and
+// gives its table again.
+func endGateway(ctx context.Context) error {
+	cmd := exec.CommandContext(ctx, "systemctl", "--user", "try-restart", gatewayUnit)
+	// The bridge is a unit of the system's manager, which names no folder
+	// of the account's.
+	cmd.Env = append(os.Environ(), "XDG_RUNTIME_DIR=/run/user/"+strconv.Itoa(os.Getuid()))
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("end the gateway: %w: %s", err, out)
+	}
+	return nil
 }
 
 // handedFD is the first descriptor the service manager hands over
@@ -144,7 +166,7 @@ func fromPC(ctx context.Context, l net.Listener, serve func(context.Context, net
 func serve(ctx context.Context, stream io.ReadWriteCloser, c config, log *slog.Logger) error {
 	b, err := bridge.Join(ctx, stream, bridge.Linux, map[string]bridge.Target{
 		bridge.Daemon: bridge.Socket(c.daemon),
-		bridge.Egress: bridge.Socket(c.egress),
+		bridge.Egress: c.held.Hold(bridge.Socket(c.egress)),
 		bridge.Lists:  bridge.Files(c.told, c.lists),
 	}, log)
 	if err != nil {

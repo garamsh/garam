@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -351,4 +352,45 @@ func TestFromPC_TakesTheStreamOfThePCAloneAndTheLatest(t *testing.T) {
 	cancel()
 	<-ended
 	require.Error(t, <-over)
+}
+
+// The app's connections to the gateway hold the lease, so the bridge ends
+// nothing while one is there.
+func TestServe_TheAppsConnectionsToTheGatewayHoldTheLease(t *testing.T) {
+	dir := newFolder(t)
+	require.NoError(t, os.Mkdir(filepath.Join(dir, "lists"), 0o700))
+	// A gateway that keeps a connection open, as one between two requests.
+	gateway, err := net.Listen("unix", filepath.Join(dir, "egress"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = gateway.Close() })
+	var ends atomic.Int32
+	const leased = 300 * time.Millisecond
+	c := config{
+		egress: filepath.Join(dir, "egress"), daemon: filepath.Join(dir, "daemon"),
+		broker: filepath.Join(dir, "broker"), lists: filepath.Join(dir, "lists"), told: dir,
+		held: bridge.NewLease(t.Context(), leased, func(context.Context) error { ends.Add(1); return nil }, slog.New(slog.DiscardHandler)),
+	}
+	pc, there := net.Pipe()
+	served := make(chan struct{})
+	go func() { defer close(served); assert.NoError(t, serve(t.Context(), there, c, slog.New(slog.DiscardHandler))) }()
+	b, err := bridge.Join(t.Context(), pc, bridge.PC, nil, slog.New(slog.DiscardHandler))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = b.Close(); <-served })
+
+	conn, err := b.Dial(t.Context(), bridge.Egress)
+	require.NoError(t, err)
+	kept, err := gateway.Accept()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = kept.Close() })
+	time.Sleep(3 * leased)
+	require.Zero(t, ends.Load(), "ended with the app connected")
+
+	require.NoError(t, conn.Close())
+	require.Eventually(t, func() bool { return ends.Load() == 1 }, 5*time.Second, 10*time.Millisecond)
+}
+
+// The bridge is of the image of garam's programs and the gateway's unit of
+// the system: the name it ends is one the system has.
+func TestTheSystemHasTheUnitOfTheGatewayThatTheBridgeEnds(t *testing.T) {
+	assert.FileExists(t, "../../../packaging/linux-system/files/macos/usr/lib/systemd/user/"+gatewayUnit)
 }

@@ -3,6 +3,7 @@ package egress
 import (
 	"os"
 	"path"
+	"slices"
 	"strings"
 	"testing"
 
@@ -41,7 +42,7 @@ func directive(t *testing.T, file, name string) string {
 }
 
 // The gateway of garam's Linux runs as the app runs one on a Linux PC: with
-// the same arguments, and confined by every setting of that unit.
+// the same arguments, and confined by the settings of that unit alone.
 func TestTheGatewayOfGaramsLinuxRunsAsOnALinuxPC(t *testing.T) {
 	const unit = macFiles + "usr/lib/systemd/user/garam-egress.service"
 	// egresssocket names the files of LinuxDir with this system's separator.
@@ -52,15 +53,34 @@ func TestTheGatewayOfGaramsLinuxRunsAsOnALinuxPC(t *testing.T) {
 	want = append(want, "--host-addresses-file", path.Join("/run/garam-pc", bridge.PCAddresses))
 	assert.Equal(t, want, strings.Fields(directive(t, unit, "ExecStart")))
 
-	has := directives(t, unit)
-	for _, line := range directives(t, "../../packaging/garam-egress@.service") {
-		name, _, _ := strings.Cut(line, "=")
-		switch name {
-		case "[Unit]", "[Service]", "Description", "Documentation", "Type", "ExecStart", "Restart":
-		default:
-			assert.Contains(t, has, line, "a setting of the unit on a Linux PC")
+	// Systemd adds repeated lists up and takes the last of a switch, so a
+	// line of its own could loosen one: the two units hold the same
+	// settings, but for what is named here.
+	settings := func(file string, but ...string) []string {
+		var kept []string
+		for _, line := range directives(t, file) {
+			name, _, _ := strings.Cut(line, "=")
+			switch name {
+			case "[Unit]", "[Service]", "[Install]", "Description", "Documentation", "Type", "ExecStart", "Restart":
+				continue
+			}
+			if !slices.Contains(but, line) {
+				kept = append(kept, line)
+			}
 		}
+		return kept
 	}
+	own := []string{
+		"ConditionPathExists=/usr/lib/garam/programs/" + Binary,
+		"StartLimitIntervalSec=0",
+		"StateDirectory=garam/egress garam/egress/keys",
+		"StateDirectoryMode=0700",
+		"RestartSec=2",
+		"WantedBy=default.target",
+	}
+	assert.ElementsMatch(t, settings("../../packaging/garam-egress@.service"), settings(unit, own...))
+	assert.Subset(t, directives(t, unit), own)
+	assert.NoDirExists(t, unit+".d")
 }
 
 // The bridge, the daemon and the app's table name one folder: a socket or a

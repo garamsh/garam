@@ -95,18 +95,13 @@ func end(mark string, keep int, limit time.Duration) error {
 	if keep == 0 {
 		marks.Delete(mark)
 	}
-	var left []string
-	seen := processes{}
-	quiet := 0
-	for deadline := time.Now().Add(limit); quiet < 2 && time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
-		all, named, again := endOnce(mark, keep, seen)
-		seen, left = all, named
-		if again {
-			quiet = 0
-		} else {
-			quiet++
-		}
-	}
+
+	return settle(limit, func(seen processes) (processes, []string, bool) { return endOnce(mark, keep, seen) })
+}
+
+// leftOf is the error of an end that gave up after quiet readings in a row, with left named by the
+// last one.
+func leftOf(quiet int, left []string) error {
 	switch {
 	case quiet >= 2:
 		return nil

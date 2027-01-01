@@ -1,19 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../chat/chat_row.dart';
 import '../devices/list_differs.dart';
+import '../design/bot_avatar.dart';
 import '../design/icons.dart';
+import '../design/initial_avatar.dart';
 import '../design/measures.dart';
 import '../design/notice.dart';
 import '../design/screen_header.dart';
 import '../design/theme.dart';
 import '../host/host_port.dart';
 import '../l10n/app_localizations.dart';
+import '../tasks/tasks_port.dart';
 import 'entry_card.dart';
 import 'entry_row.dart';
-import 'work_row.dart';
 
-/// What waits for the owner, then what the bots are doing.
+/// What waits for the owner: what their PCs hold and the tasks that
+/// are theirs (ADR-0496).
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
     super.key,
@@ -25,7 +29,10 @@ class HomeScreen extends StatelessWidget {
     required this.onOpenSend,
     this.onLink,
     required this.onOpenSettings,
+    this.tasks = const [],
+    this.tasksUnread = false,
     this.onOpenTasks,
+    this.onOpenTask,
   });
 
   /// Null until the port has answered.
@@ -40,8 +47,15 @@ class HomeScreen extends StatelessWidget {
   final VoidCallback? onLink;
   final VoidCallback onOpenSettings;
 
+  /// The tasks in the person's turn; null until they are read.
+  final List<TaskSummary>? tasks;
+  final bool tasksUnread;
+
   /// Null where this build has no tasks.
   final VoidCallback? onOpenTasks;
+
+  /// Opens a task that [TaskSummary.asks].
+  final ValueChanged<TaskSummary>? onOpenTask;
 
   @override
   Widget build(BuildContext context) {
@@ -54,68 +68,140 @@ class HomeScreen extends StatelessWidget {
         ScreenHeader(
           words.titleYourTurn,
           count: waiting > 0 ? waiting : null,
-          action: IconButton(
-            onPressed: onOpenSettings,
-            tooltip: words.settings,
-            icon: Line(
-              LineIcon.settings,
-              size: HeaderMeasures.icon,
-              color: paletteOf(context).mutedForeground,
-            ),
+          action: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (onOpenTasks != null)
+                _headerButton(
+                  context,
+                  LineIcon.tasks,
+                  words.tasksTitle,
+                  onOpenTasks!,
+                ),
+              _headerButton(
+                context,
+                LineIcon.settings,
+                words.settings,
+                onOpenSettings,
+              ),
+            ],
           ),
         ),
         Expanded(
           child: switch (home) {
             null => const SizedBox.shrink(),
-            NoHomeHost() => Notice(words.noHost),
-            OtherListHome() => Align(
+            // The tasks are garam's and need no PC.
+            NoHomeHost() when _noTasks => Notice(words.noHost),
+            OtherListHome() when _noTasks => Align(
               alignment: Alignment.topCenter,
               child: ListDiffers(onRelink: onLink),
             ),
-            HostHome() => _list(context, home),
+            NoHomeHost() => _list(context, [
+              ..._turn(context, const []),
+              () => _Aside(words.noHost),
+            ]),
+            OtherListHome() => _list(context, [
+              ..._turn(context, const []),
+              () => ListDiffers(onRelink: onLink),
+            ]),
+            HostHome() => _list(context, _hostRows(context, home)),
           },
         ),
       ],
     );
   }
 
-  /// One builder per row, so only what is in sight is drawn.
-  Widget _list(BuildContext context, HostHome home) {
+  bool get _noTasks => (tasks?.isEmpty ?? true) && !tasksUnread;
+
+  Widget _headerButton(
+    BuildContext context,
+    LineIcon icon,
+    String tooltip,
+    VoidCallback onPressed,
+  ) => IconButton(
+    onPressed: onPressed,
+    tooltip: tooltip,
+    icon: Line(
+      icon,
+      size: HeaderMeasures.icon,
+      color: paletteOf(context).mutedForeground,
+    ),
+  );
+
+  List<Widget Function()> _hostRows(BuildContext context, HostHome home) {
     final words = Words.of(context);
-    final ios = Theme.of(context).platform == TargetPlatform.iOS;
     final on = home.pcs.where((pc) => pc.on);
-    final off = home.pcs.where((pc) => !pc.on).toList();
-    final working = on.fold<int>(0, (sum, pc) => sum + pc.worksTotal);
-    final rows = <Widget Function()>[
+    final off = home.pcs.where((pc) => !pc.on);
+    return [
       if (home.missing.isNotEmpty)
         () => _Aside(words.missingSources(home.missing.join(', '))),
       for (final name in home.lost) () => _Lost(name),
-      for (final pc in on)
-        for (final entry in pc.entries) () => _entry(pc, entry),
+      ..._turn(context, [
+        for (final pc in on)
+          for (final entry in pc.entries) (pc, entry),
+      ]),
       for (final pc in off)
         if (pc.entries.isNotEmpty) ...[
           () => _Offline(pc),
           for (final entry in pc.entries) () => _entry(pc, entry),
         ],
-      if (home.waiting == 0) () => const _NothingWaits(),
-      // The way to the tasks, whether or not a bot works now.
-      if (working > 0 || off.isNotEmpty || onOpenTasks != null)
-        () => _Section(
-          words.working,
-          count: off.isEmpty && home.lost.isEmpty ? working : null,
-          onOpen: onOpenTasks,
-        ),
-      for (final pc in on)
-        for (final work in pc.works)
-          () => WorkRow(
-            work,
-            key: ValueKey(work.id),
-            bot: pc.bots[work.botId],
-            now: now,
-            onOpen: _opening(work.chatId),
-          ),
-      for (final pc in off) () => _Aside(words.workUnknown(pc.name)),
+      if (home.waiting == 0 && (tasks?.isEmpty ?? false) && !tasksUnread)
+        () => const _NothingWaits(),
     ];
+  }
+
+  /// What waits on the PCs that are on, with each task before the first
+  /// of them that is older.
+  List<Widget Function()> _turn(
+    BuildContext context,
+    List<(PcView, Entry)> entries,
+  ) {
+    final mine = [...?tasks]..sort((a, b) => b.at.compareTo(a.at));
+    var next = 0;
+    final rows = <Widget Function()>[
+      if (tasksUnread) () => _Aside(Words.of(context).missingSources('garam')),
+    ];
+    for (final (pc, entry) in entries) {
+      while (next < mine.length && mine[next].at.isAfter(entry.at)) {
+        rows.add(_task(context, mine[next++]));
+      }
+      rows.add(() => _entry(pc, entry));
+    }
+    while (next < mine.length) {
+      rows.add(_task(context, mine[next++]));
+    }
+    return rows;
+  }
+
+  Widget Function() _task(BuildContext context, TaskSummary task) => () {
+    final words = Words.of(context);
+    return HomeRow(
+      key: ValueKey((task.org, task.id)),
+      face: switch (task.requester.look) {
+        final look? => BotAvatar(
+          look: look,
+          state: null,
+          size: HomeMeasures.rowFace,
+        ),
+        null => InitialAvatar(task.requester.name, size: HomeMeasures.rowFace),
+      },
+      title: task.title,
+      from: task.requester.name,
+      space: Organization(task.orgName),
+      time: chatTime(task.at, now(), words),
+      // A begun one says only where it stands (ADR-0496).
+      kind: switch (task.stage) {
+        TaskStage.doing => words.stageDoing,
+        TaskStage.waiting => words.stageWaiting,
+        _ => words.newTask,
+      },
+      onOpen: task.asks && onOpenTask != null ? () => onOpenTask!(task) : null,
+    );
+  };
+
+  /// One builder per row, so only what is in sight is drawn.
+  Widget _list(BuildContext context, List<Widget Function()> rows) {
+    final ios = Theme.of(context).platform == TargetPlatform.iOS;
     return ListView.builder(
       controller: scroll,
       padding: EdgeInsets.only(
@@ -288,64 +374,6 @@ class _NothingWaits extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _Section extends StatelessWidget {
-  const _Section(this.title, {required this.count, required this.onOpen});
-
-  final String title;
-
-  /// Null where it is not known.
-  final int? count;
-  final VoidCallback? onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = paletteOf(context);
-    return Semantics(
-      container: true,
-      header: true,
-      button: onOpen != null,
-      child: InkWell(
-        onTap: onOpen,
-        child: Container(
-          constraints: const BoxConstraints(
-            minHeight: HomeMeasures.sectionHeight,
-          ),
-          margin: EdgeInsets.only(
-            top: Theme.of(context).platform == TargetPlatform.iOS
-                ? HomeMeasures.sectionTopIos
-                : HomeMeasures.sectionTopAndroid,
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: HomeMeasures.side),
-          child: Row(
-            spacing: HomeMeasures.sectionGap,
-            children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: HomeMeasures.section.style(palette.foreground),
-                ),
-              ),
-              if (count case final count?)
-                Text(
-                  '$count',
-                  style: HomeMeasures.sectionCount.style(
-                    palette.mutedForeground,
-                  ),
-                ),
-              if (onOpen != null)
-                Line(
-                  LineIcon.chevronForward,
-                  size: HomeMeasures.sectionChevron,
-                  color: palette.mutedForeground,
-                ),
-            ],
-          ),
-        ),
       ),
     );
   }

@@ -4600,7 +4600,7 @@ export interface paths {
         };
         /**
          * Read the caller's own Slack account in the organization's workspace. Requires the `member` role.
-         * @description Takes a person's session and no bot's token. It is the caller's own and nobody else's: no operation says which account another member linked, or that they did (ADR-0485 decision 3).
+         * @description Takes a person's session and no bot's token. Which account it is is told to its member alone (ADR-0485 decision 3). That one was linked, and that the link ended, stays in the access log and in the company's file.
          *
          *     An app that opened the console's page reads this until `linked` is there or `lastTry` is a later one that `failed`.
          */
@@ -9226,7 +9226,7 @@ export interface paths {
         };
         /**
          * List the tasks a bot of the organization finished. Requires `iam:bot.read` on the bot.
-         * @description The tasks the bot was the assignee of as they were done, of the last 30 days, so as many as `listWorkBots` counts, the latest done first and at most 100 to a page. Who is told what is as `listWorkWaiting` says. A bot `listWorkBots` does not answer the caller is 404.
+         * @description The tasks that were done in the last 30 days and have the bot as their assignee now, so as many as `listWorkBots` counts, the latest done first and at most 100 to a page. Who is told what is as `listWorkWaiting` says. A bot `listWorkBots` does not answer the caller is 404.
          */
         get: operations["listBotFinishedTasks"];
         put?: never;
@@ -16870,12 +16870,12 @@ export interface components {
             bot: components["schemas"]["TaskPerson"];
             /**
              * Format: date-time
-             * @description When it began to wait or was done.
+             * @description When a task that waits was last moved, or a finished one was done.
              */
             at: string;
             /** @description The task, without `text`; absent for who is not in it, and a screen then says "Not shared with you". */
             task?: components["schemas"]["Task"];
-            /** @description Of a task that waits, what it waits with: the question that is open, the one asked last where there are several, and else the note of its last move. Of a finished one, the note it was finished with. Its writer's words, material to read. Absent where `task` is, and where nothing was said. */
+            /** @description Of a task that waits, what it waits with: the question its assignee asked that is open, the one asked last where there are several, and else the note of its last move. Of a finished one, the note it was finished with. Its writer's words, material to read. Absent where `task` is, and where nothing was said. */
             said?: string;
         };
         WorkTaskList: {

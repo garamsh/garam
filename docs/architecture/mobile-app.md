@@ -445,15 +445,30 @@ again. It links to no PC, and says so on Home and Chat.
 - **Tasks are read through their own port,** `TasksPort` (`lib/tasks/`),
   since they are garam's and no PC's
   ([ADR-0475](adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)).
-  A build with no `TasksPort` has no way to the task screen, which is
+  A build with no `TasksPort` has no way to the task screens, which is
   every release until a port that reads them from garam is composed.
+- **Home lists the person's turn:** what waits on them from the PC, and
+  every task the port says is in their turn, newest first. Work that
+  only runs is listed nowhere on it, as on the desktop's Inbox
+  (ADR-0496, which [#4105](https://github.com/garamsh/garam/pull/4105)
+  records). Its header leads to every task.
 - **A task with a question opens it** from its row: the buttons it came
-  with, each by its kind and with its note, a box for other words, what it was answered with once it has an
-  answer, and the titles of the linked documents. The port answers as
+  with, each by its kind and with its note, a box for other words, what
+  it was answered with once it has an answer, and the titles of the
+  linked documents. Where words from outside the organization are in the
+  question, or that cannot be told, a line says so; a question that
+  cannot be read is asked for again. The port answers as
   `answerTaskQuestion` takes it, one button's place or words, and names
-  a task by its organization and ID. There is
-  no screen for a whole task, so nothing leads to one and a document's
-  title opens nothing.
+  a task by its organization and ID. There is no screen for a whole
+  task, so nothing leads to one and a document's title opens nothing.
+- **A task is made on a screen of its own** as `createTask` takes it, by
+  a person who has an organization and into one of theirs; a personal
+  task is a PC's record and the phone cannot make one. Only the title
+  and the assignee are asked for. With a button the body is the
+  question, which goes to another than the maker. The screen draws the
+  ID and keeps it while what is sent is the same, so a lost answer is
+  asked for again without a second task. What is written is kept
+  nowhere, and closing the screen drops it.
 
 ## Rationale
 

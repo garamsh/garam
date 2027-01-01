@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../design/back_arrow.dart';
 import '../design/bot_avatar.dart';
+import '../design/icons.dart';
 import '../design/initial_avatar.dart';
 import '../design/measures.dart';
 import '../design/notice.dart';
@@ -28,7 +29,11 @@ class TaskListScreen extends StatefulWidget {
     required this.tasks,
     required this.now,
     required this.onOpen,
+    required this.onNew,
   });
+
+  /// Makes a task in one of these organizations.
+  final ValueChanged<List<TaskOrg>> onNew;
 
   /// Opens a task that [TaskSummary.asks].
   final ValueChanged<TaskSummary> onOpen;
@@ -43,6 +48,25 @@ class TaskListScreen extends StatefulWidget {
 class _TaskListScreenState extends State<TaskListScreen> {
   late final Stream<TaskList> _lists = widget.tasks.watch();
   var _done = false;
+  var _orgs = const <TaskOrg>[];
+
+  @override
+  void initState() {
+    super.initState();
+    _readOrgs();
+  }
+
+  /// With no organization, or none read, there is nowhere to make a task.
+  Future<void> _readOrgs() async {
+    try {
+      final orgs = await widget.tasks.orgs();
+      if (mounted) setState(() => _orgs = orgs);
+    } catch (error, stack) {
+      FlutterError.reportError(
+        FlutterErrorDetails(exception: error, stack: stack, library: 'garam'),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -57,7 +81,10 @@ class _TaskListScreenState extends State<TaskListScreen> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _Header(words.tasksTitle),
+                _Header(
+                  words.tasksTitle,
+                  onNew: _orgs.isEmpty ? null : () => widget.onNew(_orgs),
+                ),
                 if (list != null) ...[
                   Segments(
                     bottom: TaskMeasures.segmentsBottom,
@@ -101,9 +128,10 @@ class _TaskListScreenState extends State<TaskListScreen> {
 }
 
 class _Header extends StatelessWidget {
-  const _Header(this.title);
+  const _Header(this.title, {this.onNew});
 
   final String title;
+  final VoidCallback? onNew;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -123,6 +151,16 @@ class _Header extends StatelessWidget {
             ),
           ),
         ),
+        if (onNew case final onNew?)
+          IconButton(
+            onPressed: onNew,
+            tooltip: Words.of(context).newTask,
+            icon: Line(
+              LineIcon.plus,
+              size: MenuMeasures.icon,
+              color: paletteOf(context).foreground,
+            ),
+          ),
       ],
     ),
   );

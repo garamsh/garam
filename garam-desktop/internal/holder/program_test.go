@@ -52,6 +52,8 @@ type systems struct {
 	// not kept that one answered.
 	before error
 	busy   int
+	// suspect is a new system that once did not start.
+	suspect bool
 
 	mu               sync.Mutex
 	answered, failed []string
@@ -59,7 +61,7 @@ type systems struct {
 }
 
 func (s *systems) System() (update.LinuxSystem, error) {
-	return update.LinuxSystem{Snapshot: "new"}, nil
+	return update.LinuxSystem{Snapshot: "new", DidNotStart: s.suspect}, nil
 }
 
 func (s *systems) Before(update.LinuxSystem) (update.LinuxSystem, error) {
@@ -307,6 +309,15 @@ func TestProgram_LeavesTheLoginsWhereTheLinuxDidNotSayTheyAreLost(t *testing.T) 
 	p.s.one = true
 	require.ErrorIs(t, p.Run(t.Context()), ErrNotStarted)
 	assert.Equal(t, []string{"new", "new"}, p.starts())
+	assert.Empty(t, aside(t, p))
+}
+
+// A system that said a good disk is lost was gone back from. A later list
+// has it tried again, where there is by then nothing to go back to.
+func TestProgram_PutsNoLoginsAsideForASystemThatOnceDidNotStart(t *testing.T) {
+	p := programOf(t, func(_ string, _ int, m *linux) { m.answer = unreadable })
+	p.s.one, p.s.suspect = true, true
+	require.ErrorIs(t, p.Run(t.Context()), ErrLogins)
 	assert.Empty(t, aside(t, p))
 }
 

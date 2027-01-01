@@ -569,3 +569,6 @@ Each is filled in here before the part that first writes it is merged.
     of 4096 bytes, which says `garam-data: making`. The system makes a file
     system only on a disk that says so, and leaves any other as it is,
     however empty it looks.
+- 2027-01-01 — Decision 46 says that the app and the program that holds
+  the virtual machine carry `com.apple.security.virtualization`. Only
+  that program carries it: the app holds no virtual machine.

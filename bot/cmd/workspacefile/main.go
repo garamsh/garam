@@ -10,7 +10,8 @@
 // then holds the namespace open, and block ends. A policy is "refuse <prefix>...", which refuses
 // those IPv4 prefixes, or "permit <resolvers> <rule>...", which permits each rule's prefix over its
 // protocol and ports, and a DNS query to the resolvers on port 53, and refuses everything else
-// (interface 3's NET-1). A rule is "<prefix>/<protocol>[/<ports>]".
+// (interface 3's NET-1). A rule is "<prefix>/<protocol>[/<ports>]". "workspacefile end" ends every
+// process of the computer but its first (ADR 0153 decision 12).
 package main
 
 import (
@@ -22,6 +23,7 @@ import (
 	"path/filepath"
 	"strconv"
 
+	"github.com/garamsh/garam/bot/internal/runleft"
 	"github.com/garamsh/garam/bot/pkg/guestfile"
 )
 
@@ -41,8 +43,15 @@ func main() {
 func run(args []string, in io.Reader, out, errOut io.Writer) int {
 	filters := len(args) > 0 && (args[0] == "guard" || args[0] == "block")
 	bounded := len(args) == 3 && args[0] == "read"
+	if len(args) == 1 && args[0] == "end" {
+		if err := runleft.EndOthers(); err != nil {
+			fmt.Fprintln(errOut, err)
+			return exitFailure
+		}
+		return 0
+	}
 	if len(args) != 2 && !filters && !bounded {
-		fmt.Fprintln(errOut, "usage: workspacefile read <path> [<limit>] | write <path> | install <dir> | dial <port> | guard <policy> ... | block <policy> ...")
+		fmt.Fprintln(errOut, "usage: workspacefile read <path> [<limit>] | write <path> | install <dir> | end | dial <port> | guard <policy> ... | block <policy> ...")
 		return exitFailure
 	}
 	var err error

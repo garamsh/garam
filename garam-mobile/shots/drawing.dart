@@ -83,7 +83,7 @@ final chatTexts = <(String, double, int, int)>[
 ];
 
 // Home (b-home). The drawing's talk bar and the header's two buttons are
-// not built.
+// not built, and its working part is gone (ADR-0496).
 const homeIos = <Drawn>[
   ('title', 16, 63.5, null, 27),
   ('card', 16, 111, 468, 232.1),
@@ -97,11 +97,6 @@ const homeIos = <Drawn>[
   ('row', 0, 349.1, 500, 62),
   ('row face', 16, 356.1, 48, 48),
   ('row title', 78, 356.3, null, 24.8),
-  ('section', 16, 485.6, null, 27),
-  ('work', 0, 521.2, 500, 55),
-  ('work face', 20, 528.7, 40, 40),
-  ('work bar', 100.5, 558.7, 120, 4),
-  ('parts', 227.5, 549.8, null, 21.8),
 ];
 
 const homeAndroid = <Drawn>[
@@ -111,10 +106,6 @@ const homeAndroid = <Drawn>[
   ('first choice', 33, 277.1, 212, 48),
   ('row', 0, 348.1, 500, 66),
   ('row face', 16, 357.1, 48, 48),
-  ('section', 16, 500.6, null, 27),
-  ('work', 0, 536.2, 500, 66),
-  ('work face', 20, 549.2, 40, 40),
-  ('work bar', 100.5, 579.2, 120, 4),
 ];
 
 // The message a bot asks leave to send (b-send).
@@ -145,8 +136,6 @@ final homeTexts = <(String, double, int, int)>[
   ('card title', 19, 650, _foreground),
   ('why', 15, 400, _muted),
   ('row title', 16.5, 600, _foreground),
-  ('section', 18, 650, _foreground),
-  ('parts', 14.5, 400, _muted),
 ];
 
 final sendTexts = <(String, double, int, int)>[
@@ -1768,4 +1757,40 @@ final coworkPageTexts = <(String, double, int, int)>[
   ('by name', 14, 400, _muted),
   ('heading', 21, 650, _foreground),
   ('card name', 16, 400, _foreground),
+];
+
+/// The new task screen with everything set, and its two sheets
+/// (center-window/phone-task-filled, -who and -due).
+const newTaskIos = <Drawn>[
+  ('close', 4, 55, 44, 44),
+  ('make', 295.8, 57, 78.2, 40),
+  ('title', 0, 107, 390, 42),
+  ('text', 0, 149, 390, null),
+  ('document chip', 16, 594, 131.6, 44),
+  ('first answer', 155.6, 594, 121.5, 44),
+  ('second answer', 16, 646, 121.5, 44),
+  ('org chip', 16, 702, 103.9, 44),
+  ('assignee chip', 127.9, 702, 109.9, 44),
+  ('due chip', 245.9, 702, 121.9, 44),
+  ('documents', 16, 754, 78.9, 44),
+  ('add answer', 102.9, 754, 108.6, 44),
+];
+
+/// The title and the body are fields, whose words are not paragraphs.
+final newTaskTexts = <(String, double, int, int)>[
+  ('make', 15.5, 600, 0xfffbfcfe),
+  ('first answer', 15, 500, _foreground),
+  ('org name', 15, 500, _foreground),
+  ('documents', 15, 400, _muted),
+];
+const assigneeSheetIos = <Drawn>[
+  ('search', 20, 420, 350, 46),
+  ('first', 0, 474, 390, 56),
+  ('second', 0, 530, 390, 56),
+  ('first face', 20, 484, 36, 36),
+];
+const dueSheetIos = <Drawn>[
+  ('month', 16, 442, 358, 48),
+  ('sunday', 16, 490, 51.1, 32),
+  ('chosen day', 67.1, 570, 51.2, 48),
 ];

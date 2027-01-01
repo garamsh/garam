@@ -63,7 +63,6 @@ import 'package:garam_mobile/design/initial_avatar.dart';
 import 'package:garam_mobile/home/entry_card.dart';
 import 'package:garam_mobile/home/send_screen.dart';
 import 'package:garam_mobile/home/entry_row.dart';
-import 'package:garam_mobile/home/work_row.dart';
 import 'package:garam_mobile/design/screen_header.dart';
 import 'package:garam_mobile/design/type.dart';
 import 'package:garam_mobile/host/host_port.dart';
@@ -272,7 +271,7 @@ Map<String, Finder> _pageParts() {
   };
 }
 
-/// The task list, reached from the working line of the home tab.
+/// The task list, reached from the header of the home tab.
 Future<void> _showTasks(
   WidgetTester tester,
   Phone phone, {
@@ -290,18 +289,121 @@ Future<void> _showTasks(
     tab: AppTab.home,
     tasks: FakeTasks(null, question),
   );
-  // Below the fold where the text is large.
-  await tester.scrollUntilVisible(
-    find.text('하는 일'),
-    100,
-    scrollable: find.byType(Scrollable).first,
-  );
-  await tester.ensureVisible(find.text('하는 일'));
-  await tester.pump();
-  await tester.tap(find.text('하는 일'));
+  await tester.tap(find.byTooltip('태스크'));
   await tester.pump();
   await tester.pump(const Duration(seconds: 1));
 }
+
+/// The new task of the drawing, with everything set.
+Future<void> _showNewTask(
+  WidgetTester tester,
+  Phone phone, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  await _showTasks(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+  );
+  await tester.tap(find.byTooltip('새 태스크'));
+  await tester.pumpAndSettle();
+  Future<void> tap(Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
+  Finder field(String hint) => find.widgetWithText(TextField, hint);
+  await tester.enterText(field('태스크 제목'), '연말 휴무 안내 문구 쓰기');
+  await tester.enterText(
+    field('내용'),
+    '12월 31일부터 1월 2일까지 쉽니다. 매장과 온라인 문의가 언제 다시 '
+    '열리는지 넣어 주세요.',
+  );
+  await tester.pumpAndSettle();
+  await tap(find.text('샘').last);
+  await tap(find.text('로아').last);
+  await tap(find.text('기한'));
+  await tap(find.byTooltip('다음 달'));
+  await tap(find.bySemanticsLabel('2027년 1월 4일'));
+  await tap(find.text('문서'));
+  await tap(find.text('휴무 일정'));
+  for (final label in ['이대로 써요', '고쳐 주세요']) {
+    await tap(find.text('답변 버튼'));
+    await tester.enterText(field('버튼 글'), label);
+    await tester.pumpAndSettle();
+    await tap(find.text('더하기'));
+  }
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pumpAndSettle();
+  await _loadImages(tester);
+}
+
+Map<String, Finder> _newTaskParts() {
+  Finder chip(String label) => find
+      .ancestor(of: find.text(label), matching: find.byType(Material))
+      .first;
+  Finder field(String said) =>
+      find.ancestor(of: find.text(said), matching: find.byType(TextField));
+  return {
+    'close': find.byTooltip('닫기'),
+    'make': find
+        .descendant(
+          of: find.byType(FilledButton),
+          matching: find.byType(Material),
+        )
+        .first,
+    'title': field('연말 휴무 안내 문구 쓰기'),
+    'text': find.byType(TextField).last,
+    'document chip': chip('휴무 일정'),
+    'first answer': chip('이대로 써요'),
+    'second answer': chip('고쳐 주세요'),
+    'org chip': chip('세움'),
+    'org name': find.text('세움'),
+    'assignee chip': chip('로아'),
+    'due chip': chip('1월 4일'),
+    'documents': chip('문서'),
+    'add answer': chip('답변 버튼'),
+  };
+}
+
+Map<String, Finder> _assigneeSheetParts() {
+  Finder option(String name) => find
+      .ancestor(
+        of: find.textContaining(name).last,
+        matching: find.byType(InkWell),
+      )
+      .first;
+  return {
+    'search': find.byWidgetPredicate(
+      (w) => w is TextField && w.decoration?.hintText == '찾기',
+    ),
+    'first': option('샘'),
+    'second': option('로아'),
+    'first face': find.descendant(
+      of: option('샘'),
+      matching: find.byType(InitialAvatar),
+    ),
+  };
+}
+
+Map<String, Finder> _dueSheetParts() => {
+  'month': find
+      .ancestor(of: find.text('2027년 1월'), matching: find.byType(SizedBox))
+      .first,
+  'sunday': find
+      .ancestor(of: find.text('일'), matching: find.byType(Center))
+      .first,
+  'chosen day': find.descendant(
+    of: find.bySemanticsLabel('2027년 1월 4일'),
+    matching: find.byType(Container),
+  ),
+};
 
 Map<String, Finder> _taskParts() {
   Finder row(String title) => find
@@ -808,7 +910,6 @@ Future<void> _showSend(
 Map<String, Finder> _homeParts() {
   final card = find.byType(EntryCard);
   final row = find.byType(EntryRow).first;
-  final work = find.byType(WorkRow).first;
   Finder button(String said) =>
       find.ancestor(of: find.text(said), matching: find.byType(Ink)).first;
   return {
@@ -824,11 +925,6 @@ Map<String, Finder> _homeParts() {
     'row': row,
     'row face': _within(row, find.byType(BotAvatar)),
     'row title': _within(row, find.text('온보딩 문구 고르기')),
-    'section': find.text('하는 일'),
-    'work': work,
-    'work face': _within(work, find.byType(BotAvatar)),
-    'work bar': _within(work, find.byType(LinearProgressIndicator)),
-    'parts': _within(work, find.text('48개 중 17개')),
   };
 }
 
@@ -2295,6 +2391,8 @@ void main() {
           await _showTasks(tester, phone, theme: theme, textScale: scale);
           expect(tester.takeException(), isNull);
           await _save(tester, '${phone.name}-tasks-${theme.name}$size');
+          await _showNewTask(tester, phone, theme: theme, textScale: scale);
+          await _save(tester, '${phone.name}-task-new-${theme.name}$size');
           for (final answered in [false, true]) {
             await tester.pumpWidget(const SizedBox.shrink());
             await _showQuestion(
@@ -2859,6 +2957,32 @@ void main() {
     }
 
     const framed = Size(500, 900);
+    await measure(
+      'new task',
+      [(_iphone, drawing.newTaskIos)],
+      drawing.newTaskTexts,
+      (phone) => _showNewTask(tester, phone),
+      _newTaskParts,
+    );
+    await measure(
+      'assignee sheet',
+      [(_iphone, drawing.assigneeSheetIos)],
+      const [],
+      (phone) async {
+        await _showNewTask(tester, phone);
+        await tester.tap(find.text('로아').last);
+        await tester.pumpAndSettle();
+        await _loadImages(tester);
+      },
+      _assigneeSheetParts,
+    );
+    await measure('due sheet', [(_iphone, drawing.dueSheetIos)], const [], (
+      phone,
+    ) async {
+      await _showNewTask(tester, phone);
+      await tester.tap(find.text('1월 4일'));
+      await tester.pumpAndSettle();
+    }, _dueSheetParts);
     await measure(
       'task list',
       [(_iphone, drawing.tasksIos)],

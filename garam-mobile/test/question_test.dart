@@ -30,7 +30,7 @@ Future<void> _open(WidgetTester tester, FakeTasks tasks) async {
     ),
   );
   await tester.pump(const Duration(milliseconds: 300));
-  await tester.tap(find.text('하는 일'));
+  await tester.tap(find.byTooltip('태스크'));
   await tester.pump();
   await tester.pump(const Duration(seconds: 1));
   await tester.tap(find.text(_title));
@@ -191,6 +191,37 @@ void main() {
     await _settle(tester);
     expect(find.text('취소됨'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
+  });
+
+  testWidgets('one that cannot be read is asked for again', (tester) async {
+    usePhone(tester);
+    final tasks = FakeTasks()..unread = StateError('down');
+    await _open(tester, tasks);
+    expect(find.text('질문을 읽지 못했습니다.'), findsOneWidget);
+    await tester.tap(find.text('다시 시도'));
+    await _settle(tester);
+    expect(find.text('질문을 읽지 못했습니다.'), findsNothing);
+    expect(find.text('재시도 간격을 2분으로 할까요?'), findsOneWidget);
+  });
+
+  testWidgets('words from outside are said to be in it', (tester) async {
+    usePhone(tester);
+    final tasks = FakeTasks();
+    await _open(tester, tasks);
+    const said = '조직 밖의 말이 섞여 있습니다';
+    expect(find.text(said), findsNothing);
+    // Not said means it may be.
+    tasks.replace(
+      TaskQuestion(
+        id: 'out',
+        by: const TaskPerson('a'),
+        space: const Personal(),
+        at: demoNow,
+        text: 'q',
+      ),
+    );
+    await _settle(tester);
+    expect(find.text(said), findsOneWidget);
   });
 
   testWidgets('the largest text fits', (tester) async {

@@ -27,8 +27,6 @@ class EntryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final words = Words.of(context);
-    final palette = paletteOf(context);
-    final muted = palette.mutedForeground;
     final bot = pc.bots[entry.botId];
     final send = entry.kind == EntryKind.send;
     final note = !send
@@ -43,6 +41,53 @@ class EntryRow extends StatelessWidget {
     final from = note ?? bot?.name ?? '';
     final shown = note == null ? bot?.space : null;
     final space = shown is SpaceNotKnown ? null : shown;
+    return HomeRow(
+      face: bot == null
+          ? null
+          : BotAvatar(
+              look: bot.look,
+              state: bot.state,
+              size: HomeMeasures.rowFace,
+            ),
+      title: title,
+      from: from,
+      space: space,
+      time: time,
+      onOpen: onOpen,
+    );
+  }
+}
+
+/// One line of the home list: who, what, whose space and when.
+class HomeRow extends StatelessWidget {
+  const HomeRow({
+    super.key,
+    required this.face,
+    required this.title,
+    required this.from,
+    required this.space,
+    required this.time,
+    this.kind,
+    required this.onOpen,
+  });
+
+  /// Null where who is not known.
+  final Widget? face;
+  final String title;
+  final String from;
+  final Space? space;
+  final String time;
+
+  /// What the line is, under its time.
+  final String? kind;
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = Words.of(context);
+    final palette = paletteOf(context);
+    final muted = palette.mutedForeground;
+    final space = this.space;
     final spaceName = switch (space) {
       null => null,
       Personal() => words.personalSpace,
@@ -54,7 +99,7 @@ class EntryRow extends StatelessWidget {
       button: onOpen != null,
       onTap: onOpen,
       excludeSemantics: true,
-      label: [title, from, ?spaceName, time].join(', '),
+      label: [title, from, ?spaceName, ?kind, time].join(', '),
       child: InkWell(
         onTap: onOpen,
         child: ConstrainedBox(
@@ -67,14 +112,7 @@ class EntryRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: HomeMeasures.side),
             child: Row(
               children: [
-                if (bot == null)
-                  const SizedBox.square(dimension: HomeMeasures.rowFace)
-                else
-                  BotAvatar(
-                    look: bot.look,
-                    state: bot.state,
-                    size: HomeMeasures.rowFace,
-                  ),
+                face ?? const SizedBox.square(dimension: HomeMeasures.rowFace),
                 const SizedBox(width: ChatRowMeasures.faceGap),
                 Expanded(
                   child: Column(
@@ -100,6 +138,7 @@ class EntryRow extends StatelessWidget {
                       Row(
                         children: [
                           Flexible(
+                            flex: 2,
                             child: Text(
                               from,
                               maxLines: 1,
@@ -121,6 +160,14 @@ class EntryRow extends StatelessWidget {
                                 ),
                               ),
                             ],
+                          ],
+                          if (kind case final kind?) ...[
+                            const Spacer(),
+                            const SizedBox(width: ChatRowMeasures.timeGap),
+                            Text(
+                              kind,
+                              style: ChatRowMeasures.time.style(muted),
+                            ),
                           ],
                         ],
                       ),

@@ -31,9 +31,12 @@ enum LineIcon {
   document,
   folder,
   paperclip,
+  tasks,
   image,
   chevronDown,
   bulb,
+  calendar,
+  search,
 }
 
 class Line extends StatelessWidget {
@@ -144,6 +147,20 @@ class _LinePainter extends CustomPainter {
             ..moveTo(4, 4)
             ..lineTo(20, 20);
         }
+      case LineIcon.calendar:
+        path
+          ..addRRect(RRect.fromLTRBR(3, 4, 21, 22, edge))
+          ..moveTo(8, 2)
+          ..lineTo(8, 6)
+          ..moveTo(16, 2)
+          ..lineTo(16, 6)
+          ..moveTo(3, 10)
+          ..lineTo(21, 10);
+      case LineIcon.search:
+        path
+          ..addOval(const Rect.fromLTRB(4, 4, 18, 18))
+          ..moveTo(20, 20)
+          ..lineTo(16, 16);
       case LineIcon.close:
         path
           ..moveTo(5, 5)
@@ -272,6 +289,12 @@ class _LinePainter extends CustomPainter {
           ..lineTo(8, 13)
           ..moveTo(16, 17)
           ..lineTo(8, 17);
+      case LineIcon.tasks:
+        path
+          ..addRRect(RRect.fromLTRBR(4, 4, 20, 20, const Radius.circular(3.5)))
+          ..moveTo(8.3, 12.3)
+          ..lineTo(10.8, 14.8)
+          ..lineTo(15.8, 9.5);
       case LineIcon.folder:
         path
           ..moveTo(3.5, 7)

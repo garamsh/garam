@@ -50,6 +50,8 @@ type call struct {
 	Model string   `json:"model"`
 	KeyOK bool     `json:"keyOk"`
 	Tools []string `json:"tools"`
+	// Agent is the caller's User-Agent, which tells one engine's calls from another's.
+	Agent string `json:"agent"`
 }
 
 type fakes struct {
@@ -253,7 +255,7 @@ func (f *fakes) message(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	seen := call{
-		Path: r.URL.Path, Model: req.Model,
+		Path: r.URL.Path, Model: req.Model, Agent: r.UserAgent(),
 		KeyOK: r.Header.Get("X-Api-Key") == f.key || r.Header.Get("Authorization") == "Bearer "+f.key,
 	}
 	for _, tool := range req.Tools {

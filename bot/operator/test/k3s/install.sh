@@ -13,13 +13,18 @@ helm=${2:?}
 export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
 address=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')
 
-echo "install.sh: the egress gateway, trusting the test's CA"
+echo "install.sh: the egress gateway, trusting the test's CA, and the node API's certificate"
+pki=/var/lib/k3s-test/pki
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 -subj /CN=mica-node \
+  -addext "subjectAltName=IP:$address" -addext basicConstraints=critical,CA:FALSE \
+  -CA "$pki/ca.crt" -CAkey "$pki/ca.key" -keyout "$pki/node.key" -out "$pki/node.crt" 2>/dev/null
+kubectl -n mica-system create secret tls mica-node-api-tls --cert="$pki/node.crt" --key="$pki/node.key" >/dev/null
 "$helm" upgrade mica /run/k3s-test-registry/mica-*.tgz --namespace mica-system --reuse-values --wait --timeout 5m \
-  --set gateway.image.repository=registry.test:5443/sluice --set "gateway.image.tag=${SLUICE#*sluice:}" >/dev/null
+  --set gateway.image.repository=registry.test:5443/sluice --set "gateway.image.tag=${SLUICE#*sluice:}" \
+  --set node.nodeAPI.tlsSecretName=mica-node-api-tls >/dev/null
 kubectl -n mica-gateway rollout status daemonset/sluice --timeout=300s
 
 echo "install.sh: the stand-ins"
-pki=/var/lib/k3s-test/pki
 key=$(openssl rand -hex 24)
 echo "$key" >>/var/lib/k3s-test/keys
 kubectl create namespace peers >/dev/null
@@ -48,6 +53,7 @@ cluster=$(jq -r .cluster <<<"$minted")
 echo "$token" >>/var/lib/k3s-test/keys
 printf '%s' "$token" |
   kubectl -n garam-system create secret generic garam-connector-registration --from-file=token=/dev/stdin >/dev/null
+kubectl -n garam-system create configmap node-roots --from-file=ca.crt="$pki/ca.crt" >/dev/null
 "$helm" install garam "$here/../../deploy/charts/garam-connector" --namespace garam-system \
   --values "$here/values.yaml" --wait --timeout 5m \
   --set "apiServer.cidr=$address/32" \
@@ -55,9 +61,21 @@ printf '%s' "$token" |
   --set "images.manager=$MANAGER" --set "images.connector=$CONNECTOR" --set "images.toolProxy=$TOOL_PROXY" \
   --set "images.runtime=$RUNTIME" --set "images.workspaceHelper=$WORKSPACEFILE" \
   --set "images.agents.claude-code=$CLAUDE_CODE" \
+  --set "images.agents.adam=$CLAUDE_CODE" \
+  --set "images.adam=$ADAM" --set "images.bodyAdapter=$BODY_ADAPTER" \
+  --set "workspaces.agentSandbox.nodeAPI.cidr=$address/32" \
+  --set-json "connector.tokenBroker.senders=[{\"namespace\":\"mica-gateway\",\"serviceAccount\":\"sluice\",\"cidr\":\"$address/32\"}]" \
+  --set "connector.tokenBroker.caNamespaces={mica-gateway}" \
   --set connector.garamMachine.url=https://fake.peers.svc:443 \
   --set connector.garamMachine.origin=https://fake.peers.svc:443
 echo "$cluster" >/var/lib/k3s-test/cluster
+
+echo "install.sh: the egress gateway asks the connector for the tokens"
+broker() { kubectl -n mica-gateway get configmap garam-token-broker -o "jsonpath={.data.$1}"; }
+"$helm" upgrade mica /run/k3s-test-registry/mica-*.tgz --namespace mica-system --reuse-values --wait --timeout 5m \
+  --set "tokenBroker.address=$(broker token-broker)" --set "tokenBroker.audience=$(broker audience)" \
+  --set tokenBroker.ca.configMap=garam-token-broker >/dev/null
+kubectl -n mica-gateway rollout status daemonset/sluice --timeout=300s
 
 echo "install.sh: the connector's report"
 for _ in $(seq 60); do

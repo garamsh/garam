@@ -2,7 +2,7 @@
 # images.sh builds every image of the commit under test and the stand-ins, pushes them to the node's own
 # registry, and writes each by digest to <out>, a file of NAME=<repository>:<tag>@sha256:<digest> lines.
 # Nothing of garam's is pulled from a registry. It also makes the test's CA, which the fake chat and model
-# are certified by, and lays it on the released egress gateway.
+# are certified by, and lays it on the released egress gateway and on Adam.
 #
 #   images.sh <out>
 set -euo pipefail
@@ -69,3 +69,5 @@ build body-adapter build/body-adapter.Dockerfile
 build peers operator/test/e2e/connector/peers.Dockerfile
 build fakes operator/test/k3s/fakes/Dockerfile "$here/fakes"
 trust sluice "$SLUICE_RELEASE" "$SLUICE_IMAGE"
+# The brain of a body ends its TLS at the model's API, which the test's CA certifies.
+trust adam "$ADAM_RELEASE" "$ADAM_IMAGE"

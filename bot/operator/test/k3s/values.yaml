@@ -25,6 +25,18 @@ workspaces:
     dataVolume: none
     egressLLMURL: http://10.77.255.1:3129
     egressProxyURL: http://10.77.255.1:3128
+    nodeAPI:
+      caConfigMap:
+        name: node-roots
+    bodies:
+      namespace: garam-bodies
+      routes:
+        - modelProvider: fake
+          secret: model-key
+          host: fake.peers.svc:443
+          basePath: /api
+          models:
+            - {name: claude-test-1, windowTokens: 200000, maxAnswerTokens: 8000}
 toolProxy:
   enabled: true
   namespace: tool-proxy

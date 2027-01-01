@@ -579,6 +579,13 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 			ownAudience: ownAudiences(env.serviceAudiences, env.keys),
 		}, brokerSenders)
 		tokens.Beside = besideWith(tokens.Beside, tokenbroker.PathPrefix, broker)
+		env.tasks.gateways = broker
+		// The server's shutdown waits for every request, and a gateway's stream ends by itself never.
+		group.Go(func() error {
+			<-ctx.Done()
+			broker.Close()
+			return nil
+		})
 		env.log.Info("the app connection token broker is served", "senders", brokerSenders)
 	}
 	channel, err := liveChannel(o.workspaces, liveChannelEnv{

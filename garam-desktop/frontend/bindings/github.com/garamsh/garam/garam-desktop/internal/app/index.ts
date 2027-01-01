@@ -47,6 +47,7 @@ import * as SeatAdminService from "./seatadminservice.js";
 import * as SeatMemoryService from "./seatmemoryservice.js";
 import * as SecretService from "./secretservice.js";
 import * as SettingsService from "./settingsservice.js";
+import * as SharedWithService from "./sharedwithservice.js";
 import * as ShopService from "./shopservice.js";
 import * as SkillAdminService from "./skilladminservice.js";
 import * as SkillService from "./skillservice.js";
@@ -101,6 +102,7 @@ export {
     SeatMemoryService,
     SecretService,
     SettingsService,
+    SharedWithService,
     ShopService,
     SkillAdminService,
     SkillService,

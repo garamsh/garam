@@ -16,7 +16,7 @@ afterEach(cleanup);
 
 const sam = { id: "owner", name: "Sam", bot: false, you: true };
 
-function show(space: string, tasks: object | undefined = {}) {
+function show(space: string, read: object = {}) {
   const create = vi.fn(async (..._: unknown[]) => ({
     org: space,
     id: "t1",
@@ -34,7 +34,7 @@ function show(space: string, tasks: object | undefined = {}) {
     ofPage: vi.fn(async () => []),
   } as unknown as WorkTaskCalls;
   const core = {
-    tasks,
+    tasks: {},
     coworkSpace: () => ({ people: async () => [sam], tree: async () => [] }),
   } as unknown as CoworkCore;
   const made = vi.fn();
@@ -44,7 +44,7 @@ function show(space: string, tasks: object | undefined = {}) {
       core={core}
       space={space}
       spaceName="Acme"
-      pages={{ getPage: async () => ({}) as never }}
+      pages={{ getPage: async () => read as never }}
       titleOf={() => "Launch plan"}
       openPage={() => {}}
       open={open}
@@ -110,6 +110,13 @@ test.each([
     expect(made).toHaveBeenCalledWith(draft.id);
   },
 );
+
+// The tree keeps the title a page was listed with.
+test("names the linked page by the title it has now", async () => {
+  show("acme", { title: "Launch plan, renamed" });
+  fireEvent.click(screen.getByRole("button", { name: "ask" }));
+  expect(await screen.findByText("Launch plan, renamed")).toBeTruthy();
+});
 
 test("opens a task's screen in the space of its page", () => {
   const { open } = show("acme");

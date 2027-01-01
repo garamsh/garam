@@ -68,18 +68,30 @@ export function PageTasksFrame({
         make: (from, made) => {
           // The page the words are of, which the origin names.
           const page = /^(?:page|comment)\/([^/]+)/.exec(from.origin)?.[1];
-          setMaking({
-            ...from,
-            made,
-            asked: ++asked.current,
-            page: page
-              ? {
-                  link: linkOf(space, page),
-                  title: titleOf(page) || t("cowork.untitled"),
-                }
-              : undefined,
-          });
-          setShown(true);
+          const mine = ++asked.current;
+          const show = (title?: string) => {
+            // A later asking has the window.
+            if (mine !== asked.current) return;
+            setMaking({
+              ...from,
+              made,
+              asked: mine,
+              page: page
+                ? {
+                    link: linkOf(space, page),
+                    title: title || titleOf(page) || t("cowork.untitled"),
+                  }
+                : undefined,
+            });
+            setShown(true);
+          };
+          if (!page) return show();
+          // The page's own title: the tree's is the one it was listed
+          // with.
+          answeredInTime(pages.getPage(page)).then(
+            (read) => show(read.title),
+            () => show(),
+          );
         },
         words: {
           make: t("cowork.task.task.make"),

@@ -1,4 +1,4 @@
-.PHONY: local-images lint lint-changed lint-packages format format-fix test test-privileged test-privileged-container test-podworkspace test-containerworkspace test-claude-code test-acp-engines test-login-engine build build-images toolchain-image proto proto-breaking generate ci hooks conformance-workspace conformance-bot-token conformance-workspace-access conformance-workspace-access-reference conformance-workspace-access-production conformance-hosting conformance-hosting-reference conformance-hosting-production conformance-daemon conformance-daemon-reference conformance-daemon-production
+.PHONY: local-images lint lint-changed lint-packages format format-fix test test-privileged test-privileged-container test-podworkspace test-containerworkspace test-claude-code test-acp-engines test-login-engine build build-images toolchain-image engine-list check-engine-list proto proto-breaking generate ci hooks conformance-workspace conformance-bot-token conformance-workspace-access conformance-workspace-access-reference conformance-workspace-access-production conformance-hosting conformance-hosting-reference conformance-hosting-production conformance-daemon conformance-daemon-reference conformance-daemon-production
 
 # The toolchain floor every go command below runs under: `go install tool@version`
 # and `go run tool@version` take the toolchain from the tool's own `go.mod` rather
@@ -611,6 +611,18 @@ conformance-daemon-reference conformance-daemon-production: conformance-daemon-%
 		"$$passed passed, $$(grep -c '^    --- FAIL' "$$dir/log") failed"; \
 	test "$$passed" -gt 0 || exit 1; \
 	exit $$status
+
+# The files of each engine the daemon fetches (garam ADR-0502), written from
+# what their makers publish. ENGINE_LIST_FLAGS names another version, such as
+# `-claude 2.1.354`; without one the list keeps its own. Each run takes every
+# file from its maker, unpacks it and removes it: none of it is kept. CI runs
+# the check on a change to the list or to what writes it, and it is not part
+# of `make ci`: it takes about half a gigabyte.
+engine-list:
+	go run ./cmd/engine-list $(ENGINE_LIST_FLAGS)
+
+check-engine-list:
+	go run ./cmd/engine-list -check
 
 ci: lint format generate proto-breaking test build conformance-bot-token conformance-workspace-access conformance-hosting conformance-daemon
 

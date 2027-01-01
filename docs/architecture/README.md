@@ -3584,3 +3584,7 @@ ADRs:
   — on macOS the daemon, its adapters, `sluice` and the bridge run from a
   read-only dm-verity disk of the app's release, named by a signed list
   of that release; supersedes 0477 in part; accepted, not built
+- [0502](./adr/0502-on-macos-the-daemon-fetches-each-engine-from-its-maker-when-the-person-asks-by-a-list-garams-release-carries.md)
+  — on macOS the daemon fetches each engine from its maker when the
+  person asks, by a list built into garam-bot; supersedes 0477 in part;
+  accepted, not built

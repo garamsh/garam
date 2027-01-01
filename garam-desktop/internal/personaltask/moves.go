@@ -33,8 +33,9 @@ var (
 const maxMoves = 200
 
 // What a move record says happened, beside lib/task's moves.
+// MovedAnswer is read by whom an answer wakes.
 const (
-	movedAnswer   = "answer"
+	MovedAnswer   = "answer"
 	movedWithdraw = "withdraw"
 )
 
@@ -189,7 +190,7 @@ func (s *Store) Answer(ctx context.Context, id, who, question string, r Response
 				return err
 			}
 		}
-		t.moved(next, Move{Move: movedAnswer, By: who, At: at, Question: q.ID})
+		t.moved(next, Move{Move: MovedAnswer, By: who, At: at, Question: q.ID})
 		return nil
 	})
 }

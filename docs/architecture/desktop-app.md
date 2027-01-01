@@ -1718,6 +1718,15 @@ developer-mode on|off` under a polkit action of its own, which asks
   with `garam-desktop/packaging/notarize`, whose API key never reaches
   GitHub, while the job waits, staples the ticket and requires that
   Gatekeeper is on and reads the image and the app as notarized.
+- **garam's programs run from a disk of their release's**
+  ([ADR-0501](./adr/0501-on-macos-garams-programs-run-from-a-verified-read-only-disk-of-their-releases.md)).
+  The release builds the daemon, its adapters, `sluice` and the bridge
+  for arm64 into one read-only dm-verity image, and signs
+  `linux-programs.json`, which names its size, SHA-256 and root hash;
+  `packaging/linux-system/README.md` §garam's programs is authoritative
+  for both. Built: the image, its list, the Linux's opening of it and
+  the code that holds the one to the other (`lib/versions`). Not built:
+  the app fetching it, the holder attaching it, and an update.
 - **A disk of the logins is held to its key.** The program that holds
   garam's Linux on a Mac keeps beside that disk a fingerprint of the key
   that opened it. Where the keychain then gives another key, or none, as
@@ -1860,6 +1869,10 @@ account's places and bots are is the platform's.
   services, which no test calls.
 
 ## Decisions this rests on
+
+- [ADR-0501](./adr/0501-on-macos-garams-programs-run-from-a-verified-read-only-disk-of-their-releases.md)
+  — accepted, not built: on macOS garam's programs run from a verified
+  read-only disk of their release's
 
 - [ADR-0493](./adr/0493-the-sources-of-garams-linux-are-published-beside-it-once-by-name-and-version-and-kept-while-a-system-can-be-had.md)
   — accepted: the sources of garam's Linux are published beside it

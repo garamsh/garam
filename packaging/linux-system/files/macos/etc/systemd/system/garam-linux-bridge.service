@@ -1,5 +1,5 @@
 # The bridge itself, as the account that runs the daemon, started by the PC's first connection. Its
-# program is a release file of garam's, as the daemon is, and the system carries none of garam's.
+# program is in the image of garam's programs, as the daemon is, and the system carries none of garam's.
 [Unit]
 Description=The bridge between the app and garam's Linux
 Requires=garam-linux-bridge.socket

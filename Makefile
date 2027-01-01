@@ -118,6 +118,12 @@ update-files: package-files
 	node tooling/update-manifest.mjs facts $(UPDATE_OUT)/bot.json $(UPDATE_OUT)/app.json packaging/release.json >$(UPDATE_OUT)/facts.json
 	tooling/update-bundle.sh make '$(VERSION)' '$(UPDATE_DATE)' $(UPDATE_OUT)/facts.json $(UPDATE_OUT)/programs $(BUNDLE_DIST)
 
+# The image of garam's programs that garam's Linux on a Mac runs them
+# from, and the list the release signs (ADR-0501). It follows `package`,
+# which empties what this adds to.
+linux-programs:
+	packaging/linux-system/programs.sh $(BUNDLE_DIST) '$(VERSION)' arm64
+
 # The Arch package alone, for a PC that has bsdtar and neither dpkg-deb
 # nor rpm. `package` builds on it, so CI builds and reads back all three.
 # Each artifact is read back: its metadata, and the files it holds. The

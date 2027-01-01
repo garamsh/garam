@@ -1,0 +1,221 @@
+# What the connector may make in the bodies' namespace, and which Roles in the Sandboxes' (bot ADR 0153
+# decision 6). Everything else it asks for there is refused.
+#
+# The chart and RenderPolicy fill in each name in $(...), and last the SHA-256 of the text so filled in
+# as the hash. The connector is given that hash and finds this very text by it.
+#
+# A list of fields holds what the API server adds by itself too. A field that a new version of
+# Kubernetes adds is refused until it is listed, so the policy is read again with each.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: $(NAME)
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values: ["$(BODIES)", "$(SANDBOXES)"]
+    resourceRules:
+      - apiGroups: ["*"]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE, DELETE, CONNECT]
+        resources: ["*/*"]
+  matchConditions:
+    - name: the-connector
+      expression: request.userInfo.username == '$(CONNECTOR)'
+    - name: bodies-or-roles
+      expression: request.namespace == '$(BODIES)' || request.resource.group == 'rbac.authorization.k8s.io'
+  variables:
+    - name: kind
+      expression: >-
+        request.resource.group + '/' + request.resource.resource
+        + (has(request.subResource) && request.subResource != '' ? '/' + request.subResource : '')
+    - name: name
+      expression: "has(request.name) ? request.name : ''"
+    - name: workspace
+      expression: variables.name.replace('body.', '', 1)
+    # The Secret of each model route, with the EgressPolicy of the route.
+    - name: routes
+      expression: '$(ROUTES)'
+    - name: makesPod
+      expression: variables.kind == '/pods' && request.operation == 'CREATE'
+    - name: ours
+      expression: "['core', 'launcher', 'adapter']"
+    - name: plugins
+      expression: object.spec.containers.filter(c, !(c.name in variables.ours)).map(c, c.name)
+    - name: key
+      expression: >-
+        object.spec.volumes.filter(v, v.name == 'brain-key' && has(v.secret)).map(v, v.secret.secretName)
+  validations:
+    - message: the connector does not do this here
+      expression: >-
+        request.operation in {
+          '/pods': ['CREATE', 'DELETE'],
+          '/pods/exec': ['CONNECT'],
+          '/persistentvolumeclaims': ['CREATE', 'DELETE'],
+          '/serviceaccounts': ['CREATE', 'DELETE'],
+          '/serviceaccounts/token': ['CREATE'],
+          'sandbox.garam.sh/egresspolicies': ['CREATE', 'UPDATE', 'DELETE'],
+          'rbac.authorization.k8s.io/roles': ['CREATE', 'DELETE'],
+          'rbac.authorization.k8s.io/rolebindings': ['CREATE', 'DELETE']
+        }[?variables.kind].orValue([])
+    - message: the name is not one of a body's
+      expression: >-
+        variables.kind in ['/pods', '/pods/exec', '/persistentvolumeclaims']
+          ? variables.name.matches('^$(PREFIX)[0-9a-f]{40}$')
+          : variables.kind == 'sandbox.garam.sh/egresspolicies'
+          ? variables.name.matches('^$(PREFIX)[0-9a-f]{40}[.](adapter|computer|tools-[0-9]{1,2})$')
+          : variables.name.matches('^body[.]$(PREFIX)[0-9a-f]{40}$')
+
+    # The Pod.
+    - message: a body's Pod runs as the ServiceAccount of its own name (policy $(HASH))
+      expression: >-
+        !variables.makesPod || object.spec.?serviceAccountName.orValue('') == 'body.' + variables.name
+    - message: a body's Pod sets a field it has no use for
+      expression: >-
+        !variables.makesPod || object.spec.all(field, field in [
+          'automountServiceAccountToken', 'containers', 'dnsPolicy', 'enableServiceLinks', 'hostUsers',
+          'nodeSelector', 'preemptionPolicy', 'priority', 'restartPolicy', 'schedulerName', 'securityContext',
+          'serviceAccount', 'serviceAccountName', 'shareProcessNamespace', 'terminationGracePeriodSeconds',
+          'tolerations', 'volumes'])
+    - message: a body's Pod mounts no token of a ServiceAccount
+      expression: "!variables.makesPod || !object.spec.?automountServiceAccountToken.orValue(true)"
+    - message: a body's Pod has a user namespace of its own
+      expression: "!variables.makesPod || !object.spec.?hostUsers.orValue(true)"
+    - message: the containers of a body's Pod share no process namespace
+      expression: "!variables.makesPod || !object.spec.?shareProcessNamespace.orValue(false)"
+    - message: a body's Pod has the containers core, launcher, adapter, brain, computer and one for each tool server
+      expression: >-
+        !variables.makesPod
+        || ['core', 'launcher', 'adapter', 'brain', 'computer'].all(n, object.spec.containers.exists(c, c.name == n))
+        && variables.plugins.all(p, p in ['brain', 'computer'] || p.matches('^tools-[0-9]{1,2}$'))
+    - message: a container of a body sets a field it has no use for
+      expression: >-
+        !variables.makesPod || object.spec.containers.all(c, c.all(field, field in [
+          'command', 'env', 'image', 'imagePullPolicy', 'name', 'resizePolicy', 'resources', 'securityContext',
+          'terminationMessagePath', 'terminationMessagePolicy', 'volumeMounts']))
+    - message: a container of a body runs another image
+      expression: >-
+        !variables.makesPod || object.spec.containers.all(c,
+          c.image == (c.name == 'adapter' ? '$(ADAPTER_IMAGE)' : '$(ADAM_IMAGE)'))
+    - message: a container of a body runs another command
+      expression: >-
+        !variables.makesPod || object.spec.containers.all(c, c.?command.orValue([]) == (
+          c.name == 'core' ? ['/usr/libexec/adam/adam-core', '--dir', '/var/lib/adam']
+          : c.name == 'launcher' ? ['/usr/libexec/adam/adam-launcher', '--dir', '/var/lib/adam',
+            '--wrappers', '/run/adam/wrappers']
+          : c.name == 'adapter' ? ['/body-adapter', '--body=/var/lib/adam',
+            '--gateway=/run/sandbox/gateway/gateway.sock']
+          : ['/usr/libexec/adam/adam-wrapper', '--plugin=' + c.name,
+            '--socket=/run/adam/launcher/launcher.sock', '--gateway=/run/sandbox/gateway/gateway.sock',
+            c.name == 'brain' ? '--key=model=/run/adam/keys/model' : '--ca=/run/sandbox/gateway/ca.pem']))
+    - message: a container of a body has a variable it is not to have
+      expression: >-
+        !variables.makesPod || object.spec.containers.all(c, c.?env.orValue([]).all(e,
+          c.name == 'adapter' && e.name == 'ADAM_SPEC' && !has(e.valueFrom)))
+    # A message read from another file would put what the file holds into the Pod's status.
+    - message: a container of a body reports its end from another place
+      expression: >-
+        !variables.makesPod || object.spec.containers.all(c,
+          c.terminationMessagePath == '/dev/termination-log' && c.terminationMessagePolicy == 'File')
+    - message: a container of a body runs as another user
+      expression: >-
+        !variables.makesPod || object.spec.containers.all(c,
+          c.name in variables.ours
+            ? c.?securityContext.?runAsUser.orValue(0) == 65532
+            : c.?securityContext.?runAsUser.orValue(0) > 60000 && c.securityContext.runAsUser < 60100
+              && object.spec.containers.exists_one(other,
+              other.?securityContext.?runAsUser.orValue(0) == c.securityContext.runAsUser))
+    - message: a container of a body has another security context
+      expression: >-
+        !variables.makesPod || object.spec.containers.all(c, c.securityContext.all(field, field in [
+          'allowPrivilegeEscalation', 'capabilities', 'readOnlyRootFilesystem', 'runAsUser']))
+    - message: a container of a body has another mount
+      expression: >-
+        !variables.makesPod || object.spec.containers.all(c,
+          c.?volumeMounts.orValue([]).all(m, m.all(field, field in ['mountPath', 'name', 'readOnly']))
+          && [c.?volumeMounts.orValue([]).map(m,
+              m.name + ' ' + m.mountPath + (m.?readOnly.orValue(false) ? ' ro' : ''))].all(got,
+            [c.name == 'core' ? ['body /var/lib/adam']
+              : c.name == 'launcher' ? ['body /var/lib/adam']
+                + variables.plugins.map(p, p + '-wrapper /run/adam/wrappers/' + p)
+              : c.name == 'adapter' ? ['body /var/lib/adam', 'adapter-files /run/garam-bot',
+                'adapter-gateway /run/sandbox/gateway ro']
+              : [c.name + '-wrapper /run/adam/launcher ro', c.name + '-tmp /tmp',
+                  c.name + '-gateway /run/sandbox/gateway ro']
+                + (c.name == 'brain' ? ['brain-key /run/adam/keys ro'] : [])].all(want,
+              size(got) == size(want) && want.all(m, m in got))))
+    # Each volume the mounts above name is there, or the Pod is not valid. So the number leaves no other.
+    - message: a body's Pod has another volume
+      expression: >-
+        !variables.makesPod || size(object.spec.volumes) == 4 + 3 * size(variables.plugins)
+        && object.spec.volumes.all(v, v.all(field, field == 'name' || field == (
+          v.name == 'body' ? 'persistentVolumeClaim'
+          : v.name == 'brain-key' ? 'secret'
+          : v.name.endsWith('-gateway') ? 'csi' : 'emptyDir')))
+    - message: a body's Pod has the folder of another body
+      expression: >-
+        !variables.makesPod || object.spec.volumes.all(v,
+          !has(v.persistentVolumeClaim) || v.persistentVolumeClaim.claimName == variables.name)
+    - message: the key is not that of a model route
+      expression: >-
+        !variables.makesPod || object.spec.volumes.all(v, !has(v.secret)
+          || v.secret.all(field, field in ['defaultMode', 'items', 'secretName'])
+          && v.secret.secretName in variables.routes)
+    - message: a door is not a read-only volume of the gateway's driver with the name of a policy alone
+      expression: >-
+        !variables.makesPod || object.spec.volumes.all(v, !has(v.csi)
+          || v.csi.all(field, field in ['driver', 'readOnly', 'volumeAttributes'])
+          && v.csi.driver == 'gateway-socket.sandbox.garam.sh' && v.csi.?readOnly.orValue(false)
+          && has(v.csi.volumeAttributes) && v.csi.volumeAttributes.all(field, field == 'egressPolicy'))
+    - message: a door names the policy of another route, container or body
+      expression: >-
+        !variables.makesPod || object.spec.volumes.all(v, !has(v.csi)
+          || v.csi.?volumeAttributes.?egressPolicy.orValue('') == (v.name == 'brain-gateway'
+            ? variables.routes[?variables.key[?0].orValue('')].orValue('none')
+            : variables.name + '.' + v.name.replace('-gateway', '')))
+
+    # What is beside it.
+    - message: a program is run in the container adapter alone, named in the request
+      expression: "variables.kind != '/pods/exec' || object.?container.orValue('') == 'adapter'"
+    - message: a body's volume claim names no volume and no source
+      expression: >-
+        variables.kind != '/persistentvolumeclaims' || request.operation != 'CREATE'
+        || object.spec.all(field, field in ['accessModes', 'resources', 'storageClassName', 'volumeMode'])
+    - message: a body's policy opens no model route and no internet
+      expression: >-
+        variables.kind != 'sandbox.garam.sh/egresspolicies' || request.operation == 'DELETE'
+        || object.spec.all(field, field in ['connections', 'hosts'])
+    - message: a body's ServiceAccount has a name and labels alone
+      expression: >-
+        variables.kind != '/serviceaccounts' || request.operation != 'CREATE'
+        || object.all(field, field in ['apiVersion', 'automountServiceAccountToken', 'kind', 'metadata'])
+        && !has(object.metadata.annotations)
+    - message: a body's token is for the node API alone and for 10 minutes at most
+      expression: >-
+        variables.kind != '/serviceaccounts/token'
+        || object.spec.audiences == ['$(AUDIENCE)'] && object.spec.expirationSeconds <= 600
+    - message: a body's Role lets it run programs in its one computer and use its files
+      expression: >-
+        variables.kind != 'rbac.authorization.k8s.io/roles' || request.operation != 'CREATE'
+        || object.?rules.orValue([]).all(r, r.?apiGroups.orValue([]) == ['agents.x-k8s.io']
+          && r.?resourceNames.orValue([]) == [variables.workspace]
+          && (r.?resources.orValue([]) == ['sandboxes/exec'] && r.verbs == ['create']
+            || r.?resources.orValue([]) == ['sandboxes/files'] && r.verbs.all(v, v in ['get', 'update'])))
+    - message: a body's RoleBinding gives the Role of its name to the ServiceAccount of its name
+      expression: >-
+        variables.kind != 'rbac.authorization.k8s.io/rolebindings' || request.operation != 'CREATE'
+        || object.roleRef.kind == 'Role' && object.roleRef.name == variables.name
+        && object.?subjects.orValue([]).map(s, s.kind + ' ' + s.?namespace.orValue('') + ' ' + s.name)
+          == ['ServiceAccount $(BODIES) ' + variables.name]
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: $(NAME)
+spec:
+  policyName: $(NAME)
+  validationActions: [Deny]

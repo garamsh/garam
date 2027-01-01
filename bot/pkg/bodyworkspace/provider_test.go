@@ -1,0 +1,385 @@
+package bodyworkspace_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"maps"
+	"net/http"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/tools/remotecommand"
+
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/conformance"
+	"github.com/garamsh/garam/bot/pkg/bodyworkspace"
+)
+
+const workspace v1alpha1.Name = "workspace-1"
+
+func TestConformance(t *testing.T) {
+	c := newCluster(t)
+	conformance.Run(t, conformance.Subject{Provider: c.Provider, Image: hostSpec.Image, Resources: hostSpec.Resources})
+}
+
+// TestEachContainerHasWhatItsPartNeeds holds the Pod to the table of bot ADR 0153 decision 8.
+func TestEachContainerHasWhatItsPartNeeds(t *testing.T) {
+	c := newCluster(t)
+	_, _, err := c.Create(t.Context(), workspace, hostSpec)
+	require.NoError(t, err)
+	pod := c.pod(t, workspace)
+
+	type part struct {
+		folder, key bool
+		// door is the policy of its door, and env the names of its variables.
+		door string
+		env  []string
+	}
+	want := map[string]part{
+		"core":     {folder: true},
+		"launcher": {folder: true},
+		"adapter":  {folder: true, door: "workspace-1.adapter", env: []string{"ADAM_SPEC"}},
+		"brain":    {key: true, door: "model-anthropic"},
+		"computer": {door: "workspace-1.computer"},
+		"tools-0":  {door: "workspace-1.tools-0"},
+		"tools-1":  {door: "workspace-1.tools-1"},
+	}
+	volumes := map[string]corev1.Volume{}
+	for _, v := range pod.Spec.Volumes {
+		volumes[v.Name] = v
+	}
+	got := map[string]part{}
+	mountedBy := map[string][]string{}
+	for _, container := range pod.Spec.Containers {
+		var has part
+		for _, m := range container.VolumeMounts {
+			v := volumes[m.Name]
+			mountedBy[m.Name] = append(mountedBy[m.Name], container.Name)
+			switch {
+			case v.PersistentVolumeClaim != nil:
+				has.folder = true
+			case v.Secret != nil:
+				assert.Equal(t, "anthropic-key-1", v.Secret.SecretName)
+				has.key = true
+			case v.CSI != nil:
+				has.door = v.CSI.VolumeAttributes["egressPolicy"]
+			}
+		}
+		for _, e := range container.Env {
+			has.env = append(has.env, e.Name)
+		}
+		got[container.Name] = has
+	}
+	assert.Equal(t, want, got)
+	for _, name := range []string{"brain", "computer", "tools-0", "tools-1"} {
+		assert.Equal(t, []string{"launcher", name}, mountedBy[name+"-wrapper"])
+		assert.Equal(t, []string{name}, mountedBy[name+"-tmp"])
+	}
+	// The brain's policy is the place's to make, and each other opens one host for one token.
+	assert.Equal(t, map[string]string{
+		"workspace-1.adapter":  "map[connections:[map[hosts:[node.example:9443] name:node-api]]]",
+		"workspace-1.computer": "map[connections:[map[hosts:[node.example:9443] name:node-api]]]",
+		"workspace-1.tools-0":  "map[connections:[map[hosts:[tools.example:8443] name:tool]]]",
+		"workspace-1.tools-1":  "map[connections:[map[hosts:[tools.example:8443] name:tool]]]",
+	}, c.policies(t))
+}
+
+func TestTheAdapterIsGivenAdamsSpec(t *testing.T) {
+	c := newCluster(t)
+	_, _, err := c.Create(t.Context(), workspace, hostSpec)
+	require.NoError(t, err)
+	var raw string
+	for _, container := range c.pod(t, workspace).Spec.Containers {
+		if container.Name == "adapter" {
+			raw = container.Env[0].Value
+		}
+	}
+	var spec struct {
+		Plugins []struct {
+			Name     string
+			Settings map[string]any
+			Box      struct {
+				Hosts   []string
+				Secrets []struct{ Name, Placeholder string }
+			}
+		}
+		Routes []struct{ Connection, Brain string }
+	}
+	require.NoError(t, json.Unmarshal([]byte(raw), &spec))
+	require.Len(t, spec.Plugins, 4)
+	assert.Equal(t, []string{"api.anthropic.com:443"}, spec.Plugins[0].Box.Hosts)
+	assert.Empty(t, spec.Plugins[0].Box.Secrets, "the brain has its key as a file and no placeholder")
+	assert.Equal(t, map[string]any{
+		"url": "https://node.example:9443", "namespace": sandboxes, "sandbox": "workspace-1",
+		"secret": "node-api", "folder": "/workspace",
+	}, spec.Plugins[1].Settings)
+	assert.Equal(t, "{sandbox-route:node-api}", spec.Plugins[1].Box.Secrets[0].Placeholder)
+	assert.Equal(t, toolProxy+"docs", spec.Plugins[3].Settings["url"])
+	assert.Len(t, spec.Routes, 4)
+}
+
+// TestNoBodyIsMadeWhereThePolicyIsNotFound answers the dry run as an API server does in each state.
+func TestNoBodyIsMadeWhereThePolicyIsNotFound(t *testing.T) {
+	forbidden := func(message string) error {
+		return &apierrors.StatusError{ErrStatus: metav1.Status{Code: http.StatusForbidden, Reason: metav1.StatusReasonForbidden, Message: message}}
+	}
+	for name, tc := range map[string]struct {
+		answer error
+		reason string
+	}{
+		"no policy":                 {nil, "was let through"},
+		"a policy of another text":  {refusal(policyName, strings.Repeat("b", 64)), "(Invalid)"},
+		"another policy":            {refusal("other", policyHash), "(Invalid)"},
+		"a full quota":              {forbidden("exceeded quota: pods, requested: pods=1, used: pods=0, limited: pods=0"), "(Forbidden)"},
+		"Pod Security":              {forbidden(`violates PodSecurity "restricted:latest"`), "(Forbidden)"},
+		"a missing right":           {forbidden(`cannot create resource "pods"`), "(Forbidden)"},
+		"a name that is taken":      {apierrors.NewAlreadyExists(corev1.Resource("pods"), string(workspace)), "(AlreadyExists)"},
+		"an API server that is off": {errors.New("connection refused"), "did not answer"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := newCluster(t)
+			found := c.probe
+			c.probe = tc.answer
+
+			ws, _, err := c.Create(t.Context(), workspace, hostSpec)
+			require.NoError(t, err)
+			assert.Equal(t, v1alpha1.PhaseUnknown, ws.Status.Phase)
+			assert.Contains(t, ws.Status.Reason, tc.reason)
+			if tc.answer != nil {
+				assert.NotContains(t, ws.Status.Reason, tc.answer.Error(), "the cluster's own words are the log's")
+			}
+			read, err := c.Get(t.Context(), workspace)
+			require.NoError(t, err)
+			assert.Equal(t, ws.Status, read.Status, "a read says why too")
+			assert.Nil(t, c.pod(t, workspace))
+			assert.Empty(t, c.policies(t), "nothing of a body is made")
+
+			// The control: the same call under the policy makes it.
+			c.probe = found
+			ws, _, err = c.Create(t.Context(), workspace, hostSpec)
+			require.NoError(t, err)
+			assert.Equal(t, v1alpha1.Status{Phase: v1alpha1.PhaseRunning}, ws.Status)
+			assert.NotNil(t, c.pod(t, workspace))
+		})
+	}
+}
+
+func TestABodyIsMadeAnewOnlyInAnotherForm(t *testing.T) {
+	c := newCluster(t)
+	_, _, err := c.Create(t.Context(), workspace, hostSpec)
+	require.NoError(t, err)
+	first := c.pod(t, workspace)
+
+	_, _, err = c.Create(t.Context(), workspace, hostSpec)
+	require.NoError(t, err)
+	assert.Equal(t, first.UID, c.pod(t, workspace).UID, "the same form is left running")
+
+	c.body.Tools = c.body.Tools[:1]
+	claim, err := c.kube.CoreV1().PersistentVolumeClaims(bodies).Get(t.Context(), string(workspace), metav1.GetOptions{})
+	require.NoError(t, err)
+	_, _, err = c.Create(t.Context(), workspace, hostSpec)
+	require.NoError(t, err)
+	assert.NotEqual(t, first.UID, c.pod(t, workspace).UID)
+	assert.NotContains(t, c.policies(t), "workspace-1.tools-1", "the door of a tool that is gone is closed")
+	kept, err := c.kube.CoreV1().PersistentVolumeClaims(bodies).Get(t.Context(), string(workspace), metav1.GetOptions{})
+	require.NoError(t, err)
+	assert.Equal(t, claim, kept)
+}
+
+func TestABodyThatRunsIsNotEndedWhereThePolicyIsNotFound(t *testing.T) {
+	c := newCluster(t)
+	_, _, err := c.Create(t.Context(), workspace, hostSpec)
+	require.NoError(t, err)
+	first := c.pod(t, workspace)
+
+	c.probe, c.body.Tools = nil, nil
+	_, _, err = c.Create(t.Context(), workspace, hostSpec)
+	require.NoError(t, err)
+	assert.Equal(t, first.UID, c.pod(t, workspace).UID)
+}
+
+func TestNoBodyIsMadeWhileTheEngineBeforeKeepsItsTokens(t *testing.T) {
+	c := newCluster(t)
+	c.computers.tokens = map[string]bool{"/run/garam-bot/agent/token": true, "/workspace/notes": true}
+	c.computers.keep = true
+	_, _, err := c.Create(t.Context(), workspace, hostSpec)
+	require.ErrorContains(t, err, "read-only file system")
+	assert.Nil(t, c.pod(t, workspace))
+
+	c.computers.keep = false
+	_, _, err = c.Create(t.Context(), workspace, hostSpec)
+	require.NoError(t, err)
+	assert.NotNil(t, c.pod(t, workspace))
+	assert.Equal(t, []string{"/workspace/notes"}, slices.Collect(maps.Keys(c.computers.tokens)))
+}
+
+func TestAWorkspaceRunsWhileItsBodyDoes(t *testing.T) {
+	c := newCluster(t)
+	_, _, err := c.Create(t.Context(), workspace, hostSpec)
+	require.NoError(t, err)
+	set := func(status corev1.PodStatus) v1alpha1.Status {
+		pod := c.pod(t, workspace)
+		pod.Status = status
+		_, err := c.kube.CoreV1().Pods(bodies).UpdateStatus(t.Context(), pod, metav1.UpdateOptions{})
+		require.NoError(t, err)
+		ws, err := c.Get(t.Context(), workspace)
+		require.NoError(t, err)
+		listed, err := c.List(t.Context())
+		require.NoError(t, err)
+		assert.Equal(t, ws, listed[0])
+		return ws.Status
+	}
+	assert.Equal(t, v1alpha1.Status{Phase: v1alpha1.PhasePending, Reason: v1alpha1.PendingNoRoom}, set(corev1.PodStatus{
+		Phase:      corev1.PodPending,
+		Conditions: []corev1.PodCondition{{Type: corev1.PodScheduled, Status: corev1.ConditionFalse, Reason: corev1.PodReasonUnschedulable}},
+	}))
+	assert.Equal(t, v1alpha1.Status{Phase: v1alpha1.PhasePending, Reason: "the body starts brain: CrashLoopBackOff"}, set(corev1.PodStatus{
+		Phase: corev1.PodRunning,
+		ContainerStatuses: []corev1.ContainerStatus{{Name: "brain", State: corev1.ContainerState{
+			Waiting: &corev1.ContainerStateWaiting{Reason: "CrashLoopBackOff"}}}},
+	}))
+	assert.Equal(t, v1alpha1.Status{Phase: v1alpha1.PhaseStopped}, set(corev1.PodStatus{Phase: corev1.PodFailed, Reason: "Evicted"}))
+	ws, err := c.Start(t.Context(), workspace)
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.PhaseRunning, ws.Status.Phase, "a start makes a body that was put out anew")
+}
+
+func TestTheAdapterHasTheDialAndTheTokenFiles(t *testing.T) {
+	c := newCluster(t)
+	_, _, err := c.Create(t.Context(), workspace, hostSpec)
+	require.NoError(t, err)
+
+	const token, note = "/run/garam-bot/agent/token", "/workspace/note"
+	require.NoError(t, c.WriteFile(t.Context(), workspace, token, []byte("for the adapter")))
+	require.NoError(t, c.WriteFile(t.Context(), workspace, note, []byte("for the computer")))
+	assert.Equal(t, map[string][]byte{token: []byte("for the adapter")}, c.adapter.files)
+	_, err = c.computers.ReadFile(t.Context(), workspace, token)
+	require.ErrorIs(t, err, v1alpha1.ErrFileNotFound)
+	got, err := c.ReadFile(t.Context(), workspace, token)
+	require.NoError(t, err)
+	assert.Equal(t, "for the adapter", string(got))
+
+	conn, err := c.Dial(t.Context(), workspace, 7700)
+	require.NoError(t, err)
+	require.NoError(t, conn.Close())
+	assert.Zero(t, c.computers.dials)
+
+	require.NoError(t, c.kube.CoreV1().Pods(bodies).Delete(t.Context(), string(workspace), metav1.DeleteOptions{}))
+	require.ErrorIs(t, c.WriteFile(t.Context(), workspace, token, nil), v1alpha1.ErrNotRunning)
+	_, err = c.Dial(t.Context(), workspace, 7700)
+	require.ErrorIs(t, err, v1alpha1.ErrNotRunning)
+}
+
+func TestDeleteBodyLeavesTheWorkspace(t *testing.T) {
+	c := newCluster(t)
+	_, _, err := c.Create(t.Context(), workspace, hostSpec)
+	require.NoError(t, err)
+	accounts, err := c.kube.CoreV1().ServiceAccounts(bodies).List(t.Context(), metav1.ListOptions{})
+	require.NoError(t, err)
+	require.Len(t, accounts.Items, 1)
+
+	for range 2 { // it is idempotent
+		require.NoError(t, c.DeleteBody(t.Context(), workspace))
+	}
+	for _, left := range []func() (int, error){
+		func() (int, error) {
+			l, err := c.kube.CoreV1().Pods(bodies).List(t.Context(), metav1.ListOptions{})
+			return len(l.Items), err
+		},
+		func() (int, error) {
+			l, err := c.kube.CoreV1().PersistentVolumeClaims(bodies).List(t.Context(), metav1.ListOptions{})
+			return len(l.Items), err
+		},
+		func() (int, error) {
+			l, err := c.kube.CoreV1().ServiceAccounts(bodies).List(t.Context(), metav1.ListOptions{})
+			return len(l.Items), err
+		},
+		func() (int, error) {
+			l, err := c.kube.RbacV1().Roles(sandboxes).List(t.Context(), metav1.ListOptions{})
+			return len(l.Items), err
+		},
+		func() (int, error) {
+			l, err := c.kube.RbacV1().RoleBindings(sandboxes).List(t.Context(), metav1.ListOptions{})
+			return len(l.Items), err
+		},
+	} {
+		n, err := left()
+		require.NoError(t, err)
+		assert.Zero(t, n)
+	}
+	assert.Empty(t, c.policies(t))
+	ws, err := c.computers.Get(t.Context(), workspace)
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.PhaseRunning, ws.Status.Phase)
+}
+
+func TestABodyWithoutAKeyForItsRouteIsUnsupported(t *testing.T) {
+	c := newCluster(t)
+	c.body.Route = "other"
+	_, _, err := c.Create(t.Context(), workspace, hostSpec)
+	require.ErrorIs(t, err, v1alpha1.ErrUnsupported)
+}
+
+// stream is a run of the helper's dial in the test's hands.
+type stream func(ctx context.Context, options remotecommand.StreamOptions) error
+
+func TestRelay(t *testing.T) {
+	t.Run("carries both ways once the command runs, past the dial's context", func(t *testing.T) {
+		ended := make(chan struct{})
+		echo := stream(func(_ context.Context, o remotecommand.StreamOptions) error {
+			defer close(ended)
+			_, err := io.Copy(o.Stdout, o.Stdin)
+			return err
+		})
+		ctx, cancel := context.WithCancel(t.Context())
+		conn, err := bodyworkspace.Relay(ctx, "pod", echo)
+		require.NoError(t, err)
+		cancel()
+		_, err = conn.Write([]byte("hello"))
+		require.NoError(t, err)
+		got := make([]byte, 5)
+		_, err = io.ReadFull(conn, got)
+		require.NoError(t, err)
+		assert.Equal(t, "hello", string(got))
+		require.NoError(t, conn.Close())
+		<-ended
+	})
+	t.Run("says why the command does not run", func(t *testing.T) {
+		_, err := bodyworkspace.Relay(t.Context(), "pod", stream(func(context.Context, remotecommand.StreamOptions) error {
+			return errors.New("container not found")
+		}))
+		require.EqualError(t, err, "dial pod: container not found")
+	})
+	t.Run("ends with the command", func(t *testing.T) {
+		conn, err := bodyworkspace.Relay(t.Context(), "pod", stream(func(_ context.Context, o remotecommand.StreamOptions) error {
+			_, err := o.Stdin.Read(make([]byte, 1))
+			return err
+		}))
+		require.NoError(t, err)
+		_, err = conn.Write([]byte("x"))
+		require.NoError(t, err)
+		_, err = conn.Read(make([]byte, 1))
+		require.ErrorIs(t, err, io.EOF)
+	})
+	t.Run("is left when the dial's context ends", func(t *testing.T) {
+		ended := make(chan struct{})
+		ctx, cancel := context.WithTimeout(t.Context(), time.Millisecond)
+		defer cancel()
+		_, err := bodyworkspace.Relay(ctx, "pod", stream(func(ctx context.Context, _ remotecommand.StreamOptions) error {
+			defer close(ended)
+			<-ctx.Done()
+			return ctx.Err()
+		}))
+		require.ErrorIs(t, err, context.DeadlineExceeded)
+		<-ended
+	})
+}
